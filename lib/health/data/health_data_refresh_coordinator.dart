@@ -2,9 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/health/activity/activity_history_provider.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/health/data/detail_metrics_provider.dart';
-import 'package:heliolytics/health/data/metric_trend_provider.dart';
-import 'package:heliolytics/sync/sync_status_provider.dart';
+import 'package:heliolytics/health/data/health_data_revision.dart';
 import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 
@@ -18,25 +16,10 @@ class HealthDataRefreshCoordinator {
 
   final Ref _ref;
 
-  void retryDay(String dayKey, {bool details = false, bool trends = false}) {
-    _ref.invalidate(dayBundleProvider(dayKey));
-    if (details) _ref.invalidate(detailMetricsProvider(dayKey));
-    if (trends) _ref.invalidate(metricTrendProvider);
-  }
-
-  Future<void> refreshDay(
-    String dayKey, {
-    bool details = false,
-    bool trends = false,
-  }) async {
+  Future<void> refreshDay(String dayKey) async {
     await _ref.read(dailyBundleCacheStorageProvider).delete(dayKey);
-    final loads = <Future<void>>[
-      _ref.refresh(dayBundleProvider(dayKey).future).then((_) {}),
-      if (details)
-        _ref.refresh(detailMetricsProvider(dayKey).future).then((_) {}),
-    ];
-    if (trends) _ref.invalidate(metricTrendProvider);
-    await Future.wait(loads, eagerError: true);
+    _bumpRevision();
+    await _ref.read(dayBundleProvider(dayKey).future);
   }
 
   Future<void> refreshActivityHistory() async {
@@ -49,7 +32,7 @@ class HealthDataRefreshCoordinator {
     try {
       await _clearDiskCaches();
     } finally {
-      _invalidateAllHealthData();
+      _bumpRevision();
     }
   }
 
@@ -59,18 +42,14 @@ class HealthDataRefreshCoordinator {
     await _clearDiskCaches();
     await save();
     _ref.invalidate(apiConfiguredProvider);
-    _invalidateAllHealthData();
+    _bumpRevision();
   }
 
   Future<void> _clearDiskCaches() async {
     await _ref.read(dailyBundleCacheStorageProvider).clear();
   }
 
-  void _invalidateAllHealthData() {
-    _ref.invalidate(dayBundleProvider);
-    _ref.invalidate(activityHistoryProvider);
-    _ref.invalidate(detailMetricsProvider);
-    _ref.invalidate(metricTrendProvider);
-    _ref.invalidate(syncStatusProvider);
+  void _bumpRevision() {
+    _ref.read(healthDataRevisionProvider.notifier).state++;
   }
 }

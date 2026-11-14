@@ -9,9 +9,4 @@ class HeartRateSample {
     required this.bpm,
   });
 
-  factory HeartRateSample.fromJson(Map<String, dynamic> j) => HeartRateSample(
-        dayKey: j['dayKey'] as String? ?? '',
-        sampledAt: DateTime.parse(j['sampledAt'] as String).toLocal(),
-        bpm: (j['bpm'] as num).toInt(),
-      );
 }

@@ -51,17 +51,15 @@ class _SetupConnectScreenState extends ConsumerState<SetupConnectScreen> {
             const SizedBox(height: HelioSpacing.xl),
             _step(
               'Connecting',
-              snap.state.index >= SessionState.connecting.index,
+              snap.state != SessionState.idle &&
+                  snap.state != SessionState.noAuthKey,
             ),
-            _step(
-              'Authenticating',
-              snap.state.index >= SessionState.authenticating.index,
-            ),
+            _step('Authenticating', _pastAuthentication(snap.state)),
             _step('Connected', snap.state == SessionState.connected),
             if (snap.state == SessionState.error) ...[
               const SizedBox(height: HelioSpacing.lg),
               Text(
-                snap.lastErrorMessage ?? 'Connection failed',
+                snap.errorMessage ?? 'Connection failed',
                 style: HelioTypography.bodyMuted,
               ),
               const SizedBox(height: HelioSpacing.md),
@@ -72,6 +70,17 @@ class _SetupConnectScreenState extends ConsumerState<SetupConnectScreen> {
       ),
     );
   }
+
+  /// Authentication happens inside the connection attempt, so it is shown as
+  /// done once the attempt has finished, successfully or not.
+  static bool _pastAuthentication(SessionState state) => switch (state) {
+    SessionState.connected ||
+    SessionState.fetching ||
+    SessionState.error => true,
+    SessionState.noAuthKey ||
+    SessionState.idle ||
+    SessionState.connecting => false,
+  };
 
   Widget _step(String label, bool done) {
     return Padding(

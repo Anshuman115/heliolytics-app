@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/health/activity/activity_metric.dart';
 import 'package:heliolytics/profile/user_profile.dart';
 import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/core/day_key.dart';
 
 void main() {
   group('measurement times render on the IST wall clock', () {
@@ -32,7 +33,7 @@ void main() {
     });
 
     test('a birth date survives a parse and format round trip', () {
-      expect(formatDateOnly(parseDateOnly('1990-05-04')), '1990-05-04');
+      expect(dayKeyFor(dayKeyToDate('1990-05-04')), '1990-05-04');
     });
 
     test('a future birth date is rejected', () {

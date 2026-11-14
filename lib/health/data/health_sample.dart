@@ -1,3 +1,5 @@
+enum HealthSeries { hrv, stress, resp, spo2 }
+
 class HealthSample {
   final String metric;
   final String dayKey;
@@ -11,10 +13,4 @@ class HealthSample {
     required this.value,
   });
 
-  factory HealthSample.fromJson(Map<String, dynamic> j) => HealthSample(
-        metric: j['metric'] as String? ?? '',
-        dayKey: j['dayKey'] as String? ?? '',
-        sampledAt: DateTime.parse(j['sampledAt'] as String).toLocal(),
-        value: (j['value'] as num).toDouble(),
-      );
 }

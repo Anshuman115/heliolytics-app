@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/strap/fetch/type_sync_engine.dart';
 import 'package:heliolytics/strap/link/band_link_port.dart';
-import 'package:heliolytics/sync/sync_type_fetch.dart';
 import 'package:heliolytics/strap/fetch/huami_time.dart';
 
 void main() {
@@ -126,23 +125,6 @@ void main() {
         HuamiTime.parseStartDate(firstReply)!.start,
         HuamiTime.parseStartDate(secondReply)!.start,
       ]);
-      final parsed = SyncTypeFetch.run(
-        codeStr: '0x25',
-        fetch: (
-          raw: raw,
-          expected: engine.lastExpected,
-          skipped: false,
-          outcome: engine.lastOutcome,
-          roundStart: engine.firstRoundStart,
-          roundSegments: engine.roundSegments,
-        ),
-        log: (_) {},
-      );
-      expect(parsed.raw, raw);
-      expect(parsed.entry.roundSegments.map((segment) => segment.byteOffset), [
-        0,
-        66,
-      ]);
     },
   );
 
@@ -171,25 +153,6 @@ void main() {
 
     expect(await fetched, isEmpty);
     expect(engine.lastOutcome, TypeFetchOutcome.disconnected);
-  });
-
-  test('timed-out fetch never exposes partial bytes for upload', () {
-    final parsed = SyncTypeFetch.run(
-      codeStr: '0x01',
-      fetch: (
-        raw: Uint8List.fromList([1, 2, 3]),
-        expected: 10,
-        skipped: false,
-        outcome: TypeFetchOutcome.timedOut,
-        roundStart: null,
-        roundSegments: const [],
-      ),
-      log: (_) {},
-    );
-
-    expect(parsed.result.status, 'error');
-    expect(parsed.raw, isNull);
-    expect(parsed.entry.bytes, 0);
   });
 }
 

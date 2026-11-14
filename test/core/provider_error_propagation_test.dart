@@ -11,7 +11,43 @@ import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
 
+import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/health/activity/activity_history_provider.dart';
+import 'package:heliolytics/health/data/day_bundle_provider.dart';
+import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 void main() {
+  test('API-derived providers report one configuration error type', () async {
+    final container = ProviderContainer(overrides: [
+      apiConfiguredProvider.overrideWith((ref) async => false),
+    ]);
+    addTearDown(container.dispose);
+    final loads = <Future<Object?>>[
+      container.read(dayBundleProvider('2026-08-01').future),
+      container.read(detailMetricsProvider('2026-08-01').future),
+      container.read(metricTrendProvider(7).future),
+      container.read(metricTrendRangeProvider((from: '2026-07-01', to: '2026-08-01')).future),
+      container.read(metricComparisonProvider('2026-08-01').future),
+      container.read(activityHistoryProvider.future),
+    ];
+    await Future.wait(loads.map((load) =>
+      expectLater(load, throwsA(isA<ApiNotConfigured>()))));
+  });
+
+  test('sync refreshes range and comparison history through the revision', () async {
+    final client = _HistoryClient();
+    final container = _container(client);
+    addTearDown(container.dispose);
+    const dayKey = '2026-08-01';
+    const range = (from: '2026-07-02', to: '2026-07-31');
+    await container.read(metricTrendRangeProvider(range).future);
+    await container.read(metricComparisonProvider(dayKey).future);
+    expect(client.fetches, 1);
+    await container.read(healthDataRefreshCoordinatorProvider).afterSync();
+    await container.read(metricTrendRangeProvider(range).future);
+    await container.read(metricComparisonProvider(dayKey).future);
+    expect(client.fetches, 2);
+  });
+
   test('metric trend propagates request failures', () async {
     final expected = StateError('trend failed');
     final container = _container(_FailingTrendClient(expected));
@@ -67,6 +103,19 @@ class _FailingDetailClient extends _TestMetricsApiClient {
   @override
   Future<List<TempSample>> fetchTemperatureForDay(String dayKey) async =>
       const [];
+}
+
+class _HistoryClient extends _TestMetricsApiClient {
+  int fetches = 0;
+
+  @override
+  Future<List<DayMetric>> fetchDaysBetween({
+    required String from,
+    required String to,
+  }) async {
+    fetches++;
+    return [];
+  }
 }
 
 class _TestMetricsApiClient extends MetricsApiClient {

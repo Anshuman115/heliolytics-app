@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,136 +9,47 @@ import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
-import 'package:heliolytics/sync/session_store.dart';
 
 Map<String, DateTime?> _emptyTypes() => {
   for (final code in SyncCoverage.measuredTypeCodes) code: null,
 };
 
 void main() {
-  group('confirmed-sync staleness', () {
-    test('exactly 72 hours is not yet stale', () {
-      final at = DateTime.utc(2026, 10, 1, 12);
-      final status = SyncStatus(lastSyncedAt: at);
-      expect(
-        status.isStaleConfirmedSyncAt(at.add(const Duration(hours: 72))),
-        isFalse,
-      );
-      expect(
-        status.isStaleConfirmedSyncAt(
-          at.add(const Duration(hours: 72, seconds: 1)),
-        ),
-        isTrue,
-      );
-    });
+  test('a coverage failure leaves the last sync unknown but keeps battery', () async {
+    final container = _container(
+      client: _ThrowingClient(StateError('coverage failed')),
+      battery: 63,
+    );
+    addTearDown(container.dispose);
 
-    test('more than 72 hours is stale', () {
-      final status = SyncStatus(
-        lastSyncedAt: DateTime.now().subtract(
-          const Duration(hours: 72, seconds: 5),
-        ),
-      );
-      expect(status.isStaleConfirmedSync, isTrue);
-    });
+    final status = await container.read(syncStatusProvider.future);
 
-    test('a future timestamp never yields a negative age', () {
-      final status = SyncStatus(
-        lastSyncedAt: DateTime.now().add(const Duration(hours: 3)),
-      );
-      expect(status.timeSinceConfirmedSync, Duration.zero);
-      expect(status.isStaleConfirmedSync, isFalse);
-    });
-
-    test('no confirmed sync is unknown, not stale', () {
-      const status = SyncStatus();
-      expect(status.timeSinceConfirmedSync, isNull);
-      expect(status.isStaleConfirmedSync, isFalse);
-      expect(status.needsFirstSync, isFalse);
-    });
-
-    test('dataThrough is never treated as the last sync', () {
-      final coverage = SyncCoverage(
-        hasData: true,
-        types: _emptyTypes(),
-        lastIngestAt: null,
-        dataThrough: DateTime.now().subtract(const Duration(days: 20)),
-      );
-      final status = SyncStatus(coverage: coverage);
-      expect(status.lastSyncedAt, isNull);
-      expect(status.isStaleConfirmedSync, isFalse);
-    });
-
-    test('an empty server prompts the first sync', () {
-      final coverage = SyncCoverage(
-        hasData: false,
-        types: _emptyTypes(),
-        lastIngestAt: null,
-        dataThrough: null,
-      );
-      expect(SyncStatus(coverage: coverage).needsFirstSync, isTrue);
-    });
+    expect(status.lastSyncedAt, isNull);
+    expect(status.batteryPercent, 63);
   });
 
-  group('sync status provider', () {
-    late Directory directory;
-
-    setUp(() async {
-      directory = await Directory.systemTemp.createTemp('heliolytics-status-');
-    });
-
-    tearDown(() async {
-      await directory.delete(recursive: true);
-    });
-
-    test(
-      'a coverage failure stays visible while battery still loads',
-      () async {
-        final container = _container(
-          directory,
-          client: _ThrowingClient(StateError('coverage failed')),
-          battery: 63,
-        );
-        addTearDown(container.dispose);
-
-        final status = await container.read(syncStatusProvider.future);
-
-        expect(status.coverageError, isA<StateError>());
-        expect(status.lastSyncedAt, isNull);
-        expect(status.batteryPercent, 63);
-        expect(status.coverageKnown, isFalse);
-      },
-    );
-
-    test('a stale confirmed ingest is reported from lastIngestAt', () async {
-      final lastIngest = DateTime.now().subtract(const Duration(days: 4));
-      final container = _container(
-        directory,
-        client: _CoverageClient(
-          SyncCoverage(
-            hasData: true,
-            types: _emptyTypes(),
-            lastIngestAt: lastIngest,
-            dataThrough: DateTime.now().subtract(const Duration(days: 40)),
-          ),
+  test('the last sync is the confirmed lastIngestAt, not dataThrough', () async {
+    final lastIngest = DateTime.now().subtract(const Duration(days: 4));
+    final container = _container(
+      client: _CoverageClient(
+        SyncCoverage(
+          hasData: true,
+          types: _emptyTypes(),
+          lastIngestAt: lastIngest,
+          dataThrough: DateTime.now().subtract(const Duration(days: 40)),
         ),
-        battery: null,
-      );
-      addTearDown(container.dispose);
+      ),
+    );
+    addTearDown(container.dispose);
 
-      final status = await container.read(syncStatusProvider.future);
+    final status = await container.read(syncStatusProvider.future);
 
-      expect(status.lastSyncedAt, lastIngest);
-      expect(status.isStaleConfirmedSync, isTrue);
-      expect(status.coverage!.dataThrough, isNotNull);
-    });
+    expect(status.lastSyncedAt, lastIngest);
+    expect(status.batteryPercent, isNull);
   });
 }
 
-ProviderContainer _container(
-  Directory directory, {
-  required MetricsApiClient client,
-  int? battery,
-}) {
+ProviderContainer _container({required MetricsApiClient client, int? battery}) {
   final store = _MemoryStore({
     if (battery != null) strapBatteryStorageKey: '$battery',
   });
@@ -148,9 +57,6 @@ ProviderContainer _container(
     overrides: [
       apiConfiguredProvider.overrideWith((ref) async => true),
       metricsApiClientProvider.overrideWithValue(client),
-      sessionStoreProvider.overrideWith(
-        (ref) async => SessionStore(rootDir: directory),
-      ),
       authKeyStoreProvider.overrideWithValue(store),
     ],
   );

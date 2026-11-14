@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/strap/fetch/workout_parser.dart';
-import 'package:heliolytics/strap/fetch/record_stride.dart';
 
 /// Paging anchor extraction for Huami activity-fetch streams.
 class ActivityParser {
@@ -10,48 +10,34 @@ class ActivityParser {
   static const _minEpochMillis = 946684800000;
   static const _maxEpochMillis = 4102444800000;
 
+  /// Time of the last record in [raw], or null when none can be read.
   static DateTime? lastSampleTime(
-    int code,
+    StrapRecordType? type,
     Uint8List raw,
     DateTime roundStart,
   ) {
-    if (raw.isEmpty) return null;
-    if (code == 0x05) return _lastWorkoutTime(raw);
-    if (code == 0x06) return _lastWorkoutDetailTime(raw);
-    if (isRoundRelative(code)) return _lastRoundRelative(code, raw, roundStart);
-    return _lastEpochRecord(code, raw);
+    if (type == null || raw.isEmpty) return null;
+    return switch (type.layout) {
+      RecordLayout.workoutSummary => _lastWorkoutTime(raw),
+      RecordLayout.workoutDetail => _lastWorkoutDetailTime(raw),
+      RecordLayout.roundRelative => _lastRoundRelative(type, raw, roundStart),
+      RecordLayout.epochStamped => _lastEpochStride(
+        raw,
+        type.stride,
+        header: type.header,
+      ),
+      RecordLayout.opaque => null,
+    };
   }
 
   static DateTime? _lastRoundRelative(
-    int code,
+    StrapRecordType type,
     Uint8List raw,
     DateTime roundStart,
   ) {
-    if (code == 0x13) {
-      return roundStart.add(Duration(minutes: raw.length - 1));
-    }
-    final stride = recordStride(code, raw.length);
-    final count = raw.length ~/ stride;
+    final count = raw.length ~/ type.strideFor(raw.length);
     if (count == 0) return null;
     return roundStart.add(Duration(minutes: count - 1));
-  }
-
-  static DateTime? _lastEpochRecord(int code, Uint8List raw) {
-    switch (code) {
-      case 0x25:
-        return _lastEpochStride(raw, 65, header: 0x02);
-      case 0x26:
-        return _lastEpochStride(raw, 30, header: 0x02);
-      case 0x38:
-        return _lastEpochStride(raw, 8);
-      case 0x3D:
-      case 0x49:
-        return _lastEpochStride(raw, 6);
-      case 0x48:
-        return _lastEpochStride(raw, 594);
-      default:
-        return null;
-    }
   }
 
   static DateTime? _lastEpochStride(Uint8List raw, int stride, {int? header}) {

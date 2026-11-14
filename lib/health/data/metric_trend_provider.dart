@@ -3,13 +3,16 @@ import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
+import 'package:heliolytics/health/data/health_data_revision.dart';
+import 'package:heliolytics/api/metrics_api_transport.dart';
 
 final metricTrendProvider = FutureProvider.family<List<DayMetric>, int>((
   ref,
   days,
 ) async {
-  final configured = await ref.read(apiConfiguredProvider.future);
-  if (!configured) return const [];
+  ref.watch(healthDataRevisionProvider);
+  final configured = await ref.watch(apiConfiguredProvider.future);
+  if (!configured) throw const ApiNotConfigured();
   final result = await ref
       .read(metricsApiClientProvider)
       .fetchDays(windowDays: days);
@@ -22,8 +25,9 @@ final metricTrendRangeProvider =
       ref,
       range,
     ) async {
-      final configured = await ref.read(apiConfiguredProvider.future);
-      if (!configured) return const [];
+      ref.watch(healthDataRevisionProvider);
+      final configured = await ref.watch(apiConfiguredProvider.future);
+      if (!configured) throw const ApiNotConfigured();
       final result = await ref
           .read(metricsApiClientProvider)
           .fetchDaysBetween(from: range.from, to: range.to);
@@ -33,6 +37,7 @@ final metricTrendRangeProvider =
 
 final metricComparisonProvider = FutureProvider.family<List<DayMetric>, String>(
   (ref, dayKey) async {
+    ref.watch(healthDataRevisionProvider);
     final to = shiftDayKey(dayKey, -1);
     final from = shiftDayKey(to, -29);
     return ref.watch(metricTrendRangeProvider((from: from, to: to)).future);

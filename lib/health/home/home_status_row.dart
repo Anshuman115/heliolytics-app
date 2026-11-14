@@ -164,7 +164,7 @@ class HomeStatusRow extends StatelessWidget {
     var n = 0;
     if (day.restingHr != null) n++;
     if (day.hrvRmssd != null) n++;
-    if (day.spo2Avg != null) n++;
+    if (day.hasMeasuredSpo2) n++;
     if (day.stressAvg != null) n++;
     if (day.skinTempNightC != null) n++;
     return n;
@@ -177,7 +177,7 @@ class HomeStatusRow extends StatelessWidget {
     final hrv = day.hrvRmssd;
     if (hrv != null && hrv >= 25) n++;
     final spo2 = day.spo2Avg;
-    if (spo2 != null && spo2 >= 95) n++;
+    if (day.hasMeasuredSpo2 && spo2! >= 95) n++;
     final stress = day.stressAvg;
     if (stress != null && stress <= 40) n++;
     final temp = day.skinTempNightC;

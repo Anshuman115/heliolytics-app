@@ -66,9 +66,6 @@ String friendlyError(Object error) {
   if (msg.contains('socket') || msg.contains('connection refused')) {
     return _connectionHint(null);
   }
-  if (msg.contains('stateerror') && msg.contains('api')) {
-    return 'Set API URL and API key in Settings first.';
-  }
   return 'Something went wrong. Try again.';
 }
 

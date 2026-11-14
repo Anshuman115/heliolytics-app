@@ -32,10 +32,7 @@ class MetricsApiClient {
        );
 
   static const int maxSummaryDays = 366;
-  static const int maxSampleDays = 31;
 
-  /// Compact sample series the API still serves.
-  static const List<String> seriesMetrics = ['hrv', 'stress', 'resp', 'spo2'];
 
   final MetricsApiTransport _transport;
 
@@ -61,13 +58,6 @@ class MetricsApiClient {
     return _dayList(data, path);
   }
 
-  Future<SleepDay?> fetchSleepForDay(String dayKey) async {
-    const path = '/api/sleep';
-    final data = await _transport.getJsonObject(path, query: _dayQuery(dayKey));
-    final days = _list(data, 'days', path);
-    if (days.isEmpty) return null;
-    return SleepDay.fromJson(Map<String, dynamic>.from(days.first as Map));
-  }
 
   Future<List<ActivityMetric>> fetchActivities({int? windowDays}) async {
     const path = '/api/activities';
@@ -78,20 +68,6 @@ class MetricsApiClient {
     return _activityList(data, path);
   }
 
-  Future<List<ActivityMetric>> fetchActivitiesForDay(String dayKey) async {
-    const path = '/api/activities';
-    final data = await _transport.getJsonObject(path, query: _dayQuery(dayKey));
-    return _activityList(data, path);
-  }
-
-  Future<List<HealthSample>> fetchSeries({int? windowDays}) async {
-    const path = '/api/metrics/series';
-    final data = await _transport.getJsonObject(
-      path,
-      query: windowDays == null ? null : _sampleRange(path, windowDays),
-    );
-    return _parseSeries(path, data);
-  }
 
   Future<List<HealthSample>> fetchSeriesForDay(String dayKey) async {
     const path = '/api/metrics/series';
@@ -99,34 +75,20 @@ class MetricsApiClient {
     return _parseSeries(path, data);
   }
 
-  Future<List<HeartRateSample>> fetchHeartRate({int? windowDays}) async {
-    const path = '/api/metrics/hr';
-    final data = await _transport.getJsonObject(
-      path,
-      query: windowDays == null ? null : _sampleRange(path, windowDays),
-    );
-    return _parseHeartRate(path, data);
-  }
 
   Future<List<HeartRateSample>> fetchHeartRateForDay(String dayKey) async {
     const path = '/api/metrics/hr';
     final data = await _transport.getJsonObject(path, query: _dayQuery(dayKey));
-    return _parseHeartRate(path, data);
+    return _parseSamples(path, data, (map, dayKey, at, value) =>
+      HeartRateSample(dayKey: dayKey, sampledAt: at, bpm: value.toInt()));
   }
 
-  Future<List<TempSample>> fetchTemperature({int? windowDays}) async {
-    const path = '/api/metrics/temperature';
-    final data = await _transport.getJsonObject(
-      path,
-      query: windowDays == null ? null : _sampleRange(path, windowDays),
-    );
-    return _parseTemperature(path, data);
-  }
 
   Future<List<TempSample>> fetchTemperatureForDay(String dayKey) async {
     const path = '/api/metrics/temperature';
     final data = await _transport.getJsonObject(path, query: _dayQuery(dayKey));
-    return _parseTemperature(path, data);
+    return _parseSamples(path, data, (map, dayKey, at, value) =>
+      TempSample(dayKey: dayKey, sampledAt: at, celsius: value.toDouble()));
   }
 
   Future<SyncCoverage> fetchCoverage() async {
@@ -166,74 +128,41 @@ class MetricsApiClient {
   }
 
   List<HealthSample> _parseSeries(String path, Map<String, dynamic> data) {
-    final list = _list(data, 'days', path);
-    final samples = <HealthSample>[];
-    for (final dayObj in list) {
-      final map = Map<String, dynamic>.from(dayObj as Map);
-      final metric = map['metric'];
-      if (metric is! String || !seriesMetrics.contains(metric)) {
+    for (final packet in _list(data, 'days', path)) {
+      final metric = (packet as Map)['metric'];
+      if (metric is! String || !HealthSeries.values.any((series) => series.name == metric)) {
         throw MetricsApiException.malformed(
           path: path,
           cause: FormatException('Unknown series metric: $metric'),
         );
       }
-      final dayKey = _requireString(map, 'dayKey', path);
-      final startTime = _requireTime(map, 'startTime', path);
-      final compact = _compact(map, path);
-      for (var i = 0; i < compact.offsets.length; i++) {
-        samples.add(
-          HealthSample(
-            metric: metric,
-            dayKey: dayKey,
-            sampledAt: startTime.add(Duration(seconds: compact.offsets[i])),
-            value: compact.values[i].toDouble(),
-          ),
-        );
-      }
     }
-    return samples;
+    return _parseSamples(path, data, (map, dayKey, at, value) =>
+      HealthSample(
+        metric: map['metric'] as String,
+        dayKey: dayKey,
+        sampledAt: at,
+        value: value.toDouble(),
+      ));
   }
 
-  List<HeartRateSample> _parseHeartRate(
+  List<T> _parseSamples<T>(
     String path,
     Map<String, dynamic> data,
+    T Function(Map<String, dynamic>, String, DateTime, num) create,
   ) {
-    final list = _list(data, 'days', path);
-    final samples = <HeartRateSample>[];
-    for (final dayObj in list) {
-      final map = Map<String, dynamic>.from(dayObj as Map);
+    final samples = <T>[];
+    for (final packet in _list(data, 'days', path)) {
+      final map = Map<String, dynamic>.from(packet as Map);
       final dayKey = _requireString(map, 'dayKey', path);
       final startTime = _requireTime(map, 'startTime', path);
       final compact = _compact(map, path);
       for (var i = 0; i < compact.offsets.length; i++) {
-        samples.add(
-          HeartRateSample(
-            dayKey: dayKey,
-            sampledAt: startTime.add(Duration(seconds: compact.offsets[i])),
-            bpm: compact.values[i].toInt(),
-          ),
-        );
-      }
-    }
-    return samples;
-  }
-
-  List<TempSample> _parseTemperature(String path, Map<String, dynamic> data) {
-    final list = _list(data, 'days', path);
-    final samples = <TempSample>[];
-    for (final dayObj in list) {
-      final map = Map<String, dynamic>.from(dayObj as Map);
-      final dayKey = _requireString(map, 'dayKey', path);
-      final startTime = _requireTime(map, 'startTime', path);
-      final compact = _compact(map, path);
-      for (var i = 0; i < compact.offsets.length; i++) {
-        samples.add(
-          TempSample(
-            dayKey: dayKey,
-            sampledAt: startTime.add(Duration(seconds: compact.offsets[i])),
-            celsius: compact.values[i].toDouble(),
-          ),
-        );
+        samples.add(create(
+          map, dayKey,
+          startTime.add(Duration(seconds: compact.offsets[i])),
+          compact.values[i],
+        ));
       }
     }
     return samples;
@@ -294,7 +223,7 @@ class MetricsApiClient {
         cause: FormatException('Expected "$key" to be a timestamp'),
       );
     }
-    return parsed.toLocal();
+    return parsed.toUtc();
   }
 
   Map<String, String> _dayQuery(String dayKey) => {
@@ -305,8 +234,6 @@ class MetricsApiClient {
   Map<String, String> _summaryRange(String path, int days) =>
       _range(path, days, maxSummaryDays);
 
-  Map<String, String> _sampleRange(String path, int days) =>
-      _range(path, days, maxSampleDays);
 
   Map<String, String> _range(String path, int days, int cap) {
     if (days < 1) {
@@ -332,9 +259,15 @@ class MetricsApiClient {
     required String to,
     required int cap,
   }) {
-    final start = DateTime.tryParse(from);
-    final end = DateTime.tryParse(to);
-    if (start == null || end == null || end.isBefore(start)) {
+    final DateTime start;
+    final DateTime end;
+    try {
+      start = dayKeyToDate(from);
+      end = dayKeyToDate(to);
+    } on FormatException catch (error) {
+      throw MetricsApiException.malformed(path: path, cause: error);
+    }
+    if (end.isBefore(start)) {
       throw MetricsApiException.malformed(
         path: path,
         cause: const FormatException('Invalid date range'),

@@ -11,11 +11,12 @@ final authKeyStoreProvider = Provider<AuthKeyStore>(
   ),
 );
 
+final authKeyStorageProvider = Provider<AuthKeyStorage>(
+  (ref) => AuthKeyStorage(store: ref.watch(authKeyStoreProvider)),
+);
+
 class AuthKeyStorage {
   final AuthKeyStore _store;
-  // Expose store for callers that need to write arbitrary meta keys
-  // (e.g., sync_fetcher_session persisting strap battery).
-  AuthKeyStore get store => _store;
   AuthKeyStorage({required AuthKeyStore store}) : _store = store;
 
   Future<void> save(String key) async {

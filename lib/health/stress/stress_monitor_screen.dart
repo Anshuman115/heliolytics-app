@@ -54,7 +54,7 @@ class StressMonitorScreen extends ConsumerWidget {
                 error: e,
                 onRetry: () => ref
                     .read(healthDataRefreshCoordinatorProvider)
-                    .retryDay(dayKey, details: true),
+                    .refreshDay(dayKey),
               ),
               data: (bundle) => detail.when(
                 loading: () => const HelioLoading(),
@@ -62,7 +62,7 @@ class StressMonitorScreen extends ConsumerWidget {
                   error: e,
                   onRetry: () => ref
                       .read(healthDataRefreshCoordinatorProvider)
-                      .retryDay(dayKey, details: true),
+                      .refreshDay(dayKey),
                 ),
                 data: (d) => Column(
                   children: [

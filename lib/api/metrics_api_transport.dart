@@ -93,6 +93,15 @@ class MetricsApiException implements Exception {
   }
 }
 
+class ApiNotConfigured extends MetricsApiException {
+  const ApiNotConfigured()
+    : super(
+        type: MetricsApiFailureType.notConfigured,
+        path: '',
+        message: 'Configure Cloud API in Settings before syncing.',
+      );
+}
+
 class _ErrorBody {
   const _ErrorBody(this.code, this.message);
 
@@ -179,11 +188,7 @@ class MetricsApiTransport {
   Future<Uri> requireOrigin() async {
     final base = await _config.readBaseUrl();
     if (base == null) {
-      throw const MetricsApiException(
-        type: MetricsApiFailureType.notConfigured,
-        path: '',
-        message: 'Set the API URL in Settings.',
-      );
+      throw const ApiNotConfigured();
     }
     return _policy.parseOrigin(base);
   }
@@ -191,11 +196,7 @@ class MetricsApiTransport {
   Future<ApiKey> requireApiKey() async {
     final raw = await _config.readApiKey();
     if (raw == null) {
-      throw const MetricsApiException(
-        type: MetricsApiFailureType.notConfigured,
-        path: '',
-        message: 'Enter your phone API key in Settings.',
-      );
+      throw const ApiNotConfigured();
     }
     return ApiKey.parse(raw);
   }

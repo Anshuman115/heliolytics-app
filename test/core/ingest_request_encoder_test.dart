@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/sync/session.dart';
 import 'package:heliolytics/sync/session_catalog.dart';
-import 'package:heliolytics/sync/session_mode.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
 import 'package:heliolytics/sync/ingest_request_encoder.dart';
 
@@ -21,11 +20,6 @@ SyncPayload _payload({
       startedAt: start,
       endedAt: endedAt ?? start.add(const Duration(hours: 8)),
       deviceMac: mac,
-      fetchWindowHours: 24,
-      listenDurationSec: 60,
-      mode: SessionMode.fetchAndListen,
-      entries: const [],
-      unsolicited: const [],
       batteryPercent: 84,
     ),
     catalog: const SessionCatalog(
@@ -109,11 +103,6 @@ void main() {
         sessionId: missing.session.sessionId,
         startedAt: missing.session.startedAt,
         deviceMac: missing.session.deviceMac,
-        fetchWindowHours: 24,
-        listenDurationSec: 60,
-        mode: SessionMode.fetchAndListen,
-        entries: const [],
-        unsolicited: const [],
       ),
       catalog: missing.catalog,
       rawByCode: missing.rawByCode,

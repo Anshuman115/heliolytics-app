@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/core/ist_time.dart';
+import 'package:heliolytics/core/day_key.dart';
 
 final _stepsFmt = NumberFormat.decimalPattern();
 final _dayFmt = DateFormat.MMMEd();
@@ -21,13 +22,12 @@ int _daysBeforeIstToday(DateTime date, DateTime? now) {
 }
 
 String formatDayLabel(String dayKey, {DateTime? now}) {
-  final parts = dayKey.split('-');
-  if (parts.length != 3) return dayKey;
-  final d = DateTime.utc(
-    int.parse(parts[0]),
-    int.parse(parts[1]),
-    int.parse(parts[2]),
-  );
+  final DateTime d;
+  try {
+    d = dayKeyToDate(dayKey);
+  } on FormatException {
+    return dayKey;
+  }
   final diff = _daysBeforeIstToday(d, now);
   if (diff == 0) return 'Today';
   if (diff == 1) return 'Yesterday';
@@ -36,13 +36,12 @@ String formatDayLabel(String dayKey, {DateTime? now}) {
 
 /// Compact label for top-bar date navigation.
 String formatNavDayLabel(String dayKey, {DateTime? now}) {
-  final parts = dayKey.split('-');
-  if (parts.length != 3) return dayKey.toUpperCase();
-  final d = DateTime.utc(
-    int.parse(parts[0]),
-    int.parse(parts[1]),
-    int.parse(parts[2]),
-  );
+  final DateTime d;
+  try {
+    d = dayKeyToDate(dayKey);
+  } on FormatException {
+    return dayKey.toUpperCase();
+  }
   final diff = _daysBeforeIstToday(d, now);
   if (diff == 0) return 'TODAY';
   if (diff == 1) return 'YESTERDAY';
@@ -50,13 +49,12 @@ String formatNavDayLabel(String dayKey, {DateTime? now}) {
 }
 
 String formatSleepComparisonDay(String dayKey) {
-  final parts = dayKey.split('-');
-  if (parts.length != 3) return dayKey;
-  final date = DateTime(
-    int.parse(parts[0]),
-    int.parse(parts[1]),
-    int.parse(parts[2]),
-  );
+  final DateTime date;
+  try {
+    date = dayKeyToDate(dayKey);
+  } on FormatException {
+    return dayKey;
+  }
   return DateFormat('EEE, MMM d').format(date);
 }
 

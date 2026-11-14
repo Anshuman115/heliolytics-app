@@ -1,16 +1,5 @@
 const int istOffsetSec = 5 * 3600 + 30 * 60;
 
-/// IST calendar-day key — matches Python fast_day_key(epoch_sec).
-String istDayKeyFromEpoch(int epochSec) {
-  final dayNum = (epochSec + istOffsetSec) ~/ 86400;
-  final epoch = DateTime.utc(1970, 1, 1).add(Duration(days: dayNum));
-  final m = epoch.month.toString().padLeft(2, '0');
-  final d = epoch.day.toString().padLeft(2, '0');
-  return '${epoch.year}-$m-$d';
-}
-
-String istDayKey(DateTime ts) =>
-    istDayKeyFromEpoch(ts.toUtc().millisecondsSinceEpoch ~/ 1000);
 
 /// Device/catalog roundStart ISO strings are IST wall clock, not UTC.
 DateTime parseRoundStartIst(String raw) {
@@ -41,15 +30,13 @@ int istWallToEpochSec(int y, int mo, int d, int h, int mi, int s) =>
     ).subtract(const Duration(hours: 5, minutes: 30)).millisecondsSinceEpoch ~/
     1000;
 
-DateTime istCutoffDaysAgo(int days) =>
-    DateTime.now().toUtc().subtract(Duration(days: days));
 
 /// IST calendar date of [now], with no time component.
 DateTime istToday({DateTime? now}) {
   final ist = (now ?? DateTime.now()).toUtc().add(
     const Duration(seconds: istOffsetSec),
   );
-  return DateTime(ist.year, ist.month, ist.day);
+  return DateTime.utc(ist.year, ist.month, ist.day);
 }
 
 /// [instant] as an IST wall-clock DateTime, ignoring the phone timezone.
@@ -64,7 +51,7 @@ DateTime istDaysAgo(int days, {DateTime? now}) {
     today.month,
     today.day,
   ).subtract(Duration(days: days));
-  return DateTime(date.year, date.month, date.day);
+  return date;
 }
 
 /// IST wall clock for catalog roundStart (device reports IST, not UTC Z).
@@ -81,5 +68,3 @@ String formatRoundStartIst(DateTime utc) {
       '${p2(h)}:${p2(m)}:${p2(s)}';
 }
 
-bool isOnOrAfterIstDay(DateTime sampleUtc, DateTime cutoffUtc) =>
-    sampleUtc.isAfter(cutoffUtc) || sampleUtc.isAtSameMomentAs(cutoffUtc);

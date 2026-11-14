@@ -6,6 +6,7 @@ import 'package:heliolytics/profile/user_profile.dart';
 import 'package:heliolytics/profile/profile_screen.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
+import 'package:heliolytics/core/day_key.dart';
 
 void main() {
   test('an empty profile sends every nullable key', () {
@@ -47,16 +48,16 @@ void main() {
     expect(birthDateError('12-04-1995'), isNotNull);
     expect(birthDateError('1800-01-01'), isNotNull);
     final future = DateTime.now().add(const Duration(days: 2));
-    expect(birthDateError(formatDateOnly(future)), isNotNull);
+    expect(birthDateError(dayKeyFor(future)), isNotNull);
     expect(birthDateError(''), isNull);
   });
 
   test('a valid birth date round-trips as a date-only string', () {
     final wire = UserProfile(
-      birthDate: parseDateOnly('1995-04-12'),
+      birthDate: dayKeyToDate('1995-04-12'),
     ).toWireJson();
     expect(wire['birthDate'], '1995-04-12');
-    expect(UserProfile.fromJson(wire).birthDate, DateTime(1995, 4, 12));
+    expect(UserProfile.fromJson(wire).birthDate, DateTime.utc(1995, 4, 12));
   });
 
   testWidgets('the profile form labels every field optional', (tester) async {

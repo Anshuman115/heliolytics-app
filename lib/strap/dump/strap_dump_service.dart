@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:heliolytics/strap/link/band_link.dart';
 import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
@@ -79,7 +80,7 @@ class StrapDumpService {
         final code = codes[i];
         final codeHex =
             '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
-        final label = typeCodeLabels[codeHex] ?? 'unknown';
+        final label = strapRecordLabel(code);
 
         log('[$codeHex] Fetching ($label) ...');
         onProgress?.call(i, codes.length, codeHex, 0);

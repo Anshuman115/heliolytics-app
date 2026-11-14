@@ -10,7 +10,7 @@ import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
-import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
+import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/health/monitor/health_monitor_readings.dart';
 import 'package:heliolytics/ui/error_view.dart';
 import 'package:heliolytics/health/monitor/health_metric_grid.dart';
@@ -61,7 +61,7 @@ class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen> {
                 error: e,
                 onRetry: () => ref
                     .read(healthDataRefreshCoordinatorProvider)
-                    .retryDay(widget.dayKey, details: true),
+                    .refreshDay(widget.dayKey),
               ),
               data: (bundle) => _body(ref, bundle),
             ),
@@ -78,11 +78,14 @@ class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen> {
   }
 
   Widget _body(WidgetRef ref, DayBundle bundle) {
-    return FutureBuilder(
-      future: ref.read(dailyBundleCacheStorageProvider).readAllCachedDays(),
-      builder: (context, snap) {
-        final allDays = snap.data ?? const [];
-        return ListView(
+    final history = ref.watch(metricComparisonProvider(widget.dayKey));
+    return history.when(
+      loading: () => const HelioLoading(),
+      error: (error, _) => ErrorView(
+        error: error,
+        onRetry: () => ref.read(healthDataRefreshCoordinatorProvider).refreshDay(widget.dayKey),
+      ),
+      data: (allDays) => ListView(
           padding: const EdgeInsets.fromLTRB(
             HelioSpacing.lg,
             HelioSpacing.lg,
@@ -102,8 +105,7 @@ class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen> {
             HeartRateDaySection(dayKey: widget.dayKey),
             const SizedBox(height: HelioSpacing.xl),
           ],
-        );
-      },
+      ),
     );
   }
 }

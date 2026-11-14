@@ -6,6 +6,12 @@ import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/core/ist_time.dart';
 
 void main() {
+  test('day keys reject rollover dates and use a UTC calendar carrier', () {
+    expect(dayKeyToDate('2028-02-29'), DateTime.utc(2028, 2, 29));
+    expect(() => dayKeyToDate('2026-02-29'), throwsFormatException);
+    expect(() => dayKeyToDate('2026-1-01'), throwsFormatException);
+  });
+
   // IST midnight is 18:30 UTC: 2026-10-21T00:00 IST.
   final beforeMidnight = DateTime.utc(2026, 10, 20, 18, 29, 59);
   final afterMidnight = DateTime.utc(2026, 10, 20, 18, 30);

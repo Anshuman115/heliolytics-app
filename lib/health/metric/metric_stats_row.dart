@@ -61,12 +61,6 @@ class MetricStatsRow extends StatelessWidget {
     );
   }
 
-  String _fmt(double? v) {
-    if (v == null) return '—';
-    if (unit == '°C') return '${v.toStringAsFixed(1)}°C';
-    if (unit == '%') return '${v.round()}%';
-    if (unit == 'ms') return '${v.round()} ms';
-    if (unit == 'bpm' || unit == 'br/min') return '${v.round()}';
-    return v.toStringAsFixed(1);
-  }
+  String _fmt(double? value) =>
+      formatMetricValue(value, unit, style: MetricValueStyle.statistics);
 }

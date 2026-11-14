@@ -11,8 +11,7 @@ import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
 import 'package:heliolytics/strap/link/band_session.dart';
-import 'package:heliolytics/sync/sync_session_log.dart';
-import 'package:heliolytics/sync/sync_setup_connector.dart';
+import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/strap/health_config/strap_health_preferences_storage.dart';
 
 import 'health_config_service_test.dart'
@@ -133,23 +132,13 @@ const _setOn = [0x05, 0x08, 0x03, 0x00, 0x01, 0x31, 0x0b, 0x01];
 const _setLow85 = [0x05, 0x08, 0x03, 0x00, 0x01, 0x32, 0x10, 0x55];
 const _setLow90 = [0x05, 0x08, 0x03, 0x00, 0x01, 0x32, 0x10, 0x5a];
 
+/// Runs setup connect through the orchestrator and records every state it emits.
 Future<List<SessionSnapshot>> _connectForSetup(
   ProviderContainer container,
 ) async {
-  var snapshot = SessionSnapshot.initial;
   final emitted = <SessionSnapshot>[];
-  final setup = Provider<Future<void>>(
-    (ref) => connectForInitialSetup(
-      ref: ref,
-      readState: () => snapshot,
-      sessionLog: SyncSessionLog(),
-      emit: (value) {
-        snapshot = value;
-        emitted.add(value);
-      },
-    ),
-  );
-  await container.read(setup);
+  container.listen(syncOrchestratorProvider, (_, next) => emitted.add(next));
+  await container.read(syncOrchestratorProvider.notifier).connectForSetup();
   return emitted;
 }
 
@@ -662,16 +651,7 @@ void main() {
     ]);
     final session = TestBandSession(() => HealthBandLink(port));
     final (container, _, _) = await harness(session);
-    var snapshot = SessionSnapshot.initial;
-    final setup = Provider<Future<void>>(
-      (ref) => connectForInitialSetup(
-        ref: ref,
-        readState: () => snapshot,
-        sessionLog: SyncSessionLog(),
-        emit: (value) => snapshot = value,
-      ),
-    );
-    await container.read(setup);
+    final snapshot = (await _connectForSetup(container)).last;
     expect(snapshot.state, SessionState.connected);
     expect(port.retired, 0);
     expect(session.isReady, isTrue);
@@ -700,20 +680,8 @@ void main() {
         if (failure != 'read') {
           await preferences.saveAllDay(true);
         }
-        var snapshot = SessionSnapshot.initial;
-        final emitted = <SessionSnapshot>[];
-        final setup = Provider<Future<void>>(
-          (ref) => connectForInitialSetup(
-            ref: ref,
-            readState: () => snapshot,
-            sessionLog: SyncSessionLog(),
-            emit: (value) {
-              snapshot = value;
-              emitted.add(value);
-            },
-          ),
-        );
-        await container.read(setup);
+        final emitted = await _connectForSetup(container);
+        final snapshot = emitted.last;
         final dropsLink = failure == 'ACK';
         expect(
           emitted.map((s) => s.state),
@@ -722,8 +690,7 @@ void main() {
               : contains(SessionState.connected),
         );
         if (dropsLink) {
-          expect(snapshot.error, SessionError.bleDisconnected);
-          expect(snapshot.lastErrorMessage, 'Malformed HEALTH ACK');
+          expect(snapshot.errorMessage, 'Malformed HEALTH ACK');
         } else {
           expect(snapshot.state, SessionState.connected);
           expect(

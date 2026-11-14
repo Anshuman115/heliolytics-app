@@ -49,30 +49,18 @@ class ContinuousHrMetricSection extends StatelessWidget {
         const SizedBox(height: HelioSpacing.lg),
         MetricStatsRow(stats: stats, unit: 'bpm'),
         const SizedBox(height: HelioSpacing.md),
-        HelioSurfaceCard(
-          padding: const EdgeInsets.all(HelioSpacing.sm),
-          child: samples.isEmpty
-              ? Text(
-                  MetricCatalog.byId('continuous_hr')!.detail,
-                  style: HelioTypography.bodyMuted,
-                )
-              : MinuteSeriesChart(
-                  samples: heartRateAsChartSamples(samples),
-                  color: HelioMetricColors.restingHr,
-                  unit: 'bpm',
-                  height: 280,
-                  maxPoints: 1200,
-                  showDots: false,
-                ),
-        ),
-        const SizedBox(height: HelioSpacing.md),
-        HelioSurfaceCard(
-          padding: const EdgeInsets.all(HelioSpacing.lg),
-          child: Text(
-            MetricCatalog.byId('continuous_hr')!.detail,
-            style: HelioTypography.bodyMuted,
+        if (samples.isNotEmpty)
+          HelioSurfaceCard(
+            padding: const EdgeInsets.all(HelioSpacing.sm),
+            child: MinuteSeriesChart(
+              samples: heartRateAsChartSamples(samples),
+              color: HelioMetricColors.restingHr,
+              unit: 'bpm',
+              height: 280,
+              maxPoints: 1200,
+              showDots: false,
+            ),
           ),
-        ),
       ],
     );
   }

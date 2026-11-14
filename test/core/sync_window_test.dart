@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/sync/sync_coverage.dart';
-import 'package:heliolytics/sync/sync_type_catalog.dart';
+import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/sync/sync_window.dart';
 
 void main() {
@@ -86,4 +86,14 @@ void main() {
       );
     },
   );
+
+  test('unavailable coverage backfills every type from the full range', () {
+    final plan = SyncWindow.plan(userBackfillDays: 3, now: now);
+
+    final since = now.subtract(const Duration(days: initialSyncBackfillDays));
+    expect(plan.anchorSince, since);
+    for (final code in productionFetchTypeCodes) {
+      expect(SyncWindow.sinceForType(plan, code), since);
+    }
+  });
 }

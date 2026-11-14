@@ -38,11 +38,7 @@ void main() {
     tester,
   ) async {
     final container = _container(
-      (ref, key) async => throw const MetricsApiException(
-        type: MetricsApiFailureType.notConfigured,
-        path: '/api/daily-metrics',
-        message: 'Configure Cloud API in Settings before syncing.',
-      ),
+      (ref, key) async => throw const ApiNotConfigured(),
     );
 
     await tester.pumpWidget(
@@ -58,6 +54,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(ErrorView), findsOneWidget);
+    expect(find.text('Cloud API settings'), findsOneWidget);
   });
 
   testWidgets('a valid empty bundle is shown as no data', (tester) async {

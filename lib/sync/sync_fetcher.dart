@@ -1,159 +1,109 @@
 import 'dart:typed_data';
 
-import 'package:heliolytics/core/constants.dart';
-import 'package:heliolytics/sync/dump_entry.dart';
-import 'package:heliolytics/sync/session_mode.dart';
-import 'package:heliolytics/sync/session_state.dart';
+import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/strap/health_config/strap_health_config.dart';
-import 'package:heliolytics/sync/sync_payload.dart';
-import 'package:heliolytics/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/strap/link/band_link.dart';
 import 'package:heliolytics/strap/link/band_link_port.dart';
-import 'package:heliolytics/sync/sync_fetch_outcome.dart';
-import 'package:heliolytics/sync/sync_fetcher_session.dart';
-import 'package:heliolytics/sync/sync_type_catalog.dart';
-import 'package:heliolytics/sync/sync_type_fetch.dart';
+import 'package:heliolytics/sync/dump_entry.dart';
+import 'package:heliolytics/sync/dump_status.dart';
+import 'package:heliolytics/sync/session.dart';
+import 'package:heliolytics/sync/session_catalog.dart';
+import 'package:heliolytics/sync/sync_log.dart';
+import 'package:heliolytics/sync/sync_payload.dart';
 import 'package:heliolytics/sync/sync_window.dart';
 import 'package:heliolytics/sync/sync_window_plan.dart';
-import 'package:heliolytics/sync/sync_session_port.dart';
 
-typedef TypeProgressFn = void Function(String code, TypeCodeResult result);
-typedef BandLinkFactory = BandLinkPort Function(void Function(String) log);
+/// Fetches every production record type over a connected [client] and returns
+/// the finished session in memory. Throws [BandLinkDisconnectedException] when
+/// the strap drops mid-fetch; any other per-type failure is recorded in the
+/// catalog and the fetch continues.
+Future<SyncPayload> fetchSession({
+  required BandLinkPort client,
+  required String? deviceMac,
+  required SyncWindowPlan plan,
+  HealthConfigSnapshot? strapConfig,
+}) async {
+  final startedAt = DateTime.now().toUtc();
+  final entries = <DumpEntry>[];
+  final rawByCode = <String, Uint8List>{};
 
-class SyncFetcher {
-  final void Function(String) log;
-  final SyncSessionPort store;
-  final AuthKeyStorage auth;
-  final BandLinkFactory linkFactory;
-
-  SyncFetcher({
-    required this.log,
-    required this.store,
-    required this.auth,
-    BandLinkFactory? linkFactory,
-  }) : linkFactory = linkFactory ?? ((l) => BandLink(l));
-
-  Future<SyncFetchOutcome?> run({
-    required String mac,
-    required Uint8List authKey,
-    required SyncWindowPlan plan,
-    String? singleTypeCode,
-    HealthConfigSnapshot? strapConfig,
-    BandLinkPort? client,
-    bool disconnectAfter = true,
-    void Function(String code)? onTypeStart,
-    TypeProgressFn? onTypeProgress,
-  }) async {
-    if (singleTypeCode != null && !isProductionFetchType(singleTypeCode)) {
-      log('✗ forbidden production refetch $singleTypeCode');
-      return null;
-    }
-    final owned = client == null;
-    final link = client ?? linkFactory(log);
-    if (owned) {
-      var authed = await link.connectAndAuth(mac: mac, authKey: authKey);
-      if (!authed) {
-        log('• connect/auth failed — retrying once');
-        await Future<void>.delayed(const Duration(seconds: 1));
-        authed = await link.connectAndAuth(mac: mac, authKey: authKey);
-      }
-      if (!authed) return null;
-    }
+  for (final type in productionRecordTypes) {
+    syncLog('Fetching ${type.key} (${type.label}) ...');
     try {
-      return await fetch(
-        client: link,
-        mac: mac,
-        plan: plan,
-        singleTypeCode: singleTypeCode,
-        strapConfig: strapConfig,
-        onTypeStart: onTypeStart,
-        onTypeProgress: onTypeProgress,
+      final fetched = await client.fetchCode(
+        type.code,
+        SyncWindow.sinceForType(plan, type.key),
       );
-    } finally {
-      if (owned && disconnectAfter) await link.disconnect();
+      final entry = _entryFor(type, fetched);
+      entries.add(entry);
+      if (entry.status == DumpStatus.ok) rawByCode[type.key] = fetched.raw;
+    } on BandLinkDisconnectedException {
+      rethrow;
+    } catch (e) {
+      syncLog('  ✗ ${type.key}: ERROR — $e');
+      entries.add(_unfetched(type));
     }
   }
 
-  Future<SyncFetchOutcome?> fetch({
-    required BandLinkPort client,
-    required String mac,
-    required SyncWindowPlan plan,
-    String? singleTypeCode,
-    HealthConfigSnapshot? strapConfig,
-    void Function(String code)? onTypeStart,
-    TypeProgressFn? onTypeProgress,
-  }) async {
-    if (singleTypeCode != null && !isProductionFetchType(singleTypeCode)) {
-      log('✗ forbidden production refetch $singleTypeCode');
-      return null;
-    }
-    final codes = singleTypeCode == null
-        ? productionFetchTypeCodes
-        : <String>[singleTypeCode];
+  int count(DumpStatus status) =>
+      entries.where((entry) => entry.status == status).length;
+  syncLog(
+    '═══ DONE ═══  ${count(DumpStatus.ok)} ok  '
+    '${count(DumpStatus.empty)} empty  ${count(DumpStatus.rejected)} rejected',
+  );
 
-    final requestedHours = DateTime.now().difference(plan.anchorSince).inHours;
-    final hours = requestedHours < 1 ? 1 : requestedHours;
-    final sessionId = await store.createSession(
-      deviceMac: mac,
-      fetchWindowHours: hours,
-      listenDurationSec: 0,
-      mode: SessionMode.fetchAndListen,
-    );
-
-    final entries = <DumpEntry>[];
-    final rawByCode = <String, Uint8List>{};
-    final results = <TypeCodeResult>[];
-
-    for (final codeStr in codes) {
-      onTypeStart?.call(codeStr);
-      log('Fetching $codeStr (${typeCodeLabels[codeStr] ?? codeStr}) ...');
-      try {
-        final typeInt = int.parse(
-          codeStr.startsWith('0x') ? codeStr.substring(2) : codeStr,
-          radix: 16,
-        );
-        final fetched = await client.fetchCode(
-          typeInt,
-          SyncWindow.sinceForType(plan, codeStr),
-        );
-        if (fetched.outcome == TypeFetchOutcome.disconnected) {
-          throw const BandLinkDisconnectedException();
-        }
-        final parsed = SyncTypeFetch.run(
-          codeStr: codeStr,
-          fetch: fetched,
-          log: log,
-        );
-        results.add(parsed.result);
-        onTypeProgress?.call(codeStr, parsed.result);
-        entries.add(parsed.entry);
-        if (parsed.raw != null) rawByCode[codeStr] = parsed.raw!;
-      } on BandLinkDisconnectedException {
-        rethrow;
-      } catch (e) {
-        log('  ✗ $codeStr: ERROR — $e');
-        final err = SyncTypeFetch.errorResult(codeStr, e);
-        results.add(err);
-        onTypeProgress?.call(codeStr, err);
-        entries.add(SyncTypeFetch.errorEntry(codeStr, e));
-      }
-    }
-
-    final catalog = buildCatalog(sessionId, entries, strapConfig: strapConfig);
-    final session = await finalizeFetchSession(
-      store: store,
+  final sessionId = startedAt.microsecondsSinceEpoch.toString();
+  return SyncPayload(
+    session: Session(
       sessionId: sessionId,
-      catalog: catalog,
-      client: client,
-      auth: auth,
-    );
-    return SyncFetchOutcome(
-      payload: SyncPayload(
-        session: session,
-        catalog: catalog,
-        rawByCode: Map.unmodifiable(rawByCode),
-      ),
-      typeResults: results,
-    );
-  }
+      startedAt: startedAt,
+      endedAt: DateTime.now().toUtc(),
+      deviceMac: deviceMac,
+      batteryPercent: client.batteryPercent,
+    ),
+    catalog: SessionCatalog(
+      sessionId: sessionId,
+      chunked: List.unmodifiable(entries),
+      unsolicited: const [],
+      strapConfig: strapConfig,
+    ),
+    rawByCode: Map.unmodifiable(rawByCode),
+  );
 }
+
+DumpEntry _entryFor(StrapRecordType type, TypeFetchResult fetched) {
+  switch (fetched.outcome) {
+    case TypeFetchOutcome.disconnected:
+      throw const BandLinkDisconnectedException();
+    case TypeFetchOutcome.timedOut:
+      syncLog('  ✗ ${type.key}: timed out');
+      return _unfetched(type);
+    case TypeFetchOutcome.complete:
+      break;
+  }
+  final raw = fetched.raw;
+  final DumpStatus status;
+  if (raw.isNotEmpty) {
+    status = DumpStatus.ok;
+    syncLog('  ✓ ${type.key}: ${raw.length} bytes');
+  } else if (fetched.expected < 0) {
+    status = DumpStatus.rejected;
+    syncLog('  — ${type.key}: rejected');
+  } else {
+    status = DumpStatus.empty;
+    syncLog('  — ${type.key}: empty');
+  }
+  return DumpEntry(
+    code: type.key,
+    status: status,
+    // Catalog `samples` has always been bytes / 4 whatever the record size;
+    // kept so catalog.json values do not change.
+    samples: raw.length ~/ 4,
+    bytes: raw.length,
+    file: type.rawFileName,
+    roundStart: fetched.roundStart,
+    roundSegments: fetched.roundSegments,
+  );
+}
+
+DumpEntry _unfetched(StrapRecordType type) =>
+    DumpEntry(code: type.key, status: DumpStatus.unknown, samples: 0, bytes: 0);

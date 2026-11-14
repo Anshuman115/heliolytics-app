@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:heliolytics/strap/link/band_link_port.dart';
+import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/strap/fetch/type_sync_engine.dart';
 import 'package:heliolytics/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/strap/link/encrypted_endpoint.dart';
@@ -61,7 +62,6 @@ class BandLink implements BandLinkPort {
   StreamSubscription<List<int>>? _dataSub;
   StreamSubscription<BluetoothConnectionState>? _connSub;
 
-  @override
   Future<bool> connectAndAuth({
     required String mac,
     required Uint8List authKey,
@@ -221,43 +221,54 @@ class BandLink implements BandLinkPort {
     onUpdate?.call();
   }
 
-  /// Fetch one type code, returns raw bytes.
-  /// Probes first — if expected packets > [maxExpected], skips the download
-  /// and returns the packet count as a 4-byte LE integer (for logging).
-  /// This prevents 0x07 GPS / other huge types from hanging the scan.
+  /// Fetches one production record type. Workout streams are small and slow,
+  /// so they get fewer rounds and a shorter timeout than the rest.
   @override
-  Future<TypeFetchResult> fetchCode(int code, DateTime since) async {
+  Future<TypeFetchResult> fetchCode(int code, DateTime since) {
+    final workout = strapRecordType(code)?.isWorkout ?? false;
+    return _fetch(
+      code,
+      since,
+      maxRounds: workout ? 100 : 400,
+      timeout: workout
+          ? const Duration(seconds: 150)
+          : const Duration(minutes: 10),
+    );
+  }
+
+  /// Fetch a single type code for the raw dump diagnostic: a per-code
+  /// [timeout] (default 15s) for silent codes and no practical round limit.
+  Future<TypeFetchResult> dumpCode(
+    int code,
+    DateTime since, {
+    Duration timeout = const Duration(seconds: 15),
+  }) => _fetch(code, since, maxRounds: 9999, timeout: timeout);
+
+  /// On timeout the engine ACKs the strap and returns what it has received.
+  Future<TypeFetchResult> _fetch(
+    int code,
+    DateTime since, {
+    required int maxRounds,
+    required Duration timeout,
+  }) async {
     final f = fetcher;
     if (f == null) {
       return (
         raw: Uint8List(0),
         expected: -1,
-        skipped: false,
         outcome: TypeFetchOutcome.disconnected,
         roundStart: null,
         roundSegments: <SyncPageAnchor>[],
       );
     }
 
-    final isWorkout = code == 0x05 || code == 0x06;
-    await f.fetchType(
-      code,
-      since,
-      probeOnly: false,
-      maxRounds: isWorkout ? 100 : 400,
-      timeout: isWorkout
-          ? const Duration(seconds: 150)
-          : const Duration(minutes: 10),
-    );
+    await f.fetchType(code, since, maxRounds: maxRounds, timeout: timeout);
     final expected = f.lastExpected;
-    final roundStart = f.firstRoundStart;
     final roundSegments = List<SyncPageAnchor>.from(f.roundSegments);
-
     if (expected < 0) {
       return (
         raw: Uint8List(0),
         expected: expected,
-        skipped: false,
         outcome: f.lastOutcome,
         roundStart: null,
         roundSegments: roundSegments,
@@ -267,77 +278,18 @@ class BandLink implements BandLinkPort {
     return (
       raw: f.lastRaw,
       expected: expected,
-      skipped: false,
       outcome: f.lastOutcome,
-      roundStart: roundStart,
+      roundStart: f.firstRoundStart,
       roundSegments: roundSegments,
     );
   }
 
-  /// Fetch a single type code for the raw dump diagnostic.
-  /// Unlike [fetchCode] (used by normal sync), this method:
-  ///   - Accepts a per-code [timeout] (default 15s) to handle silent codes
-  ///   - Uses the engine's internal timeout which sends ACK on expiry
-  ///   - Has no round limit to allow full data download
-  ///   - Does NOT affect normal sync behavior
-  Future<TypeFetchResult> dumpCode(
-    int code,
-    DateTime since, {
-    Duration timeout = const Duration(seconds: 15),
-  }) async {
-    final f = fetcher;
-    if (f == null) {
-      return (
-        raw: Uint8List(0),
-        expected: -1,
-        skipped: false,
-        outcome: TypeFetchOutcome.disconnected,
-        roundStart: null,
-        roundSegments: <SyncPageAnchor>[],
-      );
-    }
-
-    await f.fetchType(
-      code,
-      since,
-      probeOnly: false,
-      maxRounds: 9999,
-      timeout: timeout,
-    );
-    final expected = f.lastExpected;
-    final roundStart = f.firstRoundStart;
-    final roundSegments = List<SyncPageAnchor>.from(f.roundSegments);
-
-    if (expected < 0) {
-      return (
-        raw: Uint8List(0),
-        expected: expected,
-        skipped: false,
-        outcome: f.lastOutcome,
-        roundStart: null,
-        roundSegments: roundSegments,
-      );
-    }
-    return (
-      raw: f.lastRaw,
-      expected: expected,
-      skipped: false,
-      outcome: f.lastOutcome,
-      roundStart: roundStart,
-      roundSegments: roundSegments,
-    );
-  }
-
-  @override
   Future<void> startLiveHeartRate() => _liveHr?.start() ?? Future.value();
 
-  @override
   Future<void> stopLiveHeartRate() => _liveHr?.stop() ?? Future.value();
 
-  @override
   Stream<int>? get liveBpmStream => _liveHr?.bpmStream;
 
-  @override
   bool get isLiveHeartRateActive => _liveHr?.isRunning ?? false;
 
   /// True when post-auth encrypted comms are ready on an active GATT link.
@@ -474,7 +426,6 @@ class BandLink implements BandLinkPort {
     }
   }
 
-  @override
   Future<void> disconnect() async {
     fetcher?.abortDisconnected();
     comms?.close();

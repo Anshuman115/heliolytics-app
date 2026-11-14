@@ -5,7 +5,6 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/sync/session_state.dart';
 import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/sync/sync_status.dart';
 import 'package:heliolytics/settings/device_status_actions.dart';
 
 class DeviceStatusCard extends StatelessWidget {
@@ -52,9 +51,9 @@ class DeviceStatusCard extends StatelessWidget {
                         _statusDot(),
                         const SizedBox(width: HelioSpacing.xs),
                         Text(
-                          syncStatusLabel(state).toUpperCase(),
+                          _statusLabel(state).toUpperCase(),
                           style: HelioTypography.capsLabel.copyWith(
-                            color: syncStatusColor(state),
+                            color: _statusColor(state),
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -107,7 +106,7 @@ class DeviceStatusCard extends StatelessWidget {
     width: 7,
     height: 7,
     decoration: BoxDecoration(
-      color: syncStatusColor(state),
+      color: _statusColor(state),
       shape: BoxShape.circle,
     ),
   );
@@ -140,3 +139,20 @@ class DeviceStatusCard extends StatelessWidget {
     ),
   );
 }
+
+Color _statusColor(SessionState state) => switch (state) {
+  SessionState.connected => HelioColors.optimalGreen,
+  SessionState.fetching ||
+  SessionState.connecting => HelioColors.recoveryMid,
+  SessionState.error => HelioColors.recoveryLow,
+  SessionState.noAuthKey || SessionState.idle => HelioColors.textMuted,
+};
+
+String _statusLabel(SessionState state) => switch (state) {
+  SessionState.idle => 'Ready to sync',
+  SessionState.noAuthKey => 'Auth key required',
+  SessionState.connecting => 'Connecting…',
+  SessionState.connected => 'Connected',
+  SessionState.fetching => 'Syncing data…',
+  SessionState.error => 'Sync error',
+};

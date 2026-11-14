@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/components/helio_score_ring.dart';
-import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/metric_catalog.dart';
-import 'package:heliolytics/health/metric/metric_progress.dart';
 
 class MetricDetailHero extends StatelessWidget {
   const MetricDetailHero({
@@ -18,15 +16,13 @@ class MetricDetailHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = definition.id == 'readiness'
-        ? recoveryColorForBand(day.readinessBand)
-        : definition.color;
+    final color = definition.displayColor(day);
     return Padding(
       padding: const EdgeInsets.only(bottom: HelioSpacing.xl),
       child: Center(
         child: HelioScoreRing(
           size: HelioRingSize.heroXl,
-          progress: _progress(),
+          progress: definition.progress(day) ?? 0,
           label: definition.title,
           value: definition.summaryValue(day),
           color: color,
@@ -37,11 +33,4 @@ class MetricDetailHero extends StatelessWidget {
     );
   }
 
-  double? _progress() => switch (definition.id) {
-    'readiness' => metricProgress(MetricKind.readiness, day.readiness),
-    'sleep' => metricProgress(MetricKind.sleep, day.sleepScore),
-    'pai' => metricProgress(MetricKind.pai, day.paiScore),
-    'load' => metricProgress(MetricKind.load, day.trainingLoad),
-    _ => null,
-  };
 }

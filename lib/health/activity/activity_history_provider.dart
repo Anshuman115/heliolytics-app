@@ -5,6 +5,7 @@ import 'package:heliolytics/health/activity/activity_metric.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
+import 'package:heliolytics/health/data/health_data_revision.dart';
 
 /// One `/activities` call, partitioned by kind without hiding failures.
 class ActivityHistory {
@@ -12,39 +13,15 @@ class ActivityHistory {
 
   final List<ActivityMetric> activities;
 
-  List<ActivityMetric> get workouts =>
-      activities.where((a) => a.isWorkout).toList();
-
-  List<ActivityMetric> get autoActivities =>
-      activities.where((a) => !a.isWorkout).toList();
 }
 
 final activityHistoryProvider = FutureProvider<ActivityHistory>((ref) async {
+  ref.watch(healthDataRevisionProvider);
   final configured = await ref.watch(apiConfiguredProvider.future);
-  if (!configured) {
-    throw const MetricsApiException(
-      type: MetricsApiFailureType.notConfigured,
-      path: '/api/activities',
-      message: cloudApiRequiredBeforeSyncMessage,
-    );
-  }
+  if (!configured) throw const ApiNotConfigured();
   final activities = await ref
       .read(metricsApiClientProvider)
       .fetchActivities(windowDays: devWorkoutFetchDays);
   return ActivityHistory(activities: activities);
 });
 
-final activitiesByDayProvider = Provider<Map<String, List<ActivityMetric>>>((
-  ref,
-) {
-  final history = ref.watch(activityHistoryProvider).valueOrNull;
-  if (history == null) return {};
-  final out = <String, List<ActivityMetric>>{};
-  for (final activity in history.activities) {
-    out.putIfAbsent(activity.dayKey, () => []).add(activity);
-  }
-  for (final list in out.values) {
-    list.sort((a, b) => a.startedAt.compareTo(b.startedAt));
-  }
-  return out;
-});

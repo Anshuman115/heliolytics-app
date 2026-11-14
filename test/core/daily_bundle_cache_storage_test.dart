@@ -34,14 +34,12 @@ void main() {
 
     final loaded = await storage.read('2026-08-01');
     expect(loaded?.day?.dayKey, '2026-08-01');
-    expect((await storage.readAllCachedDays()).single.dayKey, '2026-08-01');
   });
 
   test('an undecodable entry is a cache miss', () async {
     await box.put('2026-08-01', 'not json');
 
     expect(await storage.read('2026-08-01'), isNull);
-    expect(await storage.readAllCachedDays(), isEmpty);
   });
 
   test('clear drops every entry', () async {

@@ -5,7 +5,8 @@ import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/heart_rate/hr_sample.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
 
-
+import 'package:heliolytics/health/data/health_data_revision.dart';
+import 'package:heliolytics/api/metrics_api_transport.dart';
 /// Heavy per-minute datasets (series, continuous HR, temperature) used only by
 /// detail/monitor screens. Loads lazily on first watch and is cached for the
 /// session; invalidated on sync.
@@ -34,9 +35,9 @@ final detailMetricsProvider = FutureProvider.family<DetailMetrics, String>((
   ref,
   dayKey,
 ) async {
-  ref.keepAlive();
-  final configured = await ref.read(apiConfiguredProvider.future);
-  if (!configured) return const DetailMetrics();
+  ref.watch(healthDataRevisionProvider);
+  final configured = await ref.watch(apiConfiguredProvider.future);
+  if (!configured) throw const ApiNotConfigured();
   final client = ref.read(metricsApiClientProvider);
   final results = await Future.wait<Object>([
     client.fetchSeriesForDay(dayKey),

@@ -11,6 +11,7 @@ import 'package:heliolytics/health/metric/scalar_metric_section.dart';
 import 'package:heliolytics/health/sleep/sleep_metric_body.dart';
 import 'package:heliolytics/health/activity/strain_metric_section.dart';
 import 'package:heliolytics/health/metric/temperature_metric_section.dart';
+import 'package:heliolytics/ui/components/helio_surface_card.dart';
 
 class MetricDetailBody extends StatelessWidget {
   final MetricDef definition;
@@ -28,7 +29,23 @@ class MetricDetailBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (definition.id == 'sleep') {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _readings(),
+        if (definition.showDescription) ...[
+          const SizedBox(height: HelioSpacing.lg),
+          HelioSurfaceCard(
+            padding: const EdgeInsets.all(HelioSpacing.lg),
+            child: Text(definition.detail, style: HelioTypography.bodyMuted),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _readings() {
+    if (definition.body == MetricBody.sleep) {
       return SleepMetricBody(
         bundle: bundle,
         dayKey: dayKey,
@@ -36,23 +53,20 @@ class MetricDetailBody extends StatelessWidget {
       );
     }
     final day = bundle.day;
-    if (definition.id == 'readiness') {
+    if (definition.body == MetricBody.recovery) {
       if (day == null) return const _NoDayData();
       return RecoveryMetricSection(day: day);
     }
-    if (definition.id == 'continuous_hr') {
+    if (definition.body == MetricBody.heartRate) {
       return ContinuousHrMetricSection(
         day: day,
         samples: detail.heartRateFor(dayKey),
       );
     }
-    if (definition.id == 'temperature') {
+    if (definition.body == MetricBody.temperature) {
       return TemperatureMetricSection(samples: detail.tempFor(dayKey));
     }
-    if (definition.id == 'pai') {
-      return ScalarMetricSection(definition: definition, bundle: bundle);
-    }
-    if (definition.id == 'load') {
+    if (definition.body == MetricBody.strain) {
       if (day == null) return const _NoDayData();
       return StrainMetricSection(
         definition: definition,
@@ -64,7 +78,7 @@ class MetricDetailBody extends StatelessWidget {
       return MetricSeriesSection(
         definition: definition,
         day: day,
-        samples: detail.seriesFor(dayKey, key),
+        samples: detail.seriesFor(dayKey, key.name),
       );
     }
     return ScalarMetricSection(definition: definition, bundle: bundle);

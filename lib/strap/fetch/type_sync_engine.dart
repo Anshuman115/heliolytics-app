@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:heliolytics/strap/fetch/activity_parser.dart';
+import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/strap/link/band_link_port.dart';
 import 'package:heliolytics/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/strap/fetch/huami_time.dart';
@@ -31,7 +32,6 @@ class TypeSyncEngine {
   Future<Uint8List> fetchType(
     int code,
     DateTime since, {
-    bool probeOnly = false,
     int maxRounds = 20,
     Duration timeout = const Duration(seconds: 30),
   }) {
@@ -39,17 +39,13 @@ class TypeSyncEngine {
     lastExpected = -1;
     firstRoundStart = null;
     roundSegments.clear();
-    final job = _FetchJob(code, since)
-      ..probeOnly = probeOnly
-      ..maxRounds = maxRounds;
+    final job = _FetchJob(code, since)..maxRounds = maxRounds;
     _job = job;
     _startRound();
     return job.completer.future.timeout(
       timeout,
       onTimeout: () {
-        if (!probeOnly) {
-          log?.call('  fetch 0x${code.toRadixString(16)} timed out');
-        }
+        log?.call('  fetch 0x${code.toRadixString(16)} timed out');
         lastRaw = job.allRaw.toBytes();
         lastOutcome = TypeFetchOutcome.timedOut;
         _job = null;
@@ -75,12 +71,10 @@ class TypeSyncEngine {
     job.data.clear();
     job.lastCounter = -1;
     job.rounds++;
-    if (!job.probeOnly) {
-      log?.call(
-        '  request round ${job.rounds}: 0x${job.code.toRadixString(16)} '
-        'from ${job.since.toIso8601String()}',
-      );
-    }
+    log?.call(
+      '  request round ${job.rounds}: 0x${job.code.toRadixString(16)} '
+      'from ${job.since.toIso8601String()}',
+    );
     final cmd = <int>[
       _cmdStartDate,
       job.code,
@@ -110,9 +104,7 @@ class TypeSyncEngine {
       }
       lastExpected = parsed.expected;
       if (parsed.expected == 0) {
-        if (!job.probeOnly) {
-          log?.call('  round ${job.rounds}: expect 0 pkts');
-        }
+        log?.call('  round ${job.rounds}: expect 0 pkts');
         _ackThenFinish();
         return;
       }
@@ -123,16 +115,10 @@ class TypeSyncEngine {
       }
       job.roundStart = roundStart;
       firstRoundStart ??= roundStart;
-      if (!job.probeOnly) {
-        log?.call(
-          '  round ${job.rounds}: expect ${parsed.expected} pkts '
-          'since ${roundStart.toIso8601String()}',
-        );
-      }
-      if (job.probeOnly) {
-        _ackThenFinish();
-        return;
-      }
+      log?.call(
+        '  round ${job.rounds}: expect ${parsed.expected} pkts '
+        'since ${roundStart.toIso8601String()}',
+      );
       writeControl([_cmdFetchData]);
     } else if (cmd == _cmdFetchData) {
       if (status != 0x01) {
@@ -173,9 +159,12 @@ class TypeSyncEngine {
     log?.call('  round ${job.rounds}: ${raw.length}B raw');
 
     if (job.rounds < job.maxRounds) {
+      final type = strapRecordType(job.code);
       final last = ActivityParser.lastSampleTime(
-        job.code,
-        job.code == 0x05 ? job.allRaw.toBytes() : raw,
+        type,
+        type?.layout == RecordLayout.workoutSummary
+            ? job.allRaw.toBytes()
+            : raw,
         job.roundStart,
       );
       if (last != null) {
@@ -183,7 +172,7 @@ class TypeSyncEngine {
         final now = DateTime.now();
         if (nextSince.isBefore(now.subtract(const Duration(seconds: 30))) &&
             nextSince.isAfter(job.since)) {
-          if (job.code == 0x05 || job.code == 0x06) {
+          if (type!.isWorkout) {
             log?.call('  workouts paging from ${nextSince.toIso8601String()}');
           }
           job.since = nextSince;
@@ -211,9 +200,7 @@ class TypeSyncEngine {
   void _finish(String reason) {
     final job = _job;
     if (job == null) return;
-    if (!job.probeOnly) {
-      log?.call('  finish 0x${job.code.toRadixString(16)}: $reason');
-    }
+    log?.call('  finish 0x${job.code.toRadixString(16)}: $reason');
     lastRaw = job.allRaw.toBytes();
     _job = null;
     if (!job.completer.isCompleted) job.completer.complete(lastRaw);
@@ -229,7 +216,6 @@ class _FetchJob {
   DateTime roundStart;
   final BytesBuilder data = BytesBuilder();
   final BytesBuilder allRaw = BytesBuilder();
-  bool probeOnly = false;
   int maxRounds = 20;
   int lastCounter = -1;
   int rounds = 0;

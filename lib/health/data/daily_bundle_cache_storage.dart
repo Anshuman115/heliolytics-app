@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
-import 'package:heliolytics/health/data/day_metric.dart';
 
 /// Per-day bundle cache in a Hive box opened at startup in main.dart. Each
 /// entry is a JSON-encoded [DayBundle] keyed by dayKey, so the box stays a
@@ -50,22 +49,6 @@ class DailyBundleCacheStorage {
     await _box?.delete(dayKey);
   }
 
-  /// Cached DayMetric values, skipping days with no metric or corrupt entry.
-  Future<List<DayMetric>> readAllCachedDays() async {
-    final box = _box;
-    if (box == null) return const [];
-    final out = <DayMetric>[];
-    for (final entry in box.toMap().entries) {
-      try {
-        final map = Map<String, dynamic>.from(jsonDecode(entry.value) as Map);
-        final day = DayBundle.fromJson(map).day;
-        if (day != null) out.add(day);
-      } catch (_) {
-        // Skip this one entry, keep the rest.
-      }
-    }
-    return out;
-  }
 }
 
 final dailyBundleCacheStorageProvider = Provider<DailyBundleCacheStorage>((

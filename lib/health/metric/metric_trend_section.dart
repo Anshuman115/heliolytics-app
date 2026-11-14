@@ -5,10 +5,10 @@ import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/metric_catalog.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/core/ist_time.dart';
+import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/health/metric/daily_metric_trend_chart.dart';
 import 'package:heliolytics/health/metric/metric_trend_controls.dart';
 
@@ -32,11 +32,11 @@ class _MetricTrendSectionState extends ConsumerState<MetricTrendSection> {
   Widget build(BuildContext context) {
     final (from, to) = _periodBounds();
     final asyncDays = ref.watch(
-      metricTrendRangeProvider((from: _formatDay(from), to: _formatDay(to))),
+      metricTrendRangeProvider((from: dayKeyFor(from), to: dayKeyFor(to))),
     );
     final points =
         asyncDays.valueOrNull
-            ?.map((day) => (day: day, value: _value(day)))
+            ?.map((day) => (day: day, value: widget.definition.value(day)?.toDouble()))
             .where((point) => point.value != null)
             .map((point) => (day: point.day, value: point.value!))
             .toList() ??
@@ -98,35 +98,16 @@ class _MetricTrendSectionState extends ConsumerState<MetricTrendSection> {
     );
   }
 
-  double? _value(DayMetric day) => switch (widget.definition.id) {
-    'readiness' => day.readiness?.toDouble(),
-    'sleep' => day.sleepScore?.toDouble(),
-    'stress' => day.stressAvg?.toDouble(),
-    'hrv' => day.hrvRmssd?.toDouble(),
-    'rhr' => day.restingHr?.toDouble(),
-    'spo2' => day.spo2Avg,
-    'resp_rate' => day.respRate?.toDouble(),
-    'temperature' => day.skinTempNightC,
-    'pai' => day.paiScore?.toDouble(),
-    'load' => day.trainingLoad,
-    'steps' => day.steps?.toDouble(),
-    'calories' => day.workoutCalories?.toDouble(),
-    _ => null,
-  };
 
   (DateTime, DateTime) _periodBounds() {
     final anchor = widget.anchorDayKey == null
         ? istToday()
-        : DateTime.parse(widget.anchorDayKey!);
+        : dayKeyToDate(widget.anchorDayKey!);
     final today = DateTime.utc(anchor.year, anchor.month, anchor.day);
     final to = today.subtract(Duration(days: days * periodOffset));
     return (to.subtract(Duration(days: days - 1)), to);
   }
 
-  String _formatDay(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
 
   String _periodLabel(DateTime from, DateTime to) {
     final start = DateFormat('MMM d').format(from).toUpperCase();
@@ -147,9 +128,7 @@ class _Average extends StatelessWidget {
       Text('AVERAGE', style: HelioTypography.capsLabel),
       const SizedBox(height: HelioSpacing.xs),
       Text(
-        value == null
-            ? '—'
-            : '${unit == '°C' ? value!.toStringAsFixed(1) : value!.round()}${unit.isEmpty ? '' : ' $unit'}',
+        formatMetricValue(value, unit),
         style: HelioTypography.scoreLarge.copyWith(fontSize: 36),
       ),
     ],

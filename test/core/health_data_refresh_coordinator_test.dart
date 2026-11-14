@@ -13,6 +13,7 @@ import 'package:heliolytics/sync/sync_status_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
+import 'package:heliolytics/health/data/health_data_revision.dart';
 
 const _key =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
@@ -32,6 +33,7 @@ void main() {
           _RecordingBundleCache(events),
         ),
         dayBundleProvider.overrideWith((ref, key) async {
+          ref.watch(healthDataRevisionProvider);
           events.add('bundle-load:$key');
           return DayBundle(day: _day(key));
         }),
@@ -62,22 +64,27 @@ void main() {
           _RecordingBundleCache(events),
         ),
         dayBundleProvider.overrideWith((ref, key) async {
+          ref.watch(healthDataRevisionProvider);
           built('bundle');
           return DayBundle(day: _day(key));
         }),
         activityHistoryProvider.overrideWith((ref) async {
+          ref.watch(healthDataRevisionProvider);
           built('history');
           return const ActivityHistory();
         }),
         detailMetricsProvider.overrideWith((ref, key) async {
+          ref.watch(healthDataRevisionProvider);
           built('detail');
           return const DetailMetrics();
         }),
         metricTrendProvider.overrideWith((ref, days) async {
+          ref.watch(healthDataRevisionProvider);
           built('trend');
           return const <DayMetric>[];
         }),
         syncStatusProvider.overrideWith((ref) async {
+          ref.watch(healthDataRevisionProvider);
           built('status');
           return const SyncStatus();
         }),

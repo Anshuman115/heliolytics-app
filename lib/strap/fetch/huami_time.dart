@@ -21,16 +21,6 @@ class HuamiTime {
     return out;
   }
 
-  /// Parse a 4-byte Unix timestamp (seconds since epoch, little-endian)
-  /// used in individual data packets (HR, HRV, etc.).
-  static DateTime toDateTime(Uint8List bytes) {
-    final b = ByteData.sublistView(bytes);
-    return DateTime.fromMillisecondsSinceEpoch(
-      b.getUint32(0, Endian.little) * 1000,
-      isUtc: true,
-    );
-  }
-
   /// Parse the control reply to the start command:
   /// [0x10, 0x01, status, expected(u32 LE @3), year(u16 @7), mon, day, hr, min, sec].
   static ({int expected, DateTime? start})? parseStartDate(Uint8List d) {

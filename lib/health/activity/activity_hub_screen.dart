@@ -77,7 +77,7 @@ class ActivityHubScreen extends ConsumerWidget {
         error: error,
         onRetry: () => ref
             .read(healthDataRefreshCoordinatorProvider)
-            .retryDay(dayKey, details: true),
+            .refreshDay(dayKey),
       ),
     ],
   );
@@ -85,7 +85,7 @@ class ActivityHubScreen extends ConsumerWidget {
   Future<void> _refresh(WidgetRef ref, String dayKey) async {
     await ref
         .read(healthDataRefreshCoordinatorProvider)
-        .refreshDay(dayKey, details: true);
+        .refreshDay(dayKey);
   }
 
   void _showInfo(BuildContext context) {

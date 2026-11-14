@@ -14,30 +14,14 @@ class BandLinkDisconnectedException implements Exception {
 typedef TypeFetchResult = ({
   Uint8List raw,
   int expected,
-  bool skipped,
   TypeFetchOutcome outcome,
   DateTime? roundStart,
   List<SyncPageAnchor> roundSegments,
 });
 
+/// What a sync fetch needs from the strap.
 abstract class BandLinkPort {
-  Future<bool> connectAndAuth({
-    required String mac,
-    required Uint8List authKey,
-    bool commsOnly = false,
-  });
-
   Future<TypeFetchResult> fetchCode(int code, DateTime since);
-
-  Future<void> startLiveHeartRate();
-
-  Future<void> stopLiveHeartRate();
-
-  Stream<int>? get liveBpmStream;
-
-  bool get isLiveHeartRateActive;
-
-  Future<void> disconnect();
 
   int? get batteryPercent;
 }

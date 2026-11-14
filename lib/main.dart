@@ -32,18 +32,12 @@ Future<void> main() async {
   // Seeds an optional build-time API origin.
   await ApiConfigStorage(store).ensureDevDefaults();
 
-  // Seed strap auth key and MAC from dart-define if provided
-  if (defaultStrapAuthKey.isNotEmpty) {
-    final existing = await store.read(authKeyStorageKey);
-    if (existing == null || existing.isEmpty) {
-      await store.write(authKeyStorageKey, defaultStrapAuthKey);
-    }
+  final auth = AuthKeyStorage(store: store);
+  if (defaultStrapAuthKey.isNotEmpty && !await auth.hasKey()) {
+    await auth.save(defaultStrapAuthKey);
   }
-  if (defaultStrapMac.isNotEmpty) {
-    final existing = await store.read(strapMacStorageKey);
-    if (existing == null || existing.isEmpty) {
-      await store.write(strapMacStorageKey, defaultStrapMac);
-    }
+  if (defaultStrapMac.isNotEmpty && !await auth.hasMac()) {
+    await auth.saveMac(defaultStrapMac);
   }
 
   runApp(

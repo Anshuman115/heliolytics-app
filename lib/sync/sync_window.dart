@@ -1,23 +1,20 @@
-import 'package:heliolytics/sync/sync_coverage.dart';
-import 'package:heliolytics/sync/sync_type_catalog.dart';
-import 'package:heliolytics/sync/sync_window_plan.dart';
 import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/strap/fetch/record_types.dart';
+import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/sync/sync_window_plan.dart';
 
 class SyncWindow {
   SyncWindow._();
 
+  /// Plans how far back each record type is fetched. A null [coverage] means
+  /// the server's coverage could not be read.
   static SyncWindowPlan plan({
     SyncCoverage? coverage,
-    bool coverageFailed = false,
-    bool apiConfigured = true,
     int? userBackfillDays,
     DateTime? now,
   }) {
     final clock = now ?? DateTime.now();
-    if (!apiConfigured) {
-      return _backfillAll(clock, 'Fetch: configure Cloud API before syncing');
-    }
-    if (coverageFailed || coverage == null) {
+    if (coverage == null) {
       return _backfillAll(
         clock,
         'Fetch: coverage unavailable — backfill $initialSyncBackfillDays days',
@@ -31,16 +28,7 @@ class SyncWindow {
         days: days,
       );
     }
-    if (coverage.types.isNotEmpty) {
-      return _fromPerType(coverage, clock);
-    }
-    if (coverage.dataThrough != null) {
-      return _fromDataThrough(coverage.dataThrough!, clock);
-    }
-    return _backfillAll(
-      clock,
-      'Fetch: coverage unavailable — backfill $initialSyncBackfillDays days',
-    );
+    return _fromPerType(coverage, clock);
   }
 
   static DateTime sinceForType(SyncWindowPlan plan, String typeCode) {
@@ -48,37 +36,26 @@ class SyncWindow {
   }
 
   static SyncWindowPlan _fromPerType(SyncCoverage cov, DateTime clock) {
+    final backfillSince = _backfillSince(clock);
     final perType = <String, DateTime>{};
-    final logs = <String>[
-      'Fetch: per-type backend coverage (${cov.types.length} types)',
-    ];
-    for (final code in productionFetchTypeCodes) {
-      final since = _sinceForEntry(code, cov.types, clock);
-      perType[code] = since;
-      logs.add('  $code: fetch from ${since.toIso8601String()}');
+    for (final type in productionRecordTypes) {
+      // The server reports no coverage for raw-only types, so they always
+      // take the full backfill window.
+      final through = type.isMeasured ? cov.types[type.key] : null;
+      perType[type.key] = through == null
+          ? backfillSince
+          : through.subtract(
+              const Duration(minutes: syncCoverageOverlapMinutes),
+            );
     }
     return SyncWindowPlan(
       anchorSince: _earliest(perType.values, clock),
       perTypeSince: perType,
-      logLines: logs,
-      backendDataThrough: cov.dataThrough,
-    );
-  }
-
-  static SyncWindowPlan _fromDataThrough(DateTime through, DateTime clock) {
-    final since = through.subtract(
-      const Duration(minutes: syncCoverageOverlapMinutes),
-    );
-    final perType = _uniformSince(since);
-    return SyncWindowPlan(
-      anchorSince: since,
-      perTypeSince: perType,
-      backendDataThrough: through,
       logLines: [
-        'Fetch: backend data through ${through.toIso8601String()} → '
-            'strap from ${since.toIso8601String()}',
+        'Fetch: per-type backend coverage (${cov.types.length} types)',
         ..._perTypeLogLines(perType),
       ],
+      backendDataThrough: cov.dataThrough,
     );
   }
 
@@ -87,10 +64,10 @@ class SyncWindow {
     String headline, {
     int? days,
   }) {
-    final since = clock.subtract(
-      Duration(days: days ?? initialSyncBackfillDays),
-    );
-    final perType = _uniformSince(since);
+    final since = days == null
+        ? _backfillSince(clock)
+        : clock.subtract(Duration(days: days));
+    final perType = {for (final c in productionFetchTypeCodes) c: since};
     return SyncWindowPlan(
       anchorSince: since,
       perTypeSince: perType,
@@ -98,26 +75,8 @@ class SyncWindow {
     );
   }
 
-  static DateTime _sinceForEntry(
-    String code,
-    Map<String, DateTime?> types,
-    DateTime clock,
-  ) {
-    if (!types.containsKey(code)) {
-      return clock.subtract(const Duration(days: initialSyncBackfillDays));
-    }
-    final through = types[code];
-    if (through == null) {
-      return clock.subtract(const Duration(days: initialSyncBackfillDays));
-    }
-    return through.subtract(
-      const Duration(minutes: syncCoverageOverlapMinutes),
-    );
-  }
-
-  static Map<String, DateTime> _uniformSince(DateTime since) {
-    return {for (final c in productionFetchTypeCodes) c: since};
-  }
+  static DateTime _backfillSince(DateTime clock) =>
+      clock.subtract(const Duration(days: initialSyncBackfillDays));
 
   static List<String> _perTypeLogLines(Map<String, DateTime> perType) {
     return perType.entries

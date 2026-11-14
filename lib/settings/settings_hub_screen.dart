@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/sync/session_state.dart';
 import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/sync/sync_committer.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/api/config/helio_cloud_banner.dart';
@@ -26,7 +26,7 @@ class SettingsHubScreen extends ConsumerWidget {
     final statusAsync = ref.watch(syncStatusProvider);
     final status = statusAsync.valueOrNull;
     final profile = ref.watch(onboardingProvider).profile;
-    final busy = _isBusy(snap.state);
+    final busy = snap.isSyncing;
     final battery = status?.batteryPercent;
 
     return Column(
@@ -79,11 +79,6 @@ class SettingsHubScreen extends ConsumerWidget {
     );
   }
 
-  bool _isBusy(SessionState state) =>
-      state == SessionState.fetching ||
-      state == SessionState.connecting ||
-      state == SessionState.authenticating;
-
   Future<void> _sync(BuildContext context, WidgetRef ref) async {
     if (!await ref.read(syncOrchestratorProvider.notifier).hasSavedMac()) {
       if (!context.mounted) return;
@@ -94,19 +89,14 @@ class SettingsHubScreen extends ConsumerWidget {
   }
 
   Future<void> _upload(WidgetRef ref, BuildContext context) async {
-    try {
-      await ref.read(syncOrchestratorProvider.notifier).retryLastUpload();
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Upload complete')));
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
-      }
-    }
+    final outcome = await ref
+        .read(syncOrchestratorProvider.notifier)
+        .retryLastUpload();
+    if (!context.mounted) return;
+    final message = switch (outcome) {
+      Uploaded() => 'Upload complete',
+      UploadFailed(:final error) => friendlyError(error),
+    };
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 }

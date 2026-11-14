@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/core/constants.dart' show appDocsSubdir;
-import 'package:heliolytics/sync/sync_session_port.dart';
-import 'package:heliolytics/sync/models.dart';
+import 'package:heliolytics/sync/session.dart';
+import 'package:heliolytics/sync/session_catalog.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -15,93 +15,50 @@ final sessionStoreProvider = FutureProvider<SessionStore>((ref) async {
   return SessionStore(rootDir: dir);
 });
 
-class SessionStore implements SyncSessionPort {
+/// Keeps one directory per fetched session: `session.json` and `types.json`.
+class SessionStore {
   final Directory rootDir;
   SessionStore({required this.rootDir});
 
-  Directory _sessionDir(String id) =>
-      Directory(p.join(rootDir.path, 'sessions', id));
+  Directory get _sessionsDir => Directory(p.join(rootDir.path, 'sessions'));
 
-  @override
-  Future<String> createSession({
-    required String? deviceMac,
-    required int fetchWindowHours,
-    required int listenDurationSec,
-    required SessionMode mode,
-  }) async {
-    final id = DateTime.now().toUtc().microsecondsSinceEpoch.toString();
-    final dir = _sessionDir(id);
+  /// Writes the catalog first and `session.json` last, so a session directory
+  /// that has a `session.json` is always complete.
+  Future<void> save(Session session, SessionCatalog catalog) async {
+    final dir = Directory(p.join(_sessionsDir.path, session.sessionId));
     await dir.create(recursive: true);
-    final s = Session(
-      sessionId: id,
-      startedAt: DateTime.now().toUtc(),
-      deviceMac: deviceMac,
-      fetchWindowHours: fetchWindowHours,
-      listenDurationSec: listenDurationSec,
-      mode: mode,
-      entries: const [],
-      unsolicited: const [],
+    await _writeAtomic(
+      File(p.join(dir.path, 'types.json')),
+      jsonEncode(catalog.toJson()),
     );
-    await writeSessionJson(s);
-    return id;
-  }
-
-  @override
-  Future<String?> latestSessionId() async {
-    final ids = await listSessions();
-    return ids.isEmpty ? null : ids.first;
-  }
-
-  @override
-  Future<void> writeSessionJson(Session s) async {
-    final f = File(p.join(_sessionDir(s.sessionId).path, 'session.json'));
-    await f.writeAsString(jsonEncode(s.toJson()), flush: true);
-  }
-
-  @override
-  Future<Session> readSessionJson(String sessionId) async {
-    final f = File(p.join(_sessionDir(sessionId).path, 'session.json'));
-    final m = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
-    final c = await _readCatalogIfPresent(sessionId);
-    return Session(
-      sessionId: m['sessionId'] as String,
-      startedAt: DateTime.parse(m['startedAt'] as String),
-      endedAt:
-          m['endedAt'] != null ? DateTime.parse(m['endedAt'] as String) : null,
-      deviceMac: m['deviceMac'] as String?,
-      fetchWindowHours: (m['fetchWindowHours'] as num).toInt(),
-      listenDurationSec: (m['listenDurationSec'] as num).toInt(),
-      mode: SessionModeX.parse(m['mode'] as String),
-      entries: c?.chunked ?? const [],
-      unsolicited: c?.unsolicited ?? const [],
-      batteryPercent: (m['batteryPercent'] as num?)?.toInt(),
+    await _writeAtomic(
+      File(p.join(dir.path, 'session.json')),
+      jsonEncode(session.toJson()),
     );
   }
 
-  Future<SessionCatalog?> _readCatalogIfPresent(String sessionId) async {
-    final f = File(p.join(_sessionDir(sessionId).path, 'types.json'));
-    if (!f.existsSync()) return null;
-    return SessionCatalog.fromJson(
-        jsonDecode(await f.readAsString()) as Map<String, dynamic>);
-  }
-
-  @override
-  Future<void> writeCatalogJson(SessionCatalog c) async {
-    final f = File(p.join(_sessionDir(c.sessionId).path, 'types.json'));
-    final tmp = File('${f.path}.tmp');
-    await tmp.writeAsString(jsonEncode(c.toJson()), flush: true);
-    await tmp.rename(f.path);
-  }
-
-  Future<List<String>> listSessions() async {
-    final dir = Directory(p.join(rootDir.path, 'sessions'));
-    if (!dir.existsSync()) return [];
-    final ids = dir
+  /// The most recently saved session, or null when none exists.
+  Future<Session?> latest() async {
+    if (!_sessionsDir.existsSync()) return null;
+    final ids = _sessionsDir
         .listSync()
         .whereType<Directory>()
         .map((d) => p.basename(d.path))
-        .toList();
-    ids.sort((a, b) => b.compareTo(a));
-    return ids;
+        .toList()
+      ..sort((a, b) => b.compareTo(a));
+    for (final id in ids) {
+      final file = File(p.join(_sessionsDir.path, id, 'session.json'));
+      if (!file.existsSync()) continue;
+      return Session.fromJson(
+        jsonDecode(await file.readAsString()) as Map<String, dynamic>,
+      );
+    }
+    return null;
+  }
+
+  Future<void> _writeAtomic(File file, String contents) async {
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(contents, flush: true);
+    await tmp.rename(file.path);
   }
 }

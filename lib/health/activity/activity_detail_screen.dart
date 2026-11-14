@@ -52,7 +52,7 @@ class ActivityDetailScreen extends ConsumerWidget {
         detail,
         onRetry: () => ref
             .read(healthDataRefreshCoordinatorProvider)
-            .retryDay(activity.dayKey, details: true),
+            .refreshDay(activity.dayKey),
       ),
     );
   }

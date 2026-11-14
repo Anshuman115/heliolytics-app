@@ -52,7 +52,7 @@ class MetricDetailScreen extends ConsumerWidget {
           actionLabel: 'Retry',
           onAction: () => ref
               .read(healthDataRefreshCoordinatorProvider)
-              .retryDay(dayKey, details: true, trends: true),
+              .refreshDay(dayKey),
         ),
       ),
       data: (data) => _loaded(context, ref, definition, data, detail),
@@ -68,13 +68,8 @@ class MetricDetailScreen extends ConsumerWidget {
   ) {
     final detail = detailAsync.valueOrNull ?? const DetailMetrics();
     final day = bundle.day;
-    final trendFirst = _trendFirst(definition.id);
-    final showRing = const {
-      'readiness',
-      'sleep',
-      'pai',
-      'load',
-    }.contains(definition.id);
+    final trendFirst = definition.trendFirst;
+    final showRing = definition.showRing;
     return Scaffold(
       appBar: HelioTopBar(
         showBack: true,
@@ -113,7 +108,7 @@ class MetricDetailScreen extends ConsumerWidget {
               style: HelioTypography.sectionTitle,
             ),
             const SizedBox(height: HelioSpacing.md),
-          ] else if (definition.id == 'sleep') ...[
+          ] else if (definition.body == MetricBody.sleep) ...[
             SleepHero(
               bundle: bundle,
               stressSamples: detail.seriesFor(dayKey, 'stress'),
@@ -124,7 +119,7 @@ class MetricDetailScreen extends ConsumerWidget {
             const SizedBox(height: HelioSpacing.lg),
           ],
           _detailBody(ref, definition, bundle, detailAsync),
-          if (!trendFirst && _supportsTrend(definition.id)) ...[
+          if (!trendFirst && definition.supportsTrend) ...[
             const SizedBox(height: HelioSpacing.xxl),
             MetricTrendSection(definition: definition, anchorDayKey: dayKey),
           ],
@@ -152,7 +147,7 @@ class MetricDetailScreen extends ConsumerWidget {
       dayKey: dayKey,
     );
 
-    if (!_requiresDetail(definition)) {
+    if (!definition.requiresDetail) {
       return loaded(detail.valueOrNull ?? const DetailMetrics());
     }
     return detail.when(
@@ -168,44 +163,11 @@ class MetricDetailScreen extends ConsumerWidget {
         actionLabel: 'Retry',
         onAction: () => ref
             .read(healthDataRefreshCoordinatorProvider)
-            .retryDay(dayKey, details: true),
+            .refreshDay(dayKey),
       ),
     );
   }
 
-  bool _requiresDetail(MetricDef definition) =>
-      definition.seriesKey != null ||
-      const {
-        'continuous_hr',
-        'temperature',
-        'pai',
-        'load',
-        'avg_hr',
-      }.contains(definition.id);
-
-  bool _trendFirst(String id) => const {
-    'hrv',
-    'rhr',
-    'resp_rate',
-    'spo2',
-    'temperature',
-    'calories',
-  }.contains(id);
-
-  bool _supportsTrend(String id) => const {
-    'readiness',
-    'sleep',
-    'stress',
-    'hrv',
-    'rhr',
-    'spo2',
-    'resp_rate',
-    'temperature',
-    'pai',
-    'load',
-    'steps',
-    'calories',
-  }.contains(id);
 
   void _openDay(BuildContext context, int delta) {
     context.replace('/metric/${shiftDayKey(dayKey, delta)}/$metricId');

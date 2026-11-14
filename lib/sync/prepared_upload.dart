@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import 'package:heliolytics/sync/sync_payload.dart';
-import 'package:heliolytics/sync/sync_type_catalog.dart';
+import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/api/signed_request.dart';
 
 /// Immutable upload kept for the current payload's retry.

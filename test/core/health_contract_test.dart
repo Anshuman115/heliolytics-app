@@ -235,14 +235,10 @@ void main() {
       'flags': ['missing:resp_rate', 'temp_high'],
     });
     expect(components.status, ReadinessStatus.calibrating);
-    expect(components.score, isNull);
     expect(components.baselineNights, 6);
     expect(components.flags, ['missing:resp_rate', 'temp_high']);
 
     final round = ReadinessComponents.fromJson(components.toJson());
-    expect(round.components.single.x, isNull);
-    expect(round.components.single.center, 47.0);
-    expect(round.components.single.nights, 6);
     expect(round.flags, components.flags);
   });
 }

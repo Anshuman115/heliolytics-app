@@ -66,7 +66,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
               error: error,
               onRetry: () => ref
                   .read(healthDataRefreshCoordinatorProvider)
-                  .retryDay(dayKey),
+                  .refreshDay(dayKey),
             ),
             data: (data) => ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -130,7 +130,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                         HealthSignalRow(
                           dayKey: dayKey,
                           label: 'Blood oxygen',
-                          value: data.day!.spo2Avg,
+                          value: data.day!.hasMeasuredSpo2 ? data.day!.spo2Avg : null,
                           unit: '%',
                           metricId: 'spo2',
                           last: true,
@@ -152,7 +152,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
   Widget _recoverySection(DayMetric day) {
     final hrv = day.hrvRmssd;
     final restingHr = day.restingHr;
-    final spo2 = day.spo2Avg;
+    final spo2 = day.hasMeasuredSpo2 ? day.spo2Avg : null;
     return HelioSurfaceCard(
       color: HelioColors.surfaceElevated,
       padding: const EdgeInsets.all(HelioSpacing.lg),

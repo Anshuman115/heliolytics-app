@@ -17,7 +17,7 @@ class MetricTrendHeader extends StatelessWidget {
         const SizedBox(width: HelioSpacing.sm),
         Expanded(
           child: Text(
-            _title().toUpperCase(),
+            definition.trendTitle.toUpperCase(),
             style: HelioTypography.sectionTitle.copyWith(
               color: HelioColors.textPrimary,
               fontSize: 15,
@@ -29,10 +29,4 @@ class MetricTrendHeader extends StatelessWidget {
     );
   }
 
-  String _title() => switch (definition.id) {
-    'hrv' => 'Heart rate variability',
-    'rhr' => 'Resting heart rate',
-    'spo2' => 'Blood oxygen',
-    _ => definition.title,
-  };
 }

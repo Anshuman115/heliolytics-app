@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/ui/chart_bounds.dart';
+import 'package:heliolytics/health/data/metric_catalog.dart';
 
 class DailyMetricTrendChart extends StatelessWidget {
   const DailyMetricTrendChart({
@@ -81,7 +82,7 @@ class DailyMetricTrendChart extends StatelessWidget {
         showTitles: true,
         reservedSize: 38,
         getTitlesWidget: (value, _) => Text(
-          value.toStringAsFixed(unit == '°C' ? 1 : 0),
+          formatMetricValue(value, unit, style: MetricValueStyle.axis),
           style: const TextStyle(fontSize: 10, color: HelioColors.textMuted),
         ),
       ),
@@ -109,8 +110,5 @@ class DailyMetricTrendChart extends StatelessWidget {
     ),
   );
 
-  String _value(double value) {
-    final number = unit == '°C' ? value.toStringAsFixed(1) : value.round();
-    return unit.isEmpty ? '$number' : '$number $unit';
-  }
+  String _value(double value) => formatMetricValue(value, unit);
 }

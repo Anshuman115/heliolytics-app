@@ -4,6 +4,7 @@ import 'package:heliolytics/ui/chart_bounds.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/metric/metric_chart_tooltip.dart';
+import 'package:heliolytics/health/data/metric_catalog.dart';
 
 class MinuteSeriesChart extends StatelessWidget {
   final List<HealthSample> samples;
@@ -68,9 +69,7 @@ class MinuteSeriesChart extends StatelessWidget {
                 showTitles: true,
                 reservedSize: 40,
                 getTitlesWidget: (v, _) => Text(
-                  unit == '%'
-                      ? '${v.round()}%'
-                      : v.toStringAsFixed(unit == '°C' ? 1 : 0),
+                  formatMetricValue(v, unit, style: MetricValueStyle.minuteAxis),
                   style: const TextStyle(fontSize: 10),
                 ),
               ),

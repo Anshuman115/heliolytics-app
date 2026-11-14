@@ -58,23 +58,13 @@ class MetricSeriesSection extends StatelessWidget {
               style: HelioTypography.bodyMuted,
             ),
           ),
-        const SizedBox(height: HelioSpacing.md),
-        HelioSurfaceCard(
-          padding: const EdgeInsets.all(HelioSpacing.lg),
-          child: Text(definition.detail, style: HelioTypography.bodyMuted),
-        ),
       ],
     );
   }
 
   String _average(double? value) {
     if (value == null) return _dailyValue() ?? '—';
-    final formatted = definition.unit == '°C'
-        ? value.toStringAsFixed(1)
-        : value.round().toString();
-    return definition.unit.isEmpty
-        ? formatted
-        : '$formatted ${definition.unit}';
+    return definition.formatValue(value);
   }
 
   String? _dailyValue() {

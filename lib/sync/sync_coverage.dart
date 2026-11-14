@@ -1,4 +1,5 @@
 import 'package:heliolytics/api/protocol_exception.dart';
+import 'package:heliolytics/strap/fetch/record_types.dart';
 
 /// C3 coverage response. `lastIngestAt` is the only confirmed-sync timestamp.
 class SyncCoverage {
@@ -9,20 +10,10 @@ class SyncCoverage {
     this.dataThrough,
   });
 
-  /// Every measured type code the server reports, in contract order.
-  static const List<String> measuredTypeCodes = [
-    '0x01',
-    '0x05',
-    '0x06',
-    '0x0D',
-    '0x13',
-    '0x25',
-    '0x2E',
-    '0x38',
-    '0x46',
-    '0x48',
-    '0x49',
-  ];
+  /// Every measured type code the server reports, in fetch order.
+  static final List<String> measuredTypeCodes = List.unmodifiable(
+    productionRecordTypes.where((type) => type.isMeasured).map((t) => t.key),
+  );
 
   final bool hasData;
   final DateTime? lastIngestAt;
@@ -58,16 +49,6 @@ class SyncCoverage {
       dataThrough: _timestamp(j['dataThrough'], 'dataThrough'),
     );
   }
-
-  Map<String, dynamic> toJson() => {
-    'hasData': hasData,
-    'lastIngestAt': lastIngestAt?.toUtc().toIso8601String(),
-    'dataThrough': dataThrough?.toUtc().toIso8601String(),
-    'types': {
-      for (final code in measuredTypeCodes)
-        code: types[code]?.toUtc().toIso8601String(),
-    },
-  };
 }
 
 DateTime? _timestamp(Object? raw, String field) {

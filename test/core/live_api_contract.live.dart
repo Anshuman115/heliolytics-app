@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/sync/session.dart';
 import 'package:heliolytics/sync/session_catalog.dart';
-import 'package:heliolytics/sync/session_mode.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
 import 'package:heliolytics/profile/user_profile.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
@@ -68,8 +67,9 @@ void main() {
 
   test('the C3 reads for the fixture day are served', () async {
     final days = await client.fetchDaysBetween(from: dayKey, to: dayKey);
-    final sleep = await client.fetchSleepForDay(dayKey);
-    final activities = await client.fetchActivitiesForDay(dayKey);
+    final bundle = await client.fetchDayBundle(dayKey);
+    final sleep = bundle.sleep;
+    final activities = bundle.activities;
     expect(days, isA<List>());
     expect(sleep == null || sleep.dayKey == dayKey, isTrue);
     expect(activities, isA<List>());
@@ -216,11 +216,6 @@ Future<_Signed> _ingestRequest(
       startedAt: start,
       endedAt: start.add(const Duration(minutes: 5)),
       deviceMac: '02:00:00:00:00:01',
-      fetchWindowHours: 24,
-      listenDurationSec: 60,
-      mode: SessionMode.fetchAndListen,
-      entries: const [],
-      unsolicited: const [],
     ),
     catalog: SessionCatalog(
       sessionId: catalogSession ?? sessionId,

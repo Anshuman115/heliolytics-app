@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/health/data/metric_catalog.dart';
 
 LineTooltipItem metricChartTooltip(
   List<HealthSample> samples,
@@ -14,12 +15,7 @@ LineTooltipItem metricChartTooltip(
     final bx = b.sampledAt.millisecondsSinceEpoch / 60000 - startMinute;
     return (ax - touched.x).abs() <= (bx - touched.x).abs() ? a : b;
   });
-  final value = switch (unit) {
-    '%' => '${sample.value.round()}%',
-    'ms' => '${sample.value.round()} ms',
-    'bpm' => '${sample.value.round()} bpm',
-    _ => sample.value.toStringAsFixed(1),
-  };
+  final value = formatMetricValue(sample.value, unit, style: MetricValueStyle.tooltip);
   return LineTooltipItem(
     '${formatChartTime(sample.sampledAt)}\n$value',
     const TextStyle(color: Colors.white, fontSize: 11),

@@ -2,25 +2,34 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/api/error_messages.dart';
+import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/api/api_endpoint_policy.dart';
+import 'package:heliolytics/api/request_signer.dart';
 
 class ErrorView extends StatelessWidget {
   final Object error;
   final VoidCallback onRetry;
-  final bool showSettings;
 
   const ErrorView({
     super.key,
     required this.error,
     required this.onRetry,
-    this.showSettings = true,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final msg = friendlyError(error);
-    final needsSettings = showSettings &&
-        (msg.contains('Settings') || msg.contains('API key') || msg.contains('API URL'));
+    final needsSettings = error is ApiNotConfigured ||
+        error is ApiEndpointException ||
+        error is ApiKeyFormatException ||
+        (error is MetricsApiException &&
+            const {
+              MetricsApiFailureType.unauthorized,
+              MetricsApiFailureType.forbidden,
+              MetricsApiFailureType.notFound,
+              MetricsApiFailureType.redirect,
+            }.contains((error as MetricsApiException).type));
 
     return Padding(
       padding: const EdgeInsets.all(HelioSpacing.xxl),

@@ -11,9 +11,6 @@ class DayMetric {
     this.hrvRmssd,
     this.respRate,
     this.spo2Avg,
-    this.spo2Min,
-    this.spo2SleepAvg,
-    this.spo2SleepMin,
     this.spo2Samples = 0,
     this.stressAvg,
     this.skinTempNightC,
@@ -26,14 +23,12 @@ class DayMetric {
     this.sleepWakeMins,
     this.timeInBedMins,
     this.sleepEfficiencyPct,
-    this.napCount = 0,
     this.workoutCount = 0,
     this.autoActivityCount = 0,
     this.workoutCalories,
     this.trainingLoad,
     this.paiScore,
     this.readiness,
-    this.readinessStatus,
     this.readinessBand,
     this.readinessComponents,
   });
@@ -46,9 +41,6 @@ class DayMetric {
   final double? hrvRmssd;
   final double? respRate;
   final double? spo2Avg;
-  final int? spo2Min;
-  final double? spo2SleepAvg;
-  final int? spo2SleepMin;
   final int spo2Samples;
   final double? stressAvg;
   final double? skinTempNightC;
@@ -61,18 +53,16 @@ class DayMetric {
   final int? sleepWakeMins;
   final int? timeInBedMins;
   final int? sleepEfficiencyPct;
-  final int napCount;
   final int workoutCount;
   final int autoActivityCount;
   final int? workoutCalories;
   final double? trainingLoad;
   final int? paiScore;
   final int? readiness;
-  final ReadinessStatus? readinessStatus;
   final ReadinessBand? readinessBand;
   final ReadinessComponents? readinessComponents;
 
-  /// Measured SpO2 needs at least three samples before a mean is shown.
+  /// A mean is available only when at least one sample was measured.
   bool get hasMeasuredSpo2 => spo2Samples > 0 && spo2Avg != null;
 
   factory DayMetric.fromJson(Map<String, dynamic> j) {
@@ -93,9 +83,6 @@ class DayMetric {
       hrvRmssd: _double(j['hrvRmssd']),
       respRate: _double(j['respRate']),
       spo2Avg: _double(j['spo2Avg']),
-      spo2Min: _int(j['spo2Min']),
-      spo2SleepAvg: _double(j['spo2SleepAvg']),
-      spo2SleepMin: _int(j['spo2SleepMin']),
       spo2Samples: _int(j['spo2Samples']) ?? 0,
       stressAvg: _double(j['stressAvg']),
       skinTempNightC: _double(j['skinTempNightC']),
@@ -108,14 +95,12 @@ class DayMetric {
       sleepWakeMins: _int(j['sleepWakeMins']),
       timeInBedMins: _int(j['timeInBedMins']),
       sleepEfficiencyPct: _int(j['sleepEfficiencyPct']),
-      napCount: _int(j['napCount']) ?? 0,
       workoutCount: _int(j['workoutCount']) ?? 0,
       autoActivityCount: _int(j['autoActivityCount']) ?? 0,
       workoutCalories: _int(j['workoutCalories']),
       trainingLoad: _double(j['trainingLoad']),
       paiScore: _int(j['paiScore']),
       readiness: _int(j['readiness']),
-      readinessStatus: ReadinessStatus.parse(j['readinessStatus']),
       readinessBand: ReadinessBand.parse(j['readinessBand']),
       readinessComponents: j['readinessComponents'] is Map
           ? ReadinessComponents.fromJson(
@@ -134,9 +119,6 @@ class DayMetric {
     'hrvRmssd': hrvRmssd,
     'respRate': respRate,
     'spo2Avg': spo2Avg,
-    'spo2Min': spo2Min,
-    'spo2SleepAvg': spo2SleepAvg,
-    'spo2SleepMin': spo2SleepMin,
     'spo2Samples': spo2Samples,
     'stressAvg': stressAvg,
     'skinTempNightC': skinTempNightC,
@@ -149,14 +131,12 @@ class DayMetric {
     'sleepWakeMins': sleepWakeMins,
     'timeInBedMins': timeInBedMins,
     'sleepEfficiencyPct': sleepEfficiencyPct,
-    'napCount': napCount,
     'workoutCount': workoutCount,
     'autoActivityCount': autoActivityCount,
     'workoutCalories': workoutCalories,
     'trainingLoad': trainingLoad,
     'paiScore': paiScore,
     'readiness': readiness,
-    'readinessStatus': readinessStatus?.wire,
     'readinessBand': readinessBand?.name,
     'readinessComponents': readinessComponents?.toJson(),
   };

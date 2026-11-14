@@ -1,59 +1,56 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'package:heliolytics/sync/ingest_result.dart';
-import 'package:heliolytics/sync/sync_payload.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
-import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
-import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/api/error_messages.dart';
-import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/sync/cloud_sync_repository.dart';
+import 'package:heliolytics/sync/ingest_result.dart';
+import 'package:heliolytics/sync/sync_log.dart';
+import 'package:heliolytics/sync/sync_payload.dart';
 
-typedef UploadFn = Future<IngestResult> Function(SyncPayload payload);
-typedef ConfiguredFn = Future<bool> Function();
-typedef RefreshFn = Future<void> Function();
+sealed class UploadOutcome {
+  const UploadOutcome();
+}
 
+/// The server accepted the session.
+class Uploaded extends UploadOutcome {
+  const Uploaded(this.result);
+
+  final IngestResult result;
+}
+
+class UploadFailed extends UploadOutcome {
+  const UploadFailed(this.error);
+
+  final Object error;
+
+  String get message => 'Cloud upload failed: ${friendlyError(error)}';
+}
+
+/// Uploads one payload and tells the app that server data changed.
 class SyncCommitter {
-  final UploadFn upload;
-  final ConfiguredFn isConfigured;
-  final RefreshFn onHealthRefresh;
-  final void Function(String) log;
+  SyncCommitter({required this.repository, required this.onUploaded});
 
-  SyncCommitter({
-    required this.upload,
-    required this.isConfigured,
-    required this.onHealthRefresh,
-    required this.log,
-  });
+  final CloudSyncRepository repository;
 
-  factory SyncCommitter.fromRef(Ref ref, void Function(String) log) {
-    return SyncCommitter(
-      upload: (p) => ref.read(cloudSyncRepositoryProvider).uploadPayload(p),
-      isConfigured: () => ref.read(apiConfiguredProvider.future),
-      onHealthRefresh: () =>
-          ref.read(healthDataRefreshCoordinatorProvider).afterSync(),
-      log: log,
-    );
-  }
+  /// Runs after the server accepted a payload; a failure here never turns the
+  /// accepted upload into a failed one.
+  final Future<void> Function() onUploaded;
 
-  /// Returns the typed upload outcome, or null when no upload was attempted.
-  Future<IngestResult?> commit(SyncPayload payload) async {
-    if (!await isConfigured()) {
-      log('• cloud upload skipped (API not configured)');
-      return null;
+  Future<UploadOutcome> commit(SyncPayload payload) async {
+    final IngestResult result;
+    try {
+      result = await repository.uploadPayload(payload);
+    } catch (e) {
+      syncLog('✗ cloud upload failed: ${friendlyError(e)}', error: e);
+      return UploadFailed(e);
+    }
+    syncLog('✓ cloud upload done (${_summary(result)})');
+    for (final warning in result.warnings) {
+      syncLog('• $warning');
     }
     try {
-      final result = await upload(payload);
-      log('✓ cloud upload done (${_summary(result)})');
-      for (final warning in result.warnings) {
-        log('• $warning');
-      }
-      await onHealthRefresh();
-      return result;
+      await onUploaded();
     } catch (e) {
-      log('✗ cloud upload failed: ${friendlyError(e)}');
-      AppLogger.instance.log('cloud upload failed', tag: 'sync', error: e);
-      rethrow;
+      syncLog('• health data refresh failed', error: e);
     }
+    return Uploaded(result);
   }
 
   String _summary(IngestResult result) {

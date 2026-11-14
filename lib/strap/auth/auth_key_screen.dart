@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/strap/auth/auth_key_validator.dart';
-import 'package:heliolytics/strap/auth/auth_key_status_provider.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_text_field.dart';
@@ -43,7 +42,6 @@ class _AuthKeyScreenState extends ConsumerState<AuthKeyScreen> {
       await ref
           .read(syncOrchestratorProvider.notifier)
           .saveAuthKey(_keyCtrl.text.trim());
-      ref.invalidate(authKeyStatusProvider);
       if (!mounted) return;
       if (widget.settingsMode) {
         ScaffoldMessenger.of(

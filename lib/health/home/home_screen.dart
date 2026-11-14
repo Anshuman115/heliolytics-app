@@ -55,7 +55,7 @@ class HomeScreen extends ConsumerWidget {
                     error: e,
                     onRetry: () => ref
                         .read(healthDataRefreshCoordinatorProvider)
-                        .retryDay(dayKey),
+                        .refreshDay(dayKey),
                   ),
                 ],
               ),

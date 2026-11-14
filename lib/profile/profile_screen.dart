@@ -13,6 +13,7 @@ import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/profile/profile_api_client.dart';
 import 'package:heliolytics/api/error_messages.dart';
+import 'package:heliolytics/core/day_key.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -46,7 +47,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     _loaded = true;
     _name.text = profile?.name ?? '';
     final birth = profile?.birthDate;
-    _birthDate.text = birth == null ? '' : formatDateOnly(birth);
+    _birthDate.text = birth == null ? '' : dayKeyFor(birth);
     _sex = profile?.sex;
     _height.text = profile?.heightCm?.toStringAsFixed(1) ?? '';
     _weight.text = profile?.weightKg?.toStringAsFixed(1) ?? '';
@@ -81,7 +82,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     final profile = UserProfile(
       name: name.isEmpty ? null : name,
-      birthDate: birthRaw.isEmpty ? null : parseDateOnly(birthRaw),
+      birthDate: birthRaw.isEmpty ? null : dayKeyToDate(birthRaw),
       sex: _sex,
       heightCm: height,
       weightKg: weight,

@@ -5,6 +5,7 @@ import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/monitor/metric_assessment.dart';
 import 'package:heliolytics/health/monitor/metric_baseline.dart';
+import 'package:heliolytics/health/data/metric_catalog.dart';
 
 /// One row of the health monitor, ready to render.
 class HealthReading {
@@ -25,6 +26,28 @@ class HealthReading {
     required this.assessment,
     this.metricId,
   });
+}
+
+HealthReading _reading(
+  String id,
+  DayMetric day,
+  MetricAssessment assessment, {
+  String? label,
+  IconData? icon,
+  String? Function(DayMetric)? displayValue,
+  String? unit,
+}) {
+  final definition = MetricCatalog.byId(id)!;
+  return HealthReading(
+    label: label ?? definition.readingTitle,
+    icon: icon ?? definition.readingIcon,
+    value: displayValue != null
+        ? displayValue(day)
+        : (definition.value(day) == null ? null : definition.summaryValue(day)),
+    unit: unit ?? definition.readingUnit,
+    assessment: assessment,
+    metricId: definition.id,
+  );
 }
 
 /// Prior days only, most recent first.
@@ -77,59 +100,25 @@ List<HealthReading> buildHealthReadings({
   );
 
   return [
-    HealthReading(
-      label: 'RESPIRATORY RATE',
-      icon: Icons.air,
-      value: day.respRate?.toStringAsFixed(1),
-      unit: 'rpm',
-      assessment: assessAgainstBaseline(day.respRate, respBase, decimals: 1),
-      metricId: 'resp_rate',
-    ),
-    if (day.spo2Samples > 0 || day.spo2Avg != null)
-      HealthReading(
-        label: 'BLOOD OXYGEN (SPO₂)',
-        icon: Icons.water_drop_outlined,
-        value: day.spo2Avg?.toStringAsFixed(1),
+    _reading('resp_rate', day,
+      assessAgainstBaseline(day.respRate, respBase, decimals: 1)),
+    if (day.hasMeasuredSpo2)
+      _reading('spo2', day, assessAgainstRange(
+        day.spo2Avg,
+        min: healthSpo2MinPct,
+        max: healthSpo2MaxPct,
         unit: '%',
-        assessment: assessAgainstRange(
-          day.spo2Avg,
-          min: healthSpo2MinPct,
-          max: healthSpo2MaxPct,
-          unit: '%',
-          decimals: 1,
-        ),
-        metricId: 'spo2',
-      ),
-    HealthReading(
-      label: 'RHR',
-      icon: Icons.favorite_outline,
-      value: day.restingHr?.toStringAsFixed(1),
-      unit: 'bpm',
-      assessment: assessAgainstBaseline(day.restingHr, rhrBase, decimals: 1),
-      metricId: 'rhr',
-    ),
-    HealthReading(
-      label: 'HRV',
-      icon: Icons.monitor_heart_outlined,
-      value: day.hrvRmssd?.toStringAsFixed(1),
-      unit: 'ms',
-      assessment: assessAgainstBaseline(day.hrvRmssd, hrvBase, decimals: 1),
-      metricId: 'hrv',
-    ),
-    HealthReading(
-      label: 'SKIN TEMP (FROM BASELINE)',
-      icon: Icons.thermostat_outlined,
-      value: day.skinTempDeviationC == null
-          ? null
-          : _signed(day.skinTempDeviationC!),
-      unit: '°C',
-      assessment: assessDeviation(
-        day.skinTempDeviationC,
-        band: healthSkinTempBandC,
-        decimals: 2,
-      ),
-      metricId: 'temperature',
-    ),
+        decimals: 1,
+      )),
+    _reading('rhr', day,
+      assessAgainstBaseline(day.restingHr, rhrBase, decimals: 1)),
+    _reading('hrv', day,
+      assessAgainstBaseline(day.hrvRmssd, hrvBase, decimals: 1)),
+    _reading('temperature', day, assessDeviation(
+      day.skinTempDeviationC,
+      band: healthSkinTempBandC,
+      decimals: 2,
+    ), displayValue: (day) => day.skinTempDeviationC == null ? null : _signed(day.skinTempDeviationC!)),
   ];
 }
 
@@ -153,80 +142,28 @@ List<HealthReading> buildHomeHealthReadings({
   );
 
   return [
-    HealthReading(
-      label: 'HRV',
-      icon: Icons.monitor_heart_outlined,
-      value: day.hrvRmssd?.toStringAsFixed(1),
-      unit: 'ms',
-      assessment: assessAgainstBaseline(day.hrvRmssd, hrvBase, decimals: 1),
-      metricId: 'hrv',
-    ),
-    HealthReading(
-      label: 'RHR',
-      icon: Icons.favorite_outline,
-      value: day.restingHr?.toStringAsFixed(1),
-      unit: 'bpm',
-      assessment: assessAgainstBaseline(day.restingHr, rhrBase, decimals: 1),
-      metricId: 'rhr',
-    ),
-    if (day.spo2Samples > 0 || day.spo2Avg != null)
-      HealthReading(
-        label: 'BLOOD OXYGEN (SPO₂)',
-        icon: Icons.water_drop_outlined,
-        value: day.spo2Avg?.toStringAsFixed(1),
+    _reading('hrv', day,
+      assessAgainstBaseline(day.hrvRmssd, hrvBase, decimals: 1)),
+    _reading('rhr', day,
+      assessAgainstBaseline(day.restingHr, rhrBase, decimals: 1)),
+    if (day.hasMeasuredSpo2)
+      _reading('spo2', day, assessAgainstRange(
+        day.spo2Avg,
+        min: healthSpo2MinPct,
+        max: healthSpo2MaxPct,
         unit: '%',
-        assessment: assessAgainstRange(
-          day.spo2Avg,
-          min: healthSpo2MinPct,
-          max: healthSpo2MaxPct,
-          unit: '%',
-          decimals: 1,
-        ),
-        metricId: 'spo2',
-      ),
-    HealthReading(
-      label: 'WORKOUT CALORIES',
-      icon: Icons.local_fire_department_outlined,
-      value: day.workoutCalories?.toString(),
-      unit: 'kcal',
-      assessment: _availability(day.workoutCalories),
-      metricId: 'calories',
-    ),
-    HealthReading(
-      label: 'HOURS OF SLEEP',
-      icon: Icons.bedtime_outlined,
-      value: day.sleepMins == null
-          ? null
-          : (day.sleepMins! / 60).toStringAsFixed(1),
-      unit: 'h',
-      assessment: _availability(day.sleepMins),
-      metricId: 'sleep',
-    ),
-    HealthReading(
-      label: 'SLEEP EFFICIENCY',
-      icon: Icons.percent_outlined,
-      value: day.sleepEfficiencyPct?.toString(),
-      unit: '%',
-      assessment: _availability(day.sleepEfficiencyPct),
-      metricId: 'sleep_efficiency',
-    ),
-    HealthReading(
-      label: 'AVG HEART RATE',
-      icon: Icons.favorite_border,
-      value: day.avgHr?.toStringAsFixed(1),
-      unit: 'bpm',
-      assessment: _availability(day.avgHr),
-      metricId: 'avg_hr',
-    ),
-    HealthReading(
-      label: 'TIME IN BED',
-      icon: Icons.king_bed_outlined,
-      value: day.timeInBedMins == null
-          ? null
-          : (day.timeInBedMins! / 60).toStringAsFixed(1),
-      unit: 'h',
-      assessment: _availability(day.timeInBedMins),
-      metricId: 'sleep',
-    ),
+        decimals: 1,
+      )),
+    _reading('calories', day, _availability(day.workoutCalories)),
+    _reading('sleep', day, _availability(day.sleepMins),
+      label: 'HOURS OF SLEEP', icon: Icons.bedtime_outlined,
+      displayValue: (day) => day.sleepMins == null ? null : (day.sleepMins! / 60).toStringAsFixed(1),
+      unit: 'h'),
+    _reading('sleep_efficiency', day, _availability(day.sleepEfficiencyPct)),
+    _reading('avg_hr', day, _availability(day.avgHr)),
+    _reading('sleep', day, _availability(day.timeInBedMins),
+      label: 'TIME IN BED', icon: Icons.king_bed_outlined,
+      displayValue: (day) => day.timeInBedMins == null ? null : (day.timeInBedMins! / 60).toStringAsFixed(1),
+      unit: 'h'),
   ];
 }

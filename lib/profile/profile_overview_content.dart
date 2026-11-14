@@ -5,6 +5,7 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/profile/user_profile.dart';
+import 'package:heliolytics/core/day_key.dart';
 
 class ProfileIdentity extends StatelessWidget {
   const ProfileIdentity({super.key, required this.profile});
@@ -115,7 +116,7 @@ class ProfileDataSection extends StatelessWidget {
         'Birth date',
         profile?.birthDate == null
             ? 'Not set'
-            : formatDateOnly(profile!.birthDate!),
+            : dayKeyFor(profile!.birthDate!),
       ),
       _row(
         Icons.wc_outlined,

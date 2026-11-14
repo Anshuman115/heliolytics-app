@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
-import 'package:heliolytics/sync/sync_type_catalog.dart';
 
 /// Raised when a session cannot be encoded as a C2 upload.
 class IngestEncodingException implements Exception {
@@ -64,11 +64,11 @@ class IngestRequestEncoder {
       throw const IngestEncodingException('The session ends before it starts.');
     }
 
-    final files = <MapEntry<String, Uint8List>>[];
-    for (final code in productionFetchTypeCodes) {
-      final raw = payload.rawByCode[code];
+    final files = <MapEntry<StrapRecordType, Uint8List>>[];
+    for (final type in productionRecordTypes) {
+      final raw = payload.rawByCode[type.key];
       if (raw == null || raw.isEmpty) continue;
-      files.add(MapEntry(code, raw));
+      files.add(MapEntry(type, raw));
     }
     if (files.isEmpty) {
       throw const IngestEncodingException(
@@ -103,8 +103,11 @@ class IngestRequestEncoder {
     for (final file in files) {
       form.files.add(
         MapEntry(
-          '${file.key}_raw.bin',
-          MultipartFile.fromBytes(file.value, filename: '${file.key}_raw.bin'),
+          file.key.rawFileName,
+          MultipartFile.fromBytes(
+            file.value,
+            filename: file.key.rawFileName,
+          ),
         ),
       );
     }
