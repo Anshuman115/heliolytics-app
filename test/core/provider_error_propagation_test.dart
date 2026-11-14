@@ -5,7 +5,6 @@ import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/heart_rate/hr_sample.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';

@@ -11,6 +11,3 @@ final cloudSyncRepositoryProvider = Provider<CloudSyncRepository>((ref) {
   );
 });
 
-final apiConfiguredProvider = FutureProvider<bool>((ref) async {
-  return ref.watch(apiConfigStorageProvider).isConfigured();
-});

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/health/activity/activity_metric.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
@@ -9,6 +10,7 @@ import 'package:heliolytics/health/sleep/sleep_stage.dart';
 import 'package:heliolytics/sync/sync_coverage.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/api/api_dio.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
 import 'package:heliolytics/api/request_signer.dart';
@@ -371,3 +373,10 @@ class MetricsApiClient {
     );
   }
 }
+
+final metricsApiClientProvider = Provider<MetricsApiClient>((ref) {
+  return MetricsApiClient(
+    ref.watch(apiConfigStorageProvider),
+    dio: ref.watch(apiDioProvider),
+  );
+});

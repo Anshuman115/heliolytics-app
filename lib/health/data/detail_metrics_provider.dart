@@ -1,18 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/api/api_dio.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/heart_rate/hr_sample.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
 
-final metricsApiClientProvider = Provider<MetricsApiClient>((ref) {
-  return MetricsApiClient(
-    ref.watch(apiConfigStorageProvider),
-    dio: ref.watch(apiDioProvider),
-  );
-});
 
 /// Heavy per-minute datasets (series, continuous HR, temperature) used only by
 /// detail/monitor screens. Loads lazily on first watch and is cached for the

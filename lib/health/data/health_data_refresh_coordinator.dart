@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/health/activity/activity_history_provider.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/sync/sync_status_provider.dart';
 import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
 
 final healthDataRefreshCoordinatorProvider =
     Provider<HealthDataRefreshCoordinator>((ref) {

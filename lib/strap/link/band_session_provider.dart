@@ -10,6 +10,32 @@ final bandSessionTransportProvider = Provider<BandSession>(
   (ref) => BandSession(),
 );
 
+/// The strap link cannot be used now; [message] is user-facing.
+class BandUnavailable implements Exception {
+  const BandUnavailable(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// One operation's use of the connected strap link. Release it exactly once.
+class BandLease {
+  BandLease._(this.op, this.link, this._release);
+
+  final BandSessionOp op;
+  final BandLink link;
+  final void Function() _release;
+  bool _released = false;
+
+  void release() {
+    if (_released) return;
+    _released = true;
+    _release();
+  }
+}
+
 class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
   late BandSession _session;
   final _lock = BandSessionLock();
@@ -40,6 +66,48 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
   void release(BandSessionOp op) {
     _lock.release(op);
     state = state.copyWith(activeOp: _lock.holder);
+  }
+
+  /// Takes the operation lock for [op], connects, and returns the lease.
+  ///
+  /// A test vibration shares the link while band alerts hold it, because alerts
+  /// keep the strap connected for the whole session. Throws [BandUnavailable]
+  /// when another operation holds the link or the strap cannot be reached.
+  Future<BandLease> open(BandSessionOp op) async {
+    final shared =
+        op == BandSessionOp.motorProof &&
+        _lock.holder == BandSessionOp.bandAlerts;
+    if (!shared) {
+      final blocked = tryAcquire(op);
+      if (blocked != null) throw BandUnavailable(blocked);
+    }
+    void releaseLock() {
+      if (!shared) release(op);
+    }
+
+    try {
+      final link = await ensureConnected() ? _session.link : null;
+      if (link == null) {
+        throw BandUnavailable(state.errorMessage ?? 'Connect or auth failed');
+      }
+      return BandLease._(op, link, releaseLock);
+    } catch (_) {
+      releaseLock();
+      rethrow;
+    }
+  }
+
+  /// Runs [body] with the link leased for [op], releasing it afterwards.
+  Future<T> withLink<T>(
+    BandSessionOp op,
+    Future<T> Function(BandLink link) body,
+  ) async {
+    final lease = await open(op);
+    try {
+      return await body(lease.link);
+    } finally {
+      lease.release();
+    }
   }
 
   Future<bool> ensureConnected() async {

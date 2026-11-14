@@ -8,13 +8,13 @@ import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/api/config/helio_cloud_banner.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
 import 'package:heliolytics/sync/sync_status_provider.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/settings/settings_account_tile.dart';
 import 'package:heliolytics/strap/health_config/strap_health_card.dart';
 import 'package:heliolytics/settings/device_status_card.dart';
 import 'package:heliolytics/settings/settings_menu_list.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
 
 class SettingsHubScreen extends ConsumerWidget {
   const SettingsHubScreen({super.key});

@@ -8,10 +8,10 @@ import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/sync/session_store.dart';
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
 
 Future<void> orchestratorConnect({
   required Ref ref,

@@ -8,8 +8,8 @@ import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:heliolytics/strap/auth/auth_key_status_provider.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
 import 'package:heliolytics/settings/settings_tile.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
 
 class SettingsMenuList extends ConsumerWidget {
   const SettingsMenuList({super.key});

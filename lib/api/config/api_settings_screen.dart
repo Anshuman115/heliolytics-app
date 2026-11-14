@@ -9,8 +9,8 @@ import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/api/config/api_config_form_provider.dart';
-import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/api/error_messages.dart';
+import 'package:heliolytics/health/data/metrics_api_client.dart';
 
 class ApiSettingsScreen extends ConsumerStatefulWidget {
   const ApiSettingsScreen({super.key});

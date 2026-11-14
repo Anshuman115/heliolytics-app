@@ -7,7 +7,6 @@ import 'package:heliolytics/ui/components/helio_empty_state.dart';
 import 'package:heliolytics/ui/components/helio_loading.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/health/home/home_activities_section.dart';
@@ -22,6 +21,7 @@ import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/app/helio_nav_provider.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/ui/error_view.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});

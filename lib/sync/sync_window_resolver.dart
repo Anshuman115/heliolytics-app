@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/sync/sync_window.dart';
 import 'package:heliolytics/sync/sync_window_plan.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
-import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/health/data/metrics_api_client.dart';
 
 Future<SyncWindowPlan> resolveSyncWindow(Ref ref, {int? userBackfillDays}) async {
   final configured = await ref.read(apiConfiguredProvider.future);

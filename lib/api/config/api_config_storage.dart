@@ -61,3 +61,7 @@ class ApiConfigStorage {
 final apiConfigStorageProvider = Provider<ApiConfigStorage>((ref) {
   return ApiConfigStorage(ref.watch(authKeyStoreProvider));
 });
+
+final apiConfiguredProvider = FutureProvider<bool>((ref) async {
+  return ref.watch(apiConfigStorageProvider).isConfigured();
+});

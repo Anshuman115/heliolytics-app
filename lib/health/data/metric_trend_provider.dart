@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
-import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/health/data/metrics_api_client.dart';
 
 final metricTrendProvider = FutureProvider.family<List<DayMetric>, int>((
   ref,

@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/sync/sync_coverage.dart';
-import 'package:heliolytics/sync/cloud_sync_provider.dart';
-import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/sync/session_store.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/health/data/metrics_api_client.dart';
 
 /// Confirmed cloud state plus the local battery fallback.
 class SyncStatus {
