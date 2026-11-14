@@ -3,11 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/models/session.dart';
-import 'package:heliolytics/models/session_catalog.dart';
-import 'package:heliolytics/models/session_mode.dart';
-import 'package:heliolytics/models/sync_payload.dart';
-import 'package:heliolytics/services/network/ingest_request_encoder.dart';
+import 'package:heliolytics/sync/session.dart';
+import 'package:heliolytics/sync/session_catalog.dart';
+import 'package:heliolytics/sync/session_mode.dart';
+import 'package:heliolytics/sync/sync_payload.dart';
+import 'package:heliolytics/sync/ingest_request_encoder.dart';
 
 SyncPayload _payload({
   String mac = '02:00:00:00:00:01',

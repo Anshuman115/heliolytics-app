@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/constants/strap_health_constants.dart';
-import 'package:heliolytics/services/ble/zepp/health_config_port.dart';
-import 'package:heliolytics/services/ble/zepp/health_config_service.dart';
+import 'package:heliolytics/strap/health_config/strap_health_constants.dart';
+import 'package:heliolytics/strap/health_config/health_config_port.dart';
+import 'package:heliolytics/strap/health_config/health_config_service.dart';
 
 class FakeHealthPort implements HealthConfigPort {
   final List<Uint8List?> replies;

@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/constants/constants.dart';
-import 'package:heliolytics/models/sync_coverage.dart';
-import 'package:heliolytics/services/ble/sync_type_catalog.dart';
-import 'package:heliolytics/services/ble/sync_window.dart';
+import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/sync/sync_type_catalog.dart';
+import 'package:heliolytics/sync/sync_window.dart';
 
 void main() {
   final now = DateTime(2026, 7, 26, 12);

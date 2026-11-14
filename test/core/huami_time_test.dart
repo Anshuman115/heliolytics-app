@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/utils/huami_time.dart';
+import 'package:heliolytics/strap/fetch/huami_time.dart';
 
 void main() {
   test('empty activity response does not invent a start timestamp', () {

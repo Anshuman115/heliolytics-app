@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/models/activity_metric.dart';
-import 'package:heliolytics/models/user_profile.dart';
-import 'package:heliolytics/utils/formatters.dart';
+import 'package:heliolytics/health/activity/activity_metric.dart';
+import 'package:heliolytics/profile/user_profile.dart';
+import 'package:heliolytics/ui/formatters.dart';
 
 void main() {
   group('measurement times render on the IST wall clock', () {

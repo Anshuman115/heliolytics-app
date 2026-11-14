@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/models/sleep_stage.dart';
-import 'package:heliolytics/utils/sleep_stage_bounds.dart';
+import 'package:heliolytics/health/sleep/sleep_stage.dart';
+import 'package:heliolytics/health/sleep/sleep_stage_bounds.dart';
 
 void main() {
   test('returns the exclusive end without padding a minute', () {

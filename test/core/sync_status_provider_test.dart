@@ -4,16 +4,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/constants/constants.dart';
-import 'package:heliolytics/models/sync_coverage.dart';
-import 'package:heliolytics/providers/cloud_sync_provider.dart';
-import 'package:heliolytics/providers/detail_metrics_provider.dart';
-import 'package:heliolytics/providers/sync_status_provider.dart';
-import 'package:heliolytics/services/ble/auth/auth_key_storage.dart';
-import 'package:heliolytics/services/ble/auth/auth_key_store.dart';
-import 'package:heliolytics/services/config/api_config_storage.dart';
-import 'package:heliolytics/services/metrics_api_client.dart';
-import 'package:heliolytics/services/session_store.dart';
+import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/sync/cloud_sync_provider.dart';
+import 'package:heliolytics/health/data/detail_metrics_provider.dart';
+import 'package:heliolytics/sync/sync_status_provider.dart';
+import 'package:heliolytics/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/core/secure_store/auth_key_store.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/health/data/metrics_api_client.dart';
+import 'package:heliolytics/sync/session_store.dart';
 
 Map<String, DateTime?> _emptyTypes() => {
   for (final code in SyncCoverage.measuredTypeCodes) code: null,

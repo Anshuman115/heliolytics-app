@@ -1,18 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/models/day_bundle.dart';
-import 'package:heliolytics/models/day_metric.dart';
-import 'package:heliolytics/providers/activity_history_provider.dart';
-import 'package:heliolytics/providers/api_config_form_provider.dart';
-import 'package:heliolytics/providers/day_bundle_provider.dart';
-import 'package:heliolytics/providers/detail_metrics_provider.dart';
-import 'package:heliolytics/providers/health_data_refresh_coordinator.dart';
-import 'package:heliolytics/providers/metric_trend_provider.dart';
-import 'package:heliolytics/providers/sync_status_provider.dart';
-import 'package:heliolytics/services/ble/auth/auth_key_storage.dart';
-import 'package:heliolytics/services/ble/auth/auth_key_store.dart';
-import 'package:heliolytics/services/cache/daily_bundle_cache_storage.dart';
+import 'package:heliolytics/health/data/day_bundle.dart';
+import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/health/activity/activity_history_provider.dart';
+import 'package:heliolytics/api/config/api_config_form_provider.dart';
+import 'package:heliolytics/health/data/day_bundle_provider.dart';
+import 'package:heliolytics/health/data/detail_metrics_provider.dart';
+import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
+import 'package:heliolytics/health/data/metric_trend_provider.dart';
+import 'package:heliolytics/sync/sync_status_provider.dart';
+import 'package:heliolytics/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/core/secure_store/auth_key_store.dart';
+import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
 
 const _key =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';

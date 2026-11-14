@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/models/band_session_state.dart';
-import 'package:heliolytics/services/ble/band_session_lock.dart';
+import 'package:heliolytics/strap/link/band_session_state.dart';
+import 'package:heliolytics/strap/link/band_session_lock.dart';
 
 void main() {
   test('releasing a failed sync unblocks live HR and alerts', () {

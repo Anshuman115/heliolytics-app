@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/widgets/home_activity_row.dart';
+import 'package:heliolytics/health/home/home_activity_row.dart';
 
 void main() {
   testWidgets('the activity row prints IST clock times', (tester) async {

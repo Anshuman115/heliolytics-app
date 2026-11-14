@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/models/strap_health_config.dart';
-import 'package:heliolytics/providers/strap_health_config_provider.dart';
-import 'package:heliolytics/services/ble/zepp/health_config_service.dart';
-import 'package:heliolytics/widgets/settings/strap_health_card.dart';
+import 'package:heliolytics/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/strap/health_config/strap_health_config_provider.dart';
+import 'package:heliolytics/strap/health_config/health_config_service.dart';
+import 'package:heliolytics/strap/health_config/strap_health_card.dart';
 
 import '../core/health_config_service_test.dart' show FakeHealthPort, response;
 

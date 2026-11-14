@@ -4,12 +4,12 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/services/ble/auth/auth_key_store.dart';
-import 'package:heliolytics/services/config/api_config_storage.dart';
-import 'package:heliolytics/services/metrics_api_client.dart';
-import 'package:heliolytics/services/network/api_endpoint_policy.dart';
-import 'package:heliolytics/services/network/metrics_api_transport.dart';
-import 'package:heliolytics/services/network/request_signer.dart';
+import 'package:heliolytics/core/secure_store/auth_key_store.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/health/data/metrics_api_client.dart';
+import 'package:heliolytics/api/api_endpoint_policy.dart';
+import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/api/request_signer.dart';
 
 const _dayKey = '2026-08-01';
 const _key =

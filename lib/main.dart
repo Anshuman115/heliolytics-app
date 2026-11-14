@@ -3,16 +3,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
-import 'package:heliolytics/router/app_router.dart';
-import 'package:heliolytics/design_system/components/helio_backdrop.dart';
-import 'package:heliolytics/design_system/theme/helio_theme.dart';
-import 'package:heliolytics/providers/bluetooth_prompt_provider.dart';
-import 'package:heliolytics/services/ble/auth/auth_key_storage.dart';
-import 'package:heliolytics/services/ble/auth/secure_key_store.dart';
-import 'package:heliolytics/services/cache/cache_box_bootstrap.dart';
-import 'package:heliolytics/services/config/api_config_storage.dart';
-import 'package:heliolytics/constants/constants.dart';
-import 'package:heliolytics/utils/app_logger.dart';
+import 'package:heliolytics/app/app_router.dart';
+import 'package:heliolytics/ui/components/helio_backdrop.dart';
+import 'package:heliolytics/ui/theme/helio_theme.dart';
+import 'package:heliolytics/app/bluetooth_prompt_provider.dart';
+import 'package:heliolytics/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/core/secure_store/secure_key_store.dart';
+import 'package:heliolytics/health/data/cache_box_bootstrap.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/core/logging/app_logger.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

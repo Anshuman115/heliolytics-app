@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/services/ble/type_sync_engine.dart';
-import 'package:heliolytics/services/ble/band_link_port.dart';
-import 'package:heliolytics/services/ble/sync_type_fetch.dart';
-import 'package:heliolytics/utils/huami_time.dart';
+import 'package:heliolytics/strap/fetch/type_sync_engine.dart';
+import 'package:heliolytics/strap/link/band_link_port.dart';
+import 'package:heliolytics/sync/sync_type_fetch.dart';
+import 'package:heliolytics/strap/fetch/huami_time.dart';
 
 void main() {
   for (final code in [0x05, 0x06]) {

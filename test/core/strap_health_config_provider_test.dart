@@ -2,18 +2,18 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/models/band_session_state.dart';
-import 'package:heliolytics/models/session_state.dart';
-import 'package:heliolytics/models/strap_health_config.dart';
-import 'package:heliolytics/providers/band_session_provider.dart';
-import 'package:heliolytics/providers/strap_health_config_provider.dart';
-import 'package:heliolytics/services/ble/auth/auth_key_store.dart';
-import 'package:heliolytics/services/ble/auth/auth_key_storage.dart';
-import 'package:heliolytics/services/ble/band_link.dart';
-import 'package:heliolytics/services/ble/band_session.dart';
-import 'package:heliolytics/services/ble/sync_session_log.dart';
-import 'package:heliolytics/services/ble/sync_setup_connector.dart';
-import 'package:heliolytics/services/config/strap_health_preferences_storage.dart';
+import 'package:heliolytics/strap/link/band_session_state.dart';
+import 'package:heliolytics/sync/session_state.dart';
+import 'package:heliolytics/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/strap/link/band_session_provider.dart';
+import 'package:heliolytics/strap/health_config/strap_health_config_provider.dart';
+import 'package:heliolytics/core/secure_store/auth_key_store.dart';
+import 'package:heliolytics/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/link/band_session.dart';
+import 'package:heliolytics/sync/sync_session_log.dart';
+import 'package:heliolytics/sync/sync_setup_connector.dart';
+import 'package:heliolytics/strap/health_config/strap_health_preferences_storage.dart';
 
 import 'health_config_service_test.dart'
     show FakeHealthPort, ThrowingRetirementHealthPort, response;

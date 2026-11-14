@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/models/activity_detail_payload.dart';
-import 'package:heliolytics/models/activity_metric.dart';
-import 'package:heliolytics/providers/detail_metrics_provider.dart';
-import 'package:heliolytics/screens/activity_detail_screen.dart';
+import 'package:heliolytics/health/activity/activity_detail_payload.dart';
+import 'package:heliolytics/health/activity/activity_metric.dart';
+import 'package:heliolytics/health/data/detail_metrics_provider.dart';
+import 'package:heliolytics/health/activity/activity_detail_screen.dart';
 
 ActivityMetric _activity({
   bool hasDetail = true,

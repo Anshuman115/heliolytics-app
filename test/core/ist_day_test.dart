@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/providers/selected_day_provider.dart';
-import 'package:heliolytics/utils/day_key.dart';
-import 'package:heliolytics/utils/formatters.dart';
-import 'package:heliolytics/utils/ist_time.dart';
+import 'package:heliolytics/health/data/selected_day_provider.dart';
+import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/core/ist_time.dart';
 
 void main() {
   // IST midnight is 18:30 UTC: 2026-10-21T00:00 IST.

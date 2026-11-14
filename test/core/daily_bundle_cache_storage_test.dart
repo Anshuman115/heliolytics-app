@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/models/day_bundle.dart';
-import 'package:heliolytics/models/day_metric.dart';
-import 'package:heliolytics/services/cache/daily_bundle_cache_storage.dart';
+import 'package:heliolytics/health/data/day_bundle.dart';
+import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
 import 'package:hive/hive.dart';
 
 void main() {

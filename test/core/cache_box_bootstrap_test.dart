@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/services/cache/cache_box_bootstrap.dart';
+import 'package:heliolytics/health/data/cache_box_bootstrap.dart';
 
 void main() {
   test('recreates the disposable cache after the first open fails', () async {

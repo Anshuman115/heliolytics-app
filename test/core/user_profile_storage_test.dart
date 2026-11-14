@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/constants/constants.dart';
-import 'package:heliolytics/models/user_profile.dart';
-import 'package:heliolytics/services/ble/auth/auth_key_store.dart';
-import 'package:heliolytics/services/config/user_profile_storage.dart';
+import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/profile/user_profile.dart';
+import 'package:heliolytics/core/secure_store/auth_key_store.dart';
+import 'package:heliolytics/profile/user_profile_storage.dart';
 
 void main() {
   test('a profile round-trips through secure storage', () async {

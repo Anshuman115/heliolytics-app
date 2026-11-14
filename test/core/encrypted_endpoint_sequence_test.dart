@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/services/ble/band_link.dart';
-import 'package:heliolytics/services/ble/encrypted_endpoint.dart';
-import 'package:heliolytics/services/ble/gatt_framing.dart';
-import 'package:heliolytics/utils/crypto.dart';
+import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/link/encrypted_endpoint.dart';
+import 'package:heliolytics/strap/link/gatt_framing.dart';
+import 'package:heliolytics/core/crypto.dart';
 
 void main() {
   test(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/widgets/heart_rate_bpm_hero.dart';
+import 'package:heliolytics/health/heart_rate/heart_rate_bpm_hero.dart';
 
 void main() {
   testWidgets('shows no data instead of inventing a heart rate', (

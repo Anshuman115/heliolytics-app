@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/services/network/api_endpoint_policy.dart';
+import 'package:heliolytics/api/api_endpoint_policy.dart';
 
 void main() {
   test('accepts an https origin and drops a trailing slash', () {

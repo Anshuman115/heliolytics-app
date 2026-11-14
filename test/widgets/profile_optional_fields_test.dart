@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/models/user_profile.dart';
-import 'package:heliolytics/screens/profile_screen.dart';
-import 'package:heliolytics/services/ble/auth/auth_key_storage.dart';
-import 'package:heliolytics/services/ble/auth/auth_key_store.dart';
+import 'package:heliolytics/profile/user_profile.dart';
+import 'package:heliolytics/profile/profile_screen.dart';
+import 'package:heliolytics/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 
 void main() {
   test('an empty profile sends every nullable key', () {

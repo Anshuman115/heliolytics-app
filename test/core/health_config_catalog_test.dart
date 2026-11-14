@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/models/session_catalog.dart';
-import 'package:heliolytics/models/strap_health_config.dart';
-import 'package:heliolytics/services/ble/health_config_catalog.dart';
+import 'package:heliolytics/sync/session_catalog.dart';
+import 'package:heliolytics/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/strap/health_config/health_config_catalog.dart';
 
 void main() {
   test('catalog freezes actual state and omits unverified state', () {
