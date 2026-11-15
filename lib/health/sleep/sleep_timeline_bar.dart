@@ -3,6 +3,7 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/health/data/sleep_stage.dart';
 import 'package:heliolytics/ui/hatch.dart';
 import 'package:heliolytics/health/sleep/sleep_colors.dart';
+import 'package:heliolytics/health/sleep/sleep_stage_bounds.dart';
 
 class SleepTimelineBar extends StatelessWidget {
   const SleepTimelineBar({
@@ -50,9 +51,7 @@ class _SleepTimelinePainter extends CustomPainter {
     paintHatch(canvas, size,
       color: HelioColors.textMuted.withValues(alpha: 0.2), spacing: 10);
     if (stages.isEmpty || totalMinutes <= 0) return;
-    final start = stages
-        .map((stage) => stage.start)
-        .reduce((a, b) => a.isBefore(b) ? a : b);
+    final start = sleepStageBounds(stages)!.start;
     for (final stage in stages) {
       if ((stage.kind == SleepStageKind.awake) != awakeOnly) continue;
       final left = _x(stage.start, start, size.width);

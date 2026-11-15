@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:heliolytics/health/activity/sport_labels.dart';
+import 'package:heliolytics/health/data/sport_labels.dart';
 
 IconData sportIconForName(String name) {
   final n = name.toLowerCase();

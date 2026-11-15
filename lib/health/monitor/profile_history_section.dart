@@ -87,8 +87,6 @@ class ProfileHistorySection extends ConsumerWidget {
                 '$activeDays / ${history.length}',
                 style: HelioTypography.body,
               ),
-              const SizedBox(width: HelioSpacing.sm),
-              const Icon(Icons.chevron_right, color: HelioColors.textMuted),
             ],
           ),
         ),

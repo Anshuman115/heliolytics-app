@@ -21,49 +21,33 @@ class TypeSyncEngine {
   final void Function(String)? log;
 
   _FetchJob? _job;
-  int lastExpected = 0;
-  Uint8List lastRaw = Uint8List(0);
-  TypeFetchOutcome lastOutcome = TypeFetchOutcome.complete;
-  DateTime? firstRoundStart;
-  final List<SyncPageAnchor> roundSegments = [];
 
   TypeSyncEngine(this.writeControl, {this.log});
 
-  Future<Uint8List> fetchType(
+  /// Fetches [code] in rounds until the strap has nothing newer, [maxRounds]
+  /// is reached, or [timeout] passes. On timeout the strap is told we are done
+  /// so it is ready for the next code, and what arrived so far is returned.
+  Future<TypeFetchResult> fetchType(
     int code,
     DateTime since, {
-    int maxRounds = 20,
-    Duration timeout = const Duration(seconds: 30),
+    required int maxRounds,
+    required Duration timeout,
   }) {
-    lastOutcome = TypeFetchOutcome.complete;
-    lastExpected = -1;
-    firstRoundStart = null;
-    roundSegments.clear();
-    final job = _FetchJob(code, since)..maxRounds = maxRounds;
+    final job = _FetchJob(code, since, maxRounds);
     _job = job;
     _startRound();
     return job.completer.future.timeout(
       timeout,
       onTimeout: () {
         log?.call('  fetch 0x${code.toRadixString(16)} timed out');
-        lastRaw = job.allRaw.toBytes();
-        lastOutcome = TypeFetchOutcome.timedOut;
         _job = null;
-        // Tell the strap we're done so it's ready for the next code.
         writeControl([_cmdAck, _ackKeep]);
-        return lastRaw;
+        return job.result(TypeFetchOutcome.timedOut);
       },
     );
   }
 
-  void abortDisconnected() {
-    final job = _job;
-    if (job == null) return;
-    lastRaw = job.allRaw.toBytes();
-    lastOutcome = TypeFetchOutcome.disconnected;
-    _job = null;
-    if (!job.completer.isCompleted) job.completer.complete(lastRaw);
-  }
+  void abortDisconnected() => _complete(TypeFetchOutcome.disconnected);
 
   void _startRound() {
     final job = _job;
@@ -102,7 +86,7 @@ class TypeSyncEngine {
         _finish('bad start reply');
         return;
       }
-      lastExpected = parsed.expected;
+      job.expected = parsed.expected;
       if (parsed.expected == 0) {
         log?.call('  round ${job.rounds}: expect 0 pkts');
         _ackThenFinish();
@@ -114,7 +98,7 @@ class TypeSyncEngine {
         return;
       }
       job.roundStart = roundStart;
-      firstRoundStart ??= roundStart;
+      job.firstRoundStart ??= roundStart;
       log?.call(
         '  round ${job.rounds}: expect ${parsed.expected} pkts '
         'since ${roundStart.toIso8601String()}',
@@ -146,64 +130,58 @@ class TypeSyncEngine {
     final job = _job;
     if (job == null) return;
     writeControl([_cmdAck, _ackKeep]);
-    final raw = job.data.toBytes();
-    if (raw.isNotEmpty) {
-      roundSegments.add(
+    final page = job.data.toBytes();
+    if (page.isNotEmpty) {
+      job.segments.add(
         SyncPageAnchor(
           byteOffset: job.allRaw.length,
           roundStart: job.roundStart,
         ),
       );
     }
-    job.allRaw.add(raw);
-    log?.call('  round ${job.rounds}: ${raw.length}B raw');
+    job.allRaw.add(page);
+    log?.call('  round ${job.rounds}: ${page.length}B raw');
 
     if (job.rounds < job.maxRounds) {
-      final type = strapRecordType(job.code);
       final last = ActivityParser.lastSampleTime(
-        type,
-        type?.layout == RecordLayout.workoutSummary
-            ? job.allRaw.toBytes()
-            : raw,
-        job.roundStart,
+        strapRecordType(job.code),
+        page: page,
+        stream: job.allRaw.toBytes,
+        roundStart: job.roundStart,
       );
       if (last != null) {
         final nextSince = last.add(const Duration(minutes: 1));
         final now = DateTime.now();
         if (nextSince.isBefore(now.subtract(const Duration(seconds: 30))) &&
             nextSince.isAfter(job.since)) {
-          if (type!.isWorkout) {
-            log?.call('  workouts paging from ${nextSince.toIso8601String()}');
-          }
           job.since = nextSince;
           _startRound();
           return;
         }
       }
     }
-    _finishOk();
+    _complete(TypeFetchOutcome.complete);
   }
 
   void _ackThenFinish() {
     writeControl([_cmdAck, _ackKeep]);
-    _finishOk();
-  }
-
-  void _finishOk() {
-    final job = _job;
-    if (job == null) return;
-    lastRaw = job.allRaw.toBytes();
-    _job = null;
-    if (!job.completer.isCompleted) job.completer.complete(lastRaw);
+    _complete(TypeFetchOutcome.complete);
   }
 
   void _finish(String reason) {
     final job = _job;
     if (job == null) return;
     log?.call('  finish 0x${job.code.toRadixString(16)}: $reason');
-    lastRaw = job.allRaw.toBytes();
+    _complete(TypeFetchOutcome.complete);
+  }
+
+  void _complete(TypeFetchOutcome outcome) {
+    final job = _job;
+    if (job == null) return;
     _job = null;
-    if (!job.completer.isCompleted) job.completer.complete(lastRaw);
+    if (!job.completer.isCompleted) {
+      job.completer.complete(job.result(outcome));
+    }
   }
 
   static String _hex(Uint8List b) =>
@@ -212,13 +190,28 @@ class TypeSyncEngine {
 
 class _FetchJob {
   final int code;
+  final int maxRounds;
   DateTime since;
   DateTime roundStart;
+  DateTime? firstRoundStart;
+
+  /// Packet count the strap announced for the latest round, or -1 before any
+  /// start reply was understood.
+  int expected = -1;
   final BytesBuilder data = BytesBuilder();
   final BytesBuilder allRaw = BytesBuilder();
-  int maxRounds = 20;
+  final List<SyncPageAnchor> segments = [];
   int lastCounter = -1;
   int rounds = 0;
-  final Completer<Uint8List> completer = Completer<Uint8List>();
-  _FetchJob(this.code, this.since) : roundStart = since;
+  final Completer<TypeFetchResult> completer = Completer<TypeFetchResult>();
+
+  _FetchJob(this.code, this.since, this.maxRounds) : roundStart = since;
+
+  TypeFetchResult result(TypeFetchOutcome outcome) => (
+    raw: allRaw.toBytes(),
+    expected: expected,
+    outcome: outcome,
+    roundStart: firstRoundStart,
+    roundSegments: segments,
+  );
 }

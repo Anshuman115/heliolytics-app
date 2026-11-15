@@ -11,7 +11,6 @@ class FakeHealthPort implements HealthConfigPort {
   final sent = <Uint8List>[];
   Completer<Uint8List?>? _waiter;
   int retired = 0;
-  int canceled = 0;
   Object? sendError;
   int? failOnSend;
   bool get hasWaiter => _waiter != null && !_waiter!.isCompleted;
@@ -57,12 +56,6 @@ class FakeHealthPort implements HealthConfigPort {
   }
 
   @override
-  void cancelEndpointPayload(int endpoint) {
-    canceled++;
-    if (hasWaiter) _waiter!.complete(null);
-  }
-
-  @override
   Future<void> retireConfigChannel() async {
     retired++;
     if (hasWaiter) _waiter!.complete(null);
@@ -104,12 +97,19 @@ Uint8List response({
   ...options,
 ]);
 
-TypeMatcher<HealthConfigError> healthError(
-  HealthConfigErrorKind kind, {
+TypeMatcher<HealthConfigError> healthError({
   bool reconnect = true,
-}) => isA<HealthConfigError>()
-    .having((e) => e.kind, 'kind', kind)
-    .having((e) => e.requiresReconnect, 'requiresReconnect', reconnect);
+  String? message,
+}) {
+  final matcher = isA<HealthConfigError>().having(
+    (e) => e.requiresReconnect,
+    'requiresReconnect',
+    reconnect,
+  );
+  return message == null
+      ? matcher
+      : matcher.having((e) => e.message, 'message', message);
+}
 
 void main() {
   test(
@@ -181,7 +181,6 @@ void main() {
       HealthConfigService(log: (_) {}).setAllDay(port, true, version: 3),
       throwsA(
         healthError(
-          HealthConfigErrorKind.uncertain,
           reconnect: false,
         ).having((e) => e.actual?.spo2AllDay, 'verified actual', false),
       ),
@@ -200,10 +199,9 @@ void main() {
       final port = FakeHealthPort([Uint8List.fromList(bytes)]);
       await expectLater(
         HealthConfigService(log: (_) {}).setAllDay(port, true, version: 3),
-        throwsA(healthError(HealthConfigErrorKind.protocol)),
+        throwsA(healthError()),
       );
       expect(port.retired, 1);
-      expect(port.canceled, greaterThan(0));
       expect(port.hasWaiter, isFalse);
       expect(port.sent, hasLength(1));
     });
@@ -236,7 +234,7 @@ void main() {
       final logs = <String>[];
       await expectLater(
         HealthConfigService(log: logs.add).read(port),
-        throwsA(healthError(HealthConfigErrorKind.protocol, reconnect: false)),
+        throwsA(healthError(reconnect: false)),
       );
       expect(port.retired, 0);
       expect(port.hasWaiter, isFalse);
@@ -278,7 +276,6 @@ void main() {
         service.setAllDay(port, true, version: 3),
         throwsA(
           healthError(
-            HealthConfigErrorKind.protocol,
           ).having((e) => e.message, 'message', 'Malformed HEALTH ACK'),
         ),
       );
@@ -299,7 +296,7 @@ void main() {
     ]);
     await expectLater(
       HealthConfigService(log: (_) {}).setAllDay(port, true, version: 3),
-      throwsA(healthError(HealthConfigErrorKind.protocol, reconnect: false)),
+      throwsA(healthError(reconnect: false)),
     );
     expect(port.retired, 0);
     expect(port.sent, hasLength(2));
@@ -337,10 +334,9 @@ void main() {
     final service = HealthConfigService(log: (_) {});
     await expectLater(
       service.read(port),
-      throwsA(healthError(HealthConfigErrorKind.disconnected)),
+      throwsA(healthError()),
     );
     expect(port.hasWaiter, isFalse);
-    expect(port.canceled, greaterThan(0));
     expect(port.retired, 1);
     final fresh = FakeHealthPort([response()]);
     expect(
@@ -358,7 +354,7 @@ void main() {
     );
     await expectLater(
       service.setAllDay(port, true, version: 3),
-      throwsA(healthError(HealthConfigErrorKind.timeout)),
+      throwsA(healthError(message: 'HEALTH response timed out')),
     );
     expect(port.hasWaiter, isFalse);
     expect(port.retired, 1);
@@ -381,11 +377,12 @@ void main() {
       ]);
       await expectLater(
         HealthConfigService(log: (_) {}).setAllDay(port, true, version: 3),
-        throwsA(healthError(HealthConfigErrorKind.disconnected)),
+        throwsA(
+          healthError(message: 'Strap disconnected during HEALTH transaction'),
+        ),
       );
       expect(port.sent, hasLength(2));
       expect(port.hasWaiter, isFalse);
-      expect(port.canceled, greaterThan(0));
       expect(port.retired, 1);
     },
   );

@@ -95,7 +95,7 @@ class IngestRequestEncoder {
       MapEntry(
         'catalog',
         MultipartFile.fromString(
-          jsonEncode(payload.catalog.toJson()),
+          jsonEncode(_catalogJson(payload)),
           filename: 'catalog.json',
         ),
       ),
@@ -131,6 +131,15 @@ class IngestRequestEncoder {
     'endedAt': endedAt.toUtc().toIso8601String(),
     'deviceMac': mac,
     'batteryPercent': payload.session.batteryPercent,
+  };
+
+  /// The app never produces unsolicited entries, so that list is always empty.
+  Map<String, dynamic> _catalogJson(SyncPayload payload) => {
+    'sessionId': payload.session.sessionId,
+    'chunked': payload.catalog.chunked.map((e) => e.toJson()).toList(),
+    'unsolicited': const [],
+    if (payload.catalog.strapConfig != null)
+      'strapConfig': payload.catalog.strapConfig!.toJson(),
   };
 
   Future<Uint8List> _collect(FormData form) async {

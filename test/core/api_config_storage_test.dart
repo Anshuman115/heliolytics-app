@@ -44,17 +44,6 @@ void main() {
 
     expect(await ApiConfigStorage(store).isConfigured(), isFalse);
   });
-
-  test('clear removes the origin and the key', () async {
-    final store = _MemoryStore();
-    final config = ApiConfigStorage(store);
-    await config.save(ApiConfig.parse('https://api.example.com', _key));
-
-    await config.clear();
-
-    expect(store.values, isEmpty);
-    expect(await config.isConfigured(), isFalse);
-  });
 }
 
 class _MemoryStore implements AuthKeyStore {

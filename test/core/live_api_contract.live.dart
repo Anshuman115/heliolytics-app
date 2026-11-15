@@ -14,6 +14,8 @@ import 'package:heliolytics/profile/user_profile.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
+import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/sync/sync_coverage.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
 import 'package:heliolytics/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/api/api_key.dart';
@@ -50,18 +52,23 @@ void main() {
     return;
   }
 
-  const policy = ApiEndpointPolicy.testLoopback;
+  const policy = ApiEndpointPolicy.development;
   final origin = policy.parseOrigin(_url);
   final transportDio = Dio(BaseOptions(validateStatus: (_) => true));
   final config = ApiConfigStorage(
     _MemoryStore({'api_base_url': _url, 'api_key': _apiKey}),
   );
   final client = MetricsApiClient(config, dio: transportDio, policy: policy);
+  final coverageTransport = MetricsApiTransport(
+    config,
+    dio: transportDio,
+    policy: policy,
+  );
   final key = ApiKey.parsePhone(_apiKey);
   final dayKey = dayKeyFor(istToday());
 
   test('a signed GET with a fresh nonce is accepted', () async {
-    final coverage = await client.fetchCoverage();
+    final coverage = await fetchSyncCoverage(coverageTransport);
     expect(coverage.hasData, isA<bool>());
     expect(coverage.types.keys.toSet(), containsAll(['0x01', '0x25', '0x48']));
   });
@@ -82,13 +89,13 @@ void main() {
     final response = await _send(dio, request, request.authHeaders(key));
     expect(response.statusCode, 204);
 
-    final coverage = await client.fetchCoverage();
+    final coverage = await fetchSyncCoverage(coverageTransport);
     expect(coverage.hasData, isA<bool>());
   });
 
   test('a body mutated after signing is rejected', () async {
     final dio = Dio(BaseOptions(validateStatus: (_) => true));
-    final request = await _ingestRequest(policy, origin, catalogSession: null);
+    final request = await _ingestRequest(policy, origin);
     final headers = request.authHeaders(key);
     final mutated = Uint8List.fromList(request.request.body)
       ..[request.request.body.length - 2] ^= 0xFF;
@@ -113,7 +120,7 @@ void main() {
 
   test('a Content-Type mutated after signing is rejected', () async {
     final dio = Dio(BaseOptions(validateStatus: (_) => true));
-    final request = await _ingestRequest(policy, origin, catalogSession: null);
+    final request = await _ingestRequest(policy, origin);
     final headers = request.authHeaders(key);
     final boundary = request.request.contentType.split('boundary=').last;
 
@@ -149,11 +156,11 @@ void main() {
   });
 
   test('a catalog whose session id differs is rejected atomically', () async {
-    final before = await client.fetchCoverage();
+    final before = await fetchSyncCoverage(coverageTransport);
     final request = await _ingestRequest(
       policy,
       origin,
-      catalogSession: 'other-session-id',
+      catalogMatchesSession: false,
     );
     final response = await _send(dio(), request, request.authHeaders(key));
 
@@ -161,7 +168,7 @@ void main() {
     final body = response.data;
     expect(body.toString(), contains('invalid_catalog'));
 
-    final after = await client.fetchCoverage();
+    final after = await fetchSyncCoverage(coverageTransport);
     expect(after.lastIngestAt, before.lastIngestAt);
   });
 }
@@ -207,7 +214,7 @@ _Signed _signedPut(ApiEndpointPolicy policy, Uri origin) {
 Future<_Signed> _ingestRequest(
   ApiEndpointPolicy policy,
   Uri origin, {
-  required String? catalogSession,
+  bool catalogMatchesSession = true,
 }) async {
   final start = DateTime.now().toUtc().subtract(const Duration(hours: 1));
   const sessionId = 'live-contract-session';
@@ -218,19 +225,32 @@ Future<_Signed> _ingestRequest(
       endedAt: start.add(const Duration(minutes: 5)),
       deviceMac: '02:00:00:00:00:01',
     ),
-    catalog: SessionCatalog(
-      sessionId: catalogSession ?? sessionId,
-      chunked: const [],
-    ),
+    catalog: const SessionCatalog(chunked: []),
     rawByCode: {
       '0x25': Uint8List.fromList([0x02, 0x00, 0x01]),
     },
   );
   final encoded = await IngestRequestEncoder().encode(payload);
+  var body = encoded.body;
+  if (!catalogMatchesSession) {
+    // The catalog is the second part, so its id is the last occurrence.
+    final text = latin1.decode(body);
+    final marker = '"sessionId":"$sessionId"';
+    final at = text.lastIndexOf(marker);
+    body = Uint8List.fromList(
+      latin1.encode(
+        text.replaceRange(
+          at,
+          at + marker.length,
+          '"sessionId":"other-session-id"',
+        ),
+      ),
+    );
+  }
   final request = SignedRequest(
     method: 'POST',
     uri: policy.resolve(origin, '/api/ingest'),
-    body: encoded.body,
+    body: body,
     contentType: encoded.contentType,
   );
   return _Signed(request, _signer);

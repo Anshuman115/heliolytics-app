@@ -12,6 +12,7 @@ import 'package:heliolytics/health/sleep/sleep_metric_body.dart';
 import 'package:heliolytics/health/activity/strain_metric_section.dart';
 import 'package:heliolytics/health/metric/temperature_metric_section.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
+import 'package:heliolytics/health/data/health_sample.dart';
 
 class MetricDetailBody extends StatelessWidget {
   final MetricDef definition;
@@ -49,7 +50,7 @@ class MetricDetailBody extends StatelessWidget {
       return SleepMetricBody(
         bundle: bundle,
         dayKey: dayKey,
-        stressSamples: detail.seriesFor(dayKey, 'stress'),
+        stressSamples: detail.seriesFor(dayKey, HealthSeries.stress),
       );
     }
     final day = bundle.day;
@@ -59,17 +60,20 @@ class MetricDetailBody extends StatelessWidget {
     }
     if (definition.body == MetricBody.heartRate) {
       return ContinuousHrMetricSection(
+        definition: definition,
         day: day,
         samples: detail.heartRateFor(dayKey),
       );
     }
     if (definition.body == MetricBody.temperature) {
-      return TemperatureMetricSection(samples: detail.tempFor(dayKey));
+      return TemperatureMetricSection(
+        definition: definition,
+        samples: detail.tempFor(dayKey),
+      );
     }
     if (definition.body == MetricBody.strain) {
       if (day == null) return const _NoDayData();
       return StrainMetricSection(
-        definition: definition,
         day: day,
         heartRate: detail.heartRateFor(dayKey),
       );
@@ -78,7 +82,7 @@ class MetricDetailBody extends StatelessWidget {
       return MetricSeriesSection(
         definition: definition,
         day: day,
-        samples: detail.seriesFor(dayKey, key.name),
+        samples: detail.seriesFor(dayKey, key),
       );
     }
     return ScalarMetricSection(definition: definition, bundle: bundle);

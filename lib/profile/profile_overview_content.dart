@@ -111,12 +111,8 @@ class ProfileDataSection extends StatelessWidget {
       ),
       _row(
         Icons.wc_outlined,
-        'Sex for training-load formula',
-        switch (profile?.sex) {
-          UserProfile.male => 'Male',
-          UserProfile.female => 'Female',
-          _ => 'Not set',
-        },
+        UserProfile.sexFieldLabel,
+        UserProfile.sexLabel(profile?.sex),
       ),
       _row(
         Icons.height,

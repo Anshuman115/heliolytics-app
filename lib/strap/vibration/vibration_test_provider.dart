@@ -56,8 +56,8 @@ class VibrationTestNotifier
               buzzing();
               await VibrationPatternService(log: _log).buzz(
                 link,
-                type: vibrationTypeAppAlerts,
-                pattern: VibrationPattern.appAlertsDefault,
+                slot: VibrationSlot.appAlerts,
+                pattern: VibrationSlot.appAlerts.defaultPattern,
               );
           }
         },

@@ -1,3 +1,5 @@
+import 'package:heliolytics/health/data/sport_labels.dart';
+
 /// One activity from `GET /api/activities`; [kind] separates recorded
 /// workouts from heuristic auto-detected activities.
 enum ActivityKind {
@@ -55,7 +57,7 @@ class ActivityMetric {
   final int? minHr;
   final int? steps;
 
-
+  String get title => sportName.isEmpty ? sportLabel(sportType) : sportName;
 
   factory ActivityMetric.fromJson(Map<String, dynamic> j) {
     final kind = ActivityKind.parse(j['kind']);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/core/routes.dart';
+import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/sync/sync_committer.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/api/error_messages.dart';
@@ -15,14 +16,12 @@ import 'package:heliolytics/settings/settings_account_tile.dart';
 import 'package:heliolytics/strap/health_config/strap_health_card.dart';
 import 'package:heliolytics/settings/device_status_card.dart';
 import 'package:heliolytics/settings/settings_menu_list.dart';
-import 'package:heliolytics/api/config/api_config_storage.dart';
 
 class SettingsHubScreen extends ConsumerWidget {
   const SettingsHubScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final apiReady = ref.watch(apiConfiguredProvider);
     final statusAsync = ref.watch(syncStatusProvider);
     final status = statusAsync.valueOrNull;
     final profile = ref.watch(onboardingProvider).profile;
@@ -40,12 +39,7 @@ class SettingsHubScreen extends ConsumerWidget {
               HelioSpacing.shellContentBottomPadding,
             ),
             children: [
-              apiReady.when(
-                data: (ok) =>
-                    ok ? const SizedBox.shrink() : const HelioCloudBanner(),
-                loading: () => const SizedBox.shrink(),
-                error: (_, __) => const SizedBox.shrink(),
-              ),
+              const HelioCloudBanner(),
               DeviceStatusCard(
                 battery: battery,
                 lastSynced: status?.lastSyncedAt,
@@ -78,7 +72,7 @@ class SettingsHubScreen extends ConsumerWidget {
   }
 
   Future<void> _sync(BuildContext context, WidgetRef ref) async {
-    if (!await ref.read(syncOrchestratorProvider.notifier).hasSavedMac()) {
+    if (!await ref.read(authKeyStorageProvider).hasMac()) {
       if (!context.mounted) return;
       await context.push(SetupWizard.first);
       return;
@@ -93,7 +87,7 @@ class SettingsHubScreen extends ConsumerWidget {
     if (!context.mounted) return;
     final message = switch (outcome) {
       Uploaded() => 'Upload complete',
-      UploadFailed(:final error) => friendlyError(error).message,
+      UploadFailed(:final message) => message,
     };
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }

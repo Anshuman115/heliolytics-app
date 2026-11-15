@@ -71,14 +71,7 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
     final readiness = await _permissions.check(config);
     state = BandAlertsState(config: config, readiness: readiness);
 
-    if (config.enabled) {
-      if (readiness.isReadyFor(config)) {
-        final failure = await _activate(config);
-        if (failure != null) await _disable(error: failure);
-      } else {
-        await _disable();
-      }
-    }
+    await _reconcile(config, readiness);
     state = state.copyWith(isLoading: false);
   }
 
@@ -115,45 +108,39 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
     return true;
   }
 
-  Future<void> setForwardCalls(bool value) async {
-    var next = state.config.copyWith(forwardCalls: value);
-    if (!value) next = next.copyWith(callsOnly: false);
-    await _persistConfig(next);
-  }
+  Future<void> setForwardCalls(bool value) =>
+      _persistConfig(state.config.copyWith(forwardCalls: value));
 
-  Future<void> setCallsOnly(bool value) async {
-    final next = state.config.copyWith(
-      callsOnly: value,
-      clearAllowlist: value,
-    );
-    await _persistConfig(next);
-  }
+  Future<void> setCallsOnly(bool value) =>
+      _persistConfig(state.config.copyWith(callsOnly: value));
 
-  Future<void> togglePackage(String packageId, bool selected) async {
+  Future<void> togglePackage(String packageId, bool selected) {
     final pkgs = Set<String>.from(state.config.allowedPackages);
     if (selected) {
       pkgs.add(packageId);
     } else {
       pkgs.remove(packageId);
     }
-    final next = state.config.copyWith(
-      allowedPackages: pkgs,
-      callsOnly: false,
-    );
-    await _persistConfig(next);
+    return _persistConfig(state.config.copyWith(allowedPackages: pkgs));
   }
 
   Future<void> _persistConfig(BandAlertsConfig next) async {
     await ref.read(bandAlertsPrefsStorageProvider).save(next);
     final readiness = await _permissions.check(next);
     state = state.copyWith(config: next, readiness: readiness);
+    await _reconcile(next, readiness);
+  }
 
-    if (!next.enabled) return;
-    if (!readiness.isReadyFor(next)) {
+  Future<void> _reconcile(
+    BandAlertsConfig config,
+    BandAlertsReadiness readiness,
+  ) async {
+    if (!config.enabled) return;
+    if (!readiness.isReadyFor(config)) {
       await _disable();
       return;
     }
-    final failure = await _activate(next);
+    final failure = await _activate(config);
     if (failure != null) await _disable(error: failure);
   }
 
@@ -168,7 +155,7 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
             .read(bandSessionProvider.notifier)
             .open(BandSessionOp.bandAlerts);
         _lease = lease;
-        unawaited(lease.lost.then((_) => _onLinkLost(lease)));
+        lease.onLost(_onLinkLost);
       } on BandUnavailable catch (e) {
         return e.message;
       }
@@ -211,7 +198,6 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
     state = state.copyWith(lastForwardStatus: msg);
   }
 
-  /// Stops forwarding and the foreground service, and releases the lease.
   Future<void> _teardown() async {
     _forwarder?.stop();
     _forwarder = null;
@@ -234,8 +220,7 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
     _log('band alerts off${error == null ? '' : ' — $error'}');
   }
 
-  Future<void> _onLinkLost(BandLease lease) async {
-    if (!identical(_lease, lease)) return;
+  Future<void> _onLinkLost() async {
     await _disable(
       error: 'Strap disconnected. Toggle band alerts off and on to recover.',
     );

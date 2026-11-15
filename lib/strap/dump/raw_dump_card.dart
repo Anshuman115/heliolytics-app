@@ -5,6 +5,7 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/strap/dump/strap_dump_provider.dart';
+import 'package:heliolytics/strap/dump/strap_dump_service.dart';
 import 'package:heliolytics/strap/dump/raw_dump_body.dart';
 
 class RawDumpCard extends ConsumerWidget {
@@ -24,10 +25,10 @@ class RawDumpCard extends ConsumerWidget {
             width: 34,
             height: 34,
             decoration: BoxDecoration(
-              color: const Color(0xFFE040FB).withValues(alpha: 0.12),
+              color: dumpAccent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.science_outlined, size: 17, color: Color(0xFFE040FB)),
+            child: const Icon(Icons.science_outlined, size: 17, color: dumpAccent),
           ),
           title: Text('Raw Strap Dump',
               style: HelioTypography.body.copyWith(fontWeight: FontWeight.w500)),
@@ -42,7 +43,7 @@ class RawDumpCard extends ConsumerWidget {
   }
 
   String _subtitle(DumpState dump) => switch (dump.phase) {
-        DumpPhase.idle => 'Fetch all type codes (2 days)',
+        DumpPhase.idle => 'Fetch all type codes ($dumpWindowDays days)',
         DumpPhase.connecting => 'Connecting to strap…',
         DumpPhase.fetching =>
           'Fetching ${dump.currentCode} (${dump.currentIndex + 1}/${dump.totalCodes})',

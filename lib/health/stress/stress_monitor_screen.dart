@@ -11,6 +11,7 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/stress/stress_day_body.dart';
+import 'package:heliolytics/health/data/health_sample.dart';
 
 class StressMonitorScreen extends ConsumerWidget {
   final String dayKey;
@@ -52,7 +53,7 @@ class StressMonitorScreen extends ConsumerWidget {
                 value: detail,
                 scrollable: false,
                 data: (d) => StressDayBody(
-                  samples: d.seriesFor(dayKey, 'stress'),
+                  samples: d.seriesFor(dayKey, HealthSeries.stress),
                   sleepEntries: [
                     if (bundle.mainSleep != null) bundle.mainSleep!,
                     ...bundle.naps,

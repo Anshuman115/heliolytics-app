@@ -50,12 +50,12 @@ provider then turns alerts off and shows the setup error.
 
 Endpoint `0x0018`, encrypted. A pattern is a type + an on/off millisecond list.
 
-Defaults (`vibration_pattern_service.dart`):
+Defaults (`VibrationSlot` in `vibration_pattern.dart`):
 
-| Type | Pattern (ms) |
+| Slot (type) | Pattern (ms) |
 |---|---|
-| `vibrationTypeAppAlerts` | `[300, 600]` |
-| `vibrationTypeIncomingCall` | `[300, 200, 600, 2000]` |
+| `appAlerts` (`0x00`) | `[300, 600]` |
+| `incomingCall` (`0x01`) | `[300, 200, 600, 2000]` |
 
 User-editable patterns use `band_alerts_call_pattern_screen.dart` and
 `band_alerts_app_pattern_screen.dart`, backed by `vibration_pattern_form.dart` and
@@ -96,7 +96,7 @@ Out of scope: SMS-only, alarms, goals, idle alerts, reminders, strap-initiated a
 | `lib/band_alerts/band_alerts_init.dart` | Enable sequence |
 | `lib/strap/vibration/vibration_pattern_service.dart` | `0x0018` patterns |
 | `lib/band_alerts/phone_pair_service.dart` | `0x000b` pairing |
-| `lib/strap/link/zepp_service_registry.dart` | Service negotiation |
+| `lib/band_alerts/zepp_service_registry.dart` | Service negotiation |
 | `lib/band_alerts/band_alerts_permissions.dart` | OS permission checks |
 | `android/.../WhatsAppCallDetector.kt` | Call detection |
 

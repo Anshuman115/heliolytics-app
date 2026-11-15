@@ -20,7 +20,7 @@ class HeartRateBpmHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = label.replaceAll(' BPM', '');
+    final status = label;
     final value = bpm?.toString() ?? '—';
     return Semantics(
       label: bpm == null

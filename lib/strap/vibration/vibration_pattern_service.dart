@@ -6,8 +6,6 @@ import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
 const int vibrationPatternEndpoint = 0x0018;
 const int vibrationPatternSetCmd = 0x03;
 const int vibrationPatternPlayNow = 0x01;
-const int vibrationTypeAppAlerts = 0x00;
-const int vibrationTypeIncomingCall = 0x01;
 
 class VibrationPatternService {
   final void Function(String) log;
@@ -16,14 +14,10 @@ class VibrationPatternService {
   /// Throws when a send fails.
   Future<void> pushDefaults(BandLink link) async {
     log('→ vibration patterns');
-    final patterns = <(int type, VibrationPattern pattern)>[
-      (vibrationTypeAppAlerts, VibrationPattern.appAlertsDefault),
-      (vibrationTypeIncomingCall, VibrationPattern.callDefault),
-    ];
-    for (final (type, pattern) in patterns) {
+    for (final slot in VibrationSlot.values) {
       await link.sendEndpointPayload(
         vibrationPatternEndpoint,
-        _encode(type, pattern),
+        _encode(slot.type, slot.defaultPattern),
         encrypt: true,
       );
       // Pacing the strap needs between consecutive pattern writes.
@@ -38,13 +32,13 @@ class VibrationPatternService {
   /// Throws when the send fails.
   Future<void> buzz(
     BandLink link, {
-    required int type,
+    required VibrationSlot slot,
     required VibrationPattern pattern,
   }) async {
-    log('→ vibration pattern buzz type=0x${type.toRadixString(16)}');
+    log('→ vibration pattern buzz type=0x${slot.type.toRadixString(16)}');
     await link.sendEndpointPayload(
       vibrationPatternEndpoint,
-      _encode(type, pattern, play: true),
+      _encode(slot.type, pattern, play: true),
       encrypt: true,
     );
     log('✓ pattern buzz sent');

@@ -7,19 +7,23 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/sleep_stage.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/sleep/sleep_colors.dart';
+import 'package:heliolytics/health/data/day_bundle.dart';
+import 'package:heliolytics/health/sleep/sleep_summary.dart';
 
 class HomeSleepSummaryCard extends StatelessWidget {
   const HomeSleepSummaryCard({
     super.key,
-    required this.sleep,
+    required this.bundle,
     required this.onTap,
   });
 
-  final SleepSession sleep;
+  final DayBundle bundle;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => HelioSurfaceCard(
+  Widget build(BuildContext context) {
+    final sleep = resolveSleep(bundle);
+    return HelioSurfaceCard(
     onTap: onTap,
     padding: const EdgeInsets.all(HelioSpacing.lg),
     child: Column(
@@ -54,7 +58,7 @@ class HomeSleepSummaryCard extends StatelessWidget {
             ),
             const Spacer(),
             Text(
-              formatSleepDurationShort(sleep.totalMins),
+              sleep.totalMins == null ? '—' : formatSleepDurationShort(sleep.totalMins!),
               style: HelioTypography.scoreMedium.copyWith(fontSize: 28),
             ),
             const SizedBox(width: HelioSpacing.xs),
@@ -88,6 +92,7 @@ class HomeSleepSummaryCard extends StatelessWidget {
       ],
     ),
   );
+  }
 
   Widget _stage(int minutes, Color color) => Expanded(
     flex: minutes.clamp(1, 1440),

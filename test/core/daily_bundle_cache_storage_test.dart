@@ -27,7 +27,7 @@ void main() {
 
   test('a written bundle reads back', () async {
     final bundle = DayBundle(
-      day: DayMetric(dayKey: '2026-08-01', updatedAt: DateTime.utc(2026, 8, 2)),
+      day: const DayMetric(dayKey: '2026-08-01'),
     );
 
     await storage.write('2026-08-01', bundle);

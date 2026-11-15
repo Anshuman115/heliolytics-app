@@ -22,10 +22,7 @@ SyncPayload _payload({
       deviceMac: mac,
       batteryPercent: 84,
     ),
-    catalog: const SessionCatalog(
-      sessionId: 'sess-0001',
-      chunked: [],
-    ),
+    catalog: const SessionCatalog(chunked: []),
     rawByCode:
         raw ??
         {

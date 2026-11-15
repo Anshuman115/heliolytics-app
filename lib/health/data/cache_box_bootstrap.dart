@@ -1,12 +1,11 @@
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
 
-typedef CacheBoxOpen = Future<void> Function();
-typedef CacheBoxDelete = Future<void> Function();
+typedef CacheBoxAction = Future<void> Function();
 
 Future<bool> ensureDailyBundleCacheBox({
-  CacheBoxOpen? openBox,
-  CacheBoxDelete? deleteBox,
+  CacheBoxAction? openBox,
+  CacheBoxAction? deleteBox,
   void Function(String)? log,
 }) async {
   final open =

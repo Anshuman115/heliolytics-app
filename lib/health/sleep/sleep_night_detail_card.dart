@@ -8,6 +8,7 @@ import 'package:heliolytics/health/sleep/sleep_hypnogram_chart.dart';
 import 'package:heliolytics/health/sleep/sleep_efficiency_panel.dart';
 import 'package:heliolytics/health/sleep/sleep_stress_card.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
+import 'package:heliolytics/health/sleep/sleep_summary.dart';
 
 class SleepNightDetailCard extends StatelessWidget {
   const SleepNightDetailCard({
@@ -21,13 +22,8 @@ class SleepNightDetailCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final day = bundle.day;
+    final summary = resolveSleep(bundle);
     final sleep = bundle.mainSleep;
-    final deep = day?.sleepDeepMins ?? sleep?.deepMins ?? 0;
-    final rem = day?.sleepRemMins ?? sleep?.remMins ?? 0;
-    final light = day?.sleepLightMins ?? sleep?.lightMins ?? 0;
-    final wake = sleep?.wakeMins ?? day?.sleepWakeMins ?? 0;
-    final total = day?.sleepMins ?? sleep?.totalMins ?? deep + rem + light;
     final overnightStress = sleep == null
         ? stressSamples
         : stressSamplesInSleep(stressSamples, [sleep]);
@@ -37,12 +33,12 @@ class SleepNightDetailCard extends StatelessWidget {
         HelioSurfaceCard(
           padding: const EdgeInsets.all(HelioSpacing.lg),
           child: SleepEfficiencyPanel(
-            totalMinutes: total,
-            awakeMinutes: wake,
-            deepMinutes: deep,
-            remMinutes: rem,
-            lightMinutes: light,
-            efficiencyPct: day?.sleepEfficiencyPct,
+            totalMinutes: summary.totalMins ?? 0,
+            awakeMinutes: summary.wakeMins,
+            deepMinutes: summary.deepMins,
+            remMinutes: summary.remMins,
+            lightMinutes: summary.lightMins,
+            efficiencyPct: summary.efficiencyPct,
             stages: sleep?.stages ?? const [],
           ),
         ),

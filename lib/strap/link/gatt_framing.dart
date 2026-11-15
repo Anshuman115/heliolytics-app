@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'package:heliolytics/core/crypto.dart';
+import 'package:heliolytics/strap/link/crypto.dart';
 
 /// Huami-2021 / ZeppOS chunked transport over GATT chars 0x0016 (write) and
 /// 0x0017 (notify). Multiplexes logical "endpoints" (auth = 0x0082,
@@ -115,7 +115,7 @@ class GattChunkDecoder {
     final first = (flags & 0x01) != 0;
     final last = (flags & 0x02) != 0;
     final needsAck = (flags & 0x04) != 0;
-    i++; // skip data[2]
+    i++;
     final handle = data[i++];
     final count = data[i++];
     if (_handle != null && _handle != handle) return null;

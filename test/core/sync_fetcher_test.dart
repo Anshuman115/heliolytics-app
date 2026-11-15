@@ -41,8 +41,7 @@ class FakeBand implements BandLinkPort {
 void main() {
   final anchor = DateTime.utc(2026, 1, 1);
   final plan = SyncWindowPlan(
-    anchorSince: anchor,
-    perTypeSince: const {},
+    perTypeSince: {for (final code in productionFetchTypeCodes) code: anchor},
     logLines: const [],
   );
 
@@ -60,8 +59,10 @@ void main() {
         client: client,
         deviceMac: 'AA:BB',
         plan: SyncWindowPlan(
-          anchorSince: anchor,
-          perTypeSince: {code: cursor},
+          perTypeSince: {
+            for (final other in productionFetchTypeCodes) other: anchor,
+            code: cursor,
+          },
           logLines: const [],
         ),
       );
@@ -71,14 +72,14 @@ void main() {
     });
   }
 
-  test('payload ties session, catalog and raw bytes to one session id', () async {
+  test('payload carries the session, catalog and raw bytes', () async {
     final payload = await fetchSession(
       client: FakeBand(bytes: const [2, 0, 1, 2]),
       deviceMac: 'AA:BB',
       plan: plan,
     );
 
-    expect(payload.session.sessionId, payload.catalog.sessionId);
+    expect(payload.session.sessionId, isNotEmpty);
     expect(payload.session.endedAt, isNotNull);
     expect(payload.session.deviceMac, 'AA:BB');
     expect(payload.session.batteryPercent, 87);

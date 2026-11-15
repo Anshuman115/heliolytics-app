@@ -1,11 +1,10 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 LineTooltipItem metricChartTooltip(
-  List<HealthSample> samples,
+  List<({DateTime sampledAt, double value})> samples,
   double startMinute,
   LineBarSpot touched,
   MetricDef definition,

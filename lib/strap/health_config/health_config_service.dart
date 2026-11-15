@@ -5,13 +5,11 @@ import 'package:heliolytics/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/strap/health_config/health_config_port.dart';
 
 class HealthConfigError implements Exception {
-  final HealthConfigErrorKind kind;
   final String message;
   final bool requiresReconnect;
   final HealthConfigSnapshot? actual;
 
   const HealthConfigError(
-    this.kind,
     this.message, {
     this.requiresReconnect = false,
     this.actual,
@@ -20,8 +18,6 @@ class HealthConfigError implements Exception {
   @override
   String toString() => message;
 }
-
-enum HealthConfigErrorKind { protocol, timeout, disconnected, uncertain }
 
 /// Codec and transaction owner for the encrypted HEALTH endpoint.
 class HealthConfigService {
@@ -72,7 +68,6 @@ class HealthConfigService {
         bytes[3] == 0 ||
         bytes[4] != 0x01) {
       throw const HealthConfigError(
-        HealthConfigErrorKind.protocol,
         'Invalid HEALTH response header',
       );
     }
@@ -87,7 +82,6 @@ class HealthConfigService {
     for (var index = 0; index < count; index++) {
       if (offset + 2 > bytes.length) {
         throw const HealthConfigError(
-          HealthConfigErrorKind.protocol,
           'Truncated HEALTH entry header',
         );
       }
@@ -95,14 +89,12 @@ class HealthConfigService {
       final type = bytes[offset++];
       if (!seen.add(key)) {
         throw HealthConfigError(
-          HealthConfigErrorKind.protocol,
           'Duplicate HEALTH key ${_hexByte(key)}',
         );
       }
       final expected = _expectedTypes[key];
       if (expected != null && expected != type) {
         throw HealthConfigError(
-          HealthConfigErrorKind.protocol,
           'Unexpected HEALTH type ${_hexByte(type)} for key ${_hexByte(key)}',
         );
       }
@@ -110,14 +102,12 @@ class HealthConfigService {
       if (type == strapHealthTypeBool) {
         if (offset >= bytes.length) {
           throw const HealthConfigError(
-            HealthConfigErrorKind.protocol,
             'Invalid HEALTH BOOL entry',
           );
         }
         final value = bytes[offset++];
         if (value > 1) {
           throw const HealthConfigError(
-            HealthConfigErrorKind.protocol,
             'Invalid HEALTH BOOL value',
           );
         }
@@ -132,7 +122,6 @@ class HealthConfigService {
       if (type == strapHealthTypeByte) {
         if (offset + 2 > bytes.length) {
           throw const HealthConfigError(
-            HealthConfigErrorKind.protocol,
             'Invalid HEALTH BYTE entry',
           );
         }
@@ -140,7 +129,6 @@ class HealthConfigService {
         final optionCount = bytes[offset++];
         if (offset + optionCount > bytes.length) {
           throw const HealthConfigError(
-            HealthConfigErrorKind.protocol,
             'Truncated HEALTH BYTE options',
           );
         }
@@ -150,14 +138,12 @@ class HealthConfigService {
       }
 
       throw HealthConfigError(
-        HealthConfigErrorKind.protocol,
         'Unsupported HEALTH type ${_hexByte(type)} for key ${_hexByte(key)}',
       );
     }
 
     if (offset != bytes.length) {
       throw const HealthConfigError(
-        HealthConfigErrorKind.protocol,
         'Trailing unexplained HEALTH response bytes',
       );
     }
@@ -185,7 +171,6 @@ class HealthConfigService {
   static int _decodeAck(Uint8List bytes) {
     if (bytes.length != 2 || bytes[0] != strapHealthConfigAck) {
       throw const HealthConfigError(
-        HealthConfigErrorKind.protocol,
         'Malformed HEALTH ACK',
         requiresReconnect: true,
       );
@@ -224,7 +209,6 @@ class HealthConfigService {
     final actual = await read(port);
     if (!matchesReadback(actual)) {
       throw HealthConfigError(
-        HealthConfigErrorKind.uncertain,
         mismatchMessage,
         actual: actual,
       );
@@ -270,16 +254,13 @@ class HealthConfigService {
       );
       final response = await waiter;
       if (response == null) {
-        port.cancelEndpointPayload(strapHealthConfigEndpoint);
         throw const HealthConfigError(
-          HealthConfigErrorKind.timeout,
           'HEALTH response timed out',
           requiresReconnect: true,
         );
       }
       if (response.isEmpty) {
         throw const HealthConfigError(
-          HealthConfigErrorKind.disconnected,
           'Strap disconnected during HEALTH transaction',
           requiresReconnect: true,
         );
@@ -289,7 +270,6 @@ class HealthConfigService {
       await _retire(port);
       if (error is HealthConfigError) rethrow;
       throw HealthConfigError(
-        HealthConfigErrorKind.disconnected,
         'HEALTH request failed: $error',
         requiresReconnect: true,
       );
@@ -297,7 +277,6 @@ class HealthConfigService {
   }
 
   Future<void> _retire(HealthConfigPort port) async {
-    port.cancelEndpointPayload(strapHealthConfigEndpoint);
     try {
       await port.retireConfigChannel();
     } catch (e) {

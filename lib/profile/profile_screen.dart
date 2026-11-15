@@ -94,11 +94,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _saving = true;
     });
     await ref.read(onboardingProvider.notifier).saveProfile(profile);
-    var savedToCloud = false;
     try {
       await ref.read(profileApiClientProvider).submitProfile(profile);
       await ref.read(healthDataRefreshCoordinatorProvider).afterSync();
-      savedToCloud = true;
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -109,12 +107,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
     if (!mounted) return;
     setState(() => _saving = false);
-    if (savedToCloud) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Profile saved')));
-      context.go(Routes.home);
-    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Profile saved')));
+    context.go(Routes.home);
   }
 
   List<Widget> _formFields() {
@@ -133,18 +129,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
       const SizedBox(height: HelioSpacing.md),
       Text(
-        'Sex for the training-load formula',
+        UserProfile.sexFieldLabel,
         style: HelioTypography.capsLabel,
       ),
       const SizedBox(height: HelioSpacing.xs),
       Wrap(
         spacing: HelioSpacing.sm,
         children: [
-          for (final option in const [
-            (label: 'Not set', value: null),
-            (label: 'Male', value: UserProfile.male),
-            (label: 'Female', value: UserProfile.female),
-          ])
+          for (final option in UserProfile.sexOptions)
             ChoiceChip(
               label: Text(option.label),
               selected: _sex == option.value,

@@ -12,8 +12,7 @@ class MetricCatalog {
 
   static MetricDef? byId(String id) => _all[id];
 
-  static final _all = <String, MetricDef>{
-    'readiness': MetricDef(
+  static final readiness = MetricDef(
       id: 'readiness',
       value: (day) => day.readiness,
       body: MetricBody.recovery,
@@ -28,13 +27,14 @@ class MetricCatalog {
       unit: '',
       detail:
           'HRV is the biggest driver, then resting HR, sleep, and breathing rate — each compared to your own ~7–60 day baseline. Compare to yourself, not others. Use it to decide how hard to push today.',
-    ),
-    'sleep': MetricDef(
+  );
+  static final sleep = MetricDef(
       id: 'sleep',
       value: (day) => day.sleepScore,
       body: MetricBody.sleep,
       progressKind: MetricKind.sleep,
       ringSuffix: '%',
+      averageFormat: const MetricNumberFormat(suffix: '%'),
       title: 'Sleep',
       seriesKey: null,
       color: HelioColors.sleepBlue,
@@ -42,8 +42,8 @@ class MetricCatalog {
       unit: '',
       detail:
           'Score reflects duration and architecture. Deep and REM support recovery; light sleep is transitional.',
-    ),
-    'stress': MetricDef(
+  );
+  static final stress = MetricDef(
       id: 'stress',
       value: (day) => day.stressAvg,
       summaryDecimals: 1,
@@ -55,8 +55,8 @@ class MetricCatalog {
       unit: '',
       detail:
           'Derived from HR variability patterns during the day. Spikes often align with meetings, workouts, or poor sleep.',
-    ),
-    'hrv': MetricDef(
+  );
+  static final hrv = MetricDef(
       id: 'hrv',
       value: (day) => day.hrvRmssd,
       summaryDecimals: 1,
@@ -71,8 +71,8 @@ class MetricCatalog {
       unit: 'ms',
       detail:
           'Measured during sleep and rest. Track your personal baseline — compare to yourself, not others.',
-    ),
-    'rhr': MetricDef(
+  );
+  static final restingHr = MetricDef(
       id: 'rhr',
       value: (day) => day.restingHr,
       summaryDecimals: 1,
@@ -92,8 +92,8 @@ class MetricCatalog {
           'Compared with your own nights, a sustained rise can accompany '
           'illness, poor sleep, or accumulated fatigue. '
           'It is not a diagnosis.',
-    ),
-    'continuous_hr': MetricDef(
+  );
+  static final continuousHr = MetricDef(
       id: 'continuous_hr',
       value: (day) => day.avgHr,
       summaryDecimals: 1,
@@ -109,8 +109,8 @@ class MetricCatalog {
       detail:
           'The backend stores one heart-rate value per measured minute. '
           'Gaps mean the strap measured nothing in those minutes.',
-    ),
-    'spo2': MetricDef(
+  );
+  static final spo2 = MetricDef(
       id: 'spo2',
       value: (day) => day.hasMeasuredSpo2 ? day.spo2Avg : null,
       showReadingWithoutValue: false,
@@ -131,8 +131,8 @@ class MetricCatalog {
       unit: '%',
       detail:
           'Typical healthy range is 95–100%. Sustained dips warrant medical follow-up.',
-    ),
-    'resp_rate': MetricDef(
+  );
+  static final respiratoryRate = MetricDef(
       id: 'resp_rate',
       value: (day) => day.respRate,
       summaryDecimals: 1,
@@ -146,8 +146,8 @@ class MetricCatalog {
       unit: 'br/min',
       detail:
           'Stable baseline is personal. Sudden sustained increases can reflect illness or altitude.',
-    ),
-    'temperature': MetricDef(
+  );
+  static final temperature = MetricDef(
       id: 'temperature',
       value: (day) => day.skinTempNightC,
       summaryDecimals: 2,
@@ -170,8 +170,8 @@ class MetricCatalog {
       unit: '°C',
       detail:
           'Relative changes vs your baseline matter more than absolute values. Useful for illness and cycle tracking.',
-    ),
-    'pai': MetricDef(
+  );
+  static final pai = MetricDef(
       id: 'pai',
       value: (day) => day.paiScore,
       progressKind: MetricKind.pai,
@@ -183,8 +183,8 @@ class MetricCatalog {
       detail:
           'PAI is the device score for cardiovascular activity. '
           'It is separate from the Banister TRIMP training load.',
-    ),
-    'load': MetricDef(
+  );
+  static final load = MetricDef(
       id: 'load',
       value: (day) => day.trainingLoad,
       summaryDecimals: 1,
@@ -202,8 +202,8 @@ class MetricCatalog {
           'TRIMP weights each minute by heart-rate reserve relative to your '
           'estimated maximum and resting heart rate. '
           'Missing birth date or sex leaves load unavailable.',
-    ),
-    'steps': MetricDef(
+  );
+  static final steps = MetricDef(
       id: 'steps',
       value: (day) => day.steps,
       scalarLabel: 'DAY TOTAL',
@@ -215,8 +215,8 @@ class MetricCatalog {
       unit: '',
       detail:
           'Includes walking and general movement from the strap accelerometer pipeline.',
-    ),
-    'calories': MetricDef(
+  );
+  static final calories = MetricDef(
       id: 'calories',
       value: (day) => day.workoutCalories,
       scalarLabel: 'DAY TOTAL',
@@ -230,8 +230,8 @@ class MetricCatalog {
       detail:
           'Only recorded workouts report calories. '
           'This is not total daily energy expenditure.',
-    ),
-    'avg_hr': MetricDef(
+  );
+  static final averageHr = MetricDef(
       id: 'avg_hr',
       value: (day) => day.avgHr,
       summaryDecimals: 1,
@@ -248,8 +248,8 @@ class MetricCatalog {
       unit: 'bpm',
       detail:
           'Daily average across synced heart-rate samples. Use longer-term changes to understand cardiovascular load and recovery.',
-    ),
-    'sleep_efficiency': MetricDef(
+  );
+  static final sleepEfficiency = MetricDef(
       id: 'sleep_efficiency',
       value: (day) => day.sleepEfficiencyPct,
       unitSeparator: '',
@@ -265,8 +265,8 @@ class MetricCatalog {
       unit: '%',
       detail:
           'Computed by the backend as sleep minutes divided by time in bed.',
-    ),
-    'sleep_hours': MetricDef(
+  );
+  static final sleepHours = MetricDef(
       id: 'sleep_hours',
       value: (day) => day.sleepMins == null ? null : day.sleepMins! / 60,
       summaryDecimals: 1,
@@ -276,10 +276,10 @@ class MetricCatalog {
       color: HelioColors.sleepBlue,
       icon: Icons.bedtime_outlined,
       unit: 'h',
-      detail: 'Score reflects duration and architecture. Deep and REM support recovery; light sleep is transitional.',
+      detail: 'Total time asleep during the main sleep session, expressed in hours.',
       showDescription: false,
-    ),
-    'time_in_bed': MetricDef(
+  );
+  static final timeInBed = MetricDef(
       id: 'time_in_bed',
       value: (day) => day.timeInBedMins == null ? null : day.timeInBedMins! / 60,
       summaryDecimals: 1,
@@ -288,9 +288,16 @@ class MetricCatalog {
       color: HelioColors.sleepBlue,
       icon: Icons.king_bed_outlined,
       unit: 'h',
-      detail: 'Computed by the backend as sleep minutes divided by time in bed.',
+      detail: 'Total time in bed during the main sleep session, including awake periods.',
       showDescription: false,
-    ),
+  );
+
+  static final _all = {
+    for (final definition in [
+      readiness, sleep, stress, hrv, restingHr, continuousHr, spo2,
+      respiratoryRate, temperature, pai, load, steps, calories, averageHr,
+      sleepEfficiency, sleepHours, timeInBed,
+    ]) definition.id: definition,
   };
 }
 

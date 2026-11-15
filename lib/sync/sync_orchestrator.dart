@@ -5,9 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
-import 'package:heliolytics/health/data/metrics_api_client.dart';
-import 'package:heliolytics/health/data/sync_coverage.dart';
-import 'package:heliolytics/strap/auth/auth_key_status_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/strap/health_config/strap_health_config.dart';
@@ -18,15 +15,12 @@ import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:heliolytics/sync/cloud_sync_provider.dart';
 import 'package:heliolytics/sync/sync_committer.dart';
+import 'package:heliolytics/sync/sync_coverage.dart';
 import 'package:heliolytics/sync/sync_fetcher.dart';
 import 'package:heliolytics/sync/sync_log.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
 import 'package:heliolytics/sync/sync_window.dart';
 import 'package:heliolytics/sync/sync_window_plan.dart';
-
-/// Shown when strap sync is blocked until Cloud API is configured.
-const String cloudApiRequiredBeforeSyncMessage =
-    'Configure Cloud API in Settings before syncing.';
 
 /// Avoid reconnecting and re-uploading on every cold app launch. Manual sync
 /// is never throttled and backend coverage remains the fetch authority.
@@ -46,21 +40,6 @@ class SyncOrchestrator extends Notifier<String?> {
 
   @override
   String? build() => null;
-
-  Future<void> saveAuthKey(String key) async {
-    await _auth.save(key);
-    ref.invalidate(authKeyStatusProvider);
-    syncLog('Auth key saved');
-    state = null;
-  }
-
-  Future<void> saveMac(String mac) async {
-    await _auth.markSetupPending();
-    await _auth.saveMac(mac);
-    syncLog('Strap MAC saved');
-  }
-
-  Future<bool> hasSavedMac() => _auth.hasMac();
 
   Future<void> connect() => _sync();
 
@@ -113,7 +92,6 @@ class SyncOrchestrator extends Notifier<String?> {
     await _sync();
   }
 
-  /// Uploads the last fetched session again after a failed upload.
   Future<UploadOutcome> retryLastUpload() async {
     final payload = _lastPayload;
     if (payload == null) {
@@ -125,11 +103,10 @@ class SyncOrchestrator extends Notifier<String?> {
   bool get _strapBusy =>
       ref.read(bandSessionProvider).activeOp != BandSessionOp.none;
 
-  /// Connect, reconcile strap health config, fetch, save, upload, release.
   /// Returns true when the session was uploaded.
   Future<bool> _sync({int? backfillDays}) async {
     if (!await ref.read(apiConfiguredProvider.future)) {
-      return _fail(cloudApiRequiredBeforeSyncMessage);
+      return _fail(cloudApiNotConfiguredMessage);
     }
     return _guarded(
       () => _band.withLink(
@@ -198,7 +175,7 @@ class SyncOrchestrator extends Notifier<String?> {
   Future<SyncWindowPlan> _planWindow(int? backfillDays) async {
     SyncCoverage? coverage;
     try {
-      coverage = await ref.read(metricsApiClientProvider).fetchCoverage();
+      coverage = await ref.read(syncCoverageFetcherProvider)();
     } catch (e) {
       syncLog(
         'coverage fetch failed, using $initialSyncBackfillDays-day backfill',
@@ -228,6 +205,7 @@ class SyncOrchestrator extends Notifier<String?> {
         if (!result.complete) {
           syncLog('• partial upload: ${result.partialCodes.join(', ')}');
         }
+        _lastPayload = null;
         state = null;
       case final UploadFailed failed:
         _fail(failed.message);

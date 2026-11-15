@@ -79,7 +79,6 @@ void main() {
       (ref, key) async => DayBundle(
         day: DayMetric(
           dayKey: key,
-          updatedAt: DateTime.utc(2026, 8, 2),
           steps: 4321,
           avgHr: 61.4,
         ),

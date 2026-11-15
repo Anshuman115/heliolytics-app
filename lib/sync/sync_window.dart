@@ -1,5 +1,5 @@
 import 'package:heliolytics/strap/fetch/record_types.dart';
-import 'package:heliolytics/health/data/sync_coverage.dart';
+import 'package:heliolytics/sync/sync_coverage.dart';
 import 'package:heliolytics/sync/sync_window_plan.dart';
 
 /// Re-fetched before each type's server coverage mark, so boundary samples
@@ -39,7 +39,7 @@ class SyncWindow {
   }
 
   static DateTime sinceForType(SyncWindowPlan plan, String typeCode) {
-    return plan.perTypeSince[typeCode] ?? plan.anchorSince;
+    return plan.perTypeSince[typeCode]!;
   }
 
   static SyncWindowPlan _fromPerType(SyncCoverage cov, DateTime clock) {
@@ -56,7 +56,6 @@ class SyncWindow {
             );
     }
     return SyncWindowPlan(
-      anchorSince: _earliest(perType.values, clock),
       perTypeSince: perType,
       logLines: [
         'Fetch: per-type backend coverage (${cov.types.length} types)',
@@ -76,7 +75,6 @@ class SyncWindow {
         : clock.subtract(Duration(days: days));
     final perType = {for (final c in productionFetchTypeCodes) c: since};
     return SyncWindowPlan(
-      anchorSince: since,
       perTypeSince: perType,
       logLines: [headline, ..._perTypeLogLines(perType)],
     );
@@ -89,13 +87,5 @@ class SyncWindow {
     return perType.entries
         .map((e) => '  ${e.key}: fetch from ${e.value.toIso8601String()}')
         .toList();
-  }
-
-  static DateTime _earliest(Iterable<DateTime> values, DateTime clock) {
-    var earliest = clock;
-    for (final v in values) {
-      if (v.isBefore(earliest)) earliest = v;
-    }
-    return earliest;
   }
 }

@@ -25,7 +25,6 @@ import 'package:heliolytics/health/monitor/health_monitor_screen.dart';
 import 'package:heliolytics/health/stress/stress_monitor_screen.dart';
 import 'package:heliolytics/health/detail/metric_detail_screen.dart';
 import 'package:heliolytics/app/helio_shell.dart';
-import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/core/routes.dart';
 import 'package:heliolytics/health/activity/activity_detail_payload.dart';
 
@@ -63,7 +62,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: Routes.auth,
-        builder: (_, __) => const AuthKeyScreen(appBar: HelioTopBar()),
+        builder: (_, __) => const SetupAuthKeyScreen(),
       ),
       GoRoute(path: Routes.intro, builder: (_, __) => const IntroScreen()),
       GoRoute(path: Routes.profile, builder: (_, __) => const ProfileScreen()),
@@ -105,10 +104,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.settingsAuthKey,
-        builder: (_, __) => const AuthKeyScreen(
-          appBar: HelioTopBar(showBack: true, title: 'Auth Key'),
-          onSaved: finishAuthKeyInSettings,
-        ),
+        builder: (_, __) => const SettingsAuthKeyScreen(),
       ),
       GoRoute(
         path: Routes.settingsLogs,

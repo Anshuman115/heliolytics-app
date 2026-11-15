@@ -1,7 +1,7 @@
 enum HealthSeries { hrv, stress, resp, spo2 }
 
 class HealthSample {
-  final String metric;
+  final HealthSeries metric;
   final String dayKey;
   final DateTime sampledAt;
   final double value;

@@ -25,11 +25,6 @@ class ApiEndpointPolicy {
     allowInsecureLocal: true,
   );
 
-  /// Explicit loopback allowance for the local live-contract test harness.
-  static const ApiEndpointPolicy testLoopback = ApiEndpointPolicy(
-    allowInsecureLocal: true,
-  );
-
   /// The policy the running build must use: release is HTTPS only.
   static ApiEndpointPolicy get current =>
       kReleaseMode ? production : development;

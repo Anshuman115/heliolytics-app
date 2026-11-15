@@ -38,7 +38,7 @@ class BandAlertsAppsScreen extends ConsumerWidget {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
-                for (final app in bandAlertsSuggestedApps)
+                for (final app in bandAlertsSuggestedApps.entries)
                   _AppRow(
                     label: app.value,
                     packageId: app.key,

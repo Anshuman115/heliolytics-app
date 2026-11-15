@@ -9,7 +9,7 @@ import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/profile/profile_overview_content.dart';
-import 'package:heliolytics/profile/profile_history_section.dart';
+import 'package:heliolytics/health/monitor/profile_history_section.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 
 class ProfileOverviewScreen extends ConsumerWidget {

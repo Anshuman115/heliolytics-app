@@ -16,7 +16,7 @@ import 'package:heliolytics/health/home/home_status_row.dart';
 import 'package:heliolytics/health/home/home_sleep_summary_card.dart';
 import 'package:heliolytics/health/home/home_top_bar.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
-import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -33,7 +33,6 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dayKey = ref.watch(selectedDayKeyProvider);
     final bundleAsync = ref.watch(dayBundleProvider(dayKey));
-    final apiReady = ref.watch(apiConfiguredProvider);
 
     return Column(
       children: [
@@ -42,7 +41,7 @@ class HomeScreen extends ConsumerWidget {
           child: DayAsyncBody(
             dayKey: dayKey,
             value: bundleAsync,
-            data: (bundle) => _body(context, ref, bundle, apiReady, dayKey),
+            data: (bundle) => _body(context, bundle, dayKey),
           ),
         ),
       ],
@@ -51,9 +50,7 @@ class HomeScreen extends ConsumerWidget {
 
   Widget _body(
     BuildContext context,
-    WidgetRef ref,
     DayBundle bundle,
-    AsyncValue<bool> apiReady,
     String dayKey,
   ) {
     final day = bundle.day;
@@ -62,7 +59,7 @@ class HomeScreen extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(HelioSpacing.lg),
         children: [
-          _apiBanner(apiReady),
+          const HelioCloudBanner(),
           HelioEmptyState(
             icon: Icons.insights_outlined,
             title: 'No metrics yet',
@@ -85,13 +82,21 @@ class HomeScreen extends ConsumerWidget {
         HelioSpacing.shellContentBottomPadding,
       ),
       children: [
-        _apiBanner(apiReady),
-        HomePrimaryRings(day: day, onRingTap: open),
+        const HelioCloudBanner(),
+        HomePrimaryRings(
+          day: day,
+          onRingTap: open,
+          definitions: [MetricCatalog.sleep, MetricCatalog.readiness, MetricCatalog.load],
+        ),
         const SizedBox(height: HelioSpacing.sm),
         HomeDailyInsight(day: day, onTap: () => open('readiness')),
         const SizedBox(height: HelioSpacing.lg),
         HomeStatusRow(
           day: day,
+          definitions: [
+            MetricCatalog.restingHr, MetricCatalog.hrv, MetricCatalog.spo2,
+            MetricCatalog.stress, MetricCatalog.temperature,
+          ],
           onHealthTap: () => context.push(Routes.healthMonitor(dayKey)),
           onStressTap: () => context.push(Routes.stress(dayKey)),
         ),
@@ -101,31 +106,19 @@ class HomeScreen extends ConsumerWidget {
           onTap: () => open('readiness'),
           onAddTap: onOpenActivity,
         ),
-        if (bundle.mainSleep case final sleep?) ...[
+        if (bundle.mainSleep != null || day.sleepScore != null || day.sleepMins != null) ...[
           const SizedBox(height: HelioSpacing.lg),
           HomeSleepSummaryCard(
-            sleep: sleep,
+            bundle: bundle,
             onTap: () => context.push(Routes.metric(dayKey, 'sleep')),
           ),
         ],
         const SizedBox(height: HelioSpacing.xl),
         HomeActivitiesSection(bundle: bundle),
         const SizedBox(height: HelioSpacing.xl),
-        HomeHealthScoresSection(dayKey: dayKey),
+        HomeHealthScoresSection(dayKey: dayKey, bundle: bundle),
       ],
     );
   }
 
-  Widget _apiBanner(AsyncValue<bool> apiReady) {
-    return apiReady.when(
-      data: (ok) => ok
-          ? const SizedBox.shrink()
-          : const Padding(
-              padding: EdgeInsets.only(bottom: HelioSpacing.md),
-              child: HelioCloudBanner(),
-            ),
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
-    );
-  }
 }

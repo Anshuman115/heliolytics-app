@@ -34,32 +34,10 @@ void main() {
     expect(result.complete, isFalse);
     expect(result.types, hasLength(2));
     expect(result.types['0x01']!.status, IngestStatus.partial);
-    expect(result.types['0x01']!.rows, 1234);
-    expect(result.types['0x01']!.trailingBytes, 4);
-    expect(result.types['0x01']!.dataThrough, isNotNull);
+    expect(result.types['0x01']!.dropped, 0);
     expect(result.types['0x26']!.status, IngestStatus.rawOnly);
-    expect(result.types['0x26']!.dataThrough, isNull);
     expect(result.partialCodes, ['0x01']);
-    expect(result.hasPartial, isTrue);
     expect(result.droppedRows, 13);
-  });
-
-  test('raw-only placeholders are not measurements', () {
-    const rawOnly = IngestResult(
-      sessionId: 's',
-      complete: true,
-      types: {
-        '0x26': IngestTypeResult(
-          code: '0x26',
-          status: IngestStatus.rawOnly,
-          rows: 0,
-          dropped: 5,
-          trailingBytes: 0,
-        ),
-      },
-    );
-    expect(rawOnly.measured, isEmpty);
-    expect(rawOnly.hasPartial, isFalse);
   });
 
   test('rejects a session id mismatch', () {
@@ -95,7 +73,7 @@ void main() {
     );
 
     final badCount = _response();
-    (badCount['types'] as Map)['0x01']['rows'] = 'many';
+    (badCount['types'] as Map)['0x01']['dropped'] = 'many';
     expect(
       () => IngestResult.fromJson(badCount),
       throwsA(isA<ProtocolException>()),

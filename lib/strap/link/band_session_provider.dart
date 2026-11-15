@@ -30,8 +30,14 @@ class BandLease {
   final void Function() _release;
   bool _released = false;
 
-  /// Completes when the strap link drops. Ignore it once the lease is released.
-  Future<void> get lost => link.lost;
+  /// Runs [callback] if the strap link drops while this lease is held.
+  void onLost(void Function() callback) {
+    unawaited(
+      link.lost.then((_) {
+        if (!_released) callback();
+      }),
+    );
+  }
 
   void release() {
     if (_released) return;
@@ -42,7 +48,6 @@ class BandLease {
 
 class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
   late BandSession _session;
-  final _lock = BandSessionLock();
   Future<BandLink>? _connecting;
 
   @override
@@ -58,16 +63,16 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
   /// Throws [BandUnavailable] when another operation holds the link or the
   /// strap cannot be reached.
   Future<BandLease> open(BandSessionOp op) async {
-    final shared = op.canShareLinkHeldBy(_lock.holder);
+    final holder = state.activeOp;
+    final shared = op.canShareLinkHeldBy(holder);
     if (!shared) {
-      final blocked = _lock.tryAcquire(op);
+      final blocked = blockedReason(op, holder);
       if (blocked != null) throw BandUnavailable(blocked);
-      state = state.copyWith(activeOp: _lock.holder);
+      state = state.copyWith(activeOp: op);
     }
     void releaseLock() {
-      if (shared) return;
-      _lock.release(op);
-      state = state.copyWith(activeOp: _lock.holder);
+      if (shared || state.activeOp != op) return;
+      state = state.copyWith(activeOp: BandSessionOp.none);
     }
 
     try {
@@ -156,7 +161,7 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
   }
 
   Future<void> onAppPaused() async {
-    if (_lock.holder != BandSessionOp.none) return;
+    if (state.activeOp != BandSessionOp.none) return;
     await disconnect();
   }
 }

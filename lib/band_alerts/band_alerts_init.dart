@@ -4,9 +4,8 @@ import 'package:heliolytics/strap/link/band_link.dart';
 import 'package:heliolytics/band_alerts/notification_channel_init.dart';
 import 'package:heliolytics/band_alerts/phone_pair_service.dart';
 import 'package:heliolytics/strap/vibration/vibration_pattern_service.dart';
-import 'package:heliolytics/strap/link/zepp_service_registry.dart';
+import 'package:heliolytics/band_alerts/zepp_service_registry.dart';
 
-/// ZeppOS strap setup after BLE auth — service list, pairing, patterns, caps.
 class BandAlertsInitService {
   final void Function(String) log;
   BandAlertsInitService({required this.log});

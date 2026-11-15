@@ -1,18 +1,20 @@
-const List<MapEntry<String, String>> bandAlertsSuggestedApps = [
-  MapEntry('com.whatsapp', 'WhatsApp'),
-  MapEntry('org.telegram.messenger', 'Telegram'),
-  MapEntry('com.snapchat.android', 'Snapchat'),
-  MapEntry('com.google.android.gm', 'Gmail'),
-  MapEntry('com.reddit.frontpage', 'Reddit'),
-  MapEntry('com.linkedin.android', 'LinkedIn'),
-  MapEntry('com.Slack', 'Slack'),
-  MapEntry('com.google.android.apps.messaging', 'Messages'),
-];
+const Map<String, String> bandAlertsSuggestedApps = {
+  'com.whatsapp': 'WhatsApp',
+  'org.telegram.messenger': 'Telegram',
+  'com.snapchat.android': 'Snapchat',
+  'com.google.android.gm': 'Gmail',
+  'com.reddit.frontpage': 'Reddit',
+  'com.linkedin.android': 'LinkedIn',
+  'com.Slack': 'Slack',
+  'com.google.android.apps.messaging': 'Messages',
+};
 
-/// Persisted band alerts preferences.
 class BandAlertsConfig {
   final bool enabled;
   final bool forwardCalls;
+
+  /// Forward calls only. Holds only while calls are forwarded and no app is
+  /// allowed; [copyWith] keeps it so.
   final bool callsOnly;
   final Set<String> allowedPackages;
 
@@ -23,8 +25,9 @@ class BandAlertsConfig {
     this.allowedPackages = const {},
   });
 
-  bool get hasForwardingTarget =>
-      allowedPackages.isNotEmpty || (callsOnly && forwardCalls);
+  bool get hasForwardingTarget => allowedPackages.isNotEmpty || callsOnly;
+
+  bool get canSelectCallsOnly => forwardCalls && allowedPackages.isEmpty;
 
   bool needsNotificationListener() => allowedPackages.isNotEmpty;
 
@@ -35,14 +38,16 @@ class BandAlertsConfig {
     bool? forwardCalls,
     bool? callsOnly,
     Set<String>? allowedPackages,
-    bool clearAllowlist = false,
-  }) =>
-      BandAlertsConfig(
-        enabled: enabled ?? this.enabled,
-        forwardCalls: forwardCalls ?? this.forwardCalls,
-        callsOnly: callsOnly ?? this.callsOnly,
-        allowedPackages: clearAllowlist
-            ? const {}
-            : (allowedPackages ?? this.allowedPackages),
-      );
+  }) {
+    final packages = callsOnly == true
+        ? const <String>{}
+        : (allowedPackages ?? this.allowedPackages);
+    final forward = forwardCalls ?? this.forwardCalls;
+    return BandAlertsConfig(
+      enabled: enabled ?? this.enabled,
+      forwardCalls: forward,
+      callsOnly: (callsOnly ?? this.callsOnly) && forward && packages.isEmpty,
+      allowedPackages: packages,
+    );
+  }
 }

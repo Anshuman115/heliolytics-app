@@ -18,9 +18,6 @@ enum IngestStatus {
     IngestStatus.partial => 'partial',
     IngestStatus.rawOnly => 'raw_only',
   };
-
-  /// True when raw-only placeholders are expected and not a measurement.
-  bool get isMeasurement => this != IngestStatus.rawOnly;
 }
 
 /// One `types[code]` entry from the C2 response.
@@ -28,20 +25,12 @@ class IngestTypeResult {
   const IngestTypeResult({
     required this.code,
     required this.status,
-    required this.rows,
     required this.dropped,
-    required this.trailingBytes,
-    this.warnings = const [],
-    this.dataThrough,
   });
 
   final String code;
   final IngestStatus status;
-  final int rows;
   final int dropped;
-  final int trailingBytes;
-  final List<String> warnings;
-  final DateTime? dataThrough;
 
   factory IngestTypeResult.fromJson(String code, Object? raw) {
     if (raw is! Map) {
@@ -52,38 +41,16 @@ class IngestTypeResult {
     if (status == null) {
       throw ProtocolException('Ingest type $code has an unknown status');
     }
-    final rows = map['rows'];
     final dropped = map['dropped'];
-    final trailing = map['trailingBytes'];
-    if (rows is! num || dropped is! num || trailing is! num) {
-      throw ProtocolException('Ingest type $code has non-numeric counts');
+    if (dropped is! num) {
+      throw ProtocolException('Ingest type $code has a non-numeric dropped');
     }
-    final warnings = map['warnings'];
-    if (warnings is! List) {
-      throw ProtocolException('Ingest type $code has no warnings list');
-    }
-    final dataThrough = map['dataThrough'];
     return IngestTypeResult(
       code: code,
       status: status,
-      rows: rows.toInt(),
       dropped: dropped.toInt(),
-      trailingBytes: trailing.toInt(),
-      warnings: warnings.map((e) => e.toString()).toList(),
-      dataThrough: dataThrough is String
-          ? DateTime.parse(dataThrough).toUtc()
-          : null,
     );
   }
-
-  Map<String, dynamic> toJson() => {
-    'status': status.wire,
-    'rows': rows,
-    'dropped': dropped,
-    'trailingBytes': trailingBytes,
-    'warnings': warnings,
-    'dataThrough': dataThrough?.toUtc().toIso8601String(),
-  };
 }
 
 /// Typed result of one ingest attempt. A transport 200 alone is not success.
@@ -100,16 +67,10 @@ class IngestResult {
   final Map<String, IngestTypeResult> types;
   final List<String> warnings;
 
-  /// Types whose rows were stored as measurements in this session.
-  Iterable<IngestTypeResult> get measured =>
-      types.values.where((t) => t.status.isMeasurement);
-
   List<String> get partialCodes => types.values
       .where((t) => t.status == IngestStatus.partial)
       .map((t) => t.code)
       .toList();
-
-  bool get hasPartial => partialCodes.isNotEmpty;
 
   int get droppedRows => types.values.fold(0, (sum, t) => sum + t.dropped);
 

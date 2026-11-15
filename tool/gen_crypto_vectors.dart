@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'package:heliolytics/core/crypto.dart';
+import 'package:heliolytics/strap/link/crypto.dart';
 import 'package:heliolytics/strap/link/pairing_curve_b163.dart';
 
 void main() {

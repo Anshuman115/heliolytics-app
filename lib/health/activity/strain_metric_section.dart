@@ -16,12 +16,10 @@ import 'package:heliolytics/health/recovery/recovery_comparison_bar.dart';
 class StrainMetricSection extends ConsumerWidget {
   const StrainMetricSection({
     super.key,
-    required this.definition,
     required this.day,
     required this.heartRate,
   });
 
-  final MetricDef definition;
   final DayMetric day;
   final List<HeartRateSample> heartRate;
 

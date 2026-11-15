@@ -19,7 +19,12 @@ class UploadFailed extends UploadOutcome {
 
   final Object error;
 
-  String get message => 'Cloud upload failed: ${friendlyError(error).message}';
+  String get message {
+    final api = friendlyApiError(error);
+    return api == null
+        ? 'Upload failed. Sync again and retry.'
+        : 'Cloud upload failed: ${api.message}';
+  }
 }
 
 class SyncCommitter {

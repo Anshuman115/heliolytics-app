@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
+import 'package:heliolytics/strap/dump/strap_dump_service.dart';
 import 'package:heliolytics/strap/dump/strap_dump_provider.dart';
 import 'package:heliolytics/ui/components/settings_action_button.dart';
 
-const _dumpAccent = Color(0xFFE040FB);
+const dumpAccent = Color(0xFFE040FB);
 
 class RawDumpBody extends ConsumerWidget {
   const RawDumpBody({super.key});
@@ -14,8 +15,7 @@ class RawDumpBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dump = ref.watch(strapDumpProvider);
-    final fetching =
-        dump.phase == DumpPhase.fetching || dump.phase == DumpPhase.connecting;
+    final fetching = dump.isBusy;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -24,7 +24,8 @@ class RawDumpBody extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Fetches all 255 type codes (0x01→0xFF) for the last 2 days from the '
+            'Fetches all $dumpTypeCodeCount type codes (0x01→0xFF) for the last '
+            '$dumpWindowDays days from the '
             'strap and saves raw bytes for analysis.',
             style: HelioTypography.bodyMuted.copyWith(fontSize: 11),
           ),
@@ -47,7 +48,7 @@ class RawDumpBody extends ConsumerWidget {
               child: LinearProgressIndicator(
                 value: dump.phase == DumpPhase.connecting ? null : dump.progress,
                 backgroundColor: HelioColors.surfaceElevated,
-                color: _dumpAccent,
+                color: dumpAccent,
                 minHeight: 6,
               ),
             ),
@@ -104,7 +105,7 @@ class RawDumpBody extends ConsumerWidget {
         child: SettingsActionButton(
           icon: fetching ? null : Icons.download_outlined,
           label: fetching ? 'DUMPING…' : 'START DUMP',
-          color: _dumpAccent,
+          color: dumpAccent,
           loading: fetching,
           onTap: fetching ? null : notifier.startDump,
         ),

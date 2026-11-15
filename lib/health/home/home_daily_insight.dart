@@ -5,6 +5,7 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/metric/recovery_colors.dart';
+import 'package:heliolytics/health/sleep/sleep_summary.dart';
 
 class HomeDailyInsight extends StatelessWidget {
   const HomeDailyInsight({super.key, required this.day, required this.onTap});
@@ -62,10 +63,10 @@ class HomeDailyInsight extends StatelessWidget {
       hrv: day.hrvRmssd,
     );
     if (readiness != null) return readiness;
-    if (day.sleepMins != null && day.sleepMins! < 420) {
+    if (day.sleepMins != null && day.sleepMins! < shortSleepWarningMinutes) {
       return (
         HelioColors.sleepBlue,
-        'Sleep was shorter than target',
+        'Sleep was short',
         'You logged less than seven hours. Keep the next hard session flexible and protect your bedtime.',
       );
     }

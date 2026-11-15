@@ -24,45 +24,33 @@ class BandAlertsReadiness {
     return true;
   }
 
-  List<BandAlertsReadinessItem> checklist(BandAlertsConfig config) {
-    final items = <BandAlertsReadinessItem>[
-      if (config.needsNotificationListener())
-        BandAlertsReadinessItem(
-          id: 'notification_listener',
-          label: 'Notification access',
-          granted: notificationListenerGranted,
-        ),
-      if (config.needsPhonePermission())
-        BandAlertsReadinessItem(
-          id: 'phone_state',
-          label: 'Phone permission',
-          granted: phoneStateGranted,
-        ),
+  List<BandAlertsReadinessItem> checklist(BandAlertsConfig config) => [
+    if (config.needsNotificationListener())
       BandAlertsReadinessItem(
-        id: 'post_notifications',
-        label: 'Notification permission',
-        granted: postNotificationsGranted,
+        label: 'Notification access',
+        granted: notificationListenerGranted,
       ),
+    if (config.needsPhonePermission())
       BandAlertsReadinessItem(
-        id: 'forwarding_target',
-        label: config.callsOnly && config.forwardCalls
-            ? 'Calls only selected'
-            : 'At least one app or calls only',
-        granted: config.hasForwardingTarget,
+        label: 'Phone permission',
+        granted: phoneStateGranted,
       ),
-    ];
-    return items;
-  }
+    BandAlertsReadinessItem(
+      label: 'Notification permission',
+      granted: postNotificationsGranted,
+    ),
+    BandAlertsReadinessItem(
+      label: config.callsOnly
+          ? 'Calls only selected'
+          : 'At least one app or calls only',
+      granted: config.hasForwardingTarget,
+    ),
+  ];
 }
 
 class BandAlertsReadinessItem {
-  final String id;
   final String label;
   final bool granted;
 
-  const BandAlertsReadinessItem({
-    required this.id,
-    required this.label,
-    required this.granted,
-  });
+  const BandAlertsReadinessItem({required this.label, required this.granted});
 }

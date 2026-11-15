@@ -37,6 +37,7 @@ class DeviceStatusCard extends ConsumerWidget {
       band: band,
       hasKey: hasKey,
       syncFailed: syncError != null,
+      syncing: syncing,
     );
 
     return HelioSurfaceCard(
@@ -158,13 +159,12 @@ class DeviceStatusCard extends ConsumerWidget {
     required BandSessionSnapshot band,
     required bool hasKey,
     required bool syncFailed,
+    required bool syncing,
   }) {
     if (!hasKey) return ('Auth key required', HelioColors.textMuted);
     if (syncFailed) return ('Sync error', HelioColors.error);
     if (band.isConnecting) return ('Connecting…', HelioColors.recoveryMid);
-    if (band.activeOp == BandSessionOp.sync) {
-      return ('Syncing data…', HelioColors.recoveryMid);
-    }
+    if (syncing) return ('Syncing data…', HelioColors.recoveryMid);
     if (band.isConnected) return ('Connected', HelioColors.optimalGreen);
     return ('Ready to sync', HelioColors.textMuted);
   }

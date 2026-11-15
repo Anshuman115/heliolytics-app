@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
 import 'package:heliolytics/strap/link/encrypted_endpoint.dart';
 import 'package:heliolytics/strap/link/gatt_framing.dart';
-import 'package:heliolytics/core/crypto.dart';
+import 'package:heliolytics/strap/link/crypto.dart';
 
 void main() {
   test(
@@ -186,14 +186,16 @@ void main() {
     'BandLink adapter retires transport and cancels every waiter after send failure',
     () async {
       final original = StateError('chunk failed');
-      final link = BandLink((_) {});
+      final link = BandLink.withEndpoint(
+        (_) {},
+        EncryptedEndpoint(
+          writeChunk: (_) async => throw original,
+          writeAck: (_) async {},
+          onPayload: (_, __) {},
+        ),
+      );
       var lost = 0;
       unawaited(link.lost.then((_) => lost++));
-      link.comms = EncryptedEndpoint(
-        writeChunk: (_) async => throw original,
-        writeAck: (_) async {},
-        onPayload: (_, __) {},
-      );
       final health = link.awaitEndpointPayload(10);
       final other = link.awaitEndpointPayload(20);
       await expectLater(
@@ -202,7 +204,6 @@ void main() {
       );
       expect(await health, isEmpty);
       expect(await other, isEmpty);
-      expect(link.comms, isNull);
       expect(link.isCommsReady, isFalse);
       await expectLater(
         link.sendEndpointPayload(10, [2]),

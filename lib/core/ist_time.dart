@@ -11,7 +11,6 @@ int istWallToEpochSec(int y, int mo, int d, int h, int mi, int s) =>
     ).subtract(const Duration(hours: 5, minutes: 30)).millisecondsSinceEpoch ~/
     1000;
 
-
 /// IST calendar date of [now], with no time component.
 DateTime istToday({DateTime? now}) {
   final ist = (now ?? DateTime.now()).toUtc().add(
@@ -25,15 +24,8 @@ DateTime istWallClock(DateTime instant) =>
     instant.toUtc().add(const Duration(seconds: istOffsetSec));
 
 /// The IST date [days] before today, ignoring the phone timezone.
-DateTime istDaysAgo(int days, {DateTime? now}) {
-  final today = istToday(now: now);
-  final date = DateTime.utc(
-    today.year,
-    today.month,
-    today.day,
-  ).subtract(Duration(days: days));
-  return date;
-}
+DateTime istDaysAgo(int days, {DateTime? now}) =>
+    istToday(now: now).subtract(Duration(days: days));
 
 /// IST wall clock for catalog roundStart (device reports IST, not UTC Z).
 String formatRoundStartIst(DateTime utc) {

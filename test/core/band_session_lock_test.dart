@@ -1,27 +1,25 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:heliolytics/strap/link/band_session_lock.dart';
+import 'package:heliolytics/strap/link/band_session_state.dart';
 
 void main() {
-  test('releasing a failed sync unblocks live HR and alerts', () {
-    final lock = BandSessionLock();
+  test('an idle strap admits any operation', () {
+    for (final op in BandSessionOp.values) {
+      expect(blockedReason(op, BandSessionOp.none), isNull);
+    }
+  });
 
-    expect(lock.tryAcquire(BandSessionOp.sync), isNull);
-    expect(lock.tryAcquire(BandSessionOp.liveHr), isNotNull);
-
-    lock.release(BandSessionOp.sync);
-
-    expect(lock.tryAcquire(BandSessionOp.liveHr), isNull);
-    lock.release(BandSessionOp.liveHr);
-    expect(lock.tryAcquire(BandSessionOp.bandAlerts), isNull);
+  test('a running sync blocks live HR with its own reason', () {
+    expect(
+      blockedReason(BandSessionOp.liveHr, BandSessionOp.sync),
+      'Wait for sync to finish before live HR',
+    );
   });
 
   test('same strap-config operation cannot be admitted twice', () {
-    final lock = BandSessionLock();
-
-    expect(lock.tryAcquire(BandSessionOp.strapConfig), isNull);
-    expect(lock.tryAcquire(BandSessionOp.strapConfig), isNotNull);
-    lock.release(BandSessionOp.strapConfig);
-    expect(lock.tryAcquire(BandSessionOp.strapConfig), isNull);
+    expect(
+      blockedReason(BandSessionOp.strapConfig, BandSessionOp.strapConfig),
+      isNotNull,
+    );
   });
 }

@@ -43,7 +43,10 @@ class MetricSeriesSection extends StatelessWidget {
           HelioSurfaceCard(
             padding: const EdgeInsets.all(HelioSpacing.sm),
             child: MinuteSeriesChart(
-              samples: samples,
+              samples: [
+                for (final sample in samples)
+                  (sampledAt: sample.sampledAt, value: sample.value),
+              ],
               color: definition.color,
               definition: definition,
               height: 220,

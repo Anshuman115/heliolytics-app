@@ -96,11 +96,7 @@ class MetricsApiException implements Exception {
 
 class ApiNotConfigured extends MetricsApiException {
   const ApiNotConfigured()
-    : super(
-        type: MetricsApiFailureType.notConfigured,
-        path: '',
-        message: 'Configure Cloud API in Settings before syncing.',
-      );
+    : super(type: MetricsApiFailureType.notConfigured, path: '');
 }
 
 class _ErrorBody {
@@ -149,12 +145,12 @@ class MetricsApiTransport {
     String path, {
     Map<String, String>? query,
   }) async {
-    final request = await buildGet(path, query: query);
+    final request = await _buildGet(path, query: query);
     final response = await send(request, await requireApiKey());
     return decodeJsonObject(path, response);
   }
 
-  Future<SignedRequest> buildGet(
+  Future<SignedRequest> _buildGet(
     String path, {
     Map<String, String>? query,
   }) async {
@@ -230,7 +226,7 @@ class MetricsApiTransport {
     }
   }
 
-  void ensureSuccess(String path, Response<dynamic> response) {
+  void _ensureSuccess(String path, Response<dynamic> response) {
     final status = response.statusCode;
     if (status != null && status >= 200 && status < 300) return;
     throw MetricsApiException.forResponse(path: path, response: response);
@@ -240,7 +236,7 @@ class MetricsApiTransport {
     String path,
     Response<dynamic> response,
   ) {
-    ensureSuccess(path, response);
+    _ensureSuccess(path, response);
     try {
       final raw = response.data is String
           ? jsonDecode(response.data as String)

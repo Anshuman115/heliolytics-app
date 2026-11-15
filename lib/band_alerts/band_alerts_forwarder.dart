@@ -120,17 +120,13 @@ class BandAlertsForwarder {
       return;
     }
     final id = event.notificationId ?? pkg.hashCode;
-    final appLabel = bandAlertsSuggestedApps
-        .where((e) => e.key == pkg)
-        .map((e) => e.value)
-        .firstOrNull;
     await _notify.sendAppNotification(
       link,
       id: id,
       packageId: pkg,
       title: event.title,
       body: event.body,
-      appName: appLabel ?? pkg,
+      appName: bandAlertsSuggestedApps[pkg],
       caps: caps,
     );
     final label = event.title?.isNotEmpty == true ? event.title! : pkg;
@@ -141,7 +137,7 @@ class BandAlertsForwarder {
     try {
       await _patterns.buzz(
         link,
-        type: vibrationTypeAppAlerts,
+        slot: VibrationSlot.appAlerts,
         pattern: appPattern(pkg),
       );
       _status('Pattern buzzed: $label');
@@ -156,7 +152,7 @@ class BandAlertsForwarder {
       try {
         await _patterns.buzz(
           link,
-          type: vibrationTypeIncomingCall,
+          slot: VibrationSlot.incomingCall,
           pattern: pattern,
         );
       } catch (e) {

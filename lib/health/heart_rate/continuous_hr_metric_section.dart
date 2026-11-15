@@ -14,11 +14,13 @@ import 'package:heliolytics/health/metric/minute_series_chart.dart';
 class ContinuousHrMetricSection extends StatelessWidget {
   final DayMetric? day;
   final List<HeartRateSample> samples;
+  final MetricDef definition;
 
   const ContinuousHrMetricSection({
     super.key,
     required this.day,
     required this.samples,
+    required this.definition,
   });
 
   @override
@@ -46,15 +48,15 @@ class ContinuousHrMetricSection extends StatelessWidget {
             ),
           ),
         const SizedBox(height: HelioSpacing.lg),
-        MetricStatsRow(stats: stats, definition: MetricCatalog.byId('continuous_hr')!),
+        MetricStatsRow(stats: stats, definition: definition),
         const SizedBox(height: HelioSpacing.md),
         if (samples.isNotEmpty)
           HelioSurfaceCard(
             padding: const EdgeInsets.all(HelioSpacing.sm),
             child: MinuteSeriesChart(
-              samples: heartRateAsChartSamples(samples),
+              samples: heartRateChartPoints(samples),
               color: HelioColors.restingHr,
-              definition: MetricCatalog.byId('continuous_hr')!,
+              definition: definition,
               height: 280,
               maxPoints: 1200,
               showDots: false,

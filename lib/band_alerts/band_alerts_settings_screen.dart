@@ -75,7 +75,7 @@ class BandAlertsSettingsScreen extends ConsumerWidget {
           ],
           const SizedBox(height: HelioSpacing.sm),
           _appsRow(context, cfg.allowedPackages.length),
-          if (cfg.allowedPackages.isEmpty && cfg.forwardCalls) ...[
+          if (cfg.canSelectCallsOnly) ...[
             const SizedBox(height: HelioSpacing.sm),
             _callsOnlyChip(ref, cfg.callsOnly, busy),
           ],

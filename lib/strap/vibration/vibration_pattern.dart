@@ -8,9 +8,6 @@ class VibrationPattern {
   static const minMs = 10;
   static const maxMs = 10000;
 
-  static const appAlertsDefault = VibrationPattern._([300, 600]);
-  static const callDefault = VibrationPattern._([300, 200, 600, 2000]);
-
   const VibrationPattern._(this.onOffMs);
 
   factory VibrationPattern(Iterable<int> onOffMs) =>
@@ -47,4 +44,16 @@ class VibrationPattern {
     }
     return true;
   }
+}
+
+/// A strap vibration slot: its type id on the pattern endpoint and the pattern
+/// the strap starts with.
+enum VibrationSlot {
+  appAlerts(0x00, VibrationPattern._([300, 600])),
+  incomingCall(0x01, VibrationPattern._([300, 200, 600, 2000]));
+
+  const VibrationSlot(this.type, this.defaultPattern);
+
+  final int type;
+  final VibrationPattern defaultPattern;
 }

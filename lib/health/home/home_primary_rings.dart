@@ -8,11 +8,13 @@ import 'package:heliolytics/health/data/day_metric.dart';
 class HomePrimaryRings extends StatelessWidget {
   final DayMetric day;
   final void Function(String metricId) onRingTap;
+  final List<MetricDef> definitions;
 
   const HomePrimaryRings({
     super.key,
     required this.day,
     required this.onRingTap,
+    required this.definitions,
   });
 
   @override
@@ -29,8 +31,8 @@ class HomePrimaryRings extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final id in const ['sleep', 'readiness', 'load'])
-                Expanded(child: _ring(MetricCatalog.byId(id)!)),
+              for (final definition in definitions)
+                Expanded(child: _ring(definition)),
             ],
           ),
         ],

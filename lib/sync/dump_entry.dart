@@ -26,7 +26,7 @@ class DumpEntry {
 
   Map<String, dynamic> toJson() => {
     'code': code,
-    'status': status.label,
+    'status': status.name,
     'samples': samples,
     'bytes': bytes,
     if (file != null) 'file': file,

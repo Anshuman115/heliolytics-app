@@ -16,7 +16,7 @@ void main() {
         });
         final since = DateTime(2026, 7, 12, 13, 42);
 
-        final fetched = engine.fetchType(code, since);
+        final fetched = _fetch(engine, code, since);
         engine.onControl(
           Uint8List.fromList([
             0x10,
@@ -36,13 +36,14 @@ void main() {
           ]),
         );
 
-        expect(await fetched, isEmpty);
+        final result = await fetched;
+        expect(result.raw, isEmpty);
+        expect(result.expected, 0);
+        expect(result.roundStart, isNull);
         expect(writes, [
           [0x01, code, ...HuamiTime.fromDateTime(since)],
           [0x03, 0x09],
         ]);
-        expect(engine.lastExpected, 0);
-        expect(engine.firstRoundStart, isNull);
       },
     );
   }
@@ -56,7 +57,7 @@ void main() {
     final roundStart = DateTime(2026, 6, 28, 16, 41, 30);
     final finalBlock = DateTime(2026, 6, 28, 17, 40, 21, 970);
 
-    final fetched = engine.fetchType(0x06, since);
+    final fetched = _fetch(engine, 0x06, since);
     engine.onControl(_startReply(expected: 16, start: roundStart));
     engine.onData(Uint8List.fromList([0, ..._detailBlock(finalBlock)]));
     engine.onControl(Uint8List.fromList([0x10, 0x02, 0x01]));
@@ -68,8 +69,9 @@ void main() {
     ]);
 
     engine.onControl(_startReply(expected: 0, start: finalBlock));
-    expect(await fetched, isNotEmpty);
-    expect(engine.roundSegments, hasLength(1));
+    final result = await fetched;
+    expect(result.raw, isNotEmpty);
+    expect(result.roundSegments, hasLength(1));
   });
 
   test(
@@ -95,7 +97,8 @@ void main() {
       final second = round(secondTime, 0xe1);
       final firstReply = _startReply(expected: 1, start: firstTime);
       final secondReply = _startReply(expected: 1, start: secondTime);
-      final fetched = engine.fetchType(
+      final fetched = _fetch(
+        engine,
         0x25,
         firstTime.subtract(const Duration(days: 1)),
         maxRounds: 2,
@@ -111,17 +114,18 @@ void main() {
       engine.onControl(secondReply);
       engine.onData(Uint8List.fromList([0, ...second]));
       engine.onControl(Uint8List.fromList([0x10, 2, 1]));
-      final raw = await fetched;
+      final result = await fetched;
+      final raw = result.raw;
       expect(raw, [...first, ...second]);
       expect(raw[0], 2);
       expect(raw[66], 2);
       expect(raw[5], 0xe4);
       expect(raw[71], 0xe1);
-      expect(engine.roundSegments.map((segment) => segment.byteOffset), [
+      expect(result.roundSegments.map((segment) => segment.byteOffset), [
         0,
         66,
       ]);
-      expect(engine.roundSegments.map((segment) => segment.roundStart), [
+      expect(result.roundSegments.map((segment) => segment.roundStart), [
         HuamiTime.parseStartDate(firstReply)!.start,
         HuamiTime.parseStartDate(secondReply)!.start,
       ]);
@@ -130,20 +134,23 @@ void main() {
 
   test('timeout marks partial data as timed out', () async {
     final engine = TypeSyncEngine((_) async {});
-    final fetched = engine.fetchType(
+    final fetched = _fetch(
+      engine,
       0x01,
       DateTime(2026, 8, 23),
       timeout: const Duration(milliseconds: 5),
     );
     engine.onData(Uint8List.fromList([0, 1, 2, 3]));
 
-    expect(await fetched, isEmpty);
-    expect(engine.lastOutcome, TypeFetchOutcome.timedOut);
+    final result = await fetched;
+    expect(result.raw, isEmpty);
+    expect(result.outcome, TypeFetchOutcome.timedOut);
   });
 
   test('disconnect completes the active fetch immediately', () async {
     final engine = TypeSyncEngine((_) async {});
-    final fetched = engine.fetchType(
+    final fetched = _fetch(
+      engine,
       0x01,
       DateTime(2026, 8, 23),
       timeout: const Duration(days: 1),
@@ -151,10 +158,19 @@ void main() {
     engine.onData(Uint8List.fromList([0, 4, 5]));
     engine.abortDisconnected();
 
-    expect(await fetched, isEmpty);
-    expect(engine.lastOutcome, TypeFetchOutcome.disconnected);
+    final result = await fetched;
+    expect(result.raw, isEmpty);
+    expect(result.outcome, TypeFetchOutcome.disconnected);
   });
 }
+
+Future<TypeFetchResult> _fetch(
+  TypeSyncEngine engine,
+  int code,
+  DateTime since, {
+  int maxRounds = 20,
+  Duration timeout = const Duration(seconds: 30),
+}) => engine.fetchType(code, since, maxRounds: maxRounds, timeout: timeout);
 
 Uint8List _startReply({required int expected, required DateTime start}) {
   return Uint8List.fromList([

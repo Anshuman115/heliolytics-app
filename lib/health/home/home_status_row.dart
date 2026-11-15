@@ -16,12 +16,14 @@ class HomeStatusRow extends ConsumerWidget {
   final DayMetric day;
   final VoidCallback? onHealthTap;
   final VoidCallback? onStressTap;
+  final List<MetricDef> definitions;
 
   const HomeStatusRow({
     super.key,
     required this.day,
     this.onHealthTap,
     this.onStressTap,
+    required this.definitions,
   });
 
   @override
@@ -29,11 +31,12 @@ class HomeStatusRow extends ConsumerWidget {
     final history = ref.watch(metricComparisonProvider(day.dayKey)).valueOrNull ?? const [];
     final assessments = healthMetricAssessments(day, history);
     final vitals = [
-      for (final id in const ['rhr', 'hrv', 'spo2', 'stress', 'temperature'])
-        if (MetricCatalog.byId(id)!.value(day) != null) assessments[id]!,
+      for (final definition in definitions)
+        if (definition.value(day) != null) assessments[definition.id]!,
     ];
     final inRange = vitals.where((value) => value.tier == MetricTier.optimal).length;
     final total = vitals.length;
+    final allClear = total > 0 && inRange == total;
     final stress = day.stressAvg;
     final stressLabel = _stressLabel(stress);
     final stressColor = _stressColor(stress);
@@ -50,21 +53,21 @@ class HomeStatusRow extends ConsumerWidget {
                 Row(
                   children: [
                     _statusBadge(
-                      total > 0 && inRange == total
+                      allClear
                           ? Icons.check
                           : Icons.priority_high,
-                      total > 0 && inRange == total
+                      allClear
                           ? HelioColors.optimalGreen
                           : HelioColors.recoveryMid,
                     ),
                     const SizedBox(width: HelioSpacing.md),
                     Text(
-                      total > 0 && inRange == total
+                      allClear
                           ? 'ALL CLEAR'
                           : 'CHECK METRICS',
                       style: HelioTypography.capsLabel.copyWith(
                         fontSize: 10,
-                        color: total > 0 && inRange == total
+                        color: allClear
                             ? HelioColors.optimalGreen
                             : HelioColors.recoveryMid,
                       ),

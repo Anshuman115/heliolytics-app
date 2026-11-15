@@ -15,21 +15,17 @@ const int healthBaselineMinDays = 3;
 class MetricBaseline {
   final double mean;
 
-  /// Half-width of the typical band. Never narrower than the metric's floor.
+  /// Half-width of the typical band.
   final double band;
-
-  final int days;
 
   const MetricBaseline({
     required this.mean,
     required this.band,
-    required this.days,
   });
 
   double get lowerBound => mean - band;
   double get upperBound => mean + band;
 
-  bool contains(double value) => value >= lowerBound && value <= upperBound;
 }
 
 /// [priorValues] must be most recent first: only the first 30 measured days
@@ -53,6 +49,5 @@ MetricBaseline? computeMetricBaseline(
   return MetricBaseline(
     mean: mean,
     band: math.max(sd, bandFloor),
-    days: vals.length,
   );
 }

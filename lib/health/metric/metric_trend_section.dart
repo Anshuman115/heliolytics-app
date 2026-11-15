@@ -6,7 +6,6 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
-import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/health/metric/daily_metric_trend_chart.dart';
 import 'package:heliolytics/health/metric/metric_trend_controls.dart';
@@ -15,11 +14,11 @@ class MetricTrendSection extends ConsumerStatefulWidget {
   const MetricTrendSection({
     super.key,
     required this.definition,
-    this.anchorDayKey,
+    required this.anchorDayKey,
   });
 
   final MetricDef definition;
-  final String? anchorDayKey;
+  final String anchorDayKey;
   @override
   ConsumerState<MetricTrendSection> createState() => _MetricTrendSectionState();
 }
@@ -99,8 +98,7 @@ class _MetricTrendSectionState extends ConsumerState<MetricTrendSection> {
 
 
   (String, String) _periodBounds() {
-    final anchor = widget.anchorDayKey ?? ref.watch<String>(todayDayKeyProvider);
-    final to = shiftDayKey(anchor, -days * periodOffset);
+    final to = shiftDayKey(widget.anchorDayKey, -days * periodOffset);
     return (shiftDayKey(to, -(days - 1)), to);
   }
 

@@ -7,7 +7,6 @@ import 'package:heliolytics/strap/link/band_link.dart';
 const int notificationCapsRequest = 0x01;
 const int notificationCapsResponse = 0x02;
 
-/// Initializes the notification/call channel on endpoint 0x001e.
 class NotificationChannelInit {
   final void Function(String) log;
   NotificationChannelInit({required this.log});

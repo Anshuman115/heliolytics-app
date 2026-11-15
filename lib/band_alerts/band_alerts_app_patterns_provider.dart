@@ -21,7 +21,7 @@ class BandAlertsAppPatternsNotifier
   }
 
   VibrationPattern patternFor(String packageId) =>
-      state[packageId] ?? VibrationPattern.appAlertsDefault;
+      state[packageId] ?? VibrationSlot.appAlerts.defaultPattern;
 
   Future<void> setPattern(String packageId, VibrationPattern pattern) async {
     final next = {...state, packageId: pattern};

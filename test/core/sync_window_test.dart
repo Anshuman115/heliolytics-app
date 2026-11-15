@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/health/data/sync_coverage.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
+import 'package:heliolytics/sync/sync_coverage.dart';
 import 'package:heliolytics/sync/sync_window.dart';
 
 void main() {
@@ -18,9 +18,9 @@ void main() {
       now: now,
     );
 
-    expect(plan.anchorSince, now.subtract(const Duration(days: 14)));
+    final since = now.subtract(const Duration(days: 14));
     for (final code in productionFetchTypeCodes) {
-      expect(SyncWindow.sinceForType(plan, code), plan.anchorSince);
+      expect(SyncWindow.sinceForType(plan, code), since);
     }
     expect(plan.logLines.first, contains('last 14 days'));
   });
@@ -34,10 +34,10 @@ void main() {
       now: now,
     );
 
-    expect(
-      plan.anchorSince,
-      now.subtract(const Duration(days: initialSyncBackfillDays)),
-    );
+    final since = now.subtract(const Duration(days: initialSyncBackfillDays));
+    for (final code in productionFetchTypeCodes) {
+      expect(SyncWindow.sinceForType(plan, code), since);
+    }
   });
 
   test('existing backend data continues to use per-type coverage', () {
@@ -58,7 +58,7 @@ void main() {
     );
     expect(
       SyncWindow.sinceForType(plan, '0x25'),
-      plan.anchorSince,
+      now.subtract(const Duration(days: initialSyncBackfillDays)),
       reason: 'A different type never inherits the global display watermark',
     );
   });
@@ -90,7 +90,6 @@ void main() {
     final plan = SyncWindow.plan(userBackfillDays: 3, now: now);
 
     final since = now.subtract(const Duration(days: initialSyncBackfillDays));
-    expect(plan.anchorSince, since);
     for (final code in productionFetchTypeCodes) {
       expect(SyncWindow.sinceForType(plan, code), since);
     }

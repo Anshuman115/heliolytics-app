@@ -19,6 +19,7 @@ import 'package:heliolytics/health/metric/metric_detail_hero.dart';
 import 'package:heliolytics/health/metric/metric_trend_header.dart';
 import 'package:heliolytics/health/metric/metric_trend_section.dart';
 import 'package:heliolytics/health/sleep/sleep_hero.dart';
+import 'package:heliolytics/health/data/health_sample.dart';
 
 class MetricDetailScreen extends ConsumerWidget {
   final String dayKey;
@@ -95,7 +96,7 @@ class MetricDetailScreen extends ConsumerWidget {
           ] else if (definition.body == MetricBody.sleep) ...[
             SleepHero(
               bundle: bundle,
-              stressSamples: detail.seriesFor(dayKey, 'stress'),
+              stressSamples: detail.seriesFor(dayKey, HealthSeries.stress),
             ),
             const SizedBox(height: HelioSpacing.xxl),
           ] else if (showRing && day != null) ...[

@@ -61,7 +61,6 @@ Future<SyncPayload> fetchSession({
       batteryPercent: client.batteryPercent,
     ),
     catalog: SessionCatalog(
-      sessionId: sessionId,
       chunked: List.unmodifiable(entries),
       strapConfig: strapConfig,
     ),

@@ -15,6 +15,8 @@ import 'package:heliolytics/health/monitor/health_metric_grid.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_button.dart';
 import 'package:heliolytics/health/heart_rate/heart_rate_day_section.dart';
 import 'package:heliolytics/health/heart_rate/heart_rate_summary.dart';
+import 'package:heliolytics/strap/live_hr/live_hr_screen_lifecycle.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class HealthMonitorScreen extends ConsumerStatefulWidget {
   final String dayKey;
@@ -26,16 +28,8 @@ class HealthMonitorScreen extends ConsumerStatefulWidget {
       _HealthMonitorScreenState();
 }
 
-class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen> {
-  @override
-  void deactivate() {
-    // Leaving the screen must drop the BLE stream — it holds the band session.
-    final live = ref.read(liveHrProvider);
-    if (live.isLive || live.isConnecting) {
-      ref.read(liveHrProvider.notifier).stopMonitoring();
-    }
-    super.deactivate();
-  }
+class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen>
+    with LiveHrScreenLifecycle<HealthMonitorScreen> {
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +84,10 @@ class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen> {
               dayKey: widget.dayKey,
             ),
             const SizedBox(height: HelioSpacing.xl),
-            HeartRateDaySection(dayKey: widget.dayKey),
+            HeartRateDaySection(
+              dayKey: widget.dayKey,
+              definition: MetricCatalog.continuousHr,
+            ),
             const SizedBox(height: HelioSpacing.xl),
           ],
       ),

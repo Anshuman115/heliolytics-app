@@ -13,14 +13,12 @@ import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
-import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
-import 'package:heliolytics/health/monitor/health_monitor_readings.dart';
-import 'package:heliolytics/health/monitor/metric_assessment.dart';
 import 'package:heliolytics/health/monitor/health_baseline_card.dart';
 import 'package:heliolytics/health/monitor/health_signals_card.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_button.dart';
 import 'package:heliolytics/health/monitor/home_health_scores_section.dart';
+import 'package:heliolytics/strap/live_hr/live_hr_screen_lifecycle.dart';
 
 class HealthHubScreen extends ConsumerStatefulWidget {
   const HealthHubScreen({super.key});
@@ -29,22 +27,18 @@ class HealthHubScreen extends ConsumerStatefulWidget {
   ConsumerState<HealthHubScreen> createState() => _HealthHubScreenState();
 }
 
-class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
-  @override
-  void deactivate() {
-    final live = ref.read(liveHrProvider);
-    if (live.isLive || live.isConnecting) {
-      ref.read(liveHrProvider.notifier).stopMonitoring();
-    }
-    super.deactivate();
-  }
+class _HealthHubScreenState extends ConsumerState<HealthHubScreen>
+    with LiveHrScreenLifecycle<HealthHubScreen> {
 
   @override
   Widget build(BuildContext context) {
     final dayKey = ref.watch(selectedDayKeyProvider);
     final bundle = ref.watch(dayBundleProvider(dayKey));
     final live = ref.watch(liveHrProvider);
-    final history = ref.watch(metricComparisonProvider(dayKey)).valueOrNull ?? const [];
+    final signals = [
+      MetricCatalog.hrv, MetricCatalog.restingHr,
+      MetricCatalog.respiratoryRate, MetricCatalog.spo2,
+    ];
     return Column(
       children: [
         DayTopBar(
@@ -75,7 +69,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                   else
                     _emptyHealthCard(context, dayKey),
                   const SizedBox(height: HelioSpacing.xl),
-                  _recoverySection(data.day!, history),
+                  _recoverySection(data.day!, signals),
                   const SizedBox(height: HelioSpacing.xl),
                   HealthMonitorRow(
                     title: 'Stress monitor',
@@ -86,26 +80,9 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                     color: HelioColors.strainBlue,
                     onTap: () => context.push(Routes.stress(dayKey)),
                   ),
-                  const SizedBox(height: HelioSpacing.xl),
-                  Text('TODAY\'S SIGNALS', style: HelioTypography.sectionTitle),
-                  const SizedBox(height: HelioSpacing.sm),
-                  HelioSurfaceCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (final id in const ['hrv', 'rhr', 'resp_rate', 'spo2'])
-                          HealthSignalRow(
-                            dayKey: dayKey,
-                            definition: MetricCatalog.byId(id)!,
-                            day: data.day!,
-                            last: id == 'spo2',
-                          ),
-                      ],
-                    ),
-                  ),
                 ],
                 const SizedBox(height: HelioSpacing.xl),
-                HomeHealthScoresSection(dayKey: dayKey),
+                HomeHealthScoresSection(dayKey: dayKey, bundle: data),
               ],
             ),
           ),
@@ -114,11 +91,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
     );
   }
 
-  Widget _recoverySection(DayMetric day, List<DayMetric> history) {
-    final hrv = day.hrvRmssd;
-    final restingHr = day.restingHr;
-    final spo2 = MetricCatalog.byId('spo2')!.value(day);
-    final assessments = healthMetricAssessments(day, history);
+  Widget _recoverySection(DayMetric day, List<MetricDef> signals) {
     return HelioSurfaceCard(
       color: HelioColors.surfaceElevated,
       padding: const EdgeInsets.all(HelioSpacing.lg),
@@ -135,51 +108,13 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
             ],
           ),
           const SizedBox(height: HelioSpacing.lg),
-          Row(
-            children: [
-              _recoveryValue(
-                hrv,
-                'HRV',
-                'ms',
-                Icons.favorite_outline,
-                assessments['hrv']!.tier == MetricTier.optimal
-                    ? HelioColors.recoveryHigh
-                    : HelioColors.textMuted,
-              ),
-              const Spacer(),
-              _recoveryValue(
-                restingHr,
-                'RHR',
-                'bpm',
-                Icons.accessibility,
-                assessments['rhr']!.tier == MetricTier.optimal
-                    ? HelioColors.optimalGreen
-                    : HelioColors.textMuted,
-              ),
-            ],
-          ),
-          const SizedBox(height: HelioSpacing.md),
-          Row(
-            children: [
-              _recoveryValue(
-                day.respRate,
-                'RR',
-                'br/min',
-                Icons.remove,
-                HelioColors.textMuted,
-              ),
-              const Spacer(),
-              _recoveryValue(
-                spo2,
-                'SpO2',
-                '%',
-                Icons.air,
-                assessments['spo2']!.tier == MetricTier.optimal
-                    ? HelioColors.optimalGreen
-                    : HelioColors.textMuted,
-              ),
-            ],
-          ),
+          for (final definition in signals)
+            HealthSignalRow(
+              dayKey: day.dayKey,
+              definition: definition,
+              day: day,
+              last: definition == signals.last,
+            ),
           const SizedBox(height: HelioSpacing.md),
           _recoveryExplanation(day),
         ],
@@ -237,42 +172,6 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
     );
   }
 
-  Widget _recoveryValue(
-    num? value,
-    String label,
-    String unit,
-    IconData icon,
-    Color color,
-  ) => Expanded(
-    child: Row(
-      children: [
-        Icon(icon, size: 18, color: color),
-        const SizedBox(width: HelioSpacing.sm),
-        Expanded(
-          child: Text(
-            value != null ? value.toStringAsFixed(0) : '—',
-            style: HelioTypography.body.copyWith(
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ),
-        const SizedBox(width: HelioSpacing.sm),
-        Text(
-          label,
-          style: HelioTypography.capsLabel.copyWith(fontSize: 10, color: color),
-        ),
-        const SizedBox(width: HelioSpacing.xs),
-        Text(
-          unit,
-          style: HelioTypography.capsLabel.copyWith(
-            fontSize: 10,
-            color: HelioColors.textMuted,
-          ),
-        ),
-      ],
-    ),
-  );
 
   Widget _recoveryExplanation(DayMetric day) {
     final band = day.readinessBand;

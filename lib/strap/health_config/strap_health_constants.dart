@@ -1,4 +1,3 @@
-/// ZeppOS encrypted HEALTH configuration endpoint and wire identifiers.
 const int strapHealthConfigEndpoint = 0x000a;
 const int strapHealthConfigRequest = 0x03;
 const int strapHealthConfigResponse = 0x04;

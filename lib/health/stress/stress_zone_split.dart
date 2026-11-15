@@ -5,9 +5,6 @@ import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_color.dart';
 import 'package:heliolytics/ui/formatters.dart';
 
-const _zones = [StressZone.low, StressZone.medium, StressZone.high];
-
-
 class StressZoneSplit extends StatelessWidget {
   final StressSplit split;
 
@@ -28,7 +25,7 @@ class StressZoneSplit extends StatelessWidget {
         const SizedBox(height: HelioSpacing.md),
         Row(
           children: [
-            for (final z in _zones)
+            for (final z in StressZone.values)
               Expanded(child: _legend(z)),
           ],
         ),
@@ -43,7 +40,7 @@ class StressZoneSplit extends StatelessWidget {
         height: 10,
         child: Row(
           children: [
-            for (final z in _zones)
+            for (final z in StressZone.values)
               if (split.minutesIn(z) > 0)
                 Expanded(
                   flex: split.minutesIn(z),

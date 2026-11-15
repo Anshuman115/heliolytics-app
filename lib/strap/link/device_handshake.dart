@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:heliolytics/strap/link/pairing_curve_b163.dart';
 import 'package:heliolytics/strap/link/gatt_framing.dart';
-import 'package:heliolytics/core/crypto.dart';
+import 'package:heliolytics/strap/link/crypto.dart';
 
 /// ZeppOS / Huami-2021 auth handshake over logical endpoint 0x0082.
 /// Transport-agnostic: the caller provides [writeChunk] (writes one BLE chunk
@@ -14,7 +14,7 @@ import 'package:heliolytics/core/crypto.dart';
 class DeviceHandshake {
   static const int endpoint = 0x0082;
 
-  final Uint8List authKey; // 16 bytes
+  final Uint8List authKey;
   final Future<void> Function(Uint8List chunk) writeChunk;
   final void Function(String msg)? log;
   void Function()? onSuccess;

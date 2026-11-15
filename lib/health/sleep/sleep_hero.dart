@@ -8,6 +8,7 @@ import 'package:heliolytics/health/sleep/sleep_performance_bars.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/sleep/sleep_colors.dart';
+import 'package:heliolytics/health/sleep/sleep_summary.dart';
 
 class SleepHero extends StatelessWidget {
   final DayBundle bundle;
@@ -21,10 +22,10 @@ class SleepHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final day = bundle.day;
+    final summary = resolveSleep(bundle);
     final sleep = bundle.mainSleep;
-    final score = day?.sleepScore ?? sleep?.score;
-    final mins = day?.sleepMins ?? sleep?.totalMins;
+    final score = summary.score;
+    final mins = summary.totalMins;
     final progress = score != null ? score / 100.0 : null;
     final highSleepStress = sleep == null
         ? null
@@ -60,7 +61,7 @@ class SleepHero extends StatelessWidget {
             children: [
               SleepPerformanceBars(
                 sleepMins: mins,
-                sleepEfficiency: day?.sleepEfficiencyPct,
+                sleepEfficiency: summary.efficiencyPct,
                 highSleepStress: highSleepStress,
               ),
             ],

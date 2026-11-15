@@ -12,18 +12,18 @@ class BandAlertsCallPatternStorage {
   BandAlertsCallPatternStorage(this._store);
 
   Future<VibrationPattern> load() async {
+    final fallback = VibrationSlot.incomingCall.defaultPattern;
     final raw = await _store.read(bandAlertsCallPatternKey);
-    if (raw == null || raw.isEmpty) return VibrationPattern.callDefault;
+    if (raw == null || raw.isEmpty) return fallback;
     try {
       final decoded = jsonDecode(raw);
-      return VibrationPattern.tryFromJson(decoded) ??
-          VibrationPattern.callDefault;
+      return VibrationPattern.tryFromJson(decoded) ?? fallback;
     } on FormatException catch (e) {
       AppLogger.instance.log(
         'call pattern unreadable, using default: $e',
         tag: 'band_alerts_call_pattern',
       );
-      return VibrationPattern.callDefault;
+      return fallback;
     }
   }
 

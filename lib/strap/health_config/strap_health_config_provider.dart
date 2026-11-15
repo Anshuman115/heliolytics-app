@@ -107,13 +107,11 @@ class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
   void _validateLink(BandLink link) {
     if (link.isCommsReady) return;
     throw const HealthConfigError(
-      HealthConfigErrorKind.disconnected,
       'Strap disconnected. Reconnect before reading health settings.',
       requiresReconnect: true,
     );
   }
 
-  /// Sends each non-null choice in [choices] that differs from [config].
   Future<HealthConfigSnapshot> _applyChoices(
     BandLink link,
     HealthConfigService service,

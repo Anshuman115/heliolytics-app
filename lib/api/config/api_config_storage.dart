@@ -31,11 +31,6 @@ class ApiConfigStorage {
     await _store.write(apiKeyStorageKey, config.apiKey);
   }
 
-  Future<void> clear() async {
-    await _store.delete(apiBaseUrlStorageKey);
-    await _store.delete(apiKeyStorageKey);
-  }
-
   /// Seeds the optional build-time origin when nothing is stored yet.
   Future<void> ensureDevDefaults() async {
     final url = await read(apiBaseUrlStorageKey);

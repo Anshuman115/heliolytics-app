@@ -10,6 +10,9 @@ import 'package:path/path.dart' as p;
 /// Single-byte Huami type codes 0x01..0xFF.
 const dumpTypeCodeCount = 255;
 
+/// How far back the dump asks the strap for each type code.
+const dumpWindowDays = 2;
+
 typedef DumpProgress = void Function(int index, int total, String code);
 
 class DumpResult {
@@ -20,8 +23,6 @@ class DumpResult {
 }
 
 class StrapDumpService {
-  static const _windowDays = 2;
-
   final void Function(String) log;
 
   StrapDumpService({required this.log});
@@ -32,7 +33,7 @@ class StrapDumpService {
     DumpProgress? onProgress,
   }) async {
     final sw = Stopwatch()..start();
-    final since = DateTime.now().subtract(const Duration(days: _windowDays));
+    final since = DateTime.now().subtract(const Duration(days: dumpWindowDays));
 
     final appDir = await getApplicationDocumentsDirectory();
     final ts = DateTime.now()
@@ -77,7 +78,7 @@ class StrapDumpService {
     final manifest = {
       'timestamp': DateTime.now().toIso8601String(),
       'mac': mac,
-      'windowDays': _windowDays,
+      'windowDays': dumpWindowDays,
       'since': since.toIso8601String(),
       'battery': link.batteryPercent,
       'totalBytes': totalBytes,

@@ -3,37 +3,63 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/strap/auth/auth_key_validator.dart';
+import 'package:heliolytics/strap/auth/strap_pairing.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_text_field.dart';
+import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
-class AuthKeyScreen extends ConsumerStatefulWidget {
-  const AuthKeyScreen({super.key, required this.appBar, this.onSaved});
+/// The setup gate: the router leaves this screen once a key exists.
+class SetupAuthKeyScreen extends ConsumerWidget {
+  const SetupAuthKeyScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AuthKeyForm(
+      appBar: const HelioTopBar(),
+      onSave: ref.read(strapPairingProvider).saveAuthKey,
+    );
+  }
+}
+
+class SettingsAuthKeyScreen extends ConsumerWidget {
+  const SettingsAuthKeyScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AuthKeyForm(
+      appBar: const HelioTopBar(showBack: true, title: 'Auth Key'),
+      onSave: (key) async {
+        final orchestrator = ref.read(syncOrchestratorProvider.notifier);
+        await ref.read(strapPairingProvider).saveAuthKey(key);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Amazfit auth key saved')));
+        context.pop();
+        unawaited(orchestrator.scheduleAutoConnect());
+      },
+    );
+  }
+}
+
+class AuthKeyForm extends StatefulWidget {
+  const AuthKeyForm({super.key, required this.appBar, required this.onSave});
 
   final PreferredSizeWidget appBar;
 
-  /// Runs after the key is stored. The setup gate leaves it null: the router
-  /// leaves this screen once a key exists.
-  final void Function(BuildContext context, WidgetRef ref)? onSaved;
+  /// Stores a key that passed validation.
+  final Future<void> Function(String key) onSave;
 
   @override
-  ConsumerState<AuthKeyScreen> createState() => _AuthKeyScreenState();
+  State<AuthKeyForm> createState() => _AuthKeyFormState();
 }
 
-/// [AuthKeyScreen.onSaved] for the Settings route: confirm, go back, then
-/// retry the strap with the new key.
-void finishAuthKeyInSettings(BuildContext context, WidgetRef ref) {
-  ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(const SnackBar(content: Text('Amazfit auth key saved')));
-  context.pop();
-  unawaited(ref.read(syncOrchestratorProvider.notifier).scheduleAutoConnect());
-}
-
-class _AuthKeyScreenState extends ConsumerState<AuthKeyScreen> {
+class _AuthKeyFormState extends State<AuthKeyForm> {
   final _keyCtrl = TextEditingController();
   String? _keyError;
   bool _saving = false;
@@ -46,23 +72,21 @@ class _AuthKeyScreenState extends ConsumerState<AuthKeyScreen> {
   }
 
   Future<void> _save() async {
-    final keyReason = AuthKeyValidator.validate(_keyCtrl.text.trim());
+    final key = _keyCtrl.text.trim();
+    final keyReason = AuthKeyValidator.validate(key);
     setState(() => _keyError = keyReason);
     if (keyReason != null) return;
 
     setState(() => _saving = true);
     try {
-      await ref
-          .read(syncOrchestratorProvider.notifier)
-          .saveAuthKey(_keyCtrl.text.trim());
-      if (!mounted) return;
-      widget.onSaved?.call(context, ref);
+      await widget.onSave(key);
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _keyError = e.toString();
-        _saving = false;
-      });
+      AppLogger.instance.log('Saving auth key failed', tag: 'auth_key', error: e);
+      if (mounted) {
+        setState(() => _keyError = 'Could not save the key. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 

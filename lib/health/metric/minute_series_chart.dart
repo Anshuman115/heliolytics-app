@@ -2,12 +2,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/chart_bounds.dart';
 import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/metric/metric_chart_tooltip.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class MinuteSeriesChart extends StatelessWidget {
-  final List<HealthSample> samples;
+  final List<({DateTime sampledAt, double value})> samples;
   final Color color;
   final MetricDef definition;
   final int maxPoints;
@@ -136,7 +135,9 @@ class MinuteSeriesChart extends StatelessWidget {
     );
   }
 
-  List<HealthSample> _downsample(List<HealthSample> in_, int cap) {
+  List<({DateTime sampledAt, double value})> _downsample(
+    List<({DateTime sampledAt, double value})> in_, int cap,
+  ) {
     if (in_.length <= cap) return in_;
     final step = in_.length / cap;
     return [for (var i = 0; i < cap; i++) in_[(i * step).floor()]];

@@ -8,7 +8,7 @@ const double stressHighMin = 80;
 
 const double stressGaugeMax = 100;
 
-/// Stress bands. The strap reports 0–100; these are the thresholds we bucket by.
+/// The strap reports stress on a 0–100 scale.
 enum StressZone { low, medium, high }
 
 StressZone stressZoneOf(double value) {

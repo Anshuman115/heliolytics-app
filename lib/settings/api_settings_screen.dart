@@ -102,7 +102,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
                 label: _testing ? 'Testing…' : 'Test connection',
                 loading: _testing,
                 icon: Icons.link,
-                onPressed: _testing ? null : _test,
+                onPressed: _test,
               ),
               if (_testResult != null) ...[
                 const SizedBox(height: HelioSpacing.sm),
@@ -112,7 +112,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
               HelioPrimaryButton(
                 label: _saving ? 'Saving…' : 'Save',
                 loading: _saving,
-                onPressed: _saving ? null : _save,
+                onPressed: _save,
               ),
             ],
           );
@@ -153,13 +153,9 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
       return;
     }
     try {
-      final ok = await ref.read(metricsApiClientProvider).testConnection();
+      await ref.read(metricsApiClientProvider).testConnection();
       if (!mounted) return;
-      setState(
-        () => _testResult = ok
-            ? 'Connected'
-            : 'The server rejected the test request',
-      );
+      setState(() => _testResult = 'Connected');
     } catch (e) {
       if (!mounted) return;
       setState(() => _testResult = friendlyError(e).message);

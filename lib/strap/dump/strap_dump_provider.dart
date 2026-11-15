@@ -33,6 +33,9 @@ class DumpState {
   double get progress =>
       totalCodes > 0 ? (currentIndex + 1) / totalCodes : 0.0;
 
+  bool get isBusy =>
+      phase == DumpPhase.fetching || phase == DumpPhase.connecting;
+
   DumpState copyWith({
     DumpPhase? phase,
     int? currentIndex,
@@ -40,7 +43,6 @@ class DumpState {
     String? currentCode,
     String? dumpDir,
     String? errorMessage,
-    List<String>? logs,
     Map<String, int>? codeBytes,
   }) =>
       DumpState(
@@ -50,30 +52,25 @@ class DumpState {
         currentCode: currentCode ?? this.currentCode,
         dumpDir: dumpDir ?? this.dumpDir,
         errorMessage: errorMessage ?? this.errorMessage,
-        logs: logs ?? this.logs,
         codeBytes: codeBytes ?? this.codeBytes,
       );
 }
 
 class StrapDumpNotifier extends Notifier<DumpState> {
-  final _logs = <String>[];
-
   @override
   DumpState build() => const DumpState();
 
-  void _log(String msg) {
-    _logs.add(msg);
-    // No trim — keep ALL logs for diagnostics
-  }
+  /// Appends to the list [startDump] gave the state; the state is republished
+  /// on progress, not per line.
+  void _log(String msg) => state.logs.add(msg);
 
   Future<void> startDump() async {
-    if (state.phase == DumpPhase.fetching ||
-        state.phase == DumpPhase.connecting) {
-      return;
-    }
+    if (state.isBusy) return;
 
-    _logs.clear();
-    state = const DumpState(phase: DumpPhase.connecting);
+    state = DumpState(
+      phase: DumpPhase.connecting,
+      logs: List<String>.empty(growable: true),
+    );
 
     try {
       final result = await ref
@@ -89,7 +86,6 @@ class StrapDumpNotifier extends Notifier<DumpState> {
                   currentIndex: index,
                   totalCodes: total,
                   currentCode: code,
-                  logs: List.of(_logs),
                 );
               },
             );
@@ -101,14 +97,12 @@ class StrapDumpNotifier extends Notifier<DumpState> {
         phase: DumpPhase.done,
         dumpDir: result.dumpDir,
         codeBytes: result.codeBytes,
-        logs: List.of(_logs),
       );
     } catch (e) {
       _log('ERROR: $e');
       state = state.copyWith(
         phase: DumpPhase.error,
         errorMessage: e.toString(),
-        logs: List.of(_logs),
       );
     }
   }
@@ -116,7 +110,7 @@ class StrapDumpNotifier extends Notifier<DumpState> {
   Future<void> _saveLogFile(String dumpDir) async {
     try {
       final logFile = File('$dumpDir/dump_log.txt');
-      await logFile.writeAsString(_logs.join('\n'));
+      await logFile.writeAsString(state.logs.join('\n'));
       _log('Logs saved to dump_log.txt');
     } catch (e) {
       _log('Failed to save log file: $e');
@@ -157,8 +151,8 @@ class StrapDumpNotifier extends Notifier<DumpState> {
       }
     }
 
-    if (_logs.isNotEmpty) {
-      await Share.share(_logs.join('\n'), subject: 'Heliolytics dump log');
+    if (state.logs.isNotEmpty) {
+      await Share.share(state.logs.join('\n'), subject: 'Heliolytics dump log');
     }
   }
 }

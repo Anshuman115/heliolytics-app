@@ -7,7 +7,6 @@ import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/data/hr_sample.dart';
 import 'package:heliolytics/health/data/sleep_stage.dart';
-import 'package:heliolytics/health/data/sync_coverage.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/api_dio.dart';
@@ -75,17 +74,11 @@ class MetricsApiClient {
       TempSample(dayKey: dayKey, sampledAt: at, celsius: value.toDouble()));
   }
 
-  Future<SyncCoverage> fetchCoverage() async {
-    final data = await _transport.getJsonObject('/api/metrics/coverage');
-    return SyncCoverage.fromJson(data);
-  }
-
-  Future<bool> testConnection() async {
+  Future<void> testConnection() async {
     await _transport.getJsonObject(
       '/api/daily-metrics',
-      query: _summaryRange('/api/daily-metrics', 1),
+      query: _dayQuery(dayKeyFor(istToday())),
     );
-    return true;
   }
 
   /// Loads exactly the three endpoints the selected day needs.
@@ -123,7 +116,7 @@ class MetricsApiClient {
     }
     return _parseSamples(path, data, (map, dayKey, at, value) =>
       HealthSample(
-        metric: map['metric'] as String,
+        metric: HealthSeries.values.byName(map['metric'] as String),
         dayKey: dayKey,
         sampledAt: at,
         value: value.toDouble(),
@@ -215,27 +208,6 @@ class MetricsApiClient {
     'to': dayKey,
   };
 
-  Map<String, String> _summaryRange(String path, int days) =>
-      _range(path, days, maxSummaryDays);
-
-
-  Map<String, String> _range(String path, int days, int cap) {
-    if (days < 1) {
-      throw MetricsApiException.malformed(
-        path: path,
-        cause: FormatException('Requested $days days'),
-      );
-    }
-    if (days > cap) {
-      throw MetricsApiException.malformed(
-        path: path,
-        cause: FormatException('Requested $days days, the cap is $cap'),
-      );
-    }
-    final to = istToday();
-    final from = istDaysAgo(days - 1);
-    return {'from': dayKeyFor(from), 'to': dayKeyFor(to)};
-  }
 
   void _checkRange(
     String path, {

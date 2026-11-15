@@ -11,16 +11,14 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
 class VibrationPatternForm extends ConsumerStatefulWidget {
   final VibrationPattern initial;
-  final VibrationPattern defaultPattern;
-  final int type;
+  final VibrationSlot slot;
   final String hint;
   final Future<void> Function(VibrationPattern pattern) onSave;
 
   const VibrationPatternForm({
     super.key,
     required this.initial,
-    required this.defaultPattern,
-    required this.type,
+    required this.slot,
     required this.hint,
     required this.onSave,
   });
@@ -91,7 +89,7 @@ class _VibrationPatternFormState extends ConsumerState<VibrationPatternForm> {
             BandSessionOp.motorProof,
             (link) => VibrationPatternService(log: _log).buzz(
               link,
-              type: widget.type,
+              slot: widget.slot,
               pattern: pattern,
             ),
           );
@@ -142,7 +140,7 @@ class _VibrationPatternFormState extends ConsumerState<VibrationPatternForm> {
                   ? null
                   : () => setState(() {
                         _dirty = false;
-                        _seed(widget.defaultPattern);
+                        _seed(widget.slot.defaultPattern);
                       }),
               child: const Text('Reset'),
             ),

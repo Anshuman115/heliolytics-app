@@ -92,7 +92,7 @@ class SettingsMenuList extends ConsumerWidget {
             icon: Icons.info_outline,
             iconColor: HelioColors.textMuted,
             title: 'About',
-            subtitle: 'Build information and version',
+            subtitle: 'Heliolytics app',
             onTap: () => context.push(Routes.settingsAbout),
           ),
         ]),

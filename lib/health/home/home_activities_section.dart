@@ -9,7 +9,8 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
-import 'package:heliolytics/health/activity/activity_feed_item.dart';
+import 'package:heliolytics/health/data/activity_metric.dart';
+import 'package:heliolytics/health/activity/activity_detail_payload.dart';
 import 'package:heliolytics/health/activity/activity_row.dart';
 
 class HomeActivitiesSection extends StatelessWidget {
@@ -54,7 +55,7 @@ class HomeActivitiesSection extends StatelessWidget {
                   ),
                   color: HelioColors.strainBlue,
                   onTap: () =>
-                      context.push(Routes.activityDetail, extra: activity.payload),
+                      context.push(Routes.activityDetail, extra: ActivityDetailPayload(activity)),
                 );
               }),
             ],
@@ -64,8 +65,8 @@ class HomeActivitiesSection extends StatelessWidget {
     );
   }
 
-  List<ActivityFeedItem> _activities() {
-    final items = bundle.activities.map(ActivityFeedItem.new).toList()
+  List<ActivityMetric> _activities() {
+    final items = bundle.activities.toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
     return items.take(2).toList();
   }

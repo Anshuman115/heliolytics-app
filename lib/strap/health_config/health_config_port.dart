@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:heliolytics/strap/link/band_link.dart';
-import 'package:heliolytics/strap/health_config/strap_health_constants.dart';
 
 /// Minimal transaction seam for HEALTH protocol tests and hardware access.
 abstract interface class HealthConfigPort {
@@ -12,8 +11,6 @@ abstract interface class HealthConfigPort {
     Uint8List payload, {
     required bool encrypt,
   });
-
-  void cancelEndpointPayload(int endpoint);
 
   /// Retire the channel after a malformed, timed-out or failed transaction.
   /// Late frames must not satisfy the next operation.
@@ -39,10 +36,5 @@ class BandLinkHealthConfigPort implements HealthConfigPort {
   }) => link.sendEndpointPayload(endpoint, payload, encrypt: encrypt);
 
   @override
-  void cancelEndpointPayload(int endpoint) =>
-      link.cancelEndpointPayload(endpoint);
-
-  @override
-  Future<void> retireConfigChannel() =>
-      link.retireEndpoint(strapHealthConfigEndpoint);
+  Future<void> retireConfigChannel() => link.disconnect();
 }

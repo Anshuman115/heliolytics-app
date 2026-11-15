@@ -11,6 +11,7 @@ abstract final class HelioColors {
   static const canvasMid = Color(0xFF172126);
   static const canvasBottom = Color(0xFF0C1216);
   static const canvasGlow = Color(0xFF5B8298);
+  static const systemNavigationBar = Color(0xFF070A10);
 
   // Text
   static const textPrimary = Color(0xFFFFFFFF);

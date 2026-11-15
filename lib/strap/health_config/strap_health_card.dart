@@ -44,7 +44,14 @@ class _StrapHealthCardState extends ConsumerState<StrapHealthCard> {
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const Text('All-day blood oxygen'),
-            subtitle: Text(_allDaySubtitle(state)),
+            subtitle: Text(
+              _subtitle(
+                state,
+                state.desired.allDay,
+                config?.spo2AllDay,
+                _onOffLabel,
+              ),
+            ),
             value: config?.spo2AllDay ?? false,
             onChanged: enabled
                 ? (value) => ref
@@ -60,7 +67,12 @@ class _StrapHealthCardState extends ConsumerState<StrapHealthCard> {
                 : null,
             decoration: InputDecoration(
               labelText: 'Low blood-oxygen alert',
-              helperText: _lowAlertSubtitle(state),
+              helperText: _subtitle(
+                state,
+                state.desired.lowAlert,
+                lowAlert,
+                _thresholdLabel,
+              ),
               helperMaxLines: 2,
             ),
             items: strapHealthLowAlertChoices
@@ -109,34 +121,26 @@ class _StrapHealthCardState extends ConsumerState<StrapHealthCard> {
     );
   }
 
-  String _allDaySubtitle(StrapHealthConfigState state) {
-    final desired = state.desired.allDay;
-    final actual = state.config?.spo2AllDay;
-    final choice =
-        'Your choice: ${desired == null ? 'not set' : (desired ? 'on' : 'off')}';
+  String _subtitle<T>(
+    StrapHealthConfigState state,
+    T? desired,
+    T? actual,
+    String Function(T?) label,
+  ) {
+    final choice = 'Your choice: ${label(desired)}';
     if (state.phase == StrapHealthConfigPhase.applying) {
       return '$choice · applying';
     }
     if (actual == null) return '$choice · unknown';
+    final reports = 'strap reports ${label(actual)}';
     if (desired != null && desired != actual) {
-      return '$choice · mismatch · strap reports ${actual ? 'on' : 'off'}';
+      return '$choice · mismatch · $reports';
     }
-    return '$choice · strap reports ${actual ? 'on' : 'off'}';
+    return '$choice · $reports';
   }
 
-  String _lowAlertSubtitle(StrapHealthConfigState state) {
-    final desired = state.desired.lowAlert;
-    final actual = state.config?.spo2LowAlert;
-    final choice = 'Your choice: ${_thresholdLabel(desired)}';
-    if (state.phase == StrapHealthConfigPhase.applying) {
-      return '$choice · applying';
-    }
-    if (actual == null) return '$choice · unknown';
-    if (desired != null && desired != actual) {
-      return '$choice · mismatch · strap reports ${_thresholdLabel(actual)}';
-    }
-    return '$choice · strap reports ${_thresholdLabel(actual)}';
-  }
+  String _onOffLabel(bool? value) =>
+      value == null ? 'not set' : (value ? 'on' : 'off');
 
   String _thresholdLabel(int? value) =>
       value == null ? 'not set' : (value == 0 ? 'Off' : '$value%');

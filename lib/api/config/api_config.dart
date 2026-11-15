@@ -8,8 +8,6 @@ class ApiConfig {
   final String baseUrl;
   final String apiKey;
 
-  /// Trims and validates user input.
-  ///
   /// Throws [ApiEndpointException] or [ApiKeyFormatException] on bad input.
   factory ApiConfig.parse(String url, String apiKey) {
     final baseUrl = url.trim();

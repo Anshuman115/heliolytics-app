@@ -6,6 +6,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:heliolytics/app/app_router.dart';
 import 'package:heliolytics/ui/components/helio_backdrop.dart';
 import 'package:heliolytics/ui/theme/helio_theme.dart';
+import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/core/secure_store/secure_key_store.dart';
@@ -19,7 +20,7 @@ Future<void> main() async {
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      systemNavigationBarColor: Color(0xFF070A10),
+      systemNavigationBarColor: HelioColors.systemNavigationBar,
     ),
   );
   await Hive.initFlutter();

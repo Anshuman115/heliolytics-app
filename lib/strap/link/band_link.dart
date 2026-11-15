@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:heliolytics/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/strap/fetch/type_sync_engine.dart';
-import 'package:heliolytics/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/strap/link/encrypted_endpoint.dart';
 import 'package:heliolytics/strap/link/device_handshake.dart';
 import 'package:heliolytics/strap/link/live_hr_stream.dart';
@@ -22,6 +22,10 @@ class BandLink implements BandLinkPort {
   final void Function(String) log;
   BandLink(this.log);
 
+  @visibleForTesting
+  BandLink.withEndpoint(this.log, EncryptedEndpoint endpoint)
+    : _comms = endpoint;
+
   BluetoothDevice? _device;
   BluetoothCharacteristic? _write;
   BluetoothCharacteristic? _notify;
@@ -30,7 +34,7 @@ class BandLink implements BandLinkPort {
   BluetoothCharacteristic? _hrChar;
 
   DeviceHandshake? _auth;
-  EncryptedEndpoint? comms;
+  EncryptedEndpoint? _comms;
   TypeSyncEngine? _fetcher;
   LiveHrStream? _liveHr;
   final _endpointWaiters = <int, Completer<Uint8List>>{};
@@ -46,8 +50,8 @@ class BandLink implements BandLinkPort {
 
   void _markLost() {
     _fetcher?.abortDisconnected();
-    comms?.close();
-    comms = null;
+    _comms?.close();
+    _comms = null;
     for (final waiter in _endpointWaiters.values) {
       if (!waiter.isCompleted) waiter.complete(Uint8List(0));
     }
@@ -166,7 +170,7 @@ class BandLink implements BandLinkPort {
   }
 
   Future<bool> _postAuth() async {
-    comms = EncryptedEndpoint(
+    _comms = EncryptedEndpoint(
       sessionKey: _auth!.sessionKey,
       sequence: _auth!.sequence ?? 0,
       log: log,
@@ -176,7 +180,7 @@ class BandLink implements BandLinkPort {
       // Already failing; a disconnect error adds nothing the sender can act on.
       onSendFailure: () => unawaited(disconnect().catchError((Object _) {})),
     );
-    _notifyHandler = (v) => comms?.onNotify(v);
+    _notifyHandler = (v) => _comms?.onNotify(v);
 
     if (_control == null || _data == null) {
       log('✗ activity chars not found');
@@ -196,7 +200,7 @@ class BandLink implements BandLinkPort {
       _fetcher!.onData(Uint8List.fromList(v));
     });
 
-    _liveHr = LiveHrStream(comms: comms!, hrChar: _hrChar, log: log);
+    _liveHr = LiveHrStream(comms: _comms!, hrChar: _hrChar, log: log);
     if (_hrChar != null) {
       log('✓ live HR char found');
     } else {
@@ -207,18 +211,16 @@ class BandLink implements BandLinkPort {
     return true;
   }
 
-  /// Fetches one production record type. Workout streams are small and slow,
-  /// so they get fewer rounds and a shorter timeout than the rest.
+  /// Fetches one production record type within its table budget.
   @override
   Future<TypeFetchResult> fetchCode(int code, DateTime since) {
-    final workout = strapRecordType(code)?.isWorkout ?? false;
+    final type = strapRecordType(code);
+    if (type == null) throw ArgumentError.value(code, 'code', 'unknown type');
     return _fetch(
       code,
       since,
-      maxRounds: workout ? 100 : 400,
-      timeout: workout
-          ? const Duration(seconds: 150)
-          : const Duration(minutes: 10),
+      maxRounds: type.maxRounds,
+      timeout: type.timeout,
     );
   }
 
@@ -231,38 +233,17 @@ class BandLink implements BandLinkPort {
     timeout: const Duration(minutes: 10),
   );
 
-  /// On timeout the engine ACKs the strap and returns what it has received.
   Future<TypeFetchResult> _fetch(
     int code,
     DateTime since, {
     required int maxRounds,
     required Duration timeout,
-  }) async {
+  }) {
     final f = _fetcher;
     if (f == null) {
       throw StateError('fetch before the link finished connecting');
     }
-
-    await f.fetchType(code, since, maxRounds: maxRounds, timeout: timeout);
-    final expected = f.lastExpected;
-    final roundSegments = List<SyncPageAnchor>.from(f.roundSegments);
-    if (expected < 0) {
-      return (
-        raw: Uint8List(0),
-        expected: expected,
-        outcome: f.lastOutcome,
-        roundStart: null,
-        roundSegments: roundSegments,
-      );
-    }
-    // expected==0 on the last page is normal; lastRaw still holds all rounds.
-    return (
-      raw: f.lastRaw,
-      expected: expected,
-      outcome: f.lastOutcome,
-      roundStart: f.firstRoundStart,
-      roundSegments: roundSegments,
-    );
+    return f.fetchType(code, since, maxRounds: maxRounds, timeout: timeout);
   }
 
   /// Starts live heart rate and returns the BPM stream. Throws when the strap
@@ -277,7 +258,7 @@ class BandLink implements BandLinkPort {
   Future<void> stopLiveHeartRate() => _liveHr?.stop() ?? Future.value();
 
   /// True when post-auth encrypted comms are ready on an active GATT link.
-  bool get isCommsReady => comms != null && (_device?.isConnected ?? false);
+  bool get isCommsReady => _comms != null && (_device?.isConnected ?? false);
 
   /// Waits for the next payload on [endpoint], or null on timeout. A second
   /// waiter on the same endpoint throws.
@@ -301,7 +282,7 @@ class BandLink implements BandLinkPort {
     }
   }
 
-  void cancelEndpointPayload(int endpoint) {
+  void _cancelEndpointPayload(int endpoint) {
     final waiter = _endpointWaiters.remove(endpoint);
     if (waiter != null && !waiter.isCompleted) {
       waiter.complete(Uint8List(0));
@@ -315,16 +296,15 @@ class BandLink implements BandLinkPort {
     List<int> payload, {
     bool encrypt = false,
   }) async {
-    final c = comms;
+    final c = _comms;
     if (c == null) {
-      cancelEndpointPayload(endpoint);
+      _cancelEndpointPayload(endpoint);
       log('✗ comms not ready');
       throw StateError('Strap is not connected');
     }
     try {
       await c.send(endpoint, Uint8List.fromList(payload), encrypt: encrypt);
     } catch (error) {
-      cancelEndpointPayload(endpoint);
       // The endpoint has already closed its queue. Retire the GATT transport
       // as well so every later command requires authentication again.
       try {
@@ -335,11 +315,6 @@ class BandLink implements BandLinkPort {
       log('✗ endpoint send failed: $error');
       rethrow;
     }
-  }
-
-  Future<void> retireEndpoint(int endpoint) async {
-    cancelEndpointPayload(endpoint);
-    await disconnect();
   }
 
   void _handlePayload(int endpoint, Uint8List payload) {

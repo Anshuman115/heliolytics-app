@@ -6,7 +6,7 @@ import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/api/protocol_exception.dart';
 import 'package:heliolytics/health/data/readiness_components.dart';
 import 'package:heliolytics/health/data/sleep_stage.dart';
-import 'package:heliolytics/health/data/sync_coverage.dart';
+import 'package:heliolytics/sync/sync_coverage.dart';
 
 Map<String, dynamic> _dayJson() => {
   'dayKey': '2026-07-26',
@@ -73,10 +73,6 @@ void main() {
     expect(day.workoutCalories, isNull);
   });
 
-  test('a daily metric without updatedAt is rejected', () {
-    final json = _dayJson()..remove('updatedAt');
-    expect(() => DayMetric.fromJson(json), throwsA(isA<FormatException>()));
-  });
 
   test('sleep keeps explicit main and naps, with a null nap score', () {
     final sleep = SleepDay.fromJson({

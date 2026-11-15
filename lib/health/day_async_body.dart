@@ -13,9 +13,16 @@ class DayAsyncBody<T> extends ConsumerWidget {
     this.scrollable = true,
   });
 
+  const DayAsyncBody.status({
+    super.key,
+    required this.dayKey,
+    required this.value,
+    this.scrollable = false,
+  }) : data = null;
+
   final String dayKey;
   final AsyncValue<T> value;
-  final Widget Function(T) data;
+  final Widget Function(T)? data;
   final bool scrollable;
 
   @override
@@ -33,7 +40,7 @@ class DayAsyncBody<T> extends ConsumerWidget {
     final body = value.when(
       loading: () => state(const HelioLoading()),
       error: (error, _) => state(ErrorView(error: error, onRetry: refresh)),
-      data: data,
+      data: (value) => data?.call(value) ?? const SizedBox.shrink(),
     );
     return scrollable
         ? RefreshIndicator(onRefresh: refresh, child: body)

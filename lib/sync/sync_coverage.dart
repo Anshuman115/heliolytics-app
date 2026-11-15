@@ -1,3 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:heliolytics/api/api_dio.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/api/metrics_api_transport.dart';
 import 'package:heliolytics/api/protocol_exception.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
 
@@ -58,3 +63,17 @@ DateTime? _timestamp(Object? raw, String field) {
   }
   return DateTime.parse(raw).toUtc();
 }
+
+Future<SyncCoverage> fetchSyncCoverage(MetricsApiTransport transport) async =>
+    SyncCoverage.fromJson(
+      await transport.getJsonObject('/api/metrics/coverage'),
+    );
+
+final syncCoverageFetcherProvider =
+    Provider<Future<SyncCoverage> Function()>((ref) {
+      final transport = MetricsApiTransport(
+        ref.watch(apiConfigStorageProvider),
+        dio: ref.watch(apiDioProvider),
+      );
+      return () => fetchSyncCoverage(transport);
+    });

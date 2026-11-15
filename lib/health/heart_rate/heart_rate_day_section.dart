@@ -13,8 +13,13 @@ import 'package:heliolytics/health/metric/minute_series_chart.dart';
 
 class HeartRateDaySection extends ConsumerWidget {
   final String dayKey;
+  final MetricDef definition;
 
-  const HeartRateDaySection({super.key, required this.dayKey});
+  const HeartRateDaySection({
+    super.key,
+    required this.dayKey,
+    required this.definition,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,14 +47,14 @@ class HeartRateDaySection extends ConsumerWidget {
             ),
           )
         else if (hr.isNotEmpty) ...[
-          MetricStatsRow(stats: MetricStats.fromHeartRate(hr), definition: MetricCatalog.byId('continuous_hr')!),
+          MetricStatsRow(stats: MetricStats.fromHeartRate(hr), definition: definition),
           const SizedBox(height: HelioSpacing.sm),
           HelioSurfaceCard(
             padding: const EdgeInsets.all(HelioSpacing.sm),
             child: MinuteSeriesChart(
-              samples: heartRateAsChartSamples(hr),
+              samples: heartRateChartPoints(hr),
               color: HelioColors.restingHr,
-              definition: MetricCatalog.byId('continuous_hr')!,
+              definition: definition,
               height: 220,
               maxPoints: 900,
               showDots: false,
@@ -73,18 +78,14 @@ class HeartRateDaySection extends ConsumerWidget {
   Widget _liveMiniChart(LiveHrState live) {
     final samples = [
       for (final sample in live.recentSamples)
-        heartRateChartSample(
-          dayKey: dayKey,
-          sampledAt: sample.at,
-          bpm: sample.bpm,
-        ),
+        (sampledAt: sample.at, value: sample.bpm.toDouble()),
     ];
     return HelioSurfaceCard(
       padding: const EdgeInsets.all(HelioSpacing.sm),
       child: MinuteSeriesChart(
         samples: samples,
         color: HelioColors.restingHr,
-        definition: MetricCatalog.byId('continuous_hr')!,
+        definition: definition,
         height: 100,
         maxPoints: live.recentSamples.length,
         showDots: true,

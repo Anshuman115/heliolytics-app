@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/routes.dart';
-import 'package:heliolytics/sync/sync_orchestrator.dart';
-import 'package:heliolytics/api/error_messages.dart';
+import 'package:heliolytics/strap/auth/strap_pairing.dart';
+import 'package:heliolytics/ui/components/helio_secondary_button.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/onboarding/setup_step_page.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
@@ -48,6 +49,9 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
   }
 
   Future<void> _startScan() async {
+    await _sub?.cancel();
+    await FlutterBluePlus.stopScan();
+    if (!mounted) return;
     setState(() {
       _devices.clear();
       _scanning = true;
@@ -87,7 +91,11 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
           .first
           .timeout(const Duration(seconds: 20));
     } catch (e) {
-      setState(() => _error = friendlyError(e).message);
+      AppLogger.instance.log('Device scan failed', tag: 'scan', error: e);
+      setState(
+        () => _error =
+            'Could not scan for devices. Turn Bluetooth on and scan again.',
+      );
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -97,7 +105,7 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
     await FlutterBluePlus.stopScan();
     await _sub?.cancel();
     if (!mounted) return;
-    await ref.read(syncOrchestratorProvider.notifier).saveMac(device.mac);
+    await ref.read(strapPairingProvider).beginPairing(device.mac);
     if (mounted) context.push(SetupWizard.after(Routes.setupScan));
   }
 
@@ -125,7 +133,7 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
           Expanded(
             child: Center(
               child: Text(
-                'No devices found. Tap refresh.',
+                'No devices found. Tap Scan again to retry.',
                 style: HelioTypography.bodyMuted,
               ),
             ),
@@ -138,6 +146,15 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
               itemBuilder: (_, i) => _tile(sorted[i]),
             ),
           ),
+        Padding(
+          padding: const EdgeInsets.only(top: HelioSpacing.lg),
+          child: HelioSecondaryButton(
+            label: 'Scan again',
+            icon: Icons.refresh,
+            loading: _scanning,
+            onPressed: _startScan,
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.only(top: HelioSpacing.lg),
           child: Text(

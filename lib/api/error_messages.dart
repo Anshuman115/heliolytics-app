@@ -5,6 +5,9 @@ import 'package:heliolytics/api/api_endpoint_policy.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
 import 'package:heliolytics/api/api_key.dart';
 
+const String cloudApiNotConfiguredMessage =
+    'Configure Cloud API in Settings before syncing.';
+
 /// What to tell the user about a failure, and whether the fix is in the
 /// Cloud API settings.
 class FriendlyError {
@@ -14,11 +17,17 @@ class FriendlyError {
   final bool needsSettings;
 }
 
-FriendlyError friendlyError(Object error) {
+FriendlyError friendlyError(Object error) =>
+    friendlyApiError(error) ??
+    const FriendlyError('Something went wrong. Try again.');
+
+/// The user message for a Cloud API failure, or null when [error] did not
+/// come from the Cloud API.
+FriendlyError? friendlyApiError(Object error) {
   if (error is MetricsApiException) {
     return switch (error.type) {
-      MetricsApiFailureType.notConfigured => FriendlyError(
-        error.message ?? 'Set the API URL and phone API key in Settings.',
+      MetricsApiFailureType.notConfigured => const FriendlyError(
+        cloudApiNotConfiguredMessage,
         needsSettings: true,
       ),
       MetricsApiFailureType.unauthorized => const FriendlyError(
@@ -75,7 +84,7 @@ FriendlyError friendlyError(Object error) {
     );
   }
   if (error is DioException) return FriendlyError(_noResponseMessage(error));
-  return const FriendlyError('Something went wrong. Try again.');
+  return null;
 }
 
 /// Every request goes through `MetricsApiTransport`, which turns HTTP status

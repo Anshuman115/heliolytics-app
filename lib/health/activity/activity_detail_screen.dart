@@ -18,7 +18,6 @@ import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/heart_rate/hr_chart_samples.dart';
 import 'package:heliolytics/health/heart_rate/hr_zones.dart';
 import 'package:heliolytics/health/activity/sport_icons.dart';
-import 'package:heliolytics/health/activity/sport_labels.dart';
 import 'package:heliolytics/health/heart_rate/hr_zone_bars.dart';
 import 'package:heliolytics/health/metric/minute_series_chart.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
@@ -41,13 +40,10 @@ class ActivityDetailScreen extends ConsumerWidget {
       );
     }
     final activity = payload.activity;
-    final title = activity.sportName.isEmpty
-        ? sportLabel(activity.sportType)
-        : activity.sportName;
     final detail = ref.watch(detailMetricsProvider(activity.dayKey));
     return _shell(
       context,
-      title,
+      activity.title,
       _content(activity, detail),
     );
   }
@@ -69,6 +65,7 @@ class ActivityDetailScreen extends ConsumerWidget {
           sample.sampledAt, activity.startedAt, activity.endedAt,
         )).toList() ?? const <HeartRateSample>[];
     final zones = computeHrZones(hr, maxHr: activity.maxHr);
+    final stats = _keyStats(activity);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         HelioSpacing.lg,
@@ -89,11 +86,9 @@ class ActivityDetailScreen extends ConsumerWidget {
         ],
         if (detail.isLoading || detail.hasError) ...[
           const SizedBox(height: HelioSpacing.xl),
-          DayAsyncBody(
+          DayAsyncBody.status(
             dayKey: activity.dayKey,
             value: detail,
-            scrollable: false,
-            data: (_) => const SizedBox.shrink(),
           ),
         ] else if (hr.isEmpty) ...[
           const SizedBox(height: HelioSpacing.xl),
@@ -110,9 +105,9 @@ class ActivityDetailScreen extends ConsumerWidget {
           HelioSurfaceCard(
             padding: const EdgeInsets.all(HelioSpacing.sm),
             child: MinuteSeriesChart(
-              samples: heartRateAsChartSamples(hr),
+              samples: heartRateChartPoints(hr),
               color: HelioColors.restingHr,
-              definition: MetricCatalog.byId('continuous_hr')!,
+              definition: MetricCatalog.continuousHr,
               height: 200,
               maxPoints: 480,
               showDots: false,
@@ -128,7 +123,7 @@ class ActivityDetailScreen extends ConsumerWidget {
             child: HrZoneBars(breakdown: zones),
           ),
         ],
-        if (_keyStats(activity).isNotEmpty) ...[
+        if (stats.isNotEmpty) ...[
           const SizedBox(height: HelioSpacing.xl),
           Text('KEY STATISTICS', style: HelioTypography.sectionTitle),
           const SizedBox(height: HelioSpacing.md),
@@ -136,12 +131,12 @@ class ActivityDetailScreen extends ConsumerWidget {
             height: 128,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: _keyStats(activity).length,
+              itemCount: stats.length,
               separatorBuilder: (_, __) =>
                   const SizedBox(width: HelioSpacing.sm),
               itemBuilder: (_, index) => SizedBox(
                 width: 205,
-                child: _StatCard(stat: _keyStats(activity)[index]),
+                child: _StatCard(stat: stats[index]),
               ),
             ),
           ),
@@ -151,9 +146,7 @@ class ActivityDetailScreen extends ConsumerWidget {
   }
 
   Widget _header(ActivityMetric activity) {
-    final title = activity.sportName.isEmpty
-        ? sportLabel(activity.sportType)
-        : activity.sportName;
+    final title = activity.title;
     return Row(
       children: [
         Container(

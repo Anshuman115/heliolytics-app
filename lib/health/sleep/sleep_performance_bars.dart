@@ -3,12 +3,12 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/sleep/sleep_colors.dart';
+import 'package:heliolytics/health/sleep/sleep_summary.dart';
 
 class SleepPerformanceBars extends StatelessWidget {
   final int? sleepMins;
   final int? sleepEfficiency;
   final int? highSleepStress;
-  static const _neededMins = 480;
 
   const SleepPerformanceBars({
     super.key,
@@ -20,7 +20,7 @@ class SleepPerformanceBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hoursPct = sleepMins != null
-        ? ((sleepMins! / _neededMins) * 100).round().clamp(0, 100)
+        ? ((sleepMins! / sleepNeedMinutes) * 100).round().clamp(0, 100)
         : 0;
     final effPct = sleepEfficiency?.clamp(0, 100) ?? 0;
 

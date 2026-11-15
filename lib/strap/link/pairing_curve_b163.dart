@@ -24,8 +24,6 @@ class PairingCurveB163 {
   static final Uint32List _coeffB = Uint32List.fromList(
       [0x4A3205FD, 0x512F7874, 0x1481EB10, 0xB8C953CA, 0x0A601907, 0x00000002]);
 
-  // ---- low-level bit-vector helpers ----
-
   static Uint32List _zero() => Uint32List(_words);
 
   static Uint32List _copy(Uint32List v) => Uint32List.fromList(v);
@@ -205,8 +203,6 @@ class PairingCurveB163 {
     return _eq(a, xy);
   }
 
-  // ---- byte <-> bit-vector ----
-
   static Uint32List _bytesToBV(Uint8List data, int n) {
     final v = _zero();
     final m = n < data.length ? n : data.length;
@@ -229,8 +225,6 @@ class PairingCurveB163 {
     x[5] &= 0x03;
     return x;
   }
-
-  // ---- public API (mirrors HuamiECDH) ----
 
   /// Returns (privateKey 24 bytes, publicKey 48 bytes = x||y).
   /// Pass [privateKeyBytes] to make it deterministic (tests); otherwise random.

@@ -75,8 +75,7 @@ class LiveHrNotifier extends Notifier<LiveHrState> {
       final bpm = await lease.link.startLiveHeartRate();
       _bpmSub = bpm.listen(_onBpm);
       _lease = lease;
-      final held = lease;
-      unawaited(held.lost.then((_) => _onLinkLost(held)));
+      lease.onLost(_onLinkLost);
       state = const LiveHrState(isLive: true);
       _log('monitoring started');
     } on BandUnavailable catch (e) {
@@ -118,8 +117,9 @@ class LiveHrNotifier extends Notifier<LiveHrState> {
     _log('monitoring stopped');
   }
 
-  Future<void> _onLinkLost(BandLease lease) async {
-    if (!identical(_lease, lease)) return;
+  Future<void> _onLinkLost() async {
+    final lease = _lease;
+    if (lease == null) return;
     _lease = null;
     await _bpmSub?.cancel();
     _bpmSub = null;

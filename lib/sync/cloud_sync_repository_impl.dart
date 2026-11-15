@@ -2,10 +2,10 @@ import 'package:dio/dio.dart';
 
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/api/signed_request.dart';
 import 'package:heliolytics/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/sync/ingest_result.dart';
-import 'package:heliolytics/sync/prepared_upload.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
 
 class CloudSyncRepositoryImpl implements CloudSyncRepository {
@@ -17,7 +17,7 @@ class CloudSyncRepositoryImpl implements CloudSyncRepository {
   final MetricsApiTransport _transport;
   final IngestRequestEncoder _encoder = IngestRequestEncoder();
 
-  PreparedUpload? _prepared;
+  _PreparedUpload? _prepared;
 
   @override
   Future<IngestResult> uploadPayload(SyncPayload payload) async {
@@ -28,26 +28,44 @@ class CloudSyncRepositoryImpl implements CloudSyncRepository {
     );
     if (response.statusCode == 200) {
       final data = _transport.decodeJsonObject(ingestPath, response);
-      return IngestResult.fromJson(data, expectedSessionId: prepared.sessionId);
+      final result = IngestResult.fromJson(
+        data,
+        expectedSessionId: prepared.sessionId,
+      );
+      _prepared = null;
+      return result;
     }
     throw MetricsApiException.forResponse(path: ingestPath, response: response);
   }
 
-  Future<PreparedUpload> _preparedFor(SyncPayload payload) async {
-    final fingerprint = payloadFingerprint(payload);
+  /// Encodes and signs the body once per payload, so a retry resends the same
+  /// bytes.
+  Future<_PreparedUpload> _preparedFor(SyncPayload payload) async {
     final cached = _prepared;
-    if (cached != null && cached.fingerprint == fingerprint) return cached;
+    if (cached != null && identical(cached.payload, payload)) return cached;
     final encoded = await _encoder.encode(payload);
-    final prepared = PreparedUpload(
+    final prepared = _PreparedUpload(
+      payload: payload,
       sessionId: encoded.sessionId,
       request: await _transport.buildMultipart(
         ingestPath,
         body: encoded.body,
         contentType: encoded.contentType,
       ),
-      fingerprint: fingerprint,
     );
     _prepared = prepared;
     return prepared;
   }
+}
+
+class _PreparedUpload {
+  const _PreparedUpload({
+    required this.payload,
+    required this.sessionId,
+    required this.request,
+  });
+
+  final SyncPayload payload;
+  final String sessionId;
+  final SignedRequest request;
 }

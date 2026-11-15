@@ -41,8 +41,7 @@ class HealthReading {
   });
 }
 
-HealthReading _reading(String id, DayMetric day, MetricAssessment assessment) {
-  final definition = MetricCatalog.byId(id)!;
+HealthReading _reading(MetricDef definition, DayMetric day, MetricAssessment assessment) {
   return HealthReading(
     label: definition.readingTitle,
     icon: definition.readingIcon,
@@ -78,33 +77,33 @@ Map<String, MetricAssessment> healthMetricAssessments(
 ) {
   final prior = _priorDays(allDays, day.dayKey);
   final assessments = <String, MetricAssessment>{
-    for (final entry in const {
-      'resp_rate': healthBandFloorRespRate,
-      'rhr': healthBandFloorRestingHr,
-      'hrv': healthBandFloorHrv,
+    for (final entry in {
+      MetricCatalog.respiratoryRate: healthBandFloorRespRate,
+      MetricCatalog.restingHr: healthBandFloorRestingHr,
+      MetricCatalog.hrv: healthBandFloorHrv,
     }.entries)
-      entry.key: assessAgainstBaseline(
-        MetricCatalog.byId(entry.key)!.value(day)?.toDouble(),
+      entry.key.id: assessAgainstBaseline(
+        entry.key.value(day)?.toDouble(),
         _baselineOf(
           prior,
-          (day) => MetricCatalog.byId(entry.key)!.value(day)?.toDouble(),
+          (day) => entry.key.value(day)?.toDouble(),
           bandFloor: entry.value,
         ),
         decimals: 1,
       ),
-    'spo2': assessAgainstRange(
-      MetricCatalog.byId('spo2')!.value(day)?.toDouble(),
+    MetricCatalog.spo2.id: assessAgainstRange(
+      MetricCatalog.spo2.value(day)?.toDouble(),
       min: healthSpo2MinPct,
       max: healthSpo2MaxPct,
       unit: '%',
       decimals: 1,
     ),
-    'temperature': assessDeviation(
+    MetricCatalog.temperature.id: assessDeviation(
       day.skinTempDeviationC,
       band: healthSkinTempBandC,
       decimals: 2,
     ),
-    'stress': day.stressAvg == null
+    MetricCatalog.stress.id: day.stressAvg == null
         ? MetricAssessment.noData
         : MetricAssessment(
             tier: stressZoneOf(day.stressAvg!) == StressZone.low
@@ -117,20 +116,20 @@ Map<String, MetricAssessment> healthMetricAssessments(
 }
 
 List<HealthReading> _readings(
-  List<String> ids,
+  List<MetricDef> definitions,
   DayMetric day,
   List<DayMetric> allDays,
 ) {
   final assessments = healthMetricAssessments(day, allDays);
   return [
-    for (final id in ids)
-      if (MetricCatalog.byId(id)!.showReadingWithoutValue ||
-          MetricCatalog.byId(id)!.value(day) != null)
+    for (final definition in definitions)
+      if (definition.showReadingWithoutValue ||
+          definition.value(day) != null)
         _reading(
-          id,
+          definition,
           day,
-          assessments[id] ??
-              (MetricCatalog.byId(id)!.value(day) == null
+          assessments[definition.id] ??
+              (definition.value(day) == null
                   ? MetricAssessment.noData
                   : MetricAssessment.recorded),
         ),
@@ -141,7 +140,10 @@ List<HealthReading> buildHealthReadings({
   required DayMetric day,
   required List<DayMetric> allDays,
 }) => _readings(
-  const ['resp_rate', 'spo2', 'rhr', 'hrv', 'temperature'],
+  [
+    MetricCatalog.respiratoryRate, MetricCatalog.spo2,
+    MetricCatalog.restingHr, MetricCatalog.hrv, MetricCatalog.temperature,
+  ],
   day,
   allDays,
 );
@@ -150,9 +152,10 @@ List<HealthReading> buildHomeHealthReadings({
   required DayBundle bundle,
   required List<DayMetric> allDays,
 }) => bundle.day == null ? const [] : _readings(
-  const [
-    'hrv', 'rhr', 'spo2', 'calories', 'sleep_hours',
-    'sleep_efficiency', 'avg_hr', 'time_in_bed',
+  [
+    MetricCatalog.hrv, MetricCatalog.restingHr, MetricCatalog.spo2,
+    MetricCatalog.calories, MetricCatalog.sleepHours, MetricCatalog.sleepEfficiency,
+    MetricCatalog.averageHr, MetricCatalog.timeInBed,
   ],
   bundle.day!,
   allDays,

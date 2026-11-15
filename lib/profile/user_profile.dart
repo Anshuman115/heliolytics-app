@@ -12,6 +12,16 @@ class UserProfile {
 
   static const String male = 'male';
   static const String female = 'female';
+  static const sexFieldLabel = 'Sex for the training-load formula';
+  static const sexOptions = [
+    (label: 'Not set', value: null),
+    (label: 'Male', value: male),
+    (label: 'Female', value: female),
+  ];
+
+  static String sexLabel(String? value) =>
+      sexOptions.firstWhere((option) => option.value == value,
+        orElse: () => sexOptions.first).label;
 
   final String? name;
 

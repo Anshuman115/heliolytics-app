@@ -20,7 +20,7 @@ class DetailMetrics {
     this.temperature = const [],
   });
 
-  List<HealthSample> seriesFor(String dayKey, String metric) =>
+  List<HealthSample> seriesFor(String dayKey, HealthSeries metric) =>
       series.where((s) => s.dayKey == dayKey && s.metric == metric).toList();
 
   List<HeartRateSample> heartRateFor(String dayKey) =>

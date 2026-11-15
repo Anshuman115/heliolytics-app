@@ -4,7 +4,6 @@ import 'package:heliolytics/health/data/readiness_components.dart';
 class DayMetric {
   const DayMetric({
     required this.dayKey,
-    required this.updatedAt,
     this.steps,
     this.avgHr,
     this.restingHr,
@@ -34,7 +33,6 @@ class DayMetric {
   });
 
   final String dayKey;
-  final DateTime updatedAt;
   final int? steps;
   final double? avgHr;
   final double? restingHr;
@@ -62,7 +60,6 @@ class DayMetric {
   final ReadinessBand? readinessBand;
   final ReadinessComponents? readinessComponents;
 
-  /// A mean is available only when at least one sample was measured.
   bool get hasMeasuredSpo2 => spo2Samples > 0 && spo2Avg != null;
 
   factory DayMetric.fromJson(Map<String, dynamic> j) {
@@ -70,13 +67,8 @@ class DayMetric {
     if (dayKey is! String) {
       throw const FormatException('Daily metric has no dayKey');
     }
-    final updatedAt = j['updatedAt'];
-    if (updatedAt is! String) {
-      throw FormatException('Daily metric $dayKey has no updatedAt');
-    }
     return DayMetric(
       dayKey: dayKey,
-      updatedAt: DateTime.parse(updatedAt).toUtc(),
       steps: _int(j['steps']),
       avgHr: _double(j['avgHr']),
       restingHr: _double(j['restingHr']),
@@ -112,7 +104,6 @@ class DayMetric {
 
   Map<String, dynamic> toJson() => {
     'dayKey': dayKey,
-    'updatedAt': updatedAt.toUtc().toIso8601String(),
     'steps': steps,
     'avgHr': avgHr,
     'restingHr': restingHr,

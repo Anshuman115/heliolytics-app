@@ -11,7 +11,7 @@ class BandAlertsCallPatternNotifier extends Notifier<VibrationPattern> {
   VibrationPattern build() {
     ref.keepAlive();
     _bootstrap();
-    return VibrationPattern.callDefault;
+    return VibrationSlot.incomingCall.defaultPattern;
   }
 
   Future<void> _bootstrap() async {

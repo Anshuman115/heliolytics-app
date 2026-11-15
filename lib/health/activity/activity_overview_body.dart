@@ -11,7 +11,8 @@ import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/activity/sport_icons.dart';
-import 'package:heliolytics/health/activity/activity_feed_item.dart';
+import 'package:heliolytics/health/data/activity_metric.dart';
+import 'package:heliolytics/health/activity/activity_detail_payload.dart';
 import 'package:heliolytics/health/activity/activity_strain_hero.dart';
 import 'package:heliolytics/health/activity/activity_row.dart';
 import 'package:heliolytics/health/activity/strain_metric_section.dart';
@@ -31,6 +32,7 @@ class ActivityOverviewBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = _items();
     final day = bundle.day;
+    final load = MetricCatalog.load;
     final dayKey = day?.dayKey ?? '';
     if (day == null) {
       return ListView(
@@ -59,11 +61,11 @@ class ActivityOverviewBody extends StatelessWidget {
         const SizedBox(height: HelioSpacing.sm),
         ActivityStrainHero(
           day: day,
-          onTap: () => context.push(Routes.metric(dayKey, 'load')),
+          definition: load,
+          onTap: () => context.push(Routes.metric(dayKey, load.id)),
         ),
         const SizedBox(height: HelioSpacing.xl),
         StrainMetricSection(
-          definition: MetricCatalog.byId('load')!,
           day: day,
           heartRate: heartRate,
         ),
@@ -81,15 +83,15 @@ class ActivityOverviewBody extends StatelessWidget {
         Text('WEEKLY TRENDS', style: HelioTypography.sectionTitle),
         const SizedBox(height: HelioSpacing.md),
         MetricTrendSection(
-          definition: MetricCatalog.byId('load')!,
+          definition: load,
           anchorDayKey: dayKey,
         ),
       ],
     );
   }
 
-  List<ActivityFeedItem> _items() {
-    final items = bundle.activities.map(ActivityFeedItem.new).toList()
+  List<ActivityMetric> _items() {
+    final items = bundle.activities.toList()
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
     return items;
   }
@@ -114,12 +116,14 @@ class ActivityOverviewBody extends StatelessWidget {
     ),
   );
 
-  Widget _row(BuildContext context, ActivityFeedItem item) => ActivityListRow(
+  Widget _row(BuildContext context, ActivityMetric item) => ActivityListRow(
     icon: sportIcon(item.sportType, name: item.title),
     title: item.title,
     duration: formatDurationSec(item.durationSec),
     timeRange: formatWorkoutTime(item.startedAt),
-    kind: item.activity.kind.shortLabel,
-    onTap: () => context.push(Routes.activityDetail, extra: item.payload),
+    kind: item.kind.shortLabel,
+    onTap: () => context.push(
+      Routes.activityDetail, extra: ActivityDetailPayload(item),
+    ),
   );
 }

@@ -7,7 +7,6 @@ const int phonePairCapsRequest = 0x01;
 const int phonePairStartCmd = 0x05;
 const int phonePairEnabledSetCmd = 0x08;
 
-/// Phone pairing on endpoint 0x000b.
 class PhonePairService {
   final void Function(String) log;
   PhonePairService({required this.log});

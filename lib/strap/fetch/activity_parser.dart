@@ -10,19 +10,22 @@ class ActivityParser {
   static const _minEpochMillis = 946684800000;
   static const _maxEpochMillis = 4102444800000;
 
-  /// Time of the last record in [raw], or null when none can be read.
+  /// Time of the last record received, or null when none can be read. Reads
+  /// the latest [page], except for layouts whose records can straddle a page
+  /// boundary, which read the [stream] of every page so far.
   static DateTime? lastSampleTime(
-    StrapRecordType? type,
-    Uint8List raw,
-    DateTime roundStart,
-  ) {
-    if (type == null || raw.isEmpty) return null;
+    StrapRecordType? type, {
+    required Uint8List page,
+    required Uint8List Function() stream,
+    required DateTime roundStart,
+  }) {
+    if (type == null || page.isEmpty) return null;
     return switch (type.layout) {
-      RecordLayout.workoutSummary => _lastWorkoutTime(raw),
-      RecordLayout.workoutDetail => _lastWorkoutDetailTime(raw),
-      RecordLayout.roundRelative => _lastRoundRelative(type, raw, roundStart),
+      RecordLayout.workoutSummary => _lastWorkoutTime(stream()),
+      RecordLayout.workoutDetail => _lastWorkoutDetailTime(page),
+      RecordLayout.roundRelative => _lastRoundRelative(type, page, roundStart),
       RecordLayout.epochStamped => _lastEpochStride(
-        raw,
+        page,
         type.stride,
         header: type.header,
       ),
@@ -60,8 +63,8 @@ class ActivityParser {
     return last;
   }
 
-  static DateTime? _lastWorkoutTime(Uint8List allRaw) {
-    final wk = WorkoutParser.parseStream(allRaw);
+  static DateTime? _lastWorkoutTime(Uint8List raw) {
+    final wk = WorkoutParser.parseStream(raw);
     if (wk.isEmpty) return null;
     var last = wk.first.start;
     for (final w in wk) {

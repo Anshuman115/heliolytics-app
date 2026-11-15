@@ -14,7 +14,7 @@ import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/strap/health_config/strap_health_preferences_storage.dart';
 
 import 'health_config_service_test.dart'
-    show FakeHealthPort, ThrowingRetirementHealthPort, response;
+    show FakeHealthPort, response;
 
 class MemoryStore implements AuthKeyStore {
   final data = <String, String>{};
@@ -47,23 +47,16 @@ class HealthBandLink extends BandLink {
     Uint8List.fromList(payload),
     encrypt: encrypt,
   );
-  @override
-  void cancelEndpointPayload(int endpoint) =>
-      port.cancelEndpointPayload(endpoint);
-  @override
-  Future<void> retireEndpoint(int endpoint) async {
-    try {
-      await port.retireConfigChannel();
-    } finally {
-      await disconnect();
-    }
-  }
 
   @override
   Future<void> disconnect() async {
+    final wasReady = ready;
     ready = false;
-    port.cancelEndpointPayload(10);
-    await super.disconnect();
+    try {
+      if (wasReady) await port.retireConfigChannel();
+    } finally {
+      await super.disconnect();
+    }
   }
 }
 
@@ -550,7 +543,6 @@ void main() {
         final state = container.read(strapHealthConfigProvider);
         expect(port.sent, hasLength(3));
         expect(port.sent.last, [5, 8, 3, 0, 1, 0x31, 0x0b, 1]);
-        expect(port.canceled, greaterThan(0));
         expect(port.hasWaiter, isFalse);
         expect(port.retired, 1);
         expect(session.isReady, isFalse);
@@ -570,7 +562,7 @@ void main() {
     test(
       'user malformed $failure clears actual; only a bad ACK drops the link',
       () async {
-        final port = ThrowingRetirementHealthPort([
+        final port = FakeHealthPort([
           response(allDay: false),
           if (failure != 'read') response(allDay: false),
           if (failure == 'readback') Uint8List.fromList([6, 1]),
@@ -653,7 +645,7 @@ void main() {
     test(
       'setup malformed $failure: only a bad ACK aborts setup',
       () async {
-        final port = ThrowingRetirementHealthPort([
+        final port = FakeHealthPort([
           response(allDay: false),
           if (failure != 'read') response(allDay: false),
           if (failure == 'readback') Uint8List.fromList([6, 1]),

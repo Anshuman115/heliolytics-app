@@ -23,6 +23,12 @@ class RecoveryMetricSection extends ConsumerWidget {
     final history =
         ref.watch(metricComparisonProvider(day.dayKey)).valueOrNull ?? const [];
     final baseline = MetricStats.fromDays(history, (item) => item.readiness).avg;
+    final signals = <({MetricDef definition, bool? higherIsBetter})>[
+      (definition: MetricCatalog.hrv, higherIsBetter: true),
+      (definition: MetricCatalog.restingHr, higherIsBetter: false),
+      (definition: MetricCatalog.respiratoryRate, higherIsBetter: null),
+      (definition: MetricCatalog.sleep, higherIsBetter: true),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -30,41 +36,13 @@ class RecoveryMetricSection extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(vertical: HelioSpacing.xs),
           child: Column(
             children: [
-              _row(
-                Icons.monitor_heart_outlined,
-                'HEART RATE VARIABILITY',
-                day.hrvRmssd,
-                'ms',
-                baseline: _baseline(history, (item) => item.hrvRmssd),
-                higherIsBetter: true,
-              ),
-              _row(
-                Icons.favorite_border,
-                'RESTING HEART RATE',
-                day.restingHr,
-                'bpm',
-                baseline: _baseline(history, (item) => item.restingHr),
-                higherIsBetter: false,
-              ),
-              _row(
-                Icons.air,
-                'RESPIRATORY RATE',
-                day.respRate,
-                'br/min',
-                baseline: _baseline(history, (item) => item.respRate),
-              ),
-              _row(
-                Icons.bedtime_outlined,
-                'SLEEP PERFORMANCE',
-                day.sleepScore?.toDouble(),
-                '%',
-                baseline: _baseline(
-                  history,
-                  (item) => item.sleepScore?.toDouble(),
+              for (final signal in signals)
+                _row(
+                  signal.definition,
+                  baseline: _baseline(history, signal.definition.value),
+                  higherIsBetter: signal.higherIsBetter,
+                  last: signal == signals.last,
                 ),
-                higherIsBetter: true,
-                last: true,
-              ),
             ],
           ),
         ),
@@ -111,14 +89,12 @@ class RecoveryMetricSection extends ConsumerWidget {
   }
 
   Widget _row(
-    IconData icon,
-    String label,
-    double? value,
-    String unit, {
+    MetricDef definition, {
     double? baseline,
     bool? higherIsBetter,
     bool last = false,
   }) {
+    final value = definition.value(day)?.toDouble();
     return Container(
       padding: const EdgeInsets.only(
         left: HelioSpacing.lg,
@@ -133,11 +109,11 @@ class RecoveryMetricSection extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: HelioColors.textSecondary),
+          Icon(definition.readingIcon, size: 18, color: HelioColors.textSecondary),
           const SizedBox(width: HelioSpacing.md),
           Expanded(
             child: Text(
-              label,
+              definition.signalTitle.toUpperCase(),
               style: HelioTypography.capsLabel.copyWith(
                 color: HelioColors.textPrimary,
               ),
@@ -147,7 +123,7 @@ class RecoveryMetricSection extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                value == null ? 'No reading' : _format(value, unit),
+                value == null ? 'No reading' : definition.formatValue(value),
                 style: HelioTypography.body.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -165,12 +141,8 @@ class RecoveryMetricSection extends ConsumerWidget {
     );
   }
 
-  String _format(double value, String unit) {
-    final text = value.toStringAsFixed(1);
-    return unit == '%' ? '$text%' : '$text $unit';
-  }
 
-  double? _baseline(List<DayMetric> days, double? Function(DayMetric) select) {
+  double? _baseline(List<DayMetric> days, num? Function(DayMetric) select) {
     final stats = MetricStats.fromDays(days, select);
     return stats.count < 5 ? null : stats.avg;
   }

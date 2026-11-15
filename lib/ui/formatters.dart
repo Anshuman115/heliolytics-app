@@ -4,7 +4,7 @@ import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/day_key.dart';
 
 final _stepsFmt = NumberFormat.decimalPattern();
-final _dayFmt = DateFormat.MMMEd();
+final _shortDayFmt = DateFormat.MMMEd();
 final _timeFmt = DateFormat.MMMEd().add_jm();
 
 String initials(String? name) {
@@ -15,14 +15,8 @@ String initials(String? name) {
 
 String formatStepCount(int steps) => _stepsFmt.format(steps);
 
-int _daysBeforeIstToday(DateTime date, DateTime? now) {
-  final today = istToday(now: now);
-  return DateTime.utc(
-    today.year,
-    today.month,
-    today.day,
-  ).difference(DateTime.utc(date.year, date.month, date.day)).inDays;
-}
+int _daysBeforeIstToday(DateTime date, DateTime? now) =>
+    istToday(now: now).difference(date).inDays;
 
 String formatDayLabel(String dayKey, {DateTime? now}) {
   final DateTime d;
@@ -34,7 +28,7 @@ String formatDayLabel(String dayKey, {DateTime? now}) {
   final diff = _daysBeforeIstToday(d, now);
   if (diff == 0) return 'Today';
   if (diff == 1) return 'Yesterday';
-  return _dayFmt.format(d);
+  return _shortDayFmt.format(d);
 }
 
 String formatNavDayLabel(String dayKey, {DateTime? now}) {
@@ -47,7 +41,7 @@ String formatNavDayLabel(String dayKey, {DateTime? now}) {
   final diff = _daysBeforeIstToday(d, now);
   if (diff == 0) return 'TODAY';
   if (diff == 1) return 'YESTERDAY';
-  return DateFormat('EEE, MMM d').format(d).toUpperCase();
+  return _shortDayFmt.format(d).toUpperCase();
 }
 
 String formatSleepComparisonDay(String dayKey) {
@@ -57,7 +51,7 @@ String formatSleepComparisonDay(String dayKey) {
   } on FormatException {
     return dayKey;
   }
-  return DateFormat('EEE, MMM d').format(date);
+  return _shortDayFmt.format(date);
 }
 
 String formatWorkoutTime(DateTime dt) => _timeFmt.format(istWallClock(dt));
