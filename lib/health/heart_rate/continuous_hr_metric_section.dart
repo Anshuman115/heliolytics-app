@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
-import 'package:heliolytics/ui/tokens/helio_metric_colors.dart';
+import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
@@ -35,7 +35,7 @@ class ContinuousHrMetricSection extends StatelessWidget {
             value,
             style: HelioTypography.scoreMedium.copyWith(
               fontSize: 48,
-              color: HelioMetricColors.restingHr,
+              color: HelioColors.restingHr,
             ),
           ),
         ),
@@ -54,7 +54,7 @@ class ContinuousHrMetricSection extends StatelessWidget {
             padding: const EdgeInsets.all(HelioSpacing.sm),
             child: MinuteSeriesChart(
               samples: heartRateAsChartSamples(samples),
-              color: HelioMetricColors.restingHr,
+              color: HelioColors.restingHr,
               unit: 'bpm',
               height: 280,
               maxPoints: 1200,

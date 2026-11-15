@@ -1,24 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:heliolytics/health/recovery/recovery_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/core/constants.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/ui/components/helio_loading.dart';
+import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
-import 'package:heliolytics/ui/components/helio_top_bar.dart';
+import 'package:heliolytics/health/day_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/recovery/readiness_components.dart';
-import 'package:heliolytics/ui/error_view.dart';
 import 'package:heliolytics/health/monitor/health_baseline_card.dart';
-import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/ui/day_picker.dart';
-import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/monitor/health_signals_card.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_button.dart';
 import 'package:heliolytics/health/home/home_health_scores_section.dart';
@@ -42,32 +38,19 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dayKey = ref.watch(selectedDayKeyProvider) ?? todayDayKey();
+    final dayKey = ref.watch(selectedDayKeyProvider);
     final bundle = ref.watch(dayBundleProvider(dayKey));
     final live = ref.watch(liveHrProvider);
     return Column(
       children: [
-        HelioTopBar(
-          safeTop: false,
-          dayLabel: formatNavDayLabel(dayKey),
-          onPrevDay: () => shiftSelectedDay(ref, -1),
-          onNextDay: () => shiftSelectedDay(ref, 1),
-          canGoNext: dayKey != todayDayKey(),
-          onDateTap: () async {
-            final selected = await pickDay(context, dayKey: dayKey);
-            if (selected != null) selectDay(ref, selected);
-          },
+        DayTopBar(
+          dayKey: dayKey,
           actions: [LiveHrButton(live: live)],
         ),
         Expanded(
-          child: bundle.when(
-            loading: () => const HelioLoading(),
-            error: (error, _) => ErrorView(
-              error: error,
-              onRetry: () => ref
-                  .read(healthDataRefreshCoordinatorProvider)
-                  .refreshDay(dayKey),
-            ),
+          child: DayAsyncBody(
+            dayKey: dayKey,
+            value: bundle,
             data: (data) => ListView(
               padding: const EdgeInsets.fromLTRB(
                 HelioSpacing.lg,

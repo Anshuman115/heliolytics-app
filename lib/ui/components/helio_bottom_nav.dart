@@ -4,24 +4,30 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
 class HelioBottomNav extends StatelessWidget {
-  final int index;
-  final ValueChanged<int> onChanged;
+  final int? index;
+  final ValueChanged<int>? onChanged;
   final VoidCallback? onOrbTap;
-  final bool showTabs;
+
+  bool get showTabs => index != null;
 
   const HelioBottomNav({
     super.key,
-    required this.index,
-    required this.onChanged,
+    required int index,
+    required ValueChanged<int> onChanged,
     this.onOrbTap,
-    this.showTabs = true,
-  });
+  }) : index = index, onChanged = onChanged;
+
+  const HelioBottomNav.orb({
+    super.key,
+    this.onOrbTap,
+  }) : index = null,
+       onChanged = null;
 
   static const _tabs = [
-    (Icons.home_outlined, Icons.home_outlined, 'Home'),
-    (Icons.favorite_border, Icons.favorite_border, 'Health'),
-    (Icons.directions_run_outlined, Icons.directions_run_outlined, 'Activity'),
-    (Icons.more_horiz, Icons.more_horiz, 'More'),
+    (Icons.home_outlined, 'Home'),
+    (Icons.favorite_border, 'Health'),
+    (Icons.directions_run_outlined, 'Activity'),
+    (Icons.more_horiz, 'More'),
   ];
 
   @override
@@ -110,14 +116,14 @@ class HelioBottomNav extends StatelessWidget {
     final tab = _tabs[tabIndex];
     final color = selected ? HelioColors.textPrimary : HelioColors.textMuted;
     return InkWell(
-      onTap: () => onChanged(tabIndex),
+      onTap: () => onChanged!(tabIndex),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(selected ? tab.$2 : tab.$1, size: 23, color: color),
+          Icon(tab.$1, size: 23, color: color),
           const SizedBox(height: HelioSpacing.xs),
           Text(
-            tab.$3,
+            tab.$2,
             style: HelioTypography.navLabel.copyWith(
               color: color,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,

@@ -9,7 +9,7 @@ import 'package:heliolytics/health/recovery/readiness_components.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/health/recovery/recovery_comparison_bar.dart';
 import 'package:heliolytics/health/recovery/recovery_baseline_label.dart';
-import 'package:heliolytics/health/recovery/recovery_insight_card.dart';
+import 'package:heliolytics/ui/components/helio_insight_card.dart';
 
 class RecoveryMetricSection extends ConsumerWidget {
   const RecoveryMetricSection({super.key, required this.day});
@@ -73,7 +73,7 @@ class RecoveryMetricSection extends ConsumerWidget {
           baseline: baseline,
         ),
         const SizedBox(height: HelioSpacing.xl),
-        RecoveryInsightCard(message: _guidance(day.readinessBand)),
+        HelioInsightCard(title: 'RECOVERY INSIGHT', message: _guidance(day.readinessBand)),
         if (day.readinessComponents case final components?) ...[
           const SizedBox(height: HelioSpacing.lg),
           _componentExplain(components),

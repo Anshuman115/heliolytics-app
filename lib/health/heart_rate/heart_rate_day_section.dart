@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
-import 'package:heliolytics/ui/tokens/helio_metric_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
@@ -50,7 +49,7 @@ class HeartRateDaySection extends ConsumerWidget {
             padding: const EdgeInsets.all(HelioSpacing.sm),
             child: MinuteSeriesChart(
               samples: heartRateAsChartSamples(hr),
-              color: HelioMetricColors.restingHr,
+              color: HelioColors.restingHr,
               unit: 'bpm',
               height: 220,
               maxPoints: 900,
@@ -87,7 +86,7 @@ class HeartRateDaySection extends ConsumerWidget {
       padding: const EdgeInsets.all(HelioSpacing.sm),
       child: MinuteSeriesChart(
         samples: samples,
-        color: HelioColors.recoveryLow,
+        color: HelioColors.restingHr,
         unit: 'bpm',
         height: 100,
         maxPoints: live.recentSamples.length,

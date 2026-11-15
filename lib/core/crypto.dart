@@ -15,42 +15,38 @@ List<int> _buildCrc32Table() {
   return t;
 }
 
-/// CRC-32 (IEEE, zlib) — used in Huami chunked frame trailer.
-int crc32Huami(Uint8List data, [int start = 0, int? end]) {
+/// CRC-32 (IEEE, zlib) over `data[0..end)` — used in Huami chunked frame trailer.
+int crc32Huami(Uint8List data, [int? end]) {
   end ??= data.length;
   var crc = 0xFFFFFFFF;
-  for (var i = start; i < end; i++) {
+  for (var i = 0; i < end; i++) {
     crc = _crc32Table[(crc ^ data[i]) & 0xFF] ^ (crc >>> 8);
   }
   return (crc ^ 0xFFFFFFFF) & 0xFFFFFFFF;
 }
 
 class CryptoUtils {
-  static Uint8List aes128EcbEncrypt(Uint8List input, Uint8List key) {
-    if (key.length != 16) {
-      throw ArgumentError('AES key must be 16 bytes (got ${key.length}).');
-    }
-    if (input.isEmpty || input.length % 16 != 0) {
-      throw ArgumentError(
-          'AES input must be a non-zero multiple of 16 bytes (got ${input.length}).');
-    }
-    final cipher = ECBBlockCipher(AESEngine())..init(true, KeyParameter(key));
-    final out = Uint8List(input.length);
-    for (var off = 0; off < input.length; off += 16) {
-      cipher.processBlock(input, off, out, off);
-    }
-    return out;
-  }
+  static Uint8List aes128EcbEncrypt(Uint8List input, Uint8List key) =>
+      _aes128Ecb(input, key, encrypt: true);
 
-  static Uint8List aes128EcbDecrypt(Uint8List input, Uint8List key) {
+  static Uint8List aes128EcbDecrypt(Uint8List input, Uint8List key) =>
+      _aes128Ecb(input, key, encrypt: false);
+
+  static Uint8List _aes128Ecb(
+    Uint8List input,
+    Uint8List key, {
+    required bool encrypt,
+  }) {
     if (key.length != 16) {
       throw ArgumentError('AES key must be 16 bytes (got ${key.length}).');
     }
     if (input.isEmpty || input.length % 16 != 0) {
       throw ArgumentError(
-          'AES input must be a non-zero multiple of 16 bytes (got ${input.length}).');
+        'AES input must be a non-zero multiple of 16 bytes (got ${input.length}).',
+      );
     }
-    final cipher = ECBBlockCipher(AESEngine())..init(false, KeyParameter(key));
+    final cipher = ECBBlockCipher(AESEngine())
+      ..init(encrypt, KeyParameter(key));
     final out = Uint8List(input.length);
     for (var off = 0; off < input.length; off += 16) {
       cipher.processBlock(input, off, out, off);

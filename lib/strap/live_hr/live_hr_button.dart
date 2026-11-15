@@ -21,7 +21,7 @@ class LiveHrButton extends ConsumerWidget {
           height: 18,
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: HelioColors.recoveryLow,
+            color: HelioColors.restingHr,
           ),
         ),
       );
@@ -44,11 +44,11 @@ class LiveHrButton extends ConsumerWidget {
           ),
           decoration: BoxDecoration(
             color: isLive
-                ? HelioColors.recoveryLow.withValues(alpha: 0.18)
+                ? HelioColors.restingHr.withValues(alpha: 0.18)
                 : HelioColors.surfaceElevated,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isLive ? HelioColors.recoveryLow : HelioColors.border,
+              color: isLive ? HelioColors.restingHr : HelioColors.border,
             ),
           ),
           child: Row(
@@ -57,7 +57,7 @@ class LiveHrButton extends ConsumerWidget {
               Icon(
                 isLive ? Icons.favorite : Icons.favorite_border,
                 size: 13,
-                color: isLive ? HelioColors.recoveryLow : HelioColors.textMuted,
+                color: isLive ? HelioColors.restingHr : HelioColors.textMuted,
               ),
               const SizedBox(width: 4),
               Text(
@@ -65,7 +65,7 @@ class LiveHrButton extends ConsumerWidget {
                 style: HelioTypography.capsLabel.copyWith(
                   fontSize: 10,
                   color:
-                      isLive ? HelioColors.recoveryLow : HelioColors.textMuted,
+                      isLive ? HelioColors.restingHr : HelioColors.textMuted,
                 ),
               ),
             ],

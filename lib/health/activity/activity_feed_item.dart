@@ -17,5 +17,4 @@ class ActivityFeedItem {
   bool get isWorkout => activity.isWorkout;
   ActivityDetailPayload get payload => ActivityDetailPayload(activity);
 
-  String get kindLabel => isWorkout ? 'WORKOUT' : 'AUTO DETECTED';
 }

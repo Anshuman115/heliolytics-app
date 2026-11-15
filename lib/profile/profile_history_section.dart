@@ -6,6 +6,7 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
+import 'package:heliolytics/ui/formatters.dart';
 
 class ProfileHistorySection extends ConsumerWidget {
   const ProfileHistorySection({super.key});
@@ -17,7 +18,7 @@ class ProfileHistorySection extends ConsumerWidget {
 
     final sleep = _max(history, (day) => day.sleepScore);
     final recovery = _max(history, (day) => day.readiness);
-    final load = _maxDouble(history, (day) => day.trainingLoad);
+    final load = _max(history, (day) => day.trainingLoad);
     final activeDays = history.where(_hasActivity).length;
     final steps = history.fold<int>(0, (sum, day) => sum + (day.steps ?? 0));
 
@@ -94,7 +95,7 @@ class ProfileHistorySection extends ConsumerWidget {
                   style: HelioTypography.sectionTitle,
                 ),
               ),
-              Text(_formatSteps(steps), style: HelioTypography.body),
+              Text(formatStepCount(steps), style: HelioTypography.body),
             ],
           ),
         ),
@@ -102,30 +103,16 @@ class ProfileHistorySection extends ConsumerWidget {
     );
   }
 
-  int? _max(List<DayMetric> days, int? Function(DayMetric) read) {
-    final values = days.map(read).whereType<int>().toList();
+  T? _max<T extends num>(List<DayMetric> days, T? Function(DayMetric) read) {
+    final values = days.map(read).whereType<T>().toList();
     if (values.isEmpty) return null;
     return values.reduce((a, b) => a > b ? a : b);
   }
 
-  double? _maxDouble(List<DayMetric> days, double? Function(DayMetric) read) {
-    final values = days.map(read).whereType<double>().toList();
-    if (values.isEmpty) return null;
-    return values.reduce((a, b) => a > b ? a : b);
-  }
 
   bool _hasActivity(DayMetric day) =>
       (day.steps ?? 0) > 0 || day.workoutCount > 0 || day.autoActivityCount > 0;
 
-  String _formatSteps(int steps) {
-    final value = steps.toString();
-    final buffer = StringBuffer();
-    for (var i = 0; i < value.length; i++) {
-      if (i > 0 && (value.length - i) % 3 == 0) buffer.write(',');
-      buffer.write(value[i]);
-    }
-    return buffer.toString();
-  }
 }
 
 class _Record extends StatelessWidget {

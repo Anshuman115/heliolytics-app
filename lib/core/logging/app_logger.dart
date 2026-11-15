@@ -15,9 +15,10 @@ const _hiddenHeaders = {
   'api_key',
 };
 
-/// Process-wide logging: logcat via [log], HTTP via Talker on [createApiDio],
-/// persisted to disk (see [LogFileStore]) and replayed into [talker]'s
-/// history on startup so the log viewer shows history across app restarts.
+/// Process-wide logging: logcat via [log], HTTP via Talker on
+/// [httpLogInterceptor], persisted to disk (see [LogFileStore]) and replayed
+/// into [talker]'s history on startup so the log viewer shows history across
+/// app restarts.
 class AppLogger {
   AppLogger._() {
     _talker = Talker(
@@ -82,38 +83,27 @@ class AppLogger {
     }
   }
 
-  Dio createApiDio() {
-    final dio = Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 30),
-        sendTimeout: const Duration(seconds: 30),
-        validateStatus: (code) => code != null && code < 500,
-      ),
-    );
-    // Response bodies carry parsed health metrics (PHI). Full bodies are
-    // shown in the debug console for local development, but never enter
-    // the message text that gets persisted to disk in release —
-    // printResponseData off means TalkerDioLogger never formats body
-    // content into generateTextMessage() at all, so there's nothing for
-    // _PersistingObserver to write. Status, URL, timing, and headers
-    // (already redacted via hiddenHeaders for the ones that matter) still
-    // log either way — only the metric values themselves drop in release.
-    dio.interceptors.add(
-      TalkerDioLogger(
-        talker: _talker,
-        settings: const TalkerDioLoggerSettings(
-          printRequestHeaders: true,
-          printResponseHeaders: false,
-          printResponseMessage: true,
-          printResponseData: !kReleaseMode,
-          printErrorHeaders: true,
-          hiddenHeaders: _hiddenHeaders,
-        ),
-      ),
-    );
-    return dio;
-  }
+  /// Interceptor that logs HTTP calls into [talker]; attach it to a Dio.
+  ///
+  /// Response bodies carry parsed health metrics (PHI). Full bodies are shown
+  /// in the debug console for local development, but never enter the message
+  /// text that gets persisted to disk in release — printResponseData off means
+  /// TalkerDioLogger never formats body content into generateTextMessage() at
+  /// all, so there's nothing for _PersistingObserver to write. Status, URL,
+  /// timing, and headers (already redacted via hiddenHeaders for the ones that
+  /// matter) still log either way — only the metric values themselves drop in
+  /// release.
+  Interceptor get httpLogInterceptor => TalkerDioLogger(
+    talker: _talker,
+    settings: const TalkerDioLoggerSettings(
+      printRequestHeaders: true,
+      printResponseHeaders: false,
+      printResponseMessage: true,
+      printResponseData: !kReleaseMode,
+      printErrorHeaders: true,
+      hiddenHeaders: _hiddenHeaders,
+    ),
+  );
 }
 
 /// Writes every Talker event to disk as one JSON-line, best-effort.

@@ -7,6 +7,22 @@ final _stepsFmt = NumberFormat.decimalPattern();
 final _dayFmt = DateFormat.MMMEd();
 final _timeFmt = DateFormat.MMMEd().add_jm();
 
+String initials(String? name) {
+  if (name == null || name.trim().isEmpty) return '?';
+  return name.trim().split(RegExp(r'\s+')).take(2)
+      .map((part) => part[0]).join().toUpperCase();
+}
+
+String formatDurationClock(int seconds) {
+  final hours = seconds ~/ 3600;
+  final minutes = (seconds % 3600) ~/ 60;
+  final remaining = seconds % 60;
+  if (hours > 0) {
+    return '$hours:${minutes.toString().padLeft(2, '0')}:${remaining.toString().padLeft(2, '0')}';
+  }
+  return '$minutes:${remaining.toString().padLeft(2, '0')}';
+}
+
 String formatSteps(int steps) => '${_stepsFmt.format(steps)} steps';
 
 /// Exact step count with thousands separators (e.g. "3,708") — no "k" rounding.

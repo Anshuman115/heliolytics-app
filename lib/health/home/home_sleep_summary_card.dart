@@ -68,20 +68,20 @@ class HomeSleepSummaryCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(HelioRadii.sm),
           child: Row(
             children: [
-              _stage(sleep.lightMins, HelioColors.sleepLight),
-              _stage(sleep.remMins, HelioColors.sleepRem),
-              _stage(sleep.deepMins, HelioColors.sleepDeep),
-              _stage(sleep.wakeMins, HelioColors.sleepAwake),
+              _stage(sleep.lightMins, SleepStageKind.light.color),
+              _stage(sleep.remMins, SleepStageKind.rem.color),
+              _stage(sleep.deepMins, SleepStageKind.deep.color),
+              _stage(sleep.wakeMins, SleepStageKind.awake.color),
             ],
           ),
         ),
         const SizedBox(height: HelioSpacing.sm),
         Row(
           children: [
-            _label('LIGHT', sleep.lightMins),
-            _label('REM', sleep.remMins),
-            _label('DEEP', sleep.deepMins),
-            _label('AWAKE', sleep.wakeMins),
+            _label(SleepStageKind.light.label.toUpperCase(), sleep.lightMins),
+            _label(SleepStageKind.rem.label.toUpperCase(), sleep.remMins),
+            _label(SleepStageKind.deep.label.toUpperCase(), sleep.deepMins),
+            _label(SleepStageKind.awake.label.toUpperCase(), sleep.wakeMins),
           ],
         ),
       ],

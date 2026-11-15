@@ -5,12 +5,6 @@ import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/core/constants.dart';
 
-final authKeyStoreProvider = Provider<AuthKeyStore>(
-  (ref) => throw UnimplementedError(
-    'Override authKeyStoreProvider in ProviderScope',
-  ),
-);
-
 final authKeyStorageProvider = Provider<AuthKeyStorage>(
   (ref) => AuthKeyStorage(store: ref.watch(authKeyStoreProvider)),
 );

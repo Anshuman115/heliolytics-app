@@ -1,0 +1,46 @@
+/// Alternating ON/OFF durations in milliseconds for the strap vibration motor.
+///
+/// Valid means at least one ON/OFF pair, an even count, and every duration
+/// within [minMs]..[maxMs]. Every producer (form, storage, defaults) builds one
+/// through [tryFrom] or [VibrationPattern.new], so the service never sees an
+/// invalid pattern.
+class VibrationPattern {
+  static const minMs = 10;
+  static const maxMs = 10000;
+
+  static const appAlertsDefault = VibrationPattern._([300, 600]);
+  static const callDefault = VibrationPattern._([300, 200, 600, 2000]);
+
+  const VibrationPattern._(this.onOffMs);
+
+  factory VibrationPattern(Iterable<int> onOffMs) =>
+      tryFrom(onOffMs) ??
+      (throw ArgumentError.value(onOffMs, 'onOffMs', 'invalid vibration pattern'));
+
+  /// Returns null when [onOffMs] is not a valid pattern.
+  static VibrationPattern? tryFrom(Iterable<int> onOffMs) {
+    final ms = List<int>.unmodifiable(onOffMs);
+    if (ms.isEmpty || ms.length.isOdd) return null;
+    if (ms.any((v) => v < minMs || v > maxMs)) return null;
+    return VibrationPattern._(ms);
+  }
+
+  final List<int> onOffMs;
+
+  int get totalMs => onOffMs.fold(0, (sum, ms) => sum + ms);
+
+  @override
+  bool operator ==(Object other) =>
+      other is VibrationPattern && _sameMs(onOffMs, other.onOffMs);
+
+  @override
+  int get hashCode => Object.hashAll(onOffMs);
+
+  static bool _sameMs(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}

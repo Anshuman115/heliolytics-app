@@ -72,7 +72,7 @@ class HelioTextField extends StatelessWidget {
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(HelioRadii.card),
-              borderSide: const BorderSide(color: HelioColors.recoveryLow),
+              borderSide: const BorderSide(color: HelioColors.error),
             ),
             hintStyle: HelioTypography.bodyMuted,
           ),

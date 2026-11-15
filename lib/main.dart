@@ -8,6 +8,7 @@ import 'package:heliolytics/ui/components/helio_backdrop.dart';
 import 'package:heliolytics/ui/theme/helio_theme.dart';
 import 'package:heliolytics/app/bluetooth_prompt_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/core/secure_store/secure_key_store.dart';
 import 'package:heliolytics/health/data/cache_box_bootstrap.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';

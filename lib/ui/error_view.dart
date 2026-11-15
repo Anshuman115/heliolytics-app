@@ -4,7 +4,7 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
-import 'package:heliolytics/api/request_signer.dart';
+import 'package:heliolytics/api/api_key.dart';
 
 class ErrorView extends StatelessWidget {
   final Object error;

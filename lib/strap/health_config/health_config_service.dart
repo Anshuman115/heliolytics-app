@@ -33,8 +33,6 @@ class HealthConfigService {
     this.timeout = const Duration(seconds: 4),
   });
 
-  Future<HealthConfigSnapshot> read(HealthConfigPort port) => _read(port);
-
   Future<HealthConfigSnapshot> setAllDay(
     HealthConfigPort port,
     bool on, {
@@ -45,21 +43,26 @@ class HealthConfigService {
     type: strapHealthTypeBool,
     value: on ? 1 : 0,
     version: version,
-    expectedAllDay: on,
+    matchesReadback: (actual) => actual.spo2AllDay == on,
+    mismatchMessage: 'HEALTH all-day setting did not match readback',
   );
 
   Future<HealthConfigSnapshot> setLowAlert(
     HealthConfigPort port,
     int value, {
     required int version,
-  }) => _set(
-    port,
-    key: strapHealthKeyLowAlert,
-    type: strapHealthTypeByte,
-    value: value,
-    version: version,
-    expectedLowAlert: value,
-  );
+  }) {
+    requireStrapHealthLowAlertChoice(value);
+    return _set(
+      port,
+      key: strapHealthKeyLowAlert,
+      type: strapHealthTypeByte,
+      value: value,
+      version: version,
+      matchesReadback: (actual) => actual.spo2LowAlert == value,
+      mismatchMessage: 'HEALTH low-alert setting did not match readback',
+    );
+  }
 
   static HealthConfigSnapshot decodeResponse(Uint8List bytes) {
     if (bytes.length < 6 ||
@@ -196,8 +199,8 @@ class HealthConfigService {
     required int type,
     required int value,
     required int version,
-    bool? expectedAllDay,
-    int? expectedLowAlert,
+    required bool Function(HealthConfigSnapshot actual) matchesReadback,
+    required String mismatchMessage,
   }) async {
     final payload = Uint8List.fromList([
       strapHealthConfigSet,
@@ -218,25 +221,18 @@ class HealthConfigService {
       rethrow;
     }
     log('HEALTH ACK status=$ackStatus (uninterpreted)');
-    final actual = await _read(port);
-    if (expectedAllDay != null && actual.spo2AllDay != expectedAllDay) {
+    final actual = await read(port);
+    if (!matchesReadback(actual)) {
       throw HealthConfigError(
         HealthConfigErrorKind.uncertain,
-        'HEALTH all-day setting did not match readback',
-        actual: actual,
-      );
-    }
-    if (expectedLowAlert != null && actual.spo2LowAlert != expectedLowAlert) {
-      throw HealthConfigError(
-        HealthConfigErrorKind.uncertain,
-        'HEALTH low-alert setting did not match readback',
+        mismatchMessage,
         actual: actual,
       );
     }
     return actual;
   }
 
-  Future<HealthConfigSnapshot> _read(HealthConfigPort port) async {
+  Future<HealthConfigSnapshot> read(HealthConfigPort port) async {
     final response = await _request(
       port,
       Uint8List.fromList([
@@ -298,10 +294,7 @@ class HealthConfigService {
       }
       return response;
     } catch (error) {
-      port.cancelEndpointPayload(strapHealthConfigEndpoint);
-      try {
-        await port.retireConfigChannel();
-      } catch (_) {}
+      await _retire(port);
       if (error is HealthConfigError) rethrow;
       throw HealthConfigError(
         HealthConfigErrorKind.disconnected,
@@ -315,6 +308,9 @@ class HealthConfigService {
     port.cancelEndpointPayload(strapHealthConfigEndpoint);
     try {
       await port.retireConfigChannel();
-    } catch (_) {}
+    } catch (e) {
+      // Retiring must not hide the failure that made us retire the channel.
+      log('HEALTH channel retire failed: $e');
+    }
   }
 }

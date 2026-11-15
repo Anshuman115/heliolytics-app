@@ -3,7 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:heliolytics/api/protocol_exception.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
-import 'package:heliolytics/api/request_signer.dart';
+import 'package:heliolytics/api/api_key.dart';
 
 String friendlyError(Object error) {
   if (error is MetricsApiException) {

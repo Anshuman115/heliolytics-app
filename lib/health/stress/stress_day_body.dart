@@ -11,6 +11,7 @@ import 'package:heliolytics/health/stress/stress_day_chart.dart';
 import 'package:heliolytics/health/stress/stress_gauge.dart';
 import 'package:heliolytics/health/stress/stress_sleep_summary_card.dart';
 import 'package:heliolytics/health/stress/stress_zone_split.dart';
+import 'package:heliolytics/ui/sample_window.dart';
 
 /// Everything below the top bar on the stress screen: gauge, day trace, and
 /// the time-in-band breakdown.
@@ -70,9 +71,7 @@ class StressDayBody extends StatelessWidget {
     return samples
         .where(
           (sample) => windows.any(
-            (window) =>
-                !sample.sampledAt.isBefore(window.start) &&
-                sample.sampledAt.isBefore(window.end),
+            (window) => inSampleWindow(sample.sampledAt, window.start, window.end),
           ),
         )
         .toList();

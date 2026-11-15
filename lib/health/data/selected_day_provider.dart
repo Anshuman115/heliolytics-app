@@ -2,7 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/core/day_key.dart';
 
-final selectedDayKeyProvider = StateProvider<String?>((ref) => null);
+final todayDayKeyProvider = Provider<String>((ref) => todayDayKey());
+final selectedDayKeyProvider = StateProvider<String>(
+  (ref) => ref.watch(todayDayKeyProvider),
+);
+
+bool isTodayDayKey(String? dayKey) => dayKey == todayDayKey();
 
 void selectDay(WidgetRef ref, String dayKey) {
   ref.read(selectedDayKeyProvider.notifier).state = dayKey;
@@ -14,9 +19,3 @@ String? stepDayKey(String current, int delta, {DateTime? now}) {
   return next.compareTo(todayDayKey(now: now)) > 0 ? null : next;
 }
 
-void shiftSelectedDay(WidgetRef ref, int delta) {
-  final current = ref.read(selectedDayKeyProvider) ?? todayDayKey();
-  final next = stepDayKey(current, delta);
-  if (next == null) return;
-  ref.read(selectedDayKeyProvider.notifier).state = next;
-}

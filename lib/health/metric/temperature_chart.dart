@@ -1,6 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:heliolytics/ui/tokens/helio_metric_colors.dart';
+import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/chart_bounds.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
@@ -77,7 +77,7 @@ class TemperatureChart extends StatelessWidget {
               isCurved: true,
               curveSmoothness: 0.2,
               preventCurveOverShooting: true,
-              color: HelioMetricColors.temperature,
+              color: HelioColors.temperature,
               barWidth: 2.5,
               dotData: const FlDotData(show: false),
               belowBarData: BarAreaData(
@@ -86,8 +86,8 @@ class TemperatureChart extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    HelioMetricColors.temperature.withValues(alpha: 0.32),
-                    HelioMetricColors.temperature.withValues(alpha: 0.02),
+                    HelioColors.temperature.withValues(alpha: 0.32),
+                    HelioColors.temperature.withValues(alpha: 0.02),
                   ],
                 ),
               ),

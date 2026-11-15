@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/ui/components/helio_top_bar.dart';
+import 'package:heliolytics/health/day_top_bar.dart';
+import 'package:heliolytics/ui/components/helio_profile_badge.dart';
+import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
-import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/sync/sync_status_provider.dart';
-import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/ui/day_picker.dart';
 import 'package:heliolytics/ui/formatters.dart';
 
 class HomeTopBar extends ConsumerWidget {
@@ -24,33 +23,62 @@ class HomeTopBar extends ConsumerWidget {
     final connected = ref.watch(bandSessionProvider).isConnected;
     final load = day?.trainingLoad;
 
-    return HelioTopBar(
-      safeTop: false,
-      showProfile: true,
-      profileLabel: _initials(name),
-      profileMetricLabel: load?.toStringAsFixed(1),
-      onProfile: () => context.push('/profile/view'),
-      dayLabel: formatNavDayLabel(dayKey),
-      onPrevDay: () => shiftSelectedDay(ref, -1),
-      onNextDay: () => shiftSelectedDay(ref, 1),
-      onDateTap: () async {
-        final selected = await pickDay(context, dayKey: dayKey);
-        if (selected != null) selectDay(ref, selected);
-      },
-      canGoNext: dayKey != todayDayKey(),
-      emphasizeDate: true,
-      batteryPercent: battery,
-      strapConnected: connected,
+    return DayTopBar(
+      dayKey: dayKey,
+      emphasize: true,
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          HelioProfileBadge(
+            label: initials(name),
+            onTap: () => context.push('/profile/view'),
+          ),
+          if (load != null) ...[
+            const SizedBox(width: 6),
+            Text(
+              load.toStringAsFixed(1),
+              style: const TextStyle(
+                color: HelioColors.textPrimary,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        if (battery != null) ...[
+          Text(
+            '$battery%',
+            style: const TextStyle(
+              fontSize: 14,
+              color: HelioColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              const Icon(Icons.watch_outlined, size: 30, color: HelioColors.textPrimary),
+              if (connected)
+                Positioned(
+                  right: -2,
+                  top: 1,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: HelioColors.optimalGreen,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
-  String? _initials(String? name) {
-    final parts = name?.trim().split(RegExp(r'\s+')) ?? const [];
-    if (parts.isEmpty || parts.first.isEmpty) return null;
-    if (parts.length == 1) {
-      final word = parts.first;
-      return word.substring(0, word.length > 1 ? 2 : 1).toUpperCase();
-    }
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-  }
 }

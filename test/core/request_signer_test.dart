@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:heliolytics/api/api_key.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/api/signed_request.dart';
 

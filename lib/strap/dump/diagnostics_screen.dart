@@ -3,8 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/strap/dump/raw_dump_card.dart';
-import 'package:heliolytics/strap/vibration/test_vibration_card.dart';
-import 'package:heliolytics/strap/vibration/test_vibration_pattern_card.dart';
+import 'package:heliolytics/strap/vibration/vibration_test_card.dart';
+import 'package:heliolytics/strap/vibration/vibration_test_provider.dart';
 
 class DiagnosticsScreen extends StatelessWidget {
   const DiagnosticsScreen({super.key});
@@ -16,9 +16,9 @@ class DiagnosticsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(HelioSpacing.lg),
         children: const [
-          TestVibrationCard(),
+          VibrationTestCard(test: VibrationTest.findDevice),
           SizedBox(height: HelioSpacing.md),
-          TestVibrationPatternCard(),
+          VibrationTestCard(test: VibrationTest.pattern),
           SizedBox(height: HelioSpacing.md),
           RawDumpCard(),
         ],

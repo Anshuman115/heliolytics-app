@@ -70,6 +70,7 @@ class LogFileStore {
       }
       return lines;
     } catch (_) {
+      // Unreadable history only means an empty log viewer, never a failure.
       return const [];
     }
   }

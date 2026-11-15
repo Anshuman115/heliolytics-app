@@ -2,17 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 
-/// The one place a stress band maps to a colour — gauge, trace, and split bar
-/// all read from here so they can never drift apart.
-Color stressZoneColor(StressZone z) => switch (z) {
-      StressZone.low => HelioColors.stressLow,
-      StressZone.medium => HelioColors.tierOptimal,
-      StressZone.high => HelioColors.tierCaution,
-    };
+Color stressZoneColor(StressZone z) => stressGaugeColors[z.index];
 
 /// Cool → warm sweep used by the gauge arc, in band order.
 const stressGaugeColors = [
-  HelioColors.stressLow,
+  Color(0xFF68B1E3),
   HelioColors.tierOptimal,
   HelioColors.tierCaution,
 ];

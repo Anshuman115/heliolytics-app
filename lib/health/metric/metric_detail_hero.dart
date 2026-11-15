@@ -26,8 +26,6 @@ class MetricDetailHero extends StatelessWidget {
           label: definition.title,
           value: definition.summaryValue(day),
           color: color,
-          eyebrow: 'HELIOLYTICS',
-          showChevron: false,
         ),
       ),
     );

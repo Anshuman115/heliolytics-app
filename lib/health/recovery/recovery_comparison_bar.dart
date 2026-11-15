@@ -10,13 +10,11 @@ class RecoveryComparisonBar extends StatelessWidget {
     required this.dayKey,
     this.value,
     this.baseline,
-    this.higherIsBetter = true,
   });
 
   final String dayKey;
   final num? value;
   final num? baseline;
-  final bool higherIsBetter;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -45,7 +43,7 @@ class RecoveryComparisonBar extends StatelessWidget {
       return const Icon(Icons.remove, color: HelioColors.textMuted);
     }
     final delta = value! - baseline!;
-    final improving = higherIsBetter ? delta > 0 : delta < 0;
+    final improving = delta > 0;
     return Icon(
       delta > 0 ? Icons.arrow_drop_up : Icons.arrow_drop_down,
       color: improving ? HelioColors.optimalGreen : HelioColors.recoveryMid,

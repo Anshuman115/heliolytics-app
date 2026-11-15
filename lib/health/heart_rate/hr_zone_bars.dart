@@ -5,6 +5,7 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/heart_rate/hr_zones.dart';
+import 'package:heliolytics/health/heart_rate/hr_zone_colors.dart';
 
 /// Time-in-zone breakdown: one row per zone (5 → 0), each with
 /// its bpm range, % of session, duration, and a proportional bar.

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
 
 /// Pushes custom vibration patterns on endpoint 0x0018.
 class VibrationPatternService {
@@ -10,18 +11,18 @@ class VibrationPatternService {
 
   Future<bool> pushDefaults(BandLink link) async {
     log('→ vibration patterns');
-    final patterns = <(int type, List<int> onOffMs)>[
-      (vibrationTypeAppAlerts, [300, 600]),
-      (vibrationTypeIncomingCall, [300, 200, 600, 2000]),
+    final patterns = <(int type, VibrationPattern pattern)>[
+      (vibrationTypeAppAlerts, VibrationPattern.appAlertsDefault),
+      (vibrationTypeIncomingCall, VibrationPattern.callDefault),
     ];
-    for (final (type, onOff) in patterns) {
-      final payload = _encode(type, onOff);
+    for (final (type, pattern) in patterns) {
       final ok = await link.sendEndpointPayload(
         vibrationPatternEndpoint,
-        payload,
+        _encode(type, pattern),
         encrypt: true,
       );
       if (!ok) return false;
+      // Pacing the strap needs between consecutive pattern writes.
       await Future<void>.delayed(
         const Duration(milliseconds: bandAlertsInitStepDelayMs),
       );
@@ -31,35 +32,34 @@ class VibrationPatternService {
   }
 
   /// Plays a pattern immediately (Gadgetbridge "try vibration", byte 4 = 1).
-  Future<bool> testBuzz(
+  /// Throws when the send fails.
+  Future<void> testBuzz(
     BandLink link, {
     required int type,
-    required List<int> onOffMs,
+    required VibrationPattern pattern,
   }) async {
     log('→ vibration pattern test type=0x${type.toRadixString(16)}');
     final ok = await link.sendEndpointPayload(
       vibrationPatternEndpoint,
-      _encode(type, onOffMs, test: true),
+      _encode(type, pattern, test: true),
       encrypt: true,
     );
-    if (ok) {
-      log('✓ pattern test sent');
-    } else {
+    if (!ok) {
       log('✗ pattern test failed');
+      throw StateError('Pattern test send failed');
     }
-    return ok;
+    log('✓ pattern test sent');
   }
 
-  List<int> _encode(int type, List<int> onOffMs, {bool test = false}) {
-    final pairs = onOffMs.length ~/ 2;
+  List<int> _encode(int type, VibrationPattern pattern, {bool test = false}) {
     final buf = BytesBuilder();
     buf.addByte(vibrationPatternSetCmd);
     buf.addByte(type);
     buf.addByte(0x01); // custom pattern
     buf.addByte(test ? vibrationPatternTestBuzz : 0x00);
-    buf.addByte(pairs);
+    buf.addByte(pattern.onOffMs.length ~/ 2);
     final bd = ByteData(2);
-    for (final ms in onOffMs) {
+    for (final ms in pattern.onOffMs) {
       bd.setUint16(0, ms, Endian.little);
       buf.add(bd.buffer.asUint8List());
     }

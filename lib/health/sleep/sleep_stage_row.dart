@@ -3,10 +3,8 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/ui/hatch.dart';
 
-/// Single sleep stage row:
-/// ○  STAGE NAME  ···  X%  duration
-/// ████████████░░░░░░░ (progress bar)
 class SleepStageRow extends StatelessWidget {
   final String label;
   final Color color;
@@ -35,7 +33,6 @@ class SleepStageRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              // Stage colour dot
               Container(
                 width: 10,
                 height: 10,
@@ -103,16 +100,8 @@ class _StageTrackPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipRRect(rect);
-    final hatch = Paint()
-      ..color = HelioColors.textMuted.withValues(alpha: 0.18)
-      ..strokeWidth = 2;
-    for (double x = -size.height; x < size.width + size.height; x += 8) {
-      canvas.drawLine(
-        Offset(x, size.height),
-        Offset(x + size.height, 0),
-        hatch,
-      );
-    }
+    paintHatch(canvas, size,
+      color: HelioColors.textMuted.withValues(alpha: 0.18), spacing: 8);
     final fillWidth = size.width * progress;
     canvas.drawRect(
       Rect.fromLTWH(0, (size.height - height) / 2, fillWidth, height),

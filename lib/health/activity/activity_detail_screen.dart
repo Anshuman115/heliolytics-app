@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
-import 'package:heliolytics/ui/components/helio_loading.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
@@ -15,7 +14,6 @@ import 'package:heliolytics/health/activity/activity_detail_payload.dart';
 import 'package:heliolytics/health/activity/activity_metric.dart';
 import 'package:heliolytics/health/heart_rate/hr_sample.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
-import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/heart_rate/hr_chart_samples.dart';
 import 'package:heliolytics/health/heart_rate/hr_zones.dart';
@@ -23,6 +21,8 @@ import 'package:heliolytics/health/activity/sport_icons.dart';
 import 'package:heliolytics/health/activity/sport_labels.dart';
 import 'package:heliolytics/health/heart_rate/hr_zone_bars.dart';
 import 'package:heliolytics/health/metric/minute_series_chart.dart';
+import 'package:heliolytics/ui/sample_window.dart';
+import 'package:heliolytics/health/day_async_body.dart';
 
 class ActivityDetailScreen extends ConsumerWidget {
   const ActivityDetailScreen({super.key, this.extra});
@@ -47,13 +47,7 @@ class ActivityDetailScreen extends ConsumerWidget {
     return _shell(
       context,
       title,
-      _content(
-        activity,
-        detail,
-        onRetry: () => ref
-            .read(healthDataRefreshCoordinatorProvider)
-            .refreshDay(activity.dayKey),
-      ),
+      _content(activity, detail),
     );
   }
 
@@ -66,27 +60,17 @@ class ActivityDetailScreen extends ConsumerWidget {
         title: title,
       ),
       body: body,
-      bottomNavigationBar: HelioBottomNav(
-        index: 2,
-        showTabs: false,
-        onChanged: (_) {},
+      bottomNavigationBar: HelioBottomNav.orb(
         onOrbTap: () => context.push('/profile/view'),
       ),
     );
   }
 
-  Widget _content(
-    ActivityMetric activity,
-    AsyncValue<DetailMetrics> detail, {
-    required VoidCallback onRetry,
-  }) {
-    final hr = detail.valueOrNull == null
-        ? const <HeartRateSample>[]
-        : _inWindow(
-            detail.valueOrNull!.heartRateFor(activity.dayKey),
-            activity.startedAt,
-            activity.endedAt,
-          );
+  Widget _content(ActivityMetric activity, AsyncValue<DetailMetrics> detail) {
+    final hr = detail.valueOrNull?.heartRateFor(activity.dayKey)
+        .where((sample) => inSampleWindow(
+          sample.sampledAt, activity.startedAt, activity.endedAt,
+        )).toList() ?? const <HeartRateSample>[];
     final zones = computeHrZones(hr, maxHr: activity.maxHr);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -106,17 +90,13 @@ class ActivityDetailScreen extends ConsumerWidget {
             style: HelioTypography.bodyMuted,
           ),
         ],
-        if (detail.isLoading) ...[
+        if (detail.isLoading || detail.hasError) ...[
           const SizedBox(height: HelioSpacing.xl),
-          const HelioLoading(message: 'Loading heart-rate readings…'),
-        ] else if (detail.hasError) ...[
-          const SizedBox(height: HelioSpacing.xl),
-          HelioEmptyState(
-            icon: Icons.error_outline,
-            title: 'Heart rate unavailable',
-            message: detail.error.toString(),
-            actionLabel: 'Retry',
-            onAction: onRetry,
+          DayAsyncBody(
+            dayKey: activity.dayKey,
+            value: detail,
+            scrollable: false,
+            data: (_) => const SizedBox.shrink(),
           ),
         ] else if (hr.isEmpty) ...[
           const SizedBox(height: HelioSpacing.xl),
@@ -134,7 +114,7 @@ class ActivityDetailScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(HelioSpacing.sm),
             child: MinuteSeriesChart(
               samples: heartRateAsChartSamples(hr),
-              color: HelioColors.recoveryLow,
+              color: HelioColors.restingHr,
               unit: 'bpm',
               height: 200,
               maxPoints: 480,
@@ -219,7 +199,7 @@ class ActivityDetailScreen extends ConsumerWidget {
       _ActivityStat(
         Icons.timer_outlined,
         'Duration',
-        _formatActivityDuration(activity.durationSec),
+        formatDurationClock(activity.durationSec),
         '',
       ),
     ];
@@ -250,25 +230,7 @@ class ActivityDetailScreen extends ConsumerWidget {
   ];
 }
 
-String _formatActivityDuration(int seconds) {
-  final hours = seconds ~/ 3600;
-  final minutes = (seconds % 3600) ~/ 60;
-  final remaining = seconds % 60;
-  if (hours > 0) {
-    return '$hours:${minutes.toString().padLeft(2, '0')}:'
-        '${remaining.toString().padLeft(2, '0')}';
-  }
-  return '$minutes:${remaining.toString().padLeft(2, '0')}';
-}
 
-/// Half-open window: the start is included, the end is not.
-List<HeartRateSample> _inWindow(
-  List<HeartRateSample> hr,
-  DateTime start,
-  DateTime end,
-) => hr
-    .where((h) => !h.sampledAt.isBefore(start) && h.sampledAt.isBefore(end))
-    .toList();
 
 String _timeRange(ActivityMetric activity) =>
     '${formatTimeOfDay(activity.startedAt)} to '

@@ -1,10 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/strap/link/band_session_state.dart';
-import 'package:heliolytics/strap/health_config/strap_health_config_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
 import 'package:heliolytics/strap/link/band_session.dart';
 import 'package:heliolytics/strap/link/band_session_lock.dart';
+import 'package:heliolytics/strap/link/band_session_state.dart';
 
 final bandSessionTransportProvider = Provider<BandSession>(
   (ref) => BandSession(),
@@ -47,25 +46,10 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
     ref.keepAlive();
     _session = ref.read(bandSessionTransportProvider);
     ref.onDispose(() {
-      _observedLink?.removeDisconnectListener(onLinkLost);
+      _observedLink?.removeDisconnectListener(_onLinkLost);
       _session.disconnect();
     });
     return const BandSessionSnapshot();
-  }
-
-  BandSession get session => _session;
-
-  /// Returns null on success, or a user-facing block message.
-  String? tryAcquire(BandSessionOp op) {
-    final err = _lock.tryAcquire(op);
-    if (err != null) return err;
-    state = state.copyWith(activeOp: _lock.holder);
-    return null;
-  }
-
-  void release(BandSessionOp op) {
-    _lock.release(op);
-    state = state.copyWith(activeOp: _lock.holder);
   }
 
   /// Takes the operation lock for [op], connects, and returns the lease.
@@ -78,15 +62,18 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
         op == BandSessionOp.motorProof &&
         _lock.holder == BandSessionOp.bandAlerts;
     if (!shared) {
-      final blocked = tryAcquire(op);
+      final blocked = _lock.tryAcquire(op);
       if (blocked != null) throw BandUnavailable(blocked);
+      state = state.copyWith(activeOp: _lock.holder);
     }
     void releaseLock() {
-      if (!shared) release(op);
+      if (shared) return;
+      _lock.release(op);
+      state = state.copyWith(activeOp: _lock.holder);
     }
 
     try {
-      final link = await ensureConnected() ? _session.link : null;
+      final link = await _ensureConnected() ? _session.link : null;
       if (link == null) {
         throw BandUnavailable(state.errorMessage ?? 'Connect or auth failed');
       }
@@ -110,11 +97,11 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
     }
   }
 
-  Future<bool> ensureConnected() async {
+  Future<bool> _ensureConnected() async {
     final pending = _connecting;
     if (pending != null) await pending;
     // Read the stored MAC and key only after a concurrent connect attempt finishes.
-    final attempt = _ensureConnected();
+    final attempt = _connect();
     _connecting = attempt;
     try {
       return await attempt;
@@ -123,8 +110,8 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
     }
   }
 
-  Future<bool> _ensureConnected() async {
-    final auth = AuthKeyStorage(store: ref.read(authKeyStoreProvider));
+  Future<bool> _connect() async {
+    final auth = ref.read(authKeyStorageProvider);
     final mac = await auth.readMac();
     final key = await auth.readBytes();
     if (mac == null || mac.isEmpty || key == null) {
@@ -152,9 +139,9 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
     final link = _session.link;
     if (link == null || !_session.isReady) return false;
     if (!identical(_observedLink, link)) {
-      _observedLink?.removeDisconnectListener(onLinkLost);
+      _observedLink?.removeDisconnectListener(_onLinkLost);
       _observedLink = link;
-      link.addDisconnectListener(onLinkLost);
+      link.addDisconnectListener(_onLinkLost);
     }
     state = state.copyWith(
       linkState: BandLinkState.connected,
@@ -165,8 +152,7 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
   }
 
   Future<void> disconnect() async {
-    ref.read(strapHealthConfigProvider.notifier).invalidateActualState();
-    _observedLink?.removeDisconnectListener(onLinkLost);
+    _observedLink?.removeDisconnectListener(_onLinkLost);
     _observedLink = null;
     await _session.disconnect();
     state = state.copyWith(
@@ -176,10 +162,7 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
     );
   }
 
-  void onLinkLost() {
-    ref
-        .read(strapHealthConfigProvider.notifier)
-        .invalidateActualState(disconnected: true);
+  void _onLinkLost() {
     state = state.copyWith(
       linkState: BandLinkState.error,
       errorMessage: 'Strap disconnected. Open the app to reconnect.',
@@ -189,13 +172,12 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
 
   Future<void> onAppResumed() async {
     if (state.isConnecting) return;
-    final auth = AuthKeyStorage(store: ref.read(authKeyStoreProvider));
+    final auth = ref.read(authKeyStorageProvider);
     if (!await auth.hasKey() || !await auth.hasMac()) return;
-    await ensureConnected();
+    await _ensureConnected();
   }
 
   Future<void> onAppPaused() async {
-    if (_lock.holder == BandSessionOp.bandAlerts) return;
     if (_lock.holder != BandSessionOp.none) return;
     await disconnect();
   }

@@ -57,12 +57,14 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
     try {
       if (await FlutterBluePlus.adapterState.first != BluetoothAdapterState.on) {
         await FlutterBluePlus.turnOn();
+        // Adapter activation is asynchronous; bound the wait for the ready event.
         await FlutterBluePlus.adapterState
             .where((s) => s == BluetoothAdapterState.on)
             .first
             .timeout(const Duration(seconds: 5));
       }
 
+      // Keep the discovery window long enough to receive intermittent strap advertisements.
       await FlutterBluePlus.startScan(timeout: const Duration(seconds: 15));
 
       _sub = FlutterBluePlus.scanResults.listen((results) {
@@ -79,6 +81,7 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
         });
       });
 
+      // Allow the scan window to finish, but do not wait forever for its stop event.
       await FlutterBluePlus.isScanning
           .where((s) => !s)
           .first
@@ -120,7 +123,7 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.all(HelioSpacing.lg),
-                  child: Text(_error!, style: const TextStyle(color: HelioColors.recoveryLow)),
+                  child: Text(_error!, style: const TextStyle(color: HelioColors.error)),
                 ),
               if (sorted.isEmpty && !_scanning)
                 Expanded(

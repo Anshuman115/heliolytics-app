@@ -4,6 +4,7 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/profile/user_profile.dart';
+import 'package:heliolytics/ui/formatters.dart';
 
 class SettingsAccountTile extends StatelessWidget {
   const SettingsAccountTile({super.key, required this.profile, this.onTap});
@@ -57,12 +58,11 @@ class SettingsAccountTile extends StatelessWidget {
   }
 
   Widget _avatar(String name) {
-    final initials = name == '?' ? name : _initials(name);
     return CircleAvatar(
       radius: 24,
       backgroundColor: HelioColors.sleepBlue.withValues(alpha: 0.18),
       child: Text(
-        initials,
+        initials(name),
         style: HelioTypography.body.copyWith(
           color: HelioColors.sleepBlue,
           fontWeight: FontWeight.w800,
@@ -71,10 +71,4 @@ class SettingsAccountTile extends StatelessWidget {
     );
   }
 
-  String _initials(String name) => name
-      .split(RegExp(r'\s+'))
-      .map((part) => part[0])
-      .take(2)
-      .join()
-      .toUpperCase();
 }

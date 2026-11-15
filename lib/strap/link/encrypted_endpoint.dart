@@ -48,6 +48,8 @@ class EncryptedEndpoint {
         rethrow;
       }
     });
+    // The failure is delivered to this send's caller through `current`; the
+    // queue tail only orders later sends.
     _sendQueue = current.then<void>((_) {}, onError: (_, __) {});
     return current;
   }

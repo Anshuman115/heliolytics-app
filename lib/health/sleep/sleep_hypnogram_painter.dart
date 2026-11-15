@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:heliolytics/ui/tokens/helio_colors.dart';
+import 'package:heliolytics/ui/canvas_text.dart';
 import 'package:heliolytics/health/sleep/sleep_stage.dart';
 
 class SleepHypnogramPainter extends CustomPainter {
@@ -13,7 +13,12 @@ class SleepHypnogramPainter extends CustomPainter {
   final DateTime t0;
   final int spanMs;
 
-  static const _labels = ['Awake', 'REM', 'Light', 'Deep'];
+  static const _bands = [
+    SleepStageKind.awake,
+    SleepStageKind.rem,
+    SleepStageKind.light,
+    SleepStageKind.deep,
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -32,11 +37,11 @@ class SleepHypnogramPainter extends CustomPainter {
       color: Colors.white.withValues(alpha: 0.5),
       fontSize: 10,
     );
-    final rowH = plotH / _labels.length;
-    for (var index = 0; index < _labels.length; index++) {
+    final rowH = plotH / _bands.length;
+    for (var index = 0; index < _bands.length; index++) {
       final y = padT + rowH * (index + 0.5);
       canvas.drawLine(Offset(padL, y), Offset(size.width - padR, y), grid);
-      _paintText(canvas, _labels[index], Offset(4, y - 6), labelStyle);
+      paintCanvasText(canvas, _bands[index].label, Offset(4, y - 6), labelStyle);
     }
 
     double xFor(DateTime time) =>
@@ -53,7 +58,7 @@ class SleepHypnogramPainter extends CustomPainter {
         ..lineTo(x1, y)
         ..lineTo(x1, baseline)
         ..close();
-      final color = _colorFor(stage.kind);
+      final color = stage.kind.color;
       canvas.drawPath(
         path,
         Paint()
@@ -77,21 +82,6 @@ class SleepHypnogramPainter extends CustomPainter {
     }
   }
 
-  Color _colorFor(SleepStageKind kind) => switch (kind) {
-    SleepStageKind.awake => HelioColors.sleepAwake,
-    SleepStageKind.rem => HelioColors.sleepRem,
-    SleepStageKind.light => HelioColors.sleepLight,
-    SleepStageKind.deep => HelioColors.sleepDeep,
-    SleepStageKind.unknown => HelioColors.textMuted,
-  };
-
-  void _paintText(Canvas canvas, String text, Offset at, TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(canvas, at);
-  }
 
   @override
   bool shouldRepaint(covariant SleepHypnogramPainter oldDelegate) =>

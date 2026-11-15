@@ -7,9 +7,9 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
-import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/health/activity/activity_feed_item.dart';
-import 'package:heliolytics/health/home/home_activity_row.dart';
+import 'package:heliolytics/health/activity/activity_row.dart';
 
 class HomeActivitiesSection extends StatelessWidget {
   final DayBundle bundle;
@@ -28,7 +28,7 @@ class HomeActivitiesSection extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                bundle.day?.dayKey == todayDayKey()
+                isTodayDayKey(bundle.day?.dayKey)
                     ? "TODAY'S ACTIVITIES"
                     : 'ACTIVITIES',
                 style: HelioTypography.capsLabel.copyWith(fontSize: 11),
@@ -43,9 +43,9 @@ class HomeActivitiesSection extends StatelessWidget {
           child: Column(
             children: [
               ...activities.map((activity) {
-                return HomeActivityRow(
+                return ActivityRow.compact(
                   icon: sportIcon(activity.sportType, name: activity.title),
-                  label: activity.title,
+                  title: activity.title,
                   duration: formatDurationSec(activity.durationSec),
                   start: activity.startedAt,
                   end: activity.startedAt.add(

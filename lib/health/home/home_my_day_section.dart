@@ -8,13 +8,13 @@ import 'package:heliolytics/health/data/day_metric.dart';
 class HomeMyDaySection extends StatelessWidget {
   final DayMetric day;
   final VoidCallback? onTap;
-  final VoidCallback? onAddTap;
+  final VoidCallback onAddTap;
 
   const HomeMyDaySection({
     super.key,
     required this.day,
     this.onTap,
-    this.onAddTap,
+    required this.onAddTap,
   });
 
   @override
@@ -30,7 +30,7 @@ class HomeMyDaySection extends StatelessWidget {
             ),
             const Spacer(),
             GestureDetector(
-              onTap: onAddTap ?? onTap,
+              onTap: onAddTap,
               child: Container(
                 width: 32,
                 height: 32,

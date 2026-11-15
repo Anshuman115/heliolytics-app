@@ -1,7 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:heliolytics/ui/components/helio_date_nav.dart';
-import 'package:heliolytics/ui/components/helio_profile_badge.dart';
-import 'package:heliolytics/ui/components/helio_top_bar_status.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
@@ -10,21 +7,9 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showBack;
   final VoidCallback? onBack;
   final String? title;
-  final String? dayLabel;
-  final VoidCallback? onPrevDay;
-  final VoidCallback? onNextDay;
-  final bool canGoPrev;
-  final bool canGoNext;
-  final bool emphasizeDate;
-  final VoidCallback? onDateTap;
+  final Widget? center;
+  final Widget? leading;
   final bool safeTop;
-  final int? batteryPercent;
-  final bool syncActive;
-  final bool strapConnected;
-  final bool showProfile;
-  final String? profileLabel;
-  final String? profileMetricLabel;
-  final VoidCallback? onProfile;
   final List<Widget> actions;
 
   const HelioTopBar({
@@ -32,21 +17,9 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.showBack = false,
     this.onBack,
     this.title,
-    this.dayLabel,
-    this.onPrevDay,
-    this.onNextDay,
-    this.canGoPrev = true,
-    this.canGoNext = true,
-    this.emphasizeDate = false,
-    this.onDateTap,
+    this.center,
+    this.leading,
     this.safeTop = true,
-    this.batteryPercent,
-    this.syncActive = false,
-    this.strapConnected = false,
-    this.showProfile = false,
-    this.profileLabel,
-    this.profileMetricLabel,
-    this.onProfile,
     this.actions = const [],
   });
 
@@ -67,7 +40,10 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
               left: showBack ? -10 : 0,
               child: SizedBox(width: 160, child: _leading()),
             ),
-            Positioned(right: showBack ? -5 : 0, child: _trailing()),
+            Positioned(
+              right: showBack ? -5 : 0,
+              child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+            ),
           ],
         ),
       ),
@@ -86,58 +62,11 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       );
     }
-    if (showProfile) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          HelioProfileBadge(label: profileLabel, onTap: onProfile),
-          if (profileMetricLabel case final value?) ...[
-            const SizedBox(width: 8),
-            Container(
-              height: 34,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                color: HelioColors.surfaceElevated,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.local_fire_department,
-                    size: 18,
-                    color: Color(0xFFFF642E),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    value,
-                    style: HelioTypography.body.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      );
-    }
-    return const SizedBox.shrink();
+    return leading ?? const SizedBox.shrink();
   }
 
   Widget _center() {
-    if (dayLabel != null) {
-      return HelioDateNav(
-        label: dayLabel!,
-        onPrev: onPrevDay,
-        onNext: onNextDay,
-        canGoPrev: canGoPrev,
-        canGoNext: canGoNext,
-        showArrows: !showBack,
-        emphasize: emphasizeDate,
-        onDateTap: onDateTap,
-      );
-    }
+    if (center != null) return center!;
     if (title != null && title!.isNotEmpty) {
       return Text(
         title!.toUpperCase(),
@@ -149,7 +78,6 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       );
     }
-    // Default: HELIOLYTICS wordmark with logo
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -168,15 +96,6 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _trailing() {
-    return HelioTopBarStatus(
-      actions: actions,
-      strapConnected: strapConnected,
-      syncActive: syncActive,
-      batteryPercent: batteryPercent,
     );
   }
 }

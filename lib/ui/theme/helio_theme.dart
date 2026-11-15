@@ -10,7 +10,7 @@ ThemeData buildHelioTheme() {
     surface: HelioColors.surface,
     onSurface: HelioColors.textPrimary,
     onSurfaceVariant: HelioColors.textSecondary,
-    error: HelioColors.recoveryLow,
+    error: HelioColors.error,
   );
   return ThemeData(
     colorScheme: scheme,

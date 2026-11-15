@@ -21,8 +21,6 @@ class ActivityStrainHero extends StatelessWidget {
         label: 'Training load',
         value: formatLoad(load),
         color: HelioColors.strainBlue,
-        eyebrow: 'HELIOLYTICS',
-        showChevron: false,
         onTap: onTap,
       ),
     );

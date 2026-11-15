@@ -4,11 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/api/config/helio_cloud_banner.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
-import 'package:heliolytics/ui/components/helio_loading.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/health/home/home_activities_section.dart';
 import 'package:heliolytics/health/home/home_daily_insight.dart';
 import 'package:heliolytics/health/home/home_health_scores_section.dart';
@@ -19,16 +17,15 @@ import 'package:heliolytics/health/home/home_sleep_summary_card.dart';
 import 'package:heliolytics/health/home/home_top_bar.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/app/helio_nav_provider.dart';
-import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/ui/error_view.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/health/day_async_body.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dayKey = ref.watch(selectedDayKeyProvider) ?? todayDayKey();
+    final dayKey = ref.watch(selectedDayKeyProvider);
     final bundleAsync = ref.watch(dayBundleProvider(dayKey));
     final apiReady = ref.watch(apiConfiguredProvider);
 
@@ -36,31 +33,10 @@ class HomeScreen extends ConsumerWidget {
       children: [
         HomeTopBar(dayKey: dayKey),
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => ref
-                .read(healthDataRefreshCoordinatorProvider)
-                .refreshDay(dayKey),
-            child: bundleAsync.when(
-              loading: () => ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: const [
-                  SizedBox(height: 200),
-                  HelioLoading(message: 'Loading metrics…'),
-                ],
-              ),
-              error: (e, _) => ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  ErrorView(
-                    error: e,
-                    onRetry: () => ref
-                        .read(healthDataRefreshCoordinatorProvider)
-                        .refreshDay(dayKey),
-                  ),
-                ],
-              ),
-              data: (bundle) => _body(context, ref, bundle, apiReady, dayKey),
-            ),
+          child: DayAsyncBody(
+            dayKey: dayKey,
+            value: bundleAsync,
+            data: (bundle) => _body(context, ref, bundle, apiReady, dayKey),
           ),
         ),
       ],

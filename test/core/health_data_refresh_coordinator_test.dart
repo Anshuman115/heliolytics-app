@@ -10,7 +10,6 @@ import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/sync/sync_status_provider.dart';
-import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/health/data/health_data_revision.dart';

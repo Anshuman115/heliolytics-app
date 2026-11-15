@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:heliolytics/ui/tokens/helio_colors.dart';
 
 class SleepStagePoint {
   final DateTime start;
@@ -183,10 +184,10 @@ enum SleepStageKind {
   };
 
   Color get color => switch (this) {
-    SleepStageKind.awake => const Color(0xFF94A3B8),
-    SleepStageKind.rem => const Color(0xFF818CF8),
-    SleepStageKind.light => const Color(0xFF38BDF8),
-    SleepStageKind.deep => const Color(0xFF1E40AF),
-    SleepStageKind.unknown => const Color(0xFF64748B),
+    SleepStageKind.awake => HelioColors.sleepAwake,
+    SleepStageKind.rem => HelioColors.sleepRem,
+    SleepStageKind.light => HelioColors.sleepLight,
+    SleepStageKind.deep => HelioColors.sleepDeep,
+    SleepStageKind.unknown => HelioColors.textMuted,
   };
 }

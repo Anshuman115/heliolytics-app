@@ -3,14 +3,10 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_color.dart';
+import 'package:heliolytics/ui/formatters.dart';
 
 const _zones = [StressZone.low, StressZone.medium, StressZone.high];
 
-String _hhmm(int minutes) {
-  final h = minutes ~/ 60;
-  final m = minutes % 60;
-  return '$h:${m.toString().padLeft(2, '0')}';
-}
 
 /// Proportional bar + per-zone durations for one stress split.
 class StressZoneSplit extends StatelessWidget {
@@ -65,7 +61,7 @@ class StressZoneSplit extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          _hhmm(split.minutesIn(z)),
+          formatSleepDurationShort(split.minutesIn(z)),
           style: HelioTypography.scoreMedium.copyWith(fontSize: 20),
         ),
         const SizedBox(height: HelioSpacing.xs),

@@ -2,7 +2,15 @@
 enum BandLinkState { disconnected, connecting, connected, error }
 
 /// Exclusive operation holding the shared [BandLink].
-enum BandSessionOp { none, sync, liveHr, motorProof, bandAlerts, strapConfig }
+enum BandSessionOp {
+  none,
+  sync,
+  liveHr,
+  motorProof,
+  bandAlerts,
+  strapConfig,
+  dump,
+}
 
 class BandSessionSnapshot {
   final BandLinkState linkState;
@@ -19,7 +27,6 @@ class BandSessionSnapshot {
 
   bool get isConnected => linkState == BandLinkState.connected;
   bool get isConnecting => linkState == BandLinkState.connecting;
-  bool get isBusy => activeOp != BandSessionOp.none;
 
   BandSessionSnapshot copyWith({
     BandLinkState? linkState,

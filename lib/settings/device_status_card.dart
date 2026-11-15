@@ -144,7 +144,7 @@ Color _statusColor(SessionState state) => switch (state) {
   SessionState.connected => HelioColors.optimalGreen,
   SessionState.fetching ||
   SessionState.connecting => HelioColors.recoveryMid,
-  SessionState.error => HelioColors.recoveryLow,
+  SessionState.error => HelioColors.error,
   SessionState.noAuthKey || SessionState.idle => HelioColors.textMuted,
 };
 

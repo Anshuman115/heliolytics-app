@@ -6,6 +6,7 @@ import 'package:heliolytics/ui/components/helio_wordmark.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/health/recovery/recovery_colors.dart';
 
 /// Overview header: three equal rings — Sleep, Recovery, Strain.
 class HomePrimaryRings extends StatelessWidget {

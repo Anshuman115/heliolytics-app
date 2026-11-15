@@ -52,7 +52,7 @@ class BandAlertsSettingsScreen extends ConsumerWidget {
           if (alerts.errorMessage != null) ...[
             const SizedBox(height: HelioSpacing.sm),
             Text(alerts.errorMessage!,
-                style: HelioTypography.bodyMuted.copyWith(color: HelioColors.syncError, fontSize: 12)),
+                style: HelioTypography.bodyMuted.copyWith(color: HelioColors.error, fontSize: 12)),
           ],
           if (cfg.enabled && alerts.lastForwardStatus != null) ...[
             const SizedBox(height: HelioSpacing.sm),

@@ -359,7 +359,7 @@ void main() {
     final session = TestBandSession(() => HealthBandLink(port));
     final (container, _, preferences) = await harness(session);
     final band = container.read(bandSessionProvider.notifier);
-    expect(band.tryAcquire(BandSessionOp.sync), isNull);
+    final lease = await band.open(BandSessionOp.sync);
 
     await container.read(strapHealthConfigProvider.notifier).setAllDay(true);
 
@@ -369,9 +369,9 @@ void main() {
     expect(state.desired.allDay, isNull);
     expect((await preferences.load()).allDay, isNull);
     expect(port.sent, isEmpty);
-    expect(session.connects, 0);
+    expect(session.connects, 1, reason: 'only the holder connected');
     expect(container.read(bandSessionProvider).activeOp, BandSessionOp.sync);
-    band.release(BandSessionOp.sync);
+    lease.release();
     expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
   });
 
@@ -429,8 +429,6 @@ void main() {
     await preferences.saveLowAlert(85);
     await container.read(strapHealthConfigProvider.notifier).load();
     final link = session.link!;
-    link.onLinkLost = () {};
-    link.onLinkLost = null;
     expect(container.read(strapHealthConfigProvider).config, isNotNull);
     await link.disconnect();
     final state = container.read(strapHealthConfigProvider);
@@ -531,11 +529,11 @@ void main() {
         TestBandSession(() => HealthBandLink(port)),
       );
       final band = container.read(bandSessionProvider.notifier);
-      expect(band.tryAcquire(holder), isNull);
+      final lease = await band.open(holder);
       await container.read(strapHealthConfigProvider.notifier).load();
       expect(port.sent, isEmpty);
       expect(container.read(bandSessionProvider).activeOp, holder);
-      band.release(holder);
+      lease.release();
       expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
     });
   }

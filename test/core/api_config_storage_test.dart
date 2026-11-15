@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/api/request_signer.dart';
+import 'package:heliolytics/api/api_key.dart';
 
 const _secret =
     '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';

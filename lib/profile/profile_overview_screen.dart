@@ -7,7 +7,7 @@ import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
-import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/profile/profile_overview_content.dart';
 import 'package:heliolytics/profile/profile_history_section.dart';
 
@@ -17,7 +17,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(onboardingProvider).profile;
-    final bundle = ref.watch(dayBundleProvider(todayDayKey()));
+    final bundle = ref.watch(dayBundleProvider(ref.watch(todayDayKeyProvider)));
     return Scaffold(
       appBar: HelioTopBar(
         showBack: true,
@@ -52,12 +52,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
           ProfileDataSection(profile: profile),
         ],
       ),
-      bottomNavigationBar: HelioBottomNav(
-        index: 3,
-        showTabs: false,
-        onChanged: (_) {},
-        onOrbTap: () {},
-      ),
+      bottomNavigationBar: const HelioBottomNav.orb(),
     );
   }
 }

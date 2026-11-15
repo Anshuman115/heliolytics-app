@@ -3,7 +3,7 @@ import 'package:heliolytics/ui/components/helio_ring_painter.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
-enum HelioRingSize { heroXl, hero, triple, standard }
+enum HelioRingSize { heroXl, hero, triple }
 
 class HelioScoreRing extends StatelessWidget {
   final double? progress;
@@ -11,9 +11,7 @@ class HelioScoreRing extends StatelessWidget {
   final String value;
   final Color color;
   final HelioRingSize size;
-  final String? eyebrow;
-  final bool showScoreBars;
-  final bool showChevron;
+  final Widget? footer;
   final VoidCallback? onTap;
 
   const HelioScoreRing({
@@ -23,9 +21,7 @@ class HelioScoreRing extends StatelessWidget {
     required this.value,
     required this.color,
     this.size = HelioRingSize.triple,
-    this.eyebrow,
-    this.showScoreBars = false,
-    this.showChevron = true,
+    this.footer,
     this.onTap,
   });
 
@@ -33,21 +29,18 @@ class HelioScoreRing extends StatelessWidget {
     HelioRingSize.heroXl => 250,
     HelioRingSize.hero => 228,
     HelioRingSize.triple => 86,
-    HelioRingSize.standard => 90,
   };
 
   double get _stroke => switch (size) {
     HelioRingSize.heroXl => 16,
     HelioRingSize.hero => 15,
     HelioRingSize.triple => 6,
-    HelioRingSize.standard => 7,
   };
 
   double get _valueSize => switch (size) {
     HelioRingSize.heroXl => 72,
     HelioRingSize.hero => 64,
     HelioRingSize.triple => 24,
-    HelioRingSize.standard => 22,
   };
 
   @override
@@ -88,7 +81,7 @@ class HelioScoreRing extends StatelessWidget {
             letterSpacing: 0,
           ),
         ),
-        if (showChevron && !hero) ...[
+        if (!hero) ...[
           const SizedBox(width: 2),
           const Icon(
             Icons.chevron_right,
@@ -122,9 +115,8 @@ class HelioScoreRing extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (eyebrow != null) ...[
           Text(
-            eyebrow!,
+            'HELIOLYTICS',
             style: HelioTypography.capsLabel.copyWith(
               color: HelioColors.textMuted,
               fontSize: 10,
@@ -132,40 +124,12 @@ class HelioScoreRing extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-        ],
         Text(value, style: HelioTypography.heroValue),
         const SizedBox(height: 4),
         Text(label.toUpperCase(), style: HelioTypography.heroUnit),
-        if (showScoreBars) ...[const SizedBox(height: 10), _scoreBars()],
+        if (footer case final child?) ...[const SizedBox(height: 10), child],
       ],
     );
   }
 
-  Widget _scoreBars() {
-    final score = double.tryParse(value.replaceAll('%', '')) ?? 0;
-    final active = score >= 75
-        ? HelioColors.optimalGreen
-        : score >= 50
-        ? HelioColors.recoveryMid
-        : HelioColors.recoveryLow;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _scoreBar(HelioColors.ringTrack),
-        const SizedBox(width: 5),
-        _scoreBar(active),
-        const SizedBox(width: 5),
-        _scoreBar(HelioColors.ringTrack),
-      ],
-    );
-  }
-
-  Widget _scoreBar(Color color) => Container(
-    width: 16,
-    height: 4,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(2),
-    ),
-  );
 }

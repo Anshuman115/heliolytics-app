@@ -4,28 +4,41 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
-class RecoveryInsightCard extends StatelessWidget {
-  const RecoveryInsightCard({super.key, required this.message});
+class HelioInsightCard extends StatelessWidget {
+  const HelioInsightCard({
+    super.key,
+    required this.title,
+    required this.message,
+    this.color = HelioColors.surfaceElevated,
+    this.messageStyle,
+    this.iconSize = 22,
+    this.titleColor = HelioColors.textPrimary,
+  });
+  final String title;
   final String message;
+  final Color color;
+  final TextStyle? messageStyle;
+  final double iconSize;
+  final Color titleColor;
 
   @override
   Widget build(BuildContext context) => HelioSurfaceCard(
-    color: HelioColors.surfaceElevated,
+    color: color,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.lightbulb_outline,
               color: HelioColors.textSecondary,
-              size: 22,
+              size: iconSize,
             ),
             const SizedBox(width: HelioSpacing.sm),
             Text(
-              'RECOVERY INSIGHT',
+              title,
               style: HelioTypography.sectionTitle.copyWith(
-                color: HelioColors.textPrimary,
+                color: titleColor,
               ),
             ),
             const Spacer(),
@@ -33,7 +46,7 @@ class RecoveryInsightCard extends StatelessWidget {
           ],
         ),
         const SizedBox(height: HelioSpacing.md),
-        Text(message, style: HelioTypography.bodyMuted.copyWith(fontSize: 15)),
+        Text(message, style: messageStyle ?? HelioTypography.bodyMuted.copyWith(fontSize: 15)),
       ],
     ),
   );

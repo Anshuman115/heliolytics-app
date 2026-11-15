@@ -44,7 +44,7 @@ class HeartRateBpmHero extends StatelessWidget {
                       isLive ? Icons.favorite : Icons.favorite_border,
                       size: 18,
                       color: isLive
-                          ? HelioColors.recoveryLow
+                          ? HelioColors.restingHr
                           : HelioColors.textMuted,
                     ),
                     const SizedBox(width: HelioSpacing.sm),

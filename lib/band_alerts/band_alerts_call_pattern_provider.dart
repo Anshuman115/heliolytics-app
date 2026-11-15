@@ -1,38 +1,31 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/band_alerts/band_alerts_call_pattern_storage.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
 
-class BandAlertsCallPatternNotifier extends Notifier<List<int>> {
+class BandAlertsCallPatternNotifier extends Notifier<VibrationPattern> {
   void _log(String msg) =>
       AppLogger.instance.log(msg, tag: 'band_alerts_call_pattern');
 
   @override
-  List<int> build() {
+  VibrationPattern build() {
     ref.keepAlive();
     _bootstrap();
-    return bandAlertsDefaultCallPatternMs;
+    return VibrationPattern.callDefault;
   }
 
   Future<void> _bootstrap() async {
-    final loaded =
-        await ref.read(bandAlertsCallPatternStorageProvider).load();
-    state = List<int>.unmodifiable(loaded);
+    state = await ref.read(bandAlertsCallPatternStorageProvider).load();
   }
 
-  Future<void> setPattern(List<int> onOffMs) async {
-    final next = List<int>.from(onOffMs);
-    await ref.read(bandAlertsCallPatternStorageProvider).save(next);
-    state = List<int>.unmodifiable(next);
-    _log('call pattern saved (${next.length} items)');
-  }
-
-  Future<void> resetToDefault() async {
-    await setPattern(bandAlertsDefaultCallPatternMs);
+  Future<void> setPattern(VibrationPattern pattern) async {
+    await ref.read(bandAlertsCallPatternStorageProvider).save(pattern);
+    state = pattern;
+    _log('call pattern saved (${pattern.onOffMs.length} items)');
   }
 }
 
 final bandAlertsCallPatternProvider =
-    NotifierProvider<BandAlertsCallPatternNotifier, List<int>>(
-  BandAlertsCallPatternNotifier.new,
-);
+    NotifierProvider<BandAlertsCallPatternNotifier, VibrationPattern>(
+      BandAlertsCallPatternNotifier.new,
+    );

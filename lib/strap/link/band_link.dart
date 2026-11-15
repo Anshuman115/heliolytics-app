@@ -11,7 +11,7 @@ import 'package:heliolytics/strap/link/device_handshake.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_stream.dart';
 
 /// BLE connect, ZeppOS auth, and activity-fetch for the Helio Strap.
-/// The caller provides a [log] callback and sets [onUpdate] to react to data.
+/// The caller provides a [log] callback.
 class BandLink implements BandLinkPort {
   static const String writeUuid = '00000016-0000-3512-2118-0009af100700';
   static const String notifyUuid = '00000017-0000-3512-2118-0009af100700';
@@ -19,7 +19,6 @@ class BandLink implements BandLinkPort {
   static const String dataUuid = '00000005-0000-3512-2118-0009af100700';
 
   final void Function(String) log;
-  void Function()? onUpdate;
   BandLink(this.log);
 
   BluetoothDevice? _device;
@@ -29,12 +28,11 @@ class BandLink implements BandLinkPort {
   BluetoothCharacteristic? _data;
   BluetoothCharacteristic? _hrChar;
 
-  DeviceHandshake? auth;
+  DeviceHandshake? _auth;
   EncryptedEndpoint? comms;
-  TypeSyncEngine? fetcher;
+  TypeSyncEngine? _fetcher;
   LiveHrStream? _liveHr;
   final _endpointWaiters = <int, Completer<Uint8List>>{};
-  void Function()? onLinkLost;
   final _disconnectListeners = <void Function()>{};
   bool _disconnectNotified = false;
 
@@ -50,7 +48,6 @@ class BandLink implements BandLinkPort {
     for (final listener in List<void Function()>.of(_disconnectListeners)) {
       listener();
     }
-    onLinkLost?.call();
   }
 
   @override
@@ -65,7 +62,6 @@ class BandLink implements BandLinkPort {
   Future<bool> connectAndAuth({
     required String mac,
     required Uint8List authKey,
-    bool commsOnly = false,
   }) async {
     _disconnectNotified = false;
     final done = Completer<bool>();
@@ -83,7 +79,7 @@ class BandLink implements BandLinkPort {
       }
       if (s == BluetoothConnectionState.disconnected && physicallyConnected) {
         log('• link lost');
-        fetcher?.abortDisconnected();
+        _fetcher?.abortDisconnected();
         comms?.close();
         comms = null;
         for (final waiter in _endpointWaiters.values) {
@@ -135,7 +131,7 @@ class BandLink implements BandLinkPort {
     );
     log('✓ found chunked chars');
 
-    auth = DeviceHandshake(
+    _auth = DeviceHandshake(
       authKey: authKey,
       log: log,
       writeChunk: (chunk) async {
@@ -149,14 +145,14 @@ class BandLink implements BandLinkPort {
       },
     );
 
-    _notifyHandler = auth!.onNotify;
+    _notifyHandler = _auth!.onNotify;
     await _notify!.setNotifyValue(true);
     _notifySub = _notify!.onValueReceived.listen((v) {
       _notifyHandler?.call(Uint8List.fromList(v));
     });
 
     log('→ starting handshake');
-    await auth!.start();
+    await _auth!.start();
 
     final authed = await done.future.timeout(
       const Duration(seconds: 15),
@@ -170,44 +166,39 @@ class BandLink implements BandLinkPort {
       return false;
     }
 
-    await _postAuth(commsOnly: commsOnly);
+    await _postAuth();
     return true;
   }
 
-  Future<void> _postAuth({bool commsOnly = false}) async {
+  Future<void> _postAuth() async {
     comms = EncryptedEndpoint(
-      sessionKey: auth!.sessionKey,
-      sequence: auth!.sequence ?? 0,
+      sessionKey: _auth!.sessionKey,
+      sequence: _auth!.sequence ?? 0,
       log: log,
       writeChunk: (c) => _write!.write(c, withoutResponse: true),
       writeAck: (c) => _notify!.write(c, withoutResponse: true),
       onPayload: _handlePayload,
+      // Already failing; a disconnect error adds nothing the sender can act on.
       onSendFailure: () => unawaited(disconnect().catchError((Object _) {})),
     );
     _notifyHandler = (v) => comms?.onNotify(v);
-
-    if (commsOnly) {
-      log('✓ post-auth comms ready');
-      onUpdate?.call();
-      return;
-    }
 
     if (_control == null || _data == null) {
       log('✗ activity chars not found');
       return;
     }
 
-    fetcher = TypeSyncEngine(
+    _fetcher = TypeSyncEngine(
       (cmd) => _control!.write(cmd, withoutResponse: true),
       log: log,
     );
     await _control!.setNotifyValue(true);
     _controlSub = _control!.onValueReceived.listen((v) {
-      fetcher!.onControl(Uint8List.fromList(v));
+      _fetcher!.onControl(Uint8List.fromList(v));
     });
     await _data!.setNotifyValue(true);
     _dataSub = _data!.onValueReceived.listen((v) {
-      fetcher!.onData(Uint8List.fromList(v));
+      _fetcher!.onData(Uint8List.fromList(v));
     });
 
     _liveHr = LiveHrStream(comms: comms!, hrChar: _hrChar, log: log);
@@ -218,7 +209,6 @@ class BandLink implements BandLinkPort {
     }
 
     log('✓ post-auth setup complete — ready to fetch');
-    onUpdate?.call();
   }
 
   /// Fetches one production record type. Workout streams are small and slow,
@@ -251,7 +241,7 @@ class BandLink implements BandLinkPort {
     required int maxRounds,
     required Duration timeout,
   }) async {
-    final f = fetcher;
+    final f = _fetcher;
     if (f == null) {
       return (
         raw: Uint8List(0),
@@ -289,8 +279,6 @@ class BandLink implements BandLinkPort {
   Future<void> stopLiveHeartRate() => _liveHr?.stop() ?? Future.value();
 
   Stream<int>? get liveBpmStream => _liveHr?.bpmStream;
-
-  bool get isLiveHeartRateActive => _liveHr?.isRunning ?? false;
 
   /// True when post-auth encrypted comms are ready on an active GATT link.
   bool get isCommsReady => comms != null && (_device?.isConnected ?? false);
@@ -427,7 +415,7 @@ class BandLink implements BandLinkPort {
   }
 
   Future<void> disconnect() async {
-    fetcher?.abortDisconnected();
+    _fetcher?.abortDisconnected();
     comms?.close();
     comms = null;
     for (final w in _endpointWaiters.values) {
@@ -446,6 +434,8 @@ class BandLink implements BandLinkPort {
     _connSub = null;
     try {
       await _device?.disconnect();
-    } catch (_) {}
+    } catch (_) {
+      // The peer may already be gone; the link is being discarded either way.
+    }
   }
 }

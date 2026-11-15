@@ -78,9 +78,9 @@ class RawDumpBody extends ConsumerWidget {
     ));
   }
 
-  Widget _errorBox(DumpState dump) => _box(HelioColors.recoveryLow, child: Text(
+  Widget _errorBox(DumpState dump) => _box(HelioColors.error, child: Text(
         dump.errorMessage ?? 'Unknown error',
-        style: HelioTypography.bodyMuted.copyWith(color: HelioColors.recoveryLow, fontSize: 11),
+        style: HelioTypography.bodyMuted.copyWith(color: HelioColors.error, fontSize: 11),
       ));
 
   Widget _logs(DumpState dump) => Container(

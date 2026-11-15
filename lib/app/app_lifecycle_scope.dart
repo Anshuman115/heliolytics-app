@@ -47,8 +47,7 @@ class _AppLifecycleScopeState extends ConsumerState<AppLifecycleScope>
 
   Future<void> _checkBluetooth() async {
     if (!ref.read(onboardingProvider).onboardingComplete) return;
-    final auth = AuthKeyStorage(store: ref.read(authKeyStoreProvider));
-    if (!await auth.hasMac()) return;
+    if (!await ref.read(authKeyStorageProvider).hasMac()) return;
     final state = await FlutterBluePlus.adapterState.first;
     if (state != BluetoothAdapterState.on) {
       ref.read(bluetoothPromptProvider.notifier).state = true;

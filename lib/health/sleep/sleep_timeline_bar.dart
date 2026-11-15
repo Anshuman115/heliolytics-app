@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/health/sleep/sleep_stage.dart';
+import 'package:heliolytics/ui/hatch.dart';
 
 class SleepTimelineBar extends StatelessWidget {
   const SleepTimelineBar({
@@ -45,7 +46,8 @@ class _SleepTimelinePainter extends CustomPainter {
       const Radius.circular(4),
     );
     canvas.drawRRect(track, Paint()..color = HelioColors.canvasBottom);
-    _hatch(canvas, size);
+    paintHatch(canvas, size,
+      color: HelioColors.textMuted.withValues(alpha: 0.2), spacing: 10);
     if (stages.isEmpty || totalMinutes <= 0) return;
     final start = stages
         .map((stage) => stage.start)
@@ -58,7 +60,7 @@ class _SleepTimelinePainter extends CustomPainter {
       canvas.drawRect(
         Rect.fromLTRB(left, 0, right, size.height),
         Paint()
-          ..color = awakeOnly ? HelioColors.sleepAwake : HelioColors.sleepBlue,
+          ..color = awakeOnly ? SleepStageKind.awake.color : HelioColors.sleepBlue,
       );
     }
   }
@@ -69,18 +71,6 @@ class _SleepTimelinePainter extends CustomPainter {
         width,
       )).toDouble();
 
-  void _hatch(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = HelioColors.textMuted.withValues(alpha: 0.2)
-      ..strokeWidth = 2;
-    for (double x = -size.height; x < size.width + size.height; x += 10) {
-      canvas.drawLine(
-        Offset(x, size.height),
-        Offset(x + size.height, 0),
-        paint,
-      );
-    }
-  }
 
   @override
   bool shouldRepaint(covariant _SleepTimelinePainter old) =>

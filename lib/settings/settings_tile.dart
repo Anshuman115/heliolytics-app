@@ -92,7 +92,7 @@ class SettingsTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: statusDot!
                       ? HelioColors.optimalGreen
-                      : HelioColors.recoveryLow,
+                      : HelioColors.error,
                   shape: BoxShape.circle,
                 ),
               ),

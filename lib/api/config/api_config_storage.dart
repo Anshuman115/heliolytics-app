@@ -1,9 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/core/constants.dart';
-import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
-import 'package:heliolytics/api/request_signer.dart';
+import 'package:heliolytics/api/api_key.dart';
 
 /// Cloud API origin and phone API key, both kept in secure storage.
 class ApiConfigStorage {
@@ -19,13 +18,6 @@ class ApiConfigStorage {
   Future<String?> readApiKey() async {
     final value = await _store.read(apiKeyStorageKey);
     return (value == null || value.isEmpty) ? null : value;
-  }
-
-  /// Why the stored key cannot be used, or null when it is valid.
-  Future<String?> apiKeyError() async {
-    final key = await readApiKey();
-    if (key == null) return 'Enter your phone API key in Settings.';
-    return ApiKey.validatePhone(key);
   }
 
   Future<bool> isConfigured() async {

@@ -4,8 +4,6 @@ import 'package:heliolytics/strap/link/pairing_curve_b163.dart';
 import 'package:heliolytics/strap/link/gatt_framing.dart';
 import 'package:heliolytics/core/crypto.dart';
 
-enum AuthState { idle, sentPubKey, sentSessionKey, success, failed }
-
 /// ZeppOS / Huami-2021 auth handshake over logical endpoint 0x0082.
 /// Transport-agnostic: the caller provides [writeChunk] (writes one BLE chunk
 /// to char 0x0016) and feeds notifications from char 0x0017 into [onNotify].
@@ -29,7 +27,6 @@ class DeviceHandshake {
   Uint8List? _pub;
   Uint8List? sessionKey;
   int? sequence;
-  AuthState state = AuthState.idle;
 
   DeviceHandshake({
     required this.authKey,
@@ -50,7 +47,6 @@ class DeviceHandshake {
     final payload = Uint8List(52)
       ..setRange(0, 4, const [0x04, 0x02, 0x00, 0x02])
       ..setRange(4, 52, _pub!);
-    state = AuthState.sentPubKey;
     log?.call('auth: sending public key');
     await _send(payload);
   }
@@ -75,7 +71,7 @@ class DeviceHandshake {
     if (cmd == 0x04) {
       _handlePubKeyReply(status, p);
     } else if (cmd == 0x05) {
-      _handleSessionReply(status, p);
+      _handleSessionReply(status);
     }
   }
 
@@ -104,12 +100,11 @@ class DeviceHandshake {
       ..[0] = 0x05
       ..setRange(1, 17, enc1)
       ..setRange(17, 33, enc2);
-    state = AuthState.sentSessionKey;
     log?.call('auth: derived session key, sending proof');
     _send(cmd);
   }
 
-  void _handleSessionReply(int status, Uint8List p) {
+  void _handleSessionReply(int status) {
     if (status == 0x25) {
       _fail('wrong auth key');
       return;
@@ -118,13 +113,11 @@ class DeviceHandshake {
       _fail('session reply status=0x${status.toRadixString(16)}');
       return;
     }
-    state = AuthState.success;
     log?.call('auth: SUCCESS');
     onSuccess?.call();
   }
 
   void _fail(String reason) {
-    state = AuthState.failed;
     log?.call('auth: FAILED — $reason');
     onFailure?.call(reason);
   }

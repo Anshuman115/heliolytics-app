@@ -49,6 +49,7 @@ class BandSessionLock {
     BandSessionOp.motorProof => 'test vibration',
     BandSessionOp.bandAlerts => 'band alerts',
     BandSessionOp.strapConfig => 'strap health settings',
+    BandSessionOp.dump => 'raw dump',
     BandSessionOp.none => 'idle',
   };
 }

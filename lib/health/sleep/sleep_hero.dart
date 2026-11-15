@@ -7,6 +7,9 @@ import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/sleep/sleep_stage.dart';
 import 'package:heliolytics/health/sleep/sleep_performance_bars.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
+import 'package:heliolytics/ui/sample_window.dart';
+import 'package:heliolytics/health/stress/stress_zones.dart';
+import 'package:heliolytics/health/sleep/sleep_colors.dart';
 
 class SleepHero extends StatelessWidget {
   final DayBundle bundle;
@@ -37,8 +40,16 @@ class SleepHero extends StatelessWidget {
             label: 'Sleep\nPerformance',
             value: score != null ? '$score%' : '—',
             color: HelioColors.sleepBlue,
-            eyebrow: 'HELIOLYTICS',
-            showScoreBars: true,
+            footer: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _scoreBar(HelioColors.ringTrack),
+                const SizedBox(width: 5),
+                _scoreBar(qualityTierColor(score ?? 0)),
+                const SizedBox(width: 5),
+                _scoreBar(HelioColors.ringTrack),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: HelioSpacing.xl),
@@ -64,13 +75,20 @@ class SleepHero extends StatelessWidget {
     if (sleep == null || stressSamples.isEmpty) return null;
     final overnight = stressSamples
         .where(
-          (sample) =>
-              !sample.sampledAt.isBefore(sleep.startedAt) &&
-              sample.sampledAt.isBefore(sleep.endedAt),
+          (sample) => inSampleWindow(sample.sampledAt, sleep.startedAt, sleep.endedAt),
         )
         .toList();
     if (overnight.isEmpty) return null;
-    final high = overnight.where((sample) => sample.value >= 80).length;
+    final high = overnight.where((sample) => stressZoneOf(sample.value) == StressZone.high).length;
     return (high * 100 / overnight.length).round();
   }
+
+  Widget _scoreBar(Color color) => Container(
+    width: 16,
+    height: 4,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
 }

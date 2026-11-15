@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/dump/strap_dump_service.dart';
+import 'package:heliolytics/strap/link/band_session_provider.dart';
+import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// State for the raw strap dump feature.
@@ -13,7 +15,6 @@ class DumpState {
   final int currentIndex;
   final int totalCodes;
   final String currentCode;
-  final int currentBytes;
   final String? dumpDir;
   final String? errorMessage;
   final List<String> logs;
@@ -22,9 +23,8 @@ class DumpState {
   const DumpState({
     this.phase = DumpPhase.idle,
     this.currentIndex = 0,
-    this.totalCodes = 255,
+    this.totalCodes = dumpTypeCodeCount,
     this.currentCode = '',
-    this.currentBytes = 0,
     this.dumpDir,
     this.errorMessage,
     this.logs = const [],
@@ -39,7 +39,6 @@ class DumpState {
     int? currentIndex,
     int? totalCodes,
     String? currentCode,
-    int? currentBytes,
     String? dumpDir,
     String? errorMessage,
     List<String>? logs,
@@ -50,7 +49,6 @@ class DumpState {
         currentIndex: currentIndex ?? this.currentIndex,
         totalCodes: totalCodes ?? this.totalCodes,
         currentCode: currentCode ?? this.currentCode,
-        currentBytes: currentBytes ?? this.currentBytes,
         dumpDir: dumpDir ?? this.dumpDir,
         errorMessage: errorMessage ?? this.errorMessage,
         logs: logs ?? this.logs,
@@ -70,41 +68,33 @@ class StrapDumpNotifier extends Notifier<DumpState> {
   }
 
   Future<void> startDump() async {
-    if (state.phase == DumpPhase.fetching) return;
+    if (state.phase == DumpPhase.fetching ||
+        state.phase == DumpPhase.connecting) {
+      return;
+    }
 
     _logs.clear();
     state = const DumpState(phase: DumpPhase.connecting);
 
     try {
-      final auth = AuthKeyStorage(store: ref.read(authKeyStoreProvider));
-      final mac = await auth.readMac();
-      final key = await auth.readBytes();
-
-      if (mac == null || key == null) {
-        state = state.copyWith(
-          phase: DumpPhase.error,
-          errorMessage: 'No strap paired. Sync first.',
-        );
-        return;
-      }
-
-      state = state.copyWith(phase: DumpPhase.fetching);
-
-      final service = StrapDumpService(log: _log);
-      final result = await service.runDump(
-        mac: mac,
-        authKey: key,
-        windowDays: 2,
-        onProgress: (index, total, code, bytes) {
-          state = state.copyWith(
-            currentIndex: index,
-            totalCodes: total,
-            currentCode: code,
-            currentBytes: bytes,
-            logs: List.of(_logs),
-          );
-        },
-      );
+      final result = await ref
+          .read(bandSessionProvider.notifier)
+          .withLink(BandSessionOp.dump, (link) async {
+            state = state.copyWith(phase: DumpPhase.fetching);
+            final mac = await ref.read(authKeyStorageProvider).readMac();
+            return StrapDumpService(log: _log).runDump(
+              link: link,
+              mac: mac ?? '',
+              onProgress: (index, total, code) {
+                state = state.copyWith(
+                  currentIndex: index,
+                  totalCodes: total,
+                  currentCode: code,
+                  logs: List.of(_logs),
+                );
+              },
+            );
+          });
 
       // Save full log to file in the dump directory
       await _saveLogFile(result.dumpDir);
@@ -175,11 +165,6 @@ class StrapDumpNotifier extends Notifier<DumpState> {
     if (_logs.isNotEmpty) {
       await Share.share(_logs.join('\n'), subject: 'Heliolytics dump log');
     }
-  }
-
-  void reset() {
-    _logs.clear();
-    state = const DumpState();
   }
 }
 

@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
-import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 
 /// Saved health choices for the single strap this install uses.
 class StrapHealthPreferencesStorage {
@@ -12,19 +12,21 @@ class StrapHealthPreferencesStorage {
 
   const StrapHealthPreferencesStorage(this.store);
 
+  /// A stored low-alert value outside [strapHealthLowAlertChoices] counts as no choice.
   Future<StrapHealthDesiredState> load() async {
     final allDay = await store.read(_allDayKey);
-    final lowAlert = await store.read(_lowAlertKey);
+    final lowAlert = int.tryParse(await store.read(_lowAlertKey) ?? '');
     return StrapHealthDesiredState(
       allDay: allDay == null ? null : allDay == '1',
-      lowAlert: lowAlert == null ? null : int.tryParse(lowAlert),
+      lowAlert: strapHealthLowAlertChoices.contains(lowAlert) ? lowAlert : null,
     );
   }
 
   Future<void> saveAllDay(bool value) =>
       store.write(_allDayKey, value ? '1' : '0');
 
-  Future<void> saveLowAlert(int value) => store.write(_lowAlertKey, '$value');
+  Future<void> saveLowAlert(int value) =>
+      store.write(_lowAlertKey, '${requireStrapHealthLowAlertChoice(value)}');
 }
 
 final strapHealthPreferencesStorageProvider =

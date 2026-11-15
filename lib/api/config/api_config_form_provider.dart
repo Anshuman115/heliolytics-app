@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
-import 'package:heliolytics/api/request_signer.dart';
+import 'package:heliolytics/api/api_key.dart';
 
 class ApiConfigForm {
   const ApiConfigForm({this.url = '', this.apiKey = '', this.keyError});

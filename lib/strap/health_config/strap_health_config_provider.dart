@@ -1,19 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/strap/health_config/strap_health_constants.dart';
-import 'package:heliolytics/strap/link/band_session_state.dart';
-import 'package:heliolytics/strap/health_config/strap_health_config.dart';
-import 'package:heliolytics/strap/link/band_session_provider.dart';
-import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/strap/health_config/health_config_port.dart';
 import 'package:heliolytics/strap/health_config/health_config_service.dart';
+import 'package:heliolytics/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/strap/health_config/strap_health_preferences_storage.dart';
-import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/link/band_session_provider.dart';
+import 'package:heliolytics/strap/link/band_session_state.dart';
 
 class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
   @override
-  StrapHealthConfigState build() => const StrapHealthConfigState();
+  StrapHealthConfigState build() {
+    // What the strap reported is stale once the link drops.
+    ref.listen(bandSessionProvider.select((band) => band.linkState), (
+      previous,
+      next,
+    ) {
+      if (previous != BandLinkState.connected) return;
+      if (next == BandLinkState.disconnected) _invalidateActualState();
+      if (next == BandLinkState.error) {
+        _invalidateActualState(disconnected: true);
+      }
+    });
+    return const StrapHealthConfigState();
+  }
 
-  void invalidateActualState({bool disconnected = false}) {
+  void _invalidateActualState({bool disconnected = false}) {
     state = StrapHealthConfigState(
       phase: disconnected
           ? StrapHealthConfigPhase.error
@@ -52,9 +65,7 @@ class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
   }
 
   Future<void> setLowAlert(int value) async {
-    if (!strapHealthLowAlertChoices.contains(value)) {
-      throw ArgumentError.value(value, 'value', 'must be 0, 80, 85 or 90');
-    }
+    requireStrapHealthLowAlertChoice(value);
     if (state.isBusy) return;
     await _withBand(
       (link) => _applyUserChange(
@@ -77,7 +88,7 @@ class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
     );
   }
 
-  /// Called only while the setup or sync lane is held.
+  /// Runs while the caller holds a band lease on [link] (sync or strap config).
   Future<HealthConfigSnapshot> reconcileWithinSession(BandLink link) async {
     state = state.copyWith(
       phase: StrapHealthConfigPhase.loading,
@@ -130,9 +141,9 @@ class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
     }
   }
 
+  /// The link can only die while leased, never be replaced.
   void _validateLink(BandLink link) {
-    final band = ref.read(bandSessionProvider.notifier);
-    if (identical(band.session.link, link) && band.session.isReady) return;
+    if (link.isCommsReady) return;
     throw const HealthConfigError(
       HealthConfigErrorKind.disconnected,
       'Strap disconnected. Reconnect before reading health settings.',
@@ -162,30 +173,36 @@ class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
     );
   }
 
+  /// Leases the strap for [operation]. [saveChoice] runs once the strap is
+  /// reachable, so a blocked or failed connect saves nothing.
   Future<void> _withBand(
     Future<void> Function(BandLink) operation, {
     Future<void> Function()? saveChoice,
   }) async {
-    final band = ref.read(bandSessionProvider.notifier);
-    final blocked = band.tryAcquire(BandSessionOp.strapConfig);
-    if (blocked != null) {
+    state = state.copyWith(
+      phase: saveChoice == null
+          ? StrapHealthConfigPhase.loading
+          : StrapHealthConfigPhase.applying,
+      clearError: true,
+    );
+    final BandLease lease;
+    try {
+      lease = await ref
+          .read(bandSessionProvider.notifier)
+          .open(BandSessionOp.strapConfig);
+    } on BandUnavailable catch (e) {
       state = state.copyWith(
         phase: StrapHealthConfigPhase.error,
-        error: blocked,
+        error: e.message,
       );
       return;
     }
     try {
-      state = state.copyWith(
-        phase: saveChoice == null
-            ? StrapHealthConfigPhase.loading
-            : StrapHealthConfigPhase.applying,
-        clearError: true,
-      );
       if (saveChoice != null) {
         try {
           await saveChoice();
-        } catch (_) {
+        } catch (e) {
+          _log('could not save the health choice: $e');
           state = state.copyWith(
             phase: StrapHealthConfigPhase.error,
             error: 'Could not save the health setting.',
@@ -193,26 +210,11 @@ class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
           return;
         }
       }
-      if (!await band.ensureConnected()) {
-        throw const HealthConfigError(
-          HealthConfigErrorKind.disconnected,
-          'Could not connect to the strap.',
-          requiresReconnect: true,
-        );
-      }
-      final link = band.session.link;
-      if (link == null) {
-        throw const HealthConfigError(
-          HealthConfigErrorKind.disconnected,
-          'Strap link unavailable.',
-          requiresReconnect: true,
-        );
-      }
-      await operation(link);
+      await operation(lease.link);
     } on HealthConfigError catch (error) {
       _showError(error);
     } finally {
-      band.release(BandSessionOp.strapConfig);
+      lease.release();
     }
   }
 

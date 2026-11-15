@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/ui/components/helio_empty_state.dart';
 import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
-import 'package:heliolytics/ui/components/helio_loading.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
+import 'package:heliolytics/health/day_async_body.dart';
+import 'package:heliolytics/health/day_top_bar.dart';
 import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -13,9 +13,6 @@ import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/metric_catalog.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
-import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
-import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/ui/day_picker.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/metric/metric_detail_body.dart';
 import 'package:heliolytics/health/metric/metric_detail_hero.dart';
@@ -40,45 +37,12 @@ class MetricDetailScreen extends ConsumerWidget {
 
     final bundle = ref.watch(dayBundleProvider(dayKey));
     final detail = ref.watch(detailMetricsProvider(dayKey));
-    return bundle.when(
-      loading: () =>
-          Scaffold(appBar: _topBar(context), body: const HelioLoading()),
-      error: (error, _) => Scaffold(
-        appBar: _topBar(context),
-        body: HelioEmptyState(
-          icon: Icons.error_outline,
-          title: 'Failed to load',
-          message: error.toString(),
-          actionLabel: 'Retry',
-          onAction: () => ref
-              .read(healthDataRefreshCoordinatorProvider)
-              .refreshDay(dayKey),
-        ),
-      ),
-      data: (data) => _loaded(context, ref, definition, data, detail),
-    );
-  }
-
-  Widget _loaded(
-    BuildContext context,
-    WidgetRef ref,
-    MetricDef definition,
-    DayBundle bundle,
-    AsyncValue<DetailMetrics> detailAsync,
-  ) {
-    final detail = detailAsync.valueOrNull ?? const DetailMetrics();
-    final day = bundle.day;
-    final trendFirst = definition.trendFirst;
-    final showRing = definition.showRing;
     return Scaffold(
-      appBar: HelioTopBar(
+      appBar: DayTopBar(
+        dayKey: dayKey,
         showBack: true,
-        onBack: () => context.pop(),
-        dayLabel: formatNavDayLabel(dayKey),
-        onPrevDay: () => _openDay(context, -1),
-        onNextDay: () => _openDay(context, 1),
-        canGoNext: dayKey != todayDayKey(),
-        onDateTap: () => _pickDay(context),
+        safeTop: true,
+        onDayChanged: (day) => context.replace('/metric/$day/$metricId'),
         actions: [
           Tooltip(
             message: definition.title,
@@ -90,7 +54,27 @@ class MetricDetailScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
+      body: DayAsyncBody(
+        dayKey: dayKey,
+        value: bundle,
+        data: (data) => _loaded(definition, data, detail),
+      ),
+      bottomNavigationBar: HelioBottomNav.orb(
+        onOrbTap: () => context.push('/profile/view'),
+      ),
+    );
+  }
+
+  Widget _loaded(
+    MetricDef definition,
+    DayBundle bundle,
+    AsyncValue<DetailMetrics> detailAsync,
+  ) {
+    final detail = detailAsync.valueOrNull ?? const DetailMetrics();
+    final day = bundle.day;
+    final trendFirst = definition.trendFirst;
+    final showRing = definition.showRing;
+    return ListView(
         padding: const EdgeInsets.fromLTRB(
           HelioSpacing.lg,
           0,
@@ -118,24 +102,16 @@ class MetricDetailScreen extends ConsumerWidget {
             MetricDetailHero(definition: definition, day: day),
             const SizedBox(height: HelioSpacing.lg),
           ],
-          _detailBody(ref, definition, bundle, detailAsync),
+          _detailBody(definition, bundle, detailAsync),
           if (!trendFirst && definition.supportsTrend) ...[
             const SizedBox(height: HelioSpacing.xxl),
             MetricTrendSection(definition: definition, anchorDayKey: dayKey),
           ],
         ],
-      ),
-      bottomNavigationBar: HelioBottomNav(
-        index: 1,
-        showTabs: false,
-        onChanged: (_) {},
-        onOrbTap: () => context.push('/profile/view'),
-      ),
     );
   }
 
   Widget _detailBody(
-    WidgetRef ref,
     MetricDef definition,
     DayBundle bundle,
     AsyncValue<DetailMetrics> detail,
@@ -150,35 +126,14 @@ class MetricDetailScreen extends ConsumerWidget {
     if (!definition.requiresDetail) {
       return loaded(detail.valueOrNull ?? const DetailMetrics());
     }
-    return detail.when(
+    return DayAsyncBody(
+      dayKey: dayKey,
+      value: detail,
+      scrollable: false,
       data: loaded,
-      loading: () => const Padding(
-        padding: EdgeInsets.symmetric(vertical: HelioSpacing.xxl),
-        child: HelioLoading(message: 'Loading detailed readings…'),
-      ),
-      error: (error, _) => HelioEmptyState(
-        icon: Icons.error_outline,
-        title: 'Detailed readings unavailable',
-        message: error.toString(),
-        actionLabel: 'Retry',
-        onAction: () => ref
-            .read(healthDataRefreshCoordinatorProvider)
-            .refreshDay(dayKey),
-      ),
     );
   }
 
-
-  void _openDay(BuildContext context, int delta) {
-    context.replace('/metric/${shiftDayKey(dayKey, delta)}/$metricId');
-  }
-
-  Future<void> _pickDay(BuildContext context) async {
-    final selected = await pickDay(context, dayKey: dayKey);
-    if (selected != null && context.mounted) {
-      context.replace('/metric/$selected/$metricId');
-    }
-  }
 
   void _showInfo(BuildContext context, MetricDef definition) {
     showModalBottomSheet<void>(

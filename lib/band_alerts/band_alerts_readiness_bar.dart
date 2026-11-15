@@ -26,7 +26,7 @@ class BandAlertsReadinessBar extends StatelessWidget {
           'Setup required ($pending)',
           style: HelioTypography.capsLabel.copyWith(
             fontSize: 11,
-            color: HelioColors.syncError,
+            color: HelioColors.error,
           ),
         ),
         const SizedBox(height: HelioSpacing.sm),
@@ -43,7 +43,7 @@ class BandAlertsReadinessBar extends StatelessWidget {
   }
 
   Widget _row(BandAlertsReadinessItem item) {
-    final color = item.granted ? HelioColors.optimalGreen : HelioColors.syncError;
+    final color = item.granted ? HelioColors.optimalGreen : HelioColors.error;
     return Padding(
       padding: const EdgeInsets.only(bottom: HelioSpacing.xs),
       child: Row(

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/band_alerts/band_alerts_config.dart';
-import 'package:heliolytics/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 
 class BandAlertsPrefsStorage {
@@ -54,7 +54,11 @@ class BandAlertsPrefsStorage {
     try {
       final list = jsonDecode(raw) as List<dynamic>;
       return list.map((e) => e as String).toSet();
-    } catch (_) {
+    } catch (e) {
+      AppLogger.instance.log(
+        'allowlist unreadable, using none: $e',
+        tag: 'band_alerts_prefs',
+      );
       return {};
     }
   }

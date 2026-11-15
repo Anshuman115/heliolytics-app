@@ -11,4 +11,13 @@ const int strapHealthKeySleepBreathing = 0x12;
 const int strapHealthKeyAllDay = 0x31;
 const int strapHealthKeyLowAlert = 0x32;
 
+/// SpO2 percentages the strap accepts for its low-alert threshold; 0 is off.
 const List<int> strapHealthLowAlertChoices = [0, 80, 85, 90];
+
+/// The one place the low-alert choice rule is enforced; throws for other values.
+int requireStrapHealthLowAlertChoice(int value) {
+  if (!strapHealthLowAlertChoices.contains(value)) {
+    throw ArgumentError.value(value, 'value', 'must be 0, 80, 85 or 90');
+  }
+  return value;
+}

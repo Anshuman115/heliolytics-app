@@ -24,14 +24,14 @@ class HelioCloudBanner extends StatelessWidget {
                 const Icon(
                   Icons.cloud_off,
                   size: 20,
-                  color: HelioColors.recoveryLow,
+                  color: HelioColors.error,
                 ),
                 const SizedBox(width: HelioSpacing.sm),
                 Expanded(
                   child: Text(
                     'CLOUD API REQUIRED',
                     style: HelioTypography.capsLabel.copyWith(
-                      color: HelioColors.recoveryLow,
+                      color: HelioColors.error,
                     ),
                   ),
                 ),

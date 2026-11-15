@@ -6,6 +6,7 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/profile/user_profile.dart';
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/ui/formatters.dart';
 
 class ProfileIdentity extends StatelessWidget {
   const ProfileIdentity({super.key, required this.profile});
@@ -14,13 +15,13 @@ class ProfileIdentity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = profile?.name;
-    final initials = _initials(name);
+    final label = initials(name);
     return Row(
       children: [
         CircleAvatar(
           radius: 42,
           backgroundColor: HelioColors.surfaceElevated,
-          child: Text(initials, style: HelioTypography.scoreMedium),
+          child: Text(label, style: HelioTypography.scoreMedium),
         ),
         const SizedBox(width: HelioSpacing.lg),
         Expanded(
@@ -37,16 +38,6 @@ class ProfileIdentity extends StatelessWidget {
     );
   }
 
-  String _initials(String? name) {
-    if (name == null || name.trim().isEmpty) return '?';
-    return name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .map((part) => part[0])
-        .take(2)
-        .join()
-        .toUpperCase();
-  }
 }
 
 class ProfileTodaySummary extends StatelessWidget {

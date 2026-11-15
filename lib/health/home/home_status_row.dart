@@ -4,6 +4,8 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/health/stress/stress_zones.dart';
+import 'package:heliolytics/health/stress/stress_zone_color.dart';
 
 class HomeStatusRow extends StatelessWidget {
   final DayMetric day;
@@ -146,19 +148,12 @@ class HomeStatusRow extends StatelessWidget {
     child: Icon(icon, size: 17, color: color),
   );
 
-  Color _stressColor(double? stress) {
-    if (stress == null) return HelioColors.textMuted;
-    if (stress <= 40) return HelioColors.optimalGreen;
-    if (stress <= 65) return HelioColors.recoveryMid;
-    return HelioColors.recoveryLow;
-  }
+  Color _stressColor(double? stress) => stress == null
+      ? HelioColors.textMuted
+      : stressZoneColor(stressZoneOf(stress));
 
-  String _stressLabel(double? stress) {
-    if (stress == null) return 'NO DATA';
-    if (stress <= 40) return 'LOW';
-    if (stress <= 65) return 'MEDIUM';
-    return 'HIGH';
-  }
+  String _stressLabel(double? stress) =>
+      stress == null ? 'NO DATA' : stressZoneLabel(stressZoneOf(stress));
 
   int _vitalsTotal(DayMetric day) {
     var n = 0;

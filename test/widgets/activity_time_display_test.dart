@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/health/home/home_activity_row.dart';
+import 'package:heliolytics/health/activity/activity_row.dart';
 
 void main() {
   testWidgets('the activity row prints IST clock times', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: HomeActivityRow(
+          body: ActivityRow.compact(
             icon: Icons.directions_run,
-            label: 'Run',
+            title: 'Run',
             duration: '30m',
             start: DateTime.utc(2026, 10, 20, 0, 0),
             end: DateTime.utc(2026, 10, 20, 0, 30),

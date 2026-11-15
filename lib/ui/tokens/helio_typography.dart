@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 
 abstract final class HelioTypography {
-  // Hero — the giant ring center number
   static TextStyle get heroValue => const TextStyle(
     fontSize: 60,
     fontWeight: FontWeight.w800,
@@ -11,7 +10,6 @@ abstract final class HelioTypography {
     letterSpacing: 0,
   );
 
-  // "RECOVERY" label under hero ring
   static TextStyle get heroUnit => const TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w600,
@@ -19,9 +17,6 @@ abstract final class HelioTypography {
     color: HelioColors.textSecondary,
   );
 
-  // Trend delta — "▲ 4,212" colored
-  static TextStyle get trendDelta =>
-      const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1);
 
   static TextStyle get capsLabel => const TextStyle(
     fontSize: 11,

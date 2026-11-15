@@ -8,6 +8,7 @@ import 'package:heliolytics/health/sleep/sleep_stage.dart';
 import 'package:heliolytics/health/sleep/sleep_hypnogram_chart.dart';
 import 'package:heliolytics/health/sleep/sleep_efficiency_panel.dart';
 import 'package:heliolytics/health/sleep/sleep_stress_card.dart';
+import 'package:heliolytics/ui/sample_window.dart';
 
 class SleepNightDetailCard extends StatelessWidget {
   const SleepNightDetailCard({
@@ -81,9 +82,7 @@ class SleepNightDetailCard extends StatelessWidget {
     if (sleep == null) return samples;
     return samples
         .where(
-          (sample) =>
-              !sample.sampledAt.isBefore(sleep.startedAt) &&
-              sample.sampledAt.isBefore(sleep.endedAt),
+          (sample) => inSampleWindow(sample.sampledAt, sleep.startedAt, sleep.endedAt),
         )
         .toList();
   }

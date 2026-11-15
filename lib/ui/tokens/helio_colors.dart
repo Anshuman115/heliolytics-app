@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:heliolytics/health/recovery/readiness_components.dart';
-
 abstract final class HelioColors {
   static const canvas = Color(0xFF10171B);
   static const surface = Color(0xFF282E32);
@@ -34,50 +32,24 @@ abstract final class HelioColors {
   // Strain / activity
   static const strainBlue = Color(0xFF009DE5);
 
-  // Stress
-  static const stressLow = Color(0xFF68B1E3);
-
   // Misc
-  static const outlookGold = Color(0xFFC9A227);
   static const optimalGreen = Color(0xFF00E6A3);
 
   // Health-monitor verdict chips: in-range vs worth-a-look.
   static const tierOptimal = Color(0xFF16C784);
   static const tierCaution = Color(0xFFFF9F0A);
-  static const syncActive = Color(0xFF0A84FF);
-  static const syncError = Color(0xFFFF453A);
+  static const error = Color(0xFFFF453A);
+  static const stress = Color(0xFFFB923C);
+  static const hrv = Color(0xFF2DD4BF);
+  static const restingHr = Color(0xFFF87171);
+  static const spo2 = Color(0xFF38BDF8);
+  static const temperature = Color(0xFFFFB74D);
+  static const readiness = Color(0xFFA78BFA);
 
   // HR Zones (zone palette, zone 0 = rest → zone 5 = max)
   static const hrZone0 = Color(0xFF636366);
   static const hrZone1 = Color(0xFF30D158);
   static const hrZone2 = Color(0xFF64D2FF);
   static const hrZone3 = Color(0xFFFFD60A);
-  static const hrZone4 = Color(0xFFFF9F0A);
-  static const hrZone5 = Color(0xFFFF453A);
 }
 
-/// Performance tiers: Poor (red) · Sufficient (yellow) · Optimal (green).
-/// Used by sleep-performance bars and their legend.
-Color qualityTierColor(num pct) {
-  if (pct < 50) return HelioColors.recoveryLow;
-  if (pct < 75) return HelioColors.recoveryMid;
-  return HelioColors.optimalGreen;
-}
-
-/// Colour for the server-reported readiness band. The client never bands a
-/// score itself.
-Color recoveryColorForBand(ReadinessBand? band) => switch (band) {
-  ReadinessBand.good => HelioColors.recoveryHigh,
-  ReadinessBand.fair => HelioColors.recoveryMid,
-  ReadinessBand.low => HelioColors.recoveryLow,
-  null => HelioColors.textMuted,
-};
-
-Color hrZoneColor(int zone) => switch (zone) {
-  0 => HelioColors.hrZone0,
-  1 => HelioColors.hrZone1,
-  2 => HelioColors.hrZone2,
-  3 => HelioColors.hrZone3,
-  4 => HelioColors.hrZone4,
-  _ => HelioColors.hrZone5,
-};

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:heliolytics/strap/link/band_link.dart';
 import 'package:heliolytics/core/constants.dart';
@@ -8,47 +7,39 @@ import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
-/// Progress callback: (currentIndex, totalCodes, codeHex, bytesReceived).
-typedef DumpProgress = void Function(int index, int total, String code, int bytes);
+/// Single-byte Huami type codes 0x01..0xFF.
+const dumpTypeCodeCount = 255;
+
+/// Progress callback: (currentIndex, totalCodes, codeHex).
+typedef DumpProgress = void Function(int index, int total, String code);
 
 /// Result of a full raw dump session.
 class DumpResult {
   final String dumpDir;
   final Map<String, int> codeBytes;
-  final int totalBytes;
-  final Duration elapsed;
 
-  DumpResult({
-    required this.dumpDir,
-    required this.codeBytes,
-    required this.totalBytes,
-    required this.elapsed,
-  });
+  DumpResult({required this.dumpDir, required this.codeBytes});
 }
 
 /// Fetches raw BLE data for ALL type codes (0x01→0xFF) from the strap
 /// and saves each to a `0xNN_raw.bin` file in a timestamped dump directory.
 class StrapDumpService {
+  static const _windowDays = 2;
+
   final void Function(String) log;
 
   StrapDumpService({required this.log});
 
-  /// All 255 type codes to probe (single-byte Huami protocol).
-  static List<int> get allTypeCodes =>
-      List.generate(255, (i) => i + 1); // 0x01..0xFF
-
-  /// Connects to the strap, fetches all type codes for the last [windowDays],
-  /// and writes raw bytes to disk.
+  /// Fetches all type codes for the last two days over the connected [link]
+  /// and writes raw bytes to disk. [mac] is recorded in the manifest.
   Future<DumpResult> runDump({
+    required BandLink link,
     required String mac,
-    required Uint8List authKey,
-    int windowDays = 2,
     DumpProgress? onProgress,
   }) async {
     final sw = Stopwatch()..start();
-    final since = DateTime.now().subtract(Duration(days: windowDays));
+    final since = DateTime.now().subtract(const Duration(days: _windowDays));
 
-    // Create dump directory
     final appDir = await getApplicationDocumentsDirectory();
     final ts = DateTime.now()
         .toIso8601String()
@@ -59,66 +50,49 @@ class StrapDumpService {
     await dumpDir.create(recursive: true);
     log('Dump dir: ${dumpDir.path}');
 
-    // Connect
-    final client = BandLink(log);
-    var authed = await client.connectAndAuth(mac: mac, authKey: authKey);
-    if (!authed) {
-      log('Auth failed — retrying once');
-      await Future<void>.delayed(const Duration(seconds: 1));
-      authed = await client.connectAndAuth(mac: mac, authKey: authKey);
-    }
-    if (!authed) {
-      throw Exception('Could not connect/authenticate with strap');
-    }
-
     final codeBytes = <String, int>{};
-    int totalBytes = 0;
-    final codes = allTypeCodes;
+    var totalBytes = 0;
 
-    try {
-      for (var i = 0; i < codes.length; i++) {
-        final code = codes[i];
-        final codeHex =
-            '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
-        final label = strapRecordLabel(code);
+    for (var i = 0; i < dumpTypeCodeCount; i++) {
+      final code = i + 1;
+      final codeHex =
+          '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+      final label = strapRecordLabel(code);
 
-        log('[$codeHex] Fetching ($label) ...');
-        onProgress?.call(i, codes.length, codeHex, 0);
+      log('[$codeHex] Fetching ($label) ...');
+      onProgress?.call(i, dumpTypeCodeCount, codeHex);
 
-        try {
-          // 10 min timeout per code. On timeout, engine sends ACK
-          // to tell strap we're done, then moves to next code.
-          final result = await client.dumpCode(code, since,
-              timeout: const Duration(minutes: 10));
-          final raw = result.raw;
+      try {
+        // On timeout the engine ACKs the strap to say we're done, then we
+        // move to the next code.
+        final result = await link.dumpCode(
+          code,
+          since,
+          timeout: const Duration(minutes: 10),
+        );
+        final raw = result.raw;
 
-          if (raw.isNotEmpty) {
-            final file = File(p.join(dumpDir.path, '${codeHex}_raw.bin'));
-            await file.writeAsBytes(raw);
-            codeBytes[codeHex] = raw.length;
-            totalBytes += raw.length;
-            log('  ✓ $codeHex: ${raw.length} bytes');
-          } else {
-            log('  — $codeHex: empty');
-          }
-          onProgress?.call(i, codes.length, codeHex, raw.length);
-        } catch (e) {
-          log('  ✗ $codeHex: ERROR — $e');
-          onProgress?.call(i, codes.length, codeHex, -1);
-          // Continue with next code
+        if (raw.isNotEmpty) {
+          final file = File(p.join(dumpDir.path, '${codeHex}_raw.bin'));
+          await file.writeAsBytes(raw);
+          codeBytes[codeHex] = raw.length;
+          totalBytes += raw.length;
+          log('  ✓ $codeHex: ${raw.length} bytes');
+        } else {
+          log('  — $codeHex: empty');
         }
+      } catch (e) {
+        // One bad code must not abort the other 254.
+        log('  ✗ $codeHex: ERROR — $e');
       }
-    } finally {
-      await client.disconnect();
     }
 
-    // Write manifest
     final manifest = {
       'timestamp': DateTime.now().toIso8601String(),
       'mac': mac,
-      'windowDays': windowDays,
+      'windowDays': _windowDays,
       'since': since.toIso8601String(),
-      'battery': client.batteryPercent,
+      'battery': link.batteryPercent,
       'totalBytes': totalBytes,
       'nonEmptyCodes': codeBytes.length,
       'codes': codeBytes,
@@ -133,11 +107,6 @@ class StrapDumpService {
         '${(totalBytes / 1024).toStringAsFixed(1)} KB in '
         '${sw.elapsed.inSeconds}s');
 
-    return DumpResult(
-      dumpDir: dumpDir.path,
-      codeBytes: codeBytes,
-      totalBytes: totalBytes,
-      elapsed: sw.elapsed,
-    );
+    return DumpResult(dumpDir: dumpDir.path, codeBytes: codeBytes);
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/ui/components/helio_notched_card.dart';
-import 'package:heliolytics/ui/components/helio_surface_card.dart';
+import 'package:heliolytics/ui/components/helio_insight_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
@@ -42,9 +42,9 @@ class StrainMetricSection extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(vertical: HelioSpacing.sm),
           child: Column(
             children: [
-              _row(Icons.favorite_border, 'HEART RATE ZONES 1-3', _time(lower)),
+              _row(Icons.favorite_border, 'HEART RATE ZONES 1-3', formatSleepDurationShort(lower ~/ 60)),
               _divider(),
-              _row(Icons.favorite_border, 'HEART RATE ZONES 4-5', _time(upper)),
+              _row(Icons.favorite_border, 'HEART RATE ZONES 4-5', formatSleepDurationShort(upper ~/ 60)),
               _divider(),
               _row(
                 Icons.fitness_center_outlined,
@@ -66,7 +66,6 @@ class StrainMetricSection extends ConsumerWidget {
             dayKey: day.dayKey,
             value: load,
             baseline: baseline,
-            higherIsBetter: true,
           ),
         ],
         const SizedBox(height: HelioSpacing.lg),
@@ -92,46 +91,23 @@ class StrainMetricSection extends ConsumerWidget {
 
   Widget _divider() => const Divider(height: 1, color: HelioColors.border);
 
-  Widget _insight(double? load) => HelioSurfaceCard(
+  Widget _insight(double? load) => HelioInsightCard(
+    title: 'TRAINING LOAD',
     color: HelioColors.surface,
-    padding: const EdgeInsets.all(HelioSpacing.lg),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            const Icon(
-              Icons.lightbulb_outline,
-              color: HelioColors.textSecondary,
-            ),
-            const SizedBox(width: HelioSpacing.sm),
-            Expanded(
-              child: Text('TRAINING LOAD', style: HelioTypography.sectionTitle),
-            ),
-            const Icon(Icons.chevron_right, color: HelioColors.textMuted),
-          ],
-        ),
-        const SizedBox(height: HelioSpacing.md),
-        Text(
-          load == null
-              ? 'Load needs a birth date and sex in your profile. The model '
-                    'uses an estimated maximum heart rate and your resting rate.'
-              : 'Banister TRIMP weights each measured minute by heart-rate '
-                    'reserve. It is a workload estimate, not a readiness score.',
-          style: HelioTypography.body.copyWith(fontWeight: FontWeight.w600),
-        ),
-      ],
-    ),
+    iconSize: 24,
+    titleColor: HelioColors.textSecondary,
+    messageStyle: HelioTypography.body.copyWith(fontWeight: FontWeight.w600),
+    message: load == null
+        ? 'Load needs a birth date and sex in your profile. The model '
+              'uses an estimated maximum heart rate and your resting rate.'
+        : 'Banister TRIMP weights each measured minute by heart-rate '
+              'reserve. It is a workload estimate, not a readiness score.',
   );
 
   int _seconds(HrZoneBreakdown zones, int first, int last) => zones.zones
       .where((zone) => zone.index >= first && zone.index <= last)
       .fold(0, (total, zone) => total + zone.seconds);
 
-  String _time(int seconds) {
-    final mins = seconds ~/ 60;
-    return '${mins ~/ 60}:${(mins % 60).toString().padLeft(2, '0')}';
-  }
 
   double? _average(List<DayMetric> days, double? Function(DayMetric) select) {
     final values = days.map(select).whereType<double>().toList();

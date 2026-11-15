@@ -8,7 +8,8 @@ class PhonePairService {
   final void Function(String) log;
   PhonePairService({required this.log});
 
-  Future<bool> initialize(BandLink link, {required String bluetoothName}) async {
+  /// Throws when any command cannot be sent.
+  Future<void> initialize(BandLink link, {required String bluetoothName}) async {
     log('→ phone pair init');
     await _send(link, [phonePairCapsRequest]);
     await _delay();
@@ -17,7 +18,6 @@ class PhonePairService {
     await _delay();
     await _send(link, [phonePairEnabledSetCmd, 0x01, 0x01, 0x01]);
     log('✓ phone pair commands sent');
-    return true;
   }
 
   Future<void> _send(BandLink link, List<int> payload) async {
@@ -29,6 +29,7 @@ class PhonePairService {
     if (!ok) throw StateError('phone pair send failed');
   }
 
+  /// Pacing the strap needs between consecutive pairing commands.
   Future<void> _delay() =>
       Future<void>.delayed(const Duration(milliseconds: bandAlertsInitStepDelayMs));
 }

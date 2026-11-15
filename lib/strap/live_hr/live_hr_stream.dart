@@ -25,8 +25,6 @@ class LiveHrStream {
   Timer? _keepalive;
   bool _running = false;
 
-  bool get isRunning => _running;
-
   void onEndpointPayload(int endpoint, Uint8List payload) {
     if (endpoint != liveHrControlEndpoint) return;
     final hex =

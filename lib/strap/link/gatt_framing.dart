@@ -50,7 +50,7 @@ class GattChunkEncoder {
       plain[originalLength + 1] = (seq >> 8) & 0xff;
       plain[originalLength + 2] = (seq >> 16) & 0xff;
       plain[originalLength + 3] = (seq >> 24) & 0xff;
-      final crc = crc32Huami(plain, 0, originalLength + 4);
+      final crc = crc32Huami(plain, originalLength + 4);
       plain[originalLength + 4] = crc & 0xff;
       plain[originalLength + 5] = (crc >> 8) & 0xff;
       plain[originalLength + 6] = (crc >> 16) & 0xff;

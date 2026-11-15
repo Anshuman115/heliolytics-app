@@ -6,10 +6,7 @@ class HelioDateNav extends StatelessWidget {
   final String label;
   final VoidCallback? onPrev;
   final VoidCallback? onNext;
-  final bool canGoPrev;
-  final bool canGoNext;
   final bool emphasize;
-  final bool showArrows;
   final VoidCallback? onDateTap;
 
   const HelioDateNav({
@@ -17,10 +14,7 @@ class HelioDateNav extends StatelessWidget {
     required this.label,
     this.onPrev,
     this.onNext,
-    this.canGoPrev = true,
-    this.canGoNext = true,
     this.emphasize = false,
-    this.showArrows = true,
     this.onDateTap,
   });
 
@@ -31,7 +25,7 @@ class HelioDateNav extends StatelessWidget {
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (showArrows) _arrow(Icons.chevron_left, canGoPrev ? onPrev : null),
+        _arrow(Icons.chevron_left, onPrev),
         GestureDetector(
           onTap: onDateTap,
           child: SizedBox(
@@ -51,7 +45,7 @@ class HelioDateNav extends StatelessWidget {
             ),
           ),
         ),
-        if (showArrows) _arrow(Icons.chevron_right, canGoNext ? onNext : null),
+        _arrow(Icons.chevron_right, onNext),
       ],
     );
     return controls;
@@ -68,7 +62,7 @@ class HelioDateNav extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _arrow(Icons.chevron_left, canGoPrev ? onPrev : null),
+          _arrow(Icons.chevron_left, onPrev),
           GestureDetector(
             onTap: onDateTap,
             child: Container(
@@ -94,7 +88,7 @@ class HelioDateNav extends StatelessWidget {
               ),
             ),
           ),
-          _arrow(Icons.chevron_right, canGoNext ? onNext : null),
+          _arrow(Icons.chevron_right, onNext),
         ],
       ),
     );

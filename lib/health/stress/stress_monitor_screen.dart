@@ -1,20 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/ui/components/helio_loading.dart';
 import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
-import 'package:heliolytics/ui/components/helio_date_nav.dart';
-import 'package:heliolytics/ui/components/helio_top_bar.dart';
+import 'package:heliolytics/health/day_async_body.dart';
+import 'package:heliolytics/health/day_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/ui/day_picker.dart';
-import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
-import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
-import 'package:heliolytics/ui/error_view.dart';
 import 'package:heliolytics/health/stress/stress_day_body.dart';
 
 class StressMonitorScreen extends ConsumerWidget {
@@ -32,10 +26,11 @@ class StressMonitorScreen extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       body: Column(
         children: [
-          HelioTopBar(
+          DayTopBar(
+            dayKey: dayKey,
             showBack: true,
-            onBack: () => context.pop(),
-            title: 'Stress Monitor',
+            safeTop: true,
+            onDayChanged: (day) => context.replace('/stress/$day'),
             actions: [
               Tooltip(
                 message: 'Stress settings',
@@ -48,34 +43,18 @@ class StressMonitorScreen extends ConsumerWidget {
             ],
           ),
           Expanded(
-            child: bundleAsync.when(
-              loading: () => const HelioLoading(),
-              error: (e, _) => ErrorView(
-                error: e,
-                onRetry: () => ref
-                    .read(healthDataRefreshCoordinatorProvider)
-                    .refreshDay(dayKey),
-              ),
-              data: (bundle) => detail.when(
-                loading: () => const HelioLoading(),
-                error: (e, _) => ErrorView(
-                  error: e,
-                  onRetry: () => ref
-                      .read(healthDataRefreshCoordinatorProvider)
-                      .refreshDay(dayKey),
-                ),
-                data: (d) => Column(
-                  children: [
-                    _dateNavigator(context),
-                    Expanded(
-                      child: StressDayBody(
-                        samples: d.seriesFor(dayKey, 'stress'),
-                        sleepEntries: [
-                          if (bundle.mainSleep != null) bundle.mainSleep!,
-                          ...bundle.naps,
-                        ],
-                      ),
-                    ),
+            child: DayAsyncBody(
+              dayKey: dayKey,
+              value: bundleAsync,
+              data: (bundle) => DayAsyncBody(
+                dayKey: dayKey,
+                value: detail,
+                scrollable: false,
+                data: (d) => StressDayBody(
+                  samples: d.seriesFor(dayKey, 'stress'),
+                  sleepEntries: [
+                    if (bundle.mainSleep != null) bundle.mainSleep!,
+                    ...bundle.naps,
                   ],
                 ),
               ),
@@ -83,39 +62,12 @@ class StressMonitorScreen extends ConsumerWidget {
           ),
         ],
       ),
-      bottomNavigationBar: HelioBottomNav(
-        index: 1,
-        showTabs: false,
-        onChanged: (_) {},
+      bottomNavigationBar: HelioBottomNav.orb(
         onOrbTap: () => context.push('/profile/view'),
       ),
     );
   }
 
-  Widget _dateNavigator(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: HelioSpacing.lg),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          HelioDateNav(
-            label: formatNavDayLabel(dayKey),
-            onPrev: () => context.replace('/stress/${shiftDayKey(dayKey, -1)}'),
-            onNext: dayKey == todayDayKey()
-                ? null
-                : () => context.replace('/stress/${shiftDayKey(dayKey, 1)}'),
-            canGoNext: dayKey != todayDayKey(),
-            onDateTap: () async {
-              final selected = await pickDay(context, dayKey: dayKey);
-              if (selected != null && context.mounted) {
-                context.replace('/stress/$selected');
-              }
-            },
-          ),
-        ],
-      ),
-    );
-  }
 
   void _showSettings(BuildContext context) {
     showModalBottomSheet<void>(

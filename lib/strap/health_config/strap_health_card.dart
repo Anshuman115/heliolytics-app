@@ -90,7 +90,7 @@ class _StrapHealthCardState extends ConsumerState<StrapHealthCard> {
             const SizedBox(height: HelioSpacing.sm),
             Text(
               state.error!,
-              style: const TextStyle(color: HelioColors.syncError),
+              style: const TextStyle(color: HelioColors.error),
             ),
           ],
           const SizedBox(height: HelioSpacing.sm),

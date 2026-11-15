@@ -8,7 +8,7 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/heart_rate/hr_sample.dart';
 import 'package:heliolytics/health/data/metric_catalog.dart';
-import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/activity/sport_icons.dart';
 import 'package:heliolytics/health/activity/activity_feed_item.dart';
@@ -69,7 +69,7 @@ class ActivityOverviewBody extends StatelessWidget {
         ),
         const SizedBox(height: HelioSpacing.xxl),
         Text(
-          dayKey == todayDayKey() ? "TODAY'S ACTIVITIES" : 'ACTIVITIES',
+          isTodayDayKey(dayKey) ? "TODAY'S ACTIVITIES" : 'ACTIVITIES',
           style: HelioTypography.sectionTitle,
         ),
         const SizedBox(height: HelioSpacing.md),
