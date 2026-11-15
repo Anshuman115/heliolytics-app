@@ -44,6 +44,7 @@ class DumpState {
     String? dumpDir,
     String? errorMessage,
     Map<String, int>? codeBytes,
+    List<String>? logs,
   }) =>
       DumpState(
         phase: phase ?? this.phase,
@@ -53,6 +54,7 @@ class DumpState {
         dumpDir: dumpDir ?? this.dumpDir,
         errorMessage: errorMessage ?? this.errorMessage,
         codeBytes: codeBytes ?? this.codeBytes,
+        logs: logs ?? this.logs,
       );
 }
 
@@ -60,17 +62,12 @@ class StrapDumpNotifier extends Notifier<DumpState> {
   @override
   DumpState build() => const DumpState();
 
-  /// Appends to the list [startDump] gave the state; the state is republished
-  /// on progress, not per line.
-  void _log(String msg) => state.logs.add(msg);
+  void _log(String msg) => state = state.copyWith(logs: [...state.logs, msg]);
 
   Future<void> startDump() async {
     if (state.isBusy) return;
 
-    state = DumpState(
-      phase: DumpPhase.connecting,
-      logs: List<String>.empty(growable: true),
-    );
+    state = const DumpState(phase: DumpPhase.connecting);
 
     try {
       final result = await ref

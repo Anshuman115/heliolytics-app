@@ -62,6 +62,7 @@ class VibrationTestNotifier
           }
         },
       );
+      state = const VibrationTestState(phase: VibrationTestPhase.done);
     } catch (e) {
       _log('ERROR: $e');
       state = VibrationTestState(

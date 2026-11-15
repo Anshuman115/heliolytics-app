@@ -48,19 +48,13 @@ class IngestRequestEncoder {
     if (!_sessionIdPattern.hasMatch(sessionId)) {
       throw const IngestEncodingException('The session id is not uploadable.');
     }
-    final endedAt = session.endedAt;
-    if (endedAt == null) {
-      throw const IngestEncodingException(
-        'The session has no end time yet. Finish the sync first.',
-      );
-    }
     final mac = session.deviceMac?.toUpperCase() ?? '';
     if (!_macPattern.hasMatch(mac)) {
       throw const IngestEncodingException(
         'The strap MAC address is missing or invalid.',
       );
     }
-    if (endedAt.isBefore(session.startedAt)) {
+    if (session.endedAt.isBefore(session.startedAt)) {
       throw const IngestEncodingException('The session ends before it starts.');
     }
 
@@ -86,7 +80,7 @@ class IngestRequestEncoder {
       MapEntry(
         'session',
         MultipartFile.fromString(
-          jsonEncode(_sessionJson(payload, mac, endedAt)),
+          jsonEncode(_sessionJson(payload, mac)),
           filename: 'session.json',
         ),
       ),
@@ -121,14 +115,10 @@ class IngestRequestEncoder {
     );
   }
 
-  Map<String, dynamic> _sessionJson(
-    SyncPayload payload,
-    String mac,
-    DateTime endedAt,
-  ) => {
+  Map<String, dynamic> _sessionJson(SyncPayload payload, String mac) => {
     'sessionId': payload.session.sessionId,
     'startedAt': payload.session.startedAt.toUtc().toIso8601String(),
-    'endedAt': endedAt.toUtc().toIso8601String(),
+    'endedAt': payload.session.endedAt.toUtc().toIso8601String(),
     'deviceMac': mac,
     'batteryPercent': payload.session.batteryPercent,
   };

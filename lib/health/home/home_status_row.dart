@@ -30,13 +30,19 @@ class HomeStatusRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(metricComparisonProvider(day.dayKey)).valueOrNull ?? const [];
     final assessments = healthMetricAssessments(day, history);
-    final vitals = [
-      for (final definition in definitions)
-        if (definition.value(day) != null) assessments[definition.id]!,
-    ];
-    final inRange = vitals.where((value) => value.tier == MetricTier.optimal).length;
-    final total = vitals.length;
+    var inRange = 0;
+    var total = 0;
+    for (final definition in definitions) {
+      if (definition.value(day) == null) continue;
+      final assessment = assessments[definition.id] ?? MetricAssessment.noData;
+      if (assessment.tier == MetricTier.unknown) continue;
+      total++;
+      if (assessment.tier == MetricTier.optimal) inRange++;
+    }
     final allClear = total > 0 && inRange == total;
+    final healthColor = total == 0
+        ? HelioColors.textMuted
+        : allClear ? HelioColors.optimalGreen : HelioColors.recoveryMid;
     final stress = day.stressAvg;
     final stressLabel = _stressLabel(stress);
     final stressColor = _stressColor(stress);
@@ -53,30 +59,26 @@ class HomeStatusRow extends ConsumerWidget {
                 Row(
                   children: [
                     _statusBadge(
-                      allClear
-                          ? Icons.check
-                          : Icons.priority_high,
-                      allClear
-                          ? HelioColors.optimalGreen
-                          : HelioColors.recoveryMid,
+                      total == 0
+                          ? Icons.remove
+                          : allClear ? Icons.check : Icons.priority_high,
+                      healthColor,
                     ),
                     const SizedBox(width: HelioSpacing.md),
                     Text(
-                      allClear
-                          ? 'ALL CLEAR'
-                          : 'CHECK METRICS',
+                      total == 0
+                          ? 'NO DATA'
+                          : allClear ? 'ALL CLEAR' : 'CHECK METRICS',
                       style: HelioTypography.capsLabel.copyWith(
                         fontSize: 10,
-                        color: allClear
-                            ? HelioColors.optimalGreen
-                            : HelioColors.recoveryMid,
+                        color: healthColor,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: HelioSpacing.xs),
                 Text(
-                  total > 0 ? '$inRange / $total in range' : 'No vitals yet',
+                  total > 0 ? '$inRange / $total in range' : 'No assessed vitals yet',
                   style: HelioTypography.bodyMuted.copyWith(fontSize: 12),
                 ),
               ],

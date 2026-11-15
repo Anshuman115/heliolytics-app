@@ -6,7 +6,9 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 
 /// Shell shared by the setup wizard screens: back bar, step indicator for
 /// [route], the screen's [children], and an optional [action] pinned to the
-/// bottom.
+/// bottom. With an [action], the children scroll above it so a keyboard never
+/// pushes the content off screen; without one they fill the body and may use
+/// [Expanded].
 class SetupStepPage extends StatelessWidget {
   const SetupStepPage({
     super.key,
@@ -38,8 +40,19 @@ class SetupStepPage extends StatelessWidget {
               title: title,
             ),
             const SizedBox(height: HelioSpacing.lg),
-            ...children,
-            if (action != null) ...[const Spacer(), action!],
+            if (action case final action?) ...[
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: children,
+                  ),
+                ),
+              ),
+              const SizedBox(height: HelioSpacing.lg),
+              action,
+            ] else
+              ...children,
           ],
         ),
       ),

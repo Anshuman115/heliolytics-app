@@ -23,10 +23,6 @@ DateTime istToday({DateTime? now}) {
 DateTime istWallClock(DateTime instant) =>
     instant.toUtc().add(const Duration(seconds: istOffsetSec));
 
-/// The IST date [days] before today, ignoring the phone timezone.
-DateTime istDaysAgo(int days, {DateTime? now}) =>
-    istToday(now: now).subtract(Duration(days: days));
-
 /// IST wall clock for catalog roundStart (device reports IST, not UTC Z).
 String formatRoundStartIst(DateTime utc) {
   final istSec = utc.millisecondsSinceEpoch ~/ 1000 + istOffsetSec;

@@ -88,23 +88,9 @@ void main() {
     }
   });
 
-  test('rejects a session without an end time', () async {
+  test('rejects a session that ends before it starts', () async {
     await expectLater(
       encoder.encode(_payload(endedAt: DateTime.utc(2026, 10, 1, 19))),
-      throwsA(isA<IngestEncodingException>()),
-    );
-    final missing = _payload();
-    final withoutEnd = SyncPayload(
-      session: Session(
-        sessionId: missing.session.sessionId,
-        startedAt: missing.session.startedAt,
-        deviceMac: missing.session.deviceMac,
-      ),
-      catalog: missing.catalog,
-      rawByCode: missing.rawByCode,
-    );
-    await expectLater(
-      encoder.encode(withoutEnd),
       throwsA(isA<IngestEncodingException>()),
     );
   });

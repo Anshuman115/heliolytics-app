@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/ui/components/settings_action_button.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
+import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
 import 'package:heliolytics/strap/vibration/vibration_test_provider.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
@@ -34,7 +35,9 @@ class _TestCopy {
   final String idleLabel;
 }
 
-const _copy = {
+final _appAlertMs = VibrationSlot.appAlerts.defaultPattern.onOffMs;
+
+final _copy = {
   VibrationTest.findDevice: _TestCopy(
     title: 'Test vibration',
     icon: Icons.vibration,
@@ -51,7 +54,8 @@ const _copy = {
     title: 'Test pattern (0x0018)',
     icon: Icons.waves,
     color: Color(0xFF7E57C2),
-    connectedHint: 'App-alert pattern: 300ms on, 600ms off.',
+    connectedHint:
+        'App-alert pattern: ${_appAlertMs[0]}ms on, ${_appAlertMs[1]}ms off.',
     buzzing: 'Sending pattern test buzz…',
     done: 'If no buzz, Helio may not support 0x0018.',
     error: 'Encrypted pattern test on endpoint 0x0018.',

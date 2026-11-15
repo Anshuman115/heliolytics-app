@@ -58,10 +58,10 @@ class SyncOrchestrator extends Notifier<String?> {
   }
 
   /// Final setup step: the first sync, over the range the user picked.
-  /// Setup stays pending until that sync has been uploaded.
+  /// Setup stays pending (auto-sync off) until a sync has been uploaded.
   Future<void> startSetupSync(int backfillDays) async {
     await _auth.markSetupPending();
-    if (await _sync(backfillDays: backfillDays)) await _auth.completeSetup();
+    await _sync(backfillDays: backfillDays);
   }
 
   /// Syncs on app start when a strap is paired and nothing synced recently.
@@ -206,6 +206,7 @@ class SyncOrchestrator extends Notifier<String?> {
           syncLog('• partial upload: ${result.partialCodes.join(', ')}');
         }
         _lastPayload = null;
+        await _auth.completeSetup();
         state = null;
       case final UploadFailed failed:
         _fail(failed.message);

@@ -90,7 +90,8 @@ class MetricsApiException implements Exception {
   String toString() {
     final status = statusCode == null ? '' : ', status: $statusCode';
     final codePart = code == null ? '' : ', code: $code';
-    return 'MetricsApiException(${type.name}, path: $path$status$codePart)';
+    final causePart = cause == null ? '' : ', cause: $cause';
+    return 'MetricsApiException(${type.name}, path: $path$status$codePart$causePart)';
   }
 }
 

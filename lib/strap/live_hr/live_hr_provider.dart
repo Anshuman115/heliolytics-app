@@ -57,6 +57,9 @@ class LiveHrNotifier extends Notifier<LiveHrState> {
   StreamSubscription<int>? _bpmSub;
   BandLease? _lease;
 
+  /// Bumped by [stopMonitoring] so a start still connecting gives up.
+  int _run = 0;
+
   void _log(String message) => AppLogger.instance.log(message, tag: 'live_hr');
 
   @override
@@ -66,13 +69,19 @@ class LiveHrNotifier extends Notifier<LiveHrState> {
   Future<void> startMonitoring() async {
     if (state.isLive || state.isConnecting) return;
 
+    final run = ++_run;
     state = const LiveHrState(isConnecting: true);
     BandLease? lease;
     try {
       lease = await ref
           .read(bandSessionProvider.notifier)
           .open(BandSessionOp.liveHr);
+      if (run != _run) return lease.release();
       final bpm = await lease.link.startLiveHeartRate();
+      if (run != _run) {
+        await lease.link.stopLiveHeartRate();
+        return lease.release();
+      }
       _bpmSub = bpm.listen(_onBpm);
       _lease = lease;
       lease.onLost(_onLinkLost);
@@ -80,14 +89,16 @@ class LiveHrNotifier extends Notifier<LiveHrState> {
       _log('monitoring started');
     } on BandUnavailable catch (e) {
       _log('skipped — ${e.message}');
-      state = LiveHrState(errorMessage: e.message);
       lease?.release();
+      if (run == _run) state = LiveHrState(errorMessage: e.message);
     } catch (e) {
       _log('start failed: $e');
-      state = const LiveHrState(
-        errorMessage: 'Live heart rate could not start.',
-      );
       lease?.release();
+      if (run == _run) {
+        state = const LiveHrState(
+          errorMessage: 'Live heart rate could not start.',
+        );
+      }
     }
   }
 
@@ -101,6 +112,7 @@ class LiveHrNotifier extends Notifier<LiveHrState> {
   }
 
   Future<void> stopMonitoring() async {
+    _run++;
     await _bpmSub?.cancel();
     _bpmSub = null;
     final lease = _lease;

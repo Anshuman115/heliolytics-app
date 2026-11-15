@@ -2,17 +2,12 @@
 ///
 /// Valid means at least one ON/OFF pair, an even count, and every duration
 /// within [minMs]..[maxMs]. Every producer (form, storage, defaults) builds one
-/// through [tryFrom] or [VibrationPattern.new], so the service never sees an
-/// invalid pattern.
+/// through [tryFrom], so the service never sees an invalid pattern.
 class VibrationPattern {
   static const minMs = 10;
   static const maxMs = 10000;
 
   const VibrationPattern._(this.onOffMs);
-
-  factory VibrationPattern(Iterable<int> onOffMs) =>
-      tryFrom(onOffMs) ??
-      (throw ArgumentError.value(onOffMs, 'onOffMs', 'invalid vibration pattern'));
 
   /// Returns null when [onOffMs] is not a valid pattern.
   static VibrationPattern? tryFrom(Iterable<int> onOffMs) {

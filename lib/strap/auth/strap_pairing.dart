@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/strap/auth/auth_key_status_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 
-/// The writes that pair a strap with the app.
 class StrapPairing {
   StrapPairing(this._ref);
 

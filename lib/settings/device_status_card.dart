@@ -90,9 +90,18 @@ class DeviceStatusCard extends ConsumerWidget {
                       Text(
                         lastSynced == null
                             ? 'Ready to connect'
-                            : _syncAgo(lastSynced),
+                            : _syncAgo(lastSynced!),
                         style: HelioTypography.bodyMuted,
                       ),
+                      if (syncError != null) ...[
+                        const SizedBox(height: HelioSpacing.xs),
+                        Text(
+                          syncError,
+                          style: HelioTypography.bodyMuted.copyWith(
+                            color: HelioColors.error,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: HelioSpacing.md),
                       _batteryChip(),
                     ],
@@ -198,8 +207,7 @@ class DeviceStatusCard extends ConsumerWidget {
   );
 }
 
-String _syncAgo(DateTime? at) {
-  if (at == null) return 'Never synced';
+String _syncAgo(DateTime at) {
   final diff = DateTime.now().difference(at);
   if (diff.inMinutes < 1) return 'Synced just now';
   if (diff.inHours < 1) return 'Synced ${diff.inMinutes}m ago';

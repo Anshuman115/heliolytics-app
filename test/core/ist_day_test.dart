@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/core/ist_time.dart';
 
 void main() {
   test('day keys reject rollover dates and use a UTC calendar carrier', () {
@@ -119,21 +118,6 @@ void main() {
       _squash(formatTimeOfDay(DateTime.utc(2026, 10, 20, 18, 29))),
       '11:59 PM',
     );
-  });
-
-  group('IST days ago ignore phone DST shifts', () {
-    // Los Angeles springs forward on 2027-03-14 and falls back on 2027-11-07.
-    test('spring forward', () {
-      final now = DateTime.utc(2027, 3, 15, 0, 0);
-      expect(dayKeyFor(istDaysAgo(1, now: now)), '2027-03-14');
-      expect(dayKeyFor(istDaysAgo(2, now: now)), '2027-03-13');
-    });
-
-    test('fall back', () {
-      final now = DateTime.utc(2027, 11, 8, 0, 0);
-      expect(dayKeyFor(istDaysAgo(1, now: now)), '2027-11-07');
-      expect(dayKeyFor(istDaysAgo(2, now: now)), '2027-11-06');
-    });
   });
 }
 

@@ -3,14 +3,14 @@
 class Session {
   final String sessionId;
   final DateTime startedAt;
-  final DateTime? endedAt;
+  final DateTime endedAt;
   final String? deviceMac;
   final int? batteryPercent;
 
   const Session({
     required this.sessionId,
     required this.startedAt,
-    this.endedAt,
+    required this.endedAt,
     this.deviceMac,
     this.batteryPercent,
   });

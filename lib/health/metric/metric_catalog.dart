@@ -5,7 +5,6 @@ import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
 import 'package:heliolytics/health/data/hr_sample.dart';
 import 'package:heliolytics/health/metric/metric_progress.dart';
-import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 
 class MetricCatalog {
@@ -171,19 +170,6 @@ class MetricCatalog {
       detail:
           'Relative changes vs your baseline matter more than absolute values. Useful for illness and cycle tracking.',
   );
-  static final pai = MetricDef(
-      id: 'pai',
-      value: (day) => day.paiScore,
-      progressKind: MetricKind.pai,
-      title: 'PAI',
-      seriesKey: null,
-      color: HelioColors.strainBlue,
-      icon: Icons.local_fire_department,
-      unit: '',
-      detail:
-          'PAI is the device score for cardiovascular activity. '
-          'It is separate from the Banister TRIMP training load.',
-  );
   static final load = MetricDef(
       id: 'load',
       value: (day) => day.trainingLoad,
@@ -202,19 +188,6 @@ class MetricCatalog {
           'TRIMP weights each minute by heart-rate reserve relative to your '
           'estimated maximum and resting heart rate. '
           'Missing birth date or sex leaves load unavailable.',
-  );
-  static final steps = MetricDef(
-      id: 'steps',
-      value: (day) => day.steps,
-      scalarLabel: 'DAY TOTAL',
-      groupDigits: true,
-      title: 'Steps',
-      seriesKey: null,
-      color: HelioColors.strainBlue,
-      icon: Icons.directions_walk,
-      unit: '',
-      detail:
-          'Includes walking and general movement from the strap accelerometer pipeline.',
   );
   static final calories = MetricDef(
       id: 'calories',
@@ -295,7 +268,7 @@ class MetricCatalog {
   static final _all = {
     for (final definition in [
       readiness, sleep, stress, hrv, restingHr, continuousHr, spo2,
-      respiratoryRate, temperature, pai, load, steps, calories, averageHr,
+      respiratoryRate, temperature, load, calories, averageHr,
       sleepEfficiency, sleepHours, timeInBed,
     ]) definition.id: definition,
   };
@@ -339,7 +312,6 @@ class MetricDef {
   final MetricNumberFormat tooltipFormat;
   final MetricNumberFormat axisFormat;
   final MetricNumberFormat? minuteAxisFormat;
-  final bool groupDigits;
   final MetricBody body;
   final MetricKind? progressKind;
   final bool supportsTrend;
@@ -374,7 +346,6 @@ class MetricDef {
     this.tooltipFormat = const MetricNumberFormat(decimals: 1),
     this.axisFormat = const MetricNumberFormat(),
     this.minuteAxisFormat,
-    this.groupDigits = false,
     this.body = MetricBody.scalar,
     this.progressKind,
     this.supportsTrend = true,
@@ -418,16 +389,16 @@ class MetricDef {
     final reading = value(day);
     return reading == null
         ? '—'
-        : '${reading.toStringAsFixed(summaryDecimals)}$summarySuffix';
+        : _formatSummary(reading);
   }
+
+  String _formatSummary(num reading) =>
+      '${reading.toStringAsFixed(summaryDecimals)}$summarySuffix';
 
   String? scalarValue(DayMetric? day) {
     final reading = day == null ? null : value(day);
     if (reading == null) return null;
-    final text = groupDigits
-        ? formatStepCount(reading.toInt())
-        : reading.toStringAsFixed(summaryDecimals);
-    return '$text$summarySuffix${unit.isEmpty ? '' : '$unitSeparator$unit'}';
+    return '${_formatSummary(reading)}${unit.isEmpty ? '' : '$unitSeparator$unit'}';
   }
 
   String formatValue(
@@ -443,7 +414,7 @@ class MetricDef {
       MetricValueStyle.minuteAxis => minuteAxisFormat ?? axisFormat,
     };
     return format?.format(value) ??
-        '${value.toStringAsFixed(0)}${unit.isEmpty ? '' : ' $unit'}';
+        '${_formatSummary(value)}${unit.isEmpty ? '' : '$unitSeparator$unit'}';
   }
 }
 
