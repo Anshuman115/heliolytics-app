@@ -45,32 +45,33 @@ void main() {
     logLines: const [],
   );
 
-  test('requests every production type code in table order', () async {
+  test('sync requests uploadable streams, not diagnostic dumps', () async {
     final client = FakeBand();
     await fetchSession(client: client, deviceMac: 'AA:BB', plan: plan);
-    expect(client.requested, productionRecordTypes.map((type) => type.code));
+    expect(client.requested, unorderedEquals([
+      0x01, 0x05, 0x06, 0x0D, 0x13, 0x25,
+      0x26, 0x2E, 0x38, 0x46, 0x48, 0x49,
+    ]));
   });
 
-  for (final code in productionFetchTypeCodes) {
-    test('$code is fetched from its own cursor', () async {
-      final client = FakeBand();
-      final cursor = DateTime.utc(2026, 2, 3, 4);
-      await fetchSession(
-        client: client,
-        deviceMac: 'AA:BB',
-        plan: SyncWindowPlan(
-          perTypeSince: {
-            for (final other in productionFetchTypeCodes) other: anchor,
-            code: cursor,
-          },
-          logLines: const [],
-        ),
-      );
-      final index = productionFetchTypeCodes.indexOf(code);
-      expect(client.windows[index], cursor);
-      expect(client.windows.where((since) => since == cursor), hasLength(1));
-    });
-  }
+  test('each stream is fetched from its own cursor', () async {
+    final client = FakeBand();
+    final cursors = {
+      for (final (index, code) in productionFetchTypeCodes.indexed)
+        code: DateTime.utc(2026, 2, 3, index),
+    };
+    await fetchSession(
+      client: client,
+      deviceMac: 'AA:BB',
+      plan: SyncWindowPlan(perTypeSince: cursors, logLines: const []),
+    );
+
+    expect(client.requested, hasLength(cursors.length));
+    for (final (index, code) in client.requested.indexed) {
+      final key = '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+      expect(client.windows[index], cursors[key], reason: '$key cursor');
+    }
+  });
 
   test('payload carries the session, catalog and raw bytes', () async {
     final payload = await fetchSession(

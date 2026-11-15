@@ -142,16 +142,18 @@ void main() {
   });
 
   test('coverage requires exactly the eleven measured codes', () {
-    final types = <String, dynamic>{
-      for (final code in SyncCoverage.measuredTypeCodes) code: null,
-    };
+    const codes = [
+      '0x01', '0x05', '0x06', '0x0D', '0x13', '0x25',
+      '0x2E', '0x38', '0x46', '0x48', '0x49',
+    ];
+    final types = <String, dynamic>{for (final code in codes) code: null};
     final coverage = SyncCoverage.fromJson({
       'hasData': false,
       'lastIngestAt': null,
       'dataThrough': null,
       'types': types,
     });
-    expect(coverage.types.keys.toSet(), SyncCoverage.measuredTypeCodes.toSet());
+    expect(coverage.types.keys, unorderedEquals(codes));
     expect(coverage.hasData, isFalse);
 
     final withRawOnly = {...types, '0x26': null};
@@ -234,6 +236,6 @@ void main() {
     expect(components.flags, ['missing:resp_rate', 'temp_high']);
 
     final round = ReadinessComponents.fromJson(components.toJson());
-    expect(round.flags, components.flags);
+    expect(round.flags, ['missing:resp_rate', 'temp_high']);
   });
 }

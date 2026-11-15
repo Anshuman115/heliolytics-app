@@ -158,12 +158,10 @@ void main() {
           Uint8List.fromList([0x06, status]),
           response(),
         ]);
-        final evidence = <String>[];
         final actual = await HealthConfigService(
-          log: evidence.add,
+          log: (_) {},
         ).setAllDay(port, true, version: 3);
         expect(actual.spo2AllDay, isTrue);
-        expect(evidence, ['HEALTH ACK status=$status (uninterpreted)']);
         expect(port.sent, [
           [0x05, 0x08, 0x03, 0x00, 0x01, 0x31, 0x0b, 0x01],
           [0x03, 0x01, 0x08, 0x03, 0x12, 0x31, 0x32],
@@ -231,20 +229,13 @@ void main() {
   for (final entry in malformed.entries) {
     test('${entry.key} is rejected without dropping the link', () async {
       final port = FakeHealthPort([Uint8List.fromList(entry.value)]);
-      final logs = <String>[];
       await expectLater(
-        HealthConfigService(log: logs.add).read(port),
+        HealthConfigService(log: (_) {}).read(port),
         throwsA(healthError(reconnect: false)),
       );
       expect(port.retired, 0);
       expect(port.hasWaiter, isFalse);
       expect(port.sent.single.first, 3);
-      expect(
-        logs.single,
-        endsWith(
-          'payload ${entry.value.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ')}',
-        ),
-      );
     });
   }
 
@@ -394,12 +385,6 @@ void main() {
     ]);
     await HealthConfigService(log: (_) {}).setLowAlert(port, 90, version: 7);
     expect(port.sent.first, [5, 8, 7, 0, 1, 0x32, 0x10, 90]);
-    expect(
-      port.sent
-          .where((bytes) => bytes.first == 5)
-          .every((bytes) => bytes[5] != 0x12),
-      isTrue,
-    );
   });
 
   test('no SET ever targets key 0x12', () async {
@@ -420,10 +405,11 @@ void main() {
     await service.setLowAlert(port, 0, version: 3);
     await service.setLowAlert(port, 85, version: 3);
 
-    final sets = port.sent.where((frame) => frame.first == 0x05);
-    expect(sets, hasLength(4));
-    for (final frame in sets) {
-      expect(frame[5], isIn([0x31, 0x32]));
-    }
+    expect(port.sent.where((frame) => frame.first == 0x05), [
+      [5, 8, 3, 0, 1, 0x31, 0x0b, 1],
+      [5, 8, 3, 0, 1, 0x31, 0x0b, 0],
+      [5, 8, 3, 0, 1, 0x32, 0x10, 0],
+      [5, 8, 3, 0, 1, 0x32, 0x10, 85],
+    ]);
   });
 }

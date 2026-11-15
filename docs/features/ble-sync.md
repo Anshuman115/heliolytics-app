@@ -103,11 +103,11 @@ The fetch flow assembles the raw bytes + anchors into a `SyncPayload`.
 part and each nonempty raw type part, finalizes the multipart body once and freezes
 its boundary and Content-Type. The request is signed over those exact bytes, so a
 retry reuses the same body with a fresh timestamp and nonce. It enforces the 16 MiB
-and 40-part caps locally and rejects a session without an end time, a bad MAC or an
-empty file set before sending.
+and 40-part caps locally and rejects a session that ends before it starts, a bad
+MAC or an empty file set before sending.
 
-`SyncCommitter.commit` returns a typed `IngestResult` and the orchestrator keeps it
-in `SessionSnapshot.lastIngestResult`:
+`SyncCommitter.commit` returns a typed `IngestResult`; the orchestrator logs its
+per-type summary and keeps only the last failure message as its state:
 
 - Per-type `accepted`, `partial` or `raw_only` status with rows, dropped counts,
   trailing bytes, warnings and the accepted watermark.
@@ -128,27 +128,25 @@ because a selected first-sync range or delayed upload can change an older day.
 
 | File | Role |
 |---|---|
-| `providers/sync_orchestrator.dart` | Riverpod `Notifier`, owns `SessionSnapshot` + logs |
-| `services/ble/sync_orchestrator_run.dart` | The run loop |
-| `services/ble/sync_window.dart` | Pure window-planning logic (unit-tested) |
-| `services/ble/type_sync_engine.dart` | Huami fetch state machine |
-| `services/ble/sync_fetcher.dart` | Per-type driver over `BandLinkPort` |
-| `services/network/ingest_request_encoder.dart` | One-shot multipart encoding |
-| `services/cloud_sync_repository_impl.dart` | Signed ingest and typed result |
-| `services/ble/sync_committer.dart` | Upload result handling |
-| `services/ble/sync_page_anchor.dart` | `(byteOffset, roundStart)` pairs |
-| `providers/health_data_refresh_coordinator.dart` | Cache clearing and provider invalidation |
+| `lib/sync/sync_orchestrator.dart` | Riverpod `Notifier` and the run loop; state is the last error |
+| `lib/sync/sync_window.dart` | Pure window-planning logic (unit-tested) |
+| `lib/strap/fetch/type_sync_engine.dart` | Huami fetch state machine |
+| `lib/sync/sync_fetcher.dart` | Per-type driver over `BandLinkPort` |
+| `lib/sync/ingest_request_encoder.dart` | One-shot multipart encoding |
+| `lib/sync/cloud_sync_repository_impl.dart` | Signed ingest and typed result |
+| `lib/sync/sync_committer.dart` | Upload result handling |
+| `lib/strap/fetch/sync_page_anchor.dart` | `(byteOffset, roundStart)` pairs |
+| `lib/health/data/health_data_refresh_coordinator.dart` | Cache clearing and provider invalidation |
 
 ## Gotchas
 
 - `BandLinkPort` is the intended seam for BLE tests. On machines where the
   workspace path prevents the Flutter test runner from resolving test URIs,
   run the suite from an isolated path without special characters.
-- Fetch timeout and round limits are defined in the type engine
-  (`lib/strap/fetch/type_sync_engine.dart`); consult those values before changing a sync budget. A strap with months of backlog
-  can hit the round cap before the timeout.
-- `probeOnly` fetches metadata without pulling data : used to discover which codes
-  a strap actually holds.
+- Per-type fetch timeout and round limits are `StrapRecordType.timeout` and
+  `maxRounds` (`lib/strap/fetch/record_types.dart`); consult those values before
+  changing a sync budget. A strap with months of backlog can hit the round cap
+  before the timeout.
 - The device-buffer may expire old data. Report missing data; never invent it.
 
 Validation: not run for this revision.

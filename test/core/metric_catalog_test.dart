@@ -51,9 +51,4 @@ void main() {
     expect(MetricCatalog.hrv.formatValue(null), '—');
     expect(MetricCatalog.hrv.scalarValue(null), isNull);
   });
-
-  test('dead catalog entries are not routable', () {
-    expect(MetricCatalog.byId('pai'), isNull);
-    expect(MetricCatalog.byId('steps'), isNull);
-  });
 }

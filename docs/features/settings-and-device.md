@@ -89,8 +89,9 @@ connectivity checks.
 | About | `/settings/about` |
 
 Device controls show connection, battery and sync status. `lastSyncedAt` is the
-confirmed backend `lastIngestAt` only. Coverage failure shows an error with retry,
-and a reminder appears only after more than 72 hours without a confirmed sync.
+confirmed backend `lastIngestAt` only. A coverage failure shows "Sync status
+unavailable" with the reason, and the last sync failure is shown under the
+last-synced line.
 Band-alert settings also have app selection and call/app vibration-pattern pages.
 See [band alerts](band-alerts.md) for the shared connection constraints.
 
@@ -112,20 +113,19 @@ them. `X-Heliolytics-Auth`, `X-Heliolytics-Content-SHA256` and API-key fields ar
 redacted. Persisted logs never contain the key, auth headers, health bodies,
 multipart files or profile input. There is no automatic log upload.
 
-Closed-day health responses are cached in Hive. Normal sync also stores
-session/catalog metadata. Diagnostics can capture and share raw band files on
-explicit user action.
+Closed-day health responses are cached in Hive. Diagnostics can capture and share
+raw band files on explicit user action.
 
 There is no separate biometric/PIN app lock in the current source.
 
 ## Source map
 
-- `lib/providers/onboarding_provider.dart`: onboarding/profile state.
-- `lib/services/network/profile_api_client.dart`: actual profile PUT contract.
-- `lib/services/config/api_config_storage.dart`: origin and API-key storage.
-- `lib/services/network/request_signer.dart`: phone key grammar and signing.
-- `lib/services/network/metrics_api_transport.dart`: signed request transport.
-- `lib/widgets/settings/settings_menu_list.dart`: destination list.
-- `lib/utils/app_logger.dart`, `lib/utils/log_file_store.dart`: logging.
+- `lib/profile/onboarding_provider.dart`: onboarding/profile state.
+- `lib/profile/profile_api_client.dart`: actual profile PUT contract.
+- `lib/api/config/api_config_storage.dart`: origin and API-key storage.
+- `lib/api/request_signer.dart`: phone key grammar and signing.
+- `lib/api/metrics_api_transport.dart`: signed request transport.
+- `lib/settings/settings_menu_list.dart`: destination list.
+- `lib/core/logging/app_logger.dart`, `lib/core/logging/log_file_store.dart`: logging.
 
 Validation: not run for this revision.

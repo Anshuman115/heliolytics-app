@@ -30,19 +30,32 @@ void main() {
       expectLater(load, throwsA(isA<ApiNotConfigured>()))));
   });
 
-  test('sync refreshes range and comparison history through the revision', () async {
+  test('sync refreshes visible trend and comparison history', () async {
     final client = _HistoryClient();
     final container = _container(client);
     addTearDown(container.dispose);
     const dayKey = '2026-08-01';
     const range = (from: '2026-07-02', to: '2026-07-31');
-    await container.read(metricTrendRangeProvider(range).future);
-    await container.read(metricComparisonProvider(dayKey).future);
-    expect(client.fetches, 1);
+    expect(
+      (await container.read(metricTrendRangeProvider(range).future)).single.restingHr,
+      60,
+    );
+    expect(
+      (await container.read(metricComparisonProvider(dayKey).future)).single.restingHr,
+      60,
+    );
+
+    client.days = [const DayMetric(dayKey: '2026-07-31', restingHr: 72)];
     await container.read(healthDataRefreshCoordinatorProvider).afterSync();
-    await container.read(metricTrendRangeProvider(range).future);
-    await container.read(metricComparisonProvider(dayKey).future);
-    expect(client.fetches, 2);
+
+    expect(
+      (await container.read(metricTrendRangeProvider(range).future)).single.restingHr,
+      72,
+    );
+    expect(
+      (await container.read(metricComparisonProvider(dayKey).future)).single.restingHr,
+      72,
+    );
   });
 
   test('metric trend propagates request failures', () async {
@@ -104,15 +117,14 @@ class _FailingDetailClient extends _TestMetricsApiClient {
 }
 
 class _HistoryClient extends _TestMetricsApiClient {
-  int fetches = 0;
+  List<DayMetric> days = [const DayMetric(dayKey: '2026-07-31', restingHr: 60)];
 
   @override
   Future<List<DayMetric>> fetchDaysBetween({
     required String from,
     required String to,
   }) async {
-    fetches++;
-    return [];
+    return List.of(days);
   }
 }
 
