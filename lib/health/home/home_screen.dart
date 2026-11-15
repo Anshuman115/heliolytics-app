@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/api/config/helio_cloud_banner.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -68,7 +68,7 @@ class HomeScreen extends ConsumerWidget {
       );
     }
 
-    void open(String id) => context.push('/metric/$dayKey/$id');
+    void open(String id) => context.push(Routes.metric(dayKey, id));
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -76,7 +76,7 @@ class HomeScreen extends ConsumerWidget {
         HelioSpacing.lg,
         0,
         HelioSpacing.lg,
-        shellContentBottomPadding,
+        HelioSpacing.shellContentBottomPadding,
       ),
       children: [
         _apiBanner(apiReady),
@@ -86,8 +86,8 @@ class HomeScreen extends ConsumerWidget {
         const SizedBox(height: HelioSpacing.lg),
         HomeStatusRow(
           day: day,
-          onHealthTap: () => context.push('/health/$dayKey'),
-          onStressTap: () => context.push('/stress/$dayKey'),
+          onHealthTap: () => context.push(Routes.healthMonitor(dayKey)),
+          onStressTap: () => context.push(Routes.stress(dayKey)),
         ),
         const SizedBox(height: HelioSpacing.xl),
         HomeMyDaySection(
@@ -99,7 +99,7 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: HelioSpacing.lg),
           HomeSleepSummaryCard(
             sleep: sleep,
-            onTap: () => context.push('/metric/$dayKey/sleep'),
+            onTap: () => context.push(Routes.metric(dayKey, 'sleep')),
           ),
         ],
         const SizedBox(height: HelioSpacing.xl),

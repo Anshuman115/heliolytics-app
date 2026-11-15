@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:heliolytics/strap/link/band_link.dart';
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/sync/session_store.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;

@@ -2,11 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/core/constants.dart' show appDocsSubdir;
 import 'package:heliolytics/sync/session.dart';
 import 'package:heliolytics/sync/session_catalog.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+
+const String appDocsSubdir = 'heliolytics';
 
 final sessionStoreProvider = FutureProvider<SessionStore>((ref) async {
   final root = await getApplicationDocumentsDirectory();

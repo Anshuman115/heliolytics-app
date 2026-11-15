@@ -5,4 +5,8 @@ abstract final class HelioSpacing {
   static const double lg = 16;
   static const double xl = 24;
   static const double xxl = 32;
+
+  /// Tab navigation floats over shell pages, so the final card must scroll
+  /// clear of it instead of ending underneath the overlay.
+  static const double shellContentBottomPadding = 220;
 }

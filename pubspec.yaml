@@ -35,7 +35,6 @@ dependencies:
 
   # State management
   flutter_riverpod: ^2.5.0
-  riverpod_annotation: ^2.3.5
 
   # BLE
   flutter_blue_plus: ^1.31.0
@@ -71,8 +70,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
-  build_runner: ^2.4.13
-  riverpod_generator: ^2.4.3
   flutter_launcher_icons: ^0.14.2
 
 # For information on the generic Dart part of this file, see the

@@ -18,6 +18,9 @@ class BandLink implements BandLinkPort {
   static const String controlUuid = '00000004-0000-3512-2118-0009af100700';
   static const String dataUuid = '00000005-0000-3512-2118-0009af100700';
 
+  /// Pacing the strap needs between consecutive endpoint commands.
+  static const int endpointWriteGapMs = 250;
+
   final void Function(String) log;
   BandLink(this.log);
 

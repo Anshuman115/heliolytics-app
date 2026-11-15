@@ -1,11 +1,25 @@
 import 'package:flutter/material.dart';
 
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/monitor/metric_assessment.dart';
 import 'package:heliolytics/health/monitor/metric_baseline.dart';
 import 'package:heliolytics/health/data/metric_catalog.dart';
+
+/// Minimum half-width of a typical band, per metric. Without a floor, a very
+/// steady metric yields a hair-thin band and every trivial wobble reads as
+/// abnormal.
+const double healthBandFloorRespRate = 1.0; // br/min
+const double healthBandFloorRestingHr = 3.0; // bpm
+const double healthBandFloorHrv = 5.0; // ms
+
+/// Skin temperature is shown as deviation from baseline; this is the band
+/// either side of it that counts as normal.
+const double healthSkinTempBandC = 0.2;
+
+/// Blood oxygen has a genuine clinical range, so it is not baseline-relative.
+const double healthSpo2MinPct = 95;
+const double healthSpo2MaxPct = 100;
 
 /// One row of the health monitor, ready to render.
 class HealthReading {

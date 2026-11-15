@@ -1,8 +1,14 @@
 import 'dart:typed_data';
 
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
 import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
+
+/// Vibration patterns (endpoint 0x0018, encrypted).
+const int vibrationPatternEndpoint = 0x0018;
+const int vibrationPatternSetCmd = 0x03;
+const int vibrationPatternTestBuzz = 0x01;
+const int vibrationTypeAppAlerts = 0x00;
+const int vibrationTypeIncomingCall = 0x01;
 
 /// Pushes custom vibration patterns on endpoint 0x0018.
 class VibrationPatternService {
@@ -24,7 +30,7 @@ class VibrationPatternService {
       if (!ok) return false;
       // Pacing the strap needs between consecutive pattern writes.
       await Future<void>.delayed(
-        const Duration(milliseconds: bandAlertsInitStepDelayMs),
+        const Duration(milliseconds: BandLink.endpointWriteGapMs),
       );
     }
     log('✓ vibration patterns sent');

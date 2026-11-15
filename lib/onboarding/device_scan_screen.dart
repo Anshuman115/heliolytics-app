@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
@@ -98,7 +99,7 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
     await _sub?.cancel();
     if (!mounted) return;
     await ref.read(syncOrchestratorProvider.notifier).saveMac(device.mac);
-    if (mounted) context.push('/setup/connect');
+    if (mounted) context.push(SetupWizard.after(Routes.setupScan));
   }
 
   @override
@@ -115,9 +116,13 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
         children: [
           Column(
             children: [
-              const Padding(
-                padding: EdgeInsets.all(HelioSpacing.lg),
-                child: HelioWizardStepHeader(step: 3, totalSteps: 5, title: 'Find your strap'),
+              Padding(
+                padding: const EdgeInsets.all(HelioSpacing.lg),
+                child: HelioWizardStepHeader(
+                  step: SetupWizard.stepNumber(Routes.setupScan),
+                  totalSteps: SetupWizard.stepCount,
+                  title: 'Find your strap',
+                ),
               ),
               if (_scanning) const LinearProgressIndicator(color: HelioColors.sleepBlue),
               if (_error != null)

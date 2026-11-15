@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/ui/canvas_text.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_color.dart';
+
+/// Longer than this between stress samples means the band was off the wrist.
+/// The trace breaks rather than drawing a straight line across the gap.
+const int stressTraceGapMins = 10;
 
 /// A shaded span behind the trace — a sleep or workout window.
 class StressSpan {

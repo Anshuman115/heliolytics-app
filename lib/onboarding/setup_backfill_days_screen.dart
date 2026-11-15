@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_text_field.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
@@ -50,7 +51,7 @@ class _SetupBackfillDaysScreenState
   Future<void> _finish() async {
     final days = _chosen;
     if (days == null || days <= 0) return;
-    context.go('/');
+    context.go(SetupWizard.after(Routes.setupBackfillDays));
     await ref.read(syncOrchestratorProvider.notifier).startSetupSync(days);
   }
 
@@ -63,9 +64,9 @@ class _SetupBackfillDaysScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const HelioWizardStepHeader(
-              step: 5,
-              totalSteps: 5,
+            HelioWizardStepHeader(
+              step: SetupWizard.stepNumber(Routes.setupBackfillDays),
+              totalSteps: SetupWizard.stepCount,
               title: 'First sync range',
             ),
             const SizedBox(height: HelioSpacing.lg),

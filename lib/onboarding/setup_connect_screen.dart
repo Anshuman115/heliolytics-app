@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/components/helio_wizard_step_header.dart';
@@ -32,7 +33,7 @@ class _SetupConnectScreenState extends ConsumerState<SetupConnectScreen> {
     final snap = ref.watch(syncOrchestratorProvider);
     ref.listen(syncOrchestratorProvider, (prev, next) {
       if (next.state == SessionState.connected) {
-        context.push('/setup/backfill-days');
+        context.push(SetupWizard.after(Routes.setupConnect));
       }
     });
 
@@ -43,9 +44,9 @@ class _SetupConnectScreenState extends ConsumerState<SetupConnectScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const HelioWizardStepHeader(
-              step: 4,
-              totalSteps: 5,
+            HelioWizardStepHeader(
+              step: SetupWizard.stepNumber(Routes.setupConnect),
+              totalSteps: SetupWizard.stepCount,
               title: 'Connecting',
             ),
             const SizedBox(height: HelioSpacing.xl),

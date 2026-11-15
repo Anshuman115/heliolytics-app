@@ -1,5 +1,7 @@
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+
+const int zeppServicesEndpoint = 0x0000;
+const int zeppServicesGetListCmd = 0x03;
 
 /// Requests the ZeppOS service list on endpoint 0x0000.
 class ZeppServiceRegistry {

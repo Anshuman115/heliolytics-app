@@ -1,5 +1,13 @@
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
+
+/// At or above this, stress reads as medium.
+const double stressMediumMin = 40;
+
+/// At or above this, stress reads as high.
+const double stressHighMin = 80;
+
+/// Full scale of the stress gauge.
+const double stressGaugeMax = 100;
 
 /// Stress bands. The strap reports 0–100; these are the thresholds we bucket by.
 enum StressZone { low, medium, high }

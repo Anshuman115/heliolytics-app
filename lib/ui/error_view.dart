@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
@@ -50,7 +51,7 @@ class ErrorView extends StatelessWidget {
           if (needsSettings) ...[
             const SizedBox(height: HelioSpacing.sm),
             OutlinedButton.icon(
-              onPressed: () => context.push('/settings/api'),
+              onPressed: () => context.push(Routes.settingsApi),
               icon: const Icon(Icons.settings),
               label: const Text('Cloud API settings'),
             ),

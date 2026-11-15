@@ -1,5 +1,12 @@
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+
+/// ZeppOS find-device endpoint (0x001a) — motor proof / test vibration.
+const int findDeviceEndpoint = 0x001a;
+const int findDeviceCapabilitiesRequest = 0x01;
+const int findDeviceStart = 0x03;
+const int findDeviceStopFromPhone = 0x06;
+const int motorProofCapabilitiesDelayMs = 200;
+const int motorProofBuzzDurationSec = 3;
 
 /// Find-device buzz over endpoint 0x001a (encrypted).
 class FindDeviceService {

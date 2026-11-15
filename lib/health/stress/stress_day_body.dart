@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
@@ -44,7 +43,7 @@ class StressDayBody extends StatelessWidget {
         HelioSpacing.lg,
         HelioSpacing.lg,
         HelioSpacing.lg,
-        shellContentBottomPadding,
+        HelioSpacing.shellContentBottomPadding,
       ),
       children: [
         Center(

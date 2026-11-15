@@ -1,6 +1,14 @@
 import 'dart:math' as math;
 
-import 'package:heliolytics/core/constants.dart';
+// A reading is judged against the user's own history, not a population norm:
+// a 35 ms HRV is unremarkable for one person and low for another.
+
+/// Prior days considered when building a personal baseline.
+const int healthBaselineWindowDays = 30;
+
+/// Below this many prior days there is no baseline — the card says so rather
+/// than inventing a "typical" from two readings.
+const int healthBaselineMinDays = 3;
 
 /// A personal baseline for one metric: what "typical" looks like for this user.
 ///

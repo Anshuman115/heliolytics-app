@@ -1,7 +1,11 @@
 import 'dart:convert';
 
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+
+const int phonePairEndpoint = 0x000b;
+const int phonePairCapsRequest = 0x01;
+const int phonePairStartCmd = 0x05;
+const int phonePairEnabledSetCmd = 0x08;
 
 /// Phone pairing on endpoint 0x000b.
 class PhonePairService {
@@ -31,5 +35,5 @@ class PhonePairService {
 
   /// Pacing the strap needs between consecutive pairing commands.
   Future<void> _delay() =>
-      Future<void>.delayed(const Duration(milliseconds: bandAlertsInitStepDelayMs));
+      Future<void>.delayed(const Duration(milliseconds: BandLink.endpointWriteGapMs));
 }

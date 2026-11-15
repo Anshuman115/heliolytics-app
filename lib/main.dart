@@ -12,7 +12,7 @@ import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/core/secure_store/secure_key_store.dart';
 import 'package:heliolytics/health/data/cache_box_bootstrap.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 
 Future<void> main() async {

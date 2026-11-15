@@ -1,7 +1,14 @@
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/sync/sync_coverage.dart';
 import 'package:heliolytics/sync/sync_window_plan.dart';
+
+/// Overlap when resuming from backend [dataThrough] (avoids boundary gaps).
+const int syncCoverageOverlapMinutes = 60;
+
+/// First strap sync backfills this many days when backend has no data.
+/// After the first successful ingest, per-type server coverage controls the
+/// fetch window and normal syncs remain incremental.
+const int initialSyncBackfillDays = 20;
 
 class SyncWindow {
   SyncWindow._();

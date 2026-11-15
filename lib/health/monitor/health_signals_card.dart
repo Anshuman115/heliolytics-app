@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
@@ -23,7 +24,7 @@ class HealthSignalRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-    onTap: () => context.push('/metric/$dayKey/$metricId'),
+    onTap: () => context.push(Routes.metric(dayKey, metricId)),
     child: Container(
       padding: const EdgeInsets.symmetric(
         horizontal: HelioSpacing.lg,

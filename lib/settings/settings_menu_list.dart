@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -36,7 +37,7 @@ class SettingsMenuList extends ConsumerWidget {
               orElse: () => 'Checking...',
             ),
             statusDot: apiReady.maybeWhen(data: (ok) => ok, orElse: () => null),
-            onTap: () => context.push('/settings/api'),
+            onTap: () => context.push(Routes.settingsApi),
           ),
           SettingsTile(
             icon: Icons.key_outlined,
@@ -49,7 +50,7 @@ class SettingsMenuList extends ConsumerWidget {
               error: (_, __) => 'Status unavailable',
             ),
             statusDot: hasAuthKey.valueOrNull,
-            onTap: () => context.push('/settings/auth-key'),
+            onTap: () => context.push(Routes.settingsAuthKey),
           ),
           SettingsTile(
             icon: Icons.notifications_active_outlined,
@@ -61,7 +62,7 @@ class SettingsMenuList extends ConsumerWidget {
               band,
             ),
             statusDot: alerts.config.enabled,
-            onTap: () => context.push('/settings/band-alerts'),
+            onTap: () => context.push(Routes.settingsBandAlerts),
           ),
         ]),
         const SizedBox(height: HelioSpacing.xl),
@@ -73,14 +74,14 @@ class SettingsMenuList extends ConsumerWidget {
             iconColor: HelioColors.textMuted,
             title: 'Diagnostics',
             subtitle: 'Vibration tests and strap diagnostics',
-            onTap: () => context.push('/settings/diagnostics'),
+            onTap: () => context.push(Routes.settingsDiagnostics),
           ),
           SettingsTile(
             icon: Icons.article_outlined,
             iconColor: HelioColors.textMuted,
             title: 'App Logs',
             subtitle: 'View persisted app logs',
-            onTap: () => context.push('/settings/logs'),
+            onTap: () => context.push(Routes.settingsLogs),
           ),
         ]),
         const SizedBox(height: HelioSpacing.xl),
@@ -92,7 +93,7 @@ class SettingsMenuList extends ConsumerWidget {
             iconColor: HelioColors.textMuted,
             title: 'About',
             subtitle: 'Build information and version',
-            onTap: () => context.push('/settings/about'),
+            onTap: () => context.push(Routes.settingsAbout),
           ),
         ]),
       ],

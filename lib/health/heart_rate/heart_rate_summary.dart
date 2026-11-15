@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
@@ -23,7 +24,7 @@ class HeartRateSummary extends ConsumerWidget {
     final bpm = isLive ? live.bpm : (latest?.bpm ?? resting);
 
     return GestureDetector(
-      onTap: () => context.push('/metric/$dayKey/continuous_hr'),
+      onTap: () => context.push(Routes.metric(dayKey, 'continuous_hr')),
       child: HeartRateBpmHero(
         bpm: bpm,
         label: isLive

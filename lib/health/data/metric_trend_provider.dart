@@ -6,6 +6,10 @@ import 'package:heliolytics/health/data/metrics_api_client.dart';
 import 'package:heliolytics/health/data/health_data_revision.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
 
+const int metricTrendWeekDays = 7;
+const int metricTrendMonthDays = 30;
+const int metricTrendSixMonthsDays = 180;
+
 final metricTrendProvider = FutureProvider.family<List<DayMetric>, int>((
   ref,
   days,

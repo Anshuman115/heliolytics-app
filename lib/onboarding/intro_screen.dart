@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_wordmark.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
@@ -43,7 +44,7 @@ class IntroScreen extends ConsumerWidget {
               const Spacer(),
               HelioPrimaryButton(
                 label: 'Get started',
-                onPressed: () => context.push('/profile'),
+                onPressed: () => context.push(Routes.profile),
               ),
               const SizedBox(height: HelioSpacing.lg),
             ],

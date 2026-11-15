@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/api_key.dart';
+
+/// Secure-storage slots for the API origin and phone key.
+const String apiBaseUrlStorageKey = 'api_base_url';
+const String apiKeyStorageKey = 'api_key';
 
 /// Cloud API origin and phone API key, both kept in secure storage.
 class ApiConfigStorage {

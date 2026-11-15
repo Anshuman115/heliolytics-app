@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/health/recovery/recovery_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/core/constants.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
@@ -56,7 +56,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                 HelioSpacing.lg,
                 HelioSpacing.md,
                 HelioSpacing.lg,
-                shellContentBottomPadding,
+                HelioSpacing.shellContentBottomPadding,
               ),
               children: [
                 if (data.day == null)
@@ -66,7 +66,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                     HealthBaselineCard(
                       hrv: data.day!.hrvRmssd,
                       restingHr: data.day!.restingHr,
-                      onTap: () => context.push('/health/$dayKey'),
+                      onTap: () => context.push(Routes.healthMonitor(dayKey)),
                     )
                   else
                     _emptyHealthCard(context, dayKey),
@@ -80,7 +80,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                         : 'Average ${data.day!.stressAvg!.toStringAsFixed(1)} today',
                     icon: Icons.psychology_outlined,
                     color: HelioColors.strainBlue,
-                    onTap: () => context.push('/stress/$dayKey'),
+                    onTap: () => context.push(Routes.stress(dayKey)),
                   ),
                   const SizedBox(height: HelioSpacing.xl),
                   Text('TODAY\'S SIGNALS', style: HelioTypography.sectionTitle),
@@ -209,7 +209,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
 
   Widget _emptyHealthCard(BuildContext context, String dayKey) {
     return HelioSurfaceCard(
-      onTap: () => context.push('/health/$dayKey'),
+      onTap: () => context.push(Routes.healthMonitor(dayKey)),
       color: HelioColors.surfaceElevated,
       child: Row(
         children: [

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/monitor/health_monitor_readings.dart';
 import 'package:heliolytics/health/monitor/health_metric_card.dart';
@@ -34,15 +35,16 @@ class HealthMetricGrid extends ConsumerWidget {
   }
 
   Widget _card(BuildContext context, HealthReading r) {
+    final metricId = r.metricId;
     return HealthMetricCard(
       label: r.label,
       icon: r.icon,
       value: r.value,
       unit: r.unit,
       assessment: r.assessment,
-      onTap: r.metricId == null
+      onTap: metricId == null
           ? null
-          : () => context.push('/metric/$dayKey/${r.metricId}'),
+          : () => context.push(Routes.metric(dayKey, metricId)),
     );
   }
 }

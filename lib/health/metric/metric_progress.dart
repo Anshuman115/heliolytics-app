@@ -1,4 +1,9 @@
-import 'package:heliolytics/core/constants.dart';
+const int metricProgressSleepMax = 100;
+const int metricProgressStressMax = 100;
+const int metricProgressHrvMax = 120;
+const int metricProgressPaiMax = 100;
+const int metricProgressRhrMin = 40;
+const int metricProgressRhrMax = 100;
 
 enum MetricKind { sleep, stress, hrv, load, pai, restingHr, readiness }
 

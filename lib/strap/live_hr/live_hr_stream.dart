@@ -2,9 +2,15 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/strap/link/encrypted_endpoint.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_bpm.dart';
+
+/// ZeppOS encrypted endpoint for live HR control (0x001d).
+const int liveHrControlEndpoint = 0x001d;
+const List<int> liveHrStartCommand = [0x04, 0x01];
+const List<int> liveHrContinueCommand = [0x04, 0x02];
+const List<int> liveHrStopCommand = [0x04, 0x00];
+const int liveHrKeepaliveIntervalSec = 1;
 
 /// Real-time HR via endpoint 0x001d + standard BLE Heart Rate Measurement notify.
 class LiveHrStream {

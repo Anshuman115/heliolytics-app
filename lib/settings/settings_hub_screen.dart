@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/sync/sync_committer.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/api/error_messages.dart';
@@ -38,7 +38,7 @@ class SettingsHubScreen extends ConsumerWidget {
               HelioSpacing.lg,
               HelioSpacing.lg,
               HelioSpacing.lg,
-              shellContentBottomPadding,
+              HelioSpacing.shellContentBottomPadding,
             ),
             children: [
               apiReady.when(
@@ -54,7 +54,7 @@ class SettingsHubScreen extends ConsumerWidget {
                 busy: busy,
                 onSync: () => _sync(context, ref),
                 onUpload: () => _upload(ref, context),
-                onScan: () => context.push('/setup/bluetooth'),
+                onScan: () => context.push(SetupWizard.first),
               ),
               if (statusAsync.hasError) ...[
                 const SizedBox(height: HelioSpacing.xs),
@@ -68,7 +68,7 @@ class SettingsHubScreen extends ConsumerWidget {
               const SizedBox(height: HelioSpacing.md),
               SettingsAccountTile(
                 profile: profile,
-                onTap: () => context.push('/profile/view'),
+                onTap: () => context.push(Routes.profileView),
               ),
               const SizedBox(height: HelioSpacing.xl),
               const SettingsMenuList(),
@@ -82,7 +82,7 @@ class SettingsHubScreen extends ConsumerWidget {
   Future<void> _sync(BuildContext context, WidgetRef ref) async {
     if (!await ref.read(syncOrchestratorProvider.notifier).hasSavedMac()) {
       if (!context.mounted) return;
-      await context.push('/setup/bluetooth');
+      await context.push(SetupWizard.first);
       return;
     }
     await ref.read(syncOrchestratorProvider.notifier).connect();

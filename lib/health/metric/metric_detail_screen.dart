@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
@@ -42,7 +42,7 @@ class MetricDetailScreen extends ConsumerWidget {
         dayKey: dayKey,
         showBack: true,
         safeTop: true,
-        onDayChanged: (day) => context.replace('/metric/$day/$metricId'),
+        onDayChanged: (day) => context.replace(Routes.metric(day, metricId)),
         actions: [
           Tooltip(
             message: definition.title,
@@ -60,7 +60,7 @@ class MetricDetailScreen extends ConsumerWidget {
         data: (data) => _loaded(definition, data, detail),
       ),
       bottomNavigationBar: HelioBottomNav.orb(
-        onOrbTap: () => context.push('/profile/view'),
+        onOrbTap: () => context.push(Routes.profileView),
       ),
     );
   }
@@ -79,7 +79,7 @@ class MetricDetailScreen extends ConsumerWidget {
           HelioSpacing.lg,
           0,
           HelioSpacing.lg,
-          shellContentBottomPadding,
+          HelioSpacing.shellContentBottomPadding,
         ),
         children: [
           if (trendFirst) ...[

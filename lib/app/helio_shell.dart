@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
 import 'package:heliolytics/app/app_lifecycle_scope.dart';
@@ -54,7 +55,7 @@ class _HelioShellState extends ConsumerState<HelioShell> {
               child: HelioBottomNav(
                 index: tab,
                 onChanged: (i) => ref.read(helioNavProvider.notifier).state = i,
-                onOrbTap: () => context.push('/profile/view'),
+                onOrbTap: () => context.push(Routes.profileView),
               ),
             ),
           ],

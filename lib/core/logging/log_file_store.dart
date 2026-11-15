@@ -1,7 +1,14 @@
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
-import 'package:heliolytics/core/constants.dart';
+
+/// Max size per file before rolling to the next slot.
+const int logFileMaxBytes = 1024 * 1024; // 1 MB
+/// Number of rotated log files kept on disk (app-0.jsonl .. app-{N-1}.jsonl).
+const int logFileCount = 5;
+const String logFileDirName = 'logs';
+const String logFilePrefix = 'app-';
+const String logFileExtension = '.jsonl';
 
 /// Persists log events as JSON-lines across [logFileCount] rotating files,
 /// each capped at [logFileMaxBytes]. Every method is best-effort: disk I/O

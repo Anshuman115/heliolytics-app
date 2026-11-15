@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/error_messages.dart';
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
 import 'package:heliolytics/strap/auth/auth_key_status_provider.dart';
@@ -26,6 +25,14 @@ import 'package:heliolytics/sync/sync_log.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
 import 'package:heliolytics/sync/sync_window.dart';
 import 'package:heliolytics/sync/sync_window_plan.dart';
+
+/// Shown when strap sync is blocked until Cloud API is configured.
+const String cloudApiRequiredBeforeSyncMessage =
+    'Configure Cloud API in Settings before syncing.';
+
+/// Avoid reconnecting and re-uploading on every cold app launch. Manual sync
+/// is never throttled and backend coverage remains the fetch authority.
+const Duration autoSyncCooldown = Duration(minutes: 15);
 
 /// Owns the strap sync state. Manual sync, auto-sync and first-time setup all
 /// run through [_sync]; the band lease supplies every "strap busy" guard.

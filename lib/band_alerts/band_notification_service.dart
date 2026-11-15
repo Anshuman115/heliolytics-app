@@ -1,9 +1,18 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/band_alerts/notification_caps.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+
+/// Notifications + calls (endpoint 0x001e, encrypted).
+const int notificationEndpoint = 0x001e;
+const int notificationCmdSend = 0x03;
+const int notificationTypeCall = 0x03;
+const int notificationTypeApp = 0xfa;
+const int notificationSubcmdShow = 0x00;
+const int notificationCallStateStart = 0x00;
+const int notificationCallStateEnd = 0x02;
+const int bandAlertsMaxNotificationBodyLen = 240;
 
 /// Encrypted alert payloads on endpoint 0x001e.
 class BandNotificationService {

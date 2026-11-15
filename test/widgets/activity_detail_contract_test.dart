@@ -45,7 +45,7 @@ Future<void> _pump(WidgetTester tester, ActivityMetric activity) async {
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        home: ActivityDetailScreen(extra: ActivityDetailPayload(activity)),
+        home: ActivityDetailScreen(payload: ActivityDetailPayload(activity)),
       ),
     ),
   );

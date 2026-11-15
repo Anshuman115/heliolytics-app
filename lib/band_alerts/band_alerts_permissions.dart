@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/band_alerts/band_alerts_platform.dart';
 import 'package:heliolytics/band_alerts/band_alerts_config.dart';
 import 'package:heliolytics/band_alerts/band_alerts_readiness.dart';
 import 'package:permission_handler/permission_handler.dart';

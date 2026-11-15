@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/band_alerts/band_alerts_config.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
 
@@ -46,7 +47,7 @@ class BandAlertsAppsScreen extends ConsumerWidget {
                         .read(bandAlertsProvider.notifier)
                         .togglePackage(app.key, v),
                     onEditPattern: () => context.push(
-                      '/settings/band-alerts/pattern',
+                      Routes.settingsBandAlertsAppPattern,
                       extra: BandAlertsAppPatternArgs(
                         packageId: app.key,
                         label: app.value,

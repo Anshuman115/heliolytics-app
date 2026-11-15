@@ -1,9 +1,10 @@
 import 'dart:typed_data';
 
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/band_alerts/band_notification_service.dart';
 import 'package:heliolytics/band_alerts/notification_caps.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
 
+const int notificationCapsRequest = 0x01;
 const int notificationCapsResponse = 0x02;
 
 /// Initializes the notification/call channel on endpoint 0x001e.

@@ -1,10 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
+
+const String bandAlertsAppPatternsKey = 'band_alerts_app_patterns';
 
 class BandAlertsAppPatternsStorage {
   final AuthKeyStore _store;

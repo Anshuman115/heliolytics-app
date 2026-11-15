@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
@@ -25,14 +25,14 @@ import 'package:heliolytics/ui/sample_window.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 
 class ActivityDetailScreen extends ConsumerWidget {
-  const ActivityDetailScreen({super.key, this.extra});
+  const ActivityDetailScreen({super.key, this.payload});
 
-  final Object? extra;
+  final ActivityDetailPayload? payload;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final payload = extra ?? GoRouterState.of(context).extra;
-    if (payload is! ActivityDetailPayload) {
+    final payload = this.payload;
+    if (payload == null) {
       return _shell(
         context,
         null,
@@ -61,7 +61,7 @@ class ActivityDetailScreen extends ConsumerWidget {
       ),
       body: body,
       bottomNavigationBar: HelioBottomNav.orb(
-        onOrbTap: () => context.push('/profile/view'),
+        onOrbTap: () => context.push(Routes.profileView),
       ),
     );
   }
@@ -77,7 +77,7 @@ class ActivityDetailScreen extends ConsumerWidget {
         HelioSpacing.lg,
         HelioSpacing.lg,
         HelioSpacing.lg,
-        shellContentBottomPadding,
+        HelioSpacing.shellContentBottomPadding,
       ),
       children: [
         _header(activity),

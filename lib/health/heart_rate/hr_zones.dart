@@ -1,5 +1,9 @@
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/health/heart_rate/hr_sample.dart';
+
+/// HR-zone lower bounds as a fraction of max HR (rest + standard 5-zone model).
+/// Zone i spans [hrZoneLowerFractions[i], next) of max HR.
+const List<double> hrZoneLowerFractions = [0.0, 0.5, 0.6, 0.7, 0.8, 0.9];
+const int defaultMaxHrFallback = 190;
 
 /// One heart-rate zone with its bpm bounds and accumulated time.
 class HrZone {

@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
-import 'package:heliolytics/core/constants.dart';
+
+const String bandAlertsMethodChannel = 'com.heliolytics/band_alerts';
+const String bandAlertsEventChannel = 'com.heliolytics/band_alerts_events';
 
 /// Android foreground service + platform events for band alerts.
 class BandAlertsPlatform {

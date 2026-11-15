@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
@@ -50,7 +50,7 @@ class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen> {
             dayKey: widget.dayKey,
             showBack: true,
             safeTop: true,
-            onDayChanged: (day) => context.replace('/health/$day'),
+            onDayChanged: (day) => context.replace(Routes.healthMonitor(day)),
             actions: [LiveHrButton(live: live)],
           ),
           Expanded(
@@ -63,7 +63,7 @@ class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen> {
         ],
       ),
       bottomNavigationBar: HelioBottomNav.orb(
-        onOrbTap: () => context.push('/profile/view'),
+        onOrbTap: () => context.push(Routes.profileView),
       ),
     );
   }
@@ -78,7 +78,7 @@ class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen> {
             HelioSpacing.lg,
             HelioSpacing.lg,
             HelioSpacing.lg,
-            shellContentBottomPadding,
+            HelioSpacing.shellContentBottomPadding,
           ),
           children: [
             HeartRateSummary(day: bundle.day, dayKey: widget.dayKey),

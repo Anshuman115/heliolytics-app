@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/profile/user_profile.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
+
+const String userProfileStorageKey = 'heliolytics.user_profile';
+const String onboardingCompleteStorageKey = 'heliolytics.onboarding_complete';
 
 /// Local profile storage. An unreadable profile reads as no profile.
 class UserProfileStorage {

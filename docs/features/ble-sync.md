@@ -144,8 +144,8 @@ because a selected first-sync range or delayed upload can change an older day.
 - `BandLinkPort` is the intended seam for BLE tests. On machines where the
   workspace path prevents the Flutter test runner from resolving test URIs,
   run the suite from an isolated path without special characters.
-- Fetch timeout and round limits are defined in `lib/constants/constants.dart`
-  and the type engine; consult those values before changing a sync budget. A strap with months of backlog
+- Fetch timeout and round limits are defined in the type engine
+  (`lib/strap/fetch/type_sync_engine.dart`); consult those values before changing a sync budget. A strap with months of backlog
   can hit the round cap before the timeout.
 - `probeOnly` fetches metadata without pulling data : used to discover which codes
   a strap actually holds.

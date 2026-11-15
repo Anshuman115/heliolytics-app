@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';

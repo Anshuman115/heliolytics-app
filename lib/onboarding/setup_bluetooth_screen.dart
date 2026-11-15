@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/components/helio_wizard_step_header.dart';
@@ -25,7 +26,7 @@ class _SetupBluetoothScreenState extends State<SetupBluetoothScreen> {
     super.initState();
     _sub = FlutterBluePlus.adapterState.listen((s) {
       if (s == BluetoothAdapterState.on && mounted) {
-        context.push('/setup/permission');
+        context.push(SetupWizard.after(Routes.setupBluetooth));
       }
     });
   }
@@ -51,7 +52,11 @@ class _SetupBluetoothScreenState extends State<SetupBluetoothScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const HelioWizardStepHeader(step: 1, totalSteps: 5, title: 'Turn on Bluetooth'),
+            HelioWizardStepHeader(
+              step: SetupWizard.stepNumber(Routes.setupBluetooth),
+              totalSteps: SetupWizard.stepCount,
+              title: 'Turn on Bluetooth',
+            ),
             const SizedBox(height: HelioSpacing.lg),
             Text(
               'Heliolytics needs Bluetooth on to find and pair your strap.',

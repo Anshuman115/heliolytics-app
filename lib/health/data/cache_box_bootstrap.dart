@@ -1,5 +1,5 @@
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
 
 typedef CacheBoxOpen = Future<void> Function();
 typedef CacheBoxDelete = Future<void> Function();

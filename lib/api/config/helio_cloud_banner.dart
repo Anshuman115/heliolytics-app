@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/constants.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
+
+/// Proactive UI hint before the user taps Sync.
+const String cloudApiSetupHintMessage =
+    'Add your API URL and key in Settings → Cloud API before your first strap sync.';
 
 class HelioCloudBanner extends StatelessWidget {
   const HelioCloudBanner({super.key});
@@ -14,7 +18,7 @@ class HelioCloudBanner extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: HelioSpacing.lg),
       child: HelioSurfaceCard(
-        onTap: () => context.push('/settings/api'),
+        onTap: () => context.push(Routes.settingsApi),
         padding: const EdgeInsets.all(HelioSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

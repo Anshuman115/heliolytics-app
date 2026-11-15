@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/activity/sport_icons.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
@@ -53,7 +54,7 @@ class HomeActivitiesSection extends StatelessWidget {
                   ),
                   color: HelioColors.strainBlue,
                   onTap: () =>
-                      context.push('/activity/detail', extra: activity.payload),
+                      context.push(Routes.activityDetail, extra: activity.payload),
                 );
               }),
             ],

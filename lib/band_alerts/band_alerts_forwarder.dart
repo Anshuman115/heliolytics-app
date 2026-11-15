@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/core/constants.dart';
 import 'package:heliolytics/band_alerts/band_alert_event.dart';
 import 'package:heliolytics/band_alerts/band_alerts_config.dart';
 import 'package:heliolytics/band_alerts/band_alerts_app_patterns_provider.dart';
@@ -12,6 +11,8 @@ import 'package:heliolytics/strap/link/band_link.dart';
 import 'package:heliolytics/band_alerts/band_notification_service.dart';
 import 'package:heliolytics/strap/vibration/vibration_pattern_service.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+
+const int bandAlertsCallPatternRepeatGapMs = 200;
 
 /// Forwards Android phone/notification events to the strap.
 class BandAlertsForwarder extends Notifier<void> {

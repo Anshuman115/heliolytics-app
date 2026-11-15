@@ -1,3 +1,15 @@
+/// Android package ids for suggested notification allowlist starters.
+const List<MapEntry<String, String>> bandAlertsSuggestedApps = [
+  MapEntry('com.whatsapp', 'WhatsApp'),
+  MapEntry('org.telegram.messenger', 'Telegram'),
+  MapEntry('com.snapchat.android', 'Snapchat'),
+  MapEntry('com.google.android.gm', 'Gmail'),
+  MapEntry('com.reddit.frontpage', 'Reddit'),
+  MapEntry('com.linkedin.android', 'LinkedIn'),
+  MapEntry('com.Slack', 'Slack'),
+  MapEntry('com.google.android.apps.messaging', 'Messages'),
+];
+
 /// Persisted band alerts preferences.
 class BandAlertsConfig {
   final bool enabled;

@@ -1,6 +1,7 @@
 // lib/screens/setup_permission_screen.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_secondary_button.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
@@ -30,7 +31,7 @@ class _SetupPermissionScreenState extends State<SetupPermissionScreen> {
     if (!mounted) return;
     if (granted) {
       setState(() => _requesting = false);
-      context.push('/setup/scan');
+      context.push(SetupWizard.after(Routes.setupPermission));
     } else {
       setState(() {
         _requesting = false;
@@ -48,7 +49,11 @@ class _SetupPermissionScreenState extends State<SetupPermissionScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const HelioWizardStepHeader(step: 2, totalSteps: 5, title: 'Allow nearby devices'),
+            HelioWizardStepHeader(
+              step: SetupWizard.stepNumber(Routes.setupPermission),
+              totalSteps: SetupWizard.stepCount,
+              title: 'Allow nearby devices',
+            ),
             const SizedBox(height: HelioSpacing.lg),
             Text(
               'Heliolytics needs the "Nearby devices" permission to scan for your strap.',
