@@ -78,7 +78,9 @@ class BandAlertsForwarder {
         case BandAlertEventType.callRing:
           await _onCallRing(config, event);
         case BandAlertEventType.callEnd:
-          if (!config.forwardCalls || !_callActive) return;
+          // Not gated on forwardCalls: a ring already sent must be cleared
+          // even if the user turned call forwarding off mid-call.
+          if (!_callActive) return;
           _callActive = false;
           await _notify.sendCallEnd(link);
           _status('Call pattern stopped');
@@ -98,11 +100,16 @@ class BandAlertsForwarder {
       return;
     }
     _callActive = true;
-    await _notify.sendIncomingCall(
-      link,
-      name: event.callerName,
-      number: event.callerNumber,
-    );
+    try {
+      await _notify.sendIncomingCall(
+        link,
+        name: event.callerName,
+        number: event.callerNumber,
+      );
+    } catch (_) {
+      _callActive = false;
+      rethrow;
+    }
     // The call may have ended while the ring was being sent.
     if (!_callActive) return;
     unawaited(_repeatCallPattern());
