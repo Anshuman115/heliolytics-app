@@ -7,7 +7,6 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/strap/dump/strap_dump_provider.dart';
 import 'package:heliolytics/strap/dump/raw_dump_body.dart';
 
-/// Collapsible diagnostic card that runs a full raw strap dump.
 class RawDumpCard extends ConsumerWidget {
   const RawDumpCard({super.key});
 

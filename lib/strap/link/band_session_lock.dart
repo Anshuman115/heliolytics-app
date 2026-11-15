@@ -1,12 +1,11 @@
 import 'package:heliolytics/strap/link/band_session_state.dart';
 
-/// Mutual exclusion for operations on the shared BLE link.
 class BandSessionLock {
   BandSessionOp _holder = BandSessionOp.none;
 
   BandSessionOp get holder => _holder;
 
-  /// Returns an error message when [op] cannot start, else null.
+  /// Null when [op] now holds the link, else the user-facing reason it cannot.
   String? tryAcquire(BandSessionOp op) {
     if (_holder == BandSessionOp.none) {
       _holder = op;

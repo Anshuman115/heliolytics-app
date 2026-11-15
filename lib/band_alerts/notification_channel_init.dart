@@ -12,15 +12,15 @@ class NotificationChannelInit {
   final void Function(String) log;
   NotificationChannelInit({required this.log});
 
+  /// Throws when the request cannot be sent.
   Future<NotificationCaps> initialize(BandLink link) async {
     log('→ notification caps');
     final waiter = link.awaitEndpointPayload(notificationEndpoint);
-    final ok = await link.sendEndpointPayload(
+    await link.sendEndpointPayload(
       notificationEndpoint,
       [notificationCapsRequest],
       encrypt: true,
     );
-    if (!ok) return NotificationCaps.v4;
 
     final reply = await waiter;
     if (reply == null || reply.isEmpty) {

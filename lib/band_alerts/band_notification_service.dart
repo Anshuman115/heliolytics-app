@@ -14,59 +14,51 @@ const int notificationCallStateStart = 0x00;
 const int notificationCallStateEnd = 0x02;
 const int bandAlertsMaxNotificationBodyLen = 240;
 
-/// Encrypted alert payloads on endpoint 0x001e.
 class BandNotificationService {
   final void Function(String) log;
   BandNotificationService({required this.log});
 
-  Future<bool> sendIncomingCall(
+  /// Every send throws when the strap link fails.
+  Future<void> sendIncomingCall(
     BandLink link, {
     String? name,
     String? number,
-  }) =>
-      _send(link, _callPayload(incoming: true, name: name, number: number));
+  }) => _send(link, _callPayload(incoming: true, name: name, number: number));
 
-  Future<bool> sendCallEnd(BandLink link) =>
+  Future<void> sendCallEnd(BandLink link) =>
       _send(link, _callPayload(incoming: false));
 
-  Future<bool> sendAppNotification(
+  Future<void> sendAppNotification(
     BandLink link, {
     required int id,
     required String packageId,
     String? title,
     String? body,
     String? appName,
-    NotificationCaps caps = NotificationCaps.v4,
-  }) {
-    return _send(
-      link,
-      _appPayload(
-        id: id,
-        packageId: packageId,
-        title: title,
-        body: body,
-        appName: appName,
-        caps: caps,
-      ),
-    );
-  }
+    required NotificationCaps caps,
+  }) => _send(
+    link,
+    _appPayload(
+      id: id,
+      packageId: packageId,
+      title: title,
+      body: body,
+      appName: appName,
+      caps: caps,
+    ),
+  );
 
-  Future<bool> _send(BandLink link, List<int> payload) async {
-    final ok = await link.sendEndpointPayload(
+  Future<void> _send(BandLink link, List<int> payload) async {
+    await link.sendEndpointPayload(
       notificationEndpoint,
       payload,
       encrypt: true,
     );
-    if (ok) {
-      final hex = payload
-          .take(20)
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join(' ');
-      log('→ alert sent (${payload.length}B) $hex…');
-    } else {
-      log('✗ alert send failed');
-    }
-    return ok;
+    final hex = payload
+        .take(20)
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join(' ');
+    log('→ alert sent (${payload.length}B) $hex…');
   }
 
   List<int> _callPayload({

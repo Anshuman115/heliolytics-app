@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
-import 'package:heliolytics/health/heart_rate/hr_sample.dart';
+import 'package:heliolytics/health/data/hr_sample.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
@@ -12,7 +12,6 @@ import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
 
 import 'package:heliolytics/api/metrics_api_transport.dart';
-import 'package:heliolytics/health/activity/activity_history_provider.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 void main() {
@@ -24,10 +23,8 @@ void main() {
     final loads = <Future<Object?>>[
       container.read(dayBundleProvider('2026-08-01').future),
       container.read(detailMetricsProvider('2026-08-01').future),
-      container.read(metricTrendProvider(7).future),
       container.read(metricTrendRangeProvider((from: '2026-07-01', to: '2026-08-01')).future),
       container.read(metricComparisonProvider('2026-08-01').future),
-      container.read(activityHistoryProvider.future),
     ];
     await Future.wait(loads.map((load) =>
       expectLater(load, throwsA(isA<ApiNotConfigured>()))));
@@ -54,7 +51,7 @@ void main() {
     addTearDown(container.dispose);
 
     await expectLater(
-      container.read(metricTrendProvider(7).future),
+      container.read(metricTrendRangeProvider((from: '2026-07-26', to: '2026-08-01')).future),
       throwsA(same(expected)),
     );
   });
@@ -84,7 +81,8 @@ class _FailingTrendClient extends _TestMetricsApiClient {
   final Object error;
 
   @override
-  Future<List<DayMetric>> fetchDays({int? windowDays}) => Future.error(error);
+  Future<List<DayMetric>> fetchDaysBetween({required String from, required String to}) =>
+      Future.error(error);
 }
 
 class _FailingDetailClient extends _TestMetricsApiClient {

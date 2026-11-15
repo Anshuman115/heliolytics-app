@@ -8,7 +8,6 @@ import 'package:heliolytics/ui/formatters.dart';
 const _zones = [StressZone.low, StressZone.medium, StressZone.high];
 
 
-/// Proportional bar + per-zone durations for one stress split.
 class StressZoneSplit extends StatelessWidget {
   final StressSplit split;
 

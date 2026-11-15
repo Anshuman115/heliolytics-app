@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:heliolytics/api/api_key.dart';
+import 'package:heliolytics/api/config/api_config.dart';
 import 'package:heliolytics/core/build_config.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
-import 'package:heliolytics/api/api_key.dart';
 
-/// Secure-storage slots for the API origin and phone key.
 const String apiBaseUrlStorageKey = 'api_base_url';
 const String apiKeyStorageKey = 'api_key';
 
@@ -14,30 +14,21 @@ class ApiConfigStorage {
 
   final AuthKeyStore _store;
 
-  Future<String?> readBaseUrl() async {
-    final value = await _store.read(apiBaseUrlStorageKey);
-    return (value == null || value.isEmpty) ? null : value;
-  }
-
-  Future<String?> readApiKey() async {
-    final value = await _store.read(apiKeyStorageKey);
+  /// The stored value for [key], or null when absent or empty.
+  Future<String?> read(String key) async {
+    final value = await _store.read(key);
     return (value == null || value.isEmpty) ? null : value;
   }
 
   Future<bool> isConfigured() async {
-    final base = await readBaseUrl();
-    if (base == null) return false;
-    final key = await readApiKey();
-    return key != null && ApiKey.validatePhone(key) == null;
+    final base = await read(apiBaseUrlStorageKey);
+    final key = await read(apiKeyStorageKey);
+    return base != null && key != null && ApiKey.validatePhone(key) == null;
   }
 
-  /// Stores validated settings. Throws [ApiKeyFormatException] before writing.
-  Future<void> save({required String baseUrl, required String apiKey}) async {
-    final nextKey = apiKey.trim();
-    final error = ApiKey.validatePhone(nextKey);
-    if (error != null) throw ApiKeyFormatException(error);
-    await _store.write(apiBaseUrlStorageKey, baseUrl.trim());
-    await _store.write(apiKeyStorageKey, nextKey);
+  Future<void> save(ApiConfig config) async {
+    await _store.write(apiBaseUrlStorageKey, config.baseUrl);
+    await _store.write(apiKeyStorageKey, config.apiKey);
   }
 
   Future<void> clear() async {
@@ -47,7 +38,7 @@ class ApiConfigStorage {
 
   /// Seeds the optional build-time origin when nothing is stored yet.
   Future<void> ensureDevDefaults() async {
-    final url = await readBaseUrl();
+    final url = await read(apiBaseUrlStorageKey);
     if (url == null && defaultApiUrl.isNotEmpty) {
       await _store.write(apiBaseUrlStorageKey, defaultApiUrl);
     }

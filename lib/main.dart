@@ -6,7 +6,6 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:heliolytics/app/app_router.dart';
 import 'package:heliolytics/ui/components/helio_backdrop.dart';
 import 'package:heliolytics/ui/theme/helio_theme.dart';
-import 'package:heliolytics/app/bluetooth_prompt_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/core/secure_store/secure_key_store.dart';
@@ -28,12 +27,13 @@ Future<void> main() async {
     log: (message) => AppLogger.instance.log(message, tag: 'cache'),
   );
 
-  final store = SecureKeyStore();
+  final container = ProviderContainer(
+    overrides: [authKeyStoreProvider.overrideWithValue(SecureKeyStore())],
+  );
 
-  // Seeds an optional build-time API origin.
-  await ApiConfigStorage(store).ensureDevDefaults();
+  await container.read(apiConfigStorageProvider).ensureDevDefaults();
 
-  final auth = AuthKeyStorage(store: store);
+  final auth = container.read(authKeyStorageProvider);
   if (defaultStrapAuthKey.isNotEmpty && !await auth.hasKey()) {
     await auth.save(defaultStrapAuthKey);
   }
@@ -42,8 +42,8 @@ Future<void> main() async {
   }
 
   runApp(
-    ProviderScope(
-      overrides: [authKeyStoreProvider.overrideWithValue(store)],
+    UncontrolledProviderScope(
+      container: container,
       child: const HeliolyticsApp(),
     ),
   );
@@ -54,32 +54,12 @@ class HeliolyticsApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final router = ref.watch(appRouterProvider);
-    ref.listen<bool>(bluetoothPromptProvider, (prev, next) {
-      if (next != true) return;
-      final ctx = router.routerDelegate.navigatorKey.currentContext;
-      ref.read(bluetoothPromptProvider.notifier).state = false;
-      if (ctx == null) return;
-      showDialog(
-        context: ctx,
-        builder: (_) => AlertDialog(
-          title: const Text('Bluetooth is off'),
-          content: const Text('Turn on Bluetooth to sync with your strap.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
-    });
     return MaterialApp.router(
       title: 'Heliolytics',
       debugShowCheckedModeBanner: false,
       theme: buildHelioTheme(),
       themeMode: ThemeMode.dark,
-      routerConfig: router,
+      routerConfig: ref.watch(appRouterProvider),
       // One ambient gradient behind every route; scaffolds are
       // transparent so it shows through consistently.
       builder: (context, child) =>

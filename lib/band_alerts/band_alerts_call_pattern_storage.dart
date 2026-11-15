@@ -11,14 +11,12 @@ class BandAlertsCallPatternStorage {
   final AuthKeyStore _store;
   BandAlertsCallPatternStorage(this._store);
 
-  /// The saved call pattern, or the default when none is saved or it is invalid.
   Future<VibrationPattern> load() async {
     final raw = await _store.read(bandAlertsCallPatternKey);
     if (raw == null || raw.isEmpty) return VibrationPattern.callDefault;
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return VibrationPattern.callDefault;
-      return VibrationPattern.tryFrom(decoded.whereType<int>()) ??
+      return VibrationPattern.tryFromJson(decoded) ??
           VibrationPattern.callDefault;
     } on FormatException catch (e) {
       AppLogger.instance.log(

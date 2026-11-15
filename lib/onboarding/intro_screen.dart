@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
@@ -8,16 +7,12 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 
-class IntroScreen extends ConsumerWidget {
+class IntroScreen extends StatelessWidget {
   const IntroScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(onboardingProvider).onboardingComplete) {
-      return const SizedBox.shrink();
-    }
+  Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Padding(

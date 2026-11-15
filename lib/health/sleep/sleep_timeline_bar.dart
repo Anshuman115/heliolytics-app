@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
+import 'package:heliolytics/health/data/sleep_stage.dart';
 import 'package:heliolytics/ui/hatch.dart';
+import 'package:heliolytics/health/sleep/sleep_colors.dart';
 
 class SleepTimelineBar extends StatelessWidget {
   const SleepTimelineBar({

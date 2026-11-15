@@ -38,12 +38,13 @@ class LiveHrStream {
     log('← live HR ack (${payload.length}B): $hex');
   }
 
+  /// Throws when the strap exposes no heart-rate characteristic.
   Future<void> start() async {
     if (_running) return;
     final char = hrChar;
     if (char == null) {
       log('✗ live HR char not found');
-      return;
+      throw StateError('Strap has no heart-rate characteristic');
     }
     log('→ live HR start');
     await comms.send(

@@ -1,13 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:heliolytics/health/activity/activity_metric.dart';
+import 'package:heliolytics/health/data/activity_metric.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
-import 'package:heliolytics/health/heart_rate/hr_sample.dart';
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
-import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/health/data/hr_sample.dart';
+import 'package:heliolytics/health/data/sleep_stage.dart';
+import 'package:heliolytics/health/data/sync_coverage.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/api_dio.dart';
@@ -36,14 +36,6 @@ class MetricsApiClient {
 
   final MetricsApiTransport _transport;
 
-  Future<List<DayMetric>> fetchDays({int? windowDays}) async {
-    const path = '/api/daily-metrics';
-    final data = await _transport.getJsonObject(
-      path,
-      query: windowDays == null ? null : _summaryRange(path, windowDays),
-    );
-    return _dayList(data, path);
-  }
 
   Future<List<DayMetric>> fetchDaysBetween({
     required String from,
@@ -59,14 +51,6 @@ class MetricsApiClient {
   }
 
 
-  Future<List<ActivityMetric>> fetchActivities({int? windowDays}) async {
-    const path = '/api/activities';
-    final data = await _transport.getJsonObject(
-      path,
-      query: windowDays == null ? null : _summaryRange(path, windowDays),
-    );
-    return _activityList(data, path);
-  }
 
 
   Future<List<HealthSample>> fetchSeriesForDay(String dayKey) async {

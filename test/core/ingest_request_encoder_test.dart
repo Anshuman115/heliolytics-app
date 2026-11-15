@@ -25,7 +25,6 @@ SyncPayload _payload({
     catalog: const SessionCatalog(
       sessionId: 'sess-0001',
       chunked: [],
-      unsolicited: [],
     ),
     rawByCode:
         raw ??

@@ -23,7 +23,7 @@ class BandAlertsSettingsScreen extends ConsumerWidget {
     final busy = alerts.isLoading;
 
     return Scaffold(
-      appBar: HelioTopBar(showBack: true, onBack: () => context.pop(), title: 'Band Alerts'),
+      appBar: const HelioTopBar(showBack: true, title: 'Band Alerts'),
       body: ListView(
         padding: const EdgeInsets.all(HelioSpacing.lg),
         children: [

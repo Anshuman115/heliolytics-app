@@ -44,7 +44,7 @@ class HomeActivitiesSection extends StatelessWidget {
           child: Column(
             children: [
               ...activities.map((activity) {
-                return ActivityRow.compact(
+                return ActivityCompactRow(
                   icon: sportIcon(activity.sportType, name: activity.title),
                   title: activity.title,
                   duration: formatDurationSec(activity.durationSec),

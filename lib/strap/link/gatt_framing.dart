@@ -1,19 +1,15 @@
 import 'dart:typed_data';
 import 'package:heliolytics/core/crypto.dart';
 
-/// Huami-2021 / ZeppOS chunked transport over GATT chars
-/// 0x0016 (write) and 0x0017 (notify). Multiplexes logical "endpoints"
-/// (auth = 0x0082, activity-fetch control = 0x004b, …) onto one char pair.
-///
-/// Huami 2021 chunked encoder/decoder for ZeppOS BLE transport.
-/// Framing + encryption in
-/// research/protocol/zeppos_ble_handshake.md.
+/// Huami-2021 / ZeppOS chunked transport over GATT chars 0x0016 (write) and
+/// 0x0017 (notify). Multiplexes logical "endpoints" (auth = 0x0082,
+/// activity-fetch control = 0x004b, …) onto one char pair. See
+/// docs/protocol/ble-protocol.md.
 ///
 /// Encryption (post-auth, GB scheme): per-message AES-128-ECB key =
 /// sessionKey[i] ^ writeHandle; plaintext = data ‖ seq(4 LE) ‖ crc32(4 LE),
 /// zero-padded to a 16-byte multiple. The frame's length field stays the
 /// ORIGINAL length; the decoder recomputes the padded ciphertext length.
-
 class GattChunkEncoder {
   int mtu;
   int _writeHandle = 0;

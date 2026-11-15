@@ -5,7 +5,6 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
 
-/// Top-bar toggle that starts/stops the live heart-rate stream.
 class LiveHrButton extends ConsumerWidget {
   final LiveHrState live;
 
@@ -29,10 +28,19 @@ class LiveHrButton extends ConsumerWidget {
 
     final isLive = live.isLive;
     return GestureDetector(
-      onTap: () {
-        // ref.read, not a cached notifier — the provider may have rebuilt.
+      onTap: () async {
         final notifier = ref.read(liveHrProvider.notifier);
-        isLive ? notifier.stopMonitoring() : notifier.startMonitoring();
+        if (isLive) {
+          await notifier.stopMonitoring();
+          return;
+        }
+        await notifier.startMonitoring();
+        final error = ref.read(liveHrProvider).errorMessage;
+        if (error != null && context.mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error)));
+        }
       },
       child: Padding(
         padding: const EdgeInsets.only(right: HelioSpacing.md),

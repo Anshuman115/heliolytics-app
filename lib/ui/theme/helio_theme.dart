@@ -26,14 +26,6 @@ ThemeData buildHelioTheme() {
       bodySmall: HelioTypography.bodyMuted,
       labelSmall: HelioTypography.capsLabel,
     ),
-    cardTheme: CardThemeData(
-      color: HelioColors.surface,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(HelioRadii.card),
-      ),
-    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: HelioColors.canvas,
       elevation: 0,
@@ -57,6 +49,10 @@ ThemeData buildHelioTheme() {
         borderRadius: BorderRadius.circular(HelioRadii.card),
         borderSide: const BorderSide(color: HelioColors.sleepBlue),
       ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(HelioRadii.card),
+        borderSide: const BorderSide(color: HelioColors.error),
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -78,24 +74,6 @@ ThemeData buildHelioTheme() {
         ),
       ),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: HelioColors.surface,
-      indicatorColor: HelioColors.surfaceElevated,
-      labelTextStyle: WidgetStateProperty.resolveWith((states) {
-        final selected = states.contains(WidgetState.selected);
-        return HelioTypography.navLabel.copyWith(
-          color: selected ? HelioColors.textPrimary : HelioColors.textMuted,
-        );
-      }),
-      iconTheme: WidgetStateProperty.resolveWith((states) {
-        final selected = states.contains(WidgetState.selected);
-        return IconThemeData(
-          color: selected ? HelioColors.textPrimary : HelioColors.textMuted,
-          size: 22,
-        );
-      }),
-    ),
-    dividerColor: HelioColors.border,
     splashColor: HelioColors.textPrimary.withValues(alpha: 0.06),
     highlightColor: HelioColors.textPrimary.withValues(alpha: 0.04),
   );

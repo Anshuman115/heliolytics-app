@@ -7,7 +7,6 @@ import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// State for the raw strap dump feature.
 enum DumpPhase { idle, connecting, fetching, done, error }
 
 class DumpState {
@@ -96,7 +95,6 @@ class StrapDumpNotifier extends Notifier<DumpState> {
             );
           });
 
-      // Save full log to file in the dump directory
       await _saveLogFile(result.dumpDir);
 
       state = state.copyWith(
@@ -115,7 +113,6 @@ class StrapDumpNotifier extends Notifier<DumpState> {
     }
   }
 
-  /// Write full log to dump_log.txt in the dump directory.
   Future<void> _saveLogFile(String dumpDir) async {
     try {
       final logFile = File('$dumpDir/dump_log.txt');
@@ -144,11 +141,10 @@ class StrapDumpNotifier extends Notifier<DumpState> {
     );
   }
 
-  /// Share ONLY the log (works even if dump failed/partial).
+  /// Shares only the log; works for a failed or partial dump.
   Future<void> shareLogs() async {
     final dir = state.dumpDir;
 
-    // If we have a dump dir, save and share from there
     if (dir != null) {
       await _saveLogFile(dir);
       final logFile = File('$dir/dump_log.txt');
@@ -161,7 +157,6 @@ class StrapDumpNotifier extends Notifier<DumpState> {
       }
     }
 
-    // Fallback: share logs as text if no dump dir yet
     if (_logs.isNotEmpty) {
       await Share.share(_logs.join('\n'), subject: 'Heliolytics dump log');
     }

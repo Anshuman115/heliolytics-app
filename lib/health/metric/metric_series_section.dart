@@ -4,7 +4,7 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/metric/metric_stats_row.dart';
 import 'package:heliolytics/health/metric/minute_series_chart.dart';
 
@@ -36,7 +36,7 @@ class MetricSeriesSection extends StatelessWidget {
         if (samples.isNotEmpty) ...[
           MetricStatsRow(
             stats: stats,
-            unit: definition.unit,
+            definition: definition,
             includeAverage: false,
           ),
           const SizedBox(height: HelioSpacing.md),
@@ -45,7 +45,7 @@ class MetricSeriesSection extends StatelessWidget {
             child: MinuteSeriesChart(
               samples: samples,
               color: definition.color,
-              unit: definition.unit,
+              definition: definition,
               height: 220,
               maxPoints: 480,
             ),
@@ -63,15 +63,8 @@ class MetricSeriesSection extends StatelessWidget {
   }
 
   String _average(double? value) {
-    if (value == null) return _dailyValue() ?? '—';
+    if (value == null) return definition.scalarValue(day) ?? '—';
     return definition.formatValue(value);
   }
 
-  String? _dailyValue() {
-    final metric = day;
-    if (metric == null) return null;
-    final value = definition.summaryValue(metric);
-    if (value == '—') return null;
-    return definition.unit.isEmpty ? value : '$value ${definition.unit}';
-  }
 }

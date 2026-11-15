@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
+import 'package:heliolytics/health/data/sleep_stage.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/sleep/sleep_hypnogram_chart.dart';
 

@@ -1,11 +1,9 @@
-import 'package:heliolytics/health/heart_rate/hr_sample.dart';
+import 'package:heliolytics/health/data/hr_sample.dart';
 
 /// HR-zone lower bounds as a fraction of max HR (rest + standard 5-zone model).
-/// Zone i spans [hrZoneLowerFractions[i], next) of max HR.
 const List<double> hrZoneLowerFractions = [0.0, 0.5, 0.6, 0.7, 0.8, 0.9];
 const int defaultMaxHrFallback = 190;
 
-/// One heart-rate zone with its bpm bounds and accumulated time.
 class HrZone {
   final int index; // 0 (rest) .. 5 (max)
   final int lowBpm;
@@ -22,12 +20,10 @@ class HrZone {
 
 class HrZoneBreakdown {
   final List<HrZone> zones; // ascending, index 0..5
-  final int referenceMaxHr;
   final int totalSeconds;
 
   const HrZoneBreakdown({
     required this.zones,
-    required this.referenceMaxHr,
     required this.totalSeconds,
   });
 
@@ -70,7 +66,7 @@ HrZoneBreakdown computeHrZones(List<HeartRateSample> samples, {int? maxHr}) {
         seconds: acc[i],
       ),
   ];
-  return HrZoneBreakdown(zones: zones, referenceMaxHr: ref, totalSeconds: total);
+  return HrZoneBreakdown(zones: zones, totalSeconds: total);
 }
 
 int _zoneFor(int bpm, List<int> bounds) {

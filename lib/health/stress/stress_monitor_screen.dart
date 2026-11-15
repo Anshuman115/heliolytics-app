@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/app/routes.dart';
-import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
+import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
@@ -63,7 +63,7 @@ class StressMonitorScreen extends ConsumerWidget {
           ),
         ],
       ),
-      bottomNavigationBar: HelioBottomNav.orb(
+      bottomNavigationBar: HelioOrbBar(
         onOrbTap: () => context.push(Routes.profileView),
       ),
     );

@@ -7,7 +7,7 @@ import 'package:heliolytics/strap/health_config/strap_health_constants.dart';
 abstract interface class HealthConfigPort {
   Future<Uint8List?> awaitEndpointPayload(int endpoint, {Duration timeout});
 
-  Future<bool> sendEndpointPayload(
+  Future<void> sendEndpointPayload(
     int endpoint,
     Uint8List payload, {
     required bool encrypt,
@@ -32,7 +32,7 @@ class BandLinkHealthConfigPort implements HealthConfigPort {
   }) => link.awaitEndpointPayload(endpoint, timeout: timeout);
 
   @override
-  Future<bool> sendEndpointPayload(
+  Future<void> sendEndpointPayload(
     int endpoint,
     Uint8List payload, {
     required bool encrypt,

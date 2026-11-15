@@ -4,7 +4,8 @@ import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/monitor/metric_assessment.dart';
 import 'package:heliolytics/health/monitor/metric_baseline.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
+import 'package:heliolytics/health/stress/stress_zones.dart';
 
 /// Minimum half-width of a typical band, per metric. Without a floor, a very
 /// steady metric yields a hair-thin band and every trivial wobble reads as
@@ -21,7 +22,6 @@ const double healthSkinTempBandC = 0.2;
 const double healthSpo2MinPct = 95;
 const double healthSpo2MaxPct = 100;
 
-/// One row of the health monitor, ready to render.
 class HealthReading {
   final String label;
   final IconData icon;
@@ -29,8 +29,7 @@ class HealthReading {
   final String unit;
   final MetricAssessment assessment;
 
-  /// Metric id for the drill-down route, or null if the card is not tappable.
-  final String? metricId;
+  final String metricId;
 
   const HealthReading({
     required this.label,
@@ -38,33 +37,22 @@ class HealthReading {
     required this.value,
     required this.unit,
     required this.assessment,
-    this.metricId,
+    required this.metricId,
   });
 }
 
-HealthReading _reading(
-  String id,
-  DayMetric day,
-  MetricAssessment assessment, {
-  String? label,
-  IconData? icon,
-  String? Function(DayMetric)? displayValue,
-  String? unit,
-}) {
+HealthReading _reading(String id, DayMetric day, MetricAssessment assessment) {
   final definition = MetricCatalog.byId(id)!;
   return HealthReading(
-    label: label ?? definition.readingTitle,
-    icon: icon ?? definition.readingIcon,
-    value: displayValue != null
-        ? displayValue(day)
-        : (definition.value(day) == null ? null : definition.summaryValue(day)),
-    unit: unit ?? definition.readingUnit,
+    label: definition.readingTitle,
+    icon: definition.readingIcon,
+    value: definition.readingValue(day),
+    unit: definition.readingUnit,
     assessment: assessment,
     metricId: definition.id,
   );
 }
 
-/// Prior days only, most recent first.
 List<DayMetric> _priorDays(List<DayMetric> all, String dayKey) {
   final prior = all.where((d) => d.dayKey.compareTo(dayKey) < 0).toList()
     ..sort((a, b) => b.dayKey.compareTo(a.dayKey));
@@ -84,100 +72,88 @@ MetricBaseline? _baselineOf(
   return computeMetricBaseline(vals, bandFloor: bandFloor);
 }
 
-String _signed(double v) => '${v >= 0 ? '+' : ''}${v.toStringAsFixed(2)}';
-
-MetricAssessment _availability(Object? value) =>
-    value == null ? MetricAssessment.noData : MetricAssessment.recorded;
-
-/// Builds every health-monitor reading for [day], judged against the user's own
-/// history in [allDays].
-List<HealthReading> buildHealthReadings({
-  required DayMetric day,
-  required List<DayMetric> allDays,
-}) {
+Map<String, MetricAssessment> healthMetricAssessments(
+  DayMetric day,
+  List<DayMetric> allDays,
+) {
   final prior = _priorDays(allDays, day.dayKey);
-
-  final respBase = _baselineOf(
-    prior,
-    (d) => d.respRate,
-    bandFloor: healthBandFloorRespRate,
-  );
-  final rhrBase = _baselineOf(
-    prior,
-    (d) => d.restingHr,
-    bandFloor: healthBandFloorRestingHr,
-  );
-  final hrvBase = _baselineOf(
-    prior,
-    (d) => d.hrvRmssd,
-    bandFloor: healthBandFloorHrv,
-  );
-
-  return [
-    _reading('resp_rate', day,
-      assessAgainstBaseline(day.respRate, respBase, decimals: 1)),
-    if (day.hasMeasuredSpo2)
-      _reading('spo2', day, assessAgainstRange(
-        day.spo2Avg,
-        min: healthSpo2MinPct,
-        max: healthSpo2MaxPct,
-        unit: '%',
+  final assessments = <String, MetricAssessment>{
+    for (final entry in const {
+      'resp_rate': healthBandFloorRespRate,
+      'rhr': healthBandFloorRestingHr,
+      'hrv': healthBandFloorHrv,
+    }.entries)
+      entry.key: assessAgainstBaseline(
+        MetricCatalog.byId(entry.key)!.value(day)?.toDouble(),
+        _baselineOf(
+          prior,
+          (day) => MetricCatalog.byId(entry.key)!.value(day)?.toDouble(),
+          bandFloor: entry.value,
+        ),
         decimals: 1,
-      )),
-    _reading('rhr', day,
-      assessAgainstBaseline(day.restingHr, rhrBase, decimals: 1)),
-    _reading('hrv', day,
-      assessAgainstBaseline(day.hrvRmssd, hrvBase, decimals: 1)),
-    _reading('temperature', day, assessDeviation(
+      ),
+    'spo2': assessAgainstRange(
+      MetricCatalog.byId('spo2')!.value(day)?.toDouble(),
+      min: healthSpo2MinPct,
+      max: healthSpo2MaxPct,
+      unit: '%',
+      decimals: 1,
+    ),
+    'temperature': assessDeviation(
       day.skinTempDeviationC,
       band: healthSkinTempBandC,
       decimals: 2,
-    ), displayValue: (day) => day.skinTempDeviationC == null ? null : _signed(day.skinTempDeviationC!)),
+    ),
+    'stress': day.stressAvg == null
+        ? MetricAssessment.noData
+        : MetricAssessment(
+            tier: stressZoneOf(day.stressAvg!) == StressZone.low
+                ? MetricTier.optimal
+                : MetricTier.caution,
+            label: stressZoneLabel(stressZoneOf(day.stressAvg!)),
+          ),
+  };
+  return assessments;
+}
+
+List<HealthReading> _readings(
+  List<String> ids,
+  DayMetric day,
+  List<DayMetric> allDays,
+) {
+  final assessments = healthMetricAssessments(day, allDays);
+  return [
+    for (final id in ids)
+      if (MetricCatalog.byId(id)!.showReadingWithoutValue ||
+          MetricCatalog.byId(id)!.value(day) != null)
+        _reading(
+          id,
+          day,
+          assessments[id] ??
+              (MetricCatalog.byId(id)!.value(day) == null
+                  ? MetricAssessment.noData
+                  : MetricAssessment.recorded),
+        ),
   ];
 }
 
-/// Builds the home-screen reading grid from the selected day's bundle only.
+List<HealthReading> buildHealthReadings({
+  required DayMetric day,
+  required List<DayMetric> allDays,
+}) => _readings(
+  const ['resp_rate', 'spo2', 'rhr', 'hrv', 'temperature'],
+  day,
+  allDays,
+);
+
 List<HealthReading> buildHomeHealthReadings({
   required DayBundle bundle,
   required List<DayMetric> allDays,
-}) {
-  final day = bundle.day;
-  if (day == null) return const [];
-  final prior = _priorDays(allDays, day.dayKey);
-  final rhrBase = _baselineOf(
-    prior,
-    (d) => d.restingHr,
-    bandFloor: healthBandFloorRestingHr,
-  );
-  final hrvBase = _baselineOf(
-    prior,
-    (d) => d.hrvRmssd,
-    bandFloor: healthBandFloorHrv,
-  );
-
-  return [
-    _reading('hrv', day,
-      assessAgainstBaseline(day.hrvRmssd, hrvBase, decimals: 1)),
-    _reading('rhr', day,
-      assessAgainstBaseline(day.restingHr, rhrBase, decimals: 1)),
-    if (day.hasMeasuredSpo2)
-      _reading('spo2', day, assessAgainstRange(
-        day.spo2Avg,
-        min: healthSpo2MinPct,
-        max: healthSpo2MaxPct,
-        unit: '%',
-        decimals: 1,
-      )),
-    _reading('calories', day, _availability(day.workoutCalories)),
-    _reading('sleep', day, _availability(day.sleepMins),
-      label: 'HOURS OF SLEEP', icon: Icons.bedtime_outlined,
-      displayValue: (day) => day.sleepMins == null ? null : (day.sleepMins! / 60).toStringAsFixed(1),
-      unit: 'h'),
-    _reading('sleep_efficiency', day, _availability(day.sleepEfficiencyPct)),
-    _reading('avg_hr', day, _availability(day.avgHr)),
-    _reading('sleep', day, _availability(day.timeInBedMins),
-      label: 'TIME IN BED', icon: Icons.king_bed_outlined,
-      displayValue: (day) => day.timeInBedMins == null ? null : (day.timeInBedMins! / 60).toStringAsFixed(1),
-      unit: 'h'),
-  ];
-}
+}) => bundle.day == null ? const [] : _readings(
+  const [
+    'hrv', 'rhr', 'spo2', 'calories', 'sleep_hours',
+    'sleep_efficiency', 'avg_hr', 'time_in_bed',
+  ],
+  bundle.day!,
+  allDays,
+);

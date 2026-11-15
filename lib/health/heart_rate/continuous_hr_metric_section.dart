@@ -4,8 +4,8 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
-import 'package:heliolytics/health/heart_rate/hr_sample.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/data/hr_sample.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/heart_rate/hr_chart_samples.dart';
 import 'package:heliolytics/health/metric/metric_stats_row.dart';
@@ -24,9 +24,8 @@ class ContinuousHrMetricSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stats = MetricStats.fromHeartRate(samples);
-    final latest = samples.isEmpty ? null : samples.last;
-    final resting = day?.restingHr?.round().toString();
-    final value = latest?.bpm.toString() ?? resting ?? '—';
+    final reading = resolveHeartRate(day: day, samples: samples);
+    final value = reading.bpm?.toString() ?? '—';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -39,15 +38,15 @@ class ContinuousHrMetricSection extends StatelessWidget {
             ),
           ),
         ),
-        if (latest != null)
+        if (reading.at != null)
           Center(
             child: Text(
-              'Latest at ${formatChartTime(latest.sampledAt)}',
+              'Latest at ${formatChartTime(reading.at!)}',
               style: HelioTypography.bodyMuted,
             ),
           ),
         const SizedBox(height: HelioSpacing.lg),
-        MetricStatsRow(stats: stats, unit: 'bpm'),
+        MetricStatsRow(stats: stats, definition: MetricCatalog.byId('continuous_hr')!),
         const SizedBox(height: HelioSpacing.md),
         if (samples.isNotEmpty)
           HelioSurfaceCard(
@@ -55,7 +54,7 @@ class ContinuousHrMetricSection extends StatelessWidget {
             child: MinuteSeriesChart(
               samples: heartRateAsChartSamples(samples),
               color: HelioColors.restingHr,
-              unit: 'bpm',
+              definition: MetricCatalog.byId('continuous_hr')!,
               height: 280,
               maxPoints: 1200,
               showDots: false,

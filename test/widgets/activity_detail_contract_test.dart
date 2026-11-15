@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/health/activity/activity_detail_payload.dart';
-import 'package:heliolytics/health/activity/activity_metric.dart';
+import 'package:heliolytics/health/data/activity_metric.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/activity/activity_detail_screen.dart';
 

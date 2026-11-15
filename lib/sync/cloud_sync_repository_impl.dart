@@ -1,34 +1,21 @@
 import 'package:dio/dio.dart';
 
-import 'package:heliolytics/sync/ingest_result.dart';
-import 'package:heliolytics/sync/sync_payload.dart';
-import 'package:heliolytics/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/api/api_endpoint_policy.dart';
-import 'package:heliolytics/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/sync/cloud_sync_repository.dart';
+import 'package:heliolytics/sync/ingest_request_encoder.dart';
+import 'package:heliolytics/sync/ingest_result.dart';
 import 'package:heliolytics/sync/prepared_upload.dart';
-import 'package:heliolytics/api/request_signer.dart';
+import 'package:heliolytics/sync/sync_payload.dart';
 
 class CloudSyncRepositoryImpl implements CloudSyncRepository {
-  CloudSyncRepositoryImpl({
-    required ApiConfigStorage config,
-    required Dio dio,
-    ApiEndpointPolicy? policy,
-    RequestSigner? signer,
-    IngestRequestEncoder? encoder,
-  }) : _transport = MetricsApiTransport(
-         config,
-         dio: dio,
-         policy: policy,
-         signer: signer,
-       ),
-       _encoder = encoder ?? IngestRequestEncoder();
+  CloudSyncRepositoryImpl({required ApiConfigStorage config, required Dio dio})
+    : _transport = MetricsApiTransport(config, dio: dio);
 
   static const String ingestPath = '/api/ingest';
 
   final MetricsApiTransport _transport;
-  final IngestRequestEncoder _encoder;
+  final IngestRequestEncoder _encoder = IngestRequestEncoder();
 
   PreparedUpload? _prepared;
 
@@ -43,10 +30,9 @@ class CloudSyncRepositoryImpl implements CloudSyncRepository {
       final data = _transport.decodeJsonObject(ingestPath, response);
       return IngestResult.fromJson(data, expectedSessionId: prepared.sessionId);
     }
-    throw _transport.errorFor(ingestPath, response);
+    throw MetricsApiException.forResponse(path: ingestPath, response: response);
   }
 
-  /// Reuses the prepared body only while the payload content is unchanged.
   Future<PreparedUpload> _preparedFor(SyncPayload payload) async {
     final fingerprint = payloadFingerprint(payload);
     final cached = _prepared;

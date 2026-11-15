@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/app/routes.dart';
-import 'package:heliolytics/api/config/helio_cloud_banner.dart';
+import 'package:heliolytics/ui/components/helio_cloud_banner.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
@@ -62,7 +62,7 @@ class HomeScreen extends ConsumerWidget {
             title: 'No metrics yet',
             message: 'Sync your strap to load health data.',
             actionLabel: 'Open Settings',
-            onAction: () => goToHelioSettings(ref),
+            onAction: () => goToHelioTab(ref, HelioTab.more),
           ),
         ],
       );
@@ -93,7 +93,7 @@ class HomeScreen extends ConsumerWidget {
         HomeMyDaySection(
           day: day,
           onTap: () => open('readiness'),
-          onAddTap: () => goToHelioTab(ref, 2),
+          onAddTap: () => goToHelioTab(ref, HelioTab.activity),
         ),
         if (bundle.mainSleep case final sleep?) ...[
           const SizedBox(height: HelioSpacing.lg),

@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/app/routes.dart';
+import 'package:heliolytics/onboarding/setup_step_page.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
-import 'package:heliolytics/ui/components/helio_top_bar.dart';
-import 'package:heliolytics/ui/components/helio_wizard_step_header.dart';
-import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
 class SetupBluetoothScreen extends StatefulWidget {
@@ -45,31 +43,19 @@ class _SetupBluetoothScreenState extends State<SetupBluetoothScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: HelioTopBar(showBack: true, onBack: () => context.pop()),
-      body: Padding(
-        padding: const EdgeInsets.all(HelioSpacing.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            HelioWizardStepHeader(
-              step: SetupWizard.stepNumber(Routes.setupBluetooth),
-              totalSteps: SetupWizard.stepCount,
-              title: 'Turn on Bluetooth',
-            ),
-            const SizedBox(height: HelioSpacing.lg),
-            Text(
-              'Heliolytics needs Bluetooth on to find and pair your strap.',
-              style: HelioTypography.bodyMuted,
-            ),
-            const Spacer(),
-            HelioPrimaryButton(
-              label: 'Enable Bluetooth',
-              loading: _requesting,
-              onPressed: _enable,
-            ),
-          ],
+    return SetupStepPage(
+      route: Routes.setupBluetooth,
+      title: 'Turn on Bluetooth',
+      children: [
+        Text(
+          'Heliolytics needs Bluetooth on to find and pair your strap.',
+          style: HelioTypography.bodyMuted,
         ),
+      ],
+      action: HelioPrimaryButton(
+        label: 'Enable Bluetooth',
+        loading: _requesting,
+        onPressed: _enable,
       ),
     );
   }

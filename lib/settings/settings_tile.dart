@@ -4,7 +4,6 @@ import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
-/// ALL-CAPS section header for a Settings group.
 class SettingsSectionLabel extends StatelessWidget {
   final String text;
   const SettingsSectionLabel(this.text, {super.key});
@@ -26,7 +25,6 @@ class SettingsSectionLabel extends StatelessWidget {
   }
 }
 
-/// Tappable Settings row: icon, title/subtitle, optional status dot, chevron.
 class SettingsTile extends StatelessWidget {
   final IconData icon;
   final Color iconColor;

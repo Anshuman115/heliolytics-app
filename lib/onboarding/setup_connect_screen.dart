@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/app/routes.dart';
+import 'package:heliolytics/onboarding/setup_step_page.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
-import 'package:heliolytics/ui/components/helio_top_bar.dart';
-import 'package:heliolytics/ui/components/helio_wizard_step_header.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/sync/session_state.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
+
+enum _Attempt { connecting, connected, failed }
 
 class SetupConnectScreen extends ConsumerStatefulWidget {
   const SetupConnectScreen({super.key});
@@ -19,69 +19,46 @@ class SetupConnectScreen extends ConsumerStatefulWidget {
 }
 
 class _SetupConnectScreenState extends ConsumerState<SetupConnectScreen> {
+  _Attempt _attempt = _Attempt.connecting;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
   }
 
-  Future<void> _connect() =>
-      ref.read(syncOrchestratorProvider.notifier).connectForSetup();
+  Future<void> _connect() async {
+    setState(() => _attempt = _Attempt.connecting);
+    final ok = await ref
+        .read(syncOrchestratorProvider.notifier)
+        .connectForSetup();
+    if (!mounted) return;
+    setState(() => _attempt = ok ? _Attempt.connected : _Attempt.failed);
+    if (ok) context.push(SetupWizard.after(Routes.setupConnect));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final snap = ref.watch(syncOrchestratorProvider);
-    ref.listen(syncOrchestratorProvider, (prev, next) {
-      if (next.state == SessionState.connected) {
-        context.push(SetupWizard.after(Routes.setupConnect));
-      }
-    });
+    final error = ref.watch(syncOrchestratorProvider);
 
-    return Scaffold(
-      appBar: HelioTopBar(showBack: true, onBack: () => context.pop()),
-      body: Padding(
-        padding: const EdgeInsets.all(HelioSpacing.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            HelioWizardStepHeader(
-              step: SetupWizard.stepNumber(Routes.setupConnect),
-              totalSteps: SetupWizard.stepCount,
-              title: 'Connecting',
-            ),
-            const SizedBox(height: HelioSpacing.xl),
-            _step(
-              'Connecting',
-              snap.state != SessionState.idle &&
-                  snap.state != SessionState.noAuthKey,
-            ),
-            _step('Authenticating', _pastAuthentication(snap.state)),
-            _step('Connected', snap.state == SessionState.connected),
-            if (snap.state == SessionState.error) ...[
-              const SizedBox(height: HelioSpacing.lg),
-              Text(
-                snap.errorMessage ?? 'Connection failed',
-                style: HelioTypography.bodyMuted,
-              ),
-              const SizedBox(height: HelioSpacing.md),
-              HelioPrimaryButton(label: 'Retry', onPressed: _connect),
-            ],
-          ],
-        ),
-      ),
+    return SetupStepPage(
+      route: Routes.setupConnect,
+      title: 'Connecting',
+      children: [
+        _step('Connecting', true),
+        // Authentication happens inside the connection attempt, so it is
+        // shown as done once the attempt has finished, either way.
+        _step('Authenticating', _attempt != _Attempt.connecting),
+        _step('Connected', _attempt == _Attempt.connected),
+        if (_attempt == _Attempt.failed) ...[
+          const SizedBox(height: HelioSpacing.lg),
+          Text(error ?? 'Connection failed', style: HelioTypography.bodyMuted),
+          const SizedBox(height: HelioSpacing.md),
+          HelioPrimaryButton(label: 'Retry', onPressed: _connect),
+        ],
+      ],
     );
   }
-
-  /// Authentication happens inside the connection attempt, so it is shown as
-  /// done once the attempt has finished, successfully or not.
-  static bool _pastAuthentication(SessionState state) => switch (state) {
-    SessionState.connected ||
-    SessionState.fetching ||
-    SessionState.error => true,
-    SessionState.noAuthKey ||
-    SessionState.idle ||
-    SessionState.connecting => false,
-  };
 
   Widget _step(String label, bool done) {
     return Padding(

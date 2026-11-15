@@ -3,13 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
-import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
+import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/profile/profile_overview_content.dart';
 import 'package:heliolytics/profile/profile_history_section.dart';
+import 'package:heliolytics/health/day_async_body.dart';
 
 class ProfileOverviewScreen extends ConsumerWidget {
   const ProfileOverviewScreen({super.key});
@@ -17,11 +18,11 @@ class ProfileOverviewScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(onboardingProvider).profile;
-    final bundle = ref.watch(dayBundleProvider(ref.watch(todayDayKeyProvider)));
+    final dayKey = ref.watch(todayDayKeyProvider);
+    final bundle = ref.watch(dayBundleProvider(dayKey));
     return Scaffold(
       appBar: HelioTopBar(
         showBack: true,
-        onBack: () => context.pop(),
         title: 'Profile',
         actions: [
           IconButton(
@@ -41,9 +42,10 @@ class ProfileOverviewScreen extends ConsumerWidget {
         children: [
           ProfileIdentity(profile: profile),
           const SizedBox(height: HelioSpacing.lg),
-          bundle.when(
-            loading: () => const SizedBox(height: 180),
-            error: (_, __) => const SizedBox.shrink(),
+          DayAsyncBody(
+            dayKey: dayKey,
+            value: bundle,
+            scrollable: false,
             data: (data) => ProfileTodaySummary(day: data.day),
           ),
           const SizedBox(height: HelioSpacing.xl),
@@ -52,7 +54,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
           ProfileDataSection(profile: profile),
         ],
       ),
-      bottomNavigationBar: const HelioBottomNav.orb(),
+      bottomNavigationBar: const HelioOrbBar(),
     );
   }
 }

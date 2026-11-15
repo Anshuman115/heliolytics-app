@@ -13,7 +13,6 @@ void selectDay(WidgetRef ref, String dayKey) {
   ref.read(selectedDayKeyProvider.notifier).state = dayKey;
 }
 
-/// Next selectable day key; null when [delta] would pass IST today.
 String? stepDayKey(String current, int delta, {DateTime? now}) {
   final next = shiftDayKey(current, delta);
   return next.compareTo(todayDayKey(now: now)) > 0 ? null : next;

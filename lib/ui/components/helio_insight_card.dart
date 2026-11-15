@@ -41,8 +41,6 @@ class HelioInsightCard extends StatelessWidget {
                 color: titleColor,
               ),
             ),
-            const Spacer(),
-            const Icon(Icons.chevron_right, color: HelioColors.textMuted),
           ],
         ),
         const SizedBox(height: HelioSpacing.md),

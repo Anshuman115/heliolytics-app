@@ -1,6 +1,6 @@
-import 'package:heliolytics/health/activity/activity_metric.dart';
+import 'package:heliolytics/health/data/activity_metric.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
+import 'package:heliolytics/health/data/sleep_stage.dart';
 
 /// Everything the selected day shows, from three C3 endpoints.
 class DayBundle {
@@ -11,8 +11,6 @@ class DayBundle {
   final SleepDay? sleep;
   final List<ActivityMetric> activities;
 
-  bool get hasData =>
-      day != null || (sleep?.hasAnySession ?? false) || activities.isNotEmpty;
 
   SleepSession? get mainSleep => sleep?.main;
 

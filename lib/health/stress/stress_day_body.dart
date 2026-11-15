@@ -3,17 +3,14 @@ import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
+import 'package:heliolytics/health/data/sleep_stage.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_day_chart.dart';
 import 'package:heliolytics/health/stress/stress_gauge.dart';
 import 'package:heliolytics/health/stress/stress_sleep_summary_card.dart';
 import 'package:heliolytics/health/stress/stress_zone_split.dart';
-import 'package:heliolytics/ui/sample_window.dart';
 
-/// Everything below the top bar on the stress screen: gauge, day trace, and
-/// the time-in-band breakdown.
 class StressDayBody extends StatelessWidget {
   final List<HealthSample> samples;
   final List<SleepSession> sleepEntries;
@@ -55,28 +52,17 @@ class StressDayBody extends StatelessWidget {
         const SizedBox(height: HelioSpacing.xl),
         StressDayChart(samples: samples, spans: _sleepSpans()),
         const SizedBox(height: HelioSpacing.xl),
-        StressSleepSummaryCard(samples: _sleepSamples()),
+        StressSleepSummaryCard(
+          dayKey: samples.first.dayKey,
+          samples: stressSamplesInSleep(samples, sleepEntries),
+        ),
         const SizedBox(height: HelioSpacing.xl),
         _totalDayCard(split),
       ],
     );
   }
 
-  List<HealthSample> _sleepSamples() {
-    final windows = [
-      for (final sleep in sleepEntries)
-        (start: sleep.startedAt, end: sleep.endedAt),
-    ];
-    return samples
-        .where(
-          (sample) => windows.any(
-            (window) => inSampleWindow(sample.sampledAt, window.start, window.end),
-          ),
-        )
-        .toList();
-  }
 
-  /// Sleep windows for this day, shaded behind the trace.
   List<StressSpan> _sleepSpans() {
     return [
       for (final s in sleepEntries)

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:heliolytics/ui/tokens/helio_colors.dart';
-import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
@@ -55,26 +53,7 @@ class HelioTextField extends StatelessWidget {
             hintText: hint,
             errorText: errorText,
             suffixIcon: suffix,
-            filled: true,
-            fillColor: HelioColors.surfaceElevated,
             counterText: '',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(HelioRadii.card),
-              borderSide: const BorderSide(color: HelioColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(HelioRadii.card),
-              borderSide: const BorderSide(color: HelioColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(HelioRadii.card),
-              borderSide: const BorderSide(color: HelioColors.sleepBlue),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(HelioRadii.card),
-              borderSide: const BorderSide(color: HelioColors.error),
-            ),
-            hintStyle: HelioTypography.bodyMuted,
           ),
         ),
       ],

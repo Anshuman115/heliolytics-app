@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:heliolytics/health/activity/activity_history_provider.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/health_data_revision.dart';
 import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
@@ -22,10 +21,6 @@ class HealthDataRefreshCoordinator {
     await _ref.read(dayBundleProvider(dayKey).future);
   }
 
-  Future<void> refreshActivityHistory() async {
-    _ref.invalidate(activityHistoryProvider);
-    await _ref.read(activityHistoryProvider.future);
-  }
 
   /// Runs after a confirmed upload or profile recomputation.
   Future<void> afterSync() async {

@@ -1,6 +1,5 @@
 import 'package:heliolytics/health/monitor/metric_baseline.dart';
 
-/// How a reading compares to what is normal for this user.
 enum MetricTier {
   /// Inside the typical band, or inside a clinically normal range.
   optimal,
@@ -12,11 +11,9 @@ enum MetricTier {
   unknown,
 }
 
-/// A reading plus the one-line verdict shown on its card.
 class MetricAssessment {
   final MetricTier tier;
 
-  /// Chip text, e.g. "near 16.1", "low < 37", "within 95% - 100%".
   final String label;
 
   const MetricAssessment({required this.tier, required this.label});

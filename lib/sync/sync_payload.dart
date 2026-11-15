@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:heliolytics/sync/session.dart';
 import 'package:heliolytics/sync/session_catalog.dart';
 
-/// In-memory BLE session — uploaded to Go API, no local .bin files.
+/// A fetched session held in memory until the server accepts its upload.
 class SyncPayload {
   final Session session;
   final SessionCatalog catalog;

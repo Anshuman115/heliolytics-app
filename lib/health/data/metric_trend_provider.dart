@@ -10,19 +10,6 @@ const int metricTrendWeekDays = 7;
 const int metricTrendMonthDays = 30;
 const int metricTrendSixMonthsDays = 180;
 
-final metricTrendProvider = FutureProvider.family<List<DayMetric>, int>((
-  ref,
-  days,
-) async {
-  ref.watch(healthDataRevisionProvider);
-  final configured = await ref.watch(apiConfiguredProvider.future);
-  if (!configured) throw const ApiNotConfigured();
-  final result = await ref
-      .read(metricsApiClientProvider)
-      .fetchDays(windowDays: days);
-  result.sort((a, b) => a.dayKey.compareTo(b.dayKey));
-  return result.length > days ? result.sublist(result.length - days) : result;
-});
 
 final metricTrendRangeProvider =
     FutureProvider.family<List<DayMetric>, ({String from, String to})>((

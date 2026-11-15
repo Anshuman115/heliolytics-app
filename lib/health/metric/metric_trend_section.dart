@@ -4,9 +4,9 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
-import 'package:heliolytics/core/ist_time.dart';
+import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/health/metric/daily_metric_trend_chart.dart';
 import 'package:heliolytics/health/metric/metric_trend_controls.dart';
@@ -31,7 +31,7 @@ class _MetricTrendSectionState extends ConsumerState<MetricTrendSection> {
   Widget build(BuildContext context) {
     final (from, to) = _periodBounds();
     final asyncDays = ref.watch(
-      metricTrendRangeProvider((from: dayKeyFor(from), to: dayKeyFor(to))),
+      metricTrendRangeProvider((from: from, to: to)),
     );
     final points =
         asyncDays.valueOrNull
@@ -72,7 +72,7 @@ class _MetricTrendSectionState extends ConsumerState<MetricTrendSection> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: _Average(value: average, unit: widget.definition.unit),
+                child: _Average(value: average, definition: widget.definition),
               ),
               MetricTrendDateNav(
                 label: _periodLabel(from, to),
@@ -90,7 +90,7 @@ class _MetricTrendSectionState extends ConsumerState<MetricTrendSection> {
           DailyMetricTrendChart(
             points: points,
             color: widget.definition.color,
-            unit: widget.definition.unit,
+            definition: widget.definition,
           ),
         ],
       ),
@@ -98,27 +98,24 @@ class _MetricTrendSectionState extends ConsumerState<MetricTrendSection> {
   }
 
 
-  (DateTime, DateTime) _periodBounds() {
-    final anchor = widget.anchorDayKey == null
-        ? istToday()
-        : dayKeyToDate(widget.anchorDayKey!);
-    final today = DateTime.utc(anchor.year, anchor.month, anchor.day);
-    final to = today.subtract(Duration(days: days * periodOffset));
-    return (to.subtract(Duration(days: days - 1)), to);
+  (String, String) _periodBounds() {
+    final anchor = widget.anchorDayKey ?? ref.watch<String>(todayDayKeyProvider);
+    final to = shiftDayKey(anchor, -days * periodOffset);
+    return (shiftDayKey(to, -(days - 1)), to);
   }
 
 
-  String _periodLabel(DateTime from, DateTime to) {
-    final start = DateFormat('MMM d').format(from).toUpperCase();
-    final end = DateFormat('MMM d, yy').format(to).toUpperCase();
+  String _periodLabel(String from, String to) {
+    final start = DateFormat('MMM d').format(dayKeyToDate(from)).toUpperCase();
+    final end = DateFormat('MMM d, yy').format(dayKeyToDate(to)).toUpperCase();
     return '$start - $end';
   }
 }
 
 class _Average extends StatelessWidget {
-  const _Average({required this.value, required this.unit});
+  const _Average({required this.value, required this.definition});
   final double? value;
-  final String unit;
+  final MetricDef definition;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -127,7 +124,7 @@ class _Average extends StatelessWidget {
       Text('AVERAGE', style: HelioTypography.capsLabel),
       const SizedBox(height: HelioSpacing.xs),
       Text(
-        formatMetricValue(value, unit),
+        definition.formatValue(value),
         style: HelioTypography.scoreLarge.copyWith(fontSize: 36),
       ),
     ],

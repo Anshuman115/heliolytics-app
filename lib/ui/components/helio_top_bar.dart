@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
+/// App bar with a centred title or widget. [showBack] pops the current route;
+/// pass [leading] instead for any other left-hand action.
 class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showBack;
-  final VoidCallback? onBack;
   final String? title;
   final Widget? center;
   final Widget? leading;
@@ -15,7 +17,6 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
   const HelioTopBar({
     super.key,
     this.showBack = false,
-    this.onBack,
     this.title,
     this.center,
     this.leading,
@@ -23,8 +24,11 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions = const [],
   });
 
+  static Size sizeFor({required bool safeTop}) =>
+      Size.fromHeight(safeTop ? 84 : 60);
+
   @override
-  Size get preferredSize => Size.fromHeight(safeTop ? 84 : 60);
+  Size get preferredSize => sizeFor(safeTop: safeTop);
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +42,7 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
             Center(child: _center()),
             Positioned(
               left: showBack ? -10 : 0,
-              child: SizedBox(width: 160, child: _leading()),
+              child: SizedBox(width: 160, child: _leading(context)),
             ),
             Positioned(
               right: showBack ? -5 : 0,
@@ -51,14 +55,14 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
     return safeTop ? SafeArea(bottom: false, child: bar) : bar;
   }
 
-  Widget _leading() {
+  Widget _leading(BuildContext context) {
     if (showBack) {
       return Align(
         alignment: Alignment.centerLeft,
         child: IconButton(
           padding: EdgeInsets.zero,
           icon: const Icon(Icons.chevron_left, size: 48),
-          onPressed: onBack,
+          onPressed: () => context.pop(),
         ),
       );
     }

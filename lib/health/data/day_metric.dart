@@ -1,4 +1,4 @@
-import 'package:heliolytics/health/recovery/readiness_components.dart';
+import 'package:heliolytics/health/data/readiness_components.dart';
 
 /// One day of consolidated C3 daily metrics. Missing measurements stay null.
 class DayMetric {

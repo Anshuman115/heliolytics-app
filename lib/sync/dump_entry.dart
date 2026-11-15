@@ -1,6 +1,5 @@
+import 'package:heliolytics/core/ist_time.dart' show formatRoundStartIst;
 import 'package:heliolytics/strap/fetch/sync_page_anchor.dart';
-import 'package:heliolytics/core/ist_time.dart'
-    show formatRoundStartIst, parseRoundStartIst;
 import 'package:heliolytics/sync/dump_status.dart';
 
 class DumpEntry {
@@ -8,7 +7,6 @@ class DumpEntry {
   final DumpStatus status;
   final int samples, bytes;
   final String? file;
-  final String? errorByte;
 
   /// Device-reported roundStart from the first fetch round (round-relative types).
   final DateTime? roundStart;
@@ -22,7 +20,6 @@ class DumpEntry {
     required this.samples,
     required this.bytes,
     this.file,
-    this.errorByte,
     this.roundStart,
     this.roundSegments = const [],
   });
@@ -33,29 +30,8 @@ class DumpEntry {
     'samples': samples,
     'bytes': bytes,
     if (file != null) 'file': file,
-    if (errorByte != null) 'errorByte': errorByte,
     if (roundStart != null) 'roundStart': formatRoundStartIst(roundStart!),
     if (roundSegments.isNotEmpty)
       'roundSegments': roundSegments.map((s) => s.toJson()).toList(),
   };
-
-  factory DumpEntry.fromJson(Map<String, dynamic> j) => DumpEntry(
-    code: j['code'] as String,
-    status: DumpStatusX.parse(j['status'] as String),
-    samples: (j['samples'] as num).toInt(),
-    bytes: (j['bytes'] as num).toInt(),
-    file: j['file'] as String?,
-    errorByte: j['errorByte'] as String?,
-    roundStart: j['roundStart'] != null
-        ? parseRoundStartIst(j['roundStart'] as String)
-        : null,
-    roundSegments:
-        (j['roundSegments'] as List<dynamic>?)
-            ?.map(
-              (e) =>
-                  SyncPageAnchor.fromJson(Map<String, dynamic>.from(e as Map)),
-            )
-            .toList() ??
-        const [],
-  );
 }

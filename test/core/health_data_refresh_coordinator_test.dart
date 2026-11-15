@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
-import 'package:heliolytics/health/activity/activity_history_provider.dart';
-import 'package:heliolytics/api/config/api_config_form_provider.dart';
+import 'package:heliolytics/api/config/api_config.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
@@ -67,17 +67,12 @@ void main() {
           built('bundle');
           return DayBundle(day: _day(key));
         }),
-        activityHistoryProvider.overrideWith((ref) async {
-          ref.watch(healthDataRevisionProvider);
-          built('history');
-          return const ActivityHistory();
-        }),
         detailMetricsProvider.overrideWith((ref, key) async {
           ref.watch(healthDataRevisionProvider);
           built('detail');
           return const DetailMetrics();
         }),
-        metricTrendProvider.overrideWith((ref, days) async {
+        metricTrendRangeProvider.overrideWith((ref, range) async {
           ref.watch(healthDataRevisionProvider);
           built('trend');
           return const <DayMetric>[];
@@ -91,14 +86,17 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await container.read(apiConfigFormProvider.future);
     await _loadHealthData(container, dayKey);
     expect(builds.values, everyElement(1));
     events.clear();
 
+    final storage = container.read(apiConfigStorageProvider);
     await container
-        .read(apiConfigFormProvider.notifier)
-        .save('https://new.example', _key);
+        .read(healthDataRefreshCoordinatorProvider)
+        .replaceApiConfiguration(
+          save: () =>
+              storage.save(ApiConfig.parse('https://new.example', _key)),
+        );
 
     final firstWrite = events.indexWhere((event) => event.startsWith('write:'));
     expect(firstWrite, isNonNegative);
@@ -109,39 +107,13 @@ void main() {
     await _loadHealthData(container, dayKey);
     expect(builds.values, everyElement(2));
   });
-
-  test('saving an invalid key fails before touching caches', () async {
-    final events = <String>[];
-    final store = _MemoryAuthKeyStore({
-      'api_base_url': 'https://old.example',
-      'api_key': _key,
-    }, events);
-    final container = ProviderContainer(
-      overrides: [
-        authKeyStoreProvider.overrideWithValue(store),
-        dailyBundleCacheStorageProvider.overrideWithValue(
-          _RecordingBundleCache(events),
-        ),
-      ],
-    );
-    addTearDown(container.dispose);
-
-    await expectLater(
-      container
-          .read(apiConfigFormProvider.notifier)
-          .save('https://new.example', _key.replaceFirst('phone', 'web')),
-      throwsA(anything),
-    );
-    expect(events, isEmpty);
-  });
 }
 
 Future<void> _loadHealthData(ProviderContainer container, String dayKey) async {
   await Future.wait<dynamic>([
     container.read(dayBundleProvider(dayKey).future),
-    container.read(activityHistoryProvider.future),
     container.read(detailMetricsProvider(dayKey).future),
-    container.read(metricTrendProvider(7).future),
+    container.read(metricTrendRangeProvider((from: '2026-07-26', to: dayKey)).future),
     container.read(syncStatusProvider.future),
   ]);
 }

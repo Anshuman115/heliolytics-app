@@ -21,7 +21,6 @@ enum ReadinessStatus {
   };
 }
 
-/// Display band for a stored readiness score.
 enum ReadinessBand {
   good,
   fair,

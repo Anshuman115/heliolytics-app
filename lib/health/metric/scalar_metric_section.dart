@@ -3,7 +3,7 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class ScalarMetricSection extends StatelessWidget {
   const ScalarMetricSection({

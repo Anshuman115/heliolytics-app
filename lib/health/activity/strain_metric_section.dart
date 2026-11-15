@@ -6,8 +6,8 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
-import 'package:heliolytics/health/heart_rate/hr_sample.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/data/hr_sample.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/heart_rate/hr_zones.dart';
@@ -32,7 +32,7 @@ class StrainMetricSection extends ConsumerWidget {
     final upper = _seconds(zones, 4, 5);
     final history =
         ref.watch(metricComparisonProvider(day.dayKey)).valueOrNull ?? const [];
-    final baseline = _average(history, (item) => item.trainingLoad);
+    final baseline = MetricStats.fromDays(history, (item) => item.trainingLoad).avg;
     final load = day.trainingLoad;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,9 +109,4 @@ class StrainMetricSection extends ConsumerWidget {
       .fold(0, (total, zone) => total + zone.seconds);
 
 
-  double? _average(List<DayMetric> days, double? Function(DayMetric) select) {
-    final values = days.map(select).whereType<double>().toList();
-    if (values.isEmpty) return null;
-    return values.reduce((a, b) => a + b) / values.length;
-  }
 }

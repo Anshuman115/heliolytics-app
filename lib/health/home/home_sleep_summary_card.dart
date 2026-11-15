@@ -4,8 +4,9 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
+import 'package:heliolytics/health/data/sleep_stage.dart';
 import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/health/sleep/sleep_colors.dart';
 
 class HomeSleepSummaryCard extends StatelessWidget {
   const HomeSleepSummaryCard({

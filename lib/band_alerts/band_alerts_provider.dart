@@ -1,24 +1,25 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/band_alerts/notification_caps.dart';
+import 'package:heliolytics/band_alerts/band_alerts_app_patterns_provider.dart';
+import 'package:heliolytics/band_alerts/band_alerts_call_pattern_provider.dart';
 import 'package:heliolytics/band_alerts/band_alerts_config.dart';
-import 'package:heliolytics/band_alerts/band_alerts_readiness.dart';
-import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:heliolytics/band_alerts/band_alerts_forwarder.dart';
-import 'package:heliolytics/strap/link/band_session_provider.dart';
+import 'package:heliolytics/band_alerts/band_alerts_init.dart';
 import 'package:heliolytics/band_alerts/band_alerts_permissions.dart';
 import 'package:heliolytics/band_alerts/band_alerts_platform.dart';
-import 'package:heliolytics/band_alerts/band_alerts_init.dart';
+import 'package:heliolytics/band_alerts/notification_caps.dart';
 import 'package:heliolytics/band_alerts/band_alerts_prefs_storage.dart';
+import 'package:heliolytics/band_alerts/band_alerts_readiness.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/strap/link/band_session_provider.dart';
+import 'package:heliolytics/strap/link/band_session_state.dart';
 
 class BandAlertsState {
   final BandAlertsConfig config;
   final BandAlertsReadiness readiness;
   final bool isLoading;
   final String? errorMessage;
-  final NotificationCaps notificationCaps;
   final String? lastForwardStatus;
 
   const BandAlertsState({
@@ -26,7 +27,6 @@ class BandAlertsState {
     this.readiness = const BandAlertsReadiness(),
     this.isLoading = true,
     this.errorMessage,
-    this.notificationCaps = NotificationCaps.v4,
     this.lastForwardStatus,
   });
 
@@ -37,7 +37,6 @@ class BandAlertsState {
     BandAlertsReadiness? readiness,
     bool? isLoading,
     String? errorMessage,
-    NotificationCaps? notificationCaps,
     String? lastForwardStatus,
     bool clearError = false,
   }) =>
@@ -46,7 +45,6 @@ class BandAlertsState {
         readiness: readiness ?? this.readiness,
         isLoading: isLoading ?? this.isLoading,
         errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
-        notificationCaps: notificationCaps ?? this.notificationCaps,
         lastForwardStatus: lastForwardStatus ?? this.lastForwardStatus,
       );
 }
@@ -54,39 +52,31 @@ class BandAlertsState {
 class BandAlertsNotifier extends Notifier<BandAlertsState> {
   final _permissions = BandAlertsPermissions();
   BandLease? _lease;
+  BandAlertsForwarder? _forwarder;
 
   void _log(String msg) =>
       AppLogger.instance.log(msg, tag: 'band_alerts');
 
-  void setForwardStatus(String msg) {
-    state = state.copyWith(lastForwardStatus: msg);
-  }
-
   @override
   BandAlertsState build() {
     ref.keepAlive();
+    ref.onDispose(() => _forwarder?.stop());
     _bootstrap();
     return const BandAlertsState();
   }
 
   Future<void> _bootstrap() async {
     final storage = ref.read(bandAlertsPrefsStorageProvider);
-    var config = await storage.load();
+    final config = await storage.load();
     final readiness = await _permissions.check(config);
     state = BandAlertsState(config: config, readiness: readiness);
 
-    if (config.enabled && !readiness.isReadyFor(config)) {
-      config = config.copyWith(enabled: false);
-      await storage.save(config);
-      state = state.copyWith(config: config, isLoading: false);
-      return;
-    }
-
     if (config.enabled) {
-      final ok = await _activate(config);
-      if (!ok) {
-        state = state.copyWith(isLoading: false);
-        return;
+      if (readiness.isReadyFor(config)) {
+        final failure = await _activate(config);
+        if (failure != null) await _disable(error: failure);
+      } else {
+        await _disable();
       }
     }
     state = state.copyWith(isLoading: false);
@@ -103,25 +93,23 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
   }
 
   Future<bool> setEnabled(bool enabled) async {
-    if (enabled) {
-      await refreshReadiness();
-      if (!state.isReady) {
-        state = state.copyWith(
-          errorMessage: 'Complete setup before enabling band alerts',
-        );
-        return false;
-      }
-      final ok = await _activate(state.config);
-      if (!ok) return false;
-      final next = state.config.copyWith(enabled: true);
-      await ref.read(bandAlertsPrefsStorageProvider).save(next);
-      state = state.copyWith(config: next, clearError: true);
+    if (!enabled) {
+      await _disable();
       return true;
     }
-
-    await _deactivate();
-    ref.read(bandAlertsForwarderProvider.notifier).stop();
-    final next = state.config.copyWith(enabled: false);
+    await refreshReadiness();
+    if (!state.isReady) {
+      state = state.copyWith(
+        errorMessage: 'Complete setup before enabling band alerts',
+      );
+      return false;
+    }
+    final failure = await _activate(state.config);
+    if (failure != null) {
+      await _disable(error: failure);
+      return false;
+    }
+    final next = state.config.copyWith(enabled: true);
     await ref.read(bandAlertsPrefsStorageProvider).save(next);
     state = state.copyWith(config: next, clearError: true);
     return true;
@@ -156,91 +144,101 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
   }
 
   Future<void> _persistConfig(BandAlertsConfig next) async {
-    final wasEnabled = state.config.enabled;
     await ref.read(bandAlertsPrefsStorageProvider).save(next);
     final readiness = await _permissions.check(next);
     state = state.copyWith(config: next, readiness: readiness);
 
-    if (wasEnabled && !readiness.isReadyFor(next)) {
-      await setEnabled(false);
-    } else if (next.enabled && readiness.isReadyFor(next)) {
-      if (!await _activate(next)) await setEnabled(false);
+    if (!next.enabled) return;
+    if (!readiness.isReadyFor(next)) {
+      await _disable();
+      return;
     }
+    final failure = await _activate(next);
+    if (failure != null) await _disable(error: failure);
   }
 
   /// Holds the band lease for as long as alerts are on. Calling it again while
   /// active re-runs strap setup for the changed [config] on the same lease.
-  Future<bool> _activate(BandAlertsConfig config) async {
+  /// Returns null on success, else the user-facing failure; a failure leaves
+  /// nothing held.
+  Future<String?> _activate(BandAlertsConfig config) async {
     if (_lease == null) {
       try {
         final lease = await ref
             .read(bandSessionProvider.notifier)
             .open(BandSessionOp.bandAlerts);
-        lease.link.addDisconnectListener(_onLinkLost);
         _lease = lease;
+        unawaited(lease.lost.then((_) => _onLinkLost(lease)));
       } on BandUnavailable catch (e) {
-        state = state.copyWith(errorMessage: e.message);
-        return false;
+        return e.message;
       }
     }
 
     final link = _lease!.link;
-    final forwarder = ref.read(bandAlertsForwarderProvider.notifier);
-    forwarder.start(link);
-
-    final init = await BandAlertsInitService(
-      log: _log,
-    ).run(link, forwardCalls: config.forwardCalls);
-    if (!init.success) {
-      forwarder.stop();
-      _releaseLease();
-      state = state.copyWith(
-        errorMessage: 'Strap setup failed — close Zepp if open, then retry',
-      );
-      return false;
+    final NotificationCaps caps;
+    try {
+      caps = await BandAlertsInitService(
+        log: _log,
+      ).run(link, forwardCalls: config.forwardCalls);
+    } catch (e) {
+      _log('✗ band alerts init failed: $e');
+      await _teardown();
+      return 'Strap setup failed — close Zepp if open, then retry';
     }
 
-    state = state.copyWith(notificationCaps: init.notificationCaps);
+    _forwarder?.stop();
+    _forwarder = BandAlertsForwarder(
+      link: link,
+      caps: caps,
+      readConfig: () => state.config,
+      setStatus: _setForwardStatus,
+      appPattern: (pkg) =>
+          ref.read(bandAlertsAppPatternsProvider.notifier).patternFor(pkg),
+      callPattern: () => ref.read(bandAlertsCallPatternProvider),
+    )..start();
     await BandAlertsPlatform.startForeground();
     final apps = config.allowedPackages.length;
-    setForwardStatus(
+    _setForwardStatus(
       apps == 0
           ? 'Ready — add apps to allowlist for message alerts'
           : 'Ready — listening ($apps app${apps == 1 ? '' : 's'})',
     );
     _log('band alerts active — sync and live HR blocked');
-    return true;
+    return null;
   }
 
-  Future<void> _deactivate() async {
+  void _setForwardStatus(String msg) {
+    state = state.copyWith(lastForwardStatus: msg);
+  }
+
+  /// Stops forwarding and the foreground service, and releases the lease.
+  Future<void> _teardown() async {
+    _forwarder?.stop();
+    _forwarder = null;
     await BandAlertsPlatform.stopForeground();
-    _releaseLease();
-    _log('band alerts off');
-  }
-
-  void _releaseLease() {
-    final lease = _lease;
-    if (lease == null) return;
+    _lease?.release();
     _lease = null;
-    lease.link.removeDisconnectListener(_onLinkLost);
-    lease.release();
   }
 
-  void _onLinkLost() => unawaited(_handleLinkLost());
-
-  Future<void> _handleLinkLost() async {
-    if (_lease == null) return;
-    ref.read(bandAlertsForwarderProvider.notifier).stop();
-    await BandAlertsPlatform.stopForeground();
-    _releaseLease();
+  /// Turns alerts off and persists it. [error] is shown when alerts were
+  /// turned off by a failure rather than by the user.
+  Future<void> _disable({String? error}) async {
+    await _teardown();
     final next = state.config.copyWith(enabled: false);
     await ref.read(bandAlertsPrefsStorageProvider).save(next);
     state = state.copyWith(
       config: next,
-      errorMessage:
-          'Strap disconnected. Toggle band alerts off and on to recover.',
+      errorMessage: error,
+      clearError: error == null,
     );
-    _log('link lost — band alerts disabled');
+    _log('band alerts off${error == null ? '' : ' — $error'}');
+  }
+
+  Future<void> _onLinkLost(BandLease lease) async {
+    if (!identical(_lease, lease)) return;
+    await _disable(
+      error: 'Strap disconnected. Toggle band alerts off and on to recover.',
+    );
   }
 }
 

@@ -8,7 +8,6 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
-/// Wording and styling that differ between the two vibration tests.
 class _TestCopy {
   const _TestCopy({
     required this.title,
@@ -62,7 +61,6 @@ const _copy = {
   ),
 };
 
-/// Diagnostics card that runs one strap vibration test.
 class VibrationTestCard extends ConsumerWidget {
   const VibrationTestCard({super.key, required this.test});
 

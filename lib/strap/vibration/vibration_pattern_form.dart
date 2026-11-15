@@ -9,8 +9,6 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
-/// Editor for one vibration pattern. "Test now" plays the edited pattern on the
-/// strap as [type]; "Save" hands the validated pattern to [onSave].
 class VibrationPatternForm extends ConsumerStatefulWidget {
   final VibrationPattern initial;
   final VibrationPattern defaultPattern;
@@ -91,7 +89,7 @@ class _VibrationPatternFormState extends ConsumerState<VibrationPatternForm> {
           .read(bandSessionProvider.notifier)
           .withLink(
             BandSessionOp.motorProof,
-            (link) => VibrationPatternService(log: _log).testBuzz(
+            (link) => VibrationPatternService(log: _log).buzz(
               link,
               type: widget.type,
               pattern: pattern,

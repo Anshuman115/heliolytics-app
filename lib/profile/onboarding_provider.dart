@@ -19,6 +19,14 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     state = OnboardingState(onboardingComplete: complete, profile: profile);
   }
 
+  Future<void> saveProfile(UserProfile profile) async {
+    await _storage.saveProfile(profile);
+    state = OnboardingState(
+      onboardingComplete: state.onboardingComplete,
+      profile: profile,
+    );
+  }
+
   Future<void> completeOnboarding(UserProfile profile) async {
     await _storage.saveProfile(profile);
     await _storage.markOnboardingComplete();

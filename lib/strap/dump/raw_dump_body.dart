@@ -8,7 +8,6 @@ import 'package:heliolytics/ui/components/settings_action_button.dart';
 
 const _dumpAccent = Color(0xFFE040FB);
 
-/// Expanded body of the Raw Strap Dump card: progress, result, logs, actions.
 class RawDumpBody extends ConsumerWidget {
   const RawDumpBody({super.key});
 

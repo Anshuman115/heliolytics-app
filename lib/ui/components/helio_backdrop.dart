@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 
-/// Shared blue-charcoal backdrop for every app route.
 class HelioBackdrop extends StatelessWidget {
   final Widget child;
 

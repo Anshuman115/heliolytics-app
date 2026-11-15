@@ -15,10 +15,13 @@ enum ActivityKind {
     ActivityKind.auto => 'auto',
   };
 
-  String get label => switch (this) {
-    ActivityKind.workout => 'Recorded workout',
-    ActivityKind.auto => 'Auto-detected',
+  (String, String) get _labels => switch (this) {
+    ActivityKind.workout => ('Recorded workout', 'WORKOUT'),
+    ActivityKind.auto => ('Auto-detected', 'AUTO SESSION'),
   };
+
+  String get label => _labels.$1;
+  String get shortLabel => _labels.$2;
 }
 
 class ActivityMetric {
@@ -52,10 +55,7 @@ class ActivityMetric {
   final int? minHr;
   final int? steps;
 
-  bool get isWorkout => kind == ActivityKind.workout;
 
-  /// Stable identity for navigation; start time plus kind is unique per C1.
-  String get id => '${kind.wire}:${startedAt.toUtc().toIso8601String()}';
 
   factory ActivityMetric.fromJson(Map<String, dynamic> j) {
     final kind = ActivityKind.parse(j['kind']);

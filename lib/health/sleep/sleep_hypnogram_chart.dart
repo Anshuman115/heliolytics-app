@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/sleep/sleep_stage_bounds.dart';
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
+import 'package:heliolytics/health/data/sleep_stage.dart';
 import 'package:heliolytics/health/sleep/sleep_hypnogram_painter.dart';
 
-/// Timeline hypnogram: time on X, stage on Y.
 class SleepHypnogramChart extends StatelessWidget {
   const SleepHypnogramChart({super.key, required this.stages});
 

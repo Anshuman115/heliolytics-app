@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
-import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
+import 'package:heliolytics/app/helio_bottom_nav.dart';
 import 'package:heliolytics/app/app_lifecycle_scope.dart';
 import 'package:heliolytics/health/activity/activity_hub_screen.dart';
 import 'package:heliolytics/health/monitor/health_hub_screen.dart';
@@ -19,12 +19,12 @@ class HelioShell extends ConsumerStatefulWidget {
 }
 
 class _HelioShellState extends ConsumerState<HelioShell> {
-  static const _pages = [
-    HomeScreen(),
-    HealthHubScreen(),
-    ActivityHubScreen(),
-    SettingsHubScreen(),
-  ];
+  static Widget _page(HelioTab tab) => switch (tab) {
+    HelioTab.home => const HomeScreen(),
+    HelioTab.health => const HealthHubScreen(),
+    HelioTab.activity => const ActivityHubScreen(),
+    HelioTab.more => const SettingsHubScreen(),
+  };
 
   @override
   void initState() {
@@ -46,15 +46,18 @@ class _HelioShellState extends ConsumerState<HelioShell> {
             SafeArea(
               top: true,
               bottom: false,
-              child: IndexedStack(index: tab, children: _pages),
+              child: IndexedStack(
+                index: tab.index,
+                children: [for (final t in HelioTab.values) _page(t)],
+              ),
             ),
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
               child: HelioBottomNav(
-                index: tab,
-                onChanged: (i) => ref.read(helioNavProvider.notifier).state = i,
+                selected: tab,
+                onChanged: (next) => goToHelioTab(ref, next),
                 onOrbTap: () => context.push(Routes.profileView),
               ),
             ),

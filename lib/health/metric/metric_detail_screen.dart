@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/app/routes.dart';
-import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
+import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
@@ -10,7 +10,7 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';
@@ -59,7 +59,7 @@ class MetricDetailScreen extends ConsumerWidget {
         value: bundle,
         data: (data) => _loaded(definition, data, detail),
       ),
-      bottomNavigationBar: HelioBottomNav.orb(
+      bottomNavigationBar: HelioOrbBar(
         onOrbTap: () => context.push(Routes.profileView),
       ),
     );
@@ -156,7 +156,7 @@ class MetricDetailScreen extends ConsumerWidget {
   }
 
   PreferredSizeWidget _topBar(BuildContext context) =>
-      HelioTopBar(showBack: true, onBack: () => context.pop());
+      const HelioTopBar(showBack: true);
 
   Widget _unknown(BuildContext context) => Scaffold(
     appBar: _topBar(context),

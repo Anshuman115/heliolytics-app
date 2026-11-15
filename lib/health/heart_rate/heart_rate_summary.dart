@@ -6,6 +6,7 @@ import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/health/heart_rate/heart_rate_bpm_hero.dart';
+import 'package:heliolytics/health/heart_rate/hr_chart_samples.dart';
 
 class HeartRateSummary extends ConsumerWidget {
   const HeartRateSummary({super.key, required this.day, required this.dayKey});
@@ -18,24 +19,20 @@ class HeartRateSummary extends ConsumerWidget {
     final live = ref.watch(liveHrProvider);
     final detail = ref.watch(detailMetricsProvider(dayKey)).valueOrNull;
     final heartRate = detail?.heartRateFor(dayKey) ?? const [];
-    final latest = heartRate.isEmpty ? null : heartRate.last;
-    final isLive = live.isLive && live.bpm != null;
-    final resting = day?.restingHr?.round();
-    final bpm = isLive ? live.bpm : (latest?.bpm ?? resting);
+    final reading = resolveHeartRate(
+      day: day,
+      samples: heartRate,
+      liveBpm: live.isLive ? live.bpm : null,
+      liveAt: live.sampledAt,
+    );
 
     return GestureDetector(
       onTap: () => context.push(Routes.metric(dayKey, 'continuous_hr')),
       child: HeartRateBpmHero(
-        bpm: bpm,
-        label: isLive
-            ? 'LIVE BPM'
-            : latest != null
-            ? 'LATEST BPM'
-            : resting != null
-            ? 'RESTING BPM'
-            : 'NO DATA',
-        at: isLive ? live.sampledAt : latest?.sampledAt,
-        isLive: isLive,
+        bpm: reading.bpm,
+        label: reading.label,
+        at: reading.at,
+        isLive: reading.isLive,
       ),
     );
   }

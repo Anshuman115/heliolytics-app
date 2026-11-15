@@ -54,7 +54,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(ErrorView), findsOneWidget);
-    expect(find.text('Cloud API settings'), findsOneWidget);
+    expect(find.text('CLOUD API SETTINGS'), findsOneWidget);
   });
 
   testWidgets('a valid empty bundle is shown as no data', (tester) async {

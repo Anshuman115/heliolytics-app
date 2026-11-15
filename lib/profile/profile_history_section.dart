@@ -7,18 +7,29 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/health/day_async_body.dart';
+import 'package:heliolytics/health/data/selected_day_provider.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class ProfileHistorySection extends ConsumerWidget {
   const ProfileHistorySection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final history = ref.watch(metricTrendProvider(30)).valueOrNull;
-    if (history == null || history.isEmpty) return const SizedBox.shrink();
+    final dayKey = ref.watch(todayDayKeyProvider);
+    return DayAsyncBody(
+      dayKey: dayKey,
+      value: ref.watch(metricComparisonProvider(dayKey)),
+      scrollable: false,
+      data: _history,
+    );
+  }
 
-    final sleep = _max(history, (day) => day.sleepScore);
-    final recovery = _max(history, (day) => day.readiness);
-    final load = _max(history, (day) => day.trainingLoad);
+  Widget _history(List<DayMetric> history) {
+    if (history.isEmpty) return const SizedBox.shrink();
+    final sleep = MetricStats.fromDays(history, (day) => day.sleepScore).max?.toInt();
+    final recovery = MetricStats.fromDays(history, (day) => day.readiness).max?.toInt();
+    final load = MetricStats.fromDays(history, (day) => day.trainingLoad).max;
     final activeDays = history.where(_hasActivity).length;
     final steps = history.fold<int>(0, (sum, day) => sum + (day.steps ?? 0));
 
@@ -103,11 +114,6 @@ class ProfileHistorySection extends ConsumerWidget {
     );
   }
 
-  T? _max<T extends num>(List<DayMetric> days, T? Function(DayMetric) read) {
-    final values = days.map(read).whereType<T>().toList();
-    if (values.isEmpty) return null;
-    return values.reduce((a, b) => a > b ? a : b);
-  }
 
 
   bool _hasActivity(DayMetric day) =>

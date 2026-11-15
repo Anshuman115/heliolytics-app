@@ -16,7 +16,6 @@ class ApiEndpointException implements Exception {
 class ApiEndpointPolicy {
   const ApiEndpointPolicy({required this.allowInsecureLocal});
 
-  /// Release policy: HTTPS only.
   static const ApiEndpointPolicy production = ApiEndpointPolicy(
     allowInsecureLocal: false,
   );
@@ -46,7 +45,6 @@ class ApiEndpointPolicy {
 
   bool get _mayUsePlainHttp => !kReleaseMode && allowInsecureLocal;
 
-  /// Parses the stored origin, throwing [ApiEndpointException] when unusable.
   Uri parseOrigin(String raw) {
     final value = raw.trim();
     if (value.isEmpty) {

@@ -263,19 +263,11 @@ class HealthConfigService {
       timeout: timeout,
     );
     try {
-      final sent = await port.sendEndpointPayload(
+      await port.sendEndpointPayload(
         strapHealthConfigEndpoint,
         payload,
         encrypt: true,
       );
-      if (!sent) {
-        port.cancelEndpointPayload(strapHealthConfigEndpoint);
-        throw const HealthConfigError(
-          HealthConfigErrorKind.disconnected,
-          'HEALTH request could not be sent',
-          requiresReconnect: true,
-        );
-      }
       final response = await waiter;
       if (response == null) {
         port.cancelEndpointPayload(strapHealthConfigEndpoint);

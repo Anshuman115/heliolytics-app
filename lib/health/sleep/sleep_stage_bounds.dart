@@ -1,4 +1,4 @@
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
+import 'package:heliolytics/health/data/sleep_stage.dart';
 
 typedef SleepStageBounds = ({DateTime start, DateTime end});
 

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/sync/session_state.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
-import 'package:heliolytics/sync/sync_orchestrator.dart';
+import 'package:heliolytics/strap/auth/auth_key_status_provider.dart';
 import 'package:heliolytics/onboarding/auth_key_screen.dart';
 import 'package:heliolytics/onboarding/device_scan_screen.dart';
 import 'package:heliolytics/onboarding/intro_screen.dart';
@@ -16,7 +15,7 @@ import 'package:heliolytics/onboarding/setup_backfill_days_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_apps_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_call_pattern_screen.dart';
-import 'package:heliolytics/api/config/api_settings_screen.dart';
+import 'package:heliolytics/settings/api_settings_screen.dart';
 import 'package:heliolytics/settings/app_logs_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_settings_screen.dart';
 import 'package:heliolytics/strap/dump/diagnostics_screen.dart';
@@ -26,6 +25,7 @@ import 'package:heliolytics/health/monitor/health_monitor_screen.dart';
 import 'package:heliolytics/health/stress/stress_monitor_screen.dart';
 import 'package:heliolytics/health/metric/metric_detail_screen.dart';
 import 'package:heliolytics/app/helio_shell.dart';
+import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/health/activity/activity_detail_payload.dart';
 
@@ -34,12 +34,8 @@ final _rootKey = GlobalKey<NavigatorState>();
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.onDispose(refresh.dispose);
-  ref.listen(syncOrchestratorProvider, (prev, next) {
-    final authChanged =
-        prev?.state != next.state &&
-        (prev?.state == SessionState.noAuthKey ||
-            next.state == SessionState.noAuthKey);
-    if (authChanged) refresh.value++;
+  ref.listen(authKeyStatusProvider, (prev, next) {
+    if (prev?.valueOrNull != next.valueOrNull) refresh.value++;
   });
   ref.listen(onboardingProvider, (prev, next) {
     if (prev?.onboardingComplete != next.onboardingComplete) refresh.value++;
@@ -56,14 +52,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         if (loc == Routes.intro || loc == Routes.profile) return null;
         return Routes.intro;
       }
-      final snap = ref.read(syncOrchestratorProvider);
+      // Null until storage has been read, so the auth screen never flashes on
+      // cold start.
+      final hasKey = ref.read(authKeyStatusProvider).valueOrNull;
       final onAuth = loc == Routes.auth;
-      if (snap.state == SessionState.noAuthKey && !onAuth) return Routes.auth;
-      if (snap.state != SessionState.noAuthKey && onAuth) return Routes.home;
+      if (hasKey == false && !onAuth) return Routes.auth;
+      if (hasKey != false && onAuth) return Routes.home;
       return null;
     },
     routes: [
-      GoRoute(path: Routes.auth, builder: (_, __) => const AuthKeyScreen()),
+      GoRoute(
+        path: Routes.auth,
+        builder: (_, __) => const AuthKeyScreen(appBar: HelioTopBar()),
+      ),
       GoRoute(path: Routes.intro, builder: (_, __) => const IntroScreen()),
       GoRoute(path: Routes.profile, builder: (_, __) => const ProfileScreen()),
       GoRoute(
@@ -104,7 +105,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Routes.settingsAuthKey,
-        builder: (_, __) => const AuthKeyScreen(settingsMode: true),
+        builder: (_, __) => const AuthKeyScreen(
+          appBar: HelioTopBar(showBack: true, title: 'Auth Key'),
+          onSaved: finishAuthKeyInSettings,
+        ),
       ),
       GoRoute(
         path: Routes.settingsLogs,

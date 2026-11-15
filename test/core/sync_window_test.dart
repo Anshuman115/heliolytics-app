@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/health/data/sync_coverage.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/sync/sync_window.dart';
 

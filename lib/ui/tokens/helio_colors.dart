@@ -45,11 +45,5 @@ abstract final class HelioColors {
   static const spo2 = Color(0xFF38BDF8);
   static const temperature = Color(0xFFFFB74D);
   static const readiness = Color(0xFFA78BFA);
-
-  // HR Zones (zone palette, zone 0 = rest → zone 5 = max)
-  static const hrZone0 = Color(0xFF636366);
-  static const hrZone1 = Color(0xFF30D158);
-  static const hrZone2 = Color(0xFF64D2FF);
-  static const hrZone3 = Color(0xFFFFD60A);
 }
 

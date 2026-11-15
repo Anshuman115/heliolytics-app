@@ -188,7 +188,7 @@ void main() {
       final original = StateError('chunk failed');
       final link = BandLink((_) {});
       var lost = 0;
-      link.addDisconnectListener(() => lost++);
+      unawaited(link.lost.then((_) => lost++));
       link.comms = EncryptedEndpoint(
         writeChunk: (_) async => throw original,
         writeAck: (_) async {},
@@ -204,10 +204,13 @@ void main() {
       expect(await other, isEmpty);
       expect(link.comms, isNull);
       expect(link.isCommsReady, isFalse);
-      expect(await link.sendEndpointPayload(10, [2]), isFalse);
+      await expectLater(
+        link.sendEndpointPayload(10, [2]),
+        throwsA(isA<StateError>()),
+      );
       expect(lost, 1);
       await link.disconnect();
-      expect(lost, 1, reason: 'Lifecycle notification is not duplicated');
+      expect(lost, 1, reason: 'A link reports loss once');
     },
   );
 }

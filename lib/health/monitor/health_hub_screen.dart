@@ -13,7 +13,10 @@ import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
-import 'package:heliolytics/health/recovery/readiness_components.dart';
+import 'package:heliolytics/health/data/metric_trend_provider.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
+import 'package:heliolytics/health/monitor/health_monitor_readings.dart';
+import 'package:heliolytics/health/monitor/metric_assessment.dart';
 import 'package:heliolytics/health/monitor/health_baseline_card.dart';
 import 'package:heliolytics/health/monitor/health_signals_card.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_button.dart';
@@ -41,6 +44,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
     final dayKey = ref.watch(selectedDayKeyProvider);
     final bundle = ref.watch(dayBundleProvider(dayKey));
     final live = ref.watch(liveHrProvider);
+    final history = ref.watch(metricComparisonProvider(dayKey)).valueOrNull ?? const [];
     return Column(
       children: [
         DayTopBar(
@@ -71,7 +75,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                   else
                     _emptyHealthCard(context, dayKey),
                   const SizedBox(height: HelioSpacing.xl),
-                  _recoverySection(data.day!),
+                  _recoverySection(data.day!, history),
                   const SizedBox(height: HelioSpacing.xl),
                   HealthMonitorRow(
                     title: 'Stress monitor',
@@ -89,35 +93,13 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                     padding: EdgeInsets.zero,
                     child: Column(
                       children: [
-                        HealthSignalRow(
-                          dayKey: dayKey,
-                          label: 'HRV',
-                          value: data.day!.hrvRmssd,
-                          unit: 'ms',
-                          metricId: 'hrv',
-                        ),
-                        HealthSignalRow(
-                          dayKey: dayKey,
-                          label: 'Resting heart rate',
-                          value: data.day!.restingHr,
-                          unit: 'bpm',
-                          metricId: 'rhr',
-                        ),
-                        HealthSignalRow(
-                          dayKey: dayKey,
-                          label: 'Respiratory rate',
-                          value: data.day!.respRate,
-                          unit: 'br/min',
-                          metricId: 'resp_rate',
-                        ),
-                        HealthSignalRow(
-                          dayKey: dayKey,
-                          label: 'Blood oxygen',
-                          value: data.day!.hasMeasuredSpo2 ? data.day!.spo2Avg : null,
-                          unit: '%',
-                          metricId: 'spo2',
-                          last: true,
-                        ),
+                        for (final id in const ['hrv', 'rhr', 'resp_rate', 'spo2'])
+                          HealthSignalRow(
+                            dayKey: dayKey,
+                            definition: MetricCatalog.byId(id)!,
+                            day: data.day!,
+                            last: id == 'spo2',
+                          ),
                       ],
                     ),
                   ),
@@ -132,10 +114,11 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
     );
   }
 
-  Widget _recoverySection(DayMetric day) {
+  Widget _recoverySection(DayMetric day, List<DayMetric> history) {
     final hrv = day.hrvRmssd;
     final restingHr = day.restingHr;
-    final spo2 = day.hasMeasuredSpo2 ? day.spo2Avg : null;
+    final spo2 = MetricCatalog.byId('spo2')!.value(day);
+    final assessments = healthMetricAssessments(day, history);
     return HelioSurfaceCard(
       color: HelioColors.surfaceElevated,
       padding: const EdgeInsets.all(HelioSpacing.lg),
@@ -159,7 +142,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                 'HRV',
                 'ms',
                 Icons.favorite_outline,
-                hrv != null && hrv >= 67
+                assessments['hrv']!.tier == MetricTier.optimal
                     ? HelioColors.recoveryHigh
                     : HelioColors.textMuted,
               ),
@@ -169,7 +152,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                 'RHR',
                 'bpm',
                 Icons.accessibility,
-                restingHr != null && restingHr <= 80
+                assessments['rhr']!.tier == MetricTier.optimal
                     ? HelioColors.optimalGreen
                     : HelioColors.textMuted,
               ),
@@ -191,7 +174,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
                 'SpO2',
                 '%',
                 Icons.air,
-                spo2 != null && spo2 >= 95
+                assessments['spo2']!.tier == MetricTier.optimal
                     ? HelioColors.optimalGreen
                     : HelioColors.textMuted,
               ),
@@ -247,13 +230,9 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
     final band = day.readinessBand;
     if (band == null) return Text('—', style: HelioTypography.bodyMuted);
     return Text(
-      switch (band) {
-        ReadinessBand.good => 'HIGH',
-        ReadinessBand.fair => 'MODERATE',
-        ReadinessBand.low => 'LOW',
-      },
+      band.label,
       style: HelioTypography.capsLabel.copyWith(
-        color: recoveryColorForBand(band),
+        color: band.color,
       ),
     );
   }
@@ -303,13 +282,9 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen> {
         style: TextStyle(color: HelioColors.textMuted, fontSize: 13),
       );
     }
-    return Text(switch (band) {
-      ReadinessBand.good =>
-        'Strong overnight baseline, ideal for a hard training session today.',
-      ReadinessBand.fair =>
-        'Recovery is moderate, keep training intensity steady and prioritize sleep tonight.',
-      ReadinessBand.low =>
-        'Recovery is low, keep training easy and make sleep the main focus tonight.',
-    }, style: TextStyle(color: recoveryColorForBand(band), fontSize: 13));
+    return Text(
+      band.explanation,
+      style: TextStyle(color: band.color, fontSize: 13),
+    );
   }
 }

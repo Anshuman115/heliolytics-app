@@ -19,7 +19,6 @@ typedef TypeFetchResult = ({
   List<SyncPageAnchor> roundSegments,
 });
 
-/// What a sync fetch needs from the strap.
 abstract class BandLinkPort {
   Future<TypeFetchResult> fetchCode(int code, DateTime since);
 

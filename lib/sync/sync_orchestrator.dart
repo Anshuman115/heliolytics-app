@@ -6,6 +6,7 @@ import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
+import 'package:heliolytics/health/data/sync_coverage.dart';
 import 'package:heliolytics/strap/auth/auth_key_status_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/health_config/health_config_service.dart';
@@ -16,10 +17,7 @@ import 'package:heliolytics/strap/link/band_link_port.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:heliolytics/sync/cloud_sync_provider.dart';
-import 'package:heliolytics/sync/session_state.dart';
-import 'package:heliolytics/sync/session_store.dart';
 import 'package:heliolytics/sync/sync_committer.dart';
-import 'package:heliolytics/sync/sync_coverage.dart';
 import 'package:heliolytics/sync/sync_fetcher.dart';
 import 'package:heliolytics/sync/sync_log.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
@@ -34,35 +32,26 @@ const String cloudApiRequiredBeforeSyncMessage =
 /// is never throttled and backend coverage remains the fetch authority.
 const Duration autoSyncCooldown = Duration(minutes: 15);
 
-/// Owns the strap sync state. Manual sync, auto-sync and first-time setup all
-/// run through [_sync]; the band lease supplies every "strap busy" guard.
-class SyncOrchestrator extends Notifier<SessionSnapshot> {
+/// Runs strap syncs. Manual sync, auto-sync and first-time setup all go through
+/// [_sync]; the band lease is the only guard against concurrent strap use.
+///
+/// The state is the message of the latest failed run, or null. Whether a sync
+/// is running is `bandSessionProvider`'s `activeOp`.
+class SyncOrchestrator extends Notifier<String?> {
   SyncPayload? _lastPayload;
 
   AuthKeyStorage get _auth => ref.read(authKeyStorageProvider);
 
-  @override
-  SessionSnapshot build() {
-    unawaited(_loadAuthKeyState());
-    return SessionSnapshot.initial;
-  }
+  BandSessionNotifier get _band => ref.read(bandSessionProvider.notifier);
 
-  Future<void> _loadAuthKeyState() async {
-    final hasKey = await _auth.hasKey();
-    syncLog('App initialized. Auth key: ${hasKey ? "present" : "missing"}');
-    if (!hasKey && state.state == SessionState.idle) {
-      state = const SessionSnapshot(SessionState.noAuthKey);
-    }
-  }
+  @override
+  String? build() => null;
 
   Future<void> saveAuthKey(String key) async {
     await _auth.save(key);
     ref.invalidate(authKeyStatusProvider);
     syncLog('Auth key saved');
-    if (state.state == SessionState.noAuthKey ||
-        state.state == SessionState.error) {
-      state = const SessionSnapshot(SessionState.idle);
-    }
+    state = null;
   }
 
   Future<void> saveMac(String mac) async {
@@ -73,27 +62,20 @@ class SyncOrchestrator extends Notifier<SessionSnapshot> {
 
   Future<bool> hasSavedMac() => _auth.hasMac();
 
-  /// Manual sync.
   Future<void> connect() => _sync();
 
   /// Setup step: connects to the freshly paired strap and reads its health
   /// settings, so a bad pairing fails before the user picks a backfill range.
-  Future<void> connectForSetup() async {
-    if (!_canStart) return;
-    state = const SessionSnapshot(SessionState.connecting);
+  /// Returns false after recording the failure in [state].
+  Future<bool> connectForSetup() {
     syncLog('Connecting for initial setup');
-    final ok = await _guarded(() async {
-      final lease = await ref
-          .read(bandSessionProvider.notifier)
-          .open(BandSessionOp.strapConfig);
-      try {
-        await _reconcileHealthConfig(lease.link);
-      } finally {
-        lease.release();
-      }
-      return true;
-    }, disconnectedMessage: 'Strap disconnected during setup.');
-    if (ok) state = const SessionSnapshot(SessionState.connected);
+    return _guarded(
+      () => _band.withLink(BandSessionOp.strapConfig, (link) async {
+        await _reconcileHealthConfig(link);
+        return true;
+      }),
+      disconnectedMessage: 'Strap disconnected during setup.',
+    );
   }
 
   /// Final setup step: the first sync, over the range the user picked.
@@ -104,27 +86,31 @@ class SyncOrchestrator extends Notifier<SessionSnapshot> {
   }
 
   /// Syncs on app start when a strap is paired and nothing synced recently.
+  /// Skips silently, never as an error, whenever another operation holds the
+  /// strap or the Cloud API is not configured.
   Future<void> scheduleAutoConnect() async {
     if (!await _auth.hasKey() ||
         !await _auth.hasMac() ||
         await _auth.isSetupPending()) {
       return;
     }
-    // Another operation owns the strap; auto-sync never reports that as an
-    // error.
-    if (ref.read(bandSessionProvider).activeOp != BandSessionOp.none) return;
-    if (state.state != SessionState.idle) return;
-    if (await _syncedRecently()) {
-      syncLog('Auto-sync skipped: last sync is within 15 minutes');
+    if (_strapBusy) return;
+    if (!await ref.read(apiConfiguredProvider.future)) {
+      syncLog('Auto-sync skipped: configure Cloud API in Settings first');
+      return;
+    }
+    if (await _fetchedRecently()) {
+      syncLog(
+        'Auto-sync skipped: last fetch is within '
+        '${autoSyncCooldown.inMinutes} minutes',
+      );
       return;
     }
     // Let flutter_blue_plus finish post-hot-restart cleanup before connecting.
     await Future<void>.delayed(const Duration(milliseconds: 800));
-    if (await _auth.isSetupPending() || state.state != SessionState.idle) {
-      return;
-    }
+    if (await _auth.isSetupPending() || _strapBusy) return;
     syncLog('Auto-sync: connecting to saved strap');
-    await _sync(opportunistic: true);
+    await _sync();
   }
 
   /// Uploads the last fetched session again after a failed upload.
@@ -136,44 +122,28 @@ class SyncOrchestrator extends Notifier<SessionSnapshot> {
     return _upload(payload);
   }
 
-  bool get _canStart =>
-      state.state == SessionState.idle ||
-      state.state == SessionState.error ||
-      state.state == SessionState.connected;
+  bool get _strapBusy =>
+      ref.read(bandSessionProvider).activeOp != BandSessionOp.none;
 
   /// Connect, reconcile strap health config, fetch, save, upload, release.
   /// Returns true when the session was uploaded.
-  ///
-  /// An [opportunistic] run skips quietly when the Cloud API is not configured
-  /// instead of reporting an error.
-  Future<bool> _sync({int? backfillDays, bool opportunistic = false}) async {
-    if (!_canStart) return false;
+  Future<bool> _sync({int? backfillDays}) async {
     if (!await ref.read(apiConfiguredProvider.future)) {
-      if (opportunistic) {
-        syncLog('Auto-sync skipped: configure Cloud API in Settings first');
-        return false;
-      }
       return _fail(cloudApiRequiredBeforeSyncMessage);
     }
-    if (!_canStart) return false;
-
-    state = const SessionSnapshot(SessionState.connecting);
-    return _guarded(() async {
-      final lease = await ref
-          .read(bandSessionProvider.notifier)
-          .open(BandSessionOp.sync);
-      try {
-        return await _syncOver(lease.link, backfillDays);
-      } finally {
-        lease.release();
-      }
-    }, disconnectedMessage: 'Strap disconnected during sync. Reconnect and retry.');
+    return _guarded(
+      () => _band.withLink(
+        BandSessionOp.sync,
+        (link) => _syncOver(link, backfillDays),
+      ),
+      disconnectedMessage:
+          'Strap disconnected during sync. Reconnect and retry.',
+    );
   }
 
   Future<bool> _syncOver(BandLink link, int? backfillDays) async {
     final strapConfig = await _reconcileHealthConfig(link);
     final plan = await _planWindow(backfillDays);
-    state = const SessionSnapshot(SessionState.fetching);
     final payload = await fetchSession(
       client: link,
       deviceMac: await _auth.readMac(),
@@ -182,19 +152,18 @@ class SyncOrchestrator extends Notifier<SessionSnapshot> {
     );
     final battery = payload.session.batteryPercent;
     if (battery != null) await _auth.saveBattery(battery);
-    final store = await ref.read(sessionStoreProvider.future);
-    await store.save(payload.session, payload.catalog);
+    await _auth.saveLastFetchAt(DateTime.now());
     _lastPayload = payload;
     syncLog('✓ fetch done — strap stays connected');
-    state = const SessionSnapshot(SessionState.connected);
     return await _upload(payload) is Uploaded;
   }
 
-  /// Turns every way a strap operation can fail into the error state.
+  /// Runs a strap operation and turns every way it can fail into [state].
   Future<bool> _guarded(
     Future<bool> Function() body, {
     required String disconnectedMessage,
   }) async {
+    state = null;
     try {
       return await body();
     } on BandUnavailable catch (e) {
@@ -205,7 +174,7 @@ class SyncOrchestrator extends Notifier<SessionSnapshot> {
       return _fail(disconnectedMessage);
     } catch (e) {
       syncLog('✗ unexpected failure', error: e);
-      return _fail('Sync failed: ${friendlyError(e)}');
+      return _fail('Sync failed: ${friendlyError(e).message}');
     }
   }
 
@@ -249,7 +218,6 @@ class SyncOrchestrator extends Notifier<SessionSnapshot> {
     return plan;
   }
 
-  /// Uploads [payload] and moves the state to match the outcome.
   Future<UploadOutcome> _upload(SyncPayload payload) async {
     final outcome = await SyncCommitter(
       repository: ref.read(cloudSyncRepositoryProvider),
@@ -260,30 +228,27 @@ class SyncOrchestrator extends Notifier<SessionSnapshot> {
         if (!result.complete) {
           syncLog('• partial upload: ${result.partialCodes.join(', ')}');
         }
-        state = const SessionSnapshot(SessionState.connected);
+        state = null;
       case final UploadFailed failed:
         _fail(failed.message);
     }
     return outcome;
   }
 
-  /// The auto-sync cooldown counts the last completed fetch, not the last
-  /// confirmed upload.
-  Future<bool> _syncedRecently() async {
-    final store = await ref.read(sessionStoreProvider.future);
-    final last = await store.latest();
-    if (last == null) return false;
-    final at = last.endedAt ?? last.startedAt;
-    return DateTime.now().difference(at) < autoSyncCooldown;
+  /// The cooldown counts the last completed fetch, not the last confirmed
+  /// upload.
+  Future<bool> _fetchedRecently() async {
+    final last = await _auth.readLastFetchAt();
+    return last != null && DateTime.now().difference(last) < autoSyncCooldown;
   }
 
-  /// Moves to the error state and returns false.
   bool _fail(String message) {
     syncLog('✗ $message');
-    state = SessionSnapshot.error(message);
+    state = message;
     return false;
   }
 }
 
-final syncOrchestratorProvider =
-    NotifierProvider<SyncOrchestrator, SessionSnapshot>(SyncOrchestrator.new);
+final syncOrchestratorProvider = NotifierProvider<SyncOrchestrator, String?>(
+  SyncOrchestrator.new,
+);

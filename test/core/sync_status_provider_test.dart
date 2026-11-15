@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/health/data/sync_coverage.dart';
 import 'package:heliolytics/sync/sync_status_provider.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';

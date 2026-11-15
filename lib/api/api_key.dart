@@ -44,7 +44,6 @@ class ApiKey {
     return ApiKey._(kid, _decodeHex(secret));
   }
 
-  /// Parses a Settings value, which must be a `phone` key.
   factory ApiKey.parsePhone(String raw) {
     final key = ApiKey.parse(raw);
     if (key.kid != phoneKid) {

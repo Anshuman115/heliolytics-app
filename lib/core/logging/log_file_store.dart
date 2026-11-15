@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
-/// Max size per file before rolling to the next slot.
-const int logFileMaxBytes = 1024 * 1024; // 1 MB
+const int logFileMaxBytes = 1024 * 1024;
 /// Number of rotated log files kept on disk (app-0.jsonl .. app-{N-1}.jsonl).
 const int logFileCount = 5;
 const String logFileDirName = 'logs';

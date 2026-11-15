@@ -11,7 +11,6 @@ import 'package:heliolytics/health/monitor/health_metric_grid.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/ui/error_view.dart';
 
-/// Home health grid built from the selected day's bundle only.
 class HomeHealthScoresSection extends ConsumerWidget {
   final String dayKey;
 

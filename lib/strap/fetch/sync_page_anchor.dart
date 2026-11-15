@@ -1,4 +1,4 @@
-import 'package:heliolytics/core/ist_time.dart' show formatRoundStartIst, parseRoundStartIst;
+import 'package:heliolytics/core/ist_time.dart' show formatRoundStartIst;
 
 /// One page of a paged Huami activity-fetch (byte offset + roundStart anchor).
 /// Each round has its own device-reported [roundStart].
@@ -15,10 +15,4 @@ class SyncPageAnchor {
         'byteOffset': byteOffset,
         'roundStart': formatRoundStartIst(roundStart),
       };
-
-  factory SyncPageAnchor.fromJson(Map<String, dynamic> j) =>
-      SyncPageAnchor(
-        byteOffset: (j['byteOffset'] as num).toInt(),
-        roundStart: parseRoundStartIst(j['roundStart'] as String),
-      );
 }

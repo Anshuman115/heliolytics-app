@@ -12,46 +12,35 @@ import 'package:heliolytics/strap/link/band_session_state.dart';
 class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
   @override
   StrapHealthConfigState build() {
-    // What the strap reported is stale once the link drops.
-    ref.listen(bandSessionProvider.select((band) => band.linkState), (
-      previous,
-      next,
-    ) {
-      if (previous != BandLinkState.connected) return;
-      if (next == BandLinkState.disconnected) _invalidateActualState();
-      if (next == BandLinkState.error) {
-        _invalidateActualState(disconnected: true);
-      }
-    });
+    ref.listen(
+      bandSessionProvider.select((band) => band.linkState),
+      _onLinkState,
+    );
     return const StrapHealthConfigState();
   }
 
-  void _invalidateActualState({bool disconnected = false}) {
+  /// What the strap reported is stale once the link drops.
+  void _onLinkState(BandLinkState? previous, BandLinkState next) {
+    if (previous != BandLinkState.connected) return;
+    final lost = next == BandLinkState.error;
+    if (!lost && next != BandLinkState.disconnected) return;
     state = StrapHealthConfigState(
-      phase: disconnected
-          ? StrapHealthConfigPhase.error
-          : StrapHealthConfigPhase.idle,
+      phase: lost ? StrapHealthConfigPhase.error : StrapHealthConfigPhase.idle,
       desired: state.desired,
-      error: disconnected ? 'Strap disconnected.' : null,
+      error: lost ? 'Strap disconnected.' : null,
     );
   }
 
   Future<void> load() async {
     if (state.isBusy) return;
-    await _withBand((link) async {
-      await reconcileWithinSession(link);
-    });
+    await _withBand(StrapHealthConfigPhase.loading, reconcileWithinSession);
   }
 
   Future<void> setAllDay(bool on) async {
     if (state.isBusy) return;
     await _withBand(
-      (link) => _applyUserChange(
-        link,
-        (service, port, config) => config.spo2AllDay == on
-            ? Future.value(config)
-            : service.setAllDay(port, on, version: config.version),
-      ),
+      StrapHealthConfigPhase.applying,
+      (link) => _applyUserChange(link, StrapHealthDesiredState(allDay: on)),
       saveChoice: () async {
         await ref.read(strapHealthPreferencesStorageProvider).saveAllDay(on);
         state = state.copyWith(
@@ -68,12 +57,8 @@ class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
     requireStrapHealthLowAlertChoice(value);
     if (state.isBusy) return;
     await _withBand(
-      (link) => _applyUserChange(
-        link,
-        (service, port, config) => config.spo2LowAlert == value
-            ? Future.value(config)
-            : service.setLowAlert(port, value, version: config.version),
-      ),
+      StrapHealthConfigPhase.applying,
+      (link) => _applyUserChange(link, StrapHealthDesiredState(lowAlert: value)),
       saveChoice: () async {
         await ref
             .read(strapHealthPreferencesStorageProvider)
@@ -98,43 +83,20 @@ class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
       _validateLink(link);
       final port = BandLinkHealthConfigPort(link);
       final service = HealthConfigService(log: _log);
-      var config = await service.read(port);
+      final config = await service.read(port);
       _validateLink(link);
       final desired = await ref
           .read(strapHealthPreferencesStorageProvider)
           .load();
       _validateLink(link);
       state = state.copyWith(desired: desired);
-      if (desired.allDay != null && desired.allDay != config.spo2AllDay) {
-        state = state.copyWith(
-          phase: StrapHealthConfigPhase.applying,
-          config: config,
-        );
-        config = await service.setAllDay(
-          port,
-          desired.allDay!,
-          version: config.version,
-        );
-        _validateLink(link);
-      }
-      if (desired.lowAlert != null && desired.lowAlert != config.spo2LowAlert) {
-        state = state.copyWith(
-          phase: StrapHealthConfigPhase.applying,
-          config: config,
-        );
-        config = await service.setLowAlert(
-          port,
-          desired.lowAlert!,
-          version: config.version,
-        );
-        _validateLink(link);
-      }
+      final applied = await _applyChoices(link, service, port, config, desired);
       state = state.copyWith(
         phase: StrapHealthConfigPhase.ready,
-        config: config,
+        config: applied,
         clearError: true,
       );
-      return config;
+      return applied;
     } on HealthConfigError catch (error) {
       _showError(error);
       rethrow;
@@ -151,21 +113,49 @@ class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
     );
   }
 
+  /// Sends each non-null choice in [choices] that differs from [config].
+  Future<HealthConfigSnapshot> _applyChoices(
+    BandLink link,
+    HealthConfigService service,
+    HealthConfigPort port,
+    HealthConfigSnapshot config,
+    StrapHealthDesiredState choices,
+  ) async {
+    var current = config;
+    final allDay = choices.allDay;
+    if (allDay != null && allDay != current.spo2AllDay) {
+      state = state.copyWith(
+        phase: StrapHealthConfigPhase.applying,
+        config: current,
+      );
+      current = await service.setAllDay(port, allDay, version: current.version);
+      _validateLink(link);
+    }
+    final lowAlert = choices.lowAlert;
+    if (lowAlert != null && lowAlert != current.spo2LowAlert) {
+      state = state.copyWith(
+        phase: StrapHealthConfigPhase.applying,
+        config: current,
+      );
+      current = await service.setLowAlert(
+        port,
+        lowAlert,
+        version: current.version,
+      );
+      _validateLink(link);
+    }
+    return current;
+  }
+
   Future<void> _applyUserChange(
     BandLink link,
-    Future<HealthConfigSnapshot> Function(
-      HealthConfigService service,
-      HealthConfigPort port,
-      HealthConfigSnapshot config,
-    )
-    apply,
+    StrapHealthDesiredState choices,
   ) async {
     final port = BandLinkHealthConfigPort(link);
     final service = HealthConfigService(log: _log);
     final config = await service.read(port);
     _validateLink(link);
-    final next = await apply(service, port, config);
-    _validateLink(link);
+    final next = await _applyChoices(link, service, port, config, choices);
     state = state.copyWith(
       phase: StrapHealthConfigPhase.ready,
       config: next,
@@ -173,48 +163,36 @@ class StrapHealthConfigNotifier extends Notifier<StrapHealthConfigState> {
     );
   }
 
-  /// Leases the strap for [operation]. [saveChoice] runs once the strap is
-  /// reachable, so a blocked or failed connect saves nothing.
+  /// Leases the strap for the operation in [phase]. [saveChoice] runs once the
+  /// strap is reachable, so a blocked or failed connect saves nothing.
   Future<void> _withBand(
+    StrapHealthConfigPhase phase,
     Future<void> Function(BandLink) operation, {
     Future<void> Function()? saveChoice,
   }) async {
-    state = state.copyWith(
-      phase: saveChoice == null
-          ? StrapHealthConfigPhase.loading
-          : StrapHealthConfigPhase.applying,
-      clearError: true,
-    );
-    final BandLease lease;
+    state = state.copyWith(phase: phase, clearError: true);
     try {
-      lease = await ref
+      await ref
           .read(bandSessionProvider.notifier)
-          .open(BandSessionOp.strapConfig);
+          .withLink(BandSessionOp.strapConfig, (link) async {
+            if (saveChoice != null) {
+              try {
+                await saveChoice();
+              } catch (e) {
+                _log('could not save the health choice: $e');
+                state = state.copyWith(
+                  phase: StrapHealthConfigPhase.error,
+                  error: 'Could not save the health setting.',
+                );
+                return;
+              }
+            }
+            await operation(link);
+          });
     } on BandUnavailable catch (e) {
-      state = state.copyWith(
-        phase: StrapHealthConfigPhase.error,
-        error: e.message,
-      );
-      return;
-    }
-    try {
-      if (saveChoice != null) {
-        try {
-          await saveChoice();
-        } catch (e) {
-          _log('could not save the health choice: $e');
-          state = state.copyWith(
-            phase: StrapHealthConfigPhase.error,
-            error: 'Could not save the health setting.',
-          );
-          return;
-        }
-      }
-      await operation(lease.link);
+      state = state.copyWith(phase: StrapHealthConfigPhase.error, error: e.message);
     } on HealthConfigError catch (error) {
       _showError(error);
-    } finally {
-      lease.release();
     }
   }
 

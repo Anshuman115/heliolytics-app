@@ -6,43 +6,26 @@ import 'package:heliolytics/band_alerts/phone_pair_service.dart';
 import 'package:heliolytics/strap/vibration/vibration_pattern_service.dart';
 import 'package:heliolytics/strap/link/zepp_service_registry.dart';
 
-class BandAlertsInitResult {
-  final bool success;
-  final NotificationCaps notificationCaps;
-
-  const BandAlertsInitResult({
-    required this.success,
-    this.notificationCaps = NotificationCaps.v4,
-  });
-}
-
 /// ZeppOS strap setup after BLE auth — service list, pairing, patterns, caps.
 class BandAlertsInitService {
   final void Function(String) log;
   BandAlertsInitService({required this.log});
 
-  Future<BandAlertsInitResult> run(
+  /// Returns the strap's notification capabilities. Throws when any setup
+  /// command cannot be sent.
+  Future<NotificationCaps> run(
     BandLink link, {
     required bool forwardCalls,
   }) async {
-    try {
-      if (!await ZeppServiceRegistry(log: log).requestServices(link)) {
-        return const BandAlertsInitResult(success: false);
-      }
-      final caps = await NotificationChannelInit(log: log).initialize(link);
-      if (forwardCalls) {
-        final name = await BandAlertsPlatform.bluetoothAdapterName() ??
-            'Heliolytics';
-        await PhonePairService(log: log).initialize(link, bluetoothName: name);
-      }
-      if (!await VibrationPatternService(log: log).pushDefaults(link)) {
-        return const BandAlertsInitResult(success: false);
-      }
-      log('✓ band alerts strap init complete');
-      return BandAlertsInitResult(success: true, notificationCaps: caps);
-    } catch (e) {
-      log('✗ band alerts init failed: $e');
-      return const BandAlertsInitResult(success: false);
+    await ZeppServiceRegistry(log: log).requestServices(link);
+    final caps = await NotificationChannelInit(log: log).initialize(link);
+    if (forwardCalls) {
+      final name =
+          await BandAlertsPlatform.bluetoothAdapterName() ?? 'Heliolytics';
+      await PhonePairService(log: log).initialize(link, bluetoothName: name);
     }
+    await VibrationPatternService(log: log).pushDefaults(link);
+    log('✓ band alerts strap init complete');
+    return caps;
   }
 }

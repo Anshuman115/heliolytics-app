@@ -27,7 +27,7 @@ class UserProfileStorage {
   }
 
   Future<void> saveProfile(UserProfile profile) async {
-    await _store.write(userProfileStorageKey, jsonEncode(profile.toJson()));
+    await _store.write(userProfileStorageKey, jsonEncode(profile.toWireJson()));
   }
 
   Future<bool> isOnboardingComplete() async {

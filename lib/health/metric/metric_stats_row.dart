@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class MetricStatsRow extends StatelessWidget {
   final MetricStats stats;
-  final String unit;
+  final MetricDef definition;
   final bool includeAverage;
 
   const MetricStatsRow({
     super.key,
     required this.stats,
-    required this.unit,
+    required this.definition,
     this.includeAverage = true,
   });
 
@@ -62,5 +62,5 @@ class MetricStatsRow extends StatelessWidget {
   }
 
   String _fmt(double? value) =>
-      formatMetricValue(value, unit, style: MetricValueStyle.statistics);
+      definition.formatValue(value, style: MetricValueStyle.statistics);
 }

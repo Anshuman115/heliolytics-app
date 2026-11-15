@@ -63,7 +63,6 @@ Future<SyncPayload> fetchSession({
     catalog: SessionCatalog(
       sessionId: sessionId,
       chunked: List.unmodifiable(entries),
-      unsolicited: const [],
       strapConfig: strapConfig,
     ),
     rawByCode: Map.unmodifiable(rawByCode),

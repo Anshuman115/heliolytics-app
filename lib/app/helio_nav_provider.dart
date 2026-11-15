@@ -1,10 +1,20 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final helioNavProvider = StateProvider<int>((ref) => 0);
+/// The bottom-nav tabs, in display order. `HelioShell` maps each to its page.
+enum HelioTab {
+  home(Icons.home_outlined, 'Home'),
+  health(Icons.favorite_border, 'Health'),
+  activity(Icons.directions_run_outlined, 'Activity'),
+  more(Icons.more_horiz, 'More');
 
-void goToHelioTab(WidgetRef ref, int index) =>
-    ref.read(helioNavProvider.notifier).state = index;
+  const HelioTab(this.icon, this.label);
 
-void goToHelioSettings(WidgetRef ref) => goToHelioTab(ref, 3);
+  final IconData icon;
+  final String label;
+}
 
-void goToHelioSleep(WidgetRef ref) => goToHelioTab(ref, 1);
+final helioNavProvider = StateProvider<HelioTab>((ref) => HelioTab.home);
+
+void goToHelioTab(WidgetRef ref, HelioTab tab) =>
+    ref.read(helioNavProvider.notifier).state = tab;

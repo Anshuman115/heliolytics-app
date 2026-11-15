@@ -6,8 +6,13 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_color.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:heliolytics/health/data/metric_trend_provider.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
+import 'package:heliolytics/health/monitor/health_monitor_readings.dart';
+import 'package:heliolytics/health/monitor/metric_assessment.dart';
 
-class HomeStatusRow extends StatelessWidget {
+class HomeStatusRow extends ConsumerWidget {
   final DayMetric day;
   final VoidCallback? onHealthTap;
   final VoidCallback? onStressTap;
@@ -20,9 +25,15 @@ class HomeStatusRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final inRange = _vitalsInRange(day);
-    final total = _vitalsTotal(day);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final history = ref.watch(metricComparisonProvider(day.dayKey)).valueOrNull ?? const [];
+    final assessments = healthMetricAssessments(day, history);
+    final vitals = [
+      for (final id in const ['rhr', 'hrv', 'spo2', 'stress', 'temperature'])
+        if (MetricCatalog.byId(id)!.value(day) != null) assessments[id]!,
+    ];
+    final inRange = vitals.where((value) => value.tier == MetricTier.optimal).length;
+    final total = vitals.length;
     final stress = day.stressAvg;
     final stressLabel = _stressLabel(stress);
     final stressColor = _stressColor(stress);
@@ -155,28 +166,4 @@ class HomeStatusRow extends StatelessWidget {
   String _stressLabel(double? stress) =>
       stress == null ? 'NO DATA' : stressZoneLabel(stressZoneOf(stress));
 
-  int _vitalsTotal(DayMetric day) {
-    var n = 0;
-    if (day.restingHr != null) n++;
-    if (day.hrvRmssd != null) n++;
-    if (day.hasMeasuredSpo2) n++;
-    if (day.stressAvg != null) n++;
-    if (day.skinTempNightC != null) n++;
-    return n;
-  }
-
-  int _vitalsInRange(DayMetric day) {
-    var n = 0;
-    final rhr = day.restingHr;
-    if (rhr != null && rhr >= 40 && rhr <= 80) n++;
-    final hrv = day.hrvRmssd;
-    if (hrv != null && hrv >= 25) n++;
-    final spo2 = day.spo2Avg;
-    if (day.hasMeasuredSpo2 && spo2! >= 95) n++;
-    final stress = day.stressAvg;
-    if (stress != null && stress <= 40) n++;
-    final temp = day.skinTempNightC;
-    if (temp != null && temp >= 32 && temp <= 37) n++;
-    return n;
-  }
 }

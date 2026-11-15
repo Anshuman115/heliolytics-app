@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
-import 'package:heliolytics/app/bluetooth_prompt_provider.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 
-/// Forwards app lifecycle to [bandSessionProvider].
+/// Reconnects the strap on resume, releases it on pause, and warns on resume
+/// when Bluetooth is off for a paired strap.
 class AppLifecycleScope extends ConsumerStatefulWidget {
   final Widget child;
 
@@ -49,9 +49,20 @@ class _AppLifecycleScopeState extends ConsumerState<AppLifecycleScope>
     if (!ref.read(onboardingProvider).onboardingComplete) return;
     if (!await ref.read(authKeyStorageProvider).hasMac()) return;
     final state = await FlutterBluePlus.adapterState.first;
-    if (state != BluetoothAdapterState.on) {
-      ref.read(bluetoothPromptProvider.notifier).state = true;
-    }
+    if (state == BluetoothAdapterState.on || !mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Bluetooth is off'),
+        content: const Text('Turn on Bluetooth to sync with your strap.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override

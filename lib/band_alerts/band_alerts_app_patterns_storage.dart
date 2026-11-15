@@ -11,7 +11,7 @@ class BandAlertsAppPatternsStorage {
   final AuthKeyStore _store;
   BandAlertsAppPatternsStorage(this._store);
 
-  /// Saved patterns by package id. Entries that are not valid patterns are skipped.
+  /// Entries that are not valid patterns are skipped.
   Future<Map<String, VibrationPattern>> load() async {
     final raw = await _store.read(bandAlertsAppPatternsKey);
     if (raw == null || raw.isEmpty) return {};
@@ -21,9 +21,8 @@ class BandAlertsAppPatternsStorage {
       final out = <String, VibrationPattern>{};
       for (final entry in decoded.entries) {
         final key = entry.key;
-        final val = entry.value;
-        if (key is! String || val is! List) continue;
-        final pattern = VibrationPattern.tryFrom(val.whereType<int>());
+        if (key is! String) continue;
+        final pattern = VibrationPattern.tryFromJson(entry.value);
         if (pattern != null) out[key] = pattern;
       }
       return out;

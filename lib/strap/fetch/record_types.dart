@@ -41,7 +41,7 @@ class StrapRecordType {
     this.stride = 0,
     this.wideStride,
     this.header,
-  }) : key = '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+  }) : key = strapRecordKey(code);
 
   final int code;
 
@@ -69,7 +69,7 @@ class StrapRecordType {
       layout == RecordLayout.workoutDetail;
 
   /// Multipart part name and catalog file name for the raw bytes.
-  String get rawFileName => '${key}_raw.bin';
+  String get rawFileName => strapRawFileName(code);
 
   int strideFor(int rawLength) {
     final wide = wideStride;
@@ -189,8 +189,13 @@ final List<String> productionFetchTypeCodes = List.unmodifiable(
 
 StrapRecordType? strapRecordType(int code) => _byCode[code];
 
+/// Wire form of a type code, known to the table or not.
+String strapRecordKey(int code) =>
+    '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+
+String strapRawFileName(int code) => '${strapRecordKey(code)}_raw.bin';
+
 /// Label for logs. Codes the app has no knowledge of are probed blind by the
 /// dump tool and labelled by number.
 String strapRecordLabel(int code) =>
-    _byCode[code]?.label ??
-    'probe-${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+    _byCode[code]?.label ?? 'probe-${strapRecordKey(code).substring(2)}';

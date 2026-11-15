@@ -6,10 +6,6 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
-/// Proactive UI hint before the user taps Sync.
-const String cloudApiSetupHintMessage =
-    'Add your API URL and key in Settings → Cloud API before your first strap sync.';
-
 class HelioCloudBanner extends StatelessWidget {
   const HelioCloudBanner({super.key});
 
@@ -42,7 +38,11 @@ class HelioCloudBanner extends StatelessWidget {
               ],
             ),
             const SizedBox(height: HelioSpacing.sm),
-            Text(cloudApiSetupHintMessage, style: HelioTypography.bodyMuted),
+            Text(
+              'Add your API URL and key in Settings → Cloud API before your '
+              'first strap sync.',
+              style: HelioTypography.bodyMuted,
+            ),
             const SizedBox(height: HelioSpacing.sm),
             Text(
               'Tap to configure →',

@@ -20,24 +20,6 @@ void main() {
     expect(wire.values.every((v) => v == null), isTrue);
   });
 
-  test('clearing fields sends nulls, never a synthesized age', () {
-    final filled = UserProfile(
-      name: 'Ada',
-      birthDate: DateTime(1995, 4, 12),
-      sex: UserProfile.female,
-      heightCm: 171.5,
-      weightKg: 62,
-    );
-    final cleared = filled.copyWith(
-      clearName: true,
-      clearBirthDate: true,
-      clearSex: true,
-      clearHeight: true,
-      clearWeight: true,
-    );
-    expect(cleared.toWireJson().values.every((v) => v == null), isTrue);
-    expect(filled.toWireJson().containsKey('age'), isFalse);
-  });
 
   test('birth date validation rejects rollover and future dates', () {
     expect(birthDateError('1995-04-12'), isNull);

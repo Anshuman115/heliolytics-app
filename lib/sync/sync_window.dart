@@ -1,13 +1,13 @@
 import 'package:heliolytics/strap/fetch/record_types.dart';
-import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/health/data/sync_coverage.dart';
 import 'package:heliolytics/sync/sync_window_plan.dart';
 
-/// Overlap when resuming from backend [dataThrough] (avoids boundary gaps).
+/// Re-fetched before each type's server coverage mark, so boundary samples
+/// are never missed.
 const int syncCoverageOverlapMinutes = 60;
 
-/// First strap sync backfills this many days when backend has no data.
-/// After the first successful ingest, per-type server coverage controls the
-/// fetch window and normal syncs remain incremental.
+/// Backfill window for a first sync and for types the server has no coverage
+/// for.
 const int initialSyncBackfillDays = 20;
 
 class SyncWindow {

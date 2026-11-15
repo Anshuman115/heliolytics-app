@@ -4,27 +4,25 @@ import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
+import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class HealthSignalRow extends StatelessWidget {
   const HealthSignalRow({
     super.key,
     required this.dayKey,
-    required this.label,
-    required this.value,
-    required this.unit,
-    required this.metricId,
+    required this.definition,
+    required this.day,
     this.last = false,
   });
   final String dayKey;
-  final String label;
-  final num? value;
-  final String unit;
-  final String metricId;
+  final MetricDef definition;
+  final DayMetric day;
   final bool last;
 
   @override
   Widget build(BuildContext context) => InkWell(
-    onTap: () => context.push(Routes.metric(dayKey, metricId)),
+    onTap: () => context.push(Routes.metric(dayKey, definition.id)),
     child: Container(
       padding: const EdgeInsets.symmetric(
         horizontal: HelioSpacing.lg,
@@ -37,9 +35,9 @@ class HealthSignalRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: HelioTypography.body)),
+          Expanded(child: Text(definition.signalTitle, style: HelioTypography.body)),
           Text(
-            '${value ?? '—'} $unit',
+            '${definition.summaryValue(day)} ${definition.unit}',
             style: HelioTypography.body.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(width: HelioSpacing.sm),

@@ -1,24 +1,5 @@
 const int istOffsetSec = 5 * 3600 + 30 * 60;
 
-
-/// Device/catalog roundStart ISO strings are IST wall clock, not UTC.
-DateTime parseRoundStartIst(String raw) {
-  final cleaned = raw.split('.').first.replaceAll('Z', '');
-  final dt = DateTime.parse(cleaned);
-  return DateTime.fromMillisecondsSinceEpoch(
-    istWallToEpochSec(
-          dt.year,
-          dt.month,
-          dt.day,
-          dt.hour,
-          dt.minute,
-          dt.second,
-        ) *
-        1000,
-    isUtc: true,
-  );
-}
-
 int istWallToEpochSec(int y, int mo, int d, int h, int mi, int s) =>
     DateTime.utc(
       y,

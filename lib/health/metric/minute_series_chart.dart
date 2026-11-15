@@ -4,12 +4,12 @@ import 'package:heliolytics/ui/chart_bounds.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/metric/metric_chart_tooltip.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class MinuteSeriesChart extends StatelessWidget {
   final List<HealthSample> samples;
   final Color color;
-  final String unit;
+  final MetricDef definition;
   final int maxPoints;
   final double height;
   final bool showDots;
@@ -18,7 +18,7 @@ class MinuteSeriesChart extends StatelessWidget {
     super.key,
     required this.samples,
     required this.color,
-    required this.unit,
+    required this.definition,
     this.maxPoints = 240,
     this.height = 220,
     this.showDots = true,
@@ -69,7 +69,7 @@ class MinuteSeriesChart extends StatelessWidget {
                 showTitles: true,
                 reservedSize: 40,
                 getTitlesWidget: (v, _) => Text(
-                  formatMetricValue(v, unit, style: MetricValueStyle.minuteAxis),
+                  definition.formatValue(v, style: MetricValueStyle.minuteAxis),
                   style: const TextStyle(fontSize: 10),
                 ),
               ),
@@ -107,7 +107,7 @@ class MinuteSeriesChart extends StatelessWidget {
           lineTouchData: LineTouchData(
             touchTooltipData: LineTouchTooltipData(
               getTooltipItems: (touched) => touched
-                  .map((spot) => metricChartTooltip(points, start, spot, unit))
+                  .map((spot) => metricChartTooltip(points, start, spot, definition))
                   .toList(),
             ),
           ),

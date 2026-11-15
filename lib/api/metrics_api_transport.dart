@@ -188,18 +188,14 @@ class MetricsApiTransport {
   }
 
   Future<Uri> requireOrigin() async {
-    final base = await _config.readBaseUrl();
-    if (base == null) {
-      throw const ApiNotConfigured();
-    }
+    final base = await _config.read(apiBaseUrlStorageKey);
+    if (base == null) throw const ApiNotConfigured();
     return _policy.parseOrigin(base);
   }
 
   Future<ApiKey> requireApiKey() async {
-    final raw = await _config.readApiKey();
-    if (raw == null) {
-      throw const ApiNotConfigured();
-    }
+    final raw = await _config.read(apiKeyStorageKey);
+    if (raw == null) throw const ApiNotConfigured();
     return ApiKey.parse(raw);
   }
 
@@ -257,8 +253,4 @@ class MetricsApiTransport {
       throw MetricsApiException.malformed(path: path, cause: error);
     }
   }
-
-  /// Decodes the `{"error":{...}}` body the backend returns with failures.
-  MetricsApiException errorFor(String path, Response<dynamic> response) =>
-      MetricsApiException.forResponse(path: path, response: response);
 }

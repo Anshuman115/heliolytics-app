@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
 
-/// Hive box name for the per-day bundle cache. Opened once at app startup in
-/// main.dart.
 const String cachedDaysBoxName = 'cached_days_box';
 
 /// Per-day bundle cache in a Hive box opened at startup in main.dart. Each

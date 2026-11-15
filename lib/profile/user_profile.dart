@@ -1,7 +1,6 @@
 import 'package:heliolytics/core/ist_time.dart';
 import 'package:heliolytics/core/day_key.dart';
 
-/// Optional profile inputs. Every field may be unset.
 class UserProfile {
   const UserProfile({
     this.name,
@@ -33,7 +32,6 @@ class UserProfile {
     'weightKg': weightKg,
   };
 
-  Map<String, dynamic> toJson() => toWireJson();
 
   factory UserProfile.fromJson(Map<String, dynamic> j) => UserProfile(
     name: j['name'] as String?,
@@ -45,24 +43,6 @@ class UserProfile {
     weightKg: (j['weightKg'] as num?)?.toDouble(),
   );
 
-  UserProfile copyWith({
-    String? name,
-    DateTime? birthDate,
-    String? sex,
-    double? heightCm,
-    double? weightKg,
-    bool clearName = false,
-    bool clearBirthDate = false,
-    bool clearSex = false,
-    bool clearHeight = false,
-    bool clearWeight = false,
-  }) => UserProfile(
-    name: clearName ? null : (name ?? this.name),
-    birthDate: clearBirthDate ? null : (birthDate ?? this.birthDate),
-    sex: clearSex ? null : (sex ?? this.sex),
-    heightCm: clearHeight ? null : (heightCm ?? this.heightCm),
-    weightKg: clearWeight ? null : (weightKg ?? this.weightKg),
-  );
 }
 
 String? _sex(Object? raw) {
@@ -72,7 +52,6 @@ String? _sex(Object? raw) {
 }
 
 
-/// Returns an error message, or null when [raw] is an acceptable birth date.
 String? birthDateError(String raw) {
   final value = raw.trim();
   if (value.isEmpty) return null;

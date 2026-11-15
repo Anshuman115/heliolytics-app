@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
+import 'package:heliolytics/api/config/api_config.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/api_key.dart';
 
@@ -13,38 +14,41 @@ void main() {
     final store = _MemoryStore();
     final config = ApiConfigStorage(store);
 
-    await config.save(baseUrl: 'https://api.example.com', apiKey: _key);
+    await config.save(ApiConfig.parse('https://api.example.com', _key));
 
-    expect(await config.readApiKey(), _key);
-    expect(await config.readBaseUrl(), 'https://api.example.com');
+    expect(await config.read(apiKeyStorageKey), _key);
+    expect(await config.read(apiBaseUrlStorageKey), 'https://api.example.com');
     expect(await config.isConfigured(), isTrue);
     expect(store.values['api_key'], _key);
   });
 
-  test('rejects web, unknown and malformed keys without writing', () async {
-    final store = _MemoryStore();
-    final config = ApiConfigStorage(store);
-
+  test('rejects web, unknown and malformed keys', () {
     for (final bad in [
       'web.$_secret',
       'phone.${_secret.toUpperCase()}',
       'phone.abc',
       'secret-only',
     ]) {
-      await expectLater(
-        config.save(baseUrl: 'https://api.example.com', apiKey: bad),
+      expect(
+        () => ApiConfig.parse('https://api.example.com', bad),
         throwsA(isA<ApiKeyFormatException>()),
         reason: bad,
       );
     }
-    expect(store.values, isEmpty);
-    expect(await config.isConfigured(), isFalse);
+  });
+
+  test('a stored malformed key is not configured', () async {
+    final store = _MemoryStore()
+      ..values['api_base_url'] = 'https://api.example.com'
+      ..values['api_key'] = 'web.$_secret';
+
+    expect(await ApiConfigStorage(store).isConfigured(), isFalse);
   });
 
   test('clear removes the origin and the key', () async {
     final store = _MemoryStore();
     final config = ApiConfigStorage(store);
-    await config.save(baseUrl: 'https://api.example.com', apiKey: _key);
+    await config.save(ApiConfig.parse('https://api.example.com', _key));
 
     await config.clear();
 

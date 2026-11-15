@@ -7,8 +7,6 @@ import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/heart_rate/hr_zones.dart';
 import 'package:heliolytics/health/heart_rate/hr_zone_colors.dart';
 
-/// Time-in-zone breakdown: one row per zone (5 → 0), each with
-/// its bpm range, % of session, duration, and a proportional bar.
 class HrZoneBars extends StatelessWidget {
   final HrZoneBreakdown breakdown;
 
@@ -17,7 +15,6 @@ class HrZoneBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = breakdown.totalSeconds;
-    // Highest zone first, matching the screenshots.
     final ordered = breakdown.zones.reversed.toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

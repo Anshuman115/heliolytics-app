@@ -42,7 +42,6 @@ class VibrationTestNotifier
   Future<void> run() async {
     if (state.isBusy) return;
     state = const VibrationTestState(phase: VibrationTestPhase.connecting);
-    final wasConnected = ref.read(bandSessionProvider).isConnected;
     try {
       await ref.read(bandSessionProvider.notifier).withLink(
         BandSessionOp.motorProof,
@@ -52,14 +51,10 @@ class VibrationTestNotifier
           );
           switch (arg) {
             case VibrationTest.findDevice:
-              await FindDeviceService(log: _log).buzz(
-                link,
-                onBuzzing: buzzing,
-                requestCapabilities: !wasConnected,
-              );
+              await FindDeviceService(log: _log).buzz(link, onBuzzing: buzzing);
             case VibrationTest.pattern:
               buzzing();
-              await VibrationPatternService(log: _log).testBuzz(
+              await VibrationPatternService(log: _log).buzz(
                 link,
                 type: vibrationTypeAppAlerts,
                 pattern: VibrationPattern.appAlertsDefault,

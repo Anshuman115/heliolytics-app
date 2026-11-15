@@ -93,7 +93,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _cloudError = null;
       _saving = true;
     });
-    await ref.read(onboardingProvider.notifier).completeOnboarding(profile);
+    await ref.read(onboardingProvider.notifier).saveProfile(profile);
     var savedToCloud = false;
     try {
       await ref.read(profileApiClientProvider).submitProfile(profile);
@@ -103,7 +103,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _cloudError = friendlyError(error);
+        _cloudError = friendlyError(error).message;
       });
       return;
     }

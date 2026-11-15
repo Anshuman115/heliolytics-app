@@ -4,11 +4,10 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
 import 'package:heliolytics/health/sleep/sleep_hypnogram_chart.dart';
 import 'package:heliolytics/health/sleep/sleep_efficiency_panel.dart';
 import 'package:heliolytics/health/sleep/sleep_stress_card.dart';
-import 'package:heliolytics/ui/sample_window.dart';
+import 'package:heliolytics/health/stress/stress_zones.dart';
 
 class SleepNightDetailCard extends StatelessWidget {
   const SleepNightDetailCard({
@@ -29,7 +28,9 @@ class SleepNightDetailCard extends StatelessWidget {
     final light = day?.sleepLightMins ?? sleep?.lightMins ?? 0;
     final wake = sleep?.wakeMins ?? day?.sleepWakeMins ?? 0;
     final total = day?.sleepMins ?? sleep?.totalMins ?? deep + rem + light;
-    final overnightStress = _overnightStress(sleep, stressSamples);
+    final overnightStress = sleep == null
+        ? stressSamples
+        : stressSamplesInSleep(stressSamples, [sleep]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -74,16 +75,4 @@ class SleepNightDetailCard extends StatelessWidget {
     );
   }
 
-  /// Keeps only real stress samples inside the main sleep interval.
-  List<HealthSample> _overnightStress(
-    SleepSession? sleep,
-    List<HealthSample> samples,
-  ) {
-    if (sleep == null) return samples;
-    return samples
-        .where(
-          (sample) => inSampleWindow(sample.sampledAt, sleep.startedAt, sleep.endedAt),
-        )
-        .toList();
-  }
 }

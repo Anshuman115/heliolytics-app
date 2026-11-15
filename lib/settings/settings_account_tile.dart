@@ -14,9 +14,8 @@ class SettingsAccountTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = profile?.name?.trim();
-    final displayName = name == null || name.isEmpty ? '?' : name;
-    final hasName = displayName != '?';
+    final trimmed = profile?.name?.trim();
+    final name = trimmed == null || trimmed.isEmpty ? null : trimmed;
     return HelioSurfaceCard(
       padding: EdgeInsets.zero,
       onTap: onTap,
@@ -24,21 +23,21 @@ class SettingsAccountTile extends StatelessWidget {
         padding: const EdgeInsets.all(HelioSpacing.md),
         child: Row(
           children: [
-            _avatar(displayName),
+            _avatar(name),
             const SizedBox(width: HelioSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    hasName ? displayName : 'Complete your profile',
+                    name ?? 'Complete your profile',
                     style: HelioTypography.body.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    hasName
+                    name != null
                         ? 'Personal metrics and goals'
                         : 'Add details to improve your insights',
                     style: HelioTypography.bodyMuted,
@@ -57,7 +56,7 @@ class SettingsAccountTile extends StatelessWidget {
     );
   }
 
-  Widget _avatar(String name) {
+  Widget _avatar(String? name) {
     return CircleAvatar(
       radius: 24,
       backgroundColor: HelioColors.sleepBlue.withValues(alpha: 0.18),
@@ -70,5 +69,4 @@ class SettingsAccountTile extends StatelessWidget {
       ),
     );
   }
-
 }

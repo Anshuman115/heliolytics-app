@@ -24,14 +24,8 @@ class PhonePairService {
     log('✓ phone pair commands sent');
   }
 
-  Future<void> _send(BandLink link, List<int> payload) async {
-    final ok = await link.sendEndpointPayload(
-      phonePairEndpoint,
-      payload,
-      encrypt: true,
-    );
-    if (!ok) throw StateError('phone pair send failed');
-  }
+  Future<void> _send(BandLink link, List<int> payload) =>
+      link.sendEndpointPayload(phonePairEndpoint, payload, encrypt: true);
 
   /// Pacing the strap needs between consecutive pairing commands.
   Future<void> _delay() =>

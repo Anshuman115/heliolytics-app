@@ -8,7 +8,6 @@ sealed class UploadOutcome {
   const UploadOutcome();
 }
 
-/// The server accepted the session.
 class Uploaded extends UploadOutcome {
   const Uploaded(this.result);
 
@@ -20,10 +19,9 @@ class UploadFailed extends UploadOutcome {
 
   final Object error;
 
-  String get message => 'Cloud upload failed: ${friendlyError(error)}';
+  String get message => 'Cloud upload failed: ${friendlyError(error).message}';
 }
 
-/// Uploads one payload and tells the app that server data changed.
 class SyncCommitter {
   SyncCommitter({required this.repository, required this.onUploaded});
 
@@ -38,7 +36,7 @@ class SyncCommitter {
     try {
       result = await repository.uploadPayload(payload);
     } catch (e) {
-      syncLog('✗ cloud upload failed: ${friendlyError(e)}', error: e);
+      syncLog('✗ cloud upload failed: ${friendlyError(e).message}', error: e);
       return UploadFailed(e);
     }
     syncLog('✓ cloud upload done (${_summary(result)})');

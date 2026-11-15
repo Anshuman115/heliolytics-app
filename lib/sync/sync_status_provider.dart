@@ -6,7 +6,6 @@ import 'package:heliolytics/health/data/metrics_api_client.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/sync/sync_log.dart';
 
-/// Last confirmed cloud sync plus the last battery reading from the strap.
 class SyncStatus {
   const SyncStatus({this.batteryPercent, this.lastSyncedAt});
 

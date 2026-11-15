@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
-import 'package:heliolytics/sync/session_state.dart';
 import 'package:heliolytics/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/health_config/strap_health_config_provider.dart';
@@ -39,7 +38,7 @@ class HealthBandLink extends BandLink {
     Duration timeout = const Duration(seconds: 4),
   }) => port.awaitEndpointPayload(endpoint, timeout: timeout);
   @override
-  Future<bool> sendEndpointPayload(
+  Future<void> sendEndpointPayload(
     int endpoint,
     List<int> payload, {
     bool encrypt = false,
@@ -79,15 +78,12 @@ class TestBandSession extends BandSession {
   @override
   bool get isReady => current?.isCommsReady ?? false;
   @override
-  int? get batteryPercent => null;
-  @override
-  Future<bool> ensureConnected({
+  Future<BandLink?> connect({
     required String mac,
     required Uint8List authKey,
   }) async {
     connects++;
-    current = createLink();
-    return true;
+    return current = createLink();
   }
 
   @override
@@ -132,15 +128,9 @@ const _setOn = [0x05, 0x08, 0x03, 0x00, 0x01, 0x31, 0x0b, 0x01];
 const _setLow85 = [0x05, 0x08, 0x03, 0x00, 0x01, 0x32, 0x10, 0x55];
 const _setLow90 = [0x05, 0x08, 0x03, 0x00, 0x01, 0x32, 0x10, 0x5a];
 
-/// Runs setup connect through the orchestrator and records every state it emits.
-Future<List<SessionSnapshot>> _connectForSetup(
-  ProviderContainer container,
-) async {
-  final emitted = <SessionSnapshot>[];
-  container.listen(syncOrchestratorProvider, (_, next) => emitted.add(next));
-  await container.read(syncOrchestratorProvider.notifier).connectForSetup();
-  return emitted;
-}
+/// Runs setup connect through the orchestrator; true when it connected.
+Future<bool> _connectForSetup(ProviderContainer container) =>
+    container.read(syncOrchestratorProvider.notifier).connectForSetup();
 
 void main() {
   test('matching saved choices send no SET', () async {
@@ -151,7 +141,7 @@ void main() {
     await preferences.saveAllDay(false);
     await preferences.saveLowAlert(0);
 
-    final emitted = await _connectForSetup(container);
+    final connected = await _connectForSetup(container);
 
     expect(port.sent, [_read]);
     final state = container.read(strapHealthConfigProvider);
@@ -159,7 +149,7 @@ void main() {
     expect(state.config!.spo2LowAlert, 0);
     expect(state.phase, StrapHealthConfigPhase.ready);
     expect(state.error, isNull);
-    expect(emitted.last.state, SessionState.connected);
+    expect(connected, isTrue);
   });
 
   test('matching saved on choices send no SET', () async {
@@ -170,14 +160,14 @@ void main() {
     await preferences.saveAllDay(true);
     await preferences.saveLowAlert(85);
 
-    final emitted = await _connectForSetup(container);
+    final connected = await _connectForSetup(container);
 
     expect(port.sent, [_read]);
     final state = container.read(strapHealthConfigProvider);
     expect(state.config!.spo2AllDay, isTrue);
     expect(state.config!.spo2LowAlert, 85);
     expect(state.error, isNull);
-    expect(emitted.last.state, SessionState.connected);
+    expect(connected, isTrue);
   });
 
   test('unset choices only read', () async {
@@ -298,10 +288,10 @@ void main() {
     final (container, _, preferences) = await harness(session);
     await preferences.saveAllDay(true);
 
-    final emitted = await _connectForSetup(container);
+    final connected = await _connectForSetup(container);
 
     expect(port.sent, [_read]);
-    expect(emitted.last.state, SessionState.connected);
+    expect(connected, isTrue);
     final state = container.read(strapHealthConfigProvider);
     expect(state.phase, StrapHealthConfigPhase.error);
     expect(state.error, 'Invalid HEALTH response header');
@@ -538,7 +528,7 @@ void main() {
     });
   }
 
-  for (final failure in ['false', 'throw', 'timeout']) {
+  for (final failure in ['throw', 'timeout']) {
     test(
       'user SET $failure retains explicit desire, invalidates actual and cancels its lane',
       () async {
@@ -547,10 +537,9 @@ void main() {
           response(allDay: false),
           if (failure == 'timeout') null,
         ]);
-        if (failure != 'timeout') {
+        if (failure == 'throw') {
           port.failOnSend = 3;
-          port.sendResult = failure != 'false';
-          if (failure == 'throw') port.sendError = StateError('send failed');
+          port.sendError = StateError('send failed');
         }
         final session = TestBandSession(() => HealthBandLink(port));
         final (container, _, preferences) = await harness(session);
@@ -649,8 +638,7 @@ void main() {
     ]);
     final session = TestBandSession(() => HealthBandLink(port));
     final (container, _, _) = await harness(session);
-    final snapshot = (await _connectForSetup(container)).last;
-    expect(snapshot.state, SessionState.connected);
+    expect(await _connectForSetup(container), isTrue);
     expect(port.retired, 0);
     expect(session.isReady, isTrue);
     expect(container.read(strapHealthConfigProvider).config, isNull);
@@ -678,19 +666,12 @@ void main() {
         if (failure != 'read') {
           await preferences.saveAllDay(true);
         }
-        final emitted = await _connectForSetup(container);
-        final snapshot = emitted.last;
+        final connected = await _connectForSetup(container);
         final dropsLink = failure == 'ACK';
-        expect(
-          emitted.map((s) => s.state),
-          dropsLink
-              ? [SessionState.connecting, SessionState.error]
-              : contains(SessionState.connected),
-        );
+        expect(connected, !dropsLink);
         if (dropsLink) {
-          expect(snapshot.errorMessage, 'Malformed HEALTH ACK');
+          expect(container.read(syncOrchestratorProvider), 'Malformed HEALTH ACK');
         } else {
-          expect(snapshot.state, SessionState.connected);
           expect(
             container.read(strapHealthConfigProvider).error,
             'Invalid HEALTH response header',

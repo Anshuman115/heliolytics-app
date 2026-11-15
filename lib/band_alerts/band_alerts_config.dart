@@ -1,4 +1,3 @@
-/// Android package ids for suggested notification allowlist starters.
 const List<MapEntry<String, String>> bandAlertsSuggestedApps = [
   MapEntry('com.whatsapp', 'WhatsApp'),
   MapEntry('org.telegram.messenger', 'Telegram'),

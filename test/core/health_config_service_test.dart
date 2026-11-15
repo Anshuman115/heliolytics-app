@@ -12,7 +12,6 @@ class FakeHealthPort implements HealthConfigPort {
   Completer<Uint8List?>? _waiter;
   int retired = 0;
   int canceled = 0;
-  bool sendResult = true;
   Object? sendError;
   int? failOnSend;
   bool get hasWaiter => _waiter != null && !_waiter!.isCompleted;
@@ -36,7 +35,7 @@ class FakeHealthPort implements HealthConfigPort {
   }
 
   @override
-  Future<bool> sendEndpointPayload(
+  Future<void> sendEndpointPayload(
     int endpoint,
     Uint8List payload, {
     required bool encrypt,
@@ -44,14 +43,13 @@ class FakeHealthPort implements HealthConfigPort {
     expect(endpoint, strapHealthConfigEndpoint);
     expect(encrypt, isTrue);
     expect(hasWaiter, isTrue, reason: 'Register the waiter before sending');
-    if (retired != 0) return false;
+    if (retired != 0) throw StateError('channel retired');
     sent.add(Uint8List.fromList(payload));
-    if (failOnSend == null || failOnSend == sent.length) {
-      if (sendError != null) throw sendError!;
-      if (!sendResult) return false;
+    if (sendError != null &&
+        (failOnSend == null || failOnSend == sent.length)) {
+      throw sendError!;
     }
     if (replies.isNotEmpty) deliver(replies.removeAt(0));
-    return true;
   }
 
   void deliver(Uint8List? frame) {
@@ -333,27 +331,24 @@ void main() {
     expect(actual.spo2LowAlert, 85);
   });
 
-  for (final failure in ['false', 'throw']) {
-    test('send $failure cancels waiter and retires before reuse', () async {
-      final port = FakeHealthPort([]);
-      port.sendResult = failure != 'false';
-      if (failure == 'throw') port.sendError = StateError('send failed');
-      final service = HealthConfigService(log: (_) {});
-      await expectLater(
-        service.read(port),
-        throwsA(healthError(HealthConfigErrorKind.disconnected)),
-      );
-      expect(port.hasWaiter, isFalse);
-      expect(port.canceled, greaterThan(0));
-      expect(port.retired, 1);
-      final fresh = FakeHealthPort([response()]);
-      expect(
-        (await service.read(fresh)).spo2AllDay,
-        isTrue,
-        reason: 'A fresh channel remains usable after send failure',
-      );
-    });
-  }
+  test('send failure cancels waiter and retires before reuse', () async {
+    final port = FakeHealthPort([]);
+    port.sendError = StateError('send failed');
+    final service = HealthConfigService(log: (_) {});
+    await expectLater(
+      service.read(port),
+      throwsA(healthError(HealthConfigErrorKind.disconnected)),
+    );
+    expect(port.hasWaiter, isFalse);
+    expect(port.canceled, greaterThan(0));
+    expect(port.retired, 1);
+    final fresh = FakeHealthPort([response()]);
+    expect(
+      (await service.read(fresh)).spo2AllDay,
+      isTrue,
+      reason: 'A fresh channel remains usable after send failure',
+    );
+  });
 
   test('missing ACK times out and retires without readback', () async {
     final port = FakeHealthPort([]);

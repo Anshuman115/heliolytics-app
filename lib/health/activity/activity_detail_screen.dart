@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/app/routes.dart';
 
-import 'package:heliolytics/ui/components/helio_bottom_nav.dart';
+import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
@@ -11,8 +11,8 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/activity/activity_detail_payload.dart';
-import 'package:heliolytics/health/activity/activity_metric.dart';
-import 'package:heliolytics/health/heart_rate/hr_sample.dart';
+import 'package:heliolytics/health/data/activity_metric.dart';
+import 'package:heliolytics/health/data/hr_sample.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/heart_rate/hr_chart_samples.dart';
@@ -21,6 +21,7 @@ import 'package:heliolytics/health/activity/sport_icons.dart';
 import 'package:heliolytics/health/activity/sport_labels.dart';
 import 'package:heliolytics/health/heart_rate/hr_zone_bars.dart';
 import 'package:heliolytics/health/metric/minute_series_chart.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/ui/sample_window.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 
@@ -54,13 +55,9 @@ class ActivityDetailScreen extends ConsumerWidget {
   Widget _shell(BuildContext context, String? title, Widget body) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      appBar: HelioTopBar(
-        showBack: true,
-        onBack: () => context.pop(),
-        title: title,
-      ),
+      appBar: HelioTopBar(showBack: true, title: title),
       body: body,
-      bottomNavigationBar: HelioBottomNav.orb(
+      bottomNavigationBar: HelioOrbBar(
         onOrbTap: () => context.push(Routes.profileView),
       ),
     );
@@ -115,7 +112,7 @@ class ActivityDetailScreen extends ConsumerWidget {
             child: MinuteSeriesChart(
               samples: heartRateAsChartSamples(hr),
               color: HelioColors.restingHr,
-              unit: 'bpm',
+              definition: MetricCatalog.byId('continuous_hr')!,
               height: 200,
               maxPoints: 480,
               showDots: false,
@@ -199,7 +196,7 @@ class ActivityDetailScreen extends ConsumerWidget {
       _ActivityStat(
         Icons.timer_outlined,
         'Duration',
-        formatDurationClock(activity.durationSec),
+        _formatClock(activity.durationSec),
         '',
       ),
     ];
@@ -211,6 +208,15 @@ class ActivityDetailScreen extends ConsumerWidget {
         ],
       ],
     );
+  }
+
+  static String _formatClock(int seconds) {
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    final remaining = seconds % 60;
+    final mm = minutes.toString().padLeft(2, '0');
+    final ss = remaining.toString().padLeft(2, '0');
+    return hours > 0 ? '$hours:$mm:$ss' : '$minutes:$ss';
   }
 
   List<_ActivityStat> _keyStats(ActivityMetric activity) => [

@@ -6,12 +6,9 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_color.dart';
 
-/// Semicircular stress gauge: a cool→warm arc with a needle at the reading.
 class StressGauge extends StatelessWidget {
-  /// Current stress, 0–[stressGaugeMax]. Null renders an empty gauge.
   final double? value;
 
-  /// Timestamp of the reading, shown under the label.
   final String? atLabel;
 
   const StressGauge({super.key, required this.value, this.atLabel});
@@ -119,7 +116,6 @@ class _GaugePainter extends CustomPainter {
     final v = value;
     if (v == null) return;
 
-    // Needle at the reading, clamped so it can never leave the arc.
     final frac = (v / stressGaugeMax).clamp(0.0, 1.0);
     final angle = _start + _sweep * frac;
     final centre = Offset(rect.center.dx, rect.top + rect.height / 2);

@@ -8,8 +8,7 @@ import 'package:heliolytics/app/routes.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
-import 'package:heliolytics/ui/components/helio_top_bar.dart';
-import 'package:heliolytics/ui/components/helio_wizard_step_header.dart';
+import 'package:heliolytics/onboarding/setup_step_page.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -88,7 +87,7 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
           .first
           .timeout(const Duration(seconds: 20));
     } catch (e) {
-      setState(() => _error = friendlyError(e));
+      setState(() => _error = friendlyError(e).message);
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -104,58 +103,50 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sorted = _devices.values.toList()..sort((a, b) => b.rssi.compareTo(a.rssi));
+    final sorted = _devices.values.toList()
+      ..sort((a, b) => b.rssi.compareTo(a.rssi));
 
-    return Scaffold(
-      appBar: HelioTopBar(
-        showBack: true,
-        onBack: () => Navigator.of(context).pop(),
-        title: 'Select Strap',
-      ),
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(HelioSpacing.lg),
-                child: HelioWizardStepHeader(
-                  step: SetupWizard.stepNumber(Routes.setupScan),
-                  totalSteps: SetupWizard.stepCount,
-                  title: 'Find your strap',
-                ),
-              ),
-              if (_scanning) const LinearProgressIndicator(color: HelioColors.sleepBlue),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.all(HelioSpacing.lg),
-                  child: Text(_error!, style: const TextStyle(color: HelioColors.error)),
-                ),
-              if (sorted.isEmpty && !_scanning)
-                Expanded(
-                  child: Center(
-                    child: Text('No devices found. Tap refresh.', style: HelioTypography.bodyMuted),
-                  ),
-                )
-              else
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(HelioSpacing.lg),
-                    itemCount: sorted.length,
-                    itemBuilder: (_, i) => _tile(sorted[i]),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.all(HelioSpacing.lg),
-                child: Text(
-                  'Only Amazfit Helio strap devices are supported here.',
-                  textAlign: TextAlign.center,
-                  style: HelioTypography.bodyMuted,
-                ),
-              ),
-            ],
+    return SetupStepPage(
+      route: Routes.setupScan,
+      barTitle: 'Select Strap',
+      title: 'Find your strap',
+      children: [
+        if (_scanning)
+          const LinearProgressIndicator(color: HelioColors.sleepBlue),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: HelioSpacing.lg),
+            child: Text(
+              _error!,
+              style: const TextStyle(color: HelioColors.error),
+            ),
           ),
-        ],
-      ),
+        if (sorted.isEmpty && !_scanning)
+          Expanded(
+            child: Center(
+              child: Text(
+                'No devices found. Tap refresh.',
+                style: HelioTypography.bodyMuted,
+              ),
+            ),
+          )
+        else
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: HelioSpacing.lg),
+              itemCount: sorted.length,
+              itemBuilder: (_, i) => _tile(sorted[i]),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: HelioSpacing.lg),
+          child: Text(
+            'Only Amazfit Helio strap devices are supported here.',
+            textAlign: TextAlign.center,
+            style: HelioTypography.bodyMuted,
+          ),
+        ),
+      ],
     );
   }
 

@@ -6,8 +6,8 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
-import 'package:heliolytics/health/heart_rate/hr_sample.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/data/hr_sample.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/activity/sport_icons.dart';
@@ -114,12 +114,12 @@ class ActivityOverviewBody extends StatelessWidget {
     ),
   );
 
-  Widget _row(BuildContext context, ActivityFeedItem item) => ActivityRow(
+  Widget _row(BuildContext context, ActivityFeedItem item) => ActivityListRow(
     icon: sportIcon(item.sportType, name: item.title),
     title: item.title,
     duration: formatDurationSec(item.durationSec),
     timeRange: formatWorkoutTime(item.startedAt),
-    kind: item.isWorkout ? 'WORKOUT' : 'AUTO SESSION',
+    kind: item.activity.kind.shortLabel,
     onTap: () => context.push(Routes.activityDetail, extra: item.payload),
   );
 }

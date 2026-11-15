@@ -13,19 +13,6 @@ String initials(String? name) {
       .map((part) => part[0]).join().toUpperCase();
 }
 
-String formatDurationClock(int seconds) {
-  final hours = seconds ~/ 3600;
-  final minutes = (seconds % 3600) ~/ 60;
-  final remaining = seconds % 60;
-  if (hours > 0) {
-    return '$hours:${minutes.toString().padLeft(2, '0')}:${remaining.toString().padLeft(2, '0')}';
-  }
-  return '$minutes:${remaining.toString().padLeft(2, '0')}';
-}
-
-String formatSteps(int steps) => '${_stepsFmt.format(steps)} steps';
-
-/// Exact step count with thousands separators (e.g. "3,708") — no "k" rounding.
 String formatStepCount(int steps) => _stepsFmt.format(steps);
 
 int _daysBeforeIstToday(DateTime date, DateTime? now) {
@@ -50,7 +37,6 @@ String formatDayLabel(String dayKey, {DateTime? now}) {
   return _dayFmt.format(d);
 }
 
-/// Compact label for top-bar date navigation.
 String formatNavDayLabel(String dayKey, {DateTime? now}) {
   final DateTime d;
   try {
@@ -98,7 +84,6 @@ String formatSleepMins(int? mins) {
   return '${mins ~/ 60}h ${mins % 60}m';
 }
 
-/// Compact h:mm for activity tiles (e.g. 2:18).
 String formatSleepDurationShort(int? mins) {
   if (mins == null) return '—';
   final h = mins ~/ 60;
@@ -106,17 +91,7 @@ String formatSleepDurationShort(int? mins) {
   return '$h:${m.toString().padLeft(2, '0')}';
 }
 
-/// One decimal for TRIMP training load.
 String formatLoad(double? load) {
   if (load == null) return '—';
   return load.toStringAsFixed(1);
-}
-
-String formatSyncAgo(DateTime? at) {
-  if (at == null) return 'Never synced';
-  final diff = DateTime.now().difference(at);
-  if (diff.inMinutes < 1) return 'Synced just now';
-  if (diff.inHours < 1) return 'Synced ${diff.inMinutes}m ago';
-  if (diff.inHours < 24) return 'Synced ${diff.inHours}h ago';
-  return 'Synced ${diff.inDays}d ago';
 }

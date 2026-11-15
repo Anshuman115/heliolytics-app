@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:heliolytics/api/config/api_config.dart';
+import 'package:heliolytics/api/config/api_config_form_provider.dart';
+import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/api/error_messages.dart';
+import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
+import 'package:heliolytics/health/data/metrics_api_client.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_secondary_button.dart';
 import 'package:heliolytics/ui/components/helio_text_field.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/api/config/api_config_form_provider.dart';
-import 'package:heliolytics/api/error_messages.dart';
-import 'package:heliolytics/health/data/metrics_api_client.dart';
 
 class ApiSettingsScreen extends ConsumerStatefulWidget {
   const ApiSettingsScreen({super.key});
@@ -47,11 +50,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
   Widget build(BuildContext context) {
     final form = ref.watch(apiConfigFormProvider);
     return Scaffold(
-      appBar: HelioTopBar(
-        showBack: true,
-        onBack: () => context.pop(),
-        title: 'Cloud API',
-      ),
+      appBar: const HelioTopBar(showBack: true, title: 'Cloud API'),
       body: form.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
@@ -127,13 +126,21 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
       _error = null;
       _testResult = null;
     });
+    final storage = ref.read(apiConfigStorageProvider);
+    final coordinator = ref.read(healthDataRefreshCoordinatorProvider);
     try {
-      await ref
-          .read(apiConfigFormProvider.notifier)
-          .save(_url.text, _apiKey.text);
+      final config = ApiConfig.parse(_url.text, _apiKey.text);
+      final storedUrl = await storage.read(apiBaseUrlStorageKey);
+      final storedKey = await storage.read(apiKeyStorageKey);
+      if (config.baseUrl != storedUrl?.trim() ||
+          config.apiKey != storedKey?.trim()) {
+        await coordinator.replaceApiConfiguration(
+          save: () => storage.save(config),
+        );
+      }
       return true;
     } catch (e) {
-      setState(() => _error = friendlyError(e));
+      if (mounted) setState(() => _error = friendlyError(e).message);
       return false;
     }
   }
@@ -155,7 +162,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _testResult = friendlyError(e));
+      setState(() => _testResult = friendlyError(e).message);
     } finally {
       if (mounted) setState(() => _testing = false);
     }

@@ -9,14 +9,12 @@ import 'package:heliolytics/health/stress/stress_zone_color.dart';
 /// The trace breaks rather than drawing a straight line across the gap.
 const int stressTraceGapMins = 10;
 
-/// A shaded span behind the trace — a sleep or workout window.
 class StressSpan {
   final DateTime start;
   final DateTime end;
   const StressSpan({required this.start, required this.end});
 }
 
-/// Stress across one day, coloured by band, with sleep/activity windows shaded.
 class StressDayChart extends StatelessWidget {
   final List<HealthSample> samples;
   final List<StressSpan> spans;

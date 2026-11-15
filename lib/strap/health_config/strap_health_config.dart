@@ -18,14 +18,6 @@ class HealthConfigSnapshot {
     'sleepBreathing': sleepBreathing,
     'version': version,
   };
-
-  factory HealthConfigSnapshot.fromJson(Map<String, dynamic> json) =>
-      HealthConfigSnapshot(
-        version: (json['version'] as num).toInt(),
-        spo2AllDay: json['spo2AllDay'] as bool?,
-        spo2LowAlert: (json['spo2LowAlert'] as num?)?.toInt(),
-        sleepBreathing: json['sleepBreathing'] as bool?,
-      );
 }
 
 /// Explicit user choices. Null means no choice; false and zero are saved choices.

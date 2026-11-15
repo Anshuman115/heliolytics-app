@@ -4,8 +4,7 @@ import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/health/data/health_sample.dart';
-import 'package:heliolytics/health/data/metric_catalog.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/health/heart_rate/hr_chart_samples.dart';
@@ -43,14 +42,14 @@ class HeartRateDaySection extends ConsumerWidget {
             ),
           )
         else if (hr.isNotEmpty) ...[
-          MetricStatsRow(stats: MetricStats.fromHeartRate(hr), unit: 'bpm'),
+          MetricStatsRow(stats: MetricStats.fromHeartRate(hr), definition: MetricCatalog.byId('continuous_hr')!),
           const SizedBox(height: HelioSpacing.sm),
           HelioSurfaceCard(
             padding: const EdgeInsets.all(HelioSpacing.sm),
             child: MinuteSeriesChart(
               samples: heartRateAsChartSamples(hr),
               color: HelioColors.restingHr,
-              unit: 'bpm',
+              definition: MetricCatalog.byId('continuous_hr')!,
               height: 220,
               maxPoints: 900,
               showDots: false,
@@ -72,22 +71,20 @@ class HeartRateDaySection extends ConsumerWidget {
   }
 
   Widget _liveMiniChart(LiveHrState live) {
-    final samples = live.recentSamples
-        .map(
-          (s) => HealthSample(
-            metric: 'hr',
-            dayKey: dayKey,
-            sampledAt: s.at,
-            value: s.bpm.toDouble(),
-          ),
-        )
-        .toList();
+    final samples = [
+      for (final sample in live.recentSamples)
+        heartRateChartSample(
+          dayKey: dayKey,
+          sampledAt: sample.at,
+          bpm: sample.bpm,
+        ),
+    ];
     return HelioSurfaceCard(
       padding: const EdgeInsets.all(HelioSpacing.sm),
       child: MinuteSeriesChart(
         samples: samples,
         color: HelioColors.restingHr,
-        unit: 'bpm',
+        definition: MetricCatalog.byId('continuous_hr')!,
         height: 100,
         maxPoints: live.recentSamples.length,
         showDots: true,

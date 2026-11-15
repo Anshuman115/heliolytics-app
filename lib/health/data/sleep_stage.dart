@@ -1,6 +1,3 @@
-import 'package:flutter/material.dart';
-import 'package:heliolytics/ui/tokens/helio_colors.dart';
-
 class SleepStagePoint {
   final DateTime start;
   final DateTime end;
@@ -29,7 +26,7 @@ class SleepStagePoint {
 
 /// One sleep session from `GET /api/sleep`.
 ///
-/// Stage intervals are half-open: [end] is exclusive.
+/// Stage intervals are half-open: the stage end is exclusive.
 class SleepSession {
   const SleepSession({
     required this.startedAt,
@@ -57,10 +54,6 @@ class SleepSession {
   final bool stagesTruncated;
   final List<SleepStagePoint> stages;
 
-  Duration get duration => endedAt.difference(startedAt);
-
-  /// True when stages do not cover the whole session.
-  bool get hasTruncatedStages => stagesTruncated;
 
   factory SleepSession.fromJson(Map<String, dynamic> j) {
     final totalMins = j['totalMins'];
@@ -112,7 +105,6 @@ class SleepSession {
   };
 }
 
-/// One day of sleep: the server's main session plus every nap.
 class SleepDay {
   const SleepDay({required this.dayKey, this.main, this.naps = const []});
 
@@ -120,7 +112,6 @@ class SleepDay {
   final SleepSession? main;
   final List<SleepSession> naps;
 
-  bool get hasAnySession => main != null || naps.isNotEmpty;
 
   factory SleepDay.fromJson(Map<String, dynamic> j) {
     final rawMain = j['main'];
@@ -183,11 +174,4 @@ enum SleepStageKind {
     SleepStageKind.unknown => 2,
   };
 
-  Color get color => switch (this) {
-    SleepStageKind.awake => HelioColors.sleepAwake,
-    SleepStageKind.rem => HelioColors.sleepRem,
-    SleepStageKind.light => HelioColors.sleepLight,
-    SleepStageKind.deep => HelioColors.sleepDeep,
-    SleepStageKind.unknown => HelioColors.textMuted,
-  };
 }

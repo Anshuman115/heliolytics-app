@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
@@ -28,6 +30,9 @@ class BandLease {
   final void Function() _release;
   bool _released = false;
 
+  /// Completes when the strap link drops. Ignore it once the lease is released.
+  Future<void> get lost => link.lost;
+
   void release() {
     if (_released) return;
     _released = true;
@@ -38,29 +43,22 @@ class BandLease {
 class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
   late BandSession _session;
   final _lock = BandSessionLock();
-  BandLink? _observedLink;
-  Future<bool>? _connecting;
+  Future<BandLink>? _connecting;
 
   @override
   BandSessionSnapshot build() {
     ref.keepAlive();
     _session = ref.read(bandSessionTransportProvider);
-    ref.onDispose(() {
-      _observedLink?.removeDisconnectListener(_onLinkLost);
-      _session.disconnect();
-    });
+    ref.onDispose(() => unawaited(_session.disconnect()));
     return const BandSessionSnapshot();
   }
 
   /// Takes the operation lock for [op], connects, and returns the lease.
   ///
-  /// A test vibration shares the link while band alerts hold it, because alerts
-  /// keep the strap connected for the whole session. Throws [BandUnavailable]
-  /// when another operation holds the link or the strap cannot be reached.
+  /// Throws [BandUnavailable] when another operation holds the link or the
+  /// strap cannot be reached.
   Future<BandLease> open(BandSessionOp op) async {
-    final shared =
-        op == BandSessionOp.motorProof &&
-        _lock.holder == BandSessionOp.bandAlerts;
+    final shared = op.canShareLinkHeldBy(_lock.holder);
     if (!shared) {
       final blocked = _lock.tryAcquire(op);
       if (blocked != null) throw BandUnavailable(blocked);
@@ -73,11 +71,7 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
     }
 
     try {
-      final link = await _ensureConnected() ? _session.link : null;
-      if (link == null) {
-        throw BandUnavailable(state.errorMessage ?? 'Connect or auth failed');
-      }
-      return BandLease._(op, link, releaseLock);
+      return BandLease._(op, await _ensureConnected(), releaseLock);
     } catch (_) {
       releaseLock();
       rethrow;
@@ -97,84 +91,68 @@ class BandSessionNotifier extends Notifier<BandSessionSnapshot> {
     }
   }
 
-  Future<bool> _ensureConnected() async {
-    final pending = _connecting;
-    if (pending != null) await pending;
-    // Read the stored MAC and key only after a concurrent connect attempt finishes.
-    final attempt = _connect();
-    _connecting = attempt;
-    try {
-      return await attempt;
-    } finally {
-      if (identical(_connecting, attempt)) _connecting = null;
-    }
-  }
+  Future<BandLink> _ensureConnected() =>
+      _connecting ??= _connect().whenComplete(() => _connecting = null);
 
-  Future<bool> _connect() async {
+  /// Stored MAC and key are read per attempt, so a re-paired strap is used.
+  Future<BandLink> _connect() async {
     final auth = ref.read(authKeyStorageProvider);
     final mac = await auth.readMac();
     final key = await auth.readBytes();
-    if (mac == null || mac.isEmpty || key == null) {
-      state = state.copyWith(
-        linkState: BandLinkState.error,
-        errorMessage: 'No strap paired',
-      );
-      return false;
-    }
-    if (!_session.isReady) {
+    if (mac == null || mac.isEmpty || key == null) _fail('No strap paired');
+
+    final BandLink link;
+    if (_session.isReady) {
+      link = _session.link!;
+    } else {
       state = state.copyWith(
         linkState: BandLinkState.connecting,
         clearError: true,
       );
-      final ok = await _session.ensureConnected(mac: mac, authKey: key);
-      if (!ok) {
-        state = state.copyWith(
-          linkState: BandLinkState.error,
-          errorMessage:
-              'Could not connect. Close the Zepp app if it is open, then retry.',
+      final connected = await _session.connect(mac: mac, authKey: key);
+      if (connected == null) {
+        _fail(
+          'Could not connect. Close the Zepp app if it is open, then retry.',
         );
-        return false;
       }
+      link = connected;
+      unawaited(link.lost.then((_) => _onLinkLost(link)));
     }
-    final link = _session.link;
-    if (link == null || !_session.isReady) return false;
-    if (!identical(_observedLink, link)) {
-      _observedLink?.removeDisconnectListener(_onLinkLost);
-      _observedLink = link;
-      link.addDisconnectListener(_onLinkLost);
-    }
+    state = state.copyWith(linkState: BandLinkState.connected, clearError: true);
+    return link;
+  }
+
+  Never _fail(String message) {
     state = state.copyWith(
-      linkState: BandLinkState.connected,
-      batteryPercent: _session.batteryPercent,
-      clearError: true,
+      linkState: BandLinkState.error,
+      errorMessage: message,
     );
-    return true;
+    throw BandUnavailable(message);
   }
 
   Future<void> disconnect() async {
-    _observedLink?.removeDisconnectListener(_onLinkLost);
-    _observedLink = null;
     await _session.disconnect();
     state = state.copyWith(
       linkState: BandLinkState.disconnected,
-      clearBattery: true,
       clearError: true,
     );
   }
 
-  void _onLinkLost() {
+  /// A link replaced or disconnected by the session is not "lost".
+  void _onLinkLost(BandLink link) {
+    if (!identical(_session.link, link)) return;
     state = state.copyWith(
       linkState: BandLinkState.error,
       errorMessage: 'Strap disconnected. Open the app to reconnect.',
-      clearBattery: true,
     );
   }
 
   Future<void> onAppResumed() async {
-    if (state.isConnecting) return;
-    final auth = ref.read(authKeyStorageProvider);
-    if (!await auth.hasKey() || !await auth.hasMac()) return;
-    await _ensureConnected();
+    try {
+      await _ensureConnected();
+    } on BandUnavailable {
+      // The snapshot already carries the reason; resume has no caller to tell.
+    }
   }
 
   Future<void> onAppPaused() async {

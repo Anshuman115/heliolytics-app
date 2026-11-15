@@ -4,10 +4,8 @@ import 'package:heliolytics/ui/components/helio_notched_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
 import 'package:heliolytics/health/sleep/sleep_performance_bars.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
-import 'package:heliolytics/ui/sample_window.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/sleep/sleep_colors.dart';
 
@@ -28,7 +26,9 @@ class SleepHero extends StatelessWidget {
     final score = day?.sleepScore ?? sleep?.score;
     final mins = day?.sleepMins ?? sleep?.totalMins;
     final progress = score != null ? score / 100.0 : null;
-    final highSleepStress = _highSleepStress(sleep);
+    final highSleepStress = sleep == null
+        ? null
+        : highStressShare(stressSamplesInSleep(stressSamples, [sleep]));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,18 +70,6 @@ class SleepHero extends StatelessWidget {
     );
   }
 
-  /// Share of overnight stress samples at or above 80, from real 0x13 points.
-  int? _highSleepStress(SleepSession? sleep) {
-    if (sleep == null || stressSamples.isEmpty) return null;
-    final overnight = stressSamples
-        .where(
-          (sample) => inSampleWindow(sample.sampledAt, sleep.startedAt, sleep.endedAt),
-        )
-        .toList();
-    if (overnight.isEmpty) return null;
-    final high = overnight.where((sample) => stressZoneOf(sample.value) == StressZone.high).length;
-    return (high * 100 / overnight.length).round();
-  }
 
   Widget _scoreBar(Color color) => Container(
     width: 16,

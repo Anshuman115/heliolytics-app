@@ -6,17 +6,14 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/monitor/metric_assessment.dart';
 import 'package:heliolytics/health/monitor/health_tier_chip.dart';
 
-/// One reading in the health-monitor grid: icon + label, a big value with its
-/// unit, and the verdict chip.
 class HealthMetricCard extends StatelessWidget {
   final String label;
   final IconData icon;
 
-  /// Formatted value, or null when there is no reading.
   final String? value;
   final String unit;
   final MetricAssessment assessment;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   const HealthMetricCard({
     super.key,
@@ -25,7 +22,7 @@ class HealthMetricCard extends StatelessWidget {
     required this.value,
     required this.unit,
     required this.assessment,
-    this.onTap,
+    required this.onTap,
   });
 
   @override

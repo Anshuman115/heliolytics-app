@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/health/activity/activity_metric.dart';
+import 'package:heliolytics/health/data/activity_metric.dart';
 import 'package:heliolytics/profile/user_profile.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/core/day_key.dart';

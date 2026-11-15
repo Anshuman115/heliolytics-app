@@ -34,7 +34,7 @@ session warm while you stay in Settings, then closes on exit or after 2 min idle
 
 ## Enable sequence
 
-`BandAlertsInitService.run()` (`services/ble/band_alerts_init.dart`), after BLE auth:
+`BandAlertsInitService.run()` (`lib/band_alerts/band_alerts_init.dart`), after BLE auth:
 
 1. `ZeppServiceRegistry.requestServices(link)` : negotiate the strap's service list
 2. `NotificationChannelInit.initialize(link)` : returns `NotificationCaps` (defaults `v4`)
@@ -43,8 +43,8 @@ session warm while you stay in Settings, then closes on exit or after 2 min idle
    to `"Heliolytics"`)
 4. `VibrationPatternService` : push patterns to endpoint `0x0018`
 
-Each step is spaced by `bandAlertsInitStepDelayMs`. Any failure aborts with
-`success: false`.
+Pairing and pattern writes are spaced by `BandLink.endpointWriteGapMs`. Any failed send throws; the
+provider then turns alerts off and shows the setup error.
 
 ## Vibration patterns
 
@@ -60,7 +60,7 @@ Defaults (`vibration_pattern_service.dart`):
 User-editable patterns use `band_alerts_call_pattern_screen.dart` and
 `band_alerts_app_pattern_screen.dart`, backed by `vibration_pattern_form.dart` and
 persisted via `band_alerts_call_pattern_storage.dart` /
-`band_alerts_app_patterns_storage.dart`. `testBuzz` plays a pattern immediately
+`band_alerts_app_patterns_storage.dart`. `VibrationPatternService.buzz` plays a pattern immediately
 (byte 4 = 1) so the user can feel an edit before saving.
 
 ## Call forwarding
@@ -90,14 +90,14 @@ Out of scope: SMS-only, alarms, goals, idle alerts, reminders, strap-initiated a
 
 | File | Role |
 |---|---|
-| `providers/band_alerts_provider.dart` | Mode state + readiness |
-| `providers/band_alerts_forwarder.dart` | OS event → strap payload |
-| `providers/band_session_provider.dart` | The link mutex |
-| `services/ble/band_alerts_init.dart` | Enable sequence |
-| `services/ble/zepp/vibration_pattern_service.dart` | `0x0018` patterns |
-| `services/ble/zepp/phone_pair_service.dart` | `0x000b` pairing |
-| `services/ble/zepp/zepp_service_registry.dart` | Service negotiation |
-| `services/band_alerts/band_alerts_permissions.dart` | OS permission checks |
+| `lib/band_alerts/band_alerts_provider.dart` | Mode state, readiness, one teardown path |
+| `lib/band_alerts/band_alerts_forwarder.dart` | OS event → strap payload; built by the provider |
+| `lib/strap/link/band_session_provider.dart` | The link mutex and leases |
+| `lib/band_alerts/band_alerts_init.dart` | Enable sequence |
+| `lib/strap/vibration/vibration_pattern_service.dart` | `0x0018` patterns |
+| `lib/band_alerts/phone_pair_service.dart` | `0x000b` pairing |
+| `lib/strap/link/zepp_service_registry.dart` | Service negotiation |
+| `lib/band_alerts/band_alerts_permissions.dart` | OS permission checks |
 | `android/.../WhatsAppCallDetector.kt` | Call detection |
 
 ## Protocol ground truth

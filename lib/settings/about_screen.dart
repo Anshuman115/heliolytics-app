@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -11,11 +10,7 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: HelioTopBar(
-        showBack: true,
-        onBack: () => context.pop(),
-        title: 'About',
-      ),
+      appBar: const HelioTopBar(showBack: true, title: 'About'),
       body: ListView(
         padding: const EdgeInsets.all(HelioSpacing.lg),
         children: [

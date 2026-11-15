@@ -10,7 +10,7 @@ import 'package:heliolytics/core/crypto.dart';
 ///
 /// On success, [sessionKey] (16 bytes) and [sequence] (uint32) are set — these
 /// drive AES encryption/decryption of post-auth frames.
-/// See research/protocol/zeppos_ble_handshake.md.
+/// See docs/protocol/ble-protocol.md, step 4.
 class DeviceHandshake {
   static const int endpoint = 0x0082;
 

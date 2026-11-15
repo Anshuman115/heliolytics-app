@@ -6,8 +6,6 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/monitor/health_monitor_readings.dart';
 import 'package:heliolytics/health/monitor/health_metric_card.dart';
 
-/// Two-column grid of readings, each judged against the user's own baseline
-/// where applicable. A trailing odd card keeps its column rather than stretching.
 class HealthMetricGrid extends ConsumerWidget {
   final List<HealthReading> readings;
   final String dayKey;
@@ -35,16 +33,13 @@ class HealthMetricGrid extends ConsumerWidget {
   }
 
   Widget _card(BuildContext context, HealthReading r) {
-    final metricId = r.metricId;
     return HealthMetricCard(
       label: r.label,
       icon: r.icon,
       value: r.value,
       unit: r.unit,
       assessment: r.assessment,
-      onTap: metricId == null
-          ? null
-          : () => context.push(Routes.metric(dayKey, metricId)),
+      onTap: () => context.push(Routes.metric(dayKey, r.metricId)),
     );
   }
 }

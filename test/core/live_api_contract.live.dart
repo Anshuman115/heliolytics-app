@@ -221,7 +221,6 @@ Future<_Signed> _ingestRequest(
     catalog: SessionCatalog(
       sessionId: catalogSession ?? sessionId,
       chunked: const [],
-      unsolicited: const [],
     ),
     rawByCode: {
       '0x25': Uint8List.fromList([0x02, 0x00, 0x01]),

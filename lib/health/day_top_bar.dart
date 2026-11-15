@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/ui/components/helio_date_nav.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
@@ -28,7 +27,7 @@ class DayTopBar extends ConsumerWidget implements PreferredSizeWidget {
   final bool emphasize;
 
   @override
-  Size get preferredSize => Size.fromHeight(safeTop ? 84 : 60);
+  Size get preferredSize => HelioTopBar.sizeFor(safeTop: safeTop);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,7 +45,6 @@ class DayTopBar extends ConsumerWidget implements PreferredSizeWidget {
     return HelioTopBar(
       safeTop: safeTop,
       showBack: showBack,
-      onBack: () => context.pop(),
       leading: leading,
       actions: actions,
       center: HelioDateNav(

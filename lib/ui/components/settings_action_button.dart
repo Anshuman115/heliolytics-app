@@ -4,7 +4,6 @@ import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
-/// Compact icon + caps-label button used across the Settings sections.
 class SettingsActionButton extends StatelessWidget {
   final IconData? icon;
   final String label;

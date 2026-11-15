@@ -7,17 +7,30 @@ import 'package:heliolytics/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_text_field.dart';
-import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
 class AuthKeyScreen extends ConsumerStatefulWidget {
-  final bool settingsMode;
+  const AuthKeyScreen({super.key, required this.appBar, this.onSaved});
 
-  const AuthKeyScreen({super.key, this.settingsMode = false});
+  final PreferredSizeWidget appBar;
+
+  /// Runs after the key is stored. The setup gate leaves it null: the router
+  /// leaves this screen once a key exists.
+  final void Function(BuildContext context, WidgetRef ref)? onSaved;
 
   @override
   ConsumerState<AuthKeyScreen> createState() => _AuthKeyScreenState();
+}
+
+/// [AuthKeyScreen.onSaved] for the Settings route: confirm, go back, then
+/// retry the strap with the new key.
+void finishAuthKeyInSettings(BuildContext context, WidgetRef ref) {
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(const SnackBar(content: Text('Amazfit auth key saved')));
+  context.pop();
+  unawaited(ref.read(syncOrchestratorProvider.notifier).scheduleAutoConnect());
 }
 
 class _AuthKeyScreenState extends ConsumerState<AuthKeyScreen> {
@@ -43,15 +56,7 @@ class _AuthKeyScreenState extends ConsumerState<AuthKeyScreen> {
           .read(syncOrchestratorProvider.notifier)
           .saveAuthKey(_keyCtrl.text.trim());
       if (!mounted) return;
-      if (widget.settingsMode) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Amazfit auth key saved')));
-        context.pop();
-        unawaited(
-          ref.read(syncOrchestratorProvider.notifier).scheduleAutoConnect(),
-        );
-      }
+      widget.onSaved?.call(context, ref);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -64,11 +69,7 @@ class _AuthKeyScreenState extends ConsumerState<AuthKeyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: HelioTopBar(
-        title: widget.settingsMode ? 'Auth Key' : null,
-        showBack: widget.settingsMode,
-        onBack: widget.settingsMode ? () => context.pop() : null,
-      ),
+      appBar: widget.appBar,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(HelioSpacing.xl),
         child: Column(

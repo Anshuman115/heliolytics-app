@@ -1,115 +1,173 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:heliolytics/strap/auth/auth_key_status_provider.dart';
+import 'package:heliolytics/strap/link/band_session_provider.dart';
+import 'package:heliolytics/strap/link/band_session_state.dart';
+import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
+import 'package:heliolytics/ui/components/settings_action_button.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/sync/session_state.dart';
-import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/settings/device_status_actions.dart';
 
-class DeviceStatusCard extends StatelessWidget {
+class DeviceStatusCard extends ConsumerWidget {
   const DeviceStatusCard({
     super.key,
-    required this.state,
     required this.battery,
     required this.lastSynced,
-    required this.busy,
     required this.onSync,
     required this.onUpload,
     required this.onScan,
   });
 
-  final SessionState state;
   final int? battery;
   final DateTime? lastSynced;
-  final bool busy;
   final VoidCallback onSync;
   final VoidCallback onUpload;
   final VoidCallback onScan;
 
   @override
-  Widget build(BuildContext context) => HelioSurfaceCard(
-    padding: EdgeInsets.zero,
-    child: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            HelioSpacing.lg,
-            HelioSpacing.lg,
-            HelioSpacing.md,
-            HelioSpacing.md,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        _statusDot(),
-                        const SizedBox(width: HelioSpacing.xs),
-                        Text(
-                          _statusLabel(state).toUpperCase(),
-                          style: HelioTypography.capsLabel.copyWith(
-                            color: _statusColor(state),
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: HelioSpacing.sm),
-                    Text(
-                      'Helio strap',
-                      style: HelioTypography.body.copyWith(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: HelioSpacing.xs),
-                    Text(
-                      lastSynced == null
-                          ? 'Ready to connect'
-                          : formatSyncAgo(lastSynced),
-                      style: HelioTypography.bodyMuted,
-                    ),
-                    const SizedBox(height: HelioSpacing.md),
-                    _batteryChip(),
-                  ],
-                ),
-              ),
-              const SizedBox(width: HelioSpacing.sm),
-              SizedBox(
-                width: 116,
-                height: 116,
-                child: Image.asset(
-                  'assets/images/helio_strap.png',
-                  fit: BoxFit.contain,
-                  semanticLabel: 'Helio strap',
-                ),
-              ),
-            ],
-          ),
-        ),
-        DeviceStatusActions(
-          busy: busy,
-          onSync: onSync,
-          onUpload: onUpload,
-          onScan: onScan,
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final band = ref.watch(bandSessionProvider);
+    final syncError = ref.watch(syncOrchestratorProvider);
+    // Treated as present until storage has been read.
+    final hasKey = ref.watch(authKeyStatusProvider).valueOrNull ?? true;
+    final syncing = band.activeOp == BandSessionOp.sync;
+    final (label, color) = _status(
+      band: band,
+      hasKey: hasKey,
+      syncFailed: syncError != null,
+    );
 
-  Widget _statusDot() => Container(
-    width: 7,
-    height: 7,
-    decoration: BoxDecoration(
-      color: _statusColor(state),
-      shape: BoxShape.circle,
-    ),
-  );
+    return HelioSurfaceCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HelioSpacing.lg,
+              HelioSpacing.lg,
+              HelioSpacing.md,
+              HelioSpacing.md,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: HelioSpacing.xs),
+                          Text(
+                            label.toUpperCase(),
+                            style: HelioTypography.capsLabel.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: HelioSpacing.sm),
+                      Text(
+                        'Helio strap',
+                        style: HelioTypography.body.copyWith(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: HelioSpacing.xs),
+                      Text(
+                        lastSynced == null
+                            ? 'Ready to connect'
+                            : _syncAgo(lastSynced),
+                        style: HelioTypography.bodyMuted,
+                      ),
+                      const SizedBox(height: HelioSpacing.md),
+                      _batteryChip(),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: HelioSpacing.sm),
+                SizedBox(
+                  width: 116,
+                  height: 116,
+                  child: Image.asset(
+                    'assets/images/helio_strap.png',
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Helio strap',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HelioSpacing.md,
+              0,
+              HelioSpacing.md,
+              HelioSpacing.md,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SettingsActionButton(
+                    icon: Icons.sync,
+                    label: syncing ? 'SYNCING' : 'SYNC',
+                    color: HelioColors.textPrimary,
+                    loading: syncing,
+                    onTap: syncing ? null : onSync,
+                  ),
+                ),
+                const SizedBox(width: HelioSpacing.sm),
+                Expanded(
+                  child: SettingsActionButton(
+                    icon: Icons.cloud_upload_outlined,
+                    label: 'UPLOAD',
+                    color: HelioColors.textPrimary,
+                    onTap: syncing ? null : onUpload,
+                  ),
+                ),
+                const SizedBox(width: HelioSpacing.sm),
+                Expanded(
+                  child: SettingsActionButton(
+                    icon: Icons.bluetooth_searching,
+                    label: 'SCAN',
+                    color: HelioColors.textPrimary,
+                    onTap: onScan,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static (String, Color) _status({
+    required BandSessionSnapshot band,
+    required bool hasKey,
+    required bool syncFailed,
+  }) {
+    if (!hasKey) return ('Auth key required', HelioColors.textMuted);
+    if (syncFailed) return ('Sync error', HelioColors.error);
+    if (band.isConnecting) return ('Connecting…', HelioColors.recoveryMid);
+    if (band.activeOp == BandSessionOp.sync) {
+      return ('Syncing data…', HelioColors.recoveryMid);
+    }
+    if (band.isConnected) return ('Connected', HelioColors.optimalGreen);
+    return ('Ready to sync', HelioColors.textMuted);
+  }
 
   Widget _batteryChip() => Container(
     padding: const EdgeInsets.symmetric(
@@ -140,19 +198,11 @@ class DeviceStatusCard extends StatelessWidget {
   );
 }
 
-Color _statusColor(SessionState state) => switch (state) {
-  SessionState.connected => HelioColors.optimalGreen,
-  SessionState.fetching ||
-  SessionState.connecting => HelioColors.recoveryMid,
-  SessionState.error => HelioColors.error,
-  SessionState.noAuthKey || SessionState.idle => HelioColors.textMuted,
-};
-
-String _statusLabel(SessionState state) => switch (state) {
-  SessionState.idle => 'Ready to sync',
-  SessionState.noAuthKey => 'Auth key required',
-  SessionState.connecting => 'Connecting…',
-  SessionState.connected => 'Connected',
-  SessionState.fetching => 'Syncing data…',
-  SessionState.error => 'Sync error',
-};
+String _syncAgo(DateTime? at) {
+  if (at == null) return 'Never synced';
+  final diff = DateTime.now().difference(at);
+  if (diff.inMinutes < 1) return 'Synced just now';
+  if (diff.inHours < 1) return 'Synced ${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return 'Synced ${diff.inHours}h ago';
+  return 'Synced ${diff.inDays}d ago';
+}

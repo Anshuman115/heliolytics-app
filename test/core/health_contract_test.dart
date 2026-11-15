@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/health/activity/activity_metric.dart';
+import 'package:heliolytics/health/data/activity_metric.dart';
 import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/api/protocol_exception.dart';
-import 'package:heliolytics/health/recovery/readiness_components.dart';
-import 'package:heliolytics/health/sleep/sleep_stage.dart';
-import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/health/data/readiness_components.dart';
+import 'package:heliolytics/health/data/sleep_stage.dart';
+import 'package:heliolytics/health/data/sync_coverage.dart';
 
 Map<String, dynamic> _dayJson() => {
   'dayKey': '2026-07-26',
@@ -136,14 +136,13 @@ void main() {
     });
     expect(bundle.day, isNull);
     expect(bundle.mainSleep, isNull);
-    expect(bundle.hasData, isFalse);
 
     final withDay = DayBundle.fromJson({
       'day': _dayJson(),
       'sleep': null,
       'activities': <dynamic>[],
     });
-    expect(withDay.hasData, isTrue);
+    expect(withDay.day, isNotNull);
   });
 
   test('coverage requires exactly the eleven measured codes', () {

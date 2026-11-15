@@ -8,6 +8,7 @@ const String authKeyStorageKey = 'heliolytics.auth_key';
 const String strapMacStorageKey = 'heliolytics.strap_mac';
 const String strapSetupPendingStorageKey = 'heliolytics.strap_setup_pending';
 const String strapBatteryStorageKey = 'heliolytics.strap_battery';
+const String strapLastFetchStorageKey = 'heliolytics.strap_last_fetch';
 
 final authKeyStorageProvider = Provider<AuthKeyStorage>(
   (ref) => AuthKeyStorage(store: ref.watch(authKeyStoreProvider)),
@@ -31,8 +32,6 @@ class AuthKeyStorage {
   }
 
   Future<bool> hasKey() async => (await read()) != null;
-
-  Future<void> clear() => _store.delete(authKeyStorageKey);
 
   /// MAC address of the strap — stored so we can connect directly without scanning.
   Future<void> saveMac(String mac) =>
@@ -58,5 +57,14 @@ class AuthKeyStorage {
   Future<int?> readBattery() async {
     final s = await _store.read(strapBatteryStorageKey);
     return s == null ? null : int.tryParse(s);
+  }
+
+  /// When the last strap fetch finished; the auto-sync cooldown reads it.
+  Future<void> saveLastFetchAt(DateTime at) =>
+      _store.write(strapLastFetchStorageKey, at.toUtc().toIso8601String());
+
+  Future<DateTime?> readLastFetchAt() async {
+    final s = await _store.read(strapLastFetchStorageKey);
+    return s == null ? null : DateTime.tryParse(s);
   }
 }

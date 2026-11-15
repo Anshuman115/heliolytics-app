@@ -60,7 +60,6 @@ void main() {
     expect(bundle.day, isNull);
     expect(bundle.sleep, isNull);
     expect(bundle.activities, isEmpty);
-    expect(bundle.hasData, isFalse);
   });
 
   test('a null days value is a protocol error, not empty data', () async {
@@ -84,7 +83,7 @@ void main() {
       }),
     );
     await expectLater(
-      _client(adapter).fetchDays(windowDays: 1),
+      _client(adapter).fetchDaysBetween(from: _dayKey, to: _dayKey),
       throwsA(
         isA<MetricsApiException>().having(
           (e) => e.type,
@@ -99,7 +98,7 @@ void main() {
   test('a malformed successful object propagates', () async {
     final adapter = _Adapter((options) => _json(options, 200, 'not-json'));
     await expectLater(
-      _client(adapter).fetchDays(windowDays: 1),
+      _client(adapter).fetchDaysBetween(from: _dayKey, to: _dayKey),
       throwsA(
         isA<MetricsApiException>().having(
           (e) => e.type,
@@ -151,7 +150,7 @@ void main() {
       (options) => _json(options, 200, {'days': <dynamic>[]}),
     );
     await expectLater(
-      _client(adapter).fetchDays(windowDays: 367),
+      _client(adapter).fetchDaysBetween(from: '2025-01-01', to: '2026-01-02'),
       throwsA(isA<MetricsApiException>()),
     );
     expect(adapter.requests, isEmpty);

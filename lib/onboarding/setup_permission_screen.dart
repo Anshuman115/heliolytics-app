@@ -1,11 +1,9 @@
-// lib/screens/setup_permission_screen.dart
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:heliolytics/app/routes.dart';
+import 'package:heliolytics/onboarding/setup_step_page.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_secondary_button.dart';
-import 'package:heliolytics/ui/components/helio_top_bar.dart';
-import 'package:heliolytics/ui/components/helio_wizard_step_header.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -42,33 +40,20 @@ class _SetupPermissionScreenState extends State<SetupPermissionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: HelioTopBar(showBack: true, onBack: () => context.pop()),
-      body: Padding(
-        padding: const EdgeInsets.all(HelioSpacing.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            HelioWizardStepHeader(
-              step: SetupWizard.stepNumber(Routes.setupPermission),
-              totalSteps: SetupWizard.stepCount,
-              title: 'Allow nearby devices',
-            ),
-            const SizedBox(height: HelioSpacing.lg),
-            Text(
-              'Heliolytics needs the "Nearby devices" permission to scan for your strap.',
-              style: HelioTypography.bodyMuted,
-            ),
-            if (_denied)
-              const _DeniedSection(),
-            const Spacer(),
-            HelioPrimaryButton(
-              label: 'Allow',
-              loading: _requesting,
-              onPressed: _request,
-            ),
-          ],
+    return SetupStepPage(
+      route: Routes.setupPermission,
+      title: 'Allow nearby devices',
+      children: [
+        Text(
+          'Heliolytics needs the "Nearby devices" permission to scan for your strap.',
+          style: HelioTypography.bodyMuted,
         ),
+        if (_denied) const _DeniedSection(),
+      ],
+      action: HelioPrimaryButton(
+        label: 'Allow',
+        loading: _requesting,
+        onPressed: _request,
       ),
     );
   }

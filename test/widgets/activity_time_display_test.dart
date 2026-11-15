@@ -8,7 +8,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: ActivityRow.compact(
+          body: ActivityCompactRow(
             icon: Icons.directions_run,
             title: 'Run',
             duration: '30m',
@@ -32,6 +32,5 @@ Finder _clockText(String expected) => find.byWidgetPredicate(
       _squash(widget.data!) == expected,
 );
 
-/// Collapses normal, no-break and narrow no-break spaces to one space.
 String _squash(String value) =>
     value.replaceAll(RegExp(r'[\s\u00a0\u202f]+'), ' ');

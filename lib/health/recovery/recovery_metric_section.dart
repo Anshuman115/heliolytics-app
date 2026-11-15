@@ -5,11 +5,13 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
-import 'package:heliolytics/health/recovery/readiness_components.dart';
+import 'package:heliolytics/health/data/readiness_components.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/health/recovery/recovery_comparison_bar.dart';
 import 'package:heliolytics/health/recovery/recovery_baseline_label.dart';
 import 'package:heliolytics/ui/components/helio_insight_card.dart';
+import 'package:heliolytics/health/recovery/recovery_colors.dart';
+import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class RecoveryMetricSection extends ConsumerWidget {
   const RecoveryMetricSection({super.key, required this.day});
@@ -20,7 +22,7 @@ class RecoveryMetricSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final history =
         ref.watch(metricComparisonProvider(day.dayKey)).valueOrNull ?? const [];
-    final baseline = _average(history, (item) => item.readiness);
+    final baseline = MetricStats.fromDays(history, (item) => item.readiness).avg;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -73,7 +75,10 @@ class RecoveryMetricSection extends ConsumerWidget {
           baseline: baseline,
         ),
         const SizedBox(height: HelioSpacing.xl),
-        HelioInsightCard(title: 'RECOVERY INSIGHT', message: _guidance(day.readinessBand)),
+        HelioInsightCard(
+          title: 'RECOVERY INSIGHT',
+          message: day.readinessBand?.guidance ?? recoveryTrendGuidance,
+        ),
         if (day.readinessComponents case final components?) ...[
           const SizedBox(height: HelioSpacing.lg),
           _componentExplain(components),
@@ -166,27 +171,8 @@ class RecoveryMetricSection extends ConsumerWidget {
   }
 
   double? _baseline(List<DayMetric> days, double? Function(DayMetric) select) {
-    final values = days.map(select).whereType<double>().toList();
-    if (values.length < 5) return null;
-    return values.reduce((a, b) => a + b) / values.length;
+    final stats = MetricStats.fromDays(days, select);
+    return stats.count < 5 ? null : stats.avg;
   }
 
-  double? _average(List<DayMetric> days, int? Function(DayMetric) select) {
-    final values = days.map(select).whereType<int>().toList();
-    if (values.isEmpty) return null;
-    return values.reduce((a, b) => a + b) / values.length;
-  }
-
-  String _guidance(ReadinessBand? band) {
-    if (band == ReadinessBand.good) {
-      return 'Your overnight recovery is strong. Training load can be higher '
-          'if your body feels aligned with the score.';
-    }
-    if (band == ReadinessBand.low) {
-      return 'Recovery is low today. Favor light movement and leave room for a '
-          'stronger night of sleep.';
-    }
-    return 'Recovery compares overnight signals with your own history. Use the '
-        'trend, not one day, to guide training load.';
-  }
 }

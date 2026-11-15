@@ -4,8 +4,6 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/sleep/sleep_colors.dart';
 
-/// Sleep-performance breakdown: each bar coloured by its quality tier,
-/// with a Poor / Sufficient / Optimal legend underneath.
 class SleepPerformanceBars extends StatelessWidget {
   final int? sleepMins;
   final int? sleepEfficiency;
@@ -71,11 +69,7 @@ class SleepPerformanceBars extends StatelessWidget {
   Widget _marks(int percent, {bool lowerIsBetter = false}) {
     final adjusted = lowerIsBetter ? 100 - percent : percent;
     final color = qualityTierColor(adjusted);
-    final active = adjusted >= 67
-        ? 2
-        : adjusted >= 34
-        ? 1
-        : 0;
+    final active = qualityTier(adjusted);
     return Row(
       children: [
         for (var index = 0; index < 3; index++)

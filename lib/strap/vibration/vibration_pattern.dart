@@ -25,6 +25,10 @@ class VibrationPattern {
     return VibrationPattern._(ms);
   }
 
+  /// Decodes a stored JSON list. Null when [json] is not a valid pattern.
+  static VibrationPattern? tryFromJson(Object? json) =>
+      json is List ? tryFrom(json.whereType<int>()) : null;
+
   final List<int> onOffMs;
 
   int get totalMs => onOffMs.fold(0, (sum, ms) => sum + ms);

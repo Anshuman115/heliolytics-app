@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:heliolytics/core/app_paths.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
-import 'package:heliolytics/sync/session_store.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
@@ -10,10 +10,8 @@ import 'package:path/path.dart' as p;
 /// Single-byte Huami type codes 0x01..0xFF.
 const dumpTypeCodeCount = 255;
 
-/// Progress callback: (currentIndex, totalCodes, codeHex).
 typedef DumpProgress = void Function(int index, int total, String code);
 
-/// Result of a full raw dump session.
 class DumpResult {
   final String dumpDir;
   final Map<String, int> codeBytes;
@@ -21,8 +19,6 @@ class DumpResult {
   DumpResult({required this.dumpDir, required this.codeBytes});
 }
 
-/// Fetches raw BLE data for ALL type codes (0x01→0xFF) from the strap
-/// and saves each to a `0xNN_raw.bin` file in a timestamped dump directory.
 class StrapDumpService {
   static const _windowDays = 2;
 
@@ -30,8 +26,6 @@ class StrapDumpService {
 
   StrapDumpService({required this.log});
 
-  /// Fetches all type codes for the last two days over the connected [link]
-  /// and writes raw bytes to disk. [mac] is recorded in the manifest.
   Future<DumpResult> runDump({
     required BandLink link,
     required String mac,
@@ -55,25 +49,18 @@ class StrapDumpService {
 
     for (var i = 0; i < dumpTypeCodeCount; i++) {
       final code = i + 1;
-      final codeHex =
-          '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+      final codeHex = strapRecordKey(code);
       final label = strapRecordLabel(code);
 
       log('[$codeHex] Fetching ($label) ...');
       onProgress?.call(i, dumpTypeCodeCount, codeHex);
 
       try {
-        // On timeout the engine ACKs the strap to say we're done, then we
-        // move to the next code.
-        final result = await link.dumpCode(
-          code,
-          since,
-          timeout: const Duration(minutes: 10),
-        );
+        final result = await link.dumpCode(code, since);
         final raw = result.raw;
 
         if (raw.isNotEmpty) {
-          final file = File(p.join(dumpDir.path, '${codeHex}_raw.bin'));
+          final file = File(p.join(dumpDir.path, strapRawFileName(code)));
           await file.writeAsBytes(raw);
           codeBytes[codeHex] = raw.length;
           totalBytes += raw.length;

@@ -36,7 +36,7 @@ class ProfileApiClient {
       await _transport.requireApiKey(),
     );
     if (response.statusCode == 204) return;
-    throw _transport.errorFor(profilePath, response);
+    throw MetricsApiException.forResponse(path: profilePath, response: response);
   }
 }
 

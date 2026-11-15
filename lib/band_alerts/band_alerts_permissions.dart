@@ -4,13 +4,10 @@ import 'package:heliolytics/band_alerts/band_alerts_config.dart';
 import 'package:heliolytics/band_alerts/band_alerts_readiness.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-/// Checks and requests OS permissions needed for band alerts.
 class BandAlertsPermissions {
-  static const _channel = MethodChannel(bandAlertsMethodChannel);
-
   Future<BandAlertsReadiness> check(BandAlertsConfig config) async {
     final listener = config.needsNotificationListener()
-        ? await _isNotificationListenerEnabled()
+        ? await BandAlertsPlatform.isNotificationListenerEnabled()
         : true;
     final phone = config.needsPhonePermission()
         ? await Permission.phone.status.isGranted
@@ -32,27 +29,16 @@ class BandAlertsPermissions {
       await Permission.phone.request();
     }
     if (config.needsNotificationListener() &&
-        !await _isNotificationListenerEnabled()) {
-      await openNotificationListenerSettings();
+        !await BandAlertsPlatform.isNotificationListenerEnabled()) {
+      await _openNotificationListenerSettings();
     }
   }
 
-  Future<void> openNotificationListenerSettings() async {
+  Future<void> _openNotificationListenerSettings() async {
     try {
-      await _channel.invokeMethod<void>('openNotificationListenerSettings');
+      await BandAlertsPlatform.openNotificationListenerSettings();
     } on PlatformException {
       await openAppSettings();
-    }
-  }
-
-  Future<bool> _isNotificationListenerEnabled() async {
-    try {
-      final ok = await _channel.invokeMethod<bool>(
-        'isNotificationListenerEnabled',
-      );
-      return ok ?? false;
-    } on PlatformException {
-      return false;
     }
   }
 }

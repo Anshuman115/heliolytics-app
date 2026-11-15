@@ -4,7 +4,6 @@ import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/monitor/metric_assessment.dart';
 
-/// The verdict chip under a health reading — "near 16.1", "low < 37".
 class HealthTierChip extends StatelessWidget {
   final MetricAssessment assessment;
 

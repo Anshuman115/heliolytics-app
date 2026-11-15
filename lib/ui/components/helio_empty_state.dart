@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:heliolytics/ui/components/helio_primary_button.dart';
+import 'package:heliolytics/ui/components/helio_secondary_button.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
-import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
@@ -10,6 +11,8 @@ class HelioEmptyState extends StatelessWidget {
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final String? secondaryActionLabel;
+  final VoidCallback? onSecondaryAction;
 
   const HelioEmptyState({
     super.key,
@@ -18,6 +21,8 @@ class HelioEmptyState extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
+    this.secondaryActionLabel,
+    this.onSecondaryAction,
   });
 
   @override
@@ -42,16 +47,13 @@ class HelioEmptyState extends StatelessWidget {
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: HelioSpacing.xl),
-              FilledButton(
-                onPressed: onAction,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(220, 48),
-                  backgroundColor: HelioColors.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(HelioRadii.card),
-                  ),
-                ),
-                child: Text(actionLabel!),
+              HelioPrimaryButton(label: actionLabel!, onPressed: onAction),
+            ],
+            if (secondaryActionLabel != null && onSecondaryAction != null) ...[
+              const SizedBox(height: HelioSpacing.sm),
+              HelioSecondaryButton(
+                label: secondaryActionLabel!,
+                onPressed: onSecondaryAction,
               ),
             ],
           ],
