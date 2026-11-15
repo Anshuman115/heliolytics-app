@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:heliolytics/strap/link/encrypted_endpoint.dart';
-import 'package:heliolytics/strap/live_hr/live_hr_bpm.dart';
+import 'package:heliolytics/strap/link/live_hr_bpm.dart';
 
 /// ZeppOS encrypted endpoint for live HR control (0x001d).
 const int liveHrControlEndpoint = 0x001d;

@@ -23,10 +23,10 @@ import 'package:heliolytics/settings/about_screen.dart';
 import 'package:heliolytics/health/activity/activity_detail_screen.dart';
 import 'package:heliolytics/health/monitor/health_monitor_screen.dart';
 import 'package:heliolytics/health/stress/stress_monitor_screen.dart';
-import 'package:heliolytics/health/metric/metric_detail_screen.dart';
+import 'package:heliolytics/health/detail/metric_detail_screen.dart';
 import 'package:heliolytics/app/helio_shell.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
-import 'package:heliolytics/app/routes.dart';
+import 'package:heliolytics/core/routes.dart';
 import 'package:heliolytics/health/activity/activity_detail_payload.dart';
 
 final _rootKey = GlobalKey<NavigatorState>();

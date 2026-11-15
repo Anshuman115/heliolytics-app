@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/app/routes.dart';
+import 'package:heliolytics/core/routes.dart';
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
 

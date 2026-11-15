@@ -13,7 +13,7 @@ import 'package:heliolytics/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/strap/health_config/strap_health_config_provider.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
-import 'package:heliolytics/strap/link/band_link_port.dart';
+import 'package:heliolytics/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:heliolytics/sync/cloud_sync_provider.dart';

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/app/routes.dart';
+import 'package:heliolytics/core/routes.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_wordmark.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';

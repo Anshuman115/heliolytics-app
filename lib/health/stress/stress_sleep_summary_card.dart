@@ -6,7 +6,7 @@ import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_split.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/app/routes.dart';
+import 'package:heliolytics/core/routes.dart';
 
 class StressSleepSummaryCard extends StatelessWidget {
   const StressSleepSummaryCard({

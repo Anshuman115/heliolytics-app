@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:heliolytics/strap/fetch/activity_parser.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
-import 'package:heliolytics/strap/link/band_link_port.dart';
+import 'package:heliolytics/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/strap/fetch/huami_time.dart';
 

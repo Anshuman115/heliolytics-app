@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/app/routes.dart';
+import 'package:heliolytics/core/routes.dart';
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/health/day_async_body.dart';
@@ -14,7 +14,7 @@ import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/health/metric/metric_detail_body.dart';
+import 'package:heliolytics/health/detail/metric_detail_body.dart';
 import 'package:heliolytics/health/metric/metric_detail_hero.dart';
 import 'package:heliolytics/health/metric/metric_trend_header.dart';
 import 'package:heliolytics/health/metric/metric_trend_section.dart';

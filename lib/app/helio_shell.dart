@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/app/routes.dart';
+import 'package:heliolytics/core/routes.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/helio_bottom_nav.dart';
 import 'package:heliolytics/app/app_lifecycle_scope.dart';
@@ -19,8 +19,11 @@ class HelioShell extends ConsumerStatefulWidget {
 }
 
 class _HelioShellState extends ConsumerState<HelioShell> {
-  static Widget _page(HelioTab tab) => switch (tab) {
-    HelioTab.home => const HomeScreen(),
+  Widget _page(HelioTab tab) => switch (tab) {
+    HelioTab.home => HomeScreen(
+      onOpenSettings: () => goToHelioTab(ref, HelioTab.more),
+      onOpenActivity: () => goToHelioTab(ref, HelioTab.activity),
+    ),
     HelioTab.health => const HealthHubScreen(),
     HelioTab.activity => const ActivityHubScreen(),
     HelioTab.more => const SettingsHubScreen(),

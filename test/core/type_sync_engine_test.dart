@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/strap/fetch/type_sync_engine.dart';
-import 'package:heliolytics/strap/link/band_link_port.dart';
+import 'package:heliolytics/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/strap/fetch/huami_time.dart';
 
 void main() {

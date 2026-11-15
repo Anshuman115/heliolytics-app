@@ -10,7 +10,7 @@ import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/health/recovery/recovery_comparison_bar.dart';
 import 'package:heliolytics/health/recovery/recovery_baseline_label.dart';
 import 'package:heliolytics/ui/components/helio_insight_card.dart';
-import 'package:heliolytics/health/recovery/recovery_colors.dart';
+import 'package:heliolytics/health/metric/recovery_colors.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class RecoveryMetricSection extends ConsumerWidget {

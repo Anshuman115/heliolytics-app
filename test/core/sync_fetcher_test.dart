@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/strap/fetch/sync_page_anchor.dart';
-import 'package:heliolytics/strap/link/band_link_port.dart';
+import 'package:heliolytics/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/sync/dump_status.dart';
 import 'package:heliolytics/sync/sync_fetcher.dart';
 import 'package:heliolytics/sync/sync_window_plan.dart';

@@ -4,7 +4,7 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
-import 'package:heliolytics/health/recovery/recovery_colors.dart';
+import 'package:heliolytics/health/metric/recovery_colors.dart';
 
 class HomeDailyInsight extends StatelessWidget {
   const HomeDailyInsight({super.key, required this.day, required this.onTap});

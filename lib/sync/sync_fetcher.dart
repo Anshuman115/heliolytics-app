@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/strap/health_config/strap_health_config.dart';
-import 'package:heliolytics/strap/link/band_link_port.dart';
+import 'package:heliolytics/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/sync/dump_entry.dart';
 import 'package:heliolytics/sync/dump_status.dart';
 import 'package:heliolytics/sync/session.dart';

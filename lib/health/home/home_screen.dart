@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:heliolytics/app/routes.dart';
+import 'package:heliolytics/core/routes.dart';
 import 'package:heliolytics/ui/components/helio_cloud_banner.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -9,19 +9,25 @@ import 'package:heliolytics/health/data/day_bundle.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/home/home_activities_section.dart';
 import 'package:heliolytics/health/home/home_daily_insight.dart';
-import 'package:heliolytics/health/home/home_health_scores_section.dart';
+import 'package:heliolytics/health/monitor/home_health_scores_section.dart';
 import 'package:heliolytics/health/home/home_my_day_section.dart';
 import 'package:heliolytics/health/home/home_primary_rings.dart';
 import 'package:heliolytics/health/home/home_status_row.dart';
 import 'package:heliolytics/health/home/home_sleep_summary_card.dart';
 import 'package:heliolytics/health/home/home_top_bar.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
-import 'package:heliolytics/app/helio_nav_provider.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({
+    super.key,
+    required this.onOpenSettings,
+    required this.onOpenActivity,
+  });
+
+  final VoidCallback onOpenSettings;
+  final VoidCallback onOpenActivity;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,7 +68,7 @@ class HomeScreen extends ConsumerWidget {
             title: 'No metrics yet',
             message: 'Sync your strap to load health data.',
             actionLabel: 'Open Settings',
-            onAction: () => goToHelioTab(ref, HelioTab.more),
+            onAction: onOpenSettings,
           ),
         ],
       );
@@ -93,7 +99,7 @@ class HomeScreen extends ConsumerWidget {
         HomeMyDaySection(
           day: day,
           onTap: () => open('readiness'),
-          onAddTap: () => goToHelioTab(ref, HelioTab.activity),
+          onAddTap: onOpenActivity,
         ),
         if (bundle.mainSleep case final sleep?) ...[
           const SizedBox(height: HelioSpacing.lg),

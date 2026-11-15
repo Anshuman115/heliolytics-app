@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
-import 'package:heliolytics/strap/link/band_link_port.dart';
+import 'package:heliolytics/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/strap/fetch/type_sync_engine.dart';
 import 'package:heliolytics/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/strap/link/encrypted_endpoint.dart';
 import 'package:heliolytics/strap/link/device_handshake.dart';
-import 'package:heliolytics/strap/live_hr/live_hr_stream.dart';
+import 'package:heliolytics/strap/link/live_hr_stream.dart';
 
 class BandLink implements BandLinkPort {
   static const String writeUuid = '00000016-0000-3512-2118-0009af100700';
