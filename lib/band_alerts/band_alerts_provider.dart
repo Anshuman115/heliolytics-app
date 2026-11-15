@@ -54,6 +54,16 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
   BandLease? _lease;
   BandAlertsForwarder? _forwarder;
 
+  /// Tail of the strap-touching operations, which run one at a time so a
+  /// superseded setup can never act after a newer one.
+  Future<void> _tail = Future.value();
+
+  Future<T> _serial<T>(Future<T> Function() op) {
+    final result = _tail.then((_) => op());
+    _tail = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
   void _log(String msg) =>
       AppLogger.instance.log(msg, tag: 'band_alerts');
 
@@ -61,7 +71,7 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
   BandAlertsState build() {
     ref.keepAlive();
     ref.onDispose(() => _forwarder?.stop());
-    _bootstrap();
+    _serial(_bootstrap);
     return const BandAlertsState();
   }
 
@@ -85,7 +95,7 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
     await refreshReadiness();
   }
 
-  Future<bool> setEnabled(bool enabled) async {
+  Future<bool> setEnabled(bool enabled) => _serial(() async {
     if (!enabled) {
       await _disable();
       return true;
@@ -106,30 +116,35 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
     await ref.read(bandAlertsPrefsStorageProvider).save(next);
     state = state.copyWith(config: next, clearError: true);
     return true;
-  }
+  });
 
   Future<void> setForwardCalls(bool value) =>
-      _persistConfig(state.config.copyWith(forwardCalls: value));
+      _updateConfig((c) => c.copyWith(forwardCalls: value));
 
   Future<void> setCallsOnly(bool value) =>
-      _persistConfig(state.config.copyWith(callsOnly: value));
+      _updateConfig((c) => c.copyWith(callsOnly: value));
 
-  Future<void> togglePackage(String packageId, bool selected) {
-    final pkgs = Set<String>.from(state.config.allowedPackages);
-    if (selected) {
-      pkgs.add(packageId);
-    } else {
-      pkgs.remove(packageId);
-    }
-    return _persistConfig(state.config.copyWith(allowedPackages: pkgs));
-  }
+  Future<void> togglePackage(String packageId, bool selected) =>
+      _updateConfig((c) {
+        final pkgs = Set<String>.from(c.allowedPackages);
+        if (selected) {
+          pkgs.add(packageId);
+        } else {
+          pkgs.remove(packageId);
+        }
+        return c.copyWith(allowedPackages: pkgs);
+      });
 
-  Future<void> _persistConfig(BandAlertsConfig next) async {
+  /// [change] sees the config left by any earlier queued update.
+  Future<void> _updateConfig(
+    BandAlertsConfig Function(BandAlertsConfig) change,
+  ) => _serial(() async {
+    final next = change(state.config);
     await ref.read(bandAlertsPrefsStorageProvider).save(next);
     final readiness = await _permissions.check(next);
     state = state.copyWith(config: next, readiness: readiness);
     await _reconcile(next, readiness);
-  }
+  });
 
   Future<void> _reconcile(
     BandAlertsConfig config,
@@ -145,7 +160,8 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
   }
 
   /// Holds the band lease for as long as alerts are on. Calling it again while
-  /// active re-runs strap setup for the changed [config] on the same lease.
+  /// active re-runs strap setup for the changed [config] on the same lease and
+  /// keeps the running forwarder, so a ringing call keeps buzzing.
   /// Returns null on success, else the user-facing failure; a failure leaves
   /// nothing held.
   Future<String?> _activate(BandAlertsConfig config) async {
@@ -155,7 +171,7 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
             .read(bandSessionProvider.notifier)
             .open(BandSessionOp.bandAlerts);
         _lease = lease;
-        lease.onLost(_onLinkLost);
+        lease.onLost(() => _onLinkLost(lease));
       } on BandUnavailable catch (e) {
         return e.message;
       }
@@ -173,16 +189,19 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
       return 'Strap setup failed — close Zepp if open, then retry';
     }
 
-    _forwarder?.stop();
-    _forwarder = BandAlertsForwarder(
-      link: link,
-      caps: caps,
-      readConfig: () => state.config,
-      setStatus: _setForwardStatus,
-      appPattern: (pkg) =>
-          ref.read(bandAlertsAppPatternsProvider.notifier).patternFor(pkg),
-      callPattern: () => ref.read(bandAlertsCallPatternProvider),
-    )..start();
+    if (_forwarder case final forwarder?) {
+      forwarder.caps = caps;
+    } else {
+      _forwarder = BandAlertsForwarder(
+        link: link,
+        caps: caps,
+        readConfig: () => state.config,
+        setStatus: _setForwardStatus,
+        appPattern: (pkg) =>
+            ref.read(bandAlertsAppPatternsProvider.notifier).patternFor(pkg),
+        callPattern: () => ref.read(bandAlertsCallPatternProvider),
+      )..start();
+    }
     await BandAlertsPlatform.startForeground();
     final apps = config.allowedPackages.length;
     _setForwardStatus(
@@ -220,11 +239,12 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
     _log('band alerts off${error == null ? '' : ' — $error'}');
   }
 
-  Future<void> _onLinkLost() async {
+  Future<void> _onLinkLost(BandLease lease) => _serial(() async {
+    if (!identical(_lease, lease)) return;
     await _disable(
       error: 'Strap disconnected. Toggle band alerts off and on to recover.',
     );
-  }
+  });
 }
 
 final bandAlertsProvider =

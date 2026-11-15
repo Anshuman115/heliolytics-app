@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 
-/// Reconnects the strap on resume, releases it on pause, and warns on resume
-/// when Bluetooth is off for a paired strap.
+/// Reconnects the strap on resume, releases it on pause, warns on resume when
+/// Bluetooth is off for a paired strap, and rolls "today" over after a
+/// suspension that crossed IST midnight.
 class AppLifecycleScope extends ConsumerStatefulWidget {
   final Widget child;
 
@@ -36,6 +38,7 @@ class _AppLifecycleScopeState extends ConsumerState<AppLifecycleScope>
     switch (state) {
       case AppLifecycleState.resumed:
         band.onAppResumed();
+        refreshTodayDayKey(ref);
         _checkBluetooth();
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:

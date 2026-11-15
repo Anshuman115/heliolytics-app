@@ -137,6 +137,7 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
         await coordinator.replaceApiConfiguration(
           save: () => storage.save(config),
         );
+        ref.invalidate(apiConfigFormProvider);
       }
       return true;
     } catch (e) {

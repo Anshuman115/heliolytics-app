@@ -1,8 +1,31 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/core/ist_time.dart';
 
-final todayDayKeyProvider = Provider<String>((ref) => todayDayKey());
+/// Today's IST day key; re-evaluates at the next IST midnight, which also
+/// resets [selectedDayKeyProvider] to the new day. Timers can stall while the
+/// app is suspended, so the lifecycle scope also calls [refreshTodayDayKey].
+final todayDayKeyProvider = Provider<String>((ref) {
+  final nextMidnight = istToday()
+      .add(const Duration(days: 1))
+      .subtract(const Duration(seconds: istOffsetSec));
+  final timer = Timer(
+    nextMidnight.difference(DateTime.now().toUtc()),
+    ref.invalidateSelf,
+  );
+  ref.onDispose(timer.cancel);
+  return todayDayKey();
+});
+
+void refreshTodayDayKey(WidgetRef ref) {
+  if (ref.read(todayDayKeyProvider) != todayDayKey()) {
+    ref.invalidate(todayDayKeyProvider);
+  }
+}
+
 final selectedDayKeyProvider = StateProvider<String>(
   (ref) => ref.watch(todayDayKeyProvider),
 );

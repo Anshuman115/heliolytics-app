@@ -19,12 +19,22 @@ class BandLink implements BandLinkPort {
   /// Pacing the strap needs between consecutive endpoint commands.
   static const int endpointWriteGapMs = 250;
 
-  final void Function(String) log;
-  BandLink(this.log);
+  BandLink(this._log);
 
   @visibleForTesting
-  BandLink.withEndpoint(this.log, EncryptedEndpoint endpoint)
+  BandLink.withEndpoint(this._log, EncryptedEndpoint endpoint)
     : _comms = endpoint;
+
+  final void Function(String) _log;
+
+  /// Also receives every transport line while set; the raw dump uses it so its
+  /// exported log carries auth, paging and timeout details.
+  void Function(String)? logTap;
+
+  void log(String message) {
+    _log(message);
+    logTap?.call(message);
+  }
 
   BluetoothDevice? _device;
   BluetoothCharacteristic? _write;

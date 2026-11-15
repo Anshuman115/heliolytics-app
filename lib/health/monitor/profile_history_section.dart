@@ -4,6 +4,7 @@ import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
+import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/health/data/day_metric.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';
@@ -17,9 +18,13 @@ class ProfileHistorySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dayKey = ref.watch(todayDayKeyProvider);
+    final range = (
+      from: shiftDayKey(dayKey, -(metricTrendMonthDays - 1)),
+      to: dayKey,
+    );
     return DayAsyncBody(
       dayKey: dayKey,
-      value: ref.watch(metricComparisonProvider(dayKey)),
+      value: ref.watch(metricTrendRangeProvider(range)),
       scrollable: false,
       data: _history,
     );

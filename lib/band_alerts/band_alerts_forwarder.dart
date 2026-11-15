@@ -25,7 +25,9 @@ class BandAlertsForwarder {
   });
 
   final BandLink link;
-  final NotificationCaps caps;
+
+  /// Replaced when alerts are re-set-up on the same link.
+  NotificationCaps caps;
   final BandAlertsConfig Function() readConfig;
   final void Function(String) setStatus;
   final VibrationPattern Function(String packageId) appPattern;
