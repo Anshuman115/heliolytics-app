@@ -4,7 +4,7 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/strap/dump/strap_dump_provider.dart';
-import 'package:heliolytics/settings/settings_action_button.dart';
+import 'package:heliolytics/ui/components/settings_action_button.dart';
 
 const _dumpAccent = Color(0xFFE040FB);
 

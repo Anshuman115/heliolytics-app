@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/settings/settings_action_button.dart';
+import 'package:heliolytics/ui/components/settings_action_button.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/vibration/vibration_test_provider.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';

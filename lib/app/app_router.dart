@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:heliolytics/sync/session_state.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
-import 'package:heliolytics/strap/auth/auth_key_screen.dart';
+import 'package:heliolytics/onboarding/auth_key_screen.dart';
 import 'package:heliolytics/onboarding/device_scan_screen.dart';
 import 'package:heliolytics/onboarding/intro_screen.dart';
 import 'package:heliolytics/profile/profile_screen.dart';

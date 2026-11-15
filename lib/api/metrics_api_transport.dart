@@ -1,10 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
-import 'package:heliolytics/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/api/api_key.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/api/signed_request.dart';
@@ -174,15 +174,16 @@ class MetricsApiTransport {
   }
 
   Future<SignedRequest> buildMultipart(
-    String path,
-    EncodedIngestRequest encoded,
-  ) async {
+    String path, {
+    required Uint8List body,
+    required String contentType,
+  }) async {
     final origin = await requireOrigin();
     return SignedRequest(
       method: 'POST',
       uri: _policy.resolve(origin, path),
-      body: encoded.body,
-      contentType: encoded.contentType,
+      body: body,
+      contentType: contentType,
     );
   }
 

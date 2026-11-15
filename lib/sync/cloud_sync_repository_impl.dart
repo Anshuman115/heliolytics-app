@@ -54,7 +54,11 @@ class CloudSyncRepositoryImpl implements CloudSyncRepository {
     final encoded = await _encoder.encode(payload);
     final prepared = PreparedUpload(
       sessionId: encoded.sessionId,
-      request: await _transport.buildMultipart(ingestPath, encoded),
+      request: await _transport.buildMultipart(
+        ingestPath,
+        body: encoded.body,
+        contentType: encoded.contentType,
+      ),
       fingerprint: fingerprint,
     );
     _prepared = prepared;
