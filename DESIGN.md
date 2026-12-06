@@ -8,7 +8,7 @@ The source of truth for the app's look. The approved design lives in the Pen doc
 - **One hero per screen.** One big number or answer, then supporting detail.
 - **One handwritten note per screen at most** (Caveat, accent text colour).
 - **Concise.** Short labels, scannable rows, no paragraphs.
-- **The accent follows the day.** A good day is lime, an off day is orange. The whole screen switches with the `state` theme axis.
+- **The accent follows the day.** An on day is lime, an off day is orange. The whole screen switches with the `state` theme axis.
 - **Light and dark are equal.** Every screen ships in both.
 
 ## Themes
@@ -18,7 +18,7 @@ Two theme axes are applied per screen:
 | Axis | Values | Changes |
 |---|---|---|
 | `mode` | `light`, `dark` | surfaces, text, dots, navigation |
-| `state` | `good`, `off` | the accent colours `ac` and `acx` |
+| `state` | `on`, `off` | the accent colours `ac` and `acx` |
 
 ## Color
 
@@ -42,7 +42,7 @@ Bind every fill and stroke to a token. Never type a hex value.
 
 Accent, by day state:
 
-| Token | Role | Good, light | Good, dark | Off, light | Off, dark |
+| Token | Role | On, light | On, dark | Off, light | Off, dark |
 |---|---|---|---|---|---|
 | `ac` | Accent fill | `#D3F168` | `#D3F168` | `#F4A259` | `#F4A259` |
 | `acx` | Accent text and icons | `#5A7A0C` | `#D3F168` | `#B5560F` | `#F4A259` |
