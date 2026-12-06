@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:get/get.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/link/band_radio.dart';
 import 'package:heliolytics/strap/link/band_session.dart';
 import 'package:heliolytics/strap/link/band_session_lock.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
@@ -53,11 +54,14 @@ class BandSessionService extends GetxService {
   BandSessionService({
     required BandSession session,
     required AuthKeyStorage auth,
+    required BandRadio radio,
   }) : _session = session,
-       _auth = auth;
+       _auth = auth,
+       _radio = radio;
 
   final BandSession _session;
   final AuthKeyStorage _auth;
+  final BandRadio _radio;
   Future<BandLink>? _connecting;
 
   /// Bumped by every new attempt and every invalidation. An attempt whose
@@ -162,6 +166,15 @@ class BandSessionService extends GetxService {
         listEquals(binding.key, key)) {
       link = binding.link;
     } else {
+      final radio = await _radio.check();
+      if (attempt != _generation) _interrupted();
+      switch (radio) {
+        case BandRadioState.off:
+          _fail(BandFailure.bluetoothOff, attempt);
+        case BandRadioState.permissionMissing:
+          _fail(BandFailure.permissionMissing, attempt);
+        case BandRadioState.ready:
+      }
       _state = _state.copyWith(
         linkState: BandLinkState.connecting,
         clearError: true,

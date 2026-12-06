@@ -20,6 +20,7 @@ import 'package:heliolytics/sync/sync_committer.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
 
 import '../core/strap_health_config_provider_test.dart' show MemoryStore;
+import '../support/fake_band_radio.dart';
 
 class _FetchLink extends BandLink {
   _FetchLink(this.outcome) : super((_) {}) {
@@ -124,7 +125,11 @@ Future<_Harness> _harness({bool paired = true}) async {
     await h.auth.save('0102030405060708090a0b0c0d0e0f10');
     await h.auth.saveMac('AA:BB:CC:DD:EE:FF');
   }
-  h.band = BandSessionService(session: h.session, auth: h.auth);
+  h.band = BandSessionService(
+    session: h.session,
+    auth: h.auth,
+    radio: FakeBandRadio(),
+  );
   h.service = SyncOrchestratorService(
     band: h.band,
     auth: h.auth,

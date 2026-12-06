@@ -9,12 +9,14 @@ import 'package:heliolytics/strap/health_config/strap_health_config_provider.dar
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/link/band_radio.dart';
 import 'package:heliolytics/strap/link/band_session.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/strap/health_config/strap_health_preferences_storage.dart';
 
 import 'health_config_service_test.dart'
     show FakeHealthPort, response;
+import '../support/fake_band_radio.dart';
 
 class MemoryStore implements AuthKeyStore {
   final data = <String, String>{};
@@ -95,6 +97,7 @@ harness(TestBandSession session) async {
     overrides: [
       authKeyStoreProvider.overrideWithValue(memory),
       bandSessionTransportProvider.overrideWithValue(session),
+      bandRadioProvider.overrideWithValue(FakeBandRadio()),
       strapHealthPreferencesStorageProvider.overrideWithValue(preferences),
     ],
   );

@@ -26,6 +26,8 @@ import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
 
 import '../core/strap_health_config_provider_test.dart' show MemoryStore;
+import '../support/fake_band_radio.dart';
+import 'package:heliolytics/strap/link/band_radio.dart';
 
 Future<void> settle() async {
   for (var i = 0; i < 20; i++) {
@@ -125,7 +127,11 @@ class _Rig {
     final auth = AuthKeyStorage(store: MemoryStore());
     await auth.save('0102030405060708090a0b0c0d0e0f10');
     await auth.saveMac('AA:BB:CC:DD:EE:FF');
-    rig.band = BandSessionService(session: rig.session, auth: auth);
+    rig.band = BandSessionService(
+      session: rig.session,
+      auth: auth,
+      radio: FakeBandRadio(),
+    );
     if (enabled) rig.store.data[bandAlertsEnabledKey] = '1';
     if (allowlist) {
       rig.store.data[bandAlertsAllowlistKey] = jsonEncode(['com.whatsapp']);
@@ -479,6 +485,7 @@ void main() {
         overrides: [
           authKeyStoreProvider.overrideWithValue(store),
           bandSessionTransportProvider.overrideWithValue(_FakeSession()),
+          bandRadioProvider.overrideWithValue(FakeBandRadio()),
           bandAlertsServiceProvider.overrideWith((ref) {
             final service = BandAlertsService(
               band: ref.read(bandSessionServiceProvider),

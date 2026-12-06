@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/services/band_session_service.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/link/band_radio.dart';
 import 'package:heliolytics/strap/link/band_session.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 
@@ -14,6 +15,7 @@ final bandSessionServiceProvider = Provider<BandSessionService>((ref) {
   final service = BandSessionService(
     session: ref.read(bandSessionTransportProvider),
     auth: ref.read(authKeyStorageProvider),
+    radio: ref.read(bandRadioProvider),
   );
   ref.onDispose(() => service.onDelete());
   return service;

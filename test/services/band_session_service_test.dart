@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/services/band_session_service.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/link/band_radio.dart';
 import 'package:heliolytics/strap/link/band_session.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 
 import '../core/strap_health_config_provider_test.dart' show MemoryStore;
+import '../support/fake_band_radio.dart';
 
 class _FakeLink extends BandLink {
   _FakeLink() : super((_) {});
@@ -62,14 +64,16 @@ Future<(BandSessionService, _FakeSession)> _service({
   bool paired = true,
   BandFailure? failure,
   String mac = 'AA:BB:CC:DD:EE:FF',
+  FakeBandRadio? radio,
 }) async {
+  radio ??= FakeBandRadio();
   final auth = AuthKeyStorage(store: MemoryStore());
   if (paired) {
     await auth.save('0102030405060708090a0b0c0d0e0f10');
     await auth.saveMac(mac);
   }
   final session = _FakeSession(failure: failure);
-  return (BandSessionService(session: session, auth: auth), session);
+  return (BandSessionService(session: session, auth: auth, radio: radio), session);
 }
 
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
@@ -373,6 +377,60 @@ void main() {
     expect(service.snapshot.value.activeOp, BandSessionOp.bandAlerts);
   });
 
+  group('radio check before connecting', () {
+    const cases = {
+      BandRadioState.off: BandFailure.bluetoothOff,
+      BandRadioState.permissionMissing: BandFailure.permissionMissing,
+    };
+    for (final entry in cases.entries) {
+      test('${entry.key.name} fails before any transport call', () async {
+        final radio = FakeBandRadio(entry.key);
+        final (service, session) = await _service(radio: radio);
+
+        await expectLater(
+          service.open(BandSessionOp.sync),
+          throwsA(
+            isA<BandUnavailable>().having(
+              (e) => e.failure,
+              'failure',
+              entry.value,
+            ),
+          ),
+        );
+        expect(session.connects, 0);
+        expect(service.snapshot.value.failure, entry.value);
+        expect(service.snapshot.value.activeOp, BandSessionOp.none);
+
+        radio.state = BandRadioState.ready;
+        await service.open(BandSessionOp.sync);
+        expect(session.connects, 1);
+      });
+    }
+
+    test('resume with Bluetooth off makes no transport call', () async {
+      final (service, session) = await _service(
+        radio: FakeBandRadio(BandRadioState.off),
+      );
+
+      await service.onAppResumed();
+
+      expect(session.connects, 0);
+      expect(service.snapshot.value.failure, BandFailure.bluetoothOff);
+    });
+
+    test('a ready bound link is reused without a radio check', () async {
+      final radio = FakeBandRadio();
+      final (service, session) = await _service(radio: radio);
+      (await service.open(BandSessionOp.sync)).release();
+      expect(radio.checks, 1);
+
+      await service.open(BandSessionOp.sync);
+
+      expect(session.connects, 1);
+      expect(radio.checks, 1);
+    });
+  });
+
   group('one current attempt (real transport, fake links)', () {
     test('delayed connect then disconnect never ends connected', () async {
       final rig = await _Rig.create(auto: false);
@@ -588,7 +646,11 @@ class _Rig {
       },
       delay: (_) => Future<void>.value(),
     );
-    rig.service = BandSessionService(session: rig.session, auth: rig.auth);
+    rig.service = BandSessionService(
+      session: rig.session,
+      auth: rig.auth,
+      radio: FakeBandRadio(),
+    );
     return rig;
   }
 }
