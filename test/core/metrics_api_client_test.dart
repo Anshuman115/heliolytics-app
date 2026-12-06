@@ -8,7 +8,7 @@ import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_service.dart';
 import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/request_signer.dart';
 
@@ -161,14 +161,14 @@ void main() {
     'the default policy accepts a loopback http origin in development',
     () async {
       final store = _MemoryStore({'api_base_url': 'http://127.0.0.1:8080'});
-      final transport = MetricsApiTransport(
+      final service = ApiService(
         ApiConfigStorage(store),
         dio: Dio(BaseOptions(validateStatus: (_) => true)),
       );
 
       expect(ApiEndpointPolicy.current.allowInsecureLocal, isTrue);
       expect(
-        (await transport.requireOrigin()).toString(),
+        (await service.requireOrigin()).toString(),
         'http://127.0.0.1:8080',
       );
     },
@@ -176,14 +176,14 @@ void main() {
 
   test('the production policy refuses the same loopback origin', () async {
     final store = _MemoryStore({'api_base_url': 'http://127.0.0.1:8080'});
-    final transport = MetricsApiTransport(
+    final service = ApiService(
       ApiConfigStorage(store),
       dio: Dio(BaseOptions(validateStatus: (_) => true)),
       policy: ApiEndpointPolicy.production,
     );
 
     await expectLater(
-      transport.requireOrigin(),
+      service.requireOrigin(),
       throwsA(isA<ApiEndpointException>()),
     );
   });
