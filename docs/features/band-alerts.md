@@ -24,7 +24,7 @@ for the Settings destinations.
 
 ## Session contention
 
-`BandSessionProvider` is a mutex. **While band alerts mode is active, sync and live
+`BandSessionService` is a mutex. **While band alerts mode is active, sync and live
 HR are blocked** : the user must toggle alerts off first. This is deliberate: the
 alerts foreground service holds the link open so alerts fire instantly, and a sync
 would need to tear it down.
