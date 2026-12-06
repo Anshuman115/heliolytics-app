@@ -70,6 +70,7 @@ class TypeSyncEngine {
   void onControl(Uint8List p) {
     final job = _job;
     if (job == null) return;
+    log?.call('  ctrl ${_hex(p)}');
     if (p.length < 3 || p[0] != _response) {
       log?.call('  control non-response: ${_hex(p)}');
       return;

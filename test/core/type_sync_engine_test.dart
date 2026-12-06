@@ -6,6 +6,25 @@ import 'package:heliolytics/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/strap/fetch/huami_time.dart';
 
 void main() {
+  test('logs every control reply in full while a fetch is active', () async {
+    final logs = <String>[];
+    final engine = TypeSyncEngine((_) async {}, log: logs.add);
+    final since = DateTime(2026, 7, 12, 13, 42);
+
+    final fetched = _fetch(engine, 0x01, since);
+    final start = _startReply(expected: 1, start: since);
+    engine.onControl(start);
+    engine.onControl(Uint8List.fromList([0x10, 0x02, 0x01, 0xde, 0xad]));
+    engine.abortDisconnected();
+    await fetched;
+
+    expect(
+      logs.where((l) => l.startsWith('  ctrl 10010101000000ea07070c0d2a00')),
+      hasLength(1),
+    );
+    expect(logs, contains('  ctrl 100201dead'));
+  });
+
   for (final code in [0x05, 0x06]) {
     test(
       '0x${code.toRadixString(16).padLeft(2, '0')} uses selected range and keeps empty data',
