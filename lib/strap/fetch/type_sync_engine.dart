@@ -21,6 +21,10 @@ class TypeSyncEngine {
   /// packets may still arrive. A receiver policy, not a strap guarantee.
   static const Duration _trailingWindow = Duration(milliseconds: 300);
 
+  /// Longest silence tolerated while waiting for the START reply, and between
+  /// messages while a page is arriving. Both fail the exchange.
+  static const Duration _receiveTimeout = Duration(seconds: 20);
+
   final Future<void> Function(List<int>) writeControl;
   final void Function(String)? log;
   final DateTime Function() _now;
@@ -50,7 +54,7 @@ class TypeSyncEngine {
       timeout,
       onTimeout: () {
         log?.call('  fetch 0x${code.toRadixString(16)} timed out');
-        job.window?.cancel();
+        job.cancelTimers();
         if (_job == job) _job = null;
         Future.sync(() => writeControl([_cmdAck, _ackKeep])).catchError(
           (Object e) => log?.call('  timeout ack failed: $e'),
@@ -82,6 +86,7 @@ class TypeSyncEngine {
 
   /// Sends the final ACK and completes with [outcome] once it is written.
   void _closeWith(_FetchJob job, TypeFetchOutcome outcome) {
+    job.cancelTimers();
     job.phase = _Phase.closing;
     _write(job, [_cmdAck, _ackKeep], onWritten: () => _complete(outcome));
   }
@@ -89,29 +94,71 @@ class TypeSyncEngine {
   void _startRound() {
     final job = _job;
     if (job == null) return;
+    job.rounds++;
+    log?.call(
+      '  request round ${job.rounds}: 0x${job.code.toRadixString(16)} '
+      'from ${job.since.toIso8601String()}',
+    );
+    _sendStart(job);
+  }
+
+  /// Requests the page at the job's current cursor; used for a new round and
+  /// byte-for-byte again for a retry.
+  void _sendStart(_FetchJob job) {
     job.data.clear();
     job.nextIndex = 0;
     job.lastPacket = null;
     job.badPage = null;
     job.completionStatus = 0;
-    job.rounds++;
     job.phase = _Phase.starting;
-    log?.call(
-      '  request round ${job.rounds}: 0x${job.code.toRadixString(16)} '
-      'from ${job.since.toIso8601String()}',
-    );
-    final cmd = <int>[
+    _armIdle(job);
+    _write(job, [
       _cmdStartDate,
       job.code,
       ...HuamiTime.fromDateTime(job.since),
-    ];
-    _write(job, cmd);
+    ]);
+  }
+
+  void _armIdle(_FetchJob job) {
+    job.idle?.cancel();
+    job.idle = Timer(_receiveTimeout, () => _onIdle(job));
+  }
+
+  void _onIdle(_FetchJob job) {
+    if (_job != job) return;
+    _failExchange(
+      job,
+      job.phase == _Phase.starting
+          ? 'no START reply for ${_receiveTimeout.inSeconds}s'
+          : 'silent for ${_receiveTimeout.inSeconds}s',
+    );
+  }
+
+  /// Closes a failed exchange with ACK 03 09, then re-requests the same
+  /// cursor while the type's failure budget lasts, else ends as badPage.
+  void _failExchange(_FetchJob job, String reason) {
+    job.cancelTimers();
+    job.failures++;
+    final budget =
+        strapRecordType(job.code)?.failedExchangeBudget ??
+        defaultFailedExchangeBudget;
+    log?.call(
+      '  failed exchange ${job.failures} of $budget: $reason',
+    );
+    if (job.failures >= budget) {
+      _closeWith(job, TypeFetchOutcome.badPage);
+      return;
+    }
+    _write(job, [_cmdAck, _ackKeep]);
+    log?.call('  retry ${job.failures} of round ${job.rounds}');
+    _sendStart(job);
   }
 
   void onControl(Uint8List p) {
     final job = _job;
     if (job == null) return;
     log?.call('  ctrl ${_hex(p)}');
+    if (job.phase == _Phase.fetching) _armIdle(job);
     if (p.length < 3 || p[0] != _response) {
       log?.call('  control non-response: ${_hex(p)}');
       return;
@@ -152,18 +199,19 @@ class TypeSyncEngine {
         'since ${roundStart.toIso8601String()}',
       );
       job.phase = _Phase.fetching;
+      _armIdle(job);
       _write(job, [_cmdFetchData]);
     } else if (cmd == _cmdFetchData) {
       if (job.phase != _Phase.fetching) {
         log?.call('  stale completion ignored');
         return;
       }
+      job.idle?.cancel();
       job.phase = _Phase.draining;
       job.completionStatus = status;
       job.window = Timer(_trailingWindow, () => _closeWindow(job));
     }
   }
-
 
   void onData(Uint8List value) {
     final job = _job;
@@ -172,6 +220,7 @@ class TypeSyncEngine {
       log?.call('  stale packet ignored');
       return;
     }
+    if (job.phase == _Phase.fetching) _armIdle(job);
     if (job.badPage != null) return;
     final previous = job.lastPacket;
     if (previous != null && _sameBytes(previous, value)) {
@@ -200,8 +249,7 @@ class TypeSyncEngine {
             ? null
             : 'completion status 0x${status.toRadixString(16)}');
     if (problem != null) {
-      log?.call('  failed page: $problem');
-      _closeWith(job, TypeFetchOutcome.badPage);
+      _failExchange(job, problem);
       return;
     }
     _ackAndPage();
@@ -263,7 +311,7 @@ class TypeSyncEngine {
   void _complete(TypeFetchOutcome outcome) {
     final job = _job;
     if (job == null) return;
-    job.window?.cancel();
+    job.cancelTimers();
     _job = null;
     if (!job.completer.isCompleted) {
       job.completer.complete(job.result(outcome));
@@ -310,6 +358,13 @@ class _FetchJob {
   String? badPage;
   int completionStatus = 0;
   Timer? window;
+  Timer? idle;
+  int failures = 0;
+
+  void cancelTimers() {
+    window?.cancel();
+    idle?.cancel();
+  }
   int rounds = 0;
   final Completer<TypeFetchResult> completer = Completer<TypeFetchResult>();
 

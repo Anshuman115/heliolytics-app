@@ -58,7 +58,7 @@ void main() {
     test('a refused completion reply is a bad page and keeps no bytes', () {
       fakeAsync((async) {
         final engine = newEngine();
-        final fetched = _capture(_fetch(engine, 0x01, since));
+        final fetched = _capture(_fetch(engine, 0x05, since));
         engine.onControl(_startReply(expected: 1, start: since));
         engine.onData(Uint8List.fromList([0, 1, 2, 3, 4]));
         engine.onControl(Uint8List.fromList([0x10, 0x02, 0x00]));
@@ -165,6 +165,7 @@ void main() {
     /// result and the writes made.
     (TypeFetchResult, List<List<int>>) page(
       List<Uint8List> packets, {
+      int code = 0x0D,
       Uint8List? completion,
       Duration wait = _window,
     }) {
@@ -172,7 +173,7 @@ void main() {
       final writes = <List<int>>[];
       fakeAsync((async) {
         final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
-        final fetched = _capture(_fetch(engine, 0x0D, since, maxRounds: 1));
+        final fetched = _capture(_fetch(engine, code, since, maxRounds: 1));
         engine.onControl(_startReply(expected: packets.length, start: since));
         packets.forEach(engine.onData);
         engine.onControl(completion ?? done);
@@ -196,20 +197,20 @@ void main() {
     });
 
     test('a skipped index is a bad page and keeps no bytes', () {
-      final (r, writes) = page([pkt(0, [1]), pkt(2, [3])]);
+      final (r, writes) = page([pkt(0, [1]), pkt(2, [3])], code: 0x05);
       expect(r.outcome, TypeFetchOutcome.badPage);
       expect(r.raw, isEmpty);
       expect(writes.last, [0x03, 0x09]);
     });
 
     test('a repeated index with different bytes is a bad page', () {
-      final (r, _) = page([pkt(0, [1]), pkt(0, [9])]);
+      final (r, _) = page([pkt(0, [1]), pkt(0, [9])], code: 0x05);
       expect(r.outcome, TypeFetchOutcome.badPage);
       expect(r.raw, isEmpty);
     });
 
     test('a first packet that is not index 0 is a bad page', () {
-      final (r, _) = page([pkt(1, [1])]);
+      final (r, _) = page([pkt(1, [1])], code: 0x05);
       expect(r.outcome, TypeFetchOutcome.badPage);
     });
 
@@ -224,7 +225,7 @@ void main() {
       for (final status in [0x00, 0x02, 0x33]) {
         final (r, _) = page([
           pkt(0, [1]),
-        ], completion: Uint8List.fromList([0x10, 0x02, status]));
+        ], code: 0x05, completion: Uint8List.fromList([0x10, 0x02, status]));
         expect(r.outcome, TypeFetchOutcome.badPage, reason: '$status');
         expect(r.raw, isEmpty);
       }
@@ -265,7 +266,7 @@ void main() {
     test('a wrong-index packet inside the window fails the page', () {
       fakeAsync((async) {
         final engine = TypeSyncEngine((_) async {});
-        final fetched = _capture(_fetch(engine, 0x0D, since, maxRounds: 1));
+        final fetched = _capture(_fetch(engine, 0x05, since, maxRounds: 1));
         engine.onControl(_startReply(expected: 2, start: since));
         engine.onData(pkt(0, [1]));
         engine.onControl(done);
@@ -295,6 +296,208 @@ void main() {
         engine.onData(pkt(1, [2]));
         async.flushMicrotasks();
         expect(fetched()?.raw, [1]);
+      });
+    });
+  });
+
+  group('same-cursor retry', () {
+    final since = DateTime(2026, 6, 30, 12);
+    final now = DateTime(2026, 7, 1, 12);
+    final done = Uint8List.fromList([0x10, 0x02, 0x01]);
+    const idle = Duration(seconds: 20);
+    List<int> startBytes(int code, DateTime at) => [
+      0x01,
+      code,
+      ...HuamiTime.fromDateTime(at),
+    ];
+    List<int> bytesPage(int n) => List.filled(n, 1);
+
+    ({
+      TypeSyncEngine engine,
+      List<List<int>> writes,
+      List<String> logs,
+    })
+    newEngine() {
+      final writes = <List<int>>[];
+      final logs = <String>[];
+      return (
+        engine: TypeSyncEngine(
+          (b) async => writes.add(List.of(b)),
+          now: () => now,
+          log: logs.add,
+        ),
+        writes: writes,
+        logs: logs,
+      );
+    }
+
+    test('no START reply for 20 s retries the same START', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        _fetch(e.engine, 0x01, since);
+        async.elapse(idle);
+        expect(e.writes, [
+          startBytes(0x01, since),
+          [0x03, 0x09],
+          startBytes(0x01, since),
+        ]);
+      });
+    });
+
+    test('packets 15 s apart do not trip the idle timer', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final fetched = _capture(
+          _fetch(
+            e.engine,
+            0x0D,
+            since,
+            maxRounds: 1,
+            timeout: const Duration(hours: 1),
+          ),
+        );
+        e.engine.onControl(_startReply(expected: 3, start: since));
+        async.elapse(const Duration(seconds: 15));
+        e.engine.onData(Uint8List.fromList([0, 1]));
+        async.elapse(const Duration(seconds: 15));
+        e.engine.onData(Uint8List.fromList([1, 2]));
+        async.elapse(const Duration(seconds: 15));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        expect(fetched()?.outcome, TypeFetchOutcome.complete);
+        expect(fetched()?.raw, [1, 2]);
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(1));
+      });
+    });
+
+    test('21 s of silence mid-page fails the exchange and retries it', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        _fetch(e.engine, 0x0D, since);
+        e.engine.onControl(_startReply(expected: 3, start: since));
+        e.engine.onData(Uint8List.fromList([0, 1]));
+        async.elapse(const Duration(seconds: 21));
+        expect(e.writes.sublist(e.writes.length - 2), [
+          [0x03, 0x09],
+          startBytes(0x0D, since),
+        ]);
+      });
+    });
+
+    test('a bad page then a good retry equals a clean run', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final fetched = _capture(_fetch(e.engine, 0x0D, since, maxRounds: 1));
+        e.engine.onControl(_startReply(expected: 2, start: since));
+        e.engine.onData(Uint8List.fromList([0, 5]));
+        e.engine.onData(Uint8List.fromList([2, 6]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        expect(fetched(), isNull);
+        e.engine.onControl(_startReply(expected: 2, start: since));
+        e.engine.onData(Uint8List.fromList([0, 1]));
+        e.engine.onData(Uint8List.fromList([1, 2]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        final r = fetched()!;
+        expect(r.outcome, TypeFetchOutcome.complete);
+        expect(r.raw, [1, 2]);
+        expect(r.roundSegments.map((a) => a.byteOffset), [0]);
+        expect(
+          e.writes.where((w) => w[0] == 0x01),
+          [startBytes(0x0D, since), startBytes(0x0D, since)],
+        );
+      });
+    });
+
+    test('three failures across two pages are badPage with page 1 kept', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final fetched = _capture(
+          _fetch(e.engine, 0x01, since, timeout: const Duration(hours: 1)),
+        );
+        Uint8List page(int n) =>
+            Uint8List.fromList([0, ...bytesPage(n)]);
+        // Page 1: one bad exchange, then a good retry.
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(Uint8List.fromList([3, 1]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(page(12));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        final next = since.add(const Duration(minutes: 3));
+        // Page 2: two silent exchanges.
+        e.engine.onControl(_startReply(expected: 1, start: next));
+        async.elapse(idle);
+        e.engine.onControl(_startReply(expected: 1, start: next));
+        async.elapse(idle);
+        final r = fetched()!;
+        expect(r.outcome, TypeFetchOutcome.badPage);
+        expect(r.raw, bytesPage(12));
+        expect(r.roundSegments, hasLength(1));
+      });
+    });
+
+    test('retries do not count as rounds', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final fetched = _capture(_fetch(e.engine, 0x01, since, maxRounds: 2));
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(Uint8List.fromList([4, 1]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(Uint8List.fromList([0, ...bytesPage(12)]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        final next = since.add(const Duration(minutes: 3));
+        e.engine.onControl(_startReply(expected: 1, start: next));
+        e.engine.onData(Uint8List.fromList([0, ...bytesPage(12)]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        final r = fetched()!;
+        expect(r.outcome, TypeFetchOutcome.pageBudget);
+        expect(r.raw, hasLength(24));
+      });
+    });
+
+    test('0x05 allows no same-page retry', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final fetched = _capture(_fetch(e.engine, 0x05, since));
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        async.elapse(idle);
+        expect(fetched()?.outcome, TypeFetchOutcome.badPage);
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(1));
+      });
+    });
+
+    test('a refused or unreadable START is not retried', () {
+      for (final reply in [
+        Uint8List.fromList([0x10, 0x01, 0x02, 0, 0, 0, 0]),
+        Uint8List.fromList([0x10, 0x01, 0x01]),
+      ]) {
+        fakeAsync((async) {
+          final e = newEngine();
+          _fetch(e.engine, 0x01, since);
+          e.engine.onControl(reply);
+          async.elapse(const Duration(minutes: 2));
+          expect(e.writes, [startBytes(0x01, since)]);
+        });
+      }
+    });
+
+    test('the per-type deadline still wins over the idle timer', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final fetched = _capture(
+          _fetch(e.engine, 0x01, since, timeout: const Duration(seconds: 10)),
+        );
+        async.elapse(const Duration(seconds: 30));
+        expect(fetched()?.outcome, TypeFetchOutcome.timedOut);
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(1));
       });
     });
   });
