@@ -57,7 +57,8 @@ String generateTokens(Map<String, dynamic> tokens) {
       case 'number':
         numberNames.add(entry.key);
       case 'string':
-        (entry.key.startsWith('fw-') ? weightNames : fontNames).add(entry.key);
+        fontNames.add(entry.key);
+        if (entry.key.startsWith('fw-')) weightNames.add(entry.key);
       case 'color':
         colorNames.add(entry.key);
       default:
@@ -100,7 +101,7 @@ String generateTokens(Map<String, dynamic> tokens) {
   buffer
     ..writeln('}')
     ..writeln()
-    ..writeln('/// Pen font family names, registered in pubspec.yaml.')
+    ..writeln('/// Pen string tokens: font family names and raw weight values.')
     ..writeln('abstract final class TdFont {');
 
   for (final name in fontNames) {

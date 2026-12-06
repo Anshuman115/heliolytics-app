@@ -109,11 +109,16 @@ abstract final class TdWeight {
   static const FontWeight fwSemibold = FontWeight.w600;
 }
 
-/// Pen font family names, registered in pubspec.yaml.
+/// Pen string tokens: font family names and raw weight values.
 abstract final class TdFont {
   static const String fontHand = 'Caveat';
   static const String fontMono = 'Space Mono';
   static const String fontSans = 'Space Grotesk';
+  static const String fwBold = '700';
+  static const String fwLight = '300';
+  static const String fwMedium = '500';
+  static const String fwRegular = 'normal';
+  static const String fwSemibold = '600';
 }
 
 /// Appearance axis: the light or dark palette.
