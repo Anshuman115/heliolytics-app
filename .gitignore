@@ -82,3 +82,5 @@ docs/local/
 AGENTS.md
 CLAUDE.md
 
+# FVM Version Cache
+.fvm/
