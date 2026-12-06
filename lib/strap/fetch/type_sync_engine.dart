@@ -22,6 +22,7 @@ class TypeSyncEngine {
   final DateTime Function() _now;
 
   _FetchJob? _job;
+  bool _lost = false;
 
   TypeSyncEngine(this.writeControl, {this.log, DateTime Function()? now})
     : _now = now ?? DateTime.now;
@@ -36,20 +37,49 @@ class TypeSyncEngine {
     required Duration timeout,
   }) {
     final job = _FetchJob(code, since, maxRounds);
+    if (_lost) {
+      return Future.value(job.result(TypeFetchOutcome.disconnected));
+    }
     _job = job;
     _startRound();
     return job.completer.future.timeout(
       timeout,
       onTimeout: () {
         log?.call('  fetch 0x${code.toRadixString(16)} timed out');
-        _job = null;
-        writeControl([_cmdAck, _ackKeep]);
+        if (_job == job) _job = null;
+        Future.sync(() => writeControl([_cmdAck, _ackKeep])).catchError(
+          (Object e) => log?.call('  timeout ack failed: $e'),
+        );
         return job.result(TypeFetchOutcome.timedOut);
       },
     );
   }
 
-  void abortDisconnected() => _complete(TypeFetchOutcome.disconnected);
+  void abortDisconnected() {
+    _lost = true;
+    _complete(TypeFetchOutcome.disconnected);
+  }
+
+  /// Writes [bytes] for [job]. A write error ends the job as `writeFailed`;
+  /// [onWritten] runs once the write resolves, if the job is still current.
+  void _write(_FetchJob job, List<int> bytes, {void Function()? onWritten}) {
+    Future.sync(() => writeControl(bytes)).then<void>(
+      (_) {
+        if (_job == job) onWritten?.call();
+      },
+      onError: (Object e) {
+        if (_job != job) return;
+        log?.call('  control write failed: $e');
+        _complete(TypeFetchOutcome.writeFailed);
+      },
+    );
+  }
+
+  /// Sends the final ACK and completes with [outcome] once it is written.
+  void _closeWith(_FetchJob job, TypeFetchOutcome outcome) {
+    job.phase = _Phase.closing;
+    _write(job, [_cmdAck, _ackKeep], onWritten: () => _complete(outcome));
+  }
 
   void _startRound() {
     final job = _job;
@@ -57,6 +87,7 @@ class TypeSyncEngine {
     job.data.clear();
     job.lastCounter = -1;
     job.rounds++;
+    job.phase = _Phase.starting;
     log?.call(
       '  request round ${job.rounds}: 0x${job.code.toRadixString(16)} '
       'from ${job.since.toIso8601String()}',
@@ -66,7 +97,7 @@ class TypeSyncEngine {
       job.code,
       ...HuamiTime.fromDateTime(job.since),
     ];
-    writeControl(cmd);
+    _write(job, cmd);
   }
 
   void onControl(Uint8List p) {
@@ -80,6 +111,10 @@ class TypeSyncEngine {
     final cmd = p[1];
     final status = p[2];
     if (cmd == _cmdStartDate) {
+      if (job.phase != _Phase.starting) {
+        log?.call('  stale start reply ignored');
+        return;
+      }
       if (status != 0x01) {
         _finish(
           'start rejected 0x${status.toRadixString(16)}',
@@ -95,7 +130,7 @@ class TypeSyncEngine {
       job.expected = parsed.expected;
       if (parsed.expected == 0) {
         log?.call('  round ${job.rounds}: expect 0 pkts');
-        _ackThenFinish();
+        _closeWith(job, TypeFetchOutcome.complete);
         return;
       }
       final roundStart = parsed.start;
@@ -109,8 +144,13 @@ class TypeSyncEngine {
         '  round ${job.rounds}: expect ${parsed.expected} pkts '
         'since ${roundStart.toIso8601String()}',
       );
-      writeControl([_cmdFetchData]);
+      job.phase = _Phase.fetching;
+      _write(job, [_cmdFetchData]);
     } else if (cmd == _cmdFetchData) {
+      if (job.phase != _Phase.fetching) {
+        log?.call('  stale completion ignored');
+        return;
+      }
       if (status != 0x01) {
         _finish(
           'fetch failed 0x${status.toRadixString(16)}',
@@ -125,6 +165,10 @@ class TypeSyncEngine {
   void onData(Uint8List value) {
     final job = _job;
     if (job == null || value.isEmpty) return;
+    if (job.phase != _Phase.fetching) {
+      log?.call('  stale packet ignored');
+      return;
+    }
     final counter = value[0];
     if (job.lastCounter >= 0 && counter != ((job.lastCounter + 1) & 0xFF)) {
       log?.call(
@@ -138,7 +182,6 @@ class TypeSyncEngine {
   void _ackAndPage() {
     final job = _job;
     if (job == null) return;
-    writeControl([_cmdAck, _ackKeep]);
     final page = job.data.toBytes();
     if (page.isNotEmpty) {
       job.segments.add(
@@ -162,19 +205,15 @@ class TypeSyncEngine {
         nextSince.isBefore(_now().subtract(const Duration(seconds: 30))) &&
         nextSince.isAfter(job.since)) {
       if (job.rounds >= job.maxRounds) {
-        _complete(TypeFetchOutcome.pageBudget);
+        _closeWith(job, TypeFetchOutcome.pageBudget);
         return;
       }
       job.since = nextSince;
+      _write(job, [_cmdAck, _ackKeep]);
       _startRound();
       return;
     }
-    _complete(TypeFetchOutcome.complete);
-  }
-
-  void _ackThenFinish() {
-    writeControl([_cmdAck, _ackKeep]);
-    _complete(TypeFetchOutcome.complete);
+    _closeWith(job, TypeFetchOutcome.complete);
   }
 
   void _finish(String reason, TypeFetchOutcome outcome) {
@@ -197,8 +236,22 @@ class TypeSyncEngine {
       b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 }
 
+/// Where the single in-flight exchange of a job stands. Replies and packets
+/// that do not belong to the current phase are stale and ignored.
+enum _Phase {
+  /// START written, waiting for its reply.
+  starting,
+
+  /// FETCH written; packets and the completion reply are expected.
+  fetching,
+
+  /// Final ACK in flight; the job completes when it is written.
+  closing,
+}
+
 class _FetchJob {
   final int code;
+  _Phase phase = _Phase.starting;
   final int maxRounds;
   DateTime since;
   DateTime roundStart;

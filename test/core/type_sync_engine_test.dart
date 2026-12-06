@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/strap/fetch/type_sync_engine.dart';
 import 'package:heliolytics/strap/fetch/band_link_port.dart';
@@ -119,6 +121,106 @@ void main() {
       final result = await fetched;
       expect(result.outcome, TypeFetchOutcome.complete);
       expect(result.raw, hasLength(12));
+    });
+  });
+
+  group('one exchange at a time', () {
+    final since = DateTime(2026, 6, 30, 12);
+    final done = Uint8List.fromList([0x10, 0x02, 0x01]);
+
+    test('an old completion and packets cannot complete the next type', () {
+      fakeAsync((async) {
+        final writes = <List<int>>[];
+        final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
+        TypeFetchResult? a;
+        TypeFetchResult? b;
+        _fetch(
+          engine,
+          0x0D,
+          since,
+          timeout: const Duration(seconds: 5),
+        ).then((r) => a = r);
+        engine.onControl(_startReply(expected: 1, start: since));
+        async.elapse(const Duration(seconds: 5));
+        expect(a?.outcome, TypeFetchOutcome.timedOut);
+
+        _fetch(engine, 0x0D, since, maxRounds: 1).then((r) => b = r);
+        engine.onControl(done);
+        engine.onData(Uint8List.fromList([0, 7, 7]));
+        async.flushMicrotasks();
+        expect(b, isNull);
+
+        engine.onControl(_startReply(expected: 1, start: since));
+        engine.onData(Uint8List.fromList([0, 1, 2, 3]));
+        engine.onControl(done);
+        async.flushMicrotasks();
+        expect(b?.outcome, TypeFetchOutcome.complete);
+        expect(b?.raw, [1, 2, 3]);
+      });
+    });
+
+    test('a second START reply while fetching is ignored', () {
+      fakeAsync((async) {
+        final writes = <List<int>>[];
+        final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
+        _fetch(engine, 0x0D, since);
+        engine.onControl(_startReply(expected: 1, start: since));
+        engine.onControl(_startReply(expected: 1, start: since));
+        async.flushMicrotasks();
+        expect(writes.where((w) => w.length == 1 && w[0] == 0x02), hasLength(1));
+      });
+    });
+
+    // Each case fails one control write: START (1), FETCH (2) or the final
+    // ACK (2, after an empty START reply).
+    for (final (name, failing, startCount) in [
+      ('START', 1, 0),
+      ('FETCH', 2, 1),
+      ('final ACK', 2, 0),
+    ]) {
+      test('a failed $name write ends as writeFailed', () {
+        fakeAsync((async) {
+          var calls = 0;
+          final engine = TypeSyncEngine((b) async {
+            if (++calls == failing) throw StateError('write failed');
+          });
+          TypeFetchResult? result;
+          _fetch(engine, 0x0D, since).then((r) => result = r);
+          async.flushMicrotasks();
+          if (failing > 1) {
+            engine.onControl(_startReply(expected: startCount, start: since));
+            async.flushMicrotasks();
+          }
+          expect(result?.outcome, TypeFetchOutcome.writeFailed);
+        });
+      });
+    }
+
+    test('a lost link fails every later fetch at once without writing', () async {
+      final writes = <List<int>>[];
+      final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
+      engine.abortDisconnected();
+      final result = await _fetch(engine, 0x01, since);
+      expect(result.outcome, TypeFetchOutcome.disconnected);
+      expect(writes, isEmpty);
+    });
+
+    test('the final ACK write resolves before the fetch completes', () {
+      fakeAsync((async) {
+        final ack = Completer<void>();
+        final engine = TypeSyncEngine((b) {
+          if (b.length == 2 && b[0] == 0x03) return ack.future;
+          return Future<void>.value();
+        });
+        TypeFetchResult? result;
+        _fetch(engine, 0x0D, since).then((r) => result = r);
+        engine.onControl(_startReply(expected: 0, start: since));
+        async.flushMicrotasks();
+        expect(result, isNull);
+        ack.complete();
+        async.flushMicrotasks();
+        expect(result?.outcome, TypeFetchOutcome.complete);
+      });
     });
   });
 
