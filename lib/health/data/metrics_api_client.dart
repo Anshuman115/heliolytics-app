@@ -1,12 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:heliolytics/health/data/activity_metric.dart';
-import 'package:heliolytics/health/data/day_bundle.dart';
-import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/models/activity_metric.dart';
+import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/models/day_metric.dart';
+import 'package:heliolytics/models/sleep_day.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/data/hr_sample.dart';
-import 'package:heliolytics/health/data/sleep_stage.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/api_dio.dart';
@@ -15,6 +15,9 @@ import 'package:heliolytics/api/metrics_api_transport.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
+import 'package:heliolytics/services/activities_service.dart';
+import 'package:heliolytics/services/daily_metrics_service.dart';
+import 'package:heliolytics/services/sleep_service.dart';
 
 /// Client for the C3 read routes. Every request is signed per C5.
 class MetricsApiClient {
@@ -28,29 +31,34 @@ class MetricsApiClient {
          dio: dio,
          policy: policy,
          signer: signer,
+       ),
+       _dailyMetrics = DailyMetricsService(
+         config,
+         dio: dio,
+         policy: policy,
+         signer: signer,
+       ),
+       _sleep = SleepService(config, dio: dio, policy: policy, signer: signer),
+       _activities = ActivitiesService(
+         config,
+         dio: dio,
+         policy: policy,
+         signer: signer,
        );
 
-  static const int maxSummaryDays = 366;
-
+  static const int maxSummaryDays = DailyMetricsService.maxSummaryDays;
 
   final MetricsApiTransport _transport;
-
+  final DailyMetricsService _dailyMetrics;
+  final SleepService _sleep;
+  final ActivitiesService _activities;
 
   Future<List<DayMetric>> fetchDaysBetween({
     required String from,
     required String to,
-  }) async {
-    const path = '/api/daily-metrics';
-    _checkRange(path, from: from, to: to, cap: maxSummaryDays);
-    final data = await _transport.getJsonObject(
-      path,
-      query: {'from': from, 'to': to},
-    );
-    return _dayList(data, path);
+  }) {
+    return _dailyMetrics.fetchRange(from: from, to: to);
   }
-
-
-
 
   Future<List<HealthSample>> fetchSeriesForDay(String dayKey) async {
     const path = '/api/metrics/series';
@@ -58,14 +66,12 @@ class MetricsApiClient {
     return _parseSeries(path, data);
   }
 
-
   Future<List<HeartRateSample>> fetchHeartRateForDay(String dayKey) async {
     const path = '/api/metrics/hr';
     final data = await _transport.getJsonObject(path, query: _dayQuery(dayKey));
     return _parseSamples(path, data, (map, dayKey, at, value) =>
       HeartRateSample(dayKey: dayKey, sampledAt: at, bpm: value.toInt()));
   }
-
 
   Future<List<TempSample>> fetchTemperatureForDay(String dayKey) async {
     const path = '/api/metrics/temperature';
@@ -75,32 +81,21 @@ class MetricsApiClient {
   }
 
   Future<void> testConnection() async {
-    await _transport.getJsonObject(
-      '/api/daily-metrics',
-      query: _dayQuery(dayKeyFor(istToday())),
-    );
+    await _dailyMetrics.fetchDay(dayKeyFor(istToday()));
   }
 
   /// Loads exactly the three endpoints the selected day needs.
   Future<DayBundle> fetchDayBundle(String dayKey) async {
-    final responses = await Future.wait<Map<String, dynamic>>([
-      _transport.getJsonObject('/api/daily-metrics', query: _dayQuery(dayKey)),
-      _transport.getJsonObject('/api/sleep', query: _dayQuery(dayKey)),
-      _transport.getJsonObject('/api/activities', query: _dayQuery(dayKey)),
+    final responses = await Future.wait<Object?>([
+      _dailyMetrics.fetchDay(dayKey),
+      _sleep.fetchDay(dayKey),
+      _activities.fetchDay(dayKey),
     ], eagerError: true);
 
-    final days = _dayList(responses[0], '/api/daily-metrics');
-    final sleepDays = _list(responses[1], 'days', '/api/sleep');
-    final activities = _activityList(responses[2], '/api/activities');
-
     return DayBundle(
-      day: days.isEmpty ? null : days.first,
-      sleep: sleepDays.isEmpty
-          ? null
-          : SleepDay.fromJson(
-              Map<String, dynamic>.from(sleepDays.first as Map),
-            ),
-      activities: activities,
+      day: responses[0] as DayMetric?,
+      sleep: responses[1] as SleepDay?,
+      activities: responses[2] as List<ActivityMetric>,
     );
   }
 
@@ -207,51 +202,6 @@ class MetricsApiClient {
     'from': dayKey,
     'to': dayKey,
   };
-
-
-  void _checkRange(
-    String path, {
-    required String from,
-    required String to,
-    required int cap,
-  }) {
-    final DateTime start;
-    final DateTime end;
-    try {
-      start = dayKeyToDate(from);
-      end = dayKeyToDate(to);
-    } on FormatException catch (error) {
-      throw MetricsApiException.malformed(path: path, cause: error);
-    }
-    if (end.isBefore(start)) {
-      throw MetricsApiException.malformed(
-        path: path,
-        cause: const FormatException('Invalid date range'),
-      );
-    }
-    if (end.difference(start).inDays + 1 > cap) {
-      throw MetricsApiException.malformed(
-        path: path,
-        cause: FormatException('Range exceeds $cap days'),
-      );
-    }
-  }
-
-  List<DayMetric> _dayList(Map<String, dynamic> data, String path) {
-    final list = _list(data, 'days', path);
-    return list
-        .map((e) => DayMetric.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
-  }
-
-  List<ActivityMetric> _activityList(Map<String, dynamic> data, String path) {
-    final list = _list(data, 'activities', path);
-    return list
-        .map(
-          (e) => ActivityMetric.fromJson(Map<String, dynamic>.from(e as Map)),
-        )
-        .toList();
-  }
 
   List<dynamic> _list(Map<String, dynamic> data, String key, String path) {
     final value = data[key];
