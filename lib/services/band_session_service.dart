@@ -121,13 +121,15 @@ class BandSessionService extends GetxService {
         linkState: BandLinkState.connecting,
         clearError: true,
       );
-      final connected = await _session.connect(mac: mac, authKey: key);
-      if (connected == null) {
-        _fail(
-          'Could not connect. Close the Zepp app if it is open, then retry.',
-        );
+      final result = await _session.connect(mac: mac, authKey: key);
+      switch (result) {
+        case BandConnected(link: final connected):
+          link = connected;
+        case BandConnectFailed():
+          _fail(
+            'Could not connect. Close the Zepp app if it is open, then retry.',
+          );
       }
-      link = connected;
       unawaited(link.lost.then((_) => _onLinkLost(link)));
     }
     _state = _state.copyWith(

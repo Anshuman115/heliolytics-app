@@ -39,14 +39,14 @@ class _FakeSession extends BandSession {
   bool get isReady => current?.isCommsReady ?? false;
 
   @override
-  Future<BandLink?> connect({
+  Future<BandConnectResult> connect({
     required String mac,
     required Uint8List authKey,
   }) async {
     connects++;
     await gate?.future;
-    if (fail) return null;
-    return current = _FakeLink();
+    if (fail) return const BandConnectFailed(BandFailure.unreachable);
+    return BandConnected(current = _FakeLink());
   }
 
   @override

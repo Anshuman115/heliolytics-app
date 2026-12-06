@@ -69,11 +69,11 @@ class TestBandSession extends BandSession {
   @override
   bool get isReady => current?.isCommsReady ?? false;
   @override
-  Future<BandLink?> connect({
+  Future<BandConnectResult> connect({
     required String mac,
     required Uint8List authKey,
   }) async {
-    return current = createLink();
+    return BandConnected(current = createLink());
   }
 
   @override

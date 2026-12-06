@@ -1,0 +1,207 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/link/band_session.dart';
+import 'package:heliolytics/strap/link/band_session_state.dart';
+
+class _Probe {
+  int live = 0;
+  int maxLive = 0;
+}
+
+class _Link extends BandLink {
+  _Link(this.probe) : super((_) {});
+
+  final _Probe probe;
+  final result = Completer<BandFailure?>();
+  Object? throwOnConnect;
+  bool ready = true;
+  int disconnects = 0;
+  bool _live = false;
+
+  @override
+  bool get isCommsReady => ready;
+
+  @override
+  Future<BandFailure?> connectAndAuth({
+    required String mac,
+    required Uint8List authKey,
+  }) {
+    _live = true;
+    probe.live++;
+    if (probe.live > probe.maxLive) probe.maxLive = probe.live;
+    if (throwOnConnect != null) return Future.error(throwOnConnect!);
+    return result.future;
+  }
+
+  @override
+  Future<void> disconnect() async {
+    disconnects++;
+    if (_live) {
+      _live = false;
+      probe.live--;
+    }
+  }
+}
+
+class _Rig {
+  final probe = _Probe();
+  final links = <_Link>[];
+  final delays = <Completer<void>>[];
+  late final BandSession session = BandSession(
+    createLink: (_) {
+      final link = _Link(probe);
+      links.add(link);
+      return link;
+    },
+    delay: (_) {
+      final c = Completer<void>();
+      delays.add(c);
+      return c.future;
+    },
+  );
+
+  Future<BandConnectResult> connect() =>
+      session.connect(mac: 'AA:BB:CC:DD:EE:FF', authKey: Uint8List(16));
+}
+
+Future<void> _pump() => Future<void>.delayed(Duration.zero);
+
+BandFailure? _failure(BandConnectResult r) =>
+    r is BandConnectFailed ? r.failure : null;
+
+void main() {
+  test(
+    'disconnect during connect makes the late success interrupted',
+    () async {
+      final rig = _Rig();
+      final result = rig.connect();
+      await _pump();
+
+      await rig.session.disconnect();
+      rig.links.single.result.complete(null);
+
+      expect(_failure(await result), BandFailure.interrupted);
+      expect(rig.links.single.disconnects, greaterThan(0));
+      expect(rig.probe.live, 0);
+      expect(rig.session.link, isNull);
+    },
+  );
+
+  test('disconnect during the retry delay creates no second link', () async {
+    final rig = _Rig();
+    final result = rig.connect();
+    await _pump();
+    rig.links.single.result.complete(BandFailure.unreachable);
+    await _pump();
+    expect(rig.delays, hasLength(1));
+
+    await rig.session.disconnect();
+    rig.delays.single.complete();
+
+    expect(_failure(await result), BandFailure.interrupted);
+    expect(rig.links, hasLength(1));
+  });
+
+  test(
+    'a second connect creates its link only after the first settles',
+    () async {
+      final rig = _Rig();
+      final first = rig.connect();
+      await _pump();
+      final second = rig.connect();
+      await _pump();
+      expect(rig.links, hasLength(1));
+
+      rig.links[0].result.complete(null);
+      expect(_failure(await first), BandFailure.interrupted);
+      await _pump();
+      expect(rig.links, hasLength(2));
+
+      rig.links[1].result.complete(null);
+      expect(await second, isA<BandConnected>());
+      expect(rig.probe.maxLive, 1);
+      expect(rig.session.link, same(rig.links[1]));
+    },
+  );
+
+  test('key rejection is not retried', () async {
+    final rig = _Rig();
+    final result = rig.connect();
+    await _pump();
+    rig.links.single.result.complete(BandFailure.keyRejected);
+
+    expect(_failure(await result), BandFailure.keyRejected);
+    expect(rig.links, hasLength(1));
+    expect(rig.delays, isEmpty);
+    expect(rig.probe.live, 0);
+  });
+
+  for (final failure in [BandFailure.unreachable, BandFailure.protocol]) {
+    test('$failure is retried exactly once', () async {
+      final rig = _Rig();
+      final result = rig.connect();
+      await _pump();
+      rig.links[0].result.complete(failure);
+      await _pump();
+      rig.delays.single.complete();
+      await _pump();
+      rig.links[1].result.complete(failure);
+
+      expect(_failure(await result), failure);
+      expect(rig.links, hasLength(2));
+      expect(rig.delays, hasLength(1));
+      expect(rig.probe.live, 0);
+    });
+  }
+
+  test('setup that returns without comms ready is unreachable', () async {
+    final rig = _Rig();
+    final result = rig.connect();
+    await _pump();
+    rig.links[0]
+      ..ready = false
+      ..result.complete(null);
+    await _pump();
+    rig.delays.single.complete();
+    await _pump();
+    rig.links[1]
+      ..ready = false
+      ..result.complete(null);
+
+    expect(_failure(await result), BandFailure.unreachable);
+    expect(rig.links.every((l) => l.disconnects > 0), isTrue);
+    expect(rig.session.link, isNull);
+  });
+
+  test('connectAndAuth throwing is unreachable and not retried', () async {
+    final rig = _Rig();
+    final link = rig;
+    // The factory builds the link lazily; arm the throw through a probe link.
+    final session = BandSession(
+      createLink: (_) {
+        final l = _Link(link.probe)..throwOnConnect = StateError('boom');
+        link.links.add(l);
+        return l;
+      },
+      delay: (_) {
+        final c = Completer<void>();
+        link.delays.add(c);
+        return c.future;
+      },
+    );
+
+    final result = await session.connect(
+      mac: 'AA:BB:CC:DD:EE:FF',
+      authKey: Uint8List(16),
+    );
+
+    expect(_failure(result), BandFailure.unreachable);
+    expect(link.links, hasLength(1));
+    expect(link.delays, isEmpty);
+    expect(link.links.single.disconnects, greaterThan(0));
+    expect(session.link, isNull);
+  });
+}
