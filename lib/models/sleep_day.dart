@@ -1,5 +1,14 @@
+import 'package:json_annotation/json_annotation.dart';
+
+import 'package:heliolytics/models/json_converters.dart';
+
+part 'sleep_day.g.dart';
+
+@JsonSerializable()
 class SleepStagePoint {
+  @UtcDateTimeConverter()
   final DateTime start;
+  @UtcDateTimeConverter()
   final DateTime end;
   final int type;
 
@@ -11,22 +20,16 @@ class SleepStagePoint {
 
   SleepStageKind get kind => SleepStageKind.fromType(type);
 
-  factory SleepStagePoint.fromJson(Map<String, dynamic> j) => SleepStagePoint(
-    start: DateTime.parse(j['start'] as String).toUtc(),
-    end: DateTime.parse(j['end'] as String).toUtc(),
-    type: (j['type'] as num).toInt(),
-  );
+  factory SleepStagePoint.fromJson(Map<String, dynamic> json) =>
+      _$SleepStagePointFromJson(json);
 
-  Map<String, dynamic> toJson() => {
-    'start': start.toUtc().toIso8601String(),
-    'end': end.toUtc().toIso8601String(),
-    'type': type,
-  };
+  Map<String, dynamic> toJson() => _$SleepStagePointToJson(this);
 }
 
 /// One sleep session from `GET /api/sleep`.
 ///
 /// Stage intervals are half-open: the stage end is exclusive.
+@JsonSerializable()
 class SleepSession {
   const SleepSession({
     required this.startedAt,
@@ -41,7 +44,9 @@ class SleepSession {
     this.stages = const [],
   });
 
+  @UtcDateTimeConverter()
   final DateTime startedAt;
+  @UtcDateTimeConverter()
   final DateTime endedAt;
 
   /// Null for naps: no score is fabricated.
@@ -51,60 +56,18 @@ class SleepSession {
   final int remMins;
   final int lightMins;
   final int wakeMins;
+  @JsonKey(defaultValue: false)
   final bool stagesTruncated;
+  @JsonKey(required: true)
   final List<SleepStagePoint> stages;
 
+  factory SleepSession.fromJson(Map<String, dynamic> json) =>
+      _$SleepSessionFromJson(json);
 
-  factory SleepSession.fromJson(Map<String, dynamic> j) {
-    final totalMins = j['totalMins'];
-    final deepMins = j['deepMins'];
-    final remMins = j['remMins'];
-    final lightMins = j['lightMins'];
-    final wakeMins = j['wakeMins'];
-    if (totalMins is! num ||
-        deepMins is! num ||
-        remMins is! num ||
-        lightMins is! num ||
-        wakeMins is! num) {
-      throw const FormatException('Sleep session is missing stage totals');
-    }
-    final rawStages = j['stages'];
-    if (rawStages is! List) {
-      throw const FormatException('Sleep session has no stages list');
-    }
-    return SleepSession(
-      startedAt: DateTime.parse(j['startedAt'] as String).toUtc(),
-      endedAt: DateTime.parse(j['endedAt'] as String).toUtc(),
-      score: (j['score'] as num?)?.toInt(),
-      totalMins: totalMins.toInt(),
-      deepMins: deepMins.toInt(),
-      remMins: remMins.toInt(),
-      lightMins: lightMins.toInt(),
-      wakeMins: wakeMins.toInt(),
-      stagesTruncated: j['stagesTruncated'] as bool? ?? false,
-      stages: rawStages
-          .map(
-            (e) =>
-                SleepStagePoint.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-    'startedAt': startedAt.toUtc().toIso8601String(),
-    'endedAt': endedAt.toUtc().toIso8601String(),
-    'score': score,
-    'totalMins': totalMins,
-    'deepMins': deepMins,
-    'remMins': remMins,
-    'lightMins': lightMins,
-    'wakeMins': wakeMins,
-    'stagesTruncated': stagesTruncated,
-    'stages': stages.map((s) => s.toJson()).toList(),
-  };
+  Map<String, dynamic> toJson() => _$SleepSessionToJson(this);
 }
 
+@JsonSerializable()
 class SleepDay {
   const SleepDay({required this.dayKey, this.main, this.naps = const []});
 
@@ -112,31 +75,10 @@ class SleepDay {
   final SleepSession? main;
   final List<SleepSession> naps;
 
+  factory SleepDay.fromJson(Map<String, dynamic> json) =>
+      _$SleepDayFromJson(json);
 
-  factory SleepDay.fromJson(Map<String, dynamic> j) {
-    final rawMain = j['main'];
-    final rawNaps = j['naps'];
-    if (rawNaps is! List) {
-      throw const FormatException('Sleep day has no naps list');
-    }
-    return SleepDay(
-      dayKey: j['dayKey'] as String,
-      main: rawMain is Map
-          ? SleepSession.fromJson(Map<String, dynamic>.from(rawMain))
-          : null,
-      naps: rawNaps
-          .map(
-            (e) => SleepSession.fromJson(Map<String, dynamic>.from(e as Map)),
-          )
-          .toList(),
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-    'dayKey': dayKey,
-    'main': main?.toJson(),
-    'naps': naps.map((n) => n.toJson()).toList(),
-  };
+  Map<String, dynamic> toJson() => _$SleepDayToJson(this);
 }
 
 /// Huami sleep stage codes from 0x48 hypnogram.
@@ -173,5 +115,4 @@ enum SleepStageKind {
     SleepStageKind.deep => 3,
     SleepStageKind.unknown => 2,
   };
-
 }

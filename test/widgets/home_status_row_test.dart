@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/models/day_metric.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/health/home/home_status_row.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';

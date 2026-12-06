@@ -1,4 +1,4 @@
-import 'package:heliolytics/health/data/day_bundle.dart';
+import 'package:heliolytics/models/day_bundle.dart';
 
 const sleepNeedMinutes = 480;
 const shortSleepWarningMinutes = 420;

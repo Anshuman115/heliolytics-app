@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/health/data/day_bundle.dart';
+import 'package:heliolytics/models/day_bundle.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/sleep/sleep_naps_section.dart';

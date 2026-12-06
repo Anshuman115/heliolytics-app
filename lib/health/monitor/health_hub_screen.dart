@@ -12,7 +12,7 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
-import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/models/day_metric.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/monitor/health_baseline_card.dart';
 import 'package:heliolytics/health/monitor/health_signals_card.dart';

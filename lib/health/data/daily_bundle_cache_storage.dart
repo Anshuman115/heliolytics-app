@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:heliolytics/health/data/day_bundle.dart';
+import 'package:heliolytics/models/day_bundle.dart';
 
 const String cachedDaysBoxName = 'cached_days_box';
 

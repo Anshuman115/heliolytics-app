@@ -1,0 +1,48 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'activity_metric.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+ActivityMetric _$ActivityMetricFromJson(Map<String, dynamic> json) =>
+    ActivityMetric(
+      kind: ActivityKind.fromWire(json['kind']),
+      dayKey: json['dayKey'] as String,
+      startedAt: const UtcDateTimeConverter().fromJson(
+        json['startedAt'] as String,
+      ),
+      endedAt: const UtcDateTimeConverter().fromJson(json['endedAt'] as String),
+      durationSec: (json['durationSec'] as num).toInt(),
+      sportType: (json['sportType'] as num).toInt(),
+      sportName: json['sportName'] as String? ?? '',
+      hasDetail: json['hasDetail'] as bool? ?? false,
+      calories: (json['calories'] as num?)?.toInt(),
+      avgHr: (json['avgHr'] as num?)?.toInt(),
+      maxHr: (json['maxHr'] as num?)?.toInt(),
+      minHr: (json['minHr'] as num?)?.toInt(),
+      steps: (json['steps'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$ActivityMetricToJson(ActivityMetric instance) =>
+    <String, dynamic>{
+      'kind': _$ActivityKindEnumMap[instance.kind]!,
+      'dayKey': instance.dayKey,
+      'startedAt': const UtcDateTimeConverter().toJson(instance.startedAt),
+      'endedAt': const UtcDateTimeConverter().toJson(instance.endedAt),
+      'durationSec': instance.durationSec,
+      'sportType': instance.sportType,
+      'sportName': instance.sportName,
+      'hasDetail': instance.hasDetail,
+      'calories': instance.calories,
+      'avgHr': instance.avgHr,
+      'maxHr': instance.maxHr,
+      'minHr': instance.minHr,
+      'steps': instance.steps,
+    };
+
+const _$ActivityKindEnumMap = {
+  ActivityKind.workout: 'workout',
+  ActivityKind.auto: 'auto',
+};

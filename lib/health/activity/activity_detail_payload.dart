@@ -1,4 +1,4 @@
-import 'package:heliolytics/health/data/activity_metric.dart';
+import 'package:heliolytics/models/activity_metric.dart';
 
 class ActivityDetailPayload {
   const ActivityDetailPayload(this.activity);

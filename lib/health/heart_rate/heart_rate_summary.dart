@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:heliolytics/viaduct/routes/app_routes.dart';
-import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/models/day_metric.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/health/heart_rate/heart_rate_bpm_hero.dart';

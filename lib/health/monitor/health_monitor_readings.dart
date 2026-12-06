@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:heliolytics/health/data/day_bundle.dart';
-import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/models/day_metric.dart';
 import 'package:heliolytics/health/monitor/metric_assessment.dart';
 import 'package:heliolytics/health/monitor/metric_baseline.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';

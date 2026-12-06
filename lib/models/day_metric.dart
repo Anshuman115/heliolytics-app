@@ -1,6 +1,11 @@
-import 'package:heliolytics/health/data/readiness_components.dart';
+import 'package:json_annotation/json_annotation.dart';
+
+import 'package:heliolytics/models/readiness_components.dart';
+
+part 'day_metric.g.dart';
 
 /// One day of consolidated C3 daily metrics. Missing measurements stay null.
+@JsonSerializable()
 class DayMetric {
   const DayMetric({
     required this.dayKey,
@@ -39,6 +44,7 @@ class DayMetric {
   final double? hrvRmssd;
   final double? respRate;
   final double? spo2Avg;
+  @JsonKey(defaultValue: 0)
   final int spo2Samples;
   final double? stressAvg;
   final double? skinTempNightC;
@@ -51,88 +57,22 @@ class DayMetric {
   final int? sleepWakeMins;
   final int? timeInBedMins;
   final int? sleepEfficiencyPct;
+  @JsonKey(defaultValue: 0)
   final int workoutCount;
+  @JsonKey(defaultValue: 0)
   final int autoActivityCount;
   final int? workoutCalories;
   final double? trainingLoad;
   final int? paiScore;
   final int? readiness;
+  @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
   final ReadinessBand? readinessBand;
   final ReadinessComponents? readinessComponents;
 
   bool get hasMeasuredSpo2 => spo2Samples > 0 && spo2Avg != null;
 
-  factory DayMetric.fromJson(Map<String, dynamic> j) {
-    final dayKey = j['dayKey'];
-    if (dayKey is! String) {
-      throw const FormatException('Daily metric has no dayKey');
-    }
-    return DayMetric(
-      dayKey: dayKey,
-      steps: _int(j['steps']),
-      avgHr: _double(j['avgHr']),
-      restingHr: _double(j['restingHr']),
-      hrvRmssd: _double(j['hrvRmssd']),
-      respRate: _double(j['respRate']),
-      spo2Avg: _double(j['spo2Avg']),
-      spo2Samples: _int(j['spo2Samples']) ?? 0,
-      stressAvg: _double(j['stressAvg']),
-      skinTempNightC: _double(j['skinTempNightC']),
-      skinTempDeviationC: _double(j['skinTempDeviationC']),
-      sleepScore: _int(j['sleepScore']),
-      sleepMins: _int(j['sleepMins']),
-      sleepDeepMins: _int(j['sleepDeepMins']),
-      sleepRemMins: _int(j['sleepRemMins']),
-      sleepLightMins: _int(j['sleepLightMins']),
-      sleepWakeMins: _int(j['sleepWakeMins']),
-      timeInBedMins: _int(j['timeInBedMins']),
-      sleepEfficiencyPct: _int(j['sleepEfficiencyPct']),
-      workoutCount: _int(j['workoutCount']) ?? 0,
-      autoActivityCount: _int(j['autoActivityCount']) ?? 0,
-      workoutCalories: _int(j['workoutCalories']),
-      trainingLoad: _double(j['trainingLoad']),
-      paiScore: _int(j['paiScore']),
-      readiness: _int(j['readiness']),
-      readinessBand: ReadinessBand.parse(j['readinessBand']),
-      readinessComponents: j['readinessComponents'] is Map
-          ? ReadinessComponents.fromJson(
-              Map<String, dynamic>.from(j['readinessComponents'] as Map),
-            )
-          : null,
-    );
-  }
+  factory DayMetric.fromJson(Map<String, dynamic> json) =>
+      _$DayMetricFromJson(json);
 
-  Map<String, dynamic> toJson() => {
-    'dayKey': dayKey,
-    'steps': steps,
-    'avgHr': avgHr,
-    'restingHr': restingHr,
-    'hrvRmssd': hrvRmssd,
-    'respRate': respRate,
-    'spo2Avg': spo2Avg,
-    'spo2Samples': spo2Samples,
-    'stressAvg': stressAvg,
-    'skinTempNightC': skinTempNightC,
-    'skinTempDeviationC': skinTempDeviationC,
-    'sleepScore': sleepScore,
-    'sleepMins': sleepMins,
-    'sleepDeepMins': sleepDeepMins,
-    'sleepRemMins': sleepRemMins,
-    'sleepLightMins': sleepLightMins,
-    'sleepWakeMins': sleepWakeMins,
-    'timeInBedMins': timeInBedMins,
-    'sleepEfficiencyPct': sleepEfficiencyPct,
-    'workoutCount': workoutCount,
-    'autoActivityCount': autoActivityCount,
-    'workoutCalories': workoutCalories,
-    'trainingLoad': trainingLoad,
-    'paiScore': paiScore,
-    'readiness': readiness,
-    'readinessBand': readinessBand?.name,
-    'readinessComponents': readinessComponents?.toJson(),
-  };
+  Map<String, dynamic> toJson() => _$DayMetricToJson(this);
 }
-
-double? _double(Object? raw) => raw is num ? raw.toDouble() : null;
-
-int? _int(Object? raw) => raw is num ? raw.toInt() : null;

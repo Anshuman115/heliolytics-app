@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
-import 'package:heliolytics/health/data/sleep_stage.dart';
+import 'package:heliolytics/models/sleep_day.dart';
 
 int qualityTier(num pct) => pct < 50 ? 0 : pct < 75 ? 1 : 2;
 

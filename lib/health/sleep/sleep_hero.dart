@@ -5,7 +5,7 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/sleep/sleep_performance_bars.dart';
-import 'package:heliolytics/health/data/day_bundle.dart';
+import 'package:heliolytics/models/day_bundle.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/sleep/sleep_colors.dart';
 import 'package:heliolytics/health/sleep/sleep_summary.dart';

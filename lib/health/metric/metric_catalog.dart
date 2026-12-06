@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/health/metric/recovery_colors.dart';
-import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/models/day_metric.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/data/temp_sample.dart';
 import 'package:heliolytics/health/data/hr_sample.dart';
