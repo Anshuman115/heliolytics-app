@@ -29,7 +29,8 @@ class HelioSurfaceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(HelioRadii.card),
         border: showBorder ? Border.all(color: HelioColors.border) : null,
       ),
-      child: child,
+      // Own Material above the content so list tiles paint ink on top of the card colour.
+      child: Material(type: MaterialType.transparency, child: child),
     );
     if (onTap == null) return body;
     return Material(

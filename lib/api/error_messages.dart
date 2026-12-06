@@ -93,7 +93,8 @@ FriendlyError? friendlyApiError(Object error) {
 String _noResponseMessage(DioException error) => switch (error.type) {
   DioExceptionType.connectionTimeout ||
   DioExceptionType.receiveTimeout ||
-  DioExceptionType.sendTimeout => 'Request timed out. Check your connection.',
+  DioExceptionType.sendTimeout ||
+  DioExceptionType.transformTimeout => 'Request timed out. Check your connection.',
   DioExceptionType.connectionError => _connectionHint(error),
   DioExceptionType.badCertificate =>
     'SSL certificate error. Use https:// with a valid cert.',

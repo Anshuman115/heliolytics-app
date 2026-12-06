@@ -2,9 +2,9 @@ name: ci
 
 on:
   push:
-    branches: [v7, main]
+    branches: [upgrades-v4, v7, main]
   pull_request:
-    branches: [v7, main]
+    branches: [upgrades-v4, v7, main]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
-          flutter-version: 3.32.8
+          flutter-version: 3.50.2
           cache: true
 
       - name: Flutter version
