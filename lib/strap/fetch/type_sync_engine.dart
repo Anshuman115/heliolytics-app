@@ -17,6 +17,10 @@ class TypeSyncEngine {
   static const int _cmdAck = 0x03;
   static const int _ackKeep = 0x09;
 
+  /// Fixed window after the completion reply in which the next expected
+  /// packets may still arrive. A receiver policy, not a strap guarantee.
+  static const Duration _trailingWindow = Duration(milliseconds: 300);
+
   final Future<void> Function(List<int>) writeControl;
   final void Function(String)? log;
   final DateTime Function() _now;
@@ -46,6 +50,7 @@ class TypeSyncEngine {
       timeout,
       onTimeout: () {
         log?.call('  fetch 0x${code.toRadixString(16)} timed out');
+        job.window?.cancel();
         if (_job == job) _job = null;
         Future.sync(() => writeControl([_cmdAck, _ackKeep])).catchError(
           (Object e) => log?.call('  timeout ack failed: $e'),
@@ -85,7 +90,10 @@ class TypeSyncEngine {
     final job = _job;
     if (job == null) return;
     job.data.clear();
-    job.lastCounter = -1;
+    job.nextIndex = 0;
+    job.lastPacket = null;
+    job.badPage = null;
+    job.completionStatus = 0;
     job.rounds++;
     job.phase = _Phase.starting;
     log?.call(
@@ -139,7 +147,6 @@ class TypeSyncEngine {
         return;
       }
       job.roundStart = roundStart;
-      job.firstRoundStart ??= roundStart;
       log?.call(
         '  round ${job.rounds}: expect ${parsed.expected} pkts '
         'since ${roundStart.toIso8601String()}',
@@ -151,38 +158,68 @@ class TypeSyncEngine {
         log?.call('  stale completion ignored');
         return;
       }
-      if (status != 0x01) {
-        _finish(
-          'fetch failed 0x${status.toRadixString(16)}',
-          TypeFetchOutcome.refused,
-        );
-        return;
-      }
-      _ackAndPage();
+      job.phase = _Phase.draining;
+      job.completionStatus = status;
+      job.window = Timer(_trailingWindow, () => _closeWindow(job));
     }
   }
+
 
   void onData(Uint8List value) {
     final job = _job;
     if (job == null || value.isEmpty) return;
-    if (job.phase != _Phase.fetching) {
+    if (job.phase != _Phase.fetching && job.phase != _Phase.draining) {
       log?.call('  stale packet ignored');
       return;
     }
-    final counter = value[0];
-    if (job.lastCounter >= 0 && counter != ((job.lastCounter + 1) & 0xFF)) {
-      log?.call(
-        '  counter gap got=$counter exp=${(job.lastCounter + 1) & 0xFF}',
-      );
+    if (job.badPage != null) return;
+    final previous = job.lastPacket;
+    if (previous != null && _sameBytes(previous, value)) {
+      log?.call('  duplicate packet ${value[0]} ignored');
+      return;
     }
-    job.lastCounter = counter;
+    final index = value[0];
+    if (index != job.nextIndex) {
+      job.badPage = previous != null && index == previous[0]
+          ? 'changed repeat of packet $index'
+          : 'index got=$index exp=${job.nextIndex}';
+      log?.call('  bad page: ${job.badPage}');
+      return;
+    }
+    job.nextIndex = (index + 1) & 0xFF;
+    job.lastPacket = value;
     job.data.add(value.sublist(1));
+  }
+
+  void _closeWindow(_FetchJob job) {
+    if (_job != job) return;
+    final status = job.completionStatus;
+    final problem =
+        job.badPage ??
+        (status == 0x01
+            ? null
+            : 'completion status 0x${status.toRadixString(16)}');
+    if (problem != null) {
+      log?.call('  failed page: $problem');
+      _closeWith(job, TypeFetchOutcome.badPage);
+      return;
+    }
+    _ackAndPage();
+  }
+
+  static bool _sameBytes(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   void _ackAndPage() {
     final job = _job;
     if (job == null) return;
     final page = job.data.toBytes();
+    job.firstRoundStart ??= job.roundStart;
     if (page.isNotEmpty) {
       job.segments.add(
         SyncPageAnchor(
@@ -226,6 +263,7 @@ class TypeSyncEngine {
   void _complete(TypeFetchOutcome outcome) {
     final job = _job;
     if (job == null) return;
+    job.window?.cancel();
     _job = null;
     if (!job.completer.isCompleted) {
       job.completer.complete(job.result(outcome));
@@ -245,6 +283,10 @@ enum _Phase {
   /// FETCH written; packets and the completion reply are expected.
   fetching,
 
+  /// Completion reply received; trailing packets are accepted until the
+  /// window closes.
+  draining,
+
   /// Final ACK in flight; the job completes when it is written.
   closing,
 }
@@ -263,7 +305,11 @@ class _FetchJob {
   final BytesBuilder data = BytesBuilder();
   final BytesBuilder allRaw = BytesBuilder();
   final List<SyncPageAnchor> segments = [];
-  int lastCounter = -1;
+  int nextIndex = 0;
+  Uint8List? lastPacket;
+  String? badPage;
+  int completionStatus = 0;
+  Timer? window;
   int rounds = 0;
   final Completer<TypeFetchResult> completer = Completer<TypeFetchResult>();
 
