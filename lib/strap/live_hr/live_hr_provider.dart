@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/services/band_session_service.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 

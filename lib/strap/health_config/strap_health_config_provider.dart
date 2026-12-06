@@ -6,6 +6,7 @@ import 'package:heliolytics/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/strap/health_config/strap_health_preferences_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/services/band_session_service.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 

@@ -12,6 +12,7 @@ import 'package:heliolytics/band_alerts/notification_caps.dart';
 import 'package:heliolytics/band_alerts/band_alerts_prefs_storage.dart';
 import 'package:heliolytics/band_alerts/band_alerts_readiness.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/services/band_session_service.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 
