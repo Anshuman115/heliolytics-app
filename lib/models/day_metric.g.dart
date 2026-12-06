@@ -42,6 +42,11 @@ DayMetric _$DayMetricFromJson(Map<String, dynamic> json) => DayMetric(
       : ReadinessComponents.fromJson(
           json['readinessComponents'] as Map<String, dynamic>,
         ),
+  verdict: $enumDecodeNullable(
+    _$VerdictEnumMap,
+    json['verdict'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
 );
 
 Map<String, dynamic> _$DayMetricToJson(DayMetric instance) => <String, dynamic>{
@@ -72,10 +77,18 @@ Map<String, dynamic> _$DayMetricToJson(DayMetric instance) => <String, dynamic>{
   'readiness': instance.readiness,
   'readinessBand': _$ReadinessBandEnumMap[instance.readinessBand],
   'readinessComponents': instance.readinessComponents?.toJson(),
+  'verdict': _$VerdictEnumMap[instance.verdict],
 };
 
 const _$ReadinessBandEnumMap = {
   ReadinessBand.good: 'good',
   ReadinessBand.fair: 'fair',
   ReadinessBand.low: 'low',
+};
+
+const _$VerdictEnumMap = {
+  Verdict.push: 'Push',
+  Verdict.train: 'Train',
+  Verdict.easy: 'Easy',
+  Verdict.rest: 'Rest',
 };
