@@ -1,0 +1,166 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:heliolytics/design_system/tokens/td_tokens.g.dart';
+
+import '../../support/getx_test_helpers.dart';
+import 'component_harness.dart';
+
+const Size _logicalSize = Size(360, 760);
+const Set<String> _penFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
+
+bool _penFontsLoaded = false;
+
+Future<void> _loadPenFonts() async {
+  if (_penFontsLoaded) {
+    return;
+  }
+  final manifestJson = await rootBundle.loadString('FontManifest.json');
+  final manifest = json.decode(manifestJson) as List<dynamic>;
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final family = entry['family'] as String;
+    if (!_penFontFamilies.contains(family)) {
+      continue;
+    }
+    final loader = FontLoader(family);
+    for (final font
+        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+  _penFontsLoaded = true;
+}
+
+String? _exportsDir() {
+  final local = '${Directory.current.path}/docs/local/pen/exports';
+  if (Directory(local).existsSync()) {
+    return local;
+  }
+  try {
+    final result = Process.runSync('git', [
+      'rev-parse',
+      '--path-format=absolute',
+      '--git-common-dir',
+    ]);
+    if (result.exitCode != 0) {
+      return null;
+    }
+    final commonDir = (result.stdout as String).trim();
+    if (commonDir.isEmpty) {
+      return null;
+    }
+    final mainRoot = File(commonDir).parent.path;
+    final fromMain = '$mainRoot/docs/local/pen/exports';
+    return Directory(fromMain).existsSync() ? fromMain : null;
+  } on ProcessException {
+    return null;
+  }
+}
+
+TdDayState _dayStateFrom(Object? state) => switch (state) {
+  'on' || 'good' => TdDayState.on,
+  'off' => TdDayState.off,
+  _ => throw FormatException('Unknown Pen day state: $state'),
+};
+
+class _Capture {
+  const _Capture(this.stem, this.mode, this.state);
+
+  final String stem;
+  final TdMode mode;
+  final TdDayState state;
+}
+
+/// Captures every Pen state of a screen as a 360x760 screenshot at dpr 2.
+///
+/// [pageRow] mirrors the Pen export folders, e.g. `today/today`; keys in
+/// [states] are export stems, e.g. `00-good-morning`. A state is captured only
+/// when its export JSON exists, so builders can be added before their Pen
+/// frames land. Files go to `build/pen_compare/screens/<pageRow>/` for
+/// `tool/pen_compare_screens.sh`. Tagged `pen`, so the normal suite skips
+/// them. The builder runs inside each test body, so it may `Get.put` fakes.
+void screenCaptureTests(String pageRow, Map<String, Widget Function()> states) {
+  final exportsDir = _exportsDir();
+  final captures = <_Capture>[];
+  if (exportsDir != null) {
+    for (final entry in states.entries) {
+      for (final fileMode in const ['light', 'dark']) {
+        final jsonFile = File(
+          '$exportsDir/$pageRow/${entry.key}-$fileMode.json',
+        );
+        if (!jsonFile.existsSync()) {
+          continue;
+        }
+        final root = json.decode(jsonFile.readAsStringSync());
+        final theme =
+            (root as Map<String, dynamic>)['theme'] as Map<String, dynamic>;
+        captures.add(
+          _Capture(
+            entry.key,
+            TdMode.values.byName(theme['mode'] as String),
+            _dayStateFrom(theme['state']),
+          ),
+        );
+      }
+    }
+  }
+  if (captures.isEmpty) {
+    return;
+  }
+
+  setUpAll(_loadPenFonts);
+  for (final capture in captures) {
+    testWidgets(
+      '$pageRow/${capture.stem}-${capture.mode.name}',
+      tags: ['pen'],
+      (tester) async {
+        tester.view.devicePixelRatio = 2;
+        tester.view.physicalSize = _logicalSize * 2;
+        addTearDown(tester.view.reset);
+        addTearDown(resetGetx);
+
+        final boundaryKey = GlobalKey();
+        await tester.pumpWidget(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            home: RepaintBoundary(
+              key: boundaryKey,
+              child: SizedBox.fromSize(
+                size: _logicalSize,
+                child: themed(
+                  capture.mode,
+                  capture.state,
+                  states[capture.stem]!(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(boundaryKey),
+        );
+        final file = File(
+          'build/pen_compare/screens/$pageRow/'
+          '${capture.stem}-${capture.mode.name}.png',
+        );
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 2);
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          image.dispose();
+          await file.parent.create(recursive: true);
+          await file.writeAsBytes(data!.buffer.asUint8List());
+        });
+      },
+    );
+  }
+}
