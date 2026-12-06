@@ -7,6 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:heliolytics/services/setup_state_service.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/strap/link/band_session_provider.dart';
+import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/viaduct/routes/app_pages.dart';
 import 'package:heliolytics/ui/components/helio_backdrop.dart';
 import 'package:heliolytics/ui/theme/helio_theme.dart';
@@ -49,6 +50,7 @@ Future<void> main() async {
   Get.put(SetupStateService(container), permanent: true);
   Get.put(container.read(bandAlertsServiceProvider), permanent: true);
   Get.put(container.read(bandSessionServiceProvider), permanent: true);
+  Get.put(container.read(syncOrchestratorServiceProvider), permanent: true);
 
   runApp(
     UncontrolledProviderScope(
