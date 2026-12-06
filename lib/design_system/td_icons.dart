@@ -1,0 +1,26 @@
+import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+/// The Lucide icons the design system uses.
+///
+/// Components and screens reference these names only, so the icon package
+/// stays behind one seam. Later tickets append icons here.
+abstract final class TdIcons {
+  static const IconData arrowUpRight = LucideIcons.arrowUpRight;
+  static const IconData bell = LucideIcons.bell;
+  static const IconData bluetoothOff = LucideIcons.bluetoothOff;
+  static const IconData calendarDays = LucideIcons.calendarDays;
+  static const IconData check = LucideIcons.check;
+  static const IconData chevronLeft = LucideIcons.chevronLeft;
+  static const IconData chevronRight = LucideIcons.chevronRight;
+  static const IconData chevronsUpDown = LucideIcons.chevronsUpDown;
+  static const IconData cloud = LucideIcons.cloud;
+  static const IconData grip = LucideIcons.grip;
+  static const IconData house = LucideIcons.house;
+  static const IconData info = LucideIcons.info;
+  static const IconData layoutGrid = LucideIcons.layoutGrid;
+  static const IconData settings = LucideIcons.settings;
+  static const IconData stethoscope = LucideIcons.stethoscope;
+  static const IconData tags = LucideIcons.tags;
+  static const IconData user = LucideIcons.user;
+}

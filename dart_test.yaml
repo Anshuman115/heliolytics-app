@@ -1,0 +1,3 @@
+tags:
+  pen:
+    skip: "Pen capture. Run: fvm flutter test --run-skipped --tags pen"
