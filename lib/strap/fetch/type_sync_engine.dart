@@ -19,10 +19,12 @@ class TypeSyncEngine {
 
   final Future<void> Function(List<int>) writeControl;
   final void Function(String)? log;
+  final DateTime Function() _now;
 
   _FetchJob? _job;
 
-  TypeSyncEngine(this.writeControl, {this.log});
+  TypeSyncEngine(this.writeControl, {this.log, DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   /// Fetches [code] in rounds until the strap has nothing newer, [maxRounds]
   /// is reached, or [timeout] passes. On timeout the strap is told we are done
@@ -79,12 +81,15 @@ class TypeSyncEngine {
     final status = p[2];
     if (cmd == _cmdStartDate) {
       if (status != 0x01) {
-        _finish('start rejected 0x${status.toRadixString(16)}');
+        _finish(
+          'start rejected 0x${status.toRadixString(16)}',
+          TypeFetchOutcome.refused,
+        );
         return;
       }
       final parsed = HuamiTime.parseStartDate(p);
       if (parsed == null) {
-        _finish('bad start reply');
+        _finish('bad start reply', TypeFetchOutcome.malformed);
         return;
       }
       job.expected = parsed.expected;
@@ -95,7 +100,7 @@ class TypeSyncEngine {
       }
       final roundStart = parsed.start;
       if (roundStart == null) {
-        _finish('missing start timestamp');
+        _finish('missing start timestamp', TypeFetchOutcome.malformed);
         return;
       }
       job.roundStart = roundStart;
@@ -107,7 +112,10 @@ class TypeSyncEngine {
       writeControl([_cmdFetchData]);
     } else if (cmd == _cmdFetchData) {
       if (status != 0x01) {
-        _finish('fetch failed 0x${status.toRadixString(16)}');
+        _finish(
+          'fetch failed 0x${status.toRadixString(16)}',
+          TypeFetchOutcome.refused,
+        );
         return;
       }
       _ackAndPage();
@@ -143,23 +151,23 @@ class TypeSyncEngine {
     job.allRaw.add(page);
     log?.call('  round ${job.rounds}: ${page.length}B raw');
 
-    if (job.rounds < job.maxRounds) {
-      final last = ActivityParser.lastSampleTime(
-        strapRecordType(job.code),
-        page: page,
-        stream: job.allRaw.toBytes,
-        roundStart: job.roundStart,
-      );
-      if (last != null) {
-        final nextSince = last.add(const Duration(minutes: 1));
-        final now = DateTime.now();
-        if (nextSince.isBefore(now.subtract(const Duration(seconds: 30))) &&
-            nextSince.isAfter(job.since)) {
-          job.since = nextSince;
-          _startRound();
-          return;
-        }
+    final last = ActivityParser.lastSampleTime(
+      strapRecordType(job.code),
+      page: page,
+      stream: job.allRaw.toBytes,
+      roundStart: job.roundStart,
+    );
+    final nextSince = last?.add(const Duration(minutes: 1));
+    if (nextSince != null &&
+        nextSince.isBefore(_now().subtract(const Duration(seconds: 30))) &&
+        nextSince.isAfter(job.since)) {
+      if (job.rounds >= job.maxRounds) {
+        _complete(TypeFetchOutcome.pageBudget);
+        return;
       }
+      job.since = nextSince;
+      _startRound();
+      return;
     }
     _complete(TypeFetchOutcome.complete);
   }
@@ -169,11 +177,11 @@ class TypeSyncEngine {
     _complete(TypeFetchOutcome.complete);
   }
 
-  void _finish(String reason) {
+  void _finish(String reason, TypeFetchOutcome outcome) {
     final job = _job;
     if (job == null) return;
     log?.call('  finish 0x${job.code.toRadixString(16)}: $reason');
-    _complete(TypeFetchOutcome.complete);
+    _complete(outcome);
   }
 
   void _complete(TypeFetchOutcome outcome) {

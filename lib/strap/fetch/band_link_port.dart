@@ -2,7 +2,40 @@ import 'dart:typed_data';
 
 import 'package:heliolytics/strap/fetch/sync_page_anchor.dart';
 
-enum TypeFetchOutcome { complete, timedOut, disconnected }
+/// Why a type fetch ended. Only [complete] means the strap's data for the type
+/// was fully received and accepted.
+enum TypeFetchOutcome {
+  /// The strap had nothing newer, or every page was accepted up to the cursor.
+  complete,
+
+  /// The START reply refused the request, or a completion reply reported a
+  /// failure status.
+  refused,
+
+  /// The START reply could not be read or lacked its start time.
+  malformed,
+
+  /// A page failed validation.
+  badPage,
+
+  /// The strap repeated an earlier page. Produced from the START-reply rules.
+  cyclic,
+
+  /// The strap is in fast-charge mode. Produced from the START-reply rules.
+  fastCharge,
+
+  /// The round cap was reached while more data remained.
+  pageBudget,
+
+  /// A control write failed.
+  writeFailed,
+
+  /// The deadline passed; accepted pages are returned.
+  timedOut,
+
+  /// The link dropped during the fetch.
+  disconnected,
+}
 
 class BandLinkDisconnectedException implements Exception {
   const BandLinkDisconnectedException();

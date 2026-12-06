@@ -25,6 +25,7 @@ Future<SyncPayload> fetchSession({
   final startedAt = DateTime.now().toUtc();
   final entries = <DumpEntry>[];
   final rawByCode = <String, Uint8List>{};
+  final incompleteTypes = <String, TypeFetchOutcome>{};
 
   for (final type in productionRecordTypes) {
     syncLog('Fetching ${type.key} (${type.label}) ...');
@@ -34,6 +35,9 @@ Future<SyncPayload> fetchSession({
         SyncWindow.sinceForType(plan, type.key),
       );
       final entry = _entryFor(type, fetched);
+      if (fetched.outcome != TypeFetchOutcome.complete) {
+        incompleteTypes[type.key] = fetched.outcome;
+      }
       entries.add(entry);
       if (entry.status == DumpStatus.ok) rawByCode[type.key] = fetched.raw;
     } on BandLinkDisconnectedException {
@@ -65,10 +69,12 @@ Future<SyncPayload> fetchSession({
       strapConfig: strapConfig,
     ),
     rawByCode: Map.unmodifiable(rawByCode),
+    incompleteTypes: Map.unmodifiable(incompleteTypes),
   );
 }
 
 DumpEntry _entryFor(StrapRecordType type, TypeFetchResult fetched) {
+  final raw = fetched.raw;
   switch (fetched.outcome) {
     case TypeFetchOutcome.disconnected:
       throw const BandLinkDisconnectedException();
@@ -77,8 +83,28 @@ DumpEntry _entryFor(StrapRecordType type, TypeFetchResult fetched) {
       return _unfetched(type);
     case TypeFetchOutcome.complete:
       break;
+    case TypeFetchOutcome.refused:
+    case TypeFetchOutcome.malformed:
+    case TypeFetchOutcome.badPage:
+    case TypeFetchOutcome.cyclic:
+    case TypeFetchOutcome.fastCharge:
+    case TypeFetchOutcome.pageBudget:
+    case TypeFetchOutcome.writeFailed:
+      if (raw.isEmpty) {
+        syncLog('  ✗ ${type.key}: ${fetched.outcome.name}');
+        final refusal =
+            fetched.outcome == TypeFetchOutcome.refused ||
+            fetched.outcome == TypeFetchOutcome.malformed;
+        return refusal
+            ? _entry(type, fetched, DumpStatus.rejected)
+            : _unfetched(type);
+      }
+      syncLog(
+        '  ⚠ ${type.key}: incomplete (${fetched.outcome.name}), '
+        '${raw.length} bytes kept',
+      );
+      return _okEntry(type, fetched);
   }
-  final raw = fetched.raw;
   final DumpStatus status;
   if (raw.isNotEmpty) {
     status = DumpStatus.ok;
@@ -90,6 +116,18 @@ DumpEntry _entryFor(StrapRecordType type, TypeFetchResult fetched) {
     status = DumpStatus.empty;
     syncLog('  — ${type.key}: empty');
   }
+  return _entry(type, fetched, status);
+}
+
+DumpEntry _okEntry(StrapRecordType type, TypeFetchResult fetched) =>
+    _entry(type, fetched, DumpStatus.ok);
+
+DumpEntry _entry(
+  StrapRecordType type,
+  TypeFetchResult fetched,
+  DumpStatus status,
+) {
+  final raw = fetched.raw;
   return DumpEntry(
     code: type.key,
     status: status,
