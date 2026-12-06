@@ -11,6 +11,8 @@ void main() {
     for (final kind in DotKind.values) kind.name: () => TdDot(kind: kind),
   });
 
+  // Pen crops to the stroke bleed: a centred 2 px ring adds 1 px each side,
+  // a 1.5 px ring adds 0.75 px, and the today halo overflows its 20 px box.
   penCaptureTests('dot', {
     'kind-good': () => const TdDot(kind: DotKind.good),
     'kind-fair': () => const Padding(

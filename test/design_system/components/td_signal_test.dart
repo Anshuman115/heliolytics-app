@@ -37,6 +37,7 @@ void main() {
         ),
   });
 
+  // The 1.5 px outline is centred on the edge, so Pen's crop adds 0.75 px.
   const edge = EdgeInsets.all(0.75);
   penCaptureTests('signal', {
     'tone-normal-size-regular': () =>
