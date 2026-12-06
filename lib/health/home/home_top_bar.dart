@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
 import 'package:heliolytics/ui/components/helio_profile_badge.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
@@ -32,7 +32,7 @@ class HomeTopBar extends ConsumerWidget {
         children: [
           HelioProfileBadge(
             label: initials(name),
-            onTap: () => context.push(Routes.profileView),
+            onTap: () => Get.toNamed(Routes.profileView),
           ),
           if (load != null) ...[
             const SizedBox(width: 6),

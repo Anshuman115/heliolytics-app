@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/sync/sync_committer.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
@@ -45,7 +45,7 @@ class SettingsHubScreen extends ConsumerWidget {
                 lastSynced: status?.lastSyncedAt,
                 onSync: () => _sync(context, ref),
                 onUpload: () => _upload(ref, context),
-                onScan: () => context.push(SetupWizard.first),
+                onScan: () => Get.toNamed(SetupWizard.first),
               ),
               if (statusAsync.hasError) ...[
                 const SizedBox(height: HelioSpacing.xs),
@@ -60,7 +60,7 @@ class SettingsHubScreen extends ConsumerWidget {
               const SizedBox(height: HelioSpacing.md),
               SettingsAccountTile(
                 profile: profile,
-                onTap: () => context.push(Routes.profileView),
+                onTap: () => Get.toNamed(Routes.profileView),
               ),
               const SizedBox(height: HelioSpacing.xl),
               const SettingsMenuList(),
@@ -74,7 +74,7 @@ class SettingsHubScreen extends ConsumerWidget {
   Future<void> _sync(BuildContext context, WidgetRef ref) async {
     if (!await ref.read(authKeyStorageProvider).hasMac()) {
       if (!context.mounted) return;
-      await context.push(SetupWizard.first);
+      await Get.toNamed(SetupWizard.first);
       return;
     }
     await ref.read(syncOrchestratorProvider.notifier).connect();

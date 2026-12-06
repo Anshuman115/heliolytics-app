@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/onboarding/setup_step_page.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
@@ -34,7 +34,7 @@ class _SetupConnectScreenState extends ConsumerState<SetupConnectScreen> {
         .connectForSetup();
     if (!mounted) return;
     setState(() => _attempt = ok ? _Attempt.connected : _Attempt.failed);
-    if (ok) context.push(SetupWizard.after(Routes.setupConnect));
+    if (ok) Get.toNamed(SetupWizard.after(Routes.setupConnect));
   }
 
   @override

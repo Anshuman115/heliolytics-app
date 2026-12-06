@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:get/get.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/strap/auth/strap_pairing.dart';
 import 'package:heliolytics/ui/components/helio_secondary_button.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
@@ -106,7 +106,7 @@ class _DeviceScanScreenState extends ConsumerState<DeviceScanScreen> {
     await _sub?.cancel();
     if (!mounted) return;
     await ref.read(strapPairingProvider).beginPairing(device.mac);
-    if (mounted) context.push(SetupWizard.after(Routes.setupScan));
+    if (mounted) Get.toNamed(SetupWizard.after(Routes.setupScan));
   }
 
   @override

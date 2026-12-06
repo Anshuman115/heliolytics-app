@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -62,7 +62,7 @@ class ActivityOverviewBody extends StatelessWidget {
         ActivityStrainHero(
           day: day,
           definition: load,
-          onTap: () => context.push(Routes.metric(dayKey, load.id)),
+          onTap: () => Get.toNamed(Routes.metric(dayKey, load.id)),
         ),
         const SizedBox(height: HelioSpacing.xl),
         StrainMetricSection(
@@ -122,8 +122,8 @@ class ActivityOverviewBody extends StatelessWidget {
     duration: formatDurationSec(item.durationSec),
     timeRange: formatWorkoutTime(item.startedAt),
     kind: item.kind.shortLabel,
-    onTap: () => context.push(
-      Routes.activityDetail, extra: ActivityDetailPayload(item),
+    onTap: () => Get.toNamed(
+      Routes.activityDetail, arguments: ActivityDetailPayload(item),
     ),
   );
 }

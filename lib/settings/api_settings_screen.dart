@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/api/config/api_config.dart';
 import 'package:heliolytics/api/config/api_config_form_provider.dart';
@@ -174,6 +174,6 @@ class _ApiSettingsScreenState extends ConsumerState<ApiSettingsScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('API settings saved')));
-    context.pop();
+    Get.back<void>();
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
@@ -44,7 +44,7 @@ class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen>
             dayKey: widget.dayKey,
             showBack: true,
             safeTop: true,
-            onDayChanged: (day) => context.replace(Routes.healthMonitor(day)),
+            onDayChanged: (day) => Get.offNamed(Routes.healthMonitor(day)),
             actions: [LiveHrButton(live: live)],
           ),
           Expanded(
@@ -57,7 +57,7 @@ class _HealthMonitorScreenState extends ConsumerState<HealthMonitorScreen>
         ],
       ),
       bottomNavigationBar: HelioOrbBar(
-        onOrbTap: () => context.push(Routes.profileView),
+        onOrbTap: () => Get.toNamed(Routes.profileView),
       ),
     );
   }

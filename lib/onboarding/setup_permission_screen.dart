@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/onboarding/setup_step_page.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_secondary_button.dart';
@@ -29,7 +29,7 @@ class _SetupPermissionScreenState extends State<SetupPermissionScreen> {
     if (!mounted) return;
     if (granted) {
       setState(() => _requesting = false);
-      context.push(SetupWizard.after(Routes.setupPermission));
+      Get.toNamed(SetupWizard.after(Routes.setupPermission));
     } else {
       setState(() {
         _requesting = false;

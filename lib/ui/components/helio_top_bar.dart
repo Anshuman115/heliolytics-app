@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:get/get.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
@@ -62,7 +62,7 @@ class HelioTopBar extends StatelessWidget implements PreferredSizeWidget {
         child: IconButton(
           padding: EdgeInsets.zero,
           icon: const Icon(Icons.chevron_left, size: 48),
-          onPressed: () => context.pop(),
+          onPressed: () => Get.back<void>(),
         ),
       );
     }

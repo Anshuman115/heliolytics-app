@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/components/helio_wizard_step_header.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';

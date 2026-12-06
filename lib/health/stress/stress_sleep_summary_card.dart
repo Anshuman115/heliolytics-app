@@ -5,8 +5,8 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/health_sample.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_split.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 
 class StressSleepSummaryCard extends StatelessWidget {
   const StressSleepSummaryCard({
@@ -23,7 +23,7 @@ class StressSleepSummaryCard extends StatelessWidget {
     final split = splitStressByZone(samples);
     return HelioSurfaceCard(
       onTap: split.hasData
-          ? () => context.push(Routes.metric(dayKey, 'stress'))
+          ? () => Get.toNamed(Routes.metric(dayKey, 'stress'))
           : null,
       padding: const EdgeInsets.fromLTRB(
         HelioSpacing.lg,

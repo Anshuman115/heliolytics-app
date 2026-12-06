@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:get/get.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -19,7 +19,7 @@ class HelioCloudBanner extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: HelioSpacing.lg),
       child: HelioSurfaceCard(
-        onTap: () => context.push(Routes.settingsApi),
+        onTap: () => Get.toNamed(Routes.settingsApi),
         padding: const EdgeInsets.all(HelioSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -28,7 +28,7 @@ class ProfileOverviewScreen extends ConsumerWidget {
           IconButton(
             tooltip: 'Edit profile',
             icon: const Icon(Icons.edit_outlined, size: 24),
-            onPressed: () => context.push(Routes.profile),
+            onPressed: () => Get.toNamed(Routes.profile),
           ),
         ],
       ),

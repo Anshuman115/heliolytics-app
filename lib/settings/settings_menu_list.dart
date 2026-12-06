@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -37,7 +37,7 @@ class SettingsMenuList extends ConsumerWidget {
               orElse: () => 'Checking...',
             ),
             statusDot: apiReady.maybeWhen(data: (ok) => ok, orElse: () => null),
-            onTap: () => context.push(Routes.settingsApi),
+            onTap: () => Get.toNamed(Routes.settingsApi),
           ),
           SettingsTile(
             icon: Icons.key_outlined,
@@ -50,7 +50,7 @@ class SettingsMenuList extends ConsumerWidget {
               error: (_, __) => 'Status unavailable',
             ),
             statusDot: hasAuthKey.valueOrNull,
-            onTap: () => context.push(Routes.settingsAuthKey),
+            onTap: () => Get.toNamed(Routes.settingsAuthKey),
           ),
           SettingsTile(
             icon: Icons.notifications_active_outlined,
@@ -62,7 +62,7 @@ class SettingsMenuList extends ConsumerWidget {
               band,
             ),
             statusDot: alerts.config.enabled,
-            onTap: () => context.push(Routes.settingsBandAlerts),
+            onTap: () => Get.toNamed(Routes.settingsBandAlerts),
           ),
         ]),
         const SizedBox(height: HelioSpacing.xl),
@@ -74,14 +74,14 @@ class SettingsMenuList extends ConsumerWidget {
             iconColor: HelioColors.textMuted,
             title: 'Diagnostics',
             subtitle: 'Vibration tests and strap diagnostics',
-            onTap: () => context.push(Routes.settingsDiagnostics),
+            onTap: () => Get.toNamed(Routes.settingsDiagnostics),
           ),
           SettingsTile(
             icon: Icons.article_outlined,
             iconColor: HelioColors.textMuted,
             title: 'App Logs',
             subtitle: 'View persisted app logs',
-            onTap: () => context.push(Routes.settingsLogs),
+            onTap: () => Get.toNamed(Routes.settingsLogs),
           ),
         ]),
         const SizedBox(height: HelioSpacing.xl),
@@ -93,7 +93,7 @@ class SettingsMenuList extends ConsumerWidget {
             iconColor: HelioColors.textMuted,
             title: 'About',
             subtitle: 'Heliolytics app',
-            onTap: () => context.push(Routes.settingsAbout),
+            onTap: () => Get.toNamed(Routes.settingsAbout),
           ),
         ]),
       ],

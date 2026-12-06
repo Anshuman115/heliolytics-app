@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/onboarding/setup_step_page.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
@@ -24,7 +24,7 @@ class _SetupBluetoothScreenState extends State<SetupBluetoothScreen> {
     super.initState();
     _sub = FlutterBluePlus.adapterState.listen((s) {
       if (s == BluetoothAdapterState.on && mounted) {
-        context.push(SetupWizard.after(Routes.setupBluetooth));
+        Get.toNamed(SetupWizard.after(Routes.setupBluetooth));
       }
     });
   }

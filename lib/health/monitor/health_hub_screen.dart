@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/health/metric/recovery_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
@@ -64,7 +64,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen>
                     HealthBaselineCard(
                       hrv: data.day!.hrvRmssd,
                       restingHr: data.day!.restingHr,
-                      onTap: () => context.push(Routes.healthMonitor(dayKey)),
+                      onTap: () => Get.toNamed(Routes.healthMonitor(dayKey)),
                     )
                   else
                     _emptyHealthCard(context, dayKey),
@@ -78,7 +78,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen>
                         : 'Average ${data.day!.stressAvg!.toStringAsFixed(1)} today',
                     icon: Icons.psychology_outlined,
                     color: HelioColors.strainBlue,
-                    onTap: () => context.push(Routes.stress(dayKey)),
+                    onTap: () => Get.toNamed(Routes.stress(dayKey)),
                   ),
                 ],
                 const SizedBox(height: HelioSpacing.xl),
@@ -127,7 +127,7 @@ class _HealthHubScreenState extends ConsumerState<HealthHubScreen>
 
   Widget _emptyHealthCard(BuildContext context, String dayKey) {
     return HelioSurfaceCard(
-      onTap: () => context.push(Routes.healthMonitor(dayKey)),
+      onTap: () => Get.toNamed(Routes.healthMonitor(dayKey)),
       color: HelioColors.surfaceElevated,
       child: Row(
         children: [

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/health/day_async_body.dart';
@@ -43,7 +43,7 @@ class MetricDetailScreen extends ConsumerWidget {
         dayKey: dayKey,
         showBack: true,
         safeTop: true,
-        onDayChanged: (day) => context.replace(Routes.metric(day, metricId)),
+        onDayChanged: (day) => Get.offNamed(Routes.metric(day, metricId)),
         actions: [
           Tooltip(
             message: definition.title,
@@ -61,7 +61,7 @@ class MetricDetailScreen extends ConsumerWidget {
         data: (data) => _loaded(definition, data, detail),
       ),
       bottomNavigationBar: HelioOrbBar(
-        onOrbTap: () => context.push(Routes.profileView),
+        onOrbTap: () => Get.toNamed(Routes.profileView),
       ),
     );
   }

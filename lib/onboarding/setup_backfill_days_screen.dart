@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/onboarding/setup_step_page.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_text_field.dart';
@@ -49,7 +49,7 @@ class _SetupBackfillDaysScreenState
   Future<void> _finish() async {
     final days = _chosen;
     if (days == null || days <= 0) return;
-    context.go(SetupWizard.after(Routes.setupBackfillDays));
+    Get.offAllNamed(SetupWizard.after(Routes.setupBackfillDays));
     await ref.read(syncOrchestratorProvider.notifier).startSetupSync(days);
   }
 

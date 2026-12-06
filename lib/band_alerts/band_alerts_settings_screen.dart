@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
@@ -105,7 +105,7 @@ class BandAlertsSettingsScreen extends ConsumerWidget {
 
   Widget _callPatternRow(BuildContext context) {
     return InkWell(
-      onTap: () => context.push(Routes.settingsBandAlertsCallPattern),
+      onTap: () => Get.toNamed(Routes.settingsBandAlertsCallPattern),
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: HelioSpacing.xs),
@@ -123,7 +123,7 @@ class BandAlertsSettingsScreen extends ConsumerWidget {
 
   Widget _appsRow(BuildContext context, int count) {
     return InkWell(
-      onTap: () => context.push(Routes.settingsBandAlertsApps),
+      onTap: () => Get.toNamed(Routes.settingsBandAlertsApps),
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: HelioSpacing.xs),

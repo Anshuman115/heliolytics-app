@@ -5,8 +5,8 @@ import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
 
@@ -46,9 +46,9 @@ class BandAlertsAppsScreen extends ConsumerWidget {
                     onChanged: (v) => ref
                         .read(bandAlertsProvider.notifier)
                         .togglePackage(app.key, v),
-                    onEditPattern: () => context.push(
+                    onEditPattern: () => Get.toNamed(
                       Routes.settingsBandAlertsAppPattern,
-                      extra: BandAlertsAppPatternArgs(
+                      arguments: BandAlertsAppPatternArgs(
                         packageId: app.key,
                         label: app.value,
                       ),

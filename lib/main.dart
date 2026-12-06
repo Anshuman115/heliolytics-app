@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
-import 'package:heliolytics/app/app_router.dart';
+import 'package:heliolytics/services/setup_state_service.dart';
+import 'package:heliolytics/viaduct/routes/app_pages.dart';
 import 'package:heliolytics/ui/components/helio_backdrop.dart';
 import 'package:heliolytics/ui/theme/helio_theme.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
@@ -42,6 +44,8 @@ Future<void> main() async {
     await auth.saveMac(defaultStrapMac);
   }
 
+  Get.put(SetupStateService(container), permanent: true);
+
   runApp(
     UncontrolledProviderScope(
       container: container,
@@ -50,17 +54,18 @@ Future<void> main() async {
   );
 }
 
-class HeliolyticsApp extends ConsumerWidget {
+class HeliolyticsApp extends StatelessWidget {
   const HeliolyticsApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return MaterialApp.router(
+  Widget build(BuildContext context) {
+    return GetMaterialApp(
       title: 'Heliolytics',
       debugShowCheckedModeBanner: false,
       theme: buildHelioTheme(),
       themeMode: ThemeMode.dark,
-      routerConfig: ref.watch(appRouterProvider),
+      initialRoute: AppPages.initial,
+      getPages: AppPages.pages,
       // One ambient gradient behind every route; scaffolds are
       // transparent so it shows through consistently.
       builder: (context, child) =>

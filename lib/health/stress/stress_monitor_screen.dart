@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
@@ -32,7 +32,7 @@ class StressMonitorScreen extends ConsumerWidget {
             dayKey: dayKey,
             showBack: true,
             safeTop: true,
-            onDayChanged: (day) => context.replace(Routes.stress(day)),
+            onDayChanged: (day) => Get.offNamed(Routes.stress(day)),
             actions: [
               Tooltip(
                 message: 'Stress settings',
@@ -65,7 +65,7 @@ class StressMonitorScreen extends ConsumerWidget {
         ],
       ),
       bottomNavigationBar: HelioOrbBar(
-        onOrbTap: () => context.push(Routes.profileView),
+        onOrbTap: () => Get.toNamed(Routes.profileView),
       ),
     );
   }

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:get/get.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
 import 'package:heliolytics/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/strap/auth/strap_pairing.dart';
@@ -40,7 +40,7 @@ class SettingsAuthKeyScreen extends ConsumerWidget {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Amazfit auth key saved')));
-        context.pop();
+        Get.back<void>();
         unawaited(orchestrator.scheduleAutoConnect());
       },
     );

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:heliolytics/core/routes.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/viaduct/routes/app_routes.dart';
 
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
@@ -54,7 +54,7 @@ class ActivityDetailScreen extends ConsumerWidget {
       appBar: HelioTopBar(showBack: true, title: title),
       body: body,
       bottomNavigationBar: HelioOrbBar(
-        onOrbTap: () => context.push(Routes.profileView),
+        onOrbTap: () => Get.toNamed(Routes.profileView),
       ),
     );
   }
