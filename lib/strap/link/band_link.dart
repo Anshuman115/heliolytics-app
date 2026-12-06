@@ -80,7 +80,7 @@ class BandLink implements BandLinkPort {
   StreamSubscription<BluetoothConnectionState>? _connSub;
 
   bool _ready = false;
-  bool _disconnectStarted = false;
+  Future<void>? _teardown;
 
   /// Connects and authenticates; null means the link is ready, otherwise the
   /// reason setup failed.
@@ -382,9 +382,10 @@ class BandLink implements BandLinkPort {
     }
   }
 
-  Future<void> disconnect() async {
-    if (_disconnectStarted) return;
-    _disconnectStarted = true;
+  /// Every caller shares one teardown, so a second caller also waits for it.
+  Future<void> disconnect() => _teardown ??= _disconnectOnce();
+
+  Future<void> _disconnectOnce() async {
     _markLost();
     _notifyHandler = null;
     await _liveHr?.stop();
