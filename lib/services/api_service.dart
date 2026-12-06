@@ -11,6 +11,7 @@ import 'package:heliolytics/api/metrics_api_transport.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/api/signed_request.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/services/fixture_store.dart';
 
 /// Base class for every service that calls the Heliolytics API: one place for
 /// the base URL, request signing, timeouts, error mapping and logging.
@@ -167,4 +168,28 @@ class ApiService extends GetxService {
       throw MetricsApiException.malformed(path: path, cause: error);
     }
   }
+
+  /// Fixtures for routes the server does not serve yet. Tests replace this.
+  FixtureStore fixtures = FixtureStore();
+
+  /// Like [getJsonObject], but a route the server has not registered (404 with
+  /// no error body) returns the bundled [fixture] instead. Every other failure
+  /// is rethrown unchanged.
+  Future<Map<String, dynamic>> getJsonObjectOrFixture(
+    String path, {
+    Map<String, String>? query,
+    required String fixture,
+  }) async {
+    try {
+      return await getJsonObject(path, query: query);
+    } on MetricsApiException catch (error) {
+      if (error.type == MetricsApiFailureType.notFound && error.code == null) {
+        return fixtures.route(fixture);
+      }
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> capabilityFixture(String name) =>
+      fixtures.capability(name);
 }

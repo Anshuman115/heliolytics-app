@@ -1,0 +1,11 @@
+/// Model factory for a bundled fixture: parses the fixture JSON into the app
+/// model and serialises that model back to JSON.
+typedef FixtureModel = ({
+  Object Function(Map<String, dynamic>) fromJson,
+  Map<String, dynamic> Function(Object) toJson,
+});
+
+/// Fixtures covered by the contract test, keyed by their path relative to the
+/// fixture root without `.json` (for example `routes/daily-metrics`). Screen
+/// tickets register entries here as they add fixtures.
+final Map<String, FixtureModel> fixtureModels = {};
