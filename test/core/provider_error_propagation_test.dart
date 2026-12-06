@@ -2,16 +2,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/models/day_metric.dart';
-import 'package:heliolytics/health/data/health_sample.dart';
-import 'package:heliolytics/health/data/hr_sample.dart';
-import 'package:heliolytics/health/data/temp_sample.dart';
+import 'package:heliolytics/models/health_sample.dart';
+import 'package:heliolytics/models/hr_sample.dart';
+import 'package:heliolytics/models/temp_sample.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
 
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 void main() {

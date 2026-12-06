@@ -1,6 +1,6 @@
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/sync/cloud_sync_repository.dart';
-import 'package:heliolytics/sync/ingest_result.dart';
+import 'package:heliolytics/models/ingest_result.dart';
 import 'package:heliolytics/sync/sync_log.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
 

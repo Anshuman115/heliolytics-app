@@ -4,7 +4,7 @@ import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
 import 'package:heliolytics/health/data/health_data_revision.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 
 const int metricTrendWeekDays = 7;
 const int metricTrendMonthDays = 30;

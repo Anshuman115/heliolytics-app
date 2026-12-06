@@ -15,6 +15,7 @@ import 'package:heliolytics/strap/link/band_session_provider.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:heliolytics/sync/cloud_sync_provider.dart';
 import 'package:heliolytics/sync/sync_committer.dart';
+import 'package:heliolytics/models/sync_coverage.dart';
 import 'package:heliolytics/sync/sync_coverage.dart';
 import 'package:heliolytics/sync/sync_fetcher.dart';
 import 'package:heliolytics/sync/sync_log.dart';

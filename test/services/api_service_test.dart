@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/services/api_service.dart';
@@ -34,184 +34,121 @@ void main() {
       expect(result, {'days': <dynamic>[]});
     });
 
-    test('maps a 4xx error body exactly like the old transport', () async {
-      const body = {
-        'error': {'code': 'bad_request', 'message': 'x'},
-      };
-      final serviceMock = _mockDio();
-      final transportMock = _mockDio();
-      serviceMock.adapter.onGet(_route, (server) {
-        server.reply(400, body);
-      });
-      transportMock.adapter.onGet(_route, (server) {
-        server.reply(400, body);
-      });
-
-      final serviceError = await _thrown(
-        () => _service(serviceMock.dio).getJsonObject(_path),
-      );
-      final transportError = await _thrown(
-        () => _transport(transportMock.dio).getJsonObject(_path),
-      );
-
-      expect(serviceError.runtimeType, transportError.runtimeType);
-      expect(serviceError, isA<MetricsApiException>());
-      final error = serviceError as MetricsApiException;
-      expect(error.type, MetricsApiFailureType.clientError);
-      expect(error.statusCode, 400);
-      expect(error.code, 'bad_request');
-      expect(error.message, 'x');
-      expect(error.path, _path);
-    });
-
-    test('maps a 503 exactly like the old transport', () async {
-      final serviceMock = _mockDio();
-      final transportMock = _mockDio();
-      serviceMock.adapter.onGet(_route, (server) {
-        server.reply(503, {
-          'error': {'code': 'unavailable'},
+    test('maps a 4xx error body', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_route, (server) {
+        server.reply(400, {
+          'error': {'code': 'bad_request', 'message': 'x'},
         });
       });
-      transportMock.adapter.onGet(_route, (server) {
+
+      final error = await _thrown(
+        () => _service(mocked.dio).getJsonObject(_path),
+      );
+
+      expect(error, isA<ApiException>());
+      final failure = error as ApiException;
+      expect(failure.type, ApiFailureType.clientError);
+      expect(failure.statusCode, 400);
+      expect(failure.code, 'bad_request');
+      expect(failure.message, 'x');
+      expect(failure.path, _path);
+    });
+
+    test('maps a 503', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_route, (server) {
         server.reply(503, {
           'error': {'code': 'unavailable'},
         });
       });
 
-      final serviceError = await _thrown(
-        () => _service(serviceMock.dio).getJsonObject(_path),
-      );
-      final transportError = await _thrown(
-        () => _transport(transportMock.dio).getJsonObject(_path),
+      final error = await _thrown(
+        () => _service(mocked.dio).getJsonObject(_path),
       );
 
-      expect(serviceError.runtimeType, transportError.runtimeType);
-      expect(serviceError, isA<MetricsApiException>());
-      final error = serviceError as MetricsApiException;
-      expect(error.type, MetricsApiFailureType.serverBusy);
-      expect(error.statusCode, 503);
-      expect(error.code, 'unavailable');
+      expect(error, isA<ApiException>());
+      final failure = error as ApiException;
+      expect(failure.type, ApiFailureType.serverBusy);
+      expect(failure.statusCode, 503);
+      expect(failure.code, 'unavailable');
     });
 
-    test('propagates timeouts exactly like the old transport', () async {
+    test('propagates timeouts', () async {
       for (final type in [
         DioExceptionType.connectionTimeout,
         DioExceptionType.receiveTimeout,
       ]) {
-        final serviceMock = _mockDio();
-        final transportMock = _mockDio();
-        void throwsTimeout(DioAdapter adapter) {
-          adapter.onGet(_route, (server) {
-            server.throws(
-              408,
-              DioException(
-                requestOptions: RequestOptions(path: _path),
-                type: type,
-              ),
-            );
-          });
-        }
-
-        throwsTimeout(serviceMock.adapter);
-        throwsTimeout(transportMock.adapter);
-
-        final serviceError = await _thrown(
-          () => _service(serviceMock.dio).getJsonObject(_path),
-        );
-        final transportError = await _thrown(
-          () => _transport(transportMock.dio).getJsonObject(_path),
-        );
-
-        expect(serviceError.runtimeType, transportError.runtimeType);
-        expect(serviceError, isA<DioException>());
-        expect((serviceError as DioException).type, type);
-      }
-    });
-
-    test('propagates offline errors exactly like the old transport', () async {
-      final serviceMock = _mockDio();
-      final transportMock = _mockDio();
-      void throwsOffline(DioAdapter adapter) {
-        adapter.onGet(_route, (server) {
+        final mocked = _mockDio();
+        mocked.adapter.onGet(_route, (server) {
           server.throws(
             408,
             DioException(
               requestOptions: RequestOptions(path: _path),
-              type: DioExceptionType.connectionError,
+              type: type,
             ),
           );
         });
+
+        final error = await _thrown(
+          () => _service(mocked.dio).getJsonObject(_path),
+        );
+
+        expect(error, isA<DioException>());
+        expect((error as DioException).type, type);
       }
-
-      throwsOffline(serviceMock.adapter);
-      throwsOffline(transportMock.adapter);
-
-      final serviceError = await _thrown(
-        () => _service(serviceMock.dio).getJsonObject(_path),
-      );
-      final transportError = await _thrown(
-        () => _transport(transportMock.dio).getJsonObject(_path),
-      );
-
-      expect(serviceError.runtimeType, transportError.runtimeType);
-      expect(serviceError, isA<DioException>());
-      expect(
-        (serviceError as DioException).type,
-        DioExceptionType.connectionError,
-      );
     });
 
-    test(
-      'signs headers exactly like the old transport and the fixture',
-      () async {
-        final fixture = _loadFixture();
-        final vector = (fixture['vectors'] as List)
-            .cast<Map<String, dynamic>>()
-            .firstWhere((entry) => entry['id'] == 'phone-get-daily');
-        final query = _queryFrom(vector['rawQuery'] as String);
-        final signedRoute = '$_route?${vector['rawQuery']}';
+    test('propagates offline errors', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_route, (server) {
+        server.throws(
+          408,
+          DioException(
+            requestOptions: RequestOptions(path: _path),
+            type: DioExceptionType.connectionError,
+          ),
+        );
+      });
 
-        Map<String, dynamic>? serviceHeaders;
-        Map<String, dynamic>? transportHeaders;
+      final error = await _thrown(
+        () => _service(mocked.dio).getJsonObject(_path),
+      );
 
-        final serviceMock = _mockDio();
-        serviceMock.adapter.onGet(signedRoute, (server) {
-          server.replyCallback(200, (options) {
-            serviceHeaders = Map<String, dynamic>.from(options.headers);
-            return <String, dynamic>{};
-          });
+      expect(error, isA<DioException>());
+      expect((error as DioException).type, DioExceptionType.connectionError);
+    });
+
+    test('signs headers exactly like the fixture', () async {
+      final fixture = _loadFixture();
+      final vector = (fixture['vectors'] as List)
+          .cast<Map<String, dynamic>>()
+          .firstWhere((entry) => entry['id'] == 'phone-get-daily');
+      final query = _queryFrom(vector['rawQuery'] as String);
+      final signedRoute = '$_route?${vector['rawQuery']}';
+
+      Map<String, dynamic>? serviceHeaders;
+
+      final mocked = _mockDio();
+      mocked.adapter.onGet(signedRoute, (server) {
+        server.replyCallback(200, (options) {
+          serviceHeaders = Map<String, dynamic>.from(options.headers);
+          return <String, dynamic>{};
         });
-        final transportMock = _mockDio();
-        transportMock.adapter.onGet(signedRoute, (server) {
-          server.replyCallback(200, (options) {
-            transportHeaders = Map<String, dynamic>.from(options.headers);
-            return <String, dynamic>{};
-          });
-        });
+      });
 
-        await _service(serviceMock.dio).getJsonObject(_path, query: query);
-        await _transport(transportMock.dio).getJsonObject(_path, query: query);
+      await _service(mocked.dio).getJsonObject(_path, query: query);
 
-        expect(serviceHeaders, isNotNull);
-        expect(transportHeaders, isNotNull);
-        expect(
-          serviceHeaders![RequestSigner.authHeaderName],
-          transportHeaders![RequestSigner.authHeaderName],
-        );
-        expect(
-          serviceHeaders![RequestSigner.authHeaderName],
-          vector['authHeader'],
-        );
-        expect(
-          serviceHeaders![RequestSigner.contentShaHeaderName],
-          transportHeaders![RequestSigner.contentShaHeaderName],
-        );
-        expect(
-          serviceHeaders![RequestSigner.contentShaHeaderName],
-          vector['bodySha256'],
-        );
-      },
-    );
+      expect(serviceHeaders, isNotNull);
+      expect(
+        serviceHeaders![RequestSigner.authHeaderName],
+        vector['authHeader'],
+      );
+      expect(
+        serviceHeaders![RequestSigner.contentShaHeaderName],
+        vector['bodySha256'],
+      );
+    });
   });
 }
 
@@ -235,9 +172,6 @@ _MockedDio _mockDio() {
 
 ApiService _service(Dio dio) =>
     ApiService(_config(), dio: dio, signer: _fixedSigner());
-
-MetricsApiTransport _transport(Dio dio) =>
-    MetricsApiTransport(_config(), dio: dio, signer: _fixedSigner());
 
 Future<Object> _thrown(Future<Object?> Function() call) async {
   try {

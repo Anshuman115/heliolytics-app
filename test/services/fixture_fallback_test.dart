@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/services/api_service.dart';
@@ -57,9 +57,9 @@ void main() {
         () => service.getJsonObjectOrFixture(_path, fixture: 'daily-metrics'),
       );
 
-      expect(error, isA<MetricsApiException>());
-      final failure = error as MetricsApiException;
-      expect(failure.type, MetricsApiFailureType.notFound);
+      expect(error, isA<ApiException>());
+      final failure = error as ApiException;
+      expect(failure.type, ApiFailureType.notFound);
       expect(failure.code, 'not_found');
     });
 
@@ -144,10 +144,10 @@ void main() {
         () => service.getJsonObjectOrFixture(_path, fixture: 'daily-metrics'),
       );
 
-      expect(error, isA<MetricsApiException>());
+      expect(error, isA<ApiException>());
       expect(
-        (error as MetricsApiException).type,
-        MetricsApiFailureType.serverError,
+        (error as ApiException).type,
+        ApiFailureType.serverError,
       );
     });
 
@@ -167,10 +167,10 @@ void main() {
         () => service.getJsonObjectOrFixture(_path, fixture: 'daily-metrics'),
       );
 
-      expect(error, isA<MetricsApiException>());
+      expect(error, isA<ApiException>());
       expect(
-        (error as MetricsApiException).type,
-        MetricsApiFailureType.unauthorized,
+        (error as ApiException).type,
+        ApiFailureType.unauthorized,
       );
     });
   });

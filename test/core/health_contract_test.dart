@@ -6,7 +6,7 @@ import 'package:heliolytics/models/day_metric.dart';
 import 'package:heliolytics/api/protocol_exception.dart';
 import 'package:heliolytics/models/readiness_components.dart';
 import 'package:heliolytics/models/sleep_day.dart';
-import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/models/sync_coverage.dart';
 
 Map<String, dynamic> _dayJson() => {
   'dayKey': '2026-07-26',

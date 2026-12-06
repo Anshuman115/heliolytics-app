@@ -12,7 +12,7 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/profile/user_profile.dart';
 import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
-import 'package:heliolytics/profile/profile_api_client.dart';
+import 'package:heliolytics/services/profile_service.dart';
 import 'package:heliolytics/api/error_messages.dart';
 import 'package:heliolytics/core/day_key.dart';
 
@@ -95,7 +95,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     });
     await ref.read(onboardingProvider.notifier).saveProfile(profile);
     try {
-      await ref.read(profileApiClientProvider).submitProfile(profile);
+      await ref.read(profileServiceProvider).submitProfile(profile);
       await ref.read(healthDataRefreshCoordinatorProvider).afterSync();
     } catch (error) {
       if (!mounted) return;

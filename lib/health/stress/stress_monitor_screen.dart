@@ -11,7 +11,7 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/stress/stress_day_body.dart';
-import 'package:heliolytics/health/data/health_sample.dart';
+import 'package:heliolytics/models/health_sample.dart';
 
 class StressMonitorScreen extends ConsumerWidget {
   final String dayKey;

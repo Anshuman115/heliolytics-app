@@ -1,4 +1,4 @@
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/models/day_metric.dart';
 import 'package:heliolytics/services/api_service.dart';
@@ -41,16 +41,16 @@ class DailyMetricsService extends ApiService {
       start = dayKeyToDate(from);
       end = dayKeyToDate(to);
     } on FormatException catch (error) {
-      throw MetricsApiException.malformed(path: path, cause: error);
+      throw ApiException.malformed(path: path, cause: error);
     }
     if (end.isBefore(start)) {
-      throw MetricsApiException.malformed(
+      throw ApiException.malformed(
         path: path,
         cause: const FormatException('Invalid date range'),
       );
     }
     if (end.difference(start).inDays + 1 > cap) {
-      throw MetricsApiException.malformed(
+      throw ApiException.malformed(
         path: path,
         cause: FormatException('Range exceeds $cap days'),
       );
