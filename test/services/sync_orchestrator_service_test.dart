@@ -122,7 +122,7 @@ Future<_Harness> _harness({bool paired = true}) async {
   final h = _Harness();
   if (paired) {
     await h.auth.save('0102030405060708090a0b0c0d0e0f10');
-    await h.auth.saveMac('AA:BB');
+    await h.auth.saveMac('AA:BB:CC:DD:EE:FF');
   }
   h.band = BandSessionService(session: h.session, auth: h.auth);
   h.service = SyncOrchestratorService(
@@ -152,7 +152,7 @@ void main() {
 
       expect(h.repository.payloads, hasLength(1));
       final payload = h.repository.payloads.single;
-      expect(payload.session.deviceMac, 'AA:BB');
+      expect(payload.session.deviceMac, 'AA:BB:CC:DD:EE:FF');
       expect(payload.catalog.strapConfig, same(_snapshot));
       expect(payload.rawByCode.values, everyElement([1, 2, 3, 4]));
       expect(payload.rawByCode, isNotEmpty);

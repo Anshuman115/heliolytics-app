@@ -25,9 +25,9 @@ class _FakeLink extends BandLink {
 }
 
 class _FakeSession extends BandSession {
-  _FakeSession({this.fail = false});
+  _FakeSession({this.failure});
 
-  bool fail;
+  BandFailure? failure;
   int connects = 0;
   Completer<void>? gate;
   _FakeLink? current;
@@ -45,7 +45,8 @@ class _FakeSession extends BandSession {
   }) async {
     connects++;
     await gate?.future;
-    if (fail) return const BandConnectFailed(BandFailure.unreachable);
+    final f = failure;
+    if (f != null) return BandConnectFailed(f);
     return BandConnected(current = _FakeLink());
   }
 
@@ -59,14 +60,15 @@ class _FakeSession extends BandSession {
 
 Future<(BandSessionService, _FakeSession)> _service({
   bool paired = true,
-  bool fail = false,
+  BandFailure? failure,
+  String mac = 'AA:BB:CC:DD:EE:FF',
 }) async {
   final auth = AuthKeyStorage(store: MemoryStore());
   if (paired) {
     await auth.save('0102030405060708090a0b0c0d0e0f10');
-    await auth.saveMac('AA:BB');
+    await auth.saveMac(mac);
   }
-  final session = _FakeSession(fail: fail);
+  final session = _FakeSession(failure: failure);
   return (BandSessionService(session: session, auth: auth), session);
 }
 
@@ -221,7 +223,7 @@ void main() {
   });
 
   test('a failed connect releases the lock and reports why', () async {
-    final (service, _) = await _service(fail: true);
+    final (service, _) = await _service(failure: BandFailure.unreachable);
 
     await expectLater(
       service.open(BandSessionOp.sync),
@@ -264,5 +266,110 @@ void main() {
     lease.release();
     await service.onAppPaused();
     expect(service.snapshot.value.linkState, BandLinkState.disconnected);
+  });
+
+  const messages = {
+    BandFailure.unreachable:
+        'Could not connect. Close the Zepp app if it is open, then retry.',
+    BandFailure.keyRejected:
+        'The strap rejected the auth key. Enter the key again.',
+    BandFailure.bindingRequired:
+        'The strap needs to be bound in the Zepp app again.',
+    BandFailure.protocol:
+        'The strap did not answer as expected. Retry, or pair again if it keeps failing.',
+    BandFailure.interrupted: 'Strap connection was interrupted. Retry.',
+  };
+  for (final entry in messages.entries) {
+    test('${entry.key.name} reaches the exception and the snapshot', () async {
+      final (service, _) = await _service(failure: entry.key);
+
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(
+          isA<BandUnavailable>()
+              .having((e) => e.message, 'message', entry.value)
+              .having((e) => e.failure, 'failure', entry.key),
+        ),
+      );
+
+      final state = service.snapshot.value;
+      expect(state.failure, entry.key);
+      expect(state.errorMessage, entry.value);
+      expect(state.linkState, BandLinkState.error);
+      expect(state.activeOp, BandSessionOp.none);
+    });
+  }
+
+  test('an unpaired strap reports notPaired', () async {
+    final (service, _) = await _service(paired: false);
+
+    await expectLater(
+      service.open(BandSessionOp.sync),
+      throwsA(
+        isA<BandUnavailable>().having(
+          (e) => e.failure,
+          'failure',
+          BandFailure.notPaired,
+        ),
+      ),
+    );
+    expect(service.snapshot.value.failure, BandFailure.notPaired);
+  });
+
+  test('an invalid saved address makes no transport call', () async {
+    final (service, session) = await _service(mac: 'AA:BB');
+
+    await expectLater(
+      service.open(BandSessionOp.sync),
+      throwsA(
+        isA<BandUnavailable>()
+            .having((e) => e.failure, 'failure', BandFailure.invalidAddress)
+            .having(
+              (e) => e.message,
+              'message',
+              'The saved strap address is not valid. Pair the strap again.',
+            ),
+      ),
+    );
+    expect(session.connects, 0);
+    expect(service.snapshot.value.failure, BandFailure.invalidAddress);
+  });
+
+  test('an unexpected loss sets linkLost', () async {
+    final (service, session) = await _service();
+    await service.open(BandSessionOp.bandAlerts);
+
+    await session.link!.disconnect();
+    await _settle();
+
+    expect(service.snapshot.value.failure, BandFailure.linkLost);
+  });
+
+  test('an explicit disconnect after a failure clears it', () async {
+    final (service, _) = await _service(failure: BandFailure.keyRejected);
+    await expectLater(
+      service.open(BandSessionOp.sync),
+      throwsA(isA<BandUnavailable>()),
+    );
+
+    await service.disconnect();
+
+    expect(service.snapshot.value.failure, isNull);
+    expect(service.snapshot.value.errorMessage, isNull);
+  });
+
+  test('a failed shared admission does not release the holder', () async {
+    final (service, session) = await _service();
+    await service.open(BandSessionOp.bandAlerts);
+    await session.link!.disconnect();
+    await _settle();
+    session.failure = BandFailure.unreachable;
+
+    await expectLater(
+      service.open(BandSessionOp.motorProof),
+      throwsA(isA<BandUnavailable>()),
+    );
+
+    expect(service.snapshot.value.activeOp, BandSessionOp.bandAlerts);
   });
 }

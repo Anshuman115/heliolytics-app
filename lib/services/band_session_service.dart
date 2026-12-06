@@ -7,11 +7,13 @@ import 'package:heliolytics/strap/link/band_session.dart';
 import 'package:heliolytics/strap/link/band_session_lock.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 
-/// The strap link cannot be used now; [message] is user-facing.
+/// The strap link cannot be used now; [message] is user-facing. [failure] is
+/// null when another operation holds the strap.
 class BandUnavailable implements Exception {
-  const BandUnavailable(this.message);
+  const BandUnavailable(this.message, {this.failure});
 
   final String message;
+  final BandFailure? failure;
 
   @override
   String toString() => message;
@@ -41,6 +43,8 @@ class BandLease {
     _release();
   }
 }
+
+final _macPattern = RegExp(r'^[0-9A-F]{2}(:[0-9A-F]{2}){5}$');
 
 class BandSessionService extends GetxService {
   BandSessionService({
@@ -111,7 +115,8 @@ class BandSessionService extends GetxService {
   Future<BandLink> _connect() async {
     final mac = await _auth.readMac();
     final key = await _auth.readBytes();
-    if (mac == null || mac.isEmpty || key == null) _fail('No strap paired');
+    if (mac == null || mac.isEmpty || key == null) _fail(BandFailure.notPaired);
+    if (!_macPattern.hasMatch(mac)) _fail(BandFailure.invalidAddress);
 
     final BandLink link;
     if (_session.isReady) {
@@ -125,10 +130,8 @@ class BandSessionService extends GetxService {
       switch (result) {
         case BandConnected(link: final connected):
           link = connected;
-        case BandConnectFailed():
-          _fail(
-            'Could not connect. Close the Zepp app if it is open, then retry.',
-          );
+        case BandConnectFailed(:final failure):
+          _fail(failure);
       }
       unawaited(link.lost.then((_) => _onLinkLost(link)));
     }
@@ -139,12 +142,14 @@ class BandSessionService extends GetxService {
     return link;
   }
 
-  Never _fail(String message) {
+  Never _fail(BandFailure failure) {
+    final message = bandFailureMessage(failure);
     _state = _state.copyWith(
       linkState: BandLinkState.error,
       errorMessage: message,
+      failure: failure,
     );
-    throw BandUnavailable(message);
+    throw BandUnavailable(message, failure: failure);
   }
 
   Future<void> disconnect() async {
@@ -160,7 +165,8 @@ class BandSessionService extends GetxService {
     if (!identical(_session.link, link)) return;
     _state = _state.copyWith(
       linkState: BandLinkState.error,
-      errorMessage: 'Strap disconnected. Open the app to reconnect.',
+      errorMessage: bandFailureMessage(BandFailure.linkLost),
+      failure: BandFailure.linkLost,
     );
   }
 

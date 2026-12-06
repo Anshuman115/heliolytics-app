@@ -124,7 +124,7 @@ class _Rig {
     final rig = _Rig();
     final auth = AuthKeyStorage(store: MemoryStore());
     await auth.save('0102030405060708090a0b0c0d0e0f10');
-    await auth.saveMac('AA:BB');
+    await auth.saveMac('AA:BB:CC:DD:EE:FF');
     rig.band = BandSessionService(session: rig.session, auth: auth);
     if (enabled) rig.store.data[bandAlertsEnabledKey] = '1';
     if (allowlist) {
@@ -470,7 +470,7 @@ void main() {
       await AuthKeyStorage(
         store: store,
       ).save('0102030405060708090a0b0c0d0e0f10');
-      await AuthKeyStorage(store: store).saveMac('AA:BB');
+      await AuthKeyStorage(store: store).saveMac('AA:BB:CC:DD:EE:FF');
       store.data[bandAlertsAllowlistKey] = jsonEncode(['com.whatsapp']);
       if (enabled) store.data[bandAlertsEnabledKey] = '1';
       final init = _FakeInit();

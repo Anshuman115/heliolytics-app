@@ -14,7 +14,7 @@ enum BandFailure {
   /// The Nearby devices permission is missing.
   permissionMissing,
 
-  /// The strap rejected the auth key (session reply 0x25).
+  /// The strap rejected the auth key (auth reply status 0x25, 0x26, 0x23, 0x07 or 0x08).
   keyRejected,
 
   /// The strap must be bound in the Zepp app again (status 0x41 or 0x81).
@@ -49,15 +49,40 @@ enum BandSessionOp {
       this == motorProof && holder == bandAlerts;
 }
 
+/// User-facing text for each failure.
+String bandFailureMessage(BandFailure failure) => switch (failure) {
+  BandFailure.notPaired => 'No strap paired',
+  BandFailure.invalidAddress =>
+    'The saved strap address is not valid. Pair the strap again.',
+  BandFailure.bluetoothOff =>
+    'Bluetooth is off. Turn it on to connect to your strap.',
+  BandFailure.permissionMissing =>
+    'Allow Nearby devices for Heliolytics in Android settings, then retry.',
+  BandFailure.keyRejected =>
+    'The strap rejected the auth key. Enter the key again.',
+  BandFailure.bindingRequired =>
+    'The strap needs to be bound in the Zepp app again.',
+  BandFailure.unreachable =>
+    'Could not connect. Close the Zepp app if it is open, then retry.',
+  BandFailure.protocol =>
+    'The strap did not answer as expected. Retry, or pair again if it keeps failing.',
+  BandFailure.linkLost => 'Strap disconnected. Open the app to reconnect.',
+  BandFailure.interrupted => 'Strap connection was interrupted. Retry.',
+};
+
 class BandSessionSnapshot {
   final BandLinkState linkState;
   final BandSessionOp activeOp;
   final String? errorMessage;
 
+  /// Why the link is in error; null after an explicit disconnect.
+  final BandFailure? failure;
+
   const BandSessionSnapshot({
     this.linkState = BandLinkState.disconnected,
     this.activeOp = BandSessionOp.none,
     this.errorMessage,
+    this.failure,
   });
 
   bool get isConnected => linkState == BandLinkState.connected;
@@ -67,10 +92,12 @@ class BandSessionSnapshot {
     BandLinkState? linkState,
     BandSessionOp? activeOp,
     String? errorMessage,
+    BandFailure? failure,
     bool clearError = false,
   }) => BandSessionSnapshot(
     linkState: linkState ?? this.linkState,
     activeOp: activeOp ?? this.activeOp,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    failure: clearError ? null : (failure ?? this.failure),
   );
 }

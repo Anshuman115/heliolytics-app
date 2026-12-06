@@ -89,7 +89,7 @@ harness(TestBandSession session) async {
   final memory = MemoryStore();
   final auth = AuthKeyStorage(store: memory);
   await auth.save('0102030405060708090a0b0c0d0e0f10');
-  await auth.saveMac('AA:BB');
+  await auth.saveMac('AA:BB:CC:DD:EE:FF');
   final preferences = StrapHealthPreferencesStorage(memory);
   final container = ProviderContainer(
     overrides: [
