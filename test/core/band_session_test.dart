@@ -113,6 +113,8 @@ void main() {
       await _pump();
       final second = rig.connect();
       await _pump();
+      expect(rig.links[0].disconnects, greaterThan(0));
+      expect(rig.probe.live, 0);
       expect(rig.links, hasLength(1));
 
       rig.links[0].result.complete(null);

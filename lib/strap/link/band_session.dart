@@ -51,8 +51,10 @@ class BandSession {
     required Uint8List authKey,
   }) {
     final gen = ++_generation;
+    // Closes the superseded link at once, before the new attempt starts.
+    final dropping = _drop();
     final previous = _settled;
-    final attempt = _run(gen, previous, mac, authKey);
+    final attempt = _run(gen, dropping, previous, mac, authKey);
     _settled = attempt.then<void>((_) {}, onError: (Object _) {});
     return attempt;
   }
@@ -61,13 +63,13 @@ class BandSession {
 
   Future<BandConnectResult> _run(
     int gen,
+    Future<void> dropping,
     Future<void> previous,
     String mac,
     Uint8List authKey,
   ) async {
+    await dropping;
     await previous;
-    if (gen != _generation) return _interrupted;
-    await _drop();
     if (gen != _generation) return _interrupted;
 
     var (result, retry) = await _attempt(gen, mac, authKey);
