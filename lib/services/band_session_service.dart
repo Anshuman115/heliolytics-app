@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:get/get.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
@@ -57,6 +60,14 @@ class BandSessionService extends GetxService {
   final AuthKeyStorage _auth;
   Future<BandLink>? _connecting;
 
+  /// Bumped by every new attempt and every invalidation. An attempt whose
+  /// number is no longer current is stale: it publishes nothing.
+  int _generation = 0;
+
+  /// What the current link was connected with, so a re-pair is not served by
+  /// a link to the old strap.
+  ({BandLink link, String mac, Uint8List key})? _binding;
+
   final Rx<BandSessionSnapshot> snapshot = Rx<BandSessionSnapshot>(
     const BandSessionSnapshot(),
   );
@@ -66,6 +77,7 @@ class BandSessionService extends GetxService {
 
   @override
   void onClose() {
+    _invalidate();
     unawaited(_session.disconnect());
     super.onClose();
   }
@@ -83,7 +95,7 @@ class BandSessionService extends GetxService {
       _state = _state.copyWith(activeOp: op);
     }
     void releaseLock() {
-      if (shared || _state.activeOp != op) return;
+      if (shared || isClosed || _state.activeOp != op) return;
       _state = _state.copyWith(activeOp: BandSessionOp.none);
     }
 
@@ -108,31 +120,61 @@ class BandSessionService extends GetxService {
     }
   }
 
-  Future<BandLink> _ensureConnected() =>
-      _connecting ??= _connect().whenComplete(() => _connecting = null);
+  Future<BandLink> _ensureConnected() {
+    final existing = _connecting;
+    if (existing != null) return existing;
+    final attempt = ++_generation;
+    late final Future<BandLink> connecting;
+    connecting = _connect(attempt).whenComplete(() {
+      if (identical(_connecting, connecting)) _connecting = null;
+    });
+    return _connecting = connecting;
+  }
+
+  /// Cancels the current attempt; the caller must also disconnect the
+  /// transport, which cancels its own attempt.
+  int _invalidate() {
+    _connecting = null;
+    return ++_generation;
+  }
+
+  Never _interrupted() => throw BandUnavailable(
+    bandFailureMessage(BandFailure.interrupted),
+    failure: BandFailure.interrupted,
+  );
 
   /// Stored MAC and key are read per attempt, so a re-paired strap is used.
-  Future<BandLink> _connect() async {
+  Future<BandLink> _connect(int attempt) async {
     final mac = await _auth.readMac();
     final key = await _auth.readBytes();
-    if (mac == null || mac.isEmpty || key == null) _fail(BandFailure.notPaired);
-    if (!_macPattern.hasMatch(mac)) _fail(BandFailure.invalidAddress);
+    if (attempt != _generation) _interrupted();
+    if (mac == null || mac.isEmpty || key == null) {
+      _fail(BandFailure.notPaired, attempt);
+    }
+    if (!_macPattern.hasMatch(mac)) _fail(BandFailure.invalidAddress, attempt);
 
     final BandLink link;
-    if (_session.isReady) {
-      link = _session.link!;
+    final binding = _binding;
+    if (_session.isReady &&
+        binding != null &&
+        identical(_session.link, binding.link) &&
+        binding.mac == mac &&
+        listEquals(binding.key, key)) {
+      link = binding.link;
     } else {
       _state = _state.copyWith(
         linkState: BandLinkState.connecting,
         clearError: true,
       );
       final result = await _session.connect(mac: mac, authKey: key);
+      if (attempt != _generation) _interrupted();
       switch (result) {
         case BandConnected(link: final connected):
           link = connected;
         case BandConnectFailed(:final failure):
-          _fail(failure);
+          _fail(failure, attempt);
       }
+      _binding = (link: link, mac: mac, key: key);
       unawaited(link.lost.then((_) => _onLinkLost(link)));
     }
     _state = _state.copyWith(
@@ -142,23 +184,31 @@ class BandSessionService extends GetxService {
     return link;
   }
 
-  Never _fail(BandFailure failure) {
+  Never _fail(BandFailure failure, int attempt) {
     final message = bandFailureMessage(failure);
-    _state = _state.copyWith(
-      linkState: BandLinkState.error,
-      errorMessage: message,
-      failure: failure,
-    );
+    if (attempt == _generation) {
+      _state = _state.copyWith(
+        linkState: BandLinkState.error,
+        errorMessage: message,
+        failure: failure,
+      );
+    }
     throw BandUnavailable(message, failure: failure);
   }
 
   Future<void> disconnect() async {
+    final mine = _invalidate();
     await _session.disconnect();
+    // A newer attempt owns the state once it has started.
+    if (mine != _generation) return;
     _state = _state.copyWith(
       linkState: BandLinkState.disconnected,
       clearError: true,
     );
   }
+
+  /// Called after the saved strap or auth key changed.
+  Future<void> pairingChanged() => disconnect();
 
   /// A link replaced or disconnected by the session is not "lost".
   void _onLinkLost(BandLink link) {

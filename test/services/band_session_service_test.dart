@@ -372,4 +372,223 @@ void main() {
 
     expect(service.snapshot.value.activeOp, BandSessionOp.bandAlerts);
   });
+
+  group('one current attempt (real transport, fake links)', () {
+    test('delayed connect then disconnect never ends connected', () async {
+      final rig = await _Rig.create(auto: false);
+      final states = <BandLinkState>[];
+      rig.service.snapshot.listen((s) => states.add(s.linkState));
+
+      final opened = rig.service.open(BandSessionOp.sync);
+      final outcome = expectLater(
+        opened,
+        throwsA(
+          isA<BandUnavailable>().having(
+            (e) => e.failure,
+            'failure',
+            BandFailure.interrupted,
+          ),
+        ),
+      );
+      await _settle();
+      await rig.service.disconnect();
+      rig.links[0].result.complete(null);
+      await outcome;
+      await _settle();
+
+      expect(states, isNot(contains(BandLinkState.connected)));
+      expect(rig.service.snapshot.value.linkState, BandLinkState.disconnected);
+      expect(rig.service.snapshot.value.activeOp, BandSessionOp.none);
+      expect(rig.probe.live, 0);
+    });
+
+    test('resume, pause, resume ends connected from the second attempt', () async {
+      final rig = await _Rig.create(auto: false);
+
+      final first = rig.service.onAppResumed();
+      await _settle();
+      await rig.service.onAppPaused();
+      final second = rig.service.onAppResumed();
+      await _settle();
+      rig.links[0].result.complete(null);
+      await first;
+      await _settle();
+      expect(rig.links, hasLength(2));
+      rig.links[1].result.complete(null);
+      await second;
+
+      expect(rig.service.snapshot.value.linkState, BandLinkState.connected);
+      expect(rig.session.link, same(rig.links[1]));
+      expect(rig.links[0].disconnects, greaterThan(0));
+      expect(rig.probe.maxLive, 1);
+    });
+
+    test('a changed strap address gets a new link and drops the old one', () async {
+      final rig = await _Rig.create();
+      (await rig.service.open(BandSessionOp.sync)).release();
+      await rig.auth.saveMac('11:22:33:44:55:66');
+
+      final lease = await rig.service.open(BandSessionOp.sync);
+
+      expect(rig.links, hasLength(2));
+      expect(rig.links[1].mac, '11:22:33:44:55:66');
+      expect(lease.link, same(rig.links[1]));
+      expect(rig.links[0].disconnects, greaterThan(0));
+      expect(rig.probe.maxLive, 1);
+    });
+
+    test('a changed auth key also reconnects', () async {
+      final rig = await _Rig.create();
+      (await rig.service.open(BandSessionOp.sync)).release();
+      await rig.auth.save('ffffffffffffffffffffffffffffffff');
+
+      await rig.service.open(BandSessionOp.sync);
+
+      expect(rig.links, hasLength(2));
+      expect(rig.probe.maxLive, 1);
+    });
+
+    test('pairingChanged reaches a holder and disconnects', () async {
+      final rig = await _Rig.create();
+      final lease = await rig.service.open(BandSessionOp.bandAlerts);
+      var lost = 0;
+      lease.onLost(() => lost++);
+
+      await rig.service.pairingChanged();
+      await _settle();
+
+      expect(lost, 1);
+      expect(rig.service.snapshot.value.linkState, BandLinkState.disconnected);
+      expect(rig.probe.live, 0);
+    });
+
+    test('dispose while connecting publishes nothing and drops the link', () async {
+      final rig = await _Rig.create(auto: false);
+      final opened = rig.service.open(BandSessionOp.sync);
+      final outcome = expectLater(opened, throwsA(isA<BandUnavailable>()));
+      await _settle();
+
+      var emissions = 0;
+      rig.service.snapshot.listen((_) => emissions++);
+      rig.service.onDelete();
+      rig.links[0].result.complete(null);
+      await outcome;
+      await _settle();
+
+      expect(emissions, 0);
+      expect(rig.links[0].disconnects, greaterThan(0));
+      expect(rig.probe.live, 0);
+    });
+
+    test('a late drop of a replaced link leaves the new link connected', () async {
+      final rig = await _Rig.create();
+      rig.completeLostOnDisconnect = false;
+      (await rig.service.open(BandSessionOp.sync)).release();
+      await rig.auth.saveMac('11:22:33:44:55:66');
+      await rig.service.open(BandSessionOp.sync);
+
+      rig.links[0].lostCompleter.complete();
+      await _settle();
+
+      expect(rig.service.snapshot.value.linkState, BandLinkState.connected);
+      expect(rig.service.snapshot.value.failure, isNull);
+    });
+
+    test('a link that is not ready after auth fails and frees the lock', () async {
+      final rig = await _Rig.create(ready: false);
+
+      await expectLater(
+        rig.service.open(BandSessionOp.sync),
+        throwsA(
+          isA<BandUnavailable>().having(
+            (e) => e.failure,
+            'failure',
+            BandFailure.unreachable,
+          ),
+        ),
+      );
+
+      expect(rig.service.snapshot.value.activeOp, BandSessionOp.none);
+      expect(rig.probe.live, 0);
+    });
+  });
+}
+
+class _Probe {
+  int live = 0;
+  int maxLive = 0;
+}
+
+class _RigLink extends BandLink {
+  _RigLink(this.rig) : super((_) {});
+
+  final _Rig rig;
+  final result = Completer<BandFailure?>();
+  final lostCompleter = Completer<void>();
+  String? mac;
+  int disconnects = 0;
+  bool _live = false;
+
+  @override
+  bool get isCommsReady => rig.ready && _live;
+
+  @override
+  Future<void> get lost => lostCompleter.future;
+
+  @override
+  Future<BandFailure?> connectAndAuth({
+    required String mac,
+    required Uint8List authKey,
+  }) {
+    this.mac = mac;
+    _live = true;
+    rig.probe.live++;
+    if (rig.probe.live > rig.probe.maxLive) {
+      rig.probe.maxLive = rig.probe.live;
+    }
+    if (rig.auto) result.complete(null);
+    return result.future;
+  }
+
+  @override
+  Future<void> disconnect() async {
+    disconnects++;
+    if (_live) {
+      _live = false;
+      rig.probe.live--;
+    }
+    if (rig.completeLostOnDisconnect && !lostCompleter.isCompleted) {
+      lostCompleter.complete();
+    }
+  }
+}
+
+class _Rig {
+  _Rig._(this.auto, this.ready);
+
+  final bool auto;
+  final bool ready;
+  bool completeLostOnDisconnect = true;
+  final probe = _Probe();
+  final links = <_RigLink>[];
+  late final BandSession session;
+  late final BandSessionService service;
+  late final AuthKeyStorage auth;
+
+  static Future<_Rig> create({bool auto = true, bool ready = true}) async {
+    final rig = _Rig._(auto, ready);
+    rig.auth = AuthKeyStorage(store: MemoryStore());
+    await rig.auth.save('0102030405060708090a0b0c0d0e0f10');
+    await rig.auth.saveMac('AA:BB:CC:DD:EE:FF');
+    rig.session = BandSession(
+      createLink: (_) {
+        final link = _RigLink(rig);
+        rig.links.add(link);
+        return link;
+      },
+      delay: (_) => Future<void>.value(),
+    );
+    rig.service = BandSessionService(session: rig.session, auth: rig.auth);
+    return rig;
+  }
 }
