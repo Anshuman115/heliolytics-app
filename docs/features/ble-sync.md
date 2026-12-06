@@ -14,7 +14,7 @@ separate local storage. See [home and caching](home-and-rings.md).
 UI (SettingsHub / HomeScreen)
   └─ syncOrchestrator (provider)          providers/sync_orchestrator.dart
        └─ runFullSync(...)                services/ble/sync_orchestrator_run.dart
-            ├─ bandSession.tryAcquire(sync)      ← blocked if band alerts is on
+            ├─ bandSession.open(sync)            ← blocked if band alerts is on
             ├─ resolveSyncWindow(ref)            ← asks the server what it already has
             ├─ SyncFetcher → TypeSyncEngine      ← per-type BLE fetch loop
             └─ SyncCommitter.commit(payload)     ← signed POST /api/ingest
@@ -22,9 +22,9 @@ UI (SettingsHub / HomeScreen)
 
 ## Step 1 : Acquire the band
 
-`BandSessionProvider` is a mutex over the single `BandLink`. Sync, live HR, and band
-alerts all contend for it. `tryAcquire(BandSessionOp.sync)` returns a non-null
-message if something else holds it, and the run aborts with that message.
+`BandSessionService` is a mutex over the single `BandLink`. Sync, live HR, and band
+alerts all contend for it. `open(BandSessionOp.sync)` throws `BandUnavailable` with
+the reason if something else holds it, and the run stops with that message.
 
 Band alerts mode blocks sync outright : the user must toggle it off first.
 
