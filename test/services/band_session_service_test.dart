@@ -73,11 +73,12 @@ Future<(BandSessionService, _FakeSession)> _service({
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
 
 void main() {
-  test('a second caller is refused while the first is connecting', () async {
+  test('two callers asking for the strap at once are serialised', () async {
     final (service, session) = await _service();
     session.gate = Completer<void>();
 
     final first = service.open(BandSessionOp.sync);
+    expect(service.snapshot.value.activeOp, BandSessionOp.sync);
     final second = service.open(BandSessionOp.liveHr);
     await expectLater(
       second,
@@ -168,7 +169,7 @@ void main() {
         isA<BandUnavailable>().having(
           (e) => e.message,
           'message',
-          startsWith('Wait for sync to finish'),
+          'Wait for sync to finish',
         ),
       ),
     );
@@ -209,8 +210,11 @@ void main() {
     final (service, _) = await _service();
     await service.open(BandSessionOp.sync);
 
+    final states = <BandLinkState>[];
+    service.snapshot.listen((s) => states.add(s.linkState));
     await service.disconnect();
     await _settle();
+    expect(states, [BandLinkState.disconnected]);
 
     expect(service.snapshot.value.linkState, BandLinkState.disconnected);
     expect(service.snapshot.value.errorMessage, isNull);
