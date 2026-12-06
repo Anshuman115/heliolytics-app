@@ -70,6 +70,7 @@ ZEPP_EXPORT_6M
 *.png
 !assets/images/helio_strap.png
 !test/**/goldens/**/*.png
+test/**/goldens/macos/
 .agents
 .claude
 Ref
