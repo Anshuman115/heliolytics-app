@@ -13,7 +13,7 @@ import 'package:heliolytics/design_system/tokens/td_tokens.g.dart';
 import '../../support/getx_test_helpers.dart';
 import 'component_harness.dart';
 
-const Size _logicalSize = Size(360, 760);
+const Size _fallbackFrameSize = Size(360, 760);
 const Set<String> _penFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
 
 bool _penFontsLoaded = false;
@@ -71,16 +71,24 @@ TdDayState _dayStateFrom(Object? state) => switch (state) {
   _ => throw FormatException('Unknown Pen day state: $state'),
 };
 
+Size _frameSize(Map<String, dynamic> frame) => Size(
+  (frame['w'] as num?)?.toDouble() ?? _fallbackFrameSize.width,
+  (frame['h'] as num?)?.toDouble() ?? _fallbackFrameSize.height,
+);
+
 class _Capture {
-  const _Capture(this.stem, this.mode, this.state);
+  const _Capture(this.stem, this.mode, this.state, this.size);
 
   final String stem;
   final TdMode mode;
   final TdDayState state;
+  final Size size;
 }
 
-/// Captures every Pen state of a screen as a 360x760 screenshot at dpr 2.
+/// Captures every Pen state of a screen at its export frame size, at dpr 2.
 ///
+/// The surface uses the frame's logical `w` and `h` (many screens are taller
+/// than 360x760) and falls back to 360x760 when the export lacks them.
 /// [pageRow] mirrors the Pen export folders, e.g. `today/today`; keys in
 /// [states] are export stems, e.g. `00-good-morning`. A state is captured only
 /// when its export JSON exists, so builders can be added before their Pen
@@ -99,14 +107,15 @@ void screenCaptureTests(String pageRow, Map<String, Widget Function()> states) {
         if (!jsonFile.existsSync()) {
           continue;
         }
-        final root = json.decode(jsonFile.readAsStringSync());
-        final theme =
-            (root as Map<String, dynamic>)['theme'] as Map<String, dynamic>;
+        final root =
+            json.decode(jsonFile.readAsStringSync()) as Map<String, dynamic>;
+        final theme = root['theme'] as Map<String, dynamic>;
         captures.add(
           _Capture(
             entry.key,
             TdMode.values.byName(theme['mode'] as String),
             _dayStateFrom(theme['state']),
+            _frameSize(root),
           ),
         );
       }
@@ -123,7 +132,7 @@ void screenCaptureTests(String pageRow, Map<String, Widget Function()> states) {
       tags: ['pen'],
       (tester) async {
         tester.view.devicePixelRatio = 2;
-        tester.view.physicalSize = _logicalSize * 2;
+        tester.view.physicalSize = capture.size * 2;
         addTearDown(tester.view.reset);
         addTearDown(resetGetx);
 
@@ -134,7 +143,7 @@ void screenCaptureTests(String pageRow, Map<String, Widget Function()> states) {
             home: RepaintBoundary(
               key: boundaryKey,
               child: SizedBox.fromSize(
-                size: _logicalSize,
+                size: capture.size,
                 child: themed(
                   capture.mode,
                   capture.state,
