@@ -175,6 +175,20 @@ void main() {
     });
   });
 
+  test('a non-object fixture names the asset and the reason', () async {
+    final store = FixtureStore(
+      bundle: _MemoryBundle({_fixtureAsset: '[1, 2]'}),
+    );
+
+    final error = await _thrown(() => store.route('daily-metrics'));
+
+    expect(error, isA<FixtureMissingError>());
+    expect(
+      error.toString(),
+      'FixtureMissingError: $_fixtureAsset (not a JSON object)',
+    );
+  });
+
   test('capabilityFixture loads a capability asset', () async {
     final service = ApiService(_config())
       ..fixtures = FixtureStore(
