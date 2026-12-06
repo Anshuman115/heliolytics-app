@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:json_annotation/json_annotation.dart';
 
 import 'package:heliolytics/models/activity_metric.dart';
 import 'package:heliolytics/models/day_bundle.dart';
@@ -108,6 +109,14 @@ void main() {
     expect(ReadinessComponents.fromJson(json).toJson(), json);
   });
 
+  test('ReadinessComponents without flags is a contract error', () {
+    final json = {'status': 'calibrating', 'baselineNights': 6};
+    expect(
+      () => ReadinessComponents.fromJson(json),
+      throwsA(isA<MissingRequiredKeysException>()),
+    );
+  });
+
   test('SleepStagePoint round trips with UTC times', () {
     final json = _stageJson(type: 4);
     expect(SleepStagePoint.fromJson(json).toJson(), json);
@@ -126,6 +135,14 @@ void main() {
   test('SleepDay round trips main and naps', () {
     final json = _sleepJson();
     expect(SleepDay.fromJson(json).toJson(), json);
+  });
+
+  test('SleepDay without naps is a contract error', () {
+    final json = _sleepJson()..remove('naps');
+    expect(
+      () => SleepDay.fromJson(json),
+      throwsA(isA<MissingRequiredKeysException>()),
+    );
   });
 
   test('ActivityMetric round trips a nullable auto activity', () {

@@ -6,14 +6,20 @@ part of 'readiness_components.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-ReadinessComponents _$ReadinessComponentsFromJson(Map<String, dynamic> json) =>
-    ReadinessComponents(
-      status: ReadinessStatus.fromWire(json['status']),
-      baselineNights: (json['baselineNights'] as num).toInt(),
-      flags:
-          (json['flags'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-          const [],
-    );
+ReadinessComponents _$ReadinessComponentsFromJson(Map<String, dynamic> json) {
+  $checkKeys(
+    json,
+    requiredKeys: const ['flags'],
+    disallowNullValues: const ['flags'],
+  );
+  return ReadinessComponents(
+    status: ReadinessStatus.fromWire(json['status']),
+    baselineNights: (json['baselineNights'] as num).toInt(),
+    flags:
+        (json['flags'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+        const [],
+  );
+}
 
 Map<String, dynamic> _$ReadinessComponentsToJson(
   ReadinessComponents instance,

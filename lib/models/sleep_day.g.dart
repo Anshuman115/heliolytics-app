@@ -56,17 +56,24 @@ Map<String, dynamic> _$SleepSessionToJson(SleepSession instance) =>
       'stages': instance.stages.map((e) => e.toJson()).toList(),
     };
 
-SleepDay _$SleepDayFromJson(Map<String, dynamic> json) => SleepDay(
-  dayKey: json['dayKey'] as String,
-  main: json['main'] == null
-      ? null
-      : SleepSession.fromJson(json['main'] as Map<String, dynamic>),
-  naps:
-      (json['naps'] as List<dynamic>?)
-          ?.map((e) => SleepSession.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      const [],
-);
+SleepDay _$SleepDayFromJson(Map<String, dynamic> json) {
+  $checkKeys(
+    json,
+    requiredKeys: const ['naps'],
+    disallowNullValues: const ['naps'],
+  );
+  return SleepDay(
+    dayKey: json['dayKey'] as String,
+    main: json['main'] == null
+        ? null
+        : SleepSession.fromJson(json['main'] as Map<String, dynamic>),
+    naps:
+        (json['naps'] as List<dynamic>?)
+            ?.map((e) => SleepSession.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        const [],
+  );
+}
 
 Map<String, dynamic> _$SleepDayToJson(SleepDay instance) => <String, dynamic>{
   'dayKey': instance.dayKey,

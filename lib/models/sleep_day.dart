@@ -73,6 +73,7 @@ class SleepDay {
 
   final String dayKey;
   final SleepSession? main;
+  @JsonKey(required: true, disallowNullValue: true)
   final List<SleepSession> naps;
 
   factory SleepDay.fromJson(Map<String, dynamic> json) =>

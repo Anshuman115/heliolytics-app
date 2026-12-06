@@ -36,6 +36,7 @@ class ReadinessComponents {
   @JsonKey(fromJson: ReadinessStatus.fromWire)
   final ReadinessStatus status;
   final int baselineNights;
+  @JsonKey(required: true, disallowNullValue: true)
   final List<String> flags;
 
   factory ReadinessComponents.fromJson(Map<String, dynamic> json) =>
