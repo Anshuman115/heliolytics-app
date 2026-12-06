@@ -159,9 +159,7 @@ class BandLink implements BandLinkPort {
       },
       onFailure: (r) {
         if (!done.isCompleted) {
-          done.complete(
-            _auth!.keyRejected ? BandFailure.keyRejected : BandFailure.protocol,
-          );
+          done.complete(_auth!.failure ?? BandFailure.protocol);
         }
       },
     );

@@ -129,17 +129,19 @@ void main() {
     },
   );
 
-  test('key rejection is not retried', () async {
-    final rig = _Rig();
-    final result = rig.connect();
-    await _pump();
-    rig.links.single.result.complete(BandFailure.keyRejected);
+  for (final failure in [BandFailure.keyRejected, BandFailure.bindingRequired]) {
+    test('$failure is not retried', () async {
+      final rig = _Rig();
+      final result = rig.connect();
+      await _pump();
+      rig.links.single.result.complete(failure);
 
-    expect(_failure(await result), BandFailure.keyRejected);
-    expect(rig.links, hasLength(1));
-    expect(rig.delays, isEmpty);
-    expect(rig.probe.live, 0);
-  });
+      expect(_failure(await result), failure);
+      expect(rig.links, hasLength(1));
+      expect(rig.delays, isEmpty);
+      expect(rig.probe.live, 0);
+    });
+  }
 
   for (final failure in [BandFailure.unreachable, BandFailure.protocol]) {
     test('$failure is retried exactly once', () async {

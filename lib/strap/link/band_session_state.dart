@@ -17,6 +17,9 @@ enum BandFailure {
   /// The strap rejected the auth key (session reply 0x25).
   keyRejected,
 
+  /// The strap must be bound in the Zepp app again (status 0x41 or 0x81).
+  bindingRequired,
+
   /// The strap could not be reached: connect failed, handshake timed out, or
   /// the link dropped during setup.
   unreachable,

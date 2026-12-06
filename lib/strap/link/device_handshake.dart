@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:heliolytics/strap/link/band_session_state.dart';
 import 'package:heliolytics/strap/link/pairing_curve_b163.dart';
 import 'package:heliolytics/strap/link/gatt_framing.dart';
 import 'package:heliolytics/strap/link/crypto.dart';
@@ -28,8 +29,8 @@ class DeviceHandshake {
   Uint8List? sessionKey;
   int? sequence;
 
-  /// True once the strap answered the auth proof with status 0x25.
-  bool keyRejected = false;
+  /// Why the handshake failed; set just before [onFailure] runs.
+  BandFailure? failure;
 
   DeviceHandshake({
     required this.authKey,
@@ -80,10 +81,12 @@ class DeviceHandshake {
 
   void _handlePubKeyReply(int status, Uint8List p) {
     if (status != 0x01) {
+      failure = _classify(status);
       _fail('pub-key reply status=0x${status.toRadixString(16)}');
       return;
     }
     if (p.length < 67) {
+      failure = BandFailure.protocol;
       _fail('pub-key reply too short (${p.length})');
       return;
     }
@@ -109,17 +112,25 @@ class DeviceHandshake {
 
   void _handleSessionReply(int status) {
     if (status == 0x25) {
-      keyRejected = true;
+      failure = BandFailure.keyRejected;
       _fail('wrong auth key');
       return;
     }
     if (status != 0x01) {
+      failure = _classify(status);
       _fail('session reply status=0x${status.toRadixString(16)}');
       return;
     }
     log?.call('auth: SUCCESS');
     onSuccess?.call();
   }
+
+  /// Maps a non-success auth reply status; unknown statuses are protocol.
+  static BandFailure _classify(int status) => switch (status) {
+    0x25 || 0x26 || 0x23 || 0x07 || 0x08 => BandFailure.keyRejected,
+    0x41 || 0x81 => BandFailure.bindingRequired,
+    _ => BandFailure.protocol,
+  };
 
   void _fail(String reason) {
     log?.call('auth: FAILED — $reason');
