@@ -88,6 +88,8 @@ flutter:
   assets:
     - assets/images/logo.png
     - assets/images/helio_strap.png
+    - assets/fixtures/routes/
+    - assets/fixtures/capabilities/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
