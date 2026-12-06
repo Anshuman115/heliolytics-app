@@ -1,5 +1,5 @@
 import 'package:heliolytics/strap/fetch/record_types.dart';
-import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/models/sync_coverage.dart';
 import 'package:heliolytics/sync/sync_window_plan.dart';
 
 /// Re-fetched before each type's server coverage mark, so boundary samples
