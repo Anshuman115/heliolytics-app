@@ -88,6 +88,19 @@ flutter:
     - assets/images/logo.png
     - assets/images/helio_strap.png
 
+  fonts:
+    - family: Space Grotesk
+      fonts:
+        - asset: "assets/fonts/SpaceGrotesk[wght].ttf"
+    - family: Caveat
+      fonts:
+        - asset: "assets/fonts/Caveat[wght].ttf"
+    - family: Space Mono
+      fonts:
+        - asset: assets/fonts/SpaceMono-Regular.ttf
+        - asset: assets/fonts/SpaceMono-Bold.ttf
+          weight: 700
+
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 
