@@ -37,7 +37,9 @@ class BandSession {
   Future<BandLink?> _attempt(String mac, Uint8List authKey) async {
     final link = BandLink(_log);
     _link = link;
-    if (await link.connectAndAuth(mac: mac, authKey: authKey)) return link;
+    if (await link.connectAndAuth(mac: mac, authKey: authKey) == null) {
+      return link;
+    }
     await disconnect();
     return null;
   }

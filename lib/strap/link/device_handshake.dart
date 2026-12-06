@@ -28,6 +28,9 @@ class DeviceHandshake {
   Uint8List? sessionKey;
   int? sequence;
 
+  /// True once the strap answered the auth proof with status 0x25.
+  bool keyRejected = false;
+
   DeviceHandshake({
     required this.authKey,
     required this.writeChunk,
@@ -106,6 +109,7 @@ class DeviceHandshake {
 
   void _handleSessionReply(int status) {
     if (status == 0x25) {
+      keyRejected = true;
       _fail('wrong auth key');
       return;
     }

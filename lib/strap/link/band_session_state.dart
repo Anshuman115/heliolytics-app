@@ -1,5 +1,36 @@
 enum BandLinkState { disconnected, connecting, connected, error }
 
+/// Why a connection attempt or an established link failed.
+enum BandFailure {
+  /// No strap or auth key is saved.
+  notPaired,
+
+  /// The saved strap address is not a valid Bluetooth address.
+  invalidAddress,
+
+  /// Bluetooth is off.
+  bluetoothOff,
+
+  /// The Nearby devices permission is missing.
+  permissionMissing,
+
+  /// The strap rejected the auth key (session reply 0x25).
+  keyRejected,
+
+  /// The strap could not be reached: connect failed, handshake timed out, or
+  /// the link dropped during setup.
+  unreachable,
+
+  /// The strap answered, but not as the protocol expects.
+  protocol,
+
+  /// An established link dropped without an explicit disconnect.
+  linkLost,
+
+  /// The attempt was cancelled by a disconnect, pause, dispose or new pairing.
+  interrupted,
+}
+
 enum BandSessionOp {
   none,
   sync,
