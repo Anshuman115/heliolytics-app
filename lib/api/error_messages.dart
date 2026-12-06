@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 
 import 'package:heliolytics/api/protocol_exception.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/api_key.dart';
 
 const String cloudApiNotConfiguredMessage =
@@ -24,49 +24,49 @@ FriendlyError friendlyError(Object error) =>
 /// The user message for a Cloud API failure, or null when [error] did not
 /// come from the Cloud API.
 FriendlyError? friendlyApiError(Object error) {
-  if (error is MetricsApiException) {
+  if (error is ApiException) {
     return switch (error.type) {
-      MetricsApiFailureType.notConfigured => const FriendlyError(
+      ApiFailureType.notConfigured => const FriendlyError(
         cloudApiNotConfiguredMessage,
         needsSettings: true,
       ),
-      MetricsApiFailureType.unauthorized => const FriendlyError(
+      ApiFailureType.unauthorized => const FriendlyError(
         'Unauthorized. Re-enter the phone API key in Settings, then check '
         'that this phone\'s clock is correct.',
         needsSettings: true,
       ),
-      MetricsApiFailureType.forbidden => const FriendlyError(
+      ApiFailureType.forbidden => const FriendlyError(
         'This key cannot write data. Use your phone API key in Settings.',
         needsSettings: true,
       ),
-      MetricsApiFailureType.notFound => FriendlyError(
+      ApiFailureType.notFound => FriendlyError(
         error.message ??
             'API endpoint not found. Check the server URL in Settings.',
         needsSettings: true,
       ),
-      MetricsApiFailureType.redirect => const FriendlyError(
+      ApiFailureType.redirect => const FriendlyError(
         'The API endpoint redirected. Check the server URL in Settings.',
         needsSettings: true,
       ),
-      MetricsApiFailureType.conflict => const FriendlyError(
+      ApiFailureType.conflict => const FriendlyError(
         'The server already has different data for this session. Fetch a new '
         'session and upload it.',
       ),
-      MetricsApiFailureType.rateLimited => FriendlyError(
+      ApiFailureType.rateLimited => FriendlyError(
         'Too many requests. Wait ${error.retryAfter ?? 'a moment'} and retry.',
       ),
-      MetricsApiFailureType.serverBusy => FriendlyError(
+      ApiFailureType.serverBusy => FriendlyError(
         'The server is busy. Wait ${error.retryAfter ?? 'a moment'} and retry.',
       ),
-      MetricsApiFailureType.clientError => FriendlyError(
+      ApiFailureType.clientError => FriendlyError(
         error.message ??
             'The request was rejected (${error.statusCode ?? 'unknown'}).',
       ),
-      MetricsApiFailureType.malformedResponse => const FriendlyError(
+      ApiFailureType.malformedResponse => const FriendlyError(
         'The server returned invalid data. Try again.',
       ),
-      MetricsApiFailureType.serverError ||
-      MetricsApiFailureType.unexpectedStatus => FriendlyError(
+      ApiFailureType.serverError ||
+      ApiFailureType.unexpectedStatus => FriendlyError(
         'Server error (${error.statusCode ?? 'unknown'}).',
       ),
     };
@@ -87,8 +87,8 @@ FriendlyError? friendlyApiError(Object error) {
   return null;
 }
 
-/// Every request goes through `MetricsApiTransport`, which turns HTTP status
-/// codes into [MetricsApiException], so a [DioException] here means no
+/// Every request goes through `ApiService.send`, which turns HTTP status
+/// codes into [ApiException], so a [DioException] here means no
 /// response arrived.
 String _noResponseMessage(DioException error) => switch (error.type) {
   DioExceptionType.connectionTimeout ||

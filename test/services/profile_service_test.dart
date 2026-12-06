@@ -8,8 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/profile/user_profile.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
-import 'package:heliolytics/profile/profile_api_client.dart';
+import 'package:heliolytics/services/api_exception.dart';
+import 'package:heliolytics/services/profile_service.dart';
 import 'package:heliolytics/api/request_signer.dart';
 
 const _key =
@@ -99,7 +99,7 @@ void main() {
     await expectLater(
       client.submitProfile(const UserProfile()),
       throwsA(
-        isA<MetricsApiException>()
+        isA<ApiException>()
             .having((e) => e.statusCode, 'statusCode', 422)
             .having((e) => e.code, 'code', 'invalid_profile'),
       ),
@@ -115,10 +115,10 @@ void main() {
     await expectLater(
       client.submitProfile(const UserProfile()),
       throwsA(
-        isA<MetricsApiException>().having(
+        isA<ApiException>().having(
           (e) => e.type,
           'type',
-          MetricsApiFailureType.redirect,
+          ApiFailureType.redirect,
         ),
       ),
     );
@@ -126,13 +126,13 @@ void main() {
   });
 }
 
-ProfileApiClient _client(HttpClientAdapter adapter) {
+ProfileService _client(HttpClientAdapter adapter) {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
   dio.httpClientAdapter = adapter;
   final config = ApiConfigStorage(
     _MemoryStore({'api_base_url': 'https://example.test', 'api_key': _key}),
   );
-  return ProfileApiClient(
+  return ProfileService(
     config,
     dio: dio,
     signer: RequestSigner(

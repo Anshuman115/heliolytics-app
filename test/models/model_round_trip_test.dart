@@ -39,6 +39,7 @@ Map<String, dynamic> _dayJson() => {
     'baselineNights': 21,
     'flags': ['missing:resp_rate'],
   },
+  'verdict': 'Train',
 };
 
 Map<String, dynamic> _stageJson({int type = 5}) => {

@@ -6,7 +6,7 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/models/day_bundle.dart';
-import 'package:heliolytics/health/data/hr_sample.dart';
+import 'package:heliolytics/models/hr_sample.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';

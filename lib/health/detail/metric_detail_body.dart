@@ -12,7 +12,7 @@ import 'package:heliolytics/health/sleep/sleep_metric_body.dart';
 import 'package:heliolytics/health/activity/strain_metric_section.dart';
 import 'package:heliolytics/health/metric/temperature_metric_section.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
-import 'package:heliolytics/health/data/health_sample.dart';
+import 'package:heliolytics/models/health_sample.dart';
 
 class MetricDetailBody extends StatelessWidget {
   final MetricDef definition;

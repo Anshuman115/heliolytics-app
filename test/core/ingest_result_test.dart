@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/sync/ingest_result.dart';
+import 'package:heliolytics/models/ingest_result.dart';
 import 'package:heliolytics/api/protocol_exception.dart';
 
 Map<String, dynamic> _response() => {

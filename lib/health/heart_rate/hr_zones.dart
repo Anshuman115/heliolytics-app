@@ -1,4 +1,4 @@
-import 'package:heliolytics/health/data/hr_sample.dart';
+import 'package:heliolytics/models/hr_sample.dart';
 
 /// HR-zone lower bounds as a fraction of max HR (rest + standard 5-zone model).
 const List<double> hrZoneLowerFractions = [0.0, 0.5, 0.6, 0.7, 0.8, 0.9];

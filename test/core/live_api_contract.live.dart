@@ -14,8 +14,7 @@ import 'package:heliolytics/profile/user_profile.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
-import 'package:heliolytics/sync/sync_coverage.dart';
+import 'package:heliolytics/services/sync_service.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
 import 'package:heliolytics/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/api/api_key.dart';
@@ -59,7 +58,7 @@ void main() {
     _MemoryStore({'api_base_url': _url, 'api_key': _apiKey}),
   );
   final client = MetricsApiClient(config, dio: transportDio, policy: policy);
-  final coverageTransport = MetricsApiTransport(
+  final coverageSync = SyncService(
     config,
     dio: transportDio,
     policy: policy,
@@ -68,7 +67,7 @@ void main() {
   final dayKey = dayKeyFor(istToday());
 
   test('a signed GET with a fresh nonce is accepted', () async {
-    final coverage = await fetchSyncCoverage(coverageTransport);
+    final coverage = await coverageSync.fetchCoverage();
     expect(coverage.hasData, isA<bool>());
     expect(coverage.types.keys.toSet(), containsAll(['0x01', '0x25', '0x48']));
   });
@@ -89,7 +88,7 @@ void main() {
     final response = await _send(dio, request, request.authHeaders(key));
     expect(response.statusCode, 204);
 
-    final coverage = await fetchSyncCoverage(coverageTransport);
+    final coverage = await coverageSync.fetchCoverage();
     expect(coverage.hasData, isA<bool>());
   });
 
@@ -156,7 +155,7 @@ void main() {
   });
 
   test('a catalog whose session id differs is rejected atomically', () async {
-    final before = await fetchSyncCoverage(coverageTransport);
+    final before = await coverageSync.fetchCoverage();
     final request = await _ingestRequest(
       policy,
       origin,
@@ -168,7 +167,7 @@ void main() {
     final body = response.data;
     expect(body.toString(), contains('invalid_catalog'));
 
-    final after = await fetchSyncCoverage(coverageTransport);
+    final after = await coverageSync.fetchCoverage();
     expect(after.lastIngestAt, before.lastIngestAt);
   });
 }

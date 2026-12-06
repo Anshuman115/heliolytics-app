@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:heliolytics/health/data/health_sample.dart';
+import 'package:heliolytics/models/health_sample.dart';
 import 'package:heliolytics/ui/canvas_text.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';

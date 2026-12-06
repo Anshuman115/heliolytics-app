@@ -7,7 +7,7 @@ import 'package:get/get.dart' show GetxService;
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
 import 'package:heliolytics/api/api_key.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/api/signed_request.dart';
 import 'package:heliolytics/core/logging/app_logger.dart';
@@ -126,7 +126,7 @@ class ApiService extends GetxService {
   void _ensureSuccess(String path, Response<dynamic> response) {
     final status = response.statusCode;
     if (status != null && status >= 200 && status < 300) return;
-    throw MetricsApiException.forResponse(path: path, response: response);
+    throw ApiException.forResponse(path: path, response: response);
   }
 
   Map<String, dynamic> decodeJsonObject(
@@ -143,7 +143,7 @@ class ApiService extends GetxService {
       }
       return Map<String, dynamic>.from(raw);
     } catch (error) {
-      throw MetricsApiException.malformed(path: path, cause: error);
+      throw ApiException.malformed(path: path, cause: error);
     }
   }
 
@@ -151,7 +151,7 @@ class ApiService extends GetxService {
   List<dynamic> requireList(Map<String, dynamic> data, String key, String path) {
     final value = data[key];
     if (value is List) return List<dynamic>.from(value);
-    throw MetricsApiException.malformed(
+    throw ApiException.malformed(
       path: path,
       cause: FormatException('Expected "$key" to be a JSON list'),
     );
@@ -162,10 +162,10 @@ class ApiService extends GetxService {
   T parseModel<T>(String path, T Function() parse) {
     try {
       return parse();
-    } on MetricsApiException {
+    } on ApiException {
       rethrow;
     } catch (error) {
-      throw MetricsApiException.malformed(path: path, cause: error);
+      throw ApiException.malformed(path: path, cause: error);
     }
   }
 
@@ -182,8 +182,8 @@ class ApiService extends GetxService {
   }) async {
     try {
       return await getJsonObject(path, query: query);
-    } on MetricsApiException catch (error) {
-      if (error.type == MetricsApiFailureType.notFound && error.code == null) {
+    } on ApiException catch (error) {
+      if (error.type == ApiFailureType.notFound && error.code == null) {
         return fixtures.route(fixture);
       }
       rethrow;

@@ -1,4 +1,4 @@
-import 'package:heliolytics/health/data/health_sample.dart';
+import 'package:heliolytics/models/health_sample.dart';
 import 'package:heliolytics/models/sleep_day.dart';
 import 'package:heliolytics/ui/sample_window.dart';
 

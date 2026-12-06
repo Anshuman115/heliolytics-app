@@ -8,7 +8,8 @@ import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_service.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/request_signer.dart';
 
 const _dayKey = '2026-08-01';
@@ -67,10 +68,10 @@ void main() {
     await expectLater(
       _client(adapter).fetchDayBundle(_dayKey),
       throwsA(
-        isA<MetricsApiException>().having(
+        isA<ApiException>().having(
           (e) => e.type,
           'type',
-          MetricsApiFailureType.malformedResponse,
+          ApiFailureType.malformedResponse,
         ),
       ),
     );
@@ -85,10 +86,10 @@ void main() {
     await expectLater(
       _client(adapter).fetchDaysBetween(from: _dayKey, to: _dayKey),
       throwsA(
-        isA<MetricsApiException>().having(
+        isA<ApiException>().having(
           (e) => e.type,
           'type',
-          MetricsApiFailureType.unauthorized,
+          ApiFailureType.unauthorized,
         ),
       ),
     );
@@ -100,10 +101,10 @@ void main() {
     await expectLater(
       _client(adapter).fetchDaysBetween(from: _dayKey, to: _dayKey),
       throwsA(
-        isA<MetricsApiException>().having(
+        isA<ApiException>().having(
           (e) => e.type,
           'type',
-          MetricsApiFailureType.malformedResponse,
+          ApiFailureType.malformedResponse,
         ),
       ),
     );
@@ -125,10 +126,10 @@ void main() {
     await expectLater(
       _client(adapter).fetchSeriesForDay(_dayKey),
       throwsA(
-        isA<MetricsApiException>().having(
+        isA<ApiException>().having(
           (e) => e.type,
           'type',
-          MetricsApiFailureType.malformedResponse,
+          ApiFailureType.malformedResponse,
         ),
       ),
     );
@@ -151,7 +152,7 @@ void main() {
     );
     await expectLater(
       _client(adapter).fetchDaysBetween(from: '2025-01-01', to: '2026-01-02'),
-      throwsA(isA<MetricsApiException>()),
+      throwsA(isA<ApiException>()),
     );
     expect(adapter.requests, isEmpty);
   });
@@ -160,14 +161,14 @@ void main() {
     'the default policy accepts a loopback http origin in development',
     () async {
       final store = _MemoryStore({'api_base_url': 'http://127.0.0.1:8080'});
-      final transport = MetricsApiTransport(
+      final service = ApiService(
         ApiConfigStorage(store),
         dio: Dio(BaseOptions(validateStatus: (_) => true)),
       );
 
       expect(ApiEndpointPolicy.current.allowInsecureLocal, isTrue);
       expect(
-        (await transport.requireOrigin()).toString(),
+        (await service.requireOrigin()).toString(),
         'http://127.0.0.1:8080',
       );
     },
@@ -175,14 +176,14 @@ void main() {
 
   test('the production policy refuses the same loopback origin', () async {
     final store = _MemoryStore({'api_base_url': 'http://127.0.0.1:8080'});
-    final transport = MetricsApiTransport(
+    final service = ApiService(
       ApiConfigStorage(store),
       dio: Dio(BaseOptions(validateStatus: (_) => true)),
       policy: ApiEndpointPolicy.production,
     );
 
     await expectLater(
-      transport.requireOrigin(),
+      service.requireOrigin(),
       throwsA(isA<ApiEndpointException>()),
     );
   });
