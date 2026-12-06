@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:get/get_state_manager/src/rx_flutter/rx_disposable.dart';
+import 'package:get/get.dart' show GetxService;
 
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
