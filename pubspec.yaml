@@ -91,10 +91,22 @@ flutter:
   fonts:
     - family: Space Grotesk
       fonts:
-        - asset: "assets/fonts/SpaceGrotesk[wght].ttf"
+        - asset: assets/fonts/SpaceGrotesk-Regular.ttf
+        - asset: assets/fonts/SpaceGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SpaceGrotesk-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/SpaceGrotesk-Bold.ttf
+          weight: 700
     - family: Caveat
       fonts:
-        - asset: "assets/fonts/Caveat[wght].ttf"
+        - asset: assets/fonts/Caveat-Regular.ttf
+        - asset: assets/fonts/Caveat-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Caveat-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Caveat-Bold.ttf
+          weight: 700
     - family: Space Mono
       fonts:
         - asset: assets/fonts/SpaceMono-Regular.ttf
