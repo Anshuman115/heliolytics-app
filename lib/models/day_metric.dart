@@ -1,0 +1,78 @@
+import 'package:json_annotation/json_annotation.dart';
+
+import 'package:heliolytics/models/readiness_components.dart';
+
+part 'day_metric.g.dart';
+
+/// One day of consolidated C3 daily metrics. Missing measurements stay null.
+@JsonSerializable()
+class DayMetric {
+  const DayMetric({
+    required this.dayKey,
+    this.steps,
+    this.avgHr,
+    this.restingHr,
+    this.hrvRmssd,
+    this.respRate,
+    this.spo2Avg,
+    this.spo2Samples = 0,
+    this.stressAvg,
+    this.skinTempNightC,
+    this.skinTempDeviationC,
+    this.sleepScore,
+    this.sleepMins,
+    this.sleepDeepMins,
+    this.sleepRemMins,
+    this.sleepLightMins,
+    this.sleepWakeMins,
+    this.timeInBedMins,
+    this.sleepEfficiencyPct,
+    this.workoutCount = 0,
+    this.autoActivityCount = 0,
+    this.workoutCalories,
+    this.trainingLoad,
+    this.paiScore,
+    this.readiness,
+    this.readinessBand,
+    this.readinessComponents,
+  });
+
+  final String dayKey;
+  final int? steps;
+  final double? avgHr;
+  final double? restingHr;
+  final double? hrvRmssd;
+  final double? respRate;
+  final double? spo2Avg;
+  @JsonKey(defaultValue: 0)
+  final int spo2Samples;
+  final double? stressAvg;
+  final double? skinTempNightC;
+  final double? skinTempDeviationC;
+  final int? sleepScore;
+  final int? sleepMins;
+  final int? sleepDeepMins;
+  final int? sleepRemMins;
+  final int? sleepLightMins;
+  final int? sleepWakeMins;
+  final int? timeInBedMins;
+  final int? sleepEfficiencyPct;
+  @JsonKey(defaultValue: 0)
+  final int workoutCount;
+  @JsonKey(defaultValue: 0)
+  final int autoActivityCount;
+  final int? workoutCalories;
+  final double? trainingLoad;
+  final int? paiScore;
+  final int? readiness;
+  @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
+  final ReadinessBand? readinessBand;
+  final ReadinessComponents? readinessComponents;
+
+  bool get hasMeasuredSpo2 => spo2Samples > 0 && spo2Avg != null;
+
+  factory DayMetric.fromJson(Map<String, dynamic> json) =>
+      _$DayMetricFromJson(json);
+
+  Map<String, dynamic> toJson() => _$DayMetricToJson(this);
+}

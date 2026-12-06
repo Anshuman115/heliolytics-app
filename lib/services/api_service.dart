@@ -147,6 +147,28 @@ class ApiService extends GetxService {
     }
   }
 
+  /// Reads a required JSON list under [key], or reports a malformed response.
+  List<dynamic> requireList(Map<String, dynamic> data, String key, String path) {
+    final value = data[key];
+    if (value is List) return List<dynamic>.from(value);
+    throw MetricsApiException.malformed(
+      path: path,
+      cause: FormatException('Expected "$key" to be a JSON list'),
+    );
+  }
+
+  /// Runs [parse], keeping API errors and wrapping every other failure as a
+  /// malformed response for [path].
+  T parseModel<T>(String path, T Function() parse) {
+    try {
+      return parse();
+    } on MetricsApiException {
+      rethrow;
+    } catch (error) {
+      throw MetricsApiException.malformed(path: path, cause: error);
+    }
+  }
+
   /// Fixtures for routes the server does not serve yet. Tests replace this.
   FixtureStore fixtures = FixtureStore();
 

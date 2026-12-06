@@ -1,7 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
-import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/models/day_metric.dart';
 import 'package:heliolytics/ui/chart_bounds.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 

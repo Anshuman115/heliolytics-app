@@ -65,6 +65,7 @@ dependencies:
   talker_flutter: ^5.1.16
   hive: ^2.2.3
   hive_flutter: ^1.1.0
+  json_annotation: ^4.12.0
 
 dev_dependencies:
   flutter_test:
@@ -72,6 +73,8 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   flutter_launcher_icons: ^0.14.2
   http_mock_adapter: ^0.6.1
+  json_serializable: ^6.15.2
+  build_runner: ^2.17.1
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

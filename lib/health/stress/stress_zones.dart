@@ -1,5 +1,5 @@
 import 'package:heliolytics/health/data/health_sample.dart';
-import 'package:heliolytics/health/data/sleep_stage.dart';
+import 'package:heliolytics/models/sleep_day.dart';
 import 'package:heliolytics/ui/sample_window.dart';
 
 const double stressMediumMin = 40;

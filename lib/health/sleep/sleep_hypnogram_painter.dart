@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/canvas_text.dart';
-import 'package:heliolytics/health/data/sleep_stage.dart';
+import 'package:heliolytics/models/sleep_day.dart';
 import 'package:heliolytics/health/sleep/sleep_colors.dart';
 
 class SleepHypnogramPainter extends CustomPainter {

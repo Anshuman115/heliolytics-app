@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/health/data/activity_metric.dart';
-import 'package:heliolytics/health/data/day_bundle.dart';
-import 'package:heliolytics/health/data/day_metric.dart';
+import 'package:heliolytics/models/activity_metric.dart';
+import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/models/day_metric.dart';
 import 'package:heliolytics/api/protocol_exception.dart';
-import 'package:heliolytics/health/data/readiness_components.dart';
-import 'package:heliolytics/health/data/sleep_stage.dart';
+import 'package:heliolytics/models/readiness_components.dart';
+import 'package:heliolytics/models/sleep_day.dart';
 import 'package:heliolytics/sync/sync_coverage.dart';
 
 Map<String, dynamic> _dayJson() => {
