@@ -1,34 +1,29 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/band_alerts/band_alerts_app_patterns_storage.dart';
-import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
+import 'package:heliolytics/services/band_alerts_service.dart';
 import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
 
+/// Old screens' view of [BandAlertsAppPatterns] until Riverpod is removed
+/// (ticket 105).
 class BandAlertsAppPatternsNotifier
     extends Notifier<Map<String, VibrationPattern>> {
-  void _log(String msg) =>
-      AppLogger.instance.log(msg, tag: 'band_alerts_patterns');
+  late BandAlertsAppPatterns _patterns;
 
   @override
   Map<String, VibrationPattern> build() {
     ref.keepAlive();
-    _bootstrap();
-    return const {};
-  }
-
-  Future<void> _bootstrap() async {
-    final loaded = await ref.read(bandAlertsAppPatternsStorageProvider).load();
-    state = Map<String, VibrationPattern>.unmodifiable(loaded);
+    _patterns = ref.read(bandAlertsServiceProvider).appPatterns;
+    final sub = _patterns.patterns.listen((next) => state = next);
+    ref.onDispose(sub.cancel);
+    _patterns.start();
+    return _patterns.patterns.value;
   }
 
   VibrationPattern patternFor(String packageId) =>
-      state[packageId] ?? VibrationSlot.appAlerts.defaultPattern;
+      _patterns.patternFor(packageId);
 
-  Future<void> setPattern(String packageId, VibrationPattern pattern) async {
-    final next = {...state, packageId: pattern};
-    await ref.read(bandAlertsAppPatternsStorageProvider).save(next);
-    state = Map<String, VibrationPattern>.unmodifiable(next);
-    _log('pattern saved $packageId (${pattern.onOffMs.length} items)');
-  }
+  Future<void> setPattern(String packageId, VibrationPattern pattern) =>
+      _patterns.setPattern(packageId, pattern);
 }
 
 final bandAlertsAppPatternsProvider =

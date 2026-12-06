@@ -1,28 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/band_alerts/band_alerts_call_pattern_storage.dart';
-import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
+import 'package:heliolytics/services/band_alerts_service.dart';
 import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
 
+/// Old screens' view of [BandAlertsCallPattern] until Riverpod is removed
+/// (ticket 105).
 class BandAlertsCallPatternNotifier extends Notifier<VibrationPattern> {
-  void _log(String msg) =>
-      AppLogger.instance.log(msg, tag: 'band_alerts_call_pattern');
+  late BandAlertsCallPattern _callPattern;
 
   @override
   VibrationPattern build() {
     ref.keepAlive();
-    _bootstrap();
-    return VibrationSlot.incomingCall.defaultPattern;
+    _callPattern = ref.read(bandAlertsServiceProvider).callPattern;
+    final sub = _callPattern.pattern.listen((next) => state = next);
+    ref.onDispose(sub.cancel);
+    _callPattern.start();
+    return _callPattern.pattern.value;
   }
 
-  Future<void> _bootstrap() async {
-    state = await ref.read(bandAlertsCallPatternStorageProvider).load();
-  }
-
-  Future<void> setPattern(VibrationPattern pattern) async {
-    await ref.read(bandAlertsCallPatternStorageProvider).save(pattern);
-    state = pattern;
-    _log('call pattern saved (${pattern.onOffMs.length} items)');
-  }
+  Future<void> setPattern(VibrationPattern pattern) =>
+      _callPattern.setPattern(pattern);
 }
 
 final bandAlertsCallPatternProvider =

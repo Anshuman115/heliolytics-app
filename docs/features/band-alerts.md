@@ -24,7 +24,7 @@ for the Settings destinations.
 
 ## Session contention
 
-`BandSessionProvider` is a mutex. **While band alerts mode is active, sync and live
+`BandSessionService` is a mutex. **While band alerts mode is active, sync and live
 HR are blocked** : the user must toggle alerts off first. This is deliberate: the
 alerts foreground service holds the link open so alerts fire instantly, and a sync
 would need to tear it down.
@@ -44,7 +44,7 @@ session warm while you stay in Settings, then closes on exit or after 2 min idle
 4. `VibrationPatternService` : push patterns to endpoint `0x0018`
 
 Pairing and pattern writes are spaced by `BandLink.endpointWriteGapMs`. Any failed send throws; the
-provider then turns alerts off and shows the setup error.
+`BandAlertsService` then turns alerts off and shows the setup error.
 
 ## Vibration patterns
 
@@ -90,8 +90,8 @@ Out of scope: SMS-only, alarms, goals, idle alerts, reminders, strap-initiated a
 
 | File | Role |
 |---|---|
-| `lib/band_alerts/band_alerts_provider.dart` | Mode state, readiness, one teardown path |
-| `lib/band_alerts/band_alerts_forwarder.dart` | OS event → strap payload; built by the provider |
+| `lib/services/band_alerts_service.dart` | Mode state, readiness, serialised operations, one teardown path |
+| `lib/band_alerts/band_alerts_forwarder.dart` | OS event → strap payload; built by `BandAlertsService` |
 | `lib/strap/link/band_session_provider.dart` | The link mutex and leases |
 | `lib/band_alerts/band_alerts_init.dart` | Enable sequence |
 | `lib/strap/vibration/vibration_pattern_service.dart` | `0x0018` patterns |

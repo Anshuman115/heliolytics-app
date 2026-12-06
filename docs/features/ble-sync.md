@@ -12,9 +12,9 @@ separate local storage. See [home and caching](home-and-rings.md).
 
 ```
 UI (SettingsHub / HomeScreen)
-  └─ syncOrchestrator (provider)          providers/sync_orchestrator.dart
-       └─ runFullSync(...)                services/ble/sync_orchestrator_run.dart
-            ├─ bandSession.tryAcquire(sync)      ← blocked if band alerts is on
+  └─ SyncOrchestratorService (GetxService)   services/sync_orchestrator_service.dart
+       └─ connect / startSetupSync / scheduleAutoConnect
+            ├─ bandSession.open(sync)            ← blocked if band alerts is on
             ├─ resolveSyncWindow(ref)            ← asks the server what it already has
             ├─ SyncFetcher → TypeSyncEngine      ← per-type BLE fetch loop
             └─ SyncCommitter.commit(payload)     ← signed POST /api/ingest
@@ -22,9 +22,9 @@ UI (SettingsHub / HomeScreen)
 
 ## Step 1 : Acquire the band
 
-`BandSessionProvider` is a mutex over the single `BandLink`. Sync, live HR, and band
-alerts all contend for it. `tryAcquire(BandSessionOp.sync)` returns a non-null
-message if something else holds it, and the run aborts with that message.
+`BandSessionService` is a mutex over the single `BandLink`. Sync, live HR, and band
+alerts all contend for it. `open(BandSessionOp.sync)` throws `BandUnavailable` with
+the reason if something else holds it, and the run stops with that message.
 
 Band alerts mode blocks sync outright : the user must toggle it off first.
 
@@ -57,15 +57,14 @@ Planning cases (the empty-backend case is checked before per-type coverage):
 
 The device-setup wizard's last step (see
 [settings-and-device.md](settings-and-device.md)) lets the user pick how
-many days back the *first* sync should pull, via `backfillDaysProvider`
-(`StateProvider<int?>`). `SyncWindow.plan(..., userBackfillDays:)` only
-consumes it on the genuine "backend empty, first sync" path : a coverage
-fetch failure isn't a first-sync signal, so that fallback still uses the
-fixed `initialSyncBackfillDays` constant. `SyncOrchestrator._run` reads the
-provider, passes it through, and resets it to `null` **only if the sync
-actually succeeded** : a failed first attempt (Bluetooth hiccup, auth
-rejection) leaves the user's chosen value intact for the retry, rather than
-silently falling back to the configured default (currently 20 days).
+many days back the *first* sync should pull. The wizard passes the chosen
+count to `startSetupSync`.
+`SyncOrchestratorService.startSetupSync(days)` marks setup pending and passes
+the count to `SyncWindow.plan(..., userBackfillDays:)`, which only consumes it
+on the genuine "backend empty, first sync" path: a coverage fetch failure
+isn't a first-sync signal, so that fallback still uses the fixed
+`initialSyncBackfillDays` constant. The count is not stored, so any later sync
+uses `initialSyncBackfillDays` if the backend is still empty.
 
 ## Step 3 : Fetch per type
 
@@ -128,7 +127,8 @@ because a selected first-sync range or delayed upload can change an older day.
 
 | File | Role |
 |---|---|
-| `lib/sync/sync_orchestrator.dart` | Riverpod `Notifier` and the run loop; state is the last error |
+| `lib/services/sync_orchestrator_service.dart` | `SyncOrchestratorService` (GetxService) and the run loop; `lastError` is the last error |
+| `lib/sync/sync_orchestrator.dart` | Riverpod adapter that builds the service and mirrors `lastError` for old screens |
 | `lib/sync/sync_window.dart` | Pure window-planning logic (unit-tested) |
 | `lib/strap/fetch/type_sync_engine.dart` | Huami fetch state machine |
 | `lib/sync/sync_fetcher.dart` | Per-type driver over `BandLinkPort` |
