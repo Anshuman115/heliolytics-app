@@ -12,7 +12,7 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/activity/activity_detail_payload.dart';
 import 'package:heliolytics/models/activity_metric.dart';
-import 'package:heliolytics/health/data/hr_sample.dart';
+import 'package:heliolytics/models/hr_sample.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/ui/formatters.dart';
 import 'package:heliolytics/health/heart_rate/hr_chart_samples.dart';

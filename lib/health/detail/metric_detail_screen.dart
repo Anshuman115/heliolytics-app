@@ -19,7 +19,7 @@ import 'package:heliolytics/health/metric/metric_detail_hero.dart';
 import 'package:heliolytics/health/metric/metric_trend_header.dart';
 import 'package:heliolytics/health/metric/metric_trend_section.dart';
 import 'package:heliolytics/health/sleep/sleep_hero.dart';
-import 'package:heliolytics/health/data/health_sample.dart';
+import 'package:heliolytics/models/health_sample.dart';
 
 class MetricDetailScreen extends ConsumerWidget {
   final String dayKey;

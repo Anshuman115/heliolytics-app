@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/health/data/health_sample.dart';
+import 'package:heliolytics/models/health_sample.dart';
 import 'package:heliolytics/health/stress/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_split.dart';
 import 'package:get/get.dart';

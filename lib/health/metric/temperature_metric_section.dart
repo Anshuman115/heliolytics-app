@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
-import 'package:heliolytics/health/data/temp_sample.dart';
+import 'package:heliolytics/models/temp_sample.dart';
 import 'package:heliolytics/health/metric/metric_stats_row.dart';
 import 'package:heliolytics/health/metric/minute_series_chart.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';

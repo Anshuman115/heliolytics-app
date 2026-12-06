@@ -1,4 +1,4 @@
-import 'package:heliolytics/health/data/hr_sample.dart';
+import 'package:heliolytics/models/hr_sample.dart';
 import 'package:heliolytics/models/day_metric.dart';
 
 List<({DateTime sampledAt, double value})> heartRateChartPoints(
