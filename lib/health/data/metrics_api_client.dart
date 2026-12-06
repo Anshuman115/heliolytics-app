@@ -12,6 +12,7 @@ import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/api_dio.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/core/day_key.dart';
 import 'package:heliolytics/core/ist_time.dart';
@@ -103,7 +104,7 @@ class MetricsApiClient {
     for (final packet in _list(data, 'days', path)) {
       final metric = (packet as Map)['metric'];
       if (metric is! String || !HealthSeries.values.any((series) => series.name == metric)) {
-        throw MetricsApiException.malformed(
+        throw ApiException.malformed(
           path: path,
           cause: FormatException('Unknown series metric: $metric'),
         );
@@ -147,13 +148,13 @@ class MetricsApiClient {
     final rawOffsets = map['offsets'];
     final rawValues = map['values'];
     if (rawOffsets is! List || rawValues is! List) {
-      throw MetricsApiException.malformed(
+      throw ApiException.malformed(
         path: path,
         cause: const FormatException('Compact sample arrays are missing'),
       );
     }
     if (rawOffsets.length != rawValues.length) {
-      throw MetricsApiException.malformed(
+      throw ApiException.malformed(
         path: path,
         cause: const FormatException('Offset and value counts differ'),
       );
@@ -164,7 +165,7 @@ class MetricsApiClient {
       final offset = rawOffsets[i];
       final value = rawValues[i];
       if (offset is! num || value is! num) {
-        throw MetricsApiException.malformed(
+        throw ApiException.malformed(
           path: path,
           cause: const FormatException('Compact sample entry is not numeric'),
         );
@@ -178,7 +179,7 @@ class MetricsApiClient {
   String _requireString(Map<String, dynamic> map, String key, String path) {
     final value = map[key];
     if (value is! String) {
-      throw MetricsApiException.malformed(
+      throw ApiException.malformed(
         path: path,
         cause: FormatException('Expected "$key" to be a string'),
       );
@@ -190,7 +191,7 @@ class MetricsApiClient {
     final raw = _requireString(map, key, path);
     final parsed = DateTime.tryParse(raw);
     if (parsed == null) {
-      throw MetricsApiException.malformed(
+      throw ApiException.malformed(
         path: path,
         cause: FormatException('Expected "$key" to be a timestamp'),
       );
@@ -206,7 +207,7 @@ class MetricsApiClient {
   List<dynamic> _list(Map<String, dynamic> data, String key, String path) {
     final value = data[key];
     if (value is List) return List<dynamic>.from(value);
-    throw MetricsApiException.malformed(
+    throw ApiException.malformed(
       path: path,
       cause: FormatException('Expected "$key" to be a JSON list'),
     );

@@ -9,6 +9,7 @@ import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/health/data/metrics_api_client.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/request_signer.dart';
 
 const _dayKey = '2026-08-01';
@@ -67,10 +68,10 @@ void main() {
     await expectLater(
       _client(adapter).fetchDayBundle(_dayKey),
       throwsA(
-        isA<MetricsApiException>().having(
+        isA<ApiException>().having(
           (e) => e.type,
           'type',
-          MetricsApiFailureType.malformedResponse,
+          ApiFailureType.malformedResponse,
         ),
       ),
     );
@@ -85,10 +86,10 @@ void main() {
     await expectLater(
       _client(adapter).fetchDaysBetween(from: _dayKey, to: _dayKey),
       throwsA(
-        isA<MetricsApiException>().having(
+        isA<ApiException>().having(
           (e) => e.type,
           'type',
-          MetricsApiFailureType.unauthorized,
+          ApiFailureType.unauthorized,
         ),
       ),
     );
@@ -100,10 +101,10 @@ void main() {
     await expectLater(
       _client(adapter).fetchDaysBetween(from: _dayKey, to: _dayKey),
       throwsA(
-        isA<MetricsApiException>().having(
+        isA<ApiException>().having(
           (e) => e.type,
           'type',
-          MetricsApiFailureType.malformedResponse,
+          ApiFailureType.malformedResponse,
         ),
       ),
     );
@@ -125,10 +126,10 @@ void main() {
     await expectLater(
       _client(adapter).fetchSeriesForDay(_dayKey),
       throwsA(
-        isA<MetricsApiException>().having(
+        isA<ApiException>().having(
           (e) => e.type,
           'type',
-          MetricsApiFailureType.malformedResponse,
+          ApiFailureType.malformedResponse,
         ),
       ),
     );
@@ -151,7 +152,7 @@ void main() {
     );
     await expectLater(
       _client(adapter).fetchDaysBetween(from: '2025-01-01', to: '2026-01-02'),
-      throwsA(isA<MetricsApiException>()),
+      throwsA(isA<ApiException>()),
     );
     expect(adapter.requests, isEmpty);
   });

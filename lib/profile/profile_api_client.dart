@@ -6,6 +6,7 @@ import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/api_dio.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/request_signer.dart';
 
 /// Full-replacement profile write. Throws on any non-204 outcome.
@@ -36,7 +37,7 @@ class ProfileApiClient {
       await _transport.requireApiKey(),
     );
     if (response.statusCode == 204) return;
-    throw MetricsApiException.forResponse(path: profilePath, response: response);
+    throw ApiException.forResponse(path: profilePath, response: response);
   }
 }
 

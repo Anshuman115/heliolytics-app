@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/models/day_bundle.dart';
 import 'package:heliolytics/models/day_metric.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/ui/error_view.dart';
 
 const _dayKey = '2026-08-01';
@@ -15,8 +15,8 @@ void main() {
     tester,
   ) async {
     final container = _container(
-      (ref, key) async => throw const MetricsApiException(
-        type: MetricsApiFailureType.serverError,
+      (ref, key) async => throw const ApiException(
+        type: ApiFailureType.serverError,
         path: '/api/daily-metrics',
         statusCode: 500,
       ),

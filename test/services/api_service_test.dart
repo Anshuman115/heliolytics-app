@@ -7,6 +7,7 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/services/api_service.dart';
@@ -55,9 +56,9 @@ void main() {
       );
 
       expect(serviceError.runtimeType, transportError.runtimeType);
-      expect(serviceError, isA<MetricsApiException>());
-      final error = serviceError as MetricsApiException;
-      expect(error.type, MetricsApiFailureType.clientError);
+      expect(serviceError, isA<ApiException>());
+      final error = serviceError as ApiException;
+      expect(error.type, ApiFailureType.clientError);
       expect(error.statusCode, 400);
       expect(error.code, 'bad_request');
       expect(error.message, 'x');
@@ -86,9 +87,9 @@ void main() {
       );
 
       expect(serviceError.runtimeType, transportError.runtimeType);
-      expect(serviceError, isA<MetricsApiException>());
-      final error = serviceError as MetricsApiException;
-      expect(error.type, MetricsApiFailureType.serverBusy);
+      expect(serviceError, isA<ApiException>());
+      final error = serviceError as ApiException;
+      expect(error.type, ApiFailureType.serverBusy);
       expect(error.statusCode, 503);
       expect(error.code, 'unavailable');
     });

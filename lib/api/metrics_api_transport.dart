@@ -4,127 +4,11 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import 'package:heliolytics/api/config/api_config_storage.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/api_endpoint_policy.dart';
 import 'package:heliolytics/api/api_key.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/api/signed_request.dart';
-
-enum MetricsApiFailureType {
-  notConfigured,
-  unauthorized,
-  forbidden,
-  notFound,
-  conflict,
-  clientError,
-  rateLimited,
-  serverBusy,
-  serverError,
-  redirect,
-  unexpectedStatus,
-  malformedResponse,
-}
-
-class MetricsApiException implements Exception {
-  const MetricsApiException({
-    required this.type,
-    required this.path,
-    this.statusCode,
-    this.code,
-    this.message,
-    this.retryAfter,
-    this.cause,
-  });
-
-  factory MetricsApiException.malformed({
-    required String path,
-    Object? cause,
-  }) => MetricsApiException(
-    type: MetricsApiFailureType.malformedResponse,
-    path: path,
-    cause: cause,
-  );
-
-  factory MetricsApiException.forResponse({
-    required String path,
-    required Response<dynamic> response,
-  }) {
-    final statusCode = response.statusCode;
-    final type = switch (statusCode) {
-      401 => MetricsApiFailureType.unauthorized,
-      403 => MetricsApiFailureType.forbidden,
-      404 => MetricsApiFailureType.notFound,
-      409 => MetricsApiFailureType.conflict,
-      429 => MetricsApiFailureType.rateLimited,
-      503 => MetricsApiFailureType.serverBusy,
-      final int status when status >= 300 && status < 400 =>
-        MetricsApiFailureType.redirect,
-      final int status when status >= 400 && status < 500 =>
-        MetricsApiFailureType.clientError,
-      final int status when status >= 500 => MetricsApiFailureType.serverError,
-      _ => MetricsApiFailureType.unexpectedStatus,
-    };
-    final body = _errorBody(response.data);
-    return MetricsApiException(
-      type: type,
-      path: path,
-      statusCode: statusCode,
-      code: body?.code,
-      message: body?.message,
-      retryAfter: response.headers.value('retry-after'),
-    );
-  }
-
-  final MetricsApiFailureType type;
-  final String path;
-  final int? statusCode;
-
-  /// Server error code such as `session_conflict`, never a raw body.
-  final String? code;
-
-  /// Safe server message for display.
-  final String? message;
-  final String? retryAfter;
-  final Object? cause;
-
-  @override
-  String toString() {
-    final status = statusCode == null ? '' : ', status: $statusCode';
-    final codePart = code == null ? '' : ', code: $code';
-    final causePart = cause == null ? '' : ', cause: $cause';
-    return 'MetricsApiException(${type.name}, path: $path$status$codePart$causePart)';
-  }
-}
-
-class ApiNotConfigured extends MetricsApiException {
-  const ApiNotConfigured()
-    : super(type: MetricsApiFailureType.notConfigured, path: '');
-}
-
-class _ErrorBody {
-  const _ErrorBody(this.code, this.message);
-
-  final String? code;
-  final String? message;
-}
-
-_ErrorBody? _errorBody(Object? data) {
-  if (data == null) return null;
-  Object? raw;
-  try {
-    raw = data is String ? jsonDecode(data) : data;
-  } catch (_) {
-    return null;
-  }
-  if (raw is! Map) return null;
-  final error = raw['error'];
-  if (error is! Map) return null;
-  final code = error['code'];
-  final message = error['message'];
-  return _ErrorBody(
-    code is String ? code : null,
-    message is String ? message : null,
-  );
-}
 
 /// Signs and sends every authenticated request through one code path.
 class MetricsApiTransport {
@@ -230,7 +114,7 @@ class MetricsApiTransport {
   void _ensureSuccess(String path, Response<dynamic> response) {
     final status = response.statusCode;
     if (status != null && status >= 200 && status < 300) return;
-    throw MetricsApiException.forResponse(path: path, response: response);
+    throw ApiException.forResponse(path: path, response: response);
   }
 
   Map<String, dynamic> decodeJsonObject(
@@ -247,7 +131,7 @@ class MetricsApiTransport {
       }
       return Map<String, dynamic>.from(raw);
     } catch (error) {
-      throw MetricsApiException.malformed(path: path, cause: error);
+      throw ApiException.malformed(path: path, cause: error);
     }
   }
 }

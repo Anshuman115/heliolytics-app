@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/request_signer.dart';
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/services/daily_metrics_service.dart';
@@ -68,10 +68,10 @@ void main() {
       await expectLater(
         _service(mocked.dio).fetchDay(_dayKey),
         throwsA(
-          isA<MetricsApiException>().having(
+          isA<ApiException>().having(
             (e) => e.type,
             'type',
-            MetricsApiFailureType.malformedResponse,
+            ApiFailureType.malformedResponse,
           ),
         ),
       );
@@ -88,10 +88,10 @@ void main() {
       await expectLater(
         _service(mocked.dio).fetchDay(_dayKey),
         throwsA(
-          isA<MetricsApiException>().having(
+          isA<ApiException>().having(
             (e) => e.type,
             'type',
-            MetricsApiFailureType.serverError,
+            ApiFailureType.serverError,
           ),
         ),
       );

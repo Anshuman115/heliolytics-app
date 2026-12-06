@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import 'package:heliolytics/api/config/api_config_storage.dart';
 import 'package:heliolytics/api/metrics_api_transport.dart';
+import 'package:heliolytics/services/api_exception.dart';
 import 'package:heliolytics/api/signed_request.dart';
 import 'package:heliolytics/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/sync/ingest_request_encoder.dart';
@@ -35,7 +36,7 @@ class CloudSyncRepositoryImpl implements CloudSyncRepository {
       _prepared = null;
       return result;
     }
-    throw MetricsApiException.forResponse(path: ingestPath, response: response);
+    throw ApiException.forResponse(path: ingestPath, response: response);
   }
 
   /// Encodes and signs the body once per payload, so a retry resends the same
