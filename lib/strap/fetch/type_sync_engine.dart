@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show ZLibDecoder;
 import 'dart:typed_data';
 
 import 'package:heliolytics/strap/fetch/activity_parser.dart';
@@ -20,6 +21,10 @@ class TypeSyncEngine {
   /// Fixed window after the completion reply in which the next expected
   /// packets may still arrive. A receiver policy, not a strap guarantee.
   static const Duration _trailingWindow = Duration(milliseconds: 300);
+
+  /// First byte of the START reply's expansion: the compression flag
+  /// (`01` = zlib; absent or any other value = bytes as received).
+  static const int _compressionFlagOffset = 15;
 
   /// Longest silence tolerated while waiting for the START reply, and between
   /// messages while a page is arriving. Both fail the exchange.
@@ -56,9 +61,9 @@ class TypeSyncEngine {
         log?.call('  fetch 0x${code.toRadixString(16)} timed out');
         job.cancelTimers();
         if (_job == job) _job = null;
-        Future.sync(() => writeControl([_cmdAck, _ackKeep])).catchError(
-          (Object e) => log?.call('  timeout ack failed: $e'),
-        );
+        Future.sync(
+          () => writeControl([_cmdAck, _ackKeep]),
+        ).catchError((Object e) => log?.call('  timeout ack failed: $e'));
         return job.result(TypeFetchOutcome.timedOut);
       },
     );
@@ -110,6 +115,7 @@ class TypeSyncEngine {
     job.lastPacket = null;
     job.badPage = null;
     job.completionStatus = 0;
+    job.compressed = false;
     job.phase = _Phase.starting;
     _armIdle(job);
     _write(job, [
@@ -142,9 +148,7 @@ class TypeSyncEngine {
     final budget =
         strapRecordType(job.code)?.failedExchangeBudget ??
         defaultFailedExchangeBudget;
-    log?.call(
-      '  failed exchange ${job.failures} of $budget: $reason',
-    );
+    log?.call('  failed exchange ${job.failures} of $budget: $reason');
     if (job.failures >= budget) {
       _closeWith(job, TypeFetchOutcome.badPage);
       return;
@@ -194,6 +198,16 @@ class TypeSyncEngine {
         return;
       }
       job.roundStart = roundStart;
+      if (p.length > _compressionFlagOffset) {
+        final flag = p[_compressionFlagOffset];
+        job.compressed = flag == 0x01;
+        if (flag > 0x01) {
+          log?.call(
+            '  unknown compression flag 0x${flag.toRadixString(16)}, '
+            'bytes kept as received',
+          );
+        }
+      }
       log?.call(
         '  round ${job.rounds}: expect ${parsed.expected} pkts '
         'since ${roundStart.toIso8601String()}',
@@ -252,7 +266,18 @@ class TypeSyncEngine {
       _failExchange(job, problem);
       return;
     }
-    _ackAndPage();
+    final wire = job.data.toBytes();
+    var page = wire;
+    if (job.compressed && wire.isNotEmpty) {
+      try {
+        page = Uint8List.fromList(ZLibDecoder().convert(wire));
+      } on FormatException catch (e) {
+        log?.call('  inflate failed: $e');
+        _failExchange(job, 'inflate failed');
+        return;
+      }
+    }
+    _ackAndPage(job, page, wireLength: wire.length);
   }
 
   static bool _sameBytes(Uint8List a, Uint8List b) {
@@ -263,10 +288,7 @@ class TypeSyncEngine {
     return true;
   }
 
-  void _ackAndPage() {
-    final job = _job;
-    if (job == null) return;
-    final page = job.data.toBytes();
+  void _ackAndPage(_FetchJob job, Uint8List page, {required int wireLength}) {
     job.firstRoundStart ??= job.roundStart;
     if (page.isNotEmpty) {
       job.segments.add(
@@ -277,7 +299,12 @@ class TypeSyncEngine {
       );
     }
     job.allRaw.add(page);
-    log?.call('  round ${job.rounds}: ${page.length}B raw');
+    log?.call(
+      job.compressed
+          ? '  round ${job.rounds}: ${wireLength}B compressed -> '
+                '${page.length}B'
+          : '  round ${job.rounds}: ${page.length}B raw',
+    );
 
     final last = ActivityParser.lastSampleTime(
       strapRecordType(job.code),
@@ -357,6 +384,9 @@ class _FetchJob {
   Uint8List? lastPacket;
   String? badPage;
   int completionStatus = 0;
+
+  /// Whether this page's START reply flagged its bytes as zlib.
+  bool compressed = false;
   Timer? window;
   Timer? idle;
   int failures = 0;
@@ -365,6 +395,7 @@ class _FetchJob {
     window?.cancel();
     idle?.cancel();
   }
+
   int rounds = 0;
   final Completer<TypeFetchResult> completer = Completer<TypeFetchResult>();
 

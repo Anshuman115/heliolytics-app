@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show ZLibEncoder;
 import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
@@ -185,37 +186,56 @@ void main() {
     }
 
     test('in-order packets are accepted', () {
-      final (r, _) = page([pkt(0, [1]), pkt(1, [2]), pkt(2, [3])]);
+      final (r, _) = page([
+        pkt(0, [1]),
+        pkt(1, [2]),
+        pkt(2, [3]),
+      ]);
       expect(r.outcome, TypeFetchOutcome.complete);
       expect(r.raw, [1, 2, 3]);
     });
 
     test('an immediate byte-identical repeat is ignored', () {
-      final (r, _) = page([pkt(0, [1]), pkt(1, [2]), pkt(1, [2]), pkt(2, [3])]);
+      final (r, _) = page([
+        pkt(0, [1]),
+        pkt(1, [2]),
+        pkt(1, [2]),
+        pkt(2, [3]),
+      ]);
       expect(r.outcome, TypeFetchOutcome.complete);
       expect(r.raw, [1, 2, 3]);
     });
 
     test('a skipped index is a bad page and keeps no bytes', () {
-      final (r, writes) = page([pkt(0, [1]), pkt(2, [3])], code: 0x05);
+      final (r, writes) = page([
+        pkt(0, [1]),
+        pkt(2, [3]),
+      ], code: 0x05);
       expect(r.outcome, TypeFetchOutcome.badPage);
       expect(r.raw, isEmpty);
       expect(writes.last, [0x03, 0x09]);
     });
 
     test('a repeated index with different bytes is a bad page', () {
-      final (r, _) = page([pkt(0, [1]), pkt(0, [9])], code: 0x05);
+      final (r, _) = page([
+        pkt(0, [1]),
+        pkt(0, [9]),
+      ], code: 0x05);
       expect(r.outcome, TypeFetchOutcome.badPage);
       expect(r.raw, isEmpty);
     });
 
     test('a first packet that is not index 0 is a bad page', () {
-      final (r, _) = page([pkt(1, [1])], code: 0x05);
+      final (r, _) = page([
+        pkt(1, [1]),
+      ], code: 0x05);
       expect(r.outcome, TypeFetchOutcome.badPage);
     });
 
     test('indexes wrap from 255 to 0 within a page', () {
-      final packets = [for (var i = 0; i < 257; i++) pkt(i & 0xFF, [i & 0x7F])];
+      final packets = [
+        for (var i = 0; i < 257; i++) pkt(i & 0xFF, [i & 0x7F]),
+      ];
       final (r, _) = page(packets);
       expect(r.outcome, TypeFetchOutcome.complete);
       expect(r.raw, hasLength(257));
@@ -223,9 +243,13 @@ void main() {
 
     test('any completion status other than 01 is a bad page', () {
       for (final status in [0x00, 0x02, 0x33]) {
-        final (r, _) = page([
-          pkt(0, [1]),
-        ], code: 0x05, completion: Uint8List.fromList([0x10, 0x02, status]));
+        final (r, _) = page(
+          [
+            pkt(0, [1]),
+          ],
+          code: 0x05,
+          completion: Uint8List.fromList([0x10, 0x02, status]),
+        );
         expect(r.outcome, TypeFetchOutcome.badPage, reason: '$status');
         expect(r.raw, isEmpty);
       }
@@ -280,7 +304,9 @@ void main() {
     test('an early completion whose final packet never arrives', () {
       // The CRC (step 8) is what reveals a missing tail. Until it is enforced
       // the page is accepted with the packets that arrived.
-      final (r, _) = page([pkt(0, [1])], wait: _window * 2);
+      final (r, _) = page([
+        pkt(0, [1]),
+      ], wait: _window * 2);
       expect(r.outcome, TypeFetchOutcome.complete);
       expect(r.raw, [1]);
     });
@@ -312,11 +338,7 @@ void main() {
     ];
     List<int> bytesPage(int n) => List.filled(n, 1);
 
-    ({
-      TypeSyncEngine engine,
-      List<List<int>> writes,
-      List<String> logs,
-    })
+    ({TypeSyncEngine engine, List<List<int>> writes, List<String> logs})
     newEngine() {
       final writes = <List<int>>[];
       final logs = <String>[];
@@ -403,10 +425,10 @@ void main() {
         expect(r.outcome, TypeFetchOutcome.complete);
         expect(r.raw, [1, 2]);
         expect(r.roundSegments.map((a) => a.byteOffset), [0]);
-        expect(
-          e.writes.where((w) => w[0] == 0x01),
-          [startBytes(0x0D, since), startBytes(0x0D, since)],
-        );
+        expect(e.writes.where((w) => w[0] == 0x01), [
+          startBytes(0x0D, since),
+          startBytes(0x0D, since),
+        ]);
       });
     });
 
@@ -416,8 +438,7 @@ void main() {
         final fetched = _capture(
           _fetch(e.engine, 0x01, since, timeout: const Duration(hours: 1)),
         );
-        Uint8List page(int n) =>
-            Uint8List.fromList([0, ...bytesPage(n)]);
+        Uint8List page(int n) => Uint8List.fromList([0, ...bytesPage(n)]);
         // Page 1: one bad exchange, then a good retry.
         e.engine.onControl(_startReply(expected: 1, start: since));
         e.engine.onData(Uint8List.fromList([3, 1]));
@@ -502,6 +523,153 @@ void main() {
     });
   });
 
+  group('per-page zlib decompression', () {
+    final since = DateTime(2026, 6, 30, 12);
+    final now = since.add(const Duration(minutes: 5));
+    final done = Uint8List.fromList([0x10, 0x02, 0x01]);
+    List<int> plain(int seed) => [for (var i = 0; i < 12; i++) seed + i];
+    List<int> zlib(List<int> b) => ZLibEncoder().convert(b);
+
+    /// One page: START reply [expansion] bytes, then [wire] split in packets.
+    ({TypeFetchResult? result, List<List<int>> writes, List<String> logs}) run(
+      int code,
+      List<({List<int> wire, List<int> expansion})> pages, {
+      int maxRounds = 20,
+    }) {
+      final writes = <List<int>>[];
+      final logs = <String>[];
+      TypeFetchResult? result;
+      fakeAsync((async) {
+        final engine = TypeSyncEngine(
+          (b) async => writes.add(List.of(b)),
+          now: () => now,
+          log: logs.add,
+        );
+        final fetched = _capture(
+          _fetch(
+            engine,
+            code,
+            since,
+            maxRounds: maxRounds,
+            timeout: const Duration(hours: 1),
+          ),
+        );
+        var start = since;
+        for (final page in pages) {
+          engine.onControl(
+            Uint8List.fromList([
+              ..._startReply(expected: 1, start: start),
+              ...page.expansion,
+            ]),
+          );
+          for (var i = 0, n = 0; i < page.wire.length; i += 5, n++) {
+            final end = i + 5 > page.wire.length ? page.wire.length : i + 5;
+            engine.onData(
+              Uint8List.fromList([n, ...page.wire.sublist(i, end)]),
+            );
+          }
+          engine.onControl(done);
+          async.elapse(_window);
+          start = start.add(const Duration(minutes: 3));
+        }
+        async.flushMicrotasks();
+        result = fetched();
+      });
+      return (result: result, writes: writes, logs: logs);
+    }
+
+    test('compressed pages give the same result as plain pages', () {
+      final plainRun = run(0x01, [
+        (wire: plain(1), expansion: const []),
+        (wire: plain(50), expansion: const []),
+      ]);
+      final zipped = run(0x01, [
+        (wire: zlib(plain(1)), expansion: const [0x01]),
+        (wire: zlib(plain(50)), expansion: const [0x01]),
+      ]);
+      expect(plainRun.result?.outcome, TypeFetchOutcome.complete);
+      expect(plainRun.result?.raw, hasLength(24));
+      expect(zipped.result?.outcome, plainRun.result?.outcome);
+      expect(zipped.result?.raw, plainRun.result?.raw);
+      expect(
+        zipped.result?.roundSegments.map((a) => (a.byteOffset, a.roundStart)),
+        plainRun.result?.roundSegments.map((a) => (a.byteOffset, a.roundStart)),
+      );
+      expect(zipped.writes, plainRun.writes);
+    });
+
+    test('a compressed page logs both sizes', () {
+      final wire = zlib(plain(1));
+      final r = run(0x0D, [
+        (wire: wire, expansion: const [0x01]),
+      ], maxRounds: 1);
+      expect(r.logs, contains('  round 1: ${wire.length}B compressed -> 12B'));
+    });
+
+    test('a corrupt stream fails the exchange and a good retry succeeds', () {
+      final bad = zlib(plain(1))..[0] = 0x00;
+      final r = run(0x0D, [
+        (wire: bad, expansion: const [0x01]),
+        (wire: zlib(plain(1)), expansion: const [0x01]),
+      ], maxRounds: 1);
+      final start = [0x01, 0x0D, ...HuamiTime.fromDateTime(since)];
+      expect(r.writes.where((w) => w[0] != 0x02).take(3), [
+        start,
+        [0x03, 0x09],
+        start,
+      ]);
+      expect(r.logs.any((l) => l.startsWith('  inflate failed')), isTrue);
+      expect(r.result?.outcome, TypeFetchOutcome.complete);
+      expect(r.result?.raw, plain(1));
+    });
+
+    test('a corrupt stream on a no-retry type is badPage with no bytes', () {
+      final bad = zlib(plain(1))..[0] = 0x00;
+      final r = run(0x05, [
+        (wire: bad, expansion: const [0x01]),
+      ]);
+      expect(r.result?.outcome, TypeFetchOutcome.badPage);
+      expect(r.result?.raw, isEmpty);
+    });
+
+    test('an absent flag keeps the bytes as received', () {
+      final wire = zlib(plain(1));
+      final r = run(0x0D, [(wire: wire, expansion: const [])], maxRounds: 1);
+      expect(r.result?.raw, wire);
+    });
+
+    test('flag 00 keeps valid zlib bytes as received', () {
+      final wire = zlib(plain(1));
+      final r = run(0x0D, [
+        (wire: wire, expansion: const [0x00]),
+      ], maxRounds: 1);
+      expect(r.result?.raw, wire);
+    });
+
+    test('an unknown flag keeps the bytes and is logged', () {
+      final wire = zlib(plain(1));
+      final r = run(0x0D, [
+        (wire: wire, expansion: const [0x02]),
+      ], maxRounds: 1);
+      expect(r.result?.raw, wire);
+      expect(
+        r.logs,
+        contains('  unknown compression flag 0x2, bytes kept as received'),
+      );
+    });
+
+    test('a retry decides the flag afresh', () {
+      final bad = zlib(plain(1))..[0] = 0x00;
+      final good = zlib(plain(1));
+      final r = run(0x0D, [
+        (wire: bad, expansion: const [0x01]),
+        (wire: good, expansion: const []),
+      ], maxRounds: 1);
+      expect(r.result?.outcome, TypeFetchOutcome.complete);
+      expect(r.result?.raw, good);
+    });
+  });
+
   group('one exchange at a time', () {
     final since = DateTime(2026, 6, 30, 12);
     final done = Uint8List.fromList([0x10, 0x02, 0x01]);
@@ -545,7 +713,10 @@ void main() {
         engine.onControl(_startReply(expected: 1, start: since));
         engine.onControl(_startReply(expected: 1, start: since));
         async.flushMicrotasks();
-        expect(writes.where((w) => w.length == 1 && w[0] == 0x02), hasLength(1));
+        expect(
+          writes.where((w) => w.length == 1 && w[0] == 0x02),
+          hasLength(1),
+        );
       });
     });
 
@@ -574,14 +745,17 @@ void main() {
       });
     }
 
-    test('a lost link fails every later fetch at once without writing', () async {
-      final writes = <List<int>>[];
-      final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
-      engine.abortDisconnected();
-      final result = await _fetch(engine, 0x01, since);
-      expect(result.outcome, TypeFetchOutcome.disconnected);
-      expect(writes, isEmpty);
-    });
+    test(
+      'a lost link fails every later fetch at once without writing',
+      () async {
+        final writes = <List<int>>[];
+        final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
+        engine.abortDisconnected();
+        final result = await _fetch(engine, 0x01, since);
+        expect(result.outcome, TypeFetchOutcome.disconnected);
+        expect(writes, isEmpty);
+      },
+    );
 
     test('the final ACK write resolves before the fetch completes', () {
       fakeAsync((async) {
@@ -646,31 +820,31 @@ void main() {
 
   test('0x06 pages from the final detail block timestamp', () {
     fakeAsync((async) {
-    final writes = <List<int>>[];
-    final engine = TypeSyncEngine((bytes) async {
-      writes.add(List<int>.from(bytes));
-    });
-    final since = DateTime(2026, 6, 26, 15);
-    final roundStart = DateTime(2026, 6, 28, 16, 41, 30);
-    final finalBlock = DateTime(2026, 6, 28, 17, 40, 21, 970);
+      final writes = <List<int>>[];
+      final engine = TypeSyncEngine((bytes) async {
+        writes.add(List<int>.from(bytes));
+      });
+      final since = DateTime(2026, 6, 26, 15);
+      final roundStart = DateTime(2026, 6, 28, 16, 41, 30);
+      final finalBlock = DateTime(2026, 6, 28, 17, 40, 21, 970);
 
-    final fetched = _capture(_fetch(engine, 0x06, since));
-    engine.onControl(_startReply(expected: 16, start: roundStart));
-    engine.onData(Uint8List.fromList([0, ..._detailBlock(finalBlock)]));
-    engine.onControl(Uint8List.fromList([0x10, 0x02, 0x01]));
-    async.elapse(_window);
+      final fetched = _capture(_fetch(engine, 0x06, since));
+      engine.onControl(_startReply(expected: 16, start: roundStart));
+      engine.onData(Uint8List.fromList([0, ..._detailBlock(finalBlock)]));
+      engine.onControl(Uint8List.fromList([0x10, 0x02, 0x01]));
+      async.elapse(_window);
 
-    expect(writes.last, [
-      0x01,
-      0x06,
-      ...HuamiTime.fromDateTime(finalBlock.add(const Duration(minutes: 1))),
-    ]);
+      expect(writes.last, [
+        0x01,
+        0x06,
+        ...HuamiTime.fromDateTime(finalBlock.add(const Duration(minutes: 1))),
+      ]);
 
-    engine.onControl(_startReply(expected: 0, start: finalBlock));
-    async.flushMicrotasks();
-    final result = fetched()!;
-    expect(result.raw, isNotEmpty);
-    expect(result.roundSegments, hasLength(1));
+      engine.onControl(_startReply(expected: 0, start: finalBlock));
+      async.flushMicrotasks();
+      final result = fetched()!;
+      expect(result.raw, isNotEmpty);
+      expect(result.roundSegments, hasLength(1));
     });
   });
 
@@ -678,62 +852,64 @@ void main() {
     'two 0x25 rounds retain both version bytes, payload bits and exact catalog offsets',
     () {
       fakeAsync((async) {
-      final writes = <List<int>>[];
-      final engine = TypeSyncEngine(
-        (bytes) async => writes.add(List<int>.from(bytes)),
-      );
-      final firstTime = DateTime(2026, 1, 2, 8);
-      final secondTime = firstTime.add(const Duration(hours: 1));
-      Uint8List round(DateTime timestamp, int sample) {
-        final bytes = Uint8List(66);
-        bytes[0] = 2;
-        ByteData.sublistView(
-          bytes,
-        ).setUint32(1, timestamp.millisecondsSinceEpoch ~/ 1000, Endian.little);
-        bytes[5] = sample;
-        return bytes;
-      }
+        final writes = <List<int>>[];
+        final engine = TypeSyncEngine(
+          (bytes) async => writes.add(List<int>.from(bytes)),
+        );
+        final firstTime = DateTime(2026, 1, 2, 8);
+        final secondTime = firstTime.add(const Duration(hours: 1));
+        Uint8List round(DateTime timestamp, int sample) {
+          final bytes = Uint8List(66);
+          bytes[0] = 2;
+          ByteData.sublistView(bytes).setUint32(
+            1,
+            timestamp.millisecondsSinceEpoch ~/ 1000,
+            Endian.little,
+          );
+          bytes[5] = sample;
+          return bytes;
+        }
 
-      final first = round(firstTime, 0xe4);
-      final second = round(secondTime, 0xe1);
-      final firstReply = _startReply(expected: 1, start: firstTime);
-      final secondReply = _startReply(expected: 1, start: secondTime);
-      final fetched = _capture(
-        _fetch(
-          engine,
+        final first = round(firstTime, 0xe4);
+        final second = round(secondTime, 0xe1);
+        final firstReply = _startReply(expected: 1, start: firstTime);
+        final secondReply = _startReply(expected: 1, start: secondTime);
+        final fetched = _capture(
+          _fetch(
+            engine,
+            0x25,
+            firstTime.subtract(const Duration(days: 1)),
+            maxRounds: 2,
+          ),
+        );
+        engine.onControl(firstReply);
+        engine.onData(Uint8List.fromList([0, ...first]));
+        engine.onControl(Uint8List.fromList([0x10, 2, 1]));
+        async.elapse(_window);
+        expect(writes.last, [
+          1,
           0x25,
-          firstTime.subtract(const Duration(days: 1)),
-          maxRounds: 2,
-        ),
-      );
-      engine.onControl(firstReply);
-      engine.onData(Uint8List.fromList([0, ...first]));
-      engine.onControl(Uint8List.fromList([0x10, 2, 1]));
-      async.elapse(_window);
-      expect(writes.last, [
-        1,
-        0x25,
-        ...HuamiTime.fromDateTime(firstTime.add(const Duration(minutes: 1))),
-      ]);
-      engine.onControl(secondReply);
-      engine.onData(Uint8List.fromList([0, ...second]));
-      engine.onControl(Uint8List.fromList([0x10, 2, 1]));
-      async.elapse(_window);
-      final result = fetched()!;
-      final raw = result.raw;
-      expect(raw, [...first, ...second]);
-      expect(raw[0], 2);
-      expect(raw[66], 2);
-      expect(raw[5], 0xe4);
-      expect(raw[71], 0xe1);
-      expect(result.roundSegments.map((segment) => segment.byteOffset), [
-        0,
-        66,
-      ]);
-      expect(result.roundSegments.map((segment) => segment.roundStart), [
-        HuamiTime.parseStartDate(firstReply)!.start,
-        HuamiTime.parseStartDate(secondReply)!.start,
-      ]);
+          ...HuamiTime.fromDateTime(firstTime.add(const Duration(minutes: 1))),
+        ]);
+        engine.onControl(secondReply);
+        engine.onData(Uint8List.fromList([0, ...second]));
+        engine.onControl(Uint8List.fromList([0x10, 2, 1]));
+        async.elapse(_window);
+        final result = fetched()!;
+        final raw = result.raw;
+        expect(raw, [...first, ...second]);
+        expect(raw[0], 2);
+        expect(raw[66], 2);
+        expect(raw[5], 0xe4);
+        expect(raw[71], 0xe1);
+        expect(result.roundSegments.map((segment) => segment.byteOffset), [
+          0,
+          66,
+        ]);
+        expect(result.roundSegments.map((segment) => segment.roundStart), [
+          HuamiTime.parseStartDate(firstReply)!.start,
+          HuamiTime.parseStartDate(secondReply)!.start,
+        ]);
       });
     },
   );
