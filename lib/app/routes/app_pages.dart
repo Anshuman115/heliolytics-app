@@ -1,0 +1,87 @@
+import 'package:flutter/widgets.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
+import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
+import 'package:heliolytics/band_alerts/band_alerts_apps_screen.dart';
+import 'package:heliolytics/band_alerts/band_alerts_call_pattern_screen.dart';
+import 'package:heliolytics/band_alerts/band_alerts_settings_screen.dart';
+import 'package:heliolytics/app/data/models/activity_detail_payload.dart';
+import 'package:heliolytics/health/activity/activity_detail_screen.dart';
+import 'package:heliolytics/health/detail/metric_detail_screen.dart';
+import 'package:heliolytics/health/monitor/health_monitor_screen.dart';
+import 'package:heliolytics/health/stress/stress_monitor_screen.dart';
+import 'package:heliolytics/onboarding/auth_key_screen.dart';
+import 'package:heliolytics/onboarding/device_scan_screen.dart';
+import 'package:heliolytics/onboarding/intro_screen.dart';
+import 'package:heliolytics/onboarding/setup_backfill_days_screen.dart';
+import 'package:heliolytics/onboarding/setup_bluetooth_screen.dart';
+import 'package:heliolytics/onboarding/setup_connect_screen.dart';
+import 'package:heliolytics/onboarding/setup_permission_screen.dart';
+import 'package:heliolytics/profile/profile_overview_screen.dart';
+import 'package:heliolytics/profile/profile_screen.dart';
+import 'package:heliolytics/settings/about_screen.dart';
+import 'package:heliolytics/settings/api_settings_screen.dart';
+import 'package:heliolytics/settings/app_logs_screen.dart';
+import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_screen.dart';
+import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+
+abstract final class AppPages {
+  static const initial = Routes.home;
+
+  static final List<GetPage<void>> pages = [
+    _page(Routes.auth, () => const SetupAuthKeyScreen()),
+    _page(Routes.intro, () => const IntroScreen()),
+    _page(Routes.profile, () => const ProfileScreen()),
+    _page(Routes.profileView, () => const ProfileOverviewScreen()),
+    _page(Routes.home, () => const HelioShell()),
+    _page(
+      Routes.healthMonitorPattern,
+      () => HealthMonitorScreen(dayKey: _param(Routes.dayKeyParam)),
+    ),
+    _page(
+      Routes.stressPattern,
+      () => StressMonitorScreen(dayKey: _param(Routes.dayKeyParam)),
+    ),
+    _page(
+      Routes.metricPattern,
+      () => MetricDetailScreen(
+        dayKey: _param(Routes.dayKeyParam),
+        metricId: _param(Routes.metricIdParam),
+      ),
+    ),
+    _page(Routes.activityDetail, () {
+      final args = Get.arguments;
+      return ActivityDetailScreen(
+        payload: args is ActivityDetailPayload ? args : null,
+      );
+    }),
+    _page(Routes.settingsApi, () => const ApiSettingsScreen()),
+    _page(Routes.settingsAuthKey, () => const SettingsAuthKeyScreen()),
+    _page(Routes.settingsLogs, () => const AppLogsScreen()),
+    _page(Routes.settingsBandAlerts, () => const BandAlertsSettingsScreen()),
+    _page(Routes.settingsDiagnostics, () => const DiagnosticsScreen()),
+    _page(Routes.settingsAbout, () => const AboutScreen()),
+    _page(Routes.settingsBandAlertsApps, () => const BandAlertsAppsScreen()),
+    _page(
+      Routes.settingsBandAlertsCallPattern,
+      () => const BandAlertsCallPatternScreen(),
+    ),
+    _page(Routes.settingsBandAlertsAppPattern, () {
+      final args = Get.arguments;
+      return args is BandAlertsAppPatternArgs
+          ? BandAlertsAppPatternScreen(args: args)
+          : const BandAlertsAppsScreen();
+    }),
+    _page(Routes.setupBluetooth, () => const SetupBluetoothScreen()),
+    _page(Routes.setupPermission, () => const SetupPermissionScreen()),
+    _page(Routes.setupScan, () => const DeviceScanScreen()),
+    _page(Routes.setupConnect, () => const SetupConnectScreen()),
+    _page(Routes.setupBackfillDays, () => const SetupBackfillDaysScreen()),
+  ];
+
+  static GetPage<void> _page(String name, Widget Function() page) =>
+      GetPage(name: name, page: page, middlewares: [SetupGateMiddleware()]);
+
+  static String _param(String name) => Get.parameters[name]!;
+}

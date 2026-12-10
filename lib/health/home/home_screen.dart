@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_cloud_banner.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
-import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/home/home_activities_section.dart';
 import 'package:heliolytics/health/home/home_daily_insight.dart';

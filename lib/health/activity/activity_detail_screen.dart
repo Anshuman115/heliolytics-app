@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/ui/components/helio_empty_state.dart';
@@ -10,18 +10,18 @@ import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/health/activity/activity_detail_payload.dart';
-import 'package:heliolytics/models/activity_metric.dart';
-import 'package:heliolytics/models/hr_sample.dart';
+import 'package:heliolytics/app/data/models/activity_detail_payload.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
-import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/health/heart_rate/hr_chart_samples.dart';
-import 'package:heliolytics/health/heart_rate/hr_zones.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/hr_chart_samples.dart';
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/health/activity/sport_icons.dart';
 import 'package:heliolytics/health/heart_rate/hr_zone_bars.dart';
 import 'package:heliolytics/health/metric/minute_series_chart.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
-import 'package:heliolytics/ui/sample_window.dart';
+import 'package:heliolytics/app/core/utils/sample_window.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 
 class ActivityDetailScreen extends ConsumerWidget {

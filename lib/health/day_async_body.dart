@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
+import 'package:heliolytics/app/data/services/health/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/ui/components/helio_loading.dart';
 import 'package:heliolytics/ui/error_view.dart';
 

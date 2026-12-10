@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
-import 'package:heliolytics/health/stress/stress_zones.dart';
+import 'package:heliolytics/app/core/utils/stress_zones.dart';
 
 Color stressZoneColor(StressZone z) => stressGaugeColors[z.index];
 

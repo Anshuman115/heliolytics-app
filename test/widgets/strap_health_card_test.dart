@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/strap/health_config/strap_health_config.dart';
-import 'package:heliolytics/strap/health_config/strap_health_config_provider.dart';
-import 'package:heliolytics/strap/health_config/health_config_service.dart';
-import 'package:heliolytics/strap/health_config/strap_health_card.dart';
+import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/modules/strap/controllers/strap_health_config_provider.dart';
+import 'package:heliolytics/app/data/services/strap/health_config/health_config_service.dart';
+import 'package:heliolytics/app/modules/strap/views/strap_health_card.dart';
 
-import '../core/health_config_service_test.dart' show FakeHealthPort, response;
+import '../app/data/services/strap/health_config/health_config_service_test.dart' show FakeHealthPort, response;
 
 class UiNotifier extends StrapHealthConfigNotifier {
   final StrapHealthConfigState initial;

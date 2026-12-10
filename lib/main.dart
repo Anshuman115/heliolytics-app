@@ -4,21 +4,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
-import 'package:heliolytics/services/setup_state_service.dart';
+import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
-import 'package:heliolytics/strap/link/band_session_provider.dart';
-import 'package:heliolytics/sync/sync_orchestrator.dart';
-import 'package:heliolytics/viaduct/routes/app_pages.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
+import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/ui/components/helio_backdrop.dart';
 import 'package:heliolytics/ui/theme/helio_theme.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
-import 'package:heliolytics/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/core/secure_store/auth_key_store.dart';
-import 'package:heliolytics/core/secure_store/secure_key_store.dart';
-import 'package:heliolytics/health/data/cache_box_bootstrap.dart';
-import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/core/build_config.dart';
-import 'package:heliolytics/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/core/secure_store/secure_key_store.dart';
+import 'package:heliolytics/app/data/services/health/cache_box_bootstrap.dart';
+import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/core/build_config.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

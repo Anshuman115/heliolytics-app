@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
-import 'package:heliolytics/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/sync/sync_committer.dart';
-import 'package:heliolytics/sync/sync_orchestrator.dart';
-import 'package:heliolytics/api/error_messages.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/data/services/sync/sync_committer.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
+import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/ui/components/helio_cloud_banner.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
-import 'package:heliolytics/sync/sync_status_provider.dart';
+import 'package:heliolytics/app/data/services/sync/sync_status_provider.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/settings/settings_account_tile.dart';
-import 'package:heliolytics/strap/health_config/strap_health_card.dart';
+import 'package:heliolytics/app/modules/strap/views/strap_health_card.dart';
 import 'package:heliolytics/settings/device_status_card.dart';
 import 'package:heliolytics/settings/settings_menu_list.dart';
 

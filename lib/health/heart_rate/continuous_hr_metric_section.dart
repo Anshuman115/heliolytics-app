@@ -3,11 +3,11 @@ import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/models/day_metric.dart';
-import 'package:heliolytics/models/hr_sample.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
-import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/health/heart_rate/hr_chart_samples.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/hr_chart_samples.dart';
 import 'package:heliolytics/health/metric/metric_stats_row.dart';
 import 'package:heliolytics/health/metric/minute_series_chart.dart';
 

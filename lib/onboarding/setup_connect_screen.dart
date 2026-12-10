@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/onboarding/setup_step_page.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/sync/sync_orchestrator.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 
 enum _Attempt { connecting, connected, failed }
 

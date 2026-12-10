@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/health/monitor/health_monitor_readings.dart';
 import 'package:heliolytics/health/monitor/health_metric_card.dart';

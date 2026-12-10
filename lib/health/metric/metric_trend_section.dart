@@ -6,7 +6,7 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
-import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/health/metric/daily_metric_trend_chart.dart';
 import 'package:heliolytics/health/metric/metric_trend_controls.dart';
 

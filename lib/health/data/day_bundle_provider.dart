@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:heliolytics/models/day_bundle.dart';
-import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
-import 'package:heliolytics/services/api_exception.dart';
-import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/health/data/metrics_api_client.dart';
-import 'package:heliolytics/health/data/health_data_revision.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/health/metrics_api_client.dart';
+import 'package:heliolytics/app/data/services/health/health_data_revision.dart';
 
 /// Selected-day bundle: cache for finished days, three C3 requests otherwise.
 /// A configured API with no data returns an empty bundle, which is distinct

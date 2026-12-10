@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/band_alerts/band_alerts_call_pattern_provider.dart';
-import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
-import 'package:heliolytics/strap/vibration/vibration_pattern_form.dart';
+import 'package:heliolytics/app/data/models/vibration_pattern.dart';
+import 'package:heliolytics/app/modules/strap/views/vibration_pattern_form.dart';
 
 class BandAlertsCallPatternScreen extends ConsumerWidget {
   const BandAlertsCallPatternScreen({super.key});

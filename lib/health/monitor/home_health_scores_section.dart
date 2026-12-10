@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/health/monitor/health_monitor_readings.dart';
 import 'package:heliolytics/health/monitor/health_metric_grid.dart';

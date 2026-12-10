@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/health/stress/stress_zones.dart';
+import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_color.dart';
 
 class StressGauge extends StatelessWidget {

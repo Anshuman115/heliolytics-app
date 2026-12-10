@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:heliolytics/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 
 class FakeBandRadio implements BandRadio {
   FakeBandRadio([this.state = BandRadioState.ready]);

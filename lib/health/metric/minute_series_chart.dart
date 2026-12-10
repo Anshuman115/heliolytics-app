@@ -1,7 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:heliolytics/ui/chart_bounds.dart';
-import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/app/core/widgets/chart_bounds.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/health/metric/metric_chart_tooltip.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 

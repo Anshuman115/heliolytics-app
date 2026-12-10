@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/health/data/metrics_api_client.dart';
-import 'package:heliolytics/models/health_sample.dart';
-import 'package:heliolytics/models/hr_sample.dart';
-import 'package:heliolytics/models/temp_sample.dart';
+import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/health/metrics_api_client.dart';
+import 'package:heliolytics/app/data/models/health_sample.dart';
+import 'package:heliolytics/app/data/models/hr_sample.dart';
+import 'package:heliolytics/app/data/models/temp_sample.dart';
 
-import 'package:heliolytics/health/data/health_data_revision.dart';
-import 'package:heliolytics/services/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/health_data_revision.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 /// Heavy per-minute datasets (series, continuous HR, temperature) used only by
 /// detail/monitor screens. Loads lazily on first watch and is cached for the
 /// session; invalidated on sync.

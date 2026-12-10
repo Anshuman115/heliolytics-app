@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/core/ist_time.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
 
 /// Today's IST day key; re-evaluates at the next IST midnight, which also
 /// resets [selectedDayKeyProvider] to the new day. Timers can stall while the

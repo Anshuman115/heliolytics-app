@@ -1,6 +1,6 @@
 import 'dart:typed_data';
-import 'package:heliolytics/strap/link/crypto.dart';
-import 'package:heliolytics/strap/link/pairing_curve_b163.dart';
+import 'package:heliolytics/app/data/services/strap/link/crypto.dart';
+import 'package:heliolytics/app/data/services/strap/link/pairing_curve_b163.dart';
 
 void main() {
   final data = Uint8List.fromList([0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38]);

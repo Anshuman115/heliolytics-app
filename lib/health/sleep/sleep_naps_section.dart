@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/models/sleep_day.dart';
-import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/health/sleep/sleep_hypnogram_chart.dart';
 
 class SleepNapsSection extends StatelessWidget {

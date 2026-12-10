@@ -34,7 +34,7 @@ session warm while you stay in Settings, then closes on exit or after 2 min idle
 
 ## Enable sequence
 
-`BandAlertsInitService.run()` (`lib/band_alerts/band_alerts_init.dart`), after BLE auth:
+`BandAlertsInitService.run()` (`lib/app/data/services/band_alerts/band_alerts_init.dart`), after BLE auth:
 
 1. `ZeppServiceRegistry.requestServices(link)` : negotiate the strap's service list
 2. `NotificationChannelInit.initialize(link)` : returns `NotificationCaps` (defaults `v4`)
@@ -90,14 +90,14 @@ Out of scope: SMS-only, alarms, goals, idle alerts, reminders, strap-initiated a
 
 | File | Role |
 |---|---|
-| `lib/services/band_alerts_service.dart` | Mode state, readiness, serialised operations, one teardown path |
-| `lib/band_alerts/band_alerts_forwarder.dart` | OS event → strap payload; built by `BandAlertsService` |
-| `lib/strap/link/band_session_provider.dart` | The link mutex and leases |
-| `lib/band_alerts/band_alerts_init.dart` | Enable sequence |
-| `lib/strap/vibration/vibration_pattern_service.dart` | `0x0018` patterns |
-| `lib/band_alerts/phone_pair_service.dart` | `0x000b` pairing |
-| `lib/band_alerts/zepp_service_registry.dart` | Service negotiation |
-| `lib/band_alerts/band_alerts_permissions.dart` | OS permission checks |
+| `lib/app/data/services/band_alerts/band_alerts_service.dart` | Mode state, readiness, serialised operations, one teardown path |
+| `lib/app/data/services/band_alerts/band_alerts_forwarder.dart` | OS event → strap payload; built by `BandAlertsService` |
+| `lib/app/data/services/strap/link/band_session_provider.dart` | The link mutex and leases |
+| `lib/app/data/services/band_alerts/band_alerts_init.dart` | Enable sequence |
+| `lib/app/data/services/strap/vibration/vibration_pattern_service.dart` | `0x0018` patterns |
+| `lib/app/data/services/band_alerts/phone_pair_service.dart` | `0x000b` pairing |
+| `lib/app/data/services/band_alerts/zepp_service_registry.dart` | Service negotiation |
+| `lib/app/data/services/band_alerts/band_alerts_permissions.dart` | OS permission checks |
 | `android/.../WhatsAppCallDetector.kt` | Call detection |
 
 ## Protocol ground truth

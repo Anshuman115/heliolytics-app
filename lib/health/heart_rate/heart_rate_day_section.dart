@@ -6,8 +6,8 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
-import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
-import 'package:heliolytics/health/heart_rate/hr_chart_samples.dart';
+import 'package:heliolytics/app/modules/strap/controllers/live_hr_provider.dart';
+import 'package:heliolytics/app/core/utils/hr_chart_samples.dart';
 import 'package:heliolytics/health/metric/metric_stats_row.dart';
 import 'package:heliolytics/health/metric/minute_series_chart.dart';
 

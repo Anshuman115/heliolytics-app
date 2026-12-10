@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
-import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/health/activity/sport_icons.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
-import 'package:heliolytics/models/activity_metric.dart';
-import 'package:heliolytics/health/activity/activity_detail_payload.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/activity_detail_payload.dart';
 import 'package:heliolytics/health/activity/activity_row.dart';
 
 class HomeActivitiesSection extends StatelessWidget {

@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
-import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
+import 'package:heliolytics/app/modules/strap/controllers/live_hr_provider.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
 import 'package:heliolytics/health/monitor/health_monitor_readings.dart';
 import 'package:heliolytics/health/monitor/health_metric_grid.dart';
-import 'package:heliolytics/strap/live_hr/live_hr_button.dart';
+import 'package:heliolytics/app/modules/strap/views/live_hr_button.dart';
 import 'package:heliolytics/health/heart_rate/heart_rate_day_section.dart';
 import 'package:heliolytics/health/heart_rate/heart_rate_summary.dart';
-import 'package:heliolytics/strap/live_hr/live_hr_screen_lifecycle.dart';
+import 'package:heliolytics/app/modules/strap/views/live_hr_screen_lifecycle.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class HealthMonitorScreen extends ConsumerStatefulWidget {

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 void main() {

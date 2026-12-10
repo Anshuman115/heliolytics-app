@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/band_alerts/band_alerts_app_patterns_storage.dart';
-import 'package:heliolytics/band_alerts/band_alerts_call_pattern_storage.dart';
-import 'package:heliolytics/band_alerts/band_alerts_prefs_storage.dart';
-import 'package:heliolytics/services/band_alerts_service.dart';
-import 'package:heliolytics/strap/link/band_session_provider.dart';
+import 'package:heliolytics/app/data/services/band_alerts/band_alerts_app_patterns_storage.dart';
+import 'package:heliolytics/app/data/services/band_alerts/band_alerts_call_pattern_storage.dart';
+import 'package:heliolytics/app/data/services/band_alerts/band_alerts_prefs_storage.dart';
+import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 
 /// The only construction site of [BandAlertsService].
 final bandAlertsServiceProvider = Provider<BandAlertsService>((ref) {

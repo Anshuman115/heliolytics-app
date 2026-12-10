@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'package:heliolytics/models/day_bundle.dart';
-import 'package:heliolytics/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/health/monitor/metric_assessment.dart';
 import 'package:heliolytics/health/monitor/metric_baseline.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
-import 'package:heliolytics/health/stress/stress_zones.dart';
+import 'package:heliolytics/app/core/utils/stress_zones.dart';
 
 /// Minimum half-width of a typical band, per metric. Without a floor, a very
 /// steady metric yields a hair-thin band and every trivial wobble reads as

@@ -5,12 +5,12 @@ import 'package:heliolytics/ui/components/helio_insight_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/models/day_metric.dart';
-import 'package:heliolytics/models/hr_sample.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/metric_trend_provider.dart';
-import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/health/heart_rate/hr_zones.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/health/recovery/recovery_comparison_bar.dart';
 
 class StrainMetricSection extends ConsumerWidget {

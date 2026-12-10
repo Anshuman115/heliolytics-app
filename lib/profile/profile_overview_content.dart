@@ -3,10 +3,10 @@ import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/models/day_metric.dart';
-import 'package:heliolytics/profile/user_profile.dart';
-import 'package:heliolytics/core/day_key.dart';
-import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
 
 class ProfileIdentity extends StatelessWidget {
   const ProfileIdentity({super.key, required this.profile});

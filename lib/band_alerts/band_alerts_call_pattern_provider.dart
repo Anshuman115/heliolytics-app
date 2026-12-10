@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
-import 'package:heliolytics/services/band_alerts_service.dart';
-import 'package:heliolytics/strap/vibration/vibration_pattern.dart';
+import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
+import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 
 /// Old screens' view of [BandAlertsCallPattern] until Riverpod is removed
 /// (ticket 105).
