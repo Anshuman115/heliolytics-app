@@ -85,6 +85,9 @@ class BandLink implements BandLinkPort {
   bool _ready = false;
   Future<void>? _teardown;
 
+  /// Reports how far the current attempt has got, for the setup screens.
+  void Function(BandConnectPhase)? phaseTap;
+
   /// Connects and authenticates; null means the link is ready, otherwise the
   /// reason setup failed.
   Future<BandFailure?> connectAndAuth({
@@ -173,6 +176,7 @@ class BandLink implements BandLinkPort {
       _notifyHandler?.call(Uint8List.fromList(v));
     });
 
+    phaseTap?.call(BandConnectPhase.authenticating);
     log('→ starting handshake');
     await _auth!.start();
 

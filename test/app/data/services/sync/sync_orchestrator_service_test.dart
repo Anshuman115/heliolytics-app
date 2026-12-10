@@ -21,6 +21,7 @@ import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 
 import '../../../modules/strap/controllers/strap_health_config_provider_test.dart' show MemoryStore;
 import '../../../../support/fake_band_radio.dart';
+import '../../../../support/fake_band_scanner.dart';
 
 class _FetchLink extends BandLink {
   _FetchLink(this.outcome) : super((_) {}) {
@@ -132,6 +133,7 @@ Future<_Harness> _harness({bool paired = true}) async {
     session: h.session,
     auth: h.auth,
     radio: FakeBandRadio(),
+    scanner: FakeBandScanner(),
   );
   h.service = SyncOrchestratorService(
     band: h.band,
