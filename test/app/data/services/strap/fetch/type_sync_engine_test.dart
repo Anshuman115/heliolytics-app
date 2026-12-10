@@ -163,8 +163,8 @@ void main() {
     test('a page with no readable time is a normal stop', () {
       fakeAsync((async) {
         final engine = newEngine();
-        final fetched = _capture(_fetch(engine, 0x01, since));
-        engine.onControl(_startReply(expected: 1, start: since));
+        final fetched = _capture(_fetch(engine, 0x0D, since));
+        engine.onControl(_startReply(expected: 3, start: since));
         engine.onData(Uint8List.fromList([0, 1, 2, 3]));
         engine.onControl(complete);
         async.elapse(_window);
@@ -205,6 +205,7 @@ void main() {
     (TypeFetchResult, List<List<int>>) page(
       List<Uint8List> packets, {
       int code = 0x0D,
+      int? expected,
       Uint8List? completion,
       Duration wait = _window,
     }) {
@@ -213,7 +214,9 @@ void main() {
       fakeAsync((async) {
         final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
         final fetched = _capture(_fetch(engine, code, since));
-        engine.onControl(_startReply(expected: packets.length, start: since));
+        engine.onControl(
+          _startReply(expected: expected ?? packets.length, start: since),
+        );
         packets.forEach(engine.onData);
         engine.onControl(completion ?? done);
         async.elapse(wait);
@@ -239,7 +242,7 @@ void main() {
         pkt(1, [2]),
         pkt(1, [2]),
         pkt(2, [3]),
-      ]);
+      ], expected: 3);
       expect(r.outcome, TypeFetchOutcome.complete);
       expect(r.raw, [1, 2, 3]);
     });
@@ -353,7 +356,7 @@ void main() {
       fakeAsync((async) {
         final engine = TypeSyncEngine((_) async {});
         final fetched = _capture(_fetch(engine, 0x0D, since));
-        engine.onControl(_startReply(expected: 2, start: since));
+        engine.onControl(_startReply(expected: 1, start: since));
         engine.onData(pkt(0, [1]));
         engine.onControl(done);
         async.elapse(_window);
@@ -413,7 +416,7 @@ void main() {
             timeout: const Duration(hours: 1),
           ),
         );
-        e.engine.onControl(_startReply(expected: 3, start: since));
+        e.engine.onControl(_startReply(expected: 2, start: since));
         async.elapse(const Duration(seconds: 15));
         e.engine.onData(Uint8List.fromList([0, 1]));
         async.elapse(const Duration(seconds: 15));
@@ -892,10 +895,11 @@ void main() {
             DateTime.utc(2026, 6, 21, 5, 46),
           ),
         );
-        // The captured 15-byte START reply of research/06 section 2b.
+        // A 15-byte START reply with the captured header of research/06
+        // section 2b.
         e.engine.onControl(
           Uint8List.fromList([
-            0x10, 0x01, 0x01, 0x4f, 0x00, 0x00, 0x00,
+            0x10, 0x01, 0x01, 0x03, 0x00, 0x00, 0x00,
             0xea, 0x07, 0x06, 0x15, 0x0b, 0x10, 0x00, 0x16,
           ]),
         );
@@ -1639,6 +1643,129 @@ void main() {
         // The result reports no separate cursor; its only reported time is
         // the round start, which stays at the requested START.
         expect(result.roundStart, since);
+      });
+    });
+  });
+
+  group('START size check', () {
+    final since = DateTime.utc(2026, 6, 30, 12);
+    final done = Uint8List.fromList([0x10, 0x02, 0x01]);
+
+    test('a payload equal to the START size is accepted', () {
+      fakeAsync((async) {
+        final engine = TypeSyncEngine((_) async {});
+        final fetched = _capture(_fetch(engine, 0x0D, since));
+        engine.onControl(_startReply(expected: 6, start: since));
+        engine.onData(Uint8List.fromList([0, ...List.filled(6, 1)]));
+        engine.onControl(done);
+        async.elapse(_window);
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, hasLength(6));
+      });
+    });
+
+    test('a payload that is a multiple of the START size is accepted', () {
+      fakeAsync((async) {
+        final engine = TypeSyncEngine((_) async {});
+        final fetched = _capture(_fetch(engine, 0x0D, since));
+        engine.onControl(_startReply(expected: 6, start: since));
+        engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
+        engine.onControl(done);
+        async.elapse(_window);
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, hasLength(12));
+      });
+    });
+
+    test('a short page is badPage and keeps the pages before it', () {
+      fakeAsync((async) {
+        final logs = <String>[];
+        final engine = TypeSyncEngine((_) async {}, log: logs.add);
+        final last = since.add(const Duration(minutes: 2));
+        final fetched = _capture(
+          _fetch(engine, 0x3A, since, timeout: const Duration(hours: 1)),
+        );
+        engine.onControl(_startReply(expected: 6, start: since));
+        engine.onData(
+          Uint8List.fromList([0, ..._epochPayload([since, last], 6)]),
+        );
+        engine.onControl(done);
+        async.elapse(_window);
+
+        engine.onControl(
+          _startReply(
+            expected: 6,
+            start: last.add(const Duration(seconds: 1)),
+          ),
+        );
+        engine.onData(Uint8List.fromList([0, 1, 2, 3, 4]));
+        engine.onControl(done);
+        async.elapse(_window);
+
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.badPage);
+        expect(result.raw, _epochPayload([since, last], 6));
+        expect(result.roundSegments, hasLength(1));
+        expect(logs, contains('  bad page: payload 4 below START size 6'));
+      });
+    });
+
+    test('a payload the START size does not divide is badPage', () {
+      fakeAsync((async) {
+        final logs = <String>[];
+        final engine = TypeSyncEngine((_) async {}, log: logs.add);
+        final fetched = _capture(_fetch(engine, 0x0D, since));
+        engine.onControl(_startReply(expected: 4, start: since));
+        engine.onData(Uint8List.fromList([0, ...List.filled(6, 1)]));
+        engine.onControl(done);
+        async.elapse(_window);
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.badPage);
+        expect(result.raw, isEmpty);
+        expect(
+          logs,
+          contains(
+            '  bad page: START size 4 does not divide payload 6',
+          ),
+        );
+      });
+    });
+
+    test('0x01 counts records, not bytes', () {
+      fakeAsync((async) {
+        final engine = TypeSyncEngine((_) async {});
+        final fetched = _capture(_fetch(engine, 0x01, since));
+        engine.onControl(_startReply(expected: 2, start: since));
+        engine.onData(Uint8List.fromList([0, ...List.filled(16, 1)]));
+        engine.onControl(done);
+        async.elapse(_window);
+
+        engine.onControl(
+          _startReply(
+            expected: 0,
+            start: since.add(const Duration(minutes: 2)),
+          ),
+        );
+        async.flushMicrotasks();
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, hasLength(16));
+      });
+    });
+
+    test('an exempt type may be smaller than the START size', () {
+      fakeAsync((async) {
+        final engine = TypeSyncEngine((_) async {});
+        final fetched = _capture(_fetch(engine, 0x50, since));
+        engine.onControl(_startReply(expected: 10, start: since));
+        engine.onData(Uint8List.fromList([0, 1, 2, 3, 4]));
+        engine.onControl(done);
+        async.elapse(_window);
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, [1, 2, 3, 4]);
       });
     });
   });

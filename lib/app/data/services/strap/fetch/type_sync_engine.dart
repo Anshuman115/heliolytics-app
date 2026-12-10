@@ -9,6 +9,9 @@ import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/huami_time.dart';
 
+/// Types whose payload may be smaller than the START size (ticket 123).
+const Set<int> startSizeExemptTypes = {60, 80, 84};
+
 /// Huami activity-fetch over plaintext GATT (control 0x0004, data 0x0005).
 /// Protocol: [0x01,type]+HuamiTime → meta reply [0x10,0x01,status,expected,date]
 /// → [0x02] fetch → data on 0x0005 [counter,payload..] → [0x03,0x09] ack (keep).
@@ -329,7 +332,29 @@ class TypeSyncEngine {
         return;
       }
     }
+    final sizeProblem = _sizeProblem(job, page);
+    if (sizeProblem != null) {
+      log?.call('  bad page: $sizeProblem');
+      _closeWith(job, TypeFetchOutcome.badPage);
+      return;
+    }
     _ackAndPage(job, page, wireLength: wire.length);
+  }
+
+  /// Why [page] does not fit the START size, or null when it fits.
+  String? _sizeProblem(_FetchJob job, Uint8List page) {
+    if (job.expected <= 0) return null;
+    if (startSizeExemptTypes.contains(job.code)) return null;
+    final count = job.code == 0x01
+        ? page.length ~/ strapRecordType(0x01)!.strideFor(page.length)
+        : page.length;
+    if (count < job.expected) {
+      return 'payload $count below START size ${job.expected}';
+    }
+    if (count % job.expected != 0) {
+      return 'START size ${job.expected} does not divide payload $count';
+    }
+    return null;
   }
 
   static String _startStatusName(int status) =>
