@@ -63,6 +63,9 @@ class _FetchLink extends BandLink {
   final Set<int> throwOn = {};
   Uint8List? endpointListReply;
   int endpointListReads = 0;
+  int clockWrites = 0;
+  bool fetched = false;
+  void Function()? onClockWrite;
   bool ready = true;
 
   @override
@@ -91,9 +94,17 @@ class _FetchLink extends BandLink {
   }) async {}
 
   @override
+  Future<bool> writeClock() async {
+    clockWrites++;
+    onClockWrite?.call();
+    return true;
+  }
+
+  @override
   Future<TypeFetchResult> fetchCode(int code, DateTime since) async {
     sinceByCode[code] = since;
     if (throwOn.contains(code)) throw StateError('code $code failed');
+    fetched = true;
     return results[code] ?? _result(const []);
   }
 
@@ -108,6 +119,7 @@ class _FakeSession extends BandSession {
   Map<int, TypeFetchResult> results = _oneSession();
   Set<int> throwOn = {};
   Uint8List? endpointListReply;
+  void Function(_FetchLink link)? onLink;
   _FetchLink? current;
 
   @override
@@ -124,11 +136,11 @@ class _FakeSession extends BandSession {
     connects++;
     final f = failure;
     if (f != null) return BandConnectFailed(f);
-    return BandConnected(
-      current = _FetchLink(results)
-        ..throwOn.addAll(throwOn)
-        ..endpointListReply = endpointListReply,
-    );
+    final link = current = _FetchLink(results)
+      ..throwOn.addAll(throwOn)
+      ..endpointListReply = endpointListReply;
+    onLink?.call(link);
+    return BandConnected(link);
   }
 
   @override
@@ -326,6 +338,23 @@ void main() {
     expect(h.session.connects, 1, reason: 'second sync reuses the link');
     expect(h.link.endpointListReads, 1);
     expect(h.repository.requests, hasLength(2));
+  });
+
+  test('a finished sync writes the strap clock once, after the fetch, on the lease', () async {
+    final h = await _harness();
+    BandSessionOp? opAtWrite;
+    var fetchedAtWrite = false;
+    h.session.onLink = (link) => link.onClockWrite = () {
+      opAtWrite = _op(h);
+      fetchedAtWrite = link.fetched;
+    };
+
+    final outcome = await h.service.connect();
+
+    expect(outcome, isA<SyncAccepted>());
+    expect(h.link.clockWrites, 1);
+    expect(fetchedAtWrite, isTrue);
+    expect(opAtWrite, BandSessionOp.sync);
   });
 
   test(

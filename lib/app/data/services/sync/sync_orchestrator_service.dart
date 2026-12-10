@@ -212,12 +212,14 @@ class SyncOrchestratorService extends GetxService {
                 ? '• endpoint list unavailable; every endpoint is asked'
                 : '✓ endpoint list: ${endpointList.entries.length} endpoints',
           );
-          return fetchSession(
+          final session = await fetchSession(
             client: link,
             deviceMac: await _auth.readMac(),
             plan: plan,
             strapConfig: strapConfig,
           );
+          await link.writeClock();
+          return session;
         });
       } on BandUnavailable catch (e) {
         return _finish(SyncFailed(e.message));

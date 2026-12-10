@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:heliolytics/app/data/services/strap/clock/strap_clock_write.dart';
 import 'package:heliolytics/app/data/services/strap/endpoint_list/strap_endpoint_list.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
@@ -241,8 +242,38 @@ class BandLink implements BandLinkPort {
       log('• live HR char not found — streaming unavailable');
     }
 
+    await writeClock();
     log('✓ post-auth setup complete — ready to fetch');
     return true;
+  }
+
+  /// Writes the phone's local time and zone to the strap (ticket 131). A
+  /// failure is logged and keeps the link up (decision 2026-12-10); the write
+  /// is retried after the next finished sync.
+  Future<bool> writeClock() async {
+    try {
+      final first = awaitEndpointPayload(strapClockEndpoint);
+      await sendEndpointPayload(
+        strapClockEndpoint,
+        encodePhoneClockWrite(DateTime.now()),
+        encrypt: false,
+      );
+      var reply = await first;
+      // The strap may send `02 02` before the `06 01` acknowledgement.
+      if (reply != null && reply.isNotEmpty && !isClockSetReply(reply)) {
+        reply = await awaitEndpointPayload(strapClockEndpoint);
+      }
+      if (reply != null && isClockSetReply(reply)) {
+        log('✓ strap clock set');
+        return true;
+      }
+      log('• strap clock write: no 06 01 reply (link kept)');
+      return false;
+    } catch (e) {
+      _cancelEndpointPayload(strapClockEndpoint);
+      log('• strap clock write failed: $e (link kept)');
+      return false;
+    }
   }
 
   /// Fetches one production record type within its table budget.
