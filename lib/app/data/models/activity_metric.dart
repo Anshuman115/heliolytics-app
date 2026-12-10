@@ -63,6 +63,7 @@ class ActivityMetric {
 
   /// The server's row id, once the list route serves it; it addresses the
   /// detail route.
+  @JsonKey(includeIfNull: false)
   final String? id;
   final int? calories;
   final int? avgHr;

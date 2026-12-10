@@ -36,7 +36,7 @@ Map<String, dynamic> _$ActivityMetricToJson(ActivityMetric instance) =>
       'sportType': instance.sportType,
       'sportName': instance.sportName,
       'hasDetail': instance.hasDetail,
-      'id': instance.id,
+      'id': ?instance.id,
       'calories': instance.calories,
       'avgHr': instance.avgHr,
       'maxHr': instance.maxHr,
