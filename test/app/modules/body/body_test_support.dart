@@ -6,11 +6,13 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/compact_series_packet.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -20,6 +22,12 @@ import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
 
 const String bodyDay = '2026-11-30';
+
+/// The server note line for this screen's data-note state.
+DayNotes bodyNotes() => const DayNotes(
+  dayKey: bodyDay,
+  notes: {'day-details.body': 'five off'},
+);
 
 /// 10:00 IST on Monday 30 November 2026.
 DateTime bodyNow() => DateTime.utc(2026, 11, 30, 4, 30);
@@ -34,6 +42,8 @@ class _MockDailyMetrics extends Mock implements DailyMetricsService {}
 class _MockSeries extends Mock implements MetricSeriesService {}
 
 class _MockYourNormal extends Mock implements YourNormalService {}
+
+class _MockNotes extends Mock implements NotesService {}
 
 class _MockAuthStorage extends Mock implements AuthKeyStorage {}
 
@@ -67,6 +77,7 @@ class BodyFixture {
   final _MockDailyMetrics _metrics = _MockDailyMetrics();
   final _MockSeries _series = _MockSeries();
   final _MockYourNormal _normal = _MockYourNormal();
+  final _MockNotes _notes = _MockNotes();
   final _MockAuthStorage _auth = _MockAuthStorage();
   final _MockSync _sync = _MockSync();
   final FakeLiveHr liveHr = FakeLiveHr();
@@ -74,11 +85,13 @@ class BodyFixture {
   DailyMetricsService get metricsService => _metrics;
   MetricSeriesService get seriesService => _series;
   YourNormalService get normalService => _normal;
+  NotesService get notesService => _notes;
   AuthKeyStorage get authStorage => _auth;
   SyncOrchestratorService get sync => _sync;
 
   bool _pending = false;
   bool _fails = false;
+  bool _notesFail = false;
   bool _emptyDay = false;
   HrDetail? _detail;
   YourNormal? _bands;
@@ -151,6 +164,11 @@ class BodyFixture {
 
   void error() {
     _fails = true;
+  }
+
+  /// The notes request fails while the day request still succeeds.
+  void notesFail() {
+    _notesFail = true;
   }
 
   void setLive(LiveHrState state) => _live = state;
@@ -227,12 +245,22 @@ class BodyFixture {
     );
     when(() => _auth.readBattery()).thenAnswer((_) async => 84);
     when(() => _sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => _notes.fetchDay(bodyDay)).thenAnswer((_) async {
+      if (_notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return bodyNotes();
+    });
 
     final controller = BodyController(
       dayKey: bodyDay,
       metrics: _metrics,
       series: _series,
       normal: _normal,
+      notes: _notes,
       auth: _auth,
       liveHr: liveHr,
       sync: _sync,

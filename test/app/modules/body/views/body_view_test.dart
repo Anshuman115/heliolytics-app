@@ -152,12 +152,24 @@ void main() {
     expect(find.text('Not synced'), findsOneWidget);
   });
 
-  testWidgets('out of range names the off tiles', (tester) async {
+  testWidgets('out of range names the off tiles and the server note', (
+    tester,
+  ) async {
     await _pump(tester, BodyFixture()..outOfRange());
 
+    expect(find.text('five off'), findsOneWidget);
     expect(find.text('4 off'), findsOneWidget);
     expect(find.text('high'), findsNWidgets(3));
     expect(find.text('low'), findsOneWidget);
+  });
+
+  testWidgets('a missing server note leaves the hero note out', (
+    tester,
+  ) async {
+    await _pump(tester, BodyFixture()..outOfRange()..notesFail());
+
+    expect(find.text('five off'), findsNothing);
+    expect(find.text('HEART RATE'), findsOneWidget);
   });
 
   testWidgets('an empty day offers a sync', (tester) async {
