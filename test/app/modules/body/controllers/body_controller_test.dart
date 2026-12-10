@@ -229,6 +229,26 @@ void main() {
     expect(controller.pageState, BodyPageState.error);
   });
 
+  test('the day notes are fetched for the same day and read the slot', () async {
+    final fixture = BodyFixture()..latest();
+    final controller = fixture.put();
+    await pumpEventQueue();
+
+    verify(() => fixture.notesService.fetchDay(bodyDay)).called(1);
+    expect(controller.dayNotes.value?.dayKey, bodyDay);
+    expect(controller.note, 'five off');
+  });
+
+  test('a failed notes fetch leaves the note null and still loads', () async {
+    final controller = (BodyFixture()..latest()..notesFail()).put();
+    await pumpEventQueue();
+
+    expect(controller.status.value, LoadStatus.ready);
+    expect(controller.pageState, BodyPageState.latest);
+    expect(controller.dayNotes.value, isNull);
+    expect(controller.note, isNull);
+  });
+
   test('syncNow connects once and then reloads the day', () async {
     final fixture = BodyFixture()..emptyDay();
     final controller = fixture.put();

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/app/modules/body/views/body_copy.dart';
@@ -26,6 +27,7 @@ class BodyHrHero extends StatelessWidget {
     final state = controller.pageState;
     final live = controller.live.value;
     final accentStatus = state == BodyPageState.live;
+    final note = _note(state, controller);
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
@@ -124,23 +126,12 @@ class BodyHrHero extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: TdSize.sp6),
-              Flexible(
-                child: Text(
-                  _note(state, controller),
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.visible,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsValueLg,
-                    fontWeight: TdWeight.fwSemibold,
-                    color: colors.acx,
-                    height: 26 / TdSize.fsValueLg,
-                  ),
+              if (note != null) ...[
+                const SizedBox(width: TdSize.sp6),
+                Flexible(
+                  child: TdHandNote(note, size: TdHandNoteSize.compact),
                 ),
-              ),
+              ],
             ],
           ),
           if (state == BodyPageState.live)
@@ -167,18 +158,25 @@ class BodyHrHero extends StatelessWidget {
     };
   }
 
-  static String _note(BodyPageState state, BodyController controller) {
+  static String? _note(BodyPageState state, BodyController controller) {
     return switch (state) {
-      BodyPageState.latest => 'steady',
-      BodyPageState.live => 'now',
-      BodyPageState.connecting => 'one sec',
-      BodyPageState.resting => 'resting',
-      BodyPageState.noData => 'no beats',
-      BodyPageState.outOfRange =>
-        '${BodyCopy.countWord(controller.offCount)} off',
-      BodyPageState.baseline => 'learning you',
-      BodyPageState.spo2Missing => 'no SpO2',
-      _ => 'steady',
+      BodyPageState.outOfRange => controller.note,
+      BodyPageState.latest ||
+      BodyPageState.hrDetail ||
+      BodyPageState.noSecondBySecondData ||
+      BodyPageState.noSpotReadings ||
+      BodyPageState.spotReadings ||
+      BodyPageState.startFailed ||
+      BodyPageState.strapLost => BodyCopy.noteSteady,
+      BodyPageState.live => BodyCopy.noteNow,
+      BodyPageState.connecting => BodyCopy.noteOneSec,
+      BodyPageState.resting => BodyCopy.noteResting,
+      BodyPageState.noData => BodyCopy.noteNoBeats,
+      BodyPageState.baseline => BodyCopy.noteLearningYou,
+      BodyPageState.spo2Missing => BodyCopy.noteNoSpo2,
+      BodyPageState.emptyDay ||
+      BodyPageState.loading ||
+      BodyPageState.error => null,
     };
   }
 }

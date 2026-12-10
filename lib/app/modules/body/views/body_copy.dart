@@ -11,6 +11,14 @@ abstract final class BodyCopy {
   static const String waiting = 'Waiting for first beat';
   static const String bpm = 'bpm';
 
+  static const String noteSteady = 'steady';
+  static const String noteNow = 'now';
+  static const String noteOneSec = 'one sec';
+  static const String noteResting = 'resting';
+  static const String noteNoBeats = 'no beats';
+  static const String noteLearningYou = 'learning you';
+  static const String noteNoSpo2 = 'no SpO2';
+
   static const String vitals = 'VITALS';
   static const String allNormal = 'All normal';
   static const String building = 'Building';
@@ -95,16 +103,5 @@ abstract final class BodyCopy {
     StressZone.low => 'Low \u00b7 open',
     StressZone.medium => 'Medium \u00b7 open',
     StressZone.high => 'High \u00b7 open',
-  };
-
-  /// `four` when Pen spells the count in the hero note.
-  static String countWord(int count) => switch (count) {
-    1 => 'one',
-    2 => 'two',
-    3 => 'three',
-    4 => 'four',
-    5 => 'five',
-    6 => 'six',
-    _ => '$count',
   };
 }
