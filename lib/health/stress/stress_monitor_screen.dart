@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
@@ -11,7 +11,7 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/stress/stress_day_body.dart';
-import 'package:heliolytics/models/health_sample.dart';
+import 'package:heliolytics/app/data/models/health_sample.dart';
 
 class StressMonitorScreen extends ConsumerWidget {
   final String dayKey;

@@ -1,13 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/core/secure_store/auth_key_store.dart';
-import 'package:heliolytics/health/data/daily_bundle_cache_storage.dart';
-import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/health/data/metrics_api_client.dart';
-import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
+import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/health/metrics_api_client.dart';
+import 'package:heliolytics/app/core/day_key.dart';
 
 void main() {
   test('a failed bundle fetch never writes the historical cache', () async {

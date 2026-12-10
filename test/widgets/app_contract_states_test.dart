@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/models/day_bundle.dart';
-import 'package:heliolytics/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/services/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/ui/error_view.dart';
 
 const _dayKey = '2026-08-01';

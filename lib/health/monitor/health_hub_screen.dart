@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/health/metric/recovery_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/health/day_async_body.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
@@ -10,15 +10,15 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/strap/live_hr/live_hr_provider.dart';
+import 'package:heliolytics/app/modules/strap/controllers/live_hr_provider.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
-import 'package:heliolytics/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/monitor/health_baseline_card.dart';
 import 'package:heliolytics/health/monitor/health_signals_card.dart';
-import 'package:heliolytics/strap/live_hr/live_hr_button.dart';
+import 'package:heliolytics/app/modules/strap/views/live_hr_button.dart';
 import 'package:heliolytics/health/monitor/home_health_scores_section.dart';
-import 'package:heliolytics/strap/live_hr/live_hr_screen_lifecycle.dart';
+import 'package:heliolytics/app/modules/strap/views/live_hr_screen_lifecycle.dart';
 
 class HealthHubScreen extends ConsumerStatefulWidget {
   const HealthHubScreen({super.key});

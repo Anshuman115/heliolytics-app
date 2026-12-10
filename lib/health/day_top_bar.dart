@@ -4,7 +4,7 @@ import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/ui/components/helio_date_nav.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/day_picker.dart';
-import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
 
 class DayTopBar extends ConsumerWidget implements PreferredSizeWidget {
   const DayTopBar({

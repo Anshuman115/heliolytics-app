@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 
 class HealthSignalRow extends StatelessWidget {

@@ -3,8 +3,8 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/health/heart_rate/hr_zones.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/health/heart_rate/hr_zone_colors.dart';
 
 class HrZoneBars extends StatelessWidget {

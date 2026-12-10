@@ -3,8 +3,8 @@ import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/profile/user_profile.dart';
-import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
 
 class SettingsAccountTile extends StatelessWidget {
   const SettingsAccountTile({super.key, required this.profile, this.onTap});

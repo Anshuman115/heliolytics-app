@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/ui/hatch.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/hatch.dart';
 
 class SleepStageRow extends StatelessWidget {
   final String label;

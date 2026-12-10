@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/api/config/api_config.dart';
-import 'package:heliolytics/api/config/api_config_form_provider.dart';
-import 'package:heliolytics/api/config/api_config_storage.dart';
-import 'package:heliolytics/api/error_messages.dart';
-import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
-import 'package:heliolytics/health/data/metrics_api_client.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
+import 'package:heliolytics/app/modules/cloud_api_settings/controllers/api_config_form_provider.dart';
+import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/core/utils/error_messages.dart';
+import 'package:heliolytics/app/data/services/health/health_data_refresh_coordinator.dart';
+import 'package:heliolytics/app/data/services/health/metrics_api_client.dart';
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_secondary_button.dart';
 import 'package:heliolytics/ui/components/helio_text_field.dart';

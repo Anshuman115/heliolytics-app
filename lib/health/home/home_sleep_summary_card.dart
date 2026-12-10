@@ -4,10 +4,10 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/models/sleep_day.dart';
-import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/health/sleep/sleep_colors.dart';
-import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/health/sleep/sleep_summary.dart';
 
 class HomeSleepSummaryCard extends StatelessWidget {

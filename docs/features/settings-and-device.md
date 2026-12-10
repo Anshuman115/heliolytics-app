@@ -122,10 +122,10 @@ There is no separate biometric/PIN app lock in the current source.
 
 - `lib/profile/onboarding_provider.dart`: onboarding/profile state.
 - `lib/profile/profile_api_client.dart`: actual profile PUT contract.
-- `lib/api/config/api_config_storage.dart`: origin and API-key storage.
-- `lib/api/request_signer.dart`: phone key grammar and signing.
-- `lib/api/metrics_api_transport.dart`: signed request transport.
+- `lib/app/data/services/api/api_config_storage.dart`: origin and API-key storage.
+- `lib/app/data/services/api/request_signer.dart`: phone key grammar and signing.
+- `lib/app/data/services/api/api_service.dart`: signed request transport (Dio).
 - `lib/settings/settings_menu_list.dart`: destination list.
-- `lib/core/logging/app_logger.dart`, `lib/core/logging/log_file_store.dart`: logging.
+- `lib/app/core/logging/app_logger.dart`, `lib/app/core/logging/log_file_store.dart`: logging.
 
 Validation: not run for this revision.

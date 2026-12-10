@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/health/stress/stress_zones.dart';
+import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_color.dart';
-import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
 
 class StressZoneSplit extends StatelessWidget {
   final StressSplit split;

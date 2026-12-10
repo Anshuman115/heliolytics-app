@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/health/day_async_body.dart';
@@ -9,17 +9,17 @@ import 'package:heliolytics/health/day_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
-import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/health/detail/metric_detail_body.dart';
 import 'package:heliolytics/health/metric/metric_detail_hero.dart';
 import 'package:heliolytics/health/metric/metric_trend_header.dart';
 import 'package:heliolytics/health/metric/metric_trend_section.dart';
 import 'package:heliolytics/health/sleep/sleep_hero.dart';
-import 'package:heliolytics/models/health_sample.dart';
+import 'package:heliolytics/app/data/models/health_sample.dart';
 
 class MetricDetailScreen extends ConsumerWidget {
   final String dayKey;

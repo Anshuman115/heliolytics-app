@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/profile/user_profile.dart';
-import 'package:heliolytics/profile/onboarding_provider_state.dart';
-import 'package:heliolytics/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
+import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 
 class OnboardingNotifier extends Notifier<OnboardingState> {
   late UserProfileStorage _storage;

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:heliolytics/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 
 

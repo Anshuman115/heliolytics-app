@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/band_alerts/band_alerts_readiness.dart';
+import 'package:heliolytics/app/data/models/band_alerts_readiness.dart';
 
 class BandAlertsReadinessBar extends StatelessWidget {
   final List<BandAlertsReadinessItem> items;

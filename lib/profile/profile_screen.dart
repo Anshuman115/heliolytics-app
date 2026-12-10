@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import 'package:heliolytics/ui/components/helio_primary_button.dart';
 import 'package:heliolytics/ui/components/helio_secondary_button.dart';
@@ -9,12 +9,12 @@ import 'package:heliolytics/ui/components/helio_text_field.dart';
 import 'package:heliolytics/ui/components/helio_top_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/profile/user_profile.dart';
-import 'package:heliolytics/health/data/health_data_refresh_coordinator.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/services/health/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
-import 'package:heliolytics/services/profile_service.dart';
-import 'package:heliolytics/api/error_messages.dart';
-import 'package:heliolytics/core/day_key.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/core/utils/error_messages.dart';
+import 'package:heliolytics/app/core/day_key.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});

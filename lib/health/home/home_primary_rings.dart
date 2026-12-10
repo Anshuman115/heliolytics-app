@@ -3,7 +3,7 @@ import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/ui/components/helio_score_ring.dart';
 import 'package:heliolytics/ui/components/helio_wordmark.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
-import 'package:heliolytics/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 
 class HomePrimaryRings extends StatelessWidget {
   final DayMetric day;

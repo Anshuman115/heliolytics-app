@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heliolytics/models/day_bundle.dart';
-import 'package:heliolytics/models/day_metric.dart';
-import 'package:heliolytics/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/health/sleep/sleep_summary.dart';
 
 void main() {

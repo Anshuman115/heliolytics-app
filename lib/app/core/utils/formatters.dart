@@ -1,0 +1,91 @@
+import 'package:intl/intl.dart';
+
+import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+
+final _stepsFmt = NumberFormat.decimalPattern();
+final _shortDayFmt = DateFormat.MMMEd();
+final _timeFmt = DateFormat.MMMEd().add_jm();
+
+String initials(String? name) {
+  if (name == null || name.trim().isEmpty) return '?';
+  return name.trim().split(RegExp(r'\s+')).take(2)
+      .map((part) => part[0]).join().toUpperCase();
+}
+
+String formatStepCount(int steps) => _stepsFmt.format(steps);
+
+int _daysBeforeIstToday(DateTime date, DateTime? now) =>
+    istToday(now: now).difference(date).inDays;
+
+String formatDayLabel(String dayKey, {DateTime? now}) {
+  final DateTime d;
+  try {
+    d = dayKeyToDate(dayKey);
+  } on FormatException {
+    return dayKey;
+  }
+  final diff = _daysBeforeIstToday(d, now);
+  if (diff == 0) return 'Today';
+  if (diff == 1) return 'Yesterday';
+  return _shortDayFmt.format(d);
+}
+
+String formatNavDayLabel(String dayKey, {DateTime? now}) {
+  final DateTime d;
+  try {
+    d = dayKeyToDate(dayKey);
+  } on FormatException {
+    return dayKey.toUpperCase();
+  }
+  final diff = _daysBeforeIstToday(d, now);
+  if (diff == 0) return 'TODAY';
+  if (diff == 1) return 'YESTERDAY';
+  return _shortDayFmt.format(d).toUpperCase();
+}
+
+String formatSleepComparisonDay(String dayKey) {
+  final DateTime date;
+  try {
+    date = dayKeyToDate(dayKey);
+  } on FormatException {
+    return dayKey;
+  }
+  return _shortDayFmt.format(date);
+}
+
+String formatWorkoutTime(DateTime dt) => _timeFmt.format(istWallClock(dt));
+
+final _hmFmt = DateFormat.Hm();
+final _jmFmt = DateFormat.jm();
+
+String formatChartTime(DateTime dt) => _hmFmt.format(istWallClock(dt));
+
+/// Clock time on the IST wall clock, for activity and stress labels.
+String formatTimeOfDay(DateTime dt) => _jmFmt.format(istWallClock(dt));
+
+String formatDurationSec(int sec) {
+  if (sec >= 3600) {
+    final h = sec ~/ 3600;
+    final m = (sec % 3600) ~/ 60;
+    return '${h}h ${m}m';
+  }
+  return '${sec ~/ 60}m ${sec % 60}s';
+}
+
+String formatSleepMins(int? mins) {
+  if (mins == null) return '—';
+  return '${mins ~/ 60}h ${mins % 60}m';
+}
+
+String formatSleepDurationShort(int? mins) {
+  if (mins == null) return '—';
+  final h = mins ~/ 60;
+  final m = mins % 60;
+  return '$h:${m.toString().padLeft(2, '0')}';
+}
+
+String formatLoad(double? load) {
+  if (load == null) return '—';
+  return load.toStringAsFixed(1);
+}

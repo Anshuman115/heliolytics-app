@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:heliolytics/models/health_sample.dart';
-import 'package:heliolytics/ui/canvas_text.dart';
-import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/health/stress/stress_zones.dart';
+import 'package:heliolytics/app/data/models/health_sample.dart';
+import 'package:heliolytics/app/core/widgets/canvas_text.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/health/stress/stress_zone_color.dart';
 
 /// Longer than this between stress samples means the band was off the wrist.

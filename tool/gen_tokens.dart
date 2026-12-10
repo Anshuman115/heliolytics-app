@@ -14,7 +14,7 @@ enum TokenMode { light, dark }
 enum TokenState { on, off }
 
 const String inputPath = 'tool/design_tokens.json';
-const String outputPath = 'lib/design_system/tokens/td_tokens.g.dart';
+const String outputPath = 'lib/app/core/theme/tokens/td_tokens.g.dart';
 
 void main() {
   final input = File(inputPath);

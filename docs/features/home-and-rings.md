@@ -80,7 +80,7 @@ coverage.
 - `lib/health/home/home_screen.dart`: composition and ring navigation.
 - `lib/health/data/day_bundle_provider.dart`: cache/read path.
 - `lib/health/data/detail_metrics_provider.dart`: heavy series.
-- `lib/health/data/health_data_refresh_coordinator.dart`: cache clearing; it
+- `lib/app/data/services/health/health_data_refresh_coordinator.dart`: cache clearing; it
   bumps `healthDataRevisionProvider`, which every API-backed health provider
   watches.
 - [Sleep](sleep.md), [activity](activity.md), [settings](settings-and-device.md).

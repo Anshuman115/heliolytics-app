@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/health/metric/metric_catalog.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/health/heart_rate/continuous_hr_metric_section.dart';
@@ -12,7 +12,7 @@ import 'package:heliolytics/health/sleep/sleep_metric_body.dart';
 import 'package:heliolytics/health/activity/strain_metric_section.dart';
 import 'package:heliolytics/health/metric/temperature_metric_section.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
-import 'package:heliolytics/models/health_sample.dart';
+import 'package:heliolytics/app/data/models/health_sample.dart';
 
 class MetricDetailBody extends StatelessWidget {
   final MetricDef definition;

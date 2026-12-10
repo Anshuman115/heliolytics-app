@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
-import 'package:heliolytics/ui/formatters.dart';
-import 'package:heliolytics/health/sleep/sleep_stage_bounds.dart';
-import 'package:heliolytics/models/sleep_day.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/sleep_stage_bounds.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/health/sleep/sleep_hypnogram_painter.dart';
 
 class SleepHypnogramChart extends StatelessWidget {

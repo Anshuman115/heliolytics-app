@@ -127,16 +127,16 @@ because a selected first-sync range or delayed upload can change an older day.
 
 | File | Role |
 |---|---|
-| `lib/services/sync_orchestrator_service.dart` | `SyncOrchestratorService` (GetxService) and the run loop; `lastError` is the last error |
-| `lib/sync/sync_orchestrator.dart` | Riverpod adapter that builds the service and mirrors `lastError` for old screens |
-| `lib/sync/sync_window.dart` | Pure window-planning logic (unit-tested) |
-| `lib/strap/fetch/type_sync_engine.dart` | Huami fetch state machine |
-| `lib/sync/sync_fetcher.dart` | Per-type driver over `BandLinkPort` |
-| `lib/sync/ingest_request_encoder.dart` | One-shot multipart encoding |
-| `lib/sync/cloud_sync_repository_impl.dart` | Signed ingest and typed result |
-| `lib/sync/sync_committer.dart` | Upload result handling |
-| `lib/strap/fetch/sync_page_anchor.dart` | `(byteOffset, roundStart)` pairs |
-| `lib/health/data/health_data_refresh_coordinator.dart` | Cache clearing and provider invalidation |
+| `lib/app/data/services/sync/sync_orchestrator_service.dart` | `SyncOrchestratorService` (GetxService) and the run loop; `lastError` is the last error |
+| `lib/app/data/services/sync/sync_orchestrator.dart` | Riverpod adapter that builds the service and mirrors `lastError` for old screens |
+| `lib/app/data/services/sync/sync_window.dart` | Pure window-planning logic (unit-tested) |
+| `lib/app/data/services/strap/fetch/type_sync_engine.dart` | Huami fetch state machine |
+| `lib/app/data/services/sync/sync_fetcher.dart` | Per-type driver over `BandLinkPort` |
+| `lib/app/data/services/sync/ingest_request_encoder.dart` | One-shot multipart encoding |
+| `lib/app/data/services/sync/cloud_sync_repository.dart` | Signed ingest and typed result |
+| `lib/app/data/services/sync/sync_committer.dart` | Upload result handling |
+| `lib/app/data/services/strap/fetch/sync_page_anchor.dart` | `(byteOffset, roundStart)` pairs |
+| `lib/app/data/services/health/health_data_refresh_coordinator.dart` | Cache clearing and provider invalidation |
 
 ## Gotchas
 
@@ -144,7 +144,7 @@ because a selected first-sync range or delayed upload can change an older day.
   workspace path prevents the Flutter test runner from resolving test URIs,
   run the suite from an isolated path without special characters.
 - Per-type fetch timeout and round limits are `StrapRecordType.timeout` and
-  `maxRounds` (`lib/strap/fetch/record_types.dart`); consult those values before
+  `maxRounds` (`lib/app/data/services/strap/fetch/record_types.dart`); consult those values before
   changing a sync budget. A strap with months of backlog can hit the round cap
   before the timeout.
 - The device-buffer may expire old data. Report missing data; never invent it.

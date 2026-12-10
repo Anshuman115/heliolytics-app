@@ -1,0 +1,177 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:json_annotation/json_annotation.dart';
+
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
+
+Map<String, dynamic> _dayJson() => {
+  'dayKey': '2026-08-01',
+  'steps': 4321,
+  'avgHr': 61.4,
+  'restingHr': 52.3,
+  'hrvRmssd': 52.7,
+  'respRate': 14.2,
+  'spo2Avg': 97.1,
+  'spo2Samples': 12,
+  'stressAvg': 23.6,
+  'skinTempNightC': 32.12,
+  'skinTempDeviationC': -0.21,
+  'sleepScore': 82,
+  'sleepMins': 430,
+  'sleepDeepMins': 80,
+  'sleepRemMins': 90,
+  'sleepLightMins': 230,
+  'sleepWakeMins': 30,
+  'timeInBedMins': 460,
+  'sleepEfficiencyPct': 93,
+  'workoutCount': 1,
+  'autoActivityCount': 1,
+  'workoutCalories': 320,
+  'trainingLoad': 41.7,
+  'paiScore': 77,
+  'readiness': 68,
+  'readinessBand': 'good',
+  'readinessComponents': {
+    'status': 'scored',
+    'baselineNights': 21,
+    'flags': ['missing:resp_rate'],
+  },
+  'verdict': 'Train',
+};
+
+Map<String, dynamic> _stageJson({int type = 5}) => {
+  'start': '2026-07-31T21:00:00.000Z',
+  'end': '2026-07-31T21:05:00.000Z',
+  'type': type,
+};
+
+Map<String, dynamic> _sessionJson({bool nap = false}) => {
+  'startedAt': nap ? '2026-08-01T12:00:00.000Z' : '2026-07-31T21:00:00.000Z',
+  'endedAt': nap ? '2026-08-01T12:40:00.000Z' : '2026-08-01T05:10:00.000Z',
+  'score': nap ? null : 82,
+  'totalMins': nap ? 40 : 430,
+  'deepMins': nap ? 0 : 80,
+  'remMins': nap ? 10 : 90,
+  'lightMins': nap ? 30 : 230,
+  'wakeMins': nap ? 0 : 30,
+  'stagesTruncated': !nap,
+  'stages': nap ? <dynamic>[] : [_stageJson()],
+};
+
+Map<String, dynamic> _sleepJson() => {
+  'dayKey': '2026-08-01',
+  'main': _sessionJson(),
+  'naps': [_sessionJson(nap: true)],
+};
+
+Map<String, dynamic> _activityJson() => {
+  'kind': 'auto',
+  'dayKey': '2026-08-01',
+  'startedAt': '2026-08-01T06:00:00.000Z',
+  'endedAt': '2026-08-01T06:30:00.000Z',
+  'durationSec': 1800,
+  'sportType': 0,
+  'sportName': 'Walk',
+  'hasDetail': false,
+  'calories': null,
+  'avgHr': null,
+  'maxHr': null,
+  'minHr': null,
+  'steps': null,
+};
+
+void main() {
+  test('DayMetric round trips every key', () {
+    final json = _dayJson();
+    expect(DayMetric.fromJson(json).toJson(), json);
+  });
+
+  test('DayMetric keeps explicit nulls and an unknown band', () {
+    final json = <String, dynamic>{for (final key in _dayJson().keys) key: null}
+      ..['dayKey'] = '2026-08-01'
+      ..['spo2Samples'] = 0
+      ..['workoutCount'] = 0
+      ..['autoActivityCount'] = 0;
+    expect(
+      DayMetric.fromJson({...json, 'readinessBand': 'unexpected'}).toJson(),
+      json,
+    );
+  });
+
+  test('ReadinessComponents round trips', () {
+    final json = {
+      'status': 'calibrating',
+      'baselineNights': 6,
+      'flags': ['temp_high'],
+    };
+    expect(ReadinessComponents.fromJson(json).toJson(), json);
+  });
+
+  test('ReadinessComponents without flags is a contract error', () {
+    final json = {'status': 'calibrating', 'baselineNights': 6};
+    expect(
+      () => ReadinessComponents.fromJson(json),
+      throwsA(isA<MissingRequiredKeysException>()),
+    );
+  });
+
+  test('SleepStagePoint round trips with UTC times', () {
+    final json = _stageJson(type: 4);
+    expect(SleepStagePoint.fromJson(json).toJson(), json);
+  });
+
+  test('SleepSession round trips a main session', () {
+    final json = _sessionJson();
+    expect(SleepSession.fromJson(json).toJson(), json);
+  });
+
+  test('SleepSession round trips a nap with a null score', () {
+    final json = _sessionJson(nap: true);
+    expect(SleepSession.fromJson(json).toJson(), json);
+  });
+
+  test('SleepDay round trips main and naps', () {
+    final json = _sleepJson();
+    expect(SleepDay.fromJson(json).toJson(), json);
+  });
+
+  test('SleepDay without naps is a contract error', () {
+    final json = _sleepJson()..remove('naps');
+    expect(
+      () => SleepDay.fromJson(json),
+      throwsA(isA<MissingRequiredKeysException>()),
+    );
+  });
+
+  test('ActivityMetric round trips a nullable auto activity', () {
+    final json = _activityJson();
+    expect(ActivityMetric.fromJson(json).toJson(), json);
+  });
+
+  test('ActivityMetric round trips a workout', () {
+    final json = {
+      ..._activityJson(),
+      'kind': 'workout',
+      'sportName': 'Outdoor Run',
+      'hasDetail': true,
+      'calories': 320,
+      'avgHr': 142,
+      'maxHr': 171,
+      'minHr': 58,
+      'steps': 5400,
+    };
+    expect(ActivityMetric.fromJson(json).toJson(), json);
+  });
+
+  test('DayBundle round trips all three endpoints', () {
+    final json = <String, dynamic>{
+      'day': _dayJson(),
+      'sleep': _sleepJson(),
+      'activities': [_activityJson()],
+    };
+    expect(DayBundle.fromJson(json).toJson(), json);
+  });
+}

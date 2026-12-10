@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/strap/auth/auth_key_status_provider.dart';
-import 'package:heliolytics/strap/link/band_session_provider.dart';
-import 'package:heliolytics/strap/link/band_session_state.dart';
-import 'package:heliolytics/sync/sync_orchestrator.dart';
+import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/components/settings_action_button.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';

@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/viaduct/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/health/day_top_bar.dart';
 import 'package:heliolytics/ui/components/helio_profile_badge.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/strap/link/band_session_provider.dart';
-import 'package:heliolytics/sync/sync_status_provider.dart';
-import 'package:heliolytics/ui/formatters.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
+import 'package:heliolytics/app/data/services/sync/sync_status_provider.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
 
 class HomeTopBar extends ConsumerWidget {
   final String dayKey;
