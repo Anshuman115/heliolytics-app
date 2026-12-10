@@ -17,10 +17,16 @@ abstract final class TdIcons {
   static const IconData chevronRight = LucideIcons.chevronRight;
   static const IconData chevronsUpDown = LucideIcons.chevronsUpDown;
   static const IconData cloud = LucideIcons.cloud;
+  static const IconData eye = LucideIcons.eye;
+  static const IconData eyeOff = LucideIcons.eyeOff;
   static const IconData grip = LucideIcons.grip;
   static const IconData house = LucideIcons.house;
   static const IconData info = LucideIcons.info;
+  static const IconData keyRound = LucideIcons.keyRound;
   static const IconData layoutGrid = LucideIcons.layoutGrid;
+  static const IconData loader = LucideIcons.loader;
+  static const IconData lock = LucideIcons.lock;
+  static const IconData refreshCw = LucideIcons.refreshCw;
   static const IconData settings = LucideIcons.settings;
   static const IconData stethoscope = LucideIcons.stethoscope;
   static const IconData tags = LucideIcons.tags;
