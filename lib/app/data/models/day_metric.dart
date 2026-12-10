@@ -1,6 +1,8 @@
 import 'package:json_annotation/json_annotation.dart';
 
 import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/recovery_baseline.dart';
+import 'package:heliolytics/app/data/models/strap_readiness.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 
 part 'day_metric.g.dart';
@@ -37,6 +39,8 @@ class DayMetric {
     this.readinessBand,
     this.readinessComponents,
     this.verdict,
+    this.recoveryBaseline,
+    this.strapReadiness,
   });
 
   final String dayKey;
@@ -72,6 +76,8 @@ class DayMetric {
   final ReadinessComponents? readinessComponents;
   @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
   final Verdict? verdict;
+  final RecoveryBaseline? recoveryBaseline;
+  final StrapReadiness? strapReadiness;
 
   bool get hasMeasuredSpo2 => spo2Samples > 0 && spo2Avg != null;
 

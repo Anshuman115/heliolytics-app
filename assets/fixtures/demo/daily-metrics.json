@@ -51,8 +51,8 @@
      },
      {
       "name": "sleep",
-      "value": 391,
-      "delta": -19
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -140,8 +140,8 @@
      },
      {
       "name": "sleep",
-      "value": 447,
-      "delta": 37
+      "value": 69,
+      "delta": -9
      },
      {
       "name": "skin_temp",
@@ -229,8 +229,8 @@
      },
      {
       "name": "sleep",
-      "value": 418,
-      "delta": 8
+      "value": 87,
+      "delta": 9
      },
      {
       "name": "skin_temp",
@@ -318,7 +318,7 @@
      },
      {
       "name": "sleep",
-      "value": 404,
+      "value": 72,
       "delta": -6
      },
      {
@@ -407,8 +407,8 @@
      },
      {
       "name": "sleep",
-      "value": 382,
-      "delta": -28
+      "value": 78,
+      "delta": 0
      },
      {
       "name": "skin_temp",
@@ -496,8 +496,8 @@
      },
      {
       "name": "sleep",
-      "value": 446,
-      "delta": 36
+      "value": 84,
+      "delta": 6
      },
      {
       "name": "skin_temp",
@@ -585,8 +585,8 @@
      },
      {
       "name": "sleep",
-      "value": 442,
-      "delta": 32
+      "value": 86,
+      "delta": 8
      },
      {
       "name": "skin_temp",
@@ -674,8 +674,8 @@
      },
      {
       "name": "sleep",
-      "value": 427,
-      "delta": 17
+      "value": 89,
+      "delta": 11
      },
      {
       "name": "skin_temp",
@@ -763,8 +763,8 @@
      },
      {
       "name": "sleep",
-      "value": 411,
-      "delta": 1
+      "value": 83,
+      "delta": 5
      },
      {
       "name": "skin_temp",
@@ -852,8 +852,8 @@
      },
      {
       "name": "sleep",
-      "value": 436,
-      "delta": 26
+      "value": 85,
+      "delta": 7
      },
      {
       "name": "skin_temp",
@@ -941,8 +941,8 @@
      },
      {
       "name": "sleep",
-      "value": 374,
-      "delta": -36
+      "value": 83,
+      "delta": 5
      },
      {
       "name": "skin_temp",
@@ -1030,8 +1030,8 @@
      },
      {
       "name": "sleep",
-      "value": 401,
-      "delta": -9
+      "value": 95,
+      "delta": 17
      },
      {
       "name": "skin_temp",
@@ -1119,8 +1119,8 @@
      },
      {
       "name": "sleep",
-      "value": 444,
-      "delta": 34
+      "value": 92,
+      "delta": 14
      },
      {
       "name": "skin_temp",
@@ -1208,8 +1208,8 @@
      },
      {
       "name": "sleep",
-      "value": 466,
-      "delta": 56
+      "value": 87,
+      "delta": 9
      },
      {
       "name": "skin_temp",
@@ -1297,8 +1297,8 @@
      },
      {
       "name": "sleep",
-      "value": 475,
-      "delta": 65
+      "value": 84,
+      "delta": 6
      },
      {
       "name": "skin_temp",
@@ -1386,8 +1386,8 @@
      },
      {
       "name": "sleep",
-      "value": 436,
-      "delta": 26
+      "value": 97,
+      "delta": 19
      },
      {
       "name": "skin_temp",
@@ -1475,8 +1475,8 @@
      },
      {
       "name": "sleep",
-      "value": 467,
-      "delta": 57
+      "value": 82,
+      "delta": 4
      },
      {
       "name": "skin_temp",
@@ -1564,8 +1564,8 @@
      },
      {
       "name": "sleep",
-      "value": 444,
-      "delta": 34
+      "value": 88,
+      "delta": 10
      },
      {
       "name": "skin_temp",
@@ -1653,8 +1653,8 @@
      },
      {
       "name": "sleep",
-      "value": 438,
-      "delta": 28
+      "value": 77,
+      "delta": -1
      },
      {
       "name": "skin_temp",
@@ -1742,8 +1742,8 @@
      },
      {
       "name": "sleep",
-      "value": 442,
-      "delta": 32
+      "value": 84,
+      "delta": 6
      },
      {
       "name": "skin_temp",
@@ -1831,8 +1831,8 @@
      },
      {
       "name": "sleep",
-      "value": 463,
-      "delta": 53
+      "value": 90,
+      "delta": 12
      },
      {
       "name": "skin_temp",
@@ -1920,8 +1920,8 @@
      },
      {
       "name": "sleep",
-      "value": 368,
-      "delta": -42
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -2009,8 +2009,8 @@
      },
      {
       "name": "sleep",
-      "value": 400,
-      "delta": -10
+      "value": 85,
+      "delta": 7
      },
      {
       "name": "skin_temp",
@@ -2098,8 +2098,8 @@
      },
      {
       "name": "sleep",
-      "value": 434,
-      "delta": 24
+      "value": 90,
+      "delta": 12
      },
      {
       "name": "skin_temp",
@@ -2187,8 +2187,8 @@
      },
      {
       "name": "sleep",
-      "value": 435,
-      "delta": 25
+      "value": 83,
+      "delta": 5
      },
      {
       "name": "skin_temp",
@@ -2276,8 +2276,8 @@
      },
      {
       "name": "sleep",
-      "value": 417,
-      "delta": 7
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -2365,8 +2365,8 @@
      },
      {
       "name": "sleep",
-      "value": 409,
-      "delta": -1
+      "value": 81,
+      "delta": 3
      },
      {
       "name": "skin_temp",
@@ -2454,8 +2454,8 @@
      },
      {
       "name": "sleep",
-      "value": 433,
-      "delta": 23
+      "value": 72,
+      "delta": -6
      },
      {
       "name": "skin_temp",
@@ -2543,8 +2543,8 @@
      },
      {
       "name": "sleep",
-      "value": 379,
-      "delta": -31
+      "value": 79,
+      "delta": 1
      },
      {
       "name": "skin_temp",
@@ -2632,8 +2632,8 @@
      },
      {
       "name": "sleep",
-      "value": 404,
-      "delta": -6
+      "value": 81,
+      "delta": 3
      },
      {
       "name": "skin_temp",
@@ -2721,8 +2721,8 @@
      },
      {
       "name": "sleep",
-      "value": 428,
-      "delta": 18
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -2810,8 +2810,8 @@
      },
      {
       "name": "sleep",
-      "value": 406,
-      "delta": -4
+      "value": 83,
+      "delta": 5
      },
      {
       "name": "skin_temp",
@@ -2899,8 +2899,8 @@
      },
      {
       "name": "sleep",
-      "value": 417,
-      "delta": 7
+      "value": 90,
+      "delta": 12
      },
      {
       "name": "skin_temp",
@@ -2988,8 +2988,8 @@
      },
      {
       "name": "sleep",
-      "value": 396,
-      "delta": -14
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -3077,8 +3077,8 @@
      },
      {
       "name": "sleep",
-      "value": 397,
-      "delta": -13
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -3166,8 +3166,8 @@
      },
      {
       "name": "sleep",
-      "value": 431,
-      "delta": 21
+      "value": 68,
+      "delta": -10
      },
      {
       "name": "skin_temp",
@@ -3255,8 +3255,8 @@
      },
      {
       "name": "sleep",
-      "value": 370,
-      "delta": -40
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -3344,8 +3344,8 @@
      },
      {
       "name": "sleep",
-      "value": 361,
-      "delta": -49
+      "value": 82,
+      "delta": 4
      },
      {
       "name": "skin_temp",
@@ -3433,8 +3433,8 @@
      },
      {
       "name": "sleep",
-      "value": 406,
-      "delta": -4
+      "value": 65,
+      "delta": -13
      },
      {
       "name": "skin_temp",
@@ -3522,8 +3522,8 @@
      },
      {
       "name": "sleep",
-      "value": 350,
-      "delta": -60
+      "value": 58,
+      "delta": -20
      },
      {
       "name": "skin_temp",
@@ -3611,8 +3611,8 @@
      },
      {
       "name": "sleep",
-      "value": 400,
-      "delta": -10
+      "value": 81,
+      "delta": 3
      },
      {
       "name": "skin_temp",
@@ -3700,8 +3700,8 @@
      },
      {
       "name": "sleep",
-      "value": 377,
-      "delta": -33
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -3789,8 +3789,8 @@
      },
      {
       "name": "sleep",
-      "value": 317,
-      "delta": -93
+      "value": 57,
+      "delta": -21
      },
      {
       "name": "skin_temp",
@@ -3878,8 +3878,8 @@
      },
      {
       "name": "sleep",
-      "value": 340,
-      "delta": -70
+      "value": 68,
+      "delta": -10
      },
      {
       "name": "skin_temp",
@@ -3967,8 +3967,8 @@
      },
      {
       "name": "sleep",
-      "value": 287,
-      "delta": -123
+      "value": 60,
+      "delta": -18
      },
      {
       "name": "skin_temp",
@@ -4056,8 +4056,8 @@
      },
      {
       "name": "sleep",
-      "value": 397,
-      "delta": -13
+      "value": 64,
+      "delta": -14
      },
      {
       "name": "skin_temp",
@@ -4145,8 +4145,8 @@
      },
      {
       "name": "sleep",
-      "value": 368,
-      "delta": -42
+      "value": 63,
+      "delta": -15
      },
      {
       "name": "skin_temp",
@@ -4234,8 +4234,8 @@
      },
      {
       "name": "sleep",
-      "value": 366,
-      "delta": -44
+      "value": 71,
+      "delta": -7
      },
      {
       "name": "skin_temp",
@@ -4323,8 +4323,8 @@
      },
      {
       "name": "sleep",
-      "value": 413,
-      "delta": 3
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -4412,8 +4412,8 @@
      },
      {
       "name": "sleep",
-      "value": 349,
-      "delta": -61
+      "value": 70,
+      "delta": -8
      },
      {
       "name": "skin_temp",
@@ -4501,8 +4501,8 @@
      },
      {
       "name": "sleep",
-      "value": 422,
-      "delta": 12
+      "value": 61,
+      "delta": -17
      },
      {
       "name": "skin_temp",
@@ -4590,8 +4590,8 @@
      },
      {
       "name": "sleep",
-      "value": 390,
-      "delta": -20
+      "value": 73,
+      "delta": -5
      },
      {
       "name": "skin_temp",
@@ -4679,8 +4679,8 @@
      },
      {
       "name": "sleep",
-      "value": 352,
-      "delta": -58
+      "value": 79,
+      "delta": 1
      },
      {
       "name": "skin_temp",
@@ -4768,8 +4768,8 @@
      },
      {
       "name": "sleep",
-      "value": 424,
-      "delta": 14
+      "value": 78,
+      "delta": 0
      },
      {
       "name": "skin_temp",
@@ -4857,8 +4857,8 @@
      },
      {
       "name": "sleep",
-      "value": 424,
-      "delta": 14
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -4946,8 +4946,8 @@
      },
      {
       "name": "sleep",
-      "value": 437,
-      "delta": 27
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -5035,8 +5035,8 @@
      },
      {
       "name": "sleep",
-      "value": 354,
-      "delta": -56
+      "value": 82,
+      "delta": 4
      },
      {
       "name": "skin_temp",
@@ -5124,8 +5124,8 @@
      },
      {
       "name": "sleep",
-      "value": 440,
-      "delta": 30
+      "value": 86,
+      "delta": 8
      },
      {
       "name": "skin_temp",
@@ -5213,8 +5213,8 @@
      },
      {
       "name": "sleep",
-      "value": 370,
-      "delta": -40
+      "value": 82,
+      "delta": 4
      },
      {
       "name": "skin_temp",
@@ -5302,8 +5302,8 @@
      },
      {
       "name": "sleep",
-      "value": 424,
-      "delta": 14
+      "value": 82,
+      "delta": 4
      },
      {
       "name": "skin_temp",
@@ -5391,8 +5391,8 @@
      },
      {
       "name": "sleep",
-      "value": 403,
-      "delta": -7
+      "value": 73,
+      "delta": -5
      },
      {
       "name": "skin_temp",
@@ -5480,8 +5480,8 @@
      },
      {
       "name": "sleep",
-      "value": 403,
-      "delta": -7
+      "value": 85,
+      "delta": 7
      },
      {
       "name": "skin_temp",
@@ -5569,8 +5569,8 @@
      },
      {
       "name": "sleep",
-      "value": 390,
-      "delta": -20
+      "value": 76,
+      "delta": -2
      },
      {
       "name": "skin_temp",
@@ -5658,8 +5658,8 @@
      },
      {
       "name": "sleep",
-      "value": 433,
-      "delta": 23
+      "value": 84,
+      "delta": 6
      },
      {
       "name": "skin_temp",
@@ -5747,8 +5747,8 @@
      },
      {
       "name": "sleep",
-      "value": 423,
-      "delta": 13
+      "value": 95,
+      "delta": 17
      },
      {
       "name": "skin_temp",
@@ -5836,8 +5836,8 @@
      },
      {
       "name": "sleep",
-      "value": 438,
-      "delta": 28
+      "value": 77,
+      "delta": -1
      },
      {
       "name": "skin_temp",
@@ -5925,8 +5925,8 @@
      },
      {
       "name": "sleep",
-      "value": 388,
-      "delta": -22
+      "value": 88,
+      "delta": 10
      },
      {
       "name": "skin_temp",
@@ -6014,8 +6014,8 @@
      },
      {
       "name": "sleep",
-      "value": 422,
-      "delta": 12
+      "value": 98,
+      "delta": 20
      },
      {
       "name": "skin_temp",
@@ -6103,8 +6103,8 @@
      },
      {
       "name": "sleep",
-      "value": 409,
-      "delta": -1
+      "value": 92,
+      "delta": 14
      },
      {
       "name": "skin_temp",
@@ -6192,8 +6192,8 @@
      },
      {
       "name": "sleep",
-      "value": 407,
-      "delta": -3
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -6281,8 +6281,8 @@
      },
      {
       "name": "sleep",
-      "value": 471,
-      "delta": 61
+      "value": 81,
+      "delta": 3
      },
      {
       "name": "skin_temp",
@@ -6370,8 +6370,8 @@
      },
      {
       "name": "sleep",
-      "value": 413,
-      "delta": 3
+      "value": 95,
+      "delta": 17
      },
      {
       "name": "skin_temp",
@@ -6459,8 +6459,8 @@
      },
      {
       "name": "sleep",
-      "value": 434,
-      "delta": 24
+      "value": 98,
+      "delta": 20
      },
      {
       "name": "skin_temp",
@@ -6548,8 +6548,8 @@
      },
      {
       "name": "sleep",
-      "value": 432,
-      "delta": 22
+      "value": 68,
+      "delta": -10
      },
      {
       "name": "skin_temp",
@@ -6637,8 +6637,8 @@
      },
      {
       "name": "sleep",
-      "value": 435,
-      "delta": 25
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -6726,8 +6726,8 @@
      },
      {
       "name": "sleep",
-      "value": 431,
-      "delta": 21
+      "value": 81,
+      "delta": 3
      },
      {
       "name": "skin_temp",
@@ -6815,8 +6815,8 @@
      },
      {
       "name": "sleep",
-      "value": 370,
-      "delta": -40
+      "value": 89,
+      "delta": 11
      },
      {
       "name": "skin_temp",
@@ -6904,8 +6904,8 @@
      },
      {
       "name": "sleep",
-      "value": 499,
-      "delta": 89
+      "value": 91,
+      "delta": 13
      },
      {
       "name": "skin_temp",
@@ -6993,8 +6993,8 @@
      },
      {
       "name": "sleep",
-      "value": 445,
-      "delta": 35
+      "value": 86,
+      "delta": 8
      },
      {
       "name": "skin_temp",
@@ -7082,8 +7082,8 @@
      },
      {
       "name": "sleep",
-      "value": 398,
-      "delta": -12
+      "value": 90,
+      "delta": 12
      },
      {
       "name": "skin_temp",
@@ -7171,8 +7171,8 @@
      },
      {
       "name": "sleep",
-      "value": 396,
-      "delta": -14
+      "value": 87,
+      "delta": 9
      },
      {
       "name": "skin_temp",
@@ -7260,8 +7260,8 @@
      },
      {
       "name": "sleep",
-      "value": 415,
-      "delta": 5
+      "value": 84,
+      "delta": 6
      },
      {
       "name": "skin_temp",
@@ -7349,8 +7349,8 @@
      },
      {
       "name": "sleep",
-      "value": 405,
-      "delta": -5
+      "value": 76,
+      "delta": -2
      },
      {
       "name": "skin_temp",
@@ -7438,8 +7438,8 @@
      },
      {
       "name": "sleep",
-      "value": 449,
-      "delta": 39
+      "value": 81,
+      "delta": 3
      },
      {
       "name": "skin_temp",
@@ -7527,8 +7527,8 @@
      },
      {
       "name": "sleep",
-      "value": 370,
-      "delta": -40
+      "value": 77,
+      "delta": -1
      },
      {
       "name": "skin_temp",
@@ -7616,8 +7616,8 @@
      },
      {
       "name": "sleep",
-      "value": 418,
-      "delta": 8
+      "value": 77,
+      "delta": -1
      },
      {
       "name": "skin_temp",
@@ -7705,8 +7705,8 @@
      },
      {
       "name": "sleep",
-      "value": 401,
-      "delta": -9
+      "value": 82,
+      "delta": 4
      },
      {
       "name": "skin_temp",
@@ -7794,8 +7794,8 @@
      },
      {
       "name": "sleep",
-      "value": 389,
-      "delta": -21
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -7883,8 +7883,8 @@
      },
      {
       "name": "sleep",
-      "value": 394,
-      "delta": -16
+      "value": 87,
+      "delta": 9
      },
      {
       "name": "skin_temp",
@@ -7972,8 +7972,8 @@
      },
      {
       "name": "sleep",
-      "value": 322,
-      "delta": -88
+      "value": 70,
+      "delta": -8
      },
      {
       "name": "skin_temp",
@@ -8061,8 +8061,8 @@
      },
      {
       "name": "sleep",
-      "value": 399,
-      "delta": -11
+      "value": 70,
+      "delta": -8
      },
      {
       "name": "skin_temp",
@@ -8150,8 +8150,8 @@
      },
      {
       "name": "sleep",
-      "value": 408,
-      "delta": -2
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -8239,8 +8239,8 @@
      },
      {
       "name": "sleep",
-      "value": 354,
-      "delta": -56
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -8328,8 +8328,8 @@
      },
      {
       "name": "sleep",
-      "value": 398,
-      "delta": -12
+      "value": 77,
+      "delta": -1
      },
      {
       "name": "skin_temp",
@@ -8417,8 +8417,8 @@
      },
      {
       "name": "sleep",
-      "value": 364,
-      "delta": -46
+      "value": 76,
+      "delta": -2
      },
      {
       "name": "skin_temp",
@@ -8506,8 +8506,8 @@
      },
      {
       "name": "sleep",
-      "value": 345,
-      "delta": -65
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -8595,8 +8595,8 @@
      },
      {
       "name": "sleep",
-      "value": 356,
-      "delta": -54
+      "value": 55,
+      "delta": -23
      },
      {
       "name": "skin_temp",
@@ -8684,8 +8684,8 @@
      },
      {
       "name": "sleep",
-      "value": 407,
-      "delta": -3
+      "value": 61,
+      "delta": -17
      },
      {
       "name": "skin_temp",
@@ -8773,8 +8773,8 @@
      },
      {
       "name": "sleep",
-      "value": 384,
-      "delta": -26
+      "value": 69,
+      "delta": -9
      },
      {
       "name": "skin_temp",
@@ -8862,8 +8862,8 @@
      },
      {
       "name": "sleep",
-      "value": 372,
-      "delta": -38
+      "value": 69,
+      "delta": -9
      },
      {
       "name": "skin_temp",
@@ -8951,8 +8951,8 @@
      },
      {
       "name": "sleep",
-      "value": 337,
-      "delta": -73
+      "value": 65,
+      "delta": -13
      },
      {
       "name": "skin_temp",
@@ -9040,8 +9040,8 @@
      },
      {
       "name": "sleep",
-      "value": 420,
-      "delta": 10
+      "value": 64,
+      "delta": -14
      },
      {
       "name": "skin_temp",
@@ -9129,8 +9129,8 @@
      },
      {
       "name": "sleep",
-      "value": 355,
-      "delta": -55
+      "value": 70,
+      "delta": -8
      },
      {
       "name": "skin_temp",
@@ -9218,8 +9218,8 @@
      },
      {
       "name": "sleep",
-      "value": 413,
-      "delta": 3
+      "value": 69,
+      "delta": -9
      },
      {
       "name": "skin_temp",
@@ -9307,8 +9307,8 @@
      },
      {
       "name": "sleep",
-      "value": 358,
-      "delta": -52
+      "value": 73,
+      "delta": -5
      },
      {
       "name": "skin_temp",
@@ -9396,8 +9396,8 @@
      },
      {
       "name": "sleep",
-      "value": 365,
-      "delta": -45
+      "value": 66,
+      "delta": -12
      },
      {
       "name": "skin_temp",
@@ -9485,8 +9485,8 @@
      },
      {
       "name": "sleep",
-      "value": 400,
-      "delta": -10
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -9574,8 +9574,8 @@
      },
      {
       "name": "sleep",
-      "value": 355,
-      "delta": -55
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -9663,8 +9663,8 @@
      },
      {
       "name": "sleep",
-      "value": 398,
-      "delta": -12
+      "value": 71,
+      "delta": -7
      },
      {
       "name": "skin_temp",
@@ -9752,8 +9752,8 @@
      },
      {
       "name": "sleep",
-      "value": 364,
-      "delta": -46
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -9841,8 +9841,8 @@
      },
      {
       "name": "sleep",
-      "value": 356,
-      "delta": -54
+      "value": 83,
+      "delta": 5
      },
      {
       "name": "skin_temp",
@@ -9930,8 +9930,8 @@
      },
      {
       "name": "sleep",
-      "value": 399,
-      "delta": -11
+      "value": 76,
+      "delta": -2
      },
      {
       "name": "skin_temp",
@@ -10019,8 +10019,8 @@
      },
      {
       "name": "sleep",
-      "value": 338,
-      "delta": -72
+      "value": 77,
+      "delta": -1
      },
      {
       "name": "skin_temp",
@@ -10108,8 +10108,8 @@
      },
      {
       "name": "sleep",
-      "value": 391,
-      "delta": -19
+      "value": 87,
+      "delta": 9
      },
      {
       "name": "skin_temp",
@@ -10197,8 +10197,8 @@
      },
      {
       "name": "sleep",
-      "value": 390,
-      "delta": -20
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -10286,8 +10286,8 @@
      },
      {
       "name": "sleep",
-      "value": 402,
-      "delta": -8
+      "value": 94,
+      "delta": 16
      },
      {
       "name": "skin_temp",
@@ -10375,8 +10375,8 @@
      },
      {
       "name": "sleep",
-      "value": 388,
-      "delta": -22
+      "value": 82,
+      "delta": 4
      },
      {
       "name": "skin_temp",
@@ -10464,8 +10464,8 @@
      },
      {
       "name": "sleep",
-      "value": 432,
-      "delta": 22
+      "value": 79,
+      "delta": 1
      },
      {
       "name": "skin_temp",
@@ -10553,8 +10553,8 @@
      },
      {
       "name": "sleep",
-      "value": 459,
-      "delta": 49
+      "value": 89,
+      "delta": 11
      },
      {
       "name": "skin_temp",
@@ -10642,8 +10642,8 @@
      },
      {
       "name": "sleep",
-      "value": 376,
-      "delta": -34
+      "value": 76,
+      "delta": -2
      },
      {
       "name": "skin_temp",
@@ -10731,8 +10731,8 @@
      },
      {
       "name": "sleep",
-      "value": 441,
-      "delta": 31
+      "value": 92,
+      "delta": 14
      },
      {
       "name": "skin_temp",
@@ -10820,8 +10820,8 @@
      },
      {
       "name": "sleep",
-      "value": 454,
-      "delta": 44
+      "value": 88,
+      "delta": 10
      },
      {
       "name": "skin_temp",
@@ -10909,8 +10909,8 @@
      },
      {
       "name": "sleep",
-      "value": 425,
-      "delta": 15
+      "value": 84,
+      "delta": 6
      },
      {
       "name": "skin_temp",
@@ -10998,7 +10998,7 @@
      },
      {
       "name": "sleep",
-      "value": 411,
+      "value": 79,
       "delta": 1
      },
      {
@@ -11087,8 +11087,8 @@
      },
      {
       "name": "sleep",
-      "value": 450,
-      "delta": 40
+      "value": 90,
+      "delta": 12
      },
      {
       "name": "skin_temp",
@@ -11176,8 +11176,8 @@
      },
      {
       "name": "sleep",
-      "value": 424,
-      "delta": 14
+      "value": 89,
+      "delta": 11
      },
      {
       "name": "skin_temp",
@@ -11265,8 +11265,8 @@
      },
      {
       "name": "sleep",
-      "value": 429,
-      "delta": 19
+      "value": 92,
+      "delta": 14
      },
      {
       "name": "skin_temp",
@@ -11354,8 +11354,8 @@
      },
      {
       "name": "sleep",
-      "value": 489,
-      "delta": 79
+      "value": 83,
+      "delta": 5
      },
      {
       "name": "skin_temp",
@@ -11443,8 +11443,8 @@
      },
      {
       "name": "sleep",
-      "value": 407,
-      "delta": -3
+      "value": 95,
+      "delta": 17
      },
      {
       "name": "skin_temp",
@@ -11532,8 +11532,8 @@
      },
      {
       "name": "sleep",
-      "value": 400,
-      "delta": -10
+      "value": 76,
+      "delta": -2
      },
      {
       "name": "skin_temp",
@@ -11621,8 +11621,8 @@
      },
      {
       "name": "sleep",
-      "value": 422,
-      "delta": 12
+      "value": 98,
+      "delta": 20
      },
      {
       "name": "skin_temp",
@@ -11710,8 +11710,8 @@
      },
      {
       "name": "sleep",
-      "value": 391,
-      "delta": -19
+      "value": 85,
+      "delta": 7
      },
      {
       "name": "skin_temp",
@@ -11799,8 +11799,8 @@
      },
      {
       "name": "sleep",
-      "value": 419,
-      "delta": 9
+      "value": 76,
+      "delta": -2
      },
      {
       "name": "skin_temp",
@@ -11888,8 +11888,8 @@
      },
      {
       "name": "sleep",
-      "value": 440,
-      "delta": 30
+      "value": 97,
+      "delta": 19
      },
      {
       "name": "skin_temp",
@@ -11977,8 +11977,8 @@
      },
      {
       "name": "sleep",
-      "value": 422,
-      "delta": 12
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -12066,8 +12066,8 @@
      },
      {
       "name": "sleep",
-      "value": 449,
-      "delta": 39
+      "value": 83,
+      "delta": 5
      },
      {
       "name": "skin_temp",
@@ -12155,8 +12155,8 @@
      },
      {
       "name": "sleep",
-      "value": 410,
-      "delta": 0
+      "value": 96,
+      "delta": 18
      },
      {
       "name": "skin_temp",
@@ -12244,8 +12244,8 @@
      },
      {
       "name": "sleep",
-      "value": 396,
-      "delta": -14
+      "value": 94,
+      "delta": 16
      },
      {
       "name": "skin_temp",
@@ -12333,8 +12333,8 @@
      },
      {
       "name": "sleep",
-      "value": 411,
-      "delta": 1
+      "value": 88,
+      "delta": 10
      },
      {
       "name": "skin_temp",
@@ -12422,8 +12422,8 @@
      },
      {
       "name": "sleep",
-      "value": 433,
-      "delta": 23
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -12511,8 +12511,8 @@
      },
      {
       "name": "sleep",
-      "value": 395,
-      "delta": -15
+      "value": 89,
+      "delta": 11
      },
      {
       "name": "skin_temp",
@@ -12600,8 +12600,8 @@
      },
      {
       "name": "sleep",
-      "value": 435,
-      "delta": 25
+      "value": 71,
+      "delta": -7
      },
      {
       "name": "skin_temp",
@@ -12689,8 +12689,8 @@
      },
      {
       "name": "sleep",
-      "value": 414,
-      "delta": 4
+      "value": 62,
+      "delta": -16
      },
      {
       "name": "skin_temp",
@@ -12778,7 +12778,7 @@
      },
      {
       "name": "sleep",
-      "value": 413,
+      "value": 81,
       "delta": 3
      },
      {
@@ -12867,8 +12867,8 @@
      },
      {
       "name": "sleep",
-      "value": 358,
-      "delta": -52
+      "value": 81,
+      "delta": 3
      },
      {
       "name": "skin_temp",
@@ -12956,8 +12956,8 @@
      },
      {
       "name": "sleep",
-      "value": 383,
-      "delta": -27
+      "value": 68,
+      "delta": -10
      },
      {
       "name": "skin_temp",
@@ -13045,8 +13045,8 @@
      },
      {
       "name": "sleep",
-      "value": 413,
-      "delta": 3
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -13134,8 +13134,8 @@
      },
      {
       "name": "sleep",
-      "value": 341,
-      "delta": -69
+      "value": 78,
+      "delta": 0
      },
      {
       "name": "skin_temp",
@@ -13223,8 +13223,8 @@
      },
      {
       "name": "sleep",
-      "value": 350,
-      "delta": -60
+      "value": 64,
+      "delta": -14
      },
      {
       "name": "skin_temp",
@@ -13312,8 +13312,8 @@
      },
      {
       "name": "sleep",
-      "value": 398,
-      "delta": -12
+      "value": 69,
+      "delta": -9
      },
      {
       "name": "skin_temp",
@@ -13401,8 +13401,8 @@
      },
      {
       "name": "sleep",
-      "value": 352,
-      "delta": -58
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -13490,8 +13490,8 @@
      },
      {
       "name": "sleep",
-      "value": 382,
-      "delta": -28
+      "value": 70,
+      "delta": -8
      },
      {
       "name": "skin_temp",
@@ -13579,8 +13579,8 @@
      },
      {
       "name": "sleep",
-      "value": 360,
-      "delta": -50
+      "value": 69,
+      "delta": -9
      },
      {
       "name": "skin_temp",
@@ -13668,8 +13668,8 @@
      },
      {
       "name": "sleep",
-      "value": 361,
-      "delta": -49
+      "value": 62,
+      "delta": -16
      },
      {
       "name": "skin_temp",
@@ -13757,8 +13757,8 @@
      },
      {
       "name": "sleep",
-      "value": 338,
-      "delta": -72
+      "value": 69,
+      "delta": -9
      },
      {
       "name": "skin_temp",
@@ -13846,8 +13846,8 @@
      },
      {
       "name": "sleep",
-      "value": 322,
-      "delta": -88
+      "value": 67,
+      "delta": -11
      },
      {
       "name": "skin_temp",
@@ -13935,8 +13935,8 @@
      },
      {
       "name": "sleep",
-      "value": 334,
-      "delta": -76
+      "value": 63,
+      "delta": -15
      },
      {
       "name": "skin_temp",
@@ -14024,8 +14024,8 @@
      },
      {
       "name": "sleep",
-      "value": 340,
-      "delta": -70
+      "value": 65,
+      "delta": -13
      },
      {
       "name": "skin_temp",
@@ -14113,8 +14113,8 @@
      },
      {
       "name": "sleep",
-      "value": 343,
-      "delta": -67
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -14202,8 +14202,8 @@
      },
      {
       "name": "sleep",
-      "value": 351,
-      "delta": -59
+      "value": 58,
+      "delta": -20
      },
      {
       "name": "skin_temp",
@@ -14291,8 +14291,8 @@
      },
      {
       "name": "sleep",
-      "value": 346,
-      "delta": -64
+      "value": 61,
+      "delta": -17
      },
      {
       "name": "skin_temp",
@@ -14380,8 +14380,8 @@
      },
      {
       "name": "sleep",
-      "value": 369,
-      "delta": -41
+      "value": 63,
+      "delta": -15
      },
      {
       "name": "skin_temp",
@@ -14469,8 +14469,8 @@
      },
      {
       "name": "sleep",
-      "value": 365,
-      "delta": -45
+      "value": 82,
+      "delta": 4
      },
      {
       "name": "skin_temp",
@@ -14558,8 +14558,8 @@
      },
      {
       "name": "sleep",
-      "value": 333,
-      "delta": -77
+      "value": 71,
+      "delta": -7
      },
      {
       "name": "skin_temp",
@@ -14647,8 +14647,8 @@
      },
      {
       "name": "sleep",
-      "value": 376,
-      "delta": -34
+      "value": 77,
+      "delta": -1
      },
      {
       "name": "skin_temp",
@@ -14736,8 +14736,8 @@
      },
      {
       "name": "sleep",
-      "value": 384,
-      "delta": -26
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -14825,8 +14825,8 @@
      },
      {
       "name": "sleep",
-      "value": 450,
-      "delta": 40
+      "value": 73,
+      "delta": -5
      },
      {
       "name": "skin_temp",
@@ -14914,8 +14914,8 @@
      },
      {
       "name": "sleep",
-      "value": 347,
-      "delta": -63
+      "value": 68,
+      "delta": -10
      },
      {
       "name": "skin_temp",
@@ -15003,8 +15003,8 @@
      },
      {
       "name": "sleep",
-      "value": 382,
-      "delta": -28
+      "value": 66,
+      "delta": -12
      },
      {
       "name": "skin_temp",
@@ -15092,8 +15092,8 @@
      },
      {
       "name": "sleep",
-      "value": 364,
-      "delta": -46
+      "value": 79,
+      "delta": 1
      },
      {
       "name": "skin_temp",
@@ -15181,8 +15181,8 @@
      },
      {
       "name": "sleep",
-      "value": 417,
-      "delta": 7
+      "value": 76,
+      "delta": -2
      },
      {
       "name": "skin_temp",
@@ -15270,8 +15270,8 @@
      },
      {
       "name": "sleep",
-      "value": 381,
-      "delta": -29
+      "value": 79,
+      "delta": 1
      },
      {
       "name": "skin_temp",
@@ -15359,8 +15359,8 @@
      },
      {
       "name": "sleep",
-      "value": 415,
-      "delta": 5
+      "value": 73,
+      "delta": -5
      },
      {
       "name": "skin_temp",
@@ -15448,8 +15448,8 @@
      },
      {
       "name": "sleep",
-      "value": 417,
-      "delta": 7
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -15537,8 +15537,8 @@
      },
      {
       "name": "sleep",
-      "value": 384,
-      "delta": -26
+      "value": 76,
+      "delta": -2
      },
      {
       "name": "skin_temp",
@@ -15626,8 +15626,8 @@
      },
      {
       "name": "sleep",
-      "value": 433,
-      "delta": 23
+      "value": 86,
+      "delta": 8
      },
      {
       "name": "skin_temp",
@@ -15715,8 +15715,8 @@
      },
      {
       "name": "sleep",
-      "value": 418,
-      "delta": 8
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -15804,8 +15804,8 @@
      },
      {
       "name": "sleep",
-      "value": 448,
-      "delta": 38
+      "value": 85,
+      "delta": 7
      },
      {
       "name": "skin_temp",
@@ -15893,8 +15893,8 @@
      },
      {
       "name": "sleep",
-      "value": 362,
-      "delta": -48
+      "value": 96,
+      "delta": 18
      },
      {
       "name": "skin_temp",
@@ -15982,8 +15982,8 @@
      },
      {
       "name": "sleep",
-      "value": 438,
-      "delta": 28
+      "value": 95,
+      "delta": 17
      },
      {
       "name": "skin_temp",
@@ -16071,8 +16071,8 @@
      },
      {
       "name": "sleep",
-      "value": 423,
-      "delta": 13
+      "value": 76,
+      "delta": -2
      },
      {
       "name": "skin_temp",
@@ -16160,8 +16160,8 @@
      },
      {
       "name": "sleep",
-      "value": 426,
-      "delta": 16
+      "value": 84,
+      "delta": 6
      },
      {
       "name": "skin_temp",
@@ -16249,8 +16249,8 @@
      },
      {
       "name": "sleep",
-      "value": 447,
-      "delta": 37
+      "value": 82,
+      "delta": 4
      },
      {
       "name": "skin_temp",
@@ -16338,8 +16338,8 @@
      },
      {
       "name": "sleep",
-      "value": 459,
-      "delta": 49
+      "value": 90,
+      "delta": 12
      },
      {
       "name": "skin_temp",
@@ -16427,8 +16427,8 @@
      },
      {
       "name": "sleep",
-      "value": 431,
-      "delta": 21
+      "value": 84,
+      "delta": 6
      },
      {
       "name": "skin_temp",
@@ -16516,8 +16516,8 @@
      },
      {
       "name": "sleep",
-      "value": 440,
-      "delta": 30
+      "value": 90,
+      "delta": 12
      },
      {
       "name": "skin_temp",
@@ -16605,8 +16605,8 @@
      },
      {
       "name": "sleep",
-      "value": 414,
-      "delta": 4
+      "value": 81,
+      "delta": 3
      },
      {
       "name": "skin_temp",
@@ -16694,8 +16694,8 @@
      },
      {
       "name": "sleep",
-      "value": 455,
-      "delta": 45
+      "value": 91,
+      "delta": 13
      },
      {
       "name": "skin_temp",
@@ -16783,8 +16783,8 @@
      },
      {
       "name": "sleep",
-      "value": 428,
-      "delta": 18
+      "value": 82,
+      "delta": 4
      },
      {
       "name": "skin_temp",
@@ -16872,8 +16872,8 @@
      },
      {
       "name": "sleep",
-      "value": 449,
-      "delta": 39
+      "value": 85,
+      "delta": 7
      },
      {
       "name": "skin_temp",
@@ -16961,8 +16961,8 @@
      },
      {
       "name": "sleep",
-      "value": 451,
-      "delta": 41
+      "value": 92,
+      "delta": 14
      },
      {
       "name": "skin_temp",
@@ -17050,8 +17050,8 @@
      },
      {
       "name": "sleep",
-      "value": 440,
-      "delta": 30
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -17139,8 +17139,8 @@
      },
      {
       "name": "sleep",
-      "value": 413,
-      "delta": 3
+      "value": 89,
+      "delta": 11
      },
      {
       "name": "skin_temp",
@@ -17228,8 +17228,8 @@
      },
      {
       "name": "sleep",
-      "value": 450,
-      "delta": 40
+      "value": 74,
+      "delta": -4
      },
      {
       "name": "skin_temp",
@@ -17317,8 +17317,8 @@
      },
      {
       "name": "sleep",
-      "value": 326,
-      "delta": -84
+      "value": 80,
+      "delta": 2
      },
      {
       "name": "skin_temp",
@@ -17406,8 +17406,8 @@
      },
      {
       "name": "sleep",
-      "value": 444,
-      "delta": 34
+      "value": 87,
+      "delta": 9
      },
      {
       "name": "skin_temp",
@@ -17495,8 +17495,8 @@
      },
      {
       "name": "sleep",
-      "value": 366,
-      "delta": -44
+      "value": 89,
+      "delta": 11
      },
      {
       "name": "skin_temp",
@@ -17584,8 +17584,8 @@
      },
      {
       "name": "sleep",
-      "value": 433,
-      "delta": 23
+      "value": 77,
+      "delta": -1
      },
      {
       "name": "skin_temp",
@@ -17673,8 +17673,8 @@
      },
      {
       "name": "sleep",
-      "value": 391,
-      "delta": -19
+      "value": 75,
+      "delta": -3
      },
      {
       "name": "skin_temp",
@@ -17762,8 +17762,8 @@
      },
      {
       "name": "sleep",
-      "value": 481,
-      "delta": 71
+      "value": 81,
+      "delta": 3
      },
      {
       "name": "skin_temp",
