@@ -6,6 +6,7 @@ import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
@@ -30,7 +31,9 @@ class StressDayChart extends StatelessWidget {
     final oneSample = state == StressPageState.oneSample;
     final note = oneSample
         ? null
-        : StressCopy.dayNote(state, controller.latestZone);
+        : state == StressPageState.noSleepStress
+        ? StressCopy.noSleepSplit
+        : controller.note;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
@@ -60,19 +63,7 @@ class StressDayChart extends StatelessWidget {
                 ),
               ),
               if (note != null)
-                Text(
-                  note,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.visible,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontHand,
-                    fontSize: TdSize.fsValueLg,
-                    fontWeight: TdWeight.fwSemibold,
-                    color: colors.acx,
-                    height: 26 / TdSize.fsValueLg,
-                  ),
-                ),
+                SizedBox(height: 26, child: TdHandNote(note)),
             ],
           ),
           if (oneSample)

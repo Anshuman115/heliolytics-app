@@ -3,9 +3,11 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
@@ -13,6 +15,8 @@ import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/stress/controllers/stress_controller.dart';
 
 class _MockTrends extends Mock implements TrendsService {}
+
+class _MockNotes extends Mock implements NotesService {}
 
 class _MockAuth extends Mock implements AuthKeyStorage {}
 
@@ -47,18 +51,28 @@ StressDaySummary _summary({
 
 void main() {
   late _MockTrends trends;
+  late _MockNotes notes;
   late _MockAuth auth;
   late _MockSync sync;
 
   setUp(() {
     trends = _MockTrends();
+    notes = _MockNotes();
     auth = _MockAuth();
     sync = _MockSync();
+    when(() => notes.fetchDay(_dayKey)).thenAnswer(
+      (_) async => const DayNotes(dayKey: _dayKey),
+    );
     when(() => auth.readBattery()).thenAnswer((_) async => 84);
   });
 
-  StressController newController() =>
-      StressController(dayKey: _dayKey, trends: trends, auth: auth, sync: sync);
+  StressController newController() => StressController(
+    dayKey: _dayKey,
+    trends: trends,
+    notes: notes,
+    auth: auth,
+    sync: sync,
+  );
 
   test('starts in loading before the fetch finishes', () {
     expect(newController().pageState, StressPageState.loading);
@@ -154,6 +168,44 @@ void main() {
     await controller.syncNow();
 
     verifyInOrder([() => sync.connect(), () => trends.stressDay(_dayKey)]);
+    expect(controller.pageState, StressPageState.loaded);
+  });
+
+  test('fetches the day notes and reads the stress slot', () async {
+    when(
+      () => trends.stressDay(_dayKey),
+    ).thenAnswer((_) async => _summary(whole: 2, sleep: 1, latestValue: 85));
+    when(() => notes.fetchDay(_dayKey)).thenAnswer(
+      (_) async => const DayNotes(
+        dayKey: _dayKey,
+        notes: {'day-details.stress': 'ease off'},
+      ),
+    );
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.note, 'ease off');
+    expect(controller.dayNotes.value?.dayKey, _dayKey);
+    verify(() => notes.fetchDay(_dayKey)).called(1);
+  });
+
+  test('a failed notes fetch leaves the note null and the screen loads', () async {
+    when(
+      () => trends.stressDay(_dayKey),
+    ).thenAnswer((_) async => _summary(whole: 2, sleep: 1));
+    when(() => notes.fetchDay(_dayKey)).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/notes',
+      ),
+    );
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.note, isNull);
+    expect(controller.status.value, LoadStatus.ready);
     expect(controller.pageState, StressPageState.loaded);
   });
 

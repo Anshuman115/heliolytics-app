@@ -4,9 +4,11 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
@@ -15,7 +17,15 @@ import 'package:heliolytics/app/modules/stress/controllers/stress_controller.dar
 
 const String stressDayKey = '2026-11-30';
 
+/// The note the server sends for the stress slot on the fixture day.
+DayNotes stressNotes([String? note]) => DayNotes(
+  dayKey: stressDayKey,
+  notes: note == null ? const {} : {StressController.noteSlot: note},
+);
+
 class _MockTrends extends Mock implements TrendsService {}
+
+class _MockNotes extends Mock implements NotesService {}
 
 class _MockAuth extends Mock implements AuthKeyStorage {}
 
@@ -236,13 +246,18 @@ StressZoneBreakdown _breakdown(
 class StressFixture {
   StressFixture._({
     this.summary,
+    this.note,
     this.infoOpen = false,
     this.failing = false,
     this.pending = false,
   });
 
   /// 32 Low, 92/8/0 during sleep, 214/96/12 across the day.
-  factory StressFixture.calm({bool infoOpen = false}) => StressFixture._(
+  factory StressFixture.calm({
+    bool infoOpen = false,
+    String? note = 'calm day',
+  }) => StressFixture._(
+    note: note,
     summary: StressDaySummary(
       dayKey: stressDayKey,
       average: 32,
@@ -258,6 +273,7 @@ class StressFixture {
 
   /// 85 High, 58/34/8 during sleep, 82/188/96 across the day.
   factory StressFixture.high() => StressFixture._(
+    note: 'ease off',
     summary: StressDaySummary(
       dayKey: stressDayKey,
       average: 85,
@@ -286,6 +302,7 @@ class StressFixture {
 
   /// A full day without stress samples in the night.
   factory StressFixture.noSleepStress() => StressFixture._(
+    note: 'calm day',
     summary: StressDaySummary(
       dayKey: stressDayKey,
       average: 32,
@@ -322,11 +339,13 @@ class StressFixture {
       StressFixture._(summary: const StressDaySummary(dayKey: stressDayKey));
 
   final StressDaySummary? summary;
+  final String? note;
   final bool infoOpen;
   final bool failing;
   final bool pending;
 
   final _MockTrends _trends = _MockTrends();
+  final _MockNotes _notes = _MockNotes();
   final _MockAuth _auth = _MockAuth();
   final _MockSync _sync = _MockSync();
 
@@ -335,6 +354,9 @@ class StressFixture {
   SyncOrchestratorService get sync => _sync;
 
   StressController put() {
+    when(() => _notes.fetchDay(stressDayKey)).thenAnswer(
+      (_) async => stressNotes(note),
+    );
     when(() => _auth.readBattery()).thenAnswer((_) async => 84);
     when(() => _sync.connect()).thenAnswer((_) async => const SyncNothingNew());
     if (pending) {
@@ -356,6 +378,7 @@ class StressFixture {
     final controller = StressController(
       dayKey: stressDayKey,
       trends: _trends,
+      notes: _notes,
       auth: _auth,
       sync: _sync,
     );
