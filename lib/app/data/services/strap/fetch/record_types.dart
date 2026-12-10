@@ -32,6 +32,15 @@ enum RecordLayout {
   opaque,
 }
 
+/// How far the next START moves past the last time a page yields. Workout
+/// pages hold one workout each, keyed by its track id, so they advance one
+/// second; every other laid out type is minute spaced.
+Duration cursorAdvanceFor(RecordLayout? layout) => switch (layout) {
+  RecordLayout.workoutSummary || RecordLayout.workoutDetail =>
+    const Duration(seconds: 1),
+  _ => const Duration(minutes: 1),
+};
+
 /// Failed exchanges allowed per type per sync, including codes the table does
 /// not know.
 const int defaultFailedExchangeBudget = 3;

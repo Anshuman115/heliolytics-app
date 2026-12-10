@@ -1337,6 +1337,53 @@ void main() {
     expect(result.raw, isEmpty);
     expect(result.outcome, TypeFetchOutcome.disconnected);
   });
+
+  group('single exchange', () {
+    final base = DateTime.utc(2026, 6, 30, 12);
+    final done = Uint8List.fromList([0x10, 0x02, 0x01]);
+
+    test('accepts one page and closes without a second round', () {
+      fakeAsync((async) {
+        final writes = <List<int>>[];
+        final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
+        final fetched = _capture(
+          _fetch(engine, 0x05, base, singleExchange: true),
+        );
+        engine.onControl(_startReply(expected: 1, start: base));
+        engine.onData(Uint8List.fromList([0, 1, 2, 3]));
+        engine.onControl(done);
+        async.elapse(_window);
+        async.flushMicrotasks();
+
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, [1, 2, 3]);
+        expect(result.roundStart, isNotNull);
+        expect(writes.where((w) => w.first == 0x01), hasLength(1));
+        expect(writes.where((w) => w.first == 0x02), hasLength(1));
+      });
+    });
+
+    test('a failed page ends the exchange without a retry', () {
+      fakeAsync((async) {
+        final writes = <List<int>>[];
+        final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
+        final fetched = _capture(
+          _fetch(engine, 0x06, base, singleExchange: true),
+        );
+        engine.onControl(_startReply(expected: 1, start: base));
+        engine.onData(Uint8List.fromList([0, 1, 2, 3]));
+        engine.onControl(Uint8List.fromList([0x10, 0x02, 0x02]));
+        async.elapse(_window);
+        async.flushMicrotasks();
+
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.badPage);
+        expect(result.raw, isEmpty);
+        expect(writes.where((w) => w.first == 0x01), hasLength(1));
+      });
+    });
+  });
 }
 
 const _window = Duration(milliseconds: 300);
@@ -1354,7 +1401,14 @@ Future<TypeFetchResult> _fetch(
   DateTime since, {
   int maxRounds = 20,
   Duration timeout = const Duration(seconds: 30),
-}) => engine.fetchType(code, since, maxRounds: maxRounds, timeout: timeout);
+  bool singleExchange = false,
+}) => engine.fetchType(
+  code,
+  since,
+  maxRounds: maxRounds,
+  timeout: timeout,
+  singleExchange: singleExchange,
+);
 
 Uint8List _startReply({required int expected, required DateTime start}) {
   return Uint8List.fromList([

@@ -254,6 +254,20 @@ class BandLink implements BandLinkPort {
     );
   }
 
+  /// Fetches one exchange of [code] at [since] for the workout pair job.
+  @override
+  Future<TypeFetchResult> fetchExchange(int code, DateTime since) {
+    final type = strapRecordType(code);
+    if (type == null) throw ArgumentError.value(code, 'code', 'unknown type');
+    return _fetch(
+      code,
+      since,
+      maxRounds: 1,
+      timeout: type.timeout,
+      singleExchange: true,
+    );
+  }
+
   /// Fetches one type code for the raw dump diagnostic: no practical round
   /// limit, and a silent code ends after 10 minutes.
   Future<TypeFetchResult> dumpCode(int code, DateTime since) => _fetch(
@@ -268,12 +282,19 @@ class BandLink implements BandLinkPort {
     DateTime since, {
     required int maxRounds,
     required Duration timeout,
+    bool singleExchange = false,
   }) {
     final f = _fetcher;
     if (f == null) {
       throw StateError('fetch before the link finished connecting');
     }
-    return f.fetchType(code, since, maxRounds: maxRounds, timeout: timeout);
+    return f.fetchType(
+      code,
+      since,
+      maxRounds: maxRounds,
+      timeout: timeout,
+      singleExchange: singleExchange,
+    );
   }
 
   /// Starts live heart rate and returns the BPM stream. Throws when the strap
