@@ -44,12 +44,12 @@ class FindStrapView extends GetView<FindStrapController> {
   }
 
   Widget _action(FindStrapState state) => switch (state) {
-    FindStrapState.scanning || FindStrapState.scanningAgain => const TdButton(
+    FindStrapState.scanning || FindStrapState.scanningAgain => const TdButton.setup(
       label: 'Scanning…',
       icon: TdIcons.loader,
       disabled: true,
     ),
-    FindStrapState.results => TdButton(
+    FindStrapState.results => TdButton.setup(
       label: 'Connect',
       icon: TdIcons.watch,
       disabled: controller.strap == null,
@@ -57,7 +57,7 @@ class FindStrapView extends GetView<FindStrapController> {
           ? null
           : () => unawaited(_pickAndOpen()),
     ),
-    FindStrapState.noneFound || FindStrapState.scanFailed => TdButton(
+    FindStrapState.noneFound || FindStrapState.scanFailed => TdButton.setup(
       label: 'Scan again',
       icon: TdIcons.refreshCw,
       onPressed: () => unawaited(controller.scan()),

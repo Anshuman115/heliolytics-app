@@ -46,7 +46,7 @@ class BluetoothView extends GetView<SetupController> {
           ],
         ),
         action: SetupCta(
-          action: TdButton(
+          action: TdButton.setup(
             label: requesting
                 ? 'Turning on…'
                 : turnedOn

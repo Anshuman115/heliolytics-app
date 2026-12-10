@@ -65,7 +65,7 @@ class AuthKeyView extends GetView<SetupController> {
           ],
         ),
         action: SetupCta(
-          action: TdButton(
+          action: TdButton.setup(
             label: saving
                 ? 'Saving…'
                 : saveFailed

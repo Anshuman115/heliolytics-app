@@ -54,27 +54,27 @@ class ConnectView extends GetView<ConnectController> {
   }
 
   Widget _action(ConnectState state) => switch (state) {
-    ConnectState.connecting => const TdButton(
+    ConnectState.connecting => const TdButton.setup(
       label: 'Connecting…',
       icon: TdIcons.loader,
       disabled: true,
     ),
-    ConnectState.authenticating => const TdButton(
+    ConnectState.authenticating => const TdButton.setup(
       label: 'Checking…',
       icon: TdIcons.loader,
       disabled: true,
     ),
-    ConnectState.retrying => const TdButton(
+    ConnectState.retrying => const TdButton.setup(
       label: 'Retrying…',
       icon: TdIcons.loader,
       disabled: true,
     ),
-    ConnectState.failed => TdButton(
+    ConnectState.failed => TdButton.setup(
       label: 'Retry',
       icon: TdIcons.refreshCw,
       onPressed: () => unawaited(controller.retry()),
     ),
-    ConnectState.connected => TdButton(
+    ConnectState.connected => TdButton.setup(
       label: 'Continue',
       icon: TdIcons.arrowRight,
       onPressed: () => Get.toNamed(SetupWizard.after(Routes.setupConnect)),

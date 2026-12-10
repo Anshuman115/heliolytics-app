@@ -23,7 +23,7 @@ class WelcomeView extends GetView<SetupController> {
       titleLines: const ['Your baseline', 'starts here'],
       body: const _WelcomeBody(),
       action: SetupCta(
-        action: TdButton(
+        action: TdButton.setup(
           label: 'Get started',
           icon: TdIcons.arrowRight,
           onPressed: () => Get.toNamed(Routes.setupAboutYou),

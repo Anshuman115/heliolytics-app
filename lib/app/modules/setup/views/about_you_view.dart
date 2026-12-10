@@ -43,7 +43,7 @@ class AboutYouView extends GetView<SetupController> {
           ],
         ),
         action: SetupCta(
-          action: TdButton(
+          action: TdButton.setup(
             label: 'Continue',
             icon: TdIcons.arrowRight,
             disabled: error,

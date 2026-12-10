@@ -71,22 +71,22 @@ class _PermissionViewState extends State<PermissionView>
   }
 
   Widget _action(SetupPermissionState state) => switch (state) {
-    SetupPermissionState.ask => TdButton(
+    SetupPermissionState.ask => TdButton.setup(
       label: 'Allow',
       icon: TdIcons.check,
       onPressed: () => unawaited(_controller.allow()),
     ),
-    SetupPermissionState.requesting => const TdButton(
+    SetupPermissionState.requesting => const TdButton.setup(
       label: 'Waiting…',
       icon: TdIcons.loader,
       disabled: true,
     ),
-    SetupPermissionState.granted => TdButton(
+    SetupPermissionState.granted => TdButton.setup(
       label: 'Continue',
       icon: TdIcons.arrowRight,
       onPressed: () => Get.toNamed(SetupWizard.after(Routes.setupPermission)),
     ),
-    SetupPermissionState.denied => TdButton(
+    SetupPermissionState.denied => TdButton.setup(
       label: 'Open Settings',
       icon: TdIcons.settings,
       onPressed: () => unawaited(_controller.openSettings()),

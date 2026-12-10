@@ -8,7 +8,8 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 /// Button variants: the accent primary and the quiet secondary.
 enum ButtonKind { primary, secondary }
 
-/// A full-width 52 px button with an optional leading icon.
+/// A full-width button with an optional leading icon: 48 px, the size most
+/// Pen screens draw; the setup wizard draws it 52 px ([TdButton.setup]).
 class TdButton extends StatelessWidget {
   const TdButton({
     super.key,
@@ -17,7 +18,19 @@ class TdButton extends StatelessWidget {
     this.kind = ButtonKind.primary,
     this.disabled = false,
     this.onPressed,
-  });
+  }) : height = 48;
+
+  /// The 52 px button of the setup wizard screens.
+  const TdButton.setup({
+    super.key,
+    required this.label,
+    this.icon,
+    this.kind = ButtonKind.primary,
+    this.disabled = false,
+    this.onPressed,
+  }) : height = 52;
+
+  final double height;
 
   final String label;
   final IconData? icon;
@@ -39,7 +52,7 @@ class TdButton extends StatelessWidget {
       onTap: disabled ? null : onPressed,
       child: Container(
         width: double.infinity,
-        height: 52,
+        height: height,
         decoration: BoxDecoration(
           color: primary ? colors.ac : colors.well,
           borderRadius: BorderRadius.circular(TdSize.rButton),
