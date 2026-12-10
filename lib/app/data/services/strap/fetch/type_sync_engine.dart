@@ -383,7 +383,9 @@ class TypeSyncEngine {
           : '  round ${job.rounds}: ${page.length}B raw',
     );
 
-    if (job.singleExchange) {
+    if (job.singleExchange ||
+        singleStartTypes.contains(job.code) ||
+        keepCursorTypes.contains(job.code)) {
       _closeWith(job, TypeFetchOutcome.complete);
       return;
     }
@@ -394,9 +396,7 @@ class TypeSyncEngine {
       stream: job.allRaw.toBytes,
       roundStart: job.roundStart,
     );
-    final nextSince = last?.add(
-      cursorAdvanceFor(strapRecordType(job.code)?.layout),
-    );
+    final nextSince = last?.add(nextStartAdvance(job.code));
     if (nextSince != null && nextSince.isAfter(job.since)) {
       job.since = nextSince;
       _write(job, [_cmdAck, _ackKeep]);

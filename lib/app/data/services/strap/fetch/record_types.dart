@@ -32,13 +32,43 @@ enum RecordLayout {
   opaque,
 }
 
-/// How far the next START moves past the last time a page yields. Workout
-/// pages hold one workout each, keyed by its track id, so they advance one
-/// second; every other laid out type is minute spaced.
-Duration cursorAdvanceFor(RecordLayout? layout) => switch (layout) {
-  RecordLayout.workoutSummary || RecordLayout.workoutDetail =>
-    const Duration(seconds: 1),
+/// Step from the last record time to the next START, per type (ticket 123
+/// table).
+Duration nextStartAdvance(int code) => switch (code) {
+  0x3A ||
+  0x38 ||
+  0x3D ||
+  0x4C ||
+  0x55 ||
+  0x57 ||
+  0x02 ||
+  0x42 ||
+  0x0D ||
+  0x46 ||
+  0x05 ||
+  0x06 => const Duration(seconds: 1),
+  0x25 || 0x26 || 0x27 => const Duration(seconds: 30),
+  // 0x01: header + N x 60 s, so the last record plus 60 s with no extra second.
+  0x48 || 0x49 || 0x4E || 0x4A || 0x01 => const Duration(minutes: 1),
+  // Per-minute records: header + N x 60 s plus 1 s.
+  0x13 || 0x58 || 0x2E => const Duration(seconds: 61),
   _ => const Duration(minutes: 1),
+};
+
+/// Types with one START per sync and no paging.
+const Set<int> singleStartTypes = {0x12, 0x3B, 0x39, 0x2C};
+
+/// Types fetched once per sync from the stored cursor. The cursor is kept
+/// until a device capture sets the rule (ticket 122).
+const Set<int> keepCursorTypes = {
+  0x07,
+  0x08,
+  0x0B,
+  0x11,
+  0x1E,
+  0x30,
+  0x3F,
+  0x40,
 };
 
 /// Failed exchanges allowed per type per sync, including codes the table does
@@ -160,7 +190,12 @@ final List<StrapRecordType> strapRecordTypes = [
     stride: 8,
   ),
   StrapRecordType(0x39, 'Not used - daily readiness'),
-  StrapRecordType(0x3A, 'Not used - resting HR'),
+  StrapRecordType(
+    0x3A,
+    'Not used - resting HR',
+    layout: RecordLayout.epochStamped,
+    stride: 6,
+  ),
   StrapRecordType(0x3B, 'Training-load snapshot - not ingested'),
   StrapRecordType(
     0x3D,

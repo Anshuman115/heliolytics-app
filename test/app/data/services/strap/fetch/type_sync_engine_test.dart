@@ -1334,7 +1334,9 @@ void main() {
         expect(writes.last, [
           1,
           0x25,
-          ...HuamiTime.fromDateTime(firstTime.add(const Duration(minutes: 1))),
+          ...HuamiTime.fromDateTime(
+            firstTime.add(const Duration(seconds: 30)),
+          ),
         ]);
         engine.onControl(secondReply);
         engine.onData(Uint8List.fromList([0, ...second]));
@@ -1443,6 +1445,203 @@ void main() {
       });
     });
   });
+  group('next START by type', () {
+    final done = Uint8List.fromList([0x10, 0x02, 0x01]);
+
+    ({TypeSyncEngine engine, List<List<int>> writes}) newEngine() {
+      final writes = <List<int>>[];
+      return (
+        engine: TypeSyncEngine((b) async => writes.add(List.of(b))),
+        writes: writes,
+      );
+    }
+
+    test('0x3A asks for the last timestamp plus one second', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final since = DateTime.utc(2026, 6, 20);
+        final last = DateTime.utc(2026, 6, 22);
+        final fetched = _capture(_fetch(e.engine, 0x3A, since));
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(
+          Uint8List.fromList([
+            0,
+            ..._epochPayload([since, last], 6),
+          ]),
+        );
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(2));
+        expect(
+          _startInstant(e.writes.last),
+          last.add(const Duration(seconds: 1)),
+        );
+
+        e.engine.onControl(
+          _startReply(
+            expected: 0,
+            start: last.add(const Duration(seconds: 1)),
+          ),
+        );
+        async.flushMicrotasks();
+        expect(fetched()!.outcome, TypeFetchOutcome.complete);
+      });
+    });
+
+    test('0x25 asks for the last timestamp plus thirty seconds', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final since = DateTime.utc(2026, 6, 20);
+        final last = DateTime.utc(2026, 6, 20, 0, 7);
+        final fetched = _capture(_fetch(e.engine, 0x25, since));
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(
+          Uint8List.fromList([
+            0,
+            ..._epochPayload([last], 65, header: 0x02),
+          ]),
+        );
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(2));
+        expect(
+          _startInstant(e.writes.last),
+          last.add(const Duration(seconds: 30)),
+        );
+
+        e.engine.onControl(
+          _startReply(
+            expected: 0,
+            start: last.add(const Duration(seconds: 30)),
+          ),
+        );
+        async.flushMicrotasks();
+        expect(fetched()!.outcome, TypeFetchOutcome.complete);
+      });
+    });
+
+    test('0x48 asks for the last timestamp plus sixty seconds', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final since = DateTime.utc(2026, 6, 20);
+        final last = DateTime.utc(2026, 6, 20, 3, 12);
+        final fetched = _capture(_fetch(e.engine, 0x48, since));
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(
+          Uint8List.fromList([
+            0,
+            ..._epochPayload([last], 594),
+          ]),
+        );
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(2));
+        expect(
+          _startInstant(e.writes.last),
+          last.add(const Duration(minutes: 1)),
+        );
+
+        e.engine.onControl(
+          _startReply(expected: 0, start: last.add(const Duration(minutes: 1))),
+        );
+        async.flushMicrotasks();
+        expect(fetched()!.outcome, TypeFetchOutcome.complete);
+      });
+    });
+
+    test('0x01 asks for the header plus N minutes with no extra second', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final since = DateTime.utc(2026, 6, 21, 5, 46);
+        final fetched = _capture(_fetch(e.engine, 0x01, since));
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(2));
+        expect(
+          _startInstant(e.writes.last),
+          since.add(const Duration(minutes: 3)),
+        );
+
+        e.engine.onControl(
+          _startReply(expected: 0, start: since.add(const Duration(minutes: 3))),
+        );
+        async.flushMicrotasks();
+        expect(fetched()!.outcome, TypeFetchOutcome.complete);
+      });
+    });
+
+    test('0x13 asks for the header plus N minutes plus one second', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final since = DateTime.utc(2026, 6, 21, 5, 46);
+        final fetched = _capture(_fetch(e.engine, 0x13, since));
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(Uint8List.fromList([0, 1, 1, 1]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(2));
+        expect(
+          _startInstant(e.writes.last),
+          since.add(const Duration(minutes: 3, seconds: 1)),
+        );
+
+        e.engine.onControl(
+          _startReply(
+            expected: 0,
+            start: since.add(const Duration(minutes: 3, seconds: 1)),
+          ),
+        );
+        async.flushMicrotasks();
+        expect(fetched()!.outcome, TypeFetchOutcome.complete);
+      });
+    });
+
+    test('0x12 accepts one START and does not page', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final since = DateTime.utc(2026, 6, 21, 5, 46);
+        final fetched = _capture(_fetch(e.engine, 0x12, since));
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(Uint8List.fromList([0, 1, 2, 3, 4]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        async.flushMicrotasks();
+
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, [1, 2, 3, 4]);
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(1));
+      });
+    });
+
+    test('0x07 accepts one START and keeps the requested cursor', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final since = DateTime.utc(2026, 7, 1, 11, 16, 42);
+        final fetched = _capture(_fetch(e.engine, 0x07, since));
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(Uint8List.fromList([0, 1, 2, 3]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        async.flushMicrotasks();
+
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(1));
+        expect(_startInstant(e.writes.first), since);
+        // The result reports no separate cursor; its only reported time is
+        // the round start, which stays at the requested START.
+        expect(result.roundStart, since);
+      });
+    });
+  });
 }
 
 const _window = Duration(milliseconds: 300);
@@ -1493,6 +1692,21 @@ DateTime _startInstant(List<int> write) {
   final wall = DateTime.utc(year, d[4], d[5], d[6], d[7], d[8]);
   return wall.subtract(Duration(minutes: d[9].toSigned(8) * 15));
 }
+
+/// [times] as epoch-stamped records of [stride] bytes, with an optional
+/// opening [header] byte.
+List<int> _epochPayload(
+  List<DateTime> times,
+  int stride, {
+  int? header,
+}) => [
+  if (header != null) header,
+  for (final time in times) ...[
+    for (var index = 0; index < 4; index++)
+      ((time.millisecondsSinceEpoch ~/ 1000) >> (8 * index)) & 0xff,
+    ...List.filled(stride - 4, 0),
+  ],
+];
 
 /// One 0x05 protobuf summary whose field 2.1 start is [start].
 List<int> _workoutSummary(DateTime start) {

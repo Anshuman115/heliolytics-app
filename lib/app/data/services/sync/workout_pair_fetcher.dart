@@ -85,11 +85,8 @@ class WorkoutPairFetcher {
   static const int summaryCode = 0x05;
   static const int detailCode = 0x06;
 
-  /// Workout pages advance one second, the same paging rule the fetch engine
-  /// applies to a workout layout.
-  static final Duration _nextStep = cursorAdvanceFor(
-    RecordLayout.workoutSummary,
-  );
+  /// Workout pages advance one second (ticket 123 table for 0x05).
+  static final Duration _nextStep = nextStartAdvance(summaryCode);
 
   final Future<TypeFetchResult> Function(
     int code,
