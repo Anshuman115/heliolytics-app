@@ -67,7 +67,7 @@ Map<String, dynamic> _$DayMetricToJson(DayMetric instance) => <String, dynamic>{
   'avgHr': instance.avgHr,
   'restingHr': instance.restingHr,
   'hrvRmssd': instance.hrvRmssd,
-  'hrvSdnn': instance.hrvSdnn?.toJson(),
+  'hrvSdnn': ?instance.hrvSdnn?.toJson(),
   'respRate': instance.respRate,
   'spo2Avg': instance.spo2Avg,
   'spo2Samples': instance.spo2Samples,

@@ -53,6 +53,7 @@ class DayMetric {
   final double? hrvRmssd;
 
   /// The served SDNN summary for this day. Null until the server serves it.
+  @JsonKey(includeIfNull: false)
   final HrvSdnn? hrvSdnn;
   final double? respRate;
   final double? spo2Avg;
