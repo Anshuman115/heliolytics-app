@@ -23,6 +23,8 @@ import 'package:heliolytics/settings/about_screen.dart';
 import 'package:heliolytics/settings/api_settings_screen.dart';
 import 'package:heliolytics/settings/app_logs_screen.dart';
 import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_screen.dart';
+import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
+import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -35,6 +37,11 @@ abstract final class AppPages {
     _page(Routes.profile, () => const ProfileScreen()),
     _page(Routes.profileView, () => const ProfileOverviewScreen()),
     _page(Routes.home, () => const HelioShell()),
+    _page(
+      Routes.recoveryPattern,
+      () => const RecoveryView(),
+      binding: RecoveryBinding(),
+    ),
     _page(
       Routes.healthMonitorPattern,
       () => HealthMonitorScreen(dayKey: _param(Routes.dayKeyParam)),
@@ -80,8 +87,16 @@ abstract final class AppPages {
     _page(Routes.setupBackfillDays, () => const SetupBackfillDaysScreen()),
   ];
 
-  static GetPage<void> _page(String name, Widget Function() page) =>
-      GetPage(name: name, page: page, middlewares: [SetupGateMiddleware()]);
+  static GetPage<void> _page(
+    String name,
+    Widget Function() page, {
+    Bindings? binding,
+  }) => GetPage(
+    name: name,
+    page: page,
+    binding: binding,
+    middlewares: [SetupGateMiddleware()],
+  );
 
   static String _param(String name) => Get.parameters[name]!;
 }
