@@ -42,6 +42,10 @@ class BandSession {
   BandLink? get link => _link;
   bool get isReady => _link?.isCommsReady ?? false;
 
+  /// Called with each step of a connection attempt. The link reports the
+  /// switch from opening the Bluetooth link to checking the auth key.
+  void Function(BandConnectPhase)? onPhase;
+
   void _log(String msg) => AppLogger.instance.log(msg, tag: 'band_session');
 
   /// Replaces the current link with a freshly authenticated one, retrying
@@ -72,12 +76,23 @@ class BandSession {
     await previous;
     if (gen != _generation) return _interrupted;
 
-    var (result, retry) = await _attempt(gen, mac, authKey);
+    var (result, retry) = await _attempt(
+      gen,
+      mac,
+      authKey,
+      start: BandConnectPhase.connecting,
+    );
     if (!retry) return result;
     _log('• connect/auth retry');
+    if (gen == _generation) onPhase?.call(BandConnectPhase.retrying);
     await _delay(const Duration(seconds: 1));
     if (gen != _generation) return _interrupted;
-    (result, _) = await _attempt(gen, mac, authKey);
+    (result, _) = await _attempt(
+      gen,
+      mac,
+      authKey,
+      start: BandConnectPhase.retrying,
+    );
     return result;
   }
 
@@ -85,9 +100,16 @@ class BandSession {
   Future<(BandConnectResult, bool)> _attempt(
     int gen,
     String mac,
-    Uint8List authKey,
-  ) async {
+    Uint8List authKey, {
+    required BandConnectPhase start,
+  }) async {
+    if (gen == _generation) onPhase?.call(start);
     final link = _createLink(_log);
+    if (gen == _generation) {
+      link.phaseTap = (phase) {
+        if (gen == _generation) onPhase?.call(phase);
+      };
+    }
     _link = link;
     BandFailure? failure;
     var threw = false;

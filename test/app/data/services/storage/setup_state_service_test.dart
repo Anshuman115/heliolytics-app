@@ -12,6 +12,7 @@ import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provid
 import 'package:heliolytics/profile/onboarding_provider.dart';
 
 import '../../../../support/fake_band_radio.dart';
+import '../../../../support/fake_band_scanner.dart';
 
 const _key = '4a9f22b1c0d38e7f5a162c9b44de10f2';
 
@@ -43,6 +44,7 @@ void main() {
       session: session,
       auth: AuthKeyStorage(store: store),
       radio: FakeBandRadio(),
+      scanner: FakeBandScanner(),
     );
     final container = ProviderContainer(
       overrides: [

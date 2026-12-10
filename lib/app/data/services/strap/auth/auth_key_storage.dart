@@ -6,6 +6,7 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart
 
 const String authKeyStorageKey = 'heliolytics.auth_key';
 const String strapMacStorageKey = 'heliolytics.strap_mac';
+const String strapNameStorageKey = 'heliolytics.strap_name';
 const String strapSetupPendingStorageKey = 'heliolytics.strap_setup_pending';
 const String strapBatteryStorageKey = 'heliolytics.strap_battery';
 const String strapLastFetchStorageKey = 'heliolytics.strap_last_fetch';
@@ -39,6 +40,12 @@ class AuthKeyStorage {
       _store.write(strapMacStorageKey, mac.toUpperCase().trim());
 
   Future<String?> readMac() => _store.read(strapMacStorageKey);
+
+  /// The name the strap advertised when it was picked during setup.
+  Future<void> saveName(String name) =>
+      _store.write(strapNameStorageKey, name.trim());
+
+  Future<String?> readName() => _store.read(strapNameStorageKey);
 
   Future<bool> hasMac() async => (await readMac()) != null;
 

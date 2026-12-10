@@ -26,6 +26,7 @@ import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import '../../../modules/strap/controllers/strap_health_config_provider_test.dart'
     show MemoryStore;
 import '../../../../support/fake_band_radio.dart';
+import '../../../../support/fake_band_scanner.dart';
 
 const _hr = 0x01;
 const _stress = 0x13;
@@ -206,6 +207,7 @@ Future<_Harness> _harness({bool paired = true, AuthKeyStorage? auth}) async {
     session: h.session,
     auth: h.auth,
     radio: FakeBandRadio(),
+    scanner: FakeBandScanner(),
   );
   h.service = SyncOrchestratorService(
     band: h.band,

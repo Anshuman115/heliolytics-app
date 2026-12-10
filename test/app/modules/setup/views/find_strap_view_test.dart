@@ -1,0 +1,205 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/theme/td_theme.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/modules/setup/controllers/find_strap_controller.dart';
+import 'package:heliolytics/app/modules/setup/views/find_strap_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+
+import '../../../../support/getx_test_helpers.dart';
+import '../support/setup_test_services.dart';
+
+List<ScanDevice> get _devices => const [
+  ScanDevice(
+    id: 'AA:BB:CC:DD:A3:F2',
+    name: 'Helio Strap ..A3F2',
+    rssi: -48,
+    isStrap: true,
+    near: true,
+  ),
+  ScanDevice(
+    id: 'AA:BB:CC:DD:EE:02',
+    name: 'Mi Band 7',
+    rssi: -82,
+    isStrap: false,
+    near: false,
+  ),
+  ScanDevice(
+    id: 'AA:BB:CC:DD:EE:04',
+    name: 'Galaxy Watch',
+    rssi: -91,
+    isStrap: false,
+    near: false,
+  ),
+];
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(Duration.zero);
+    registerFallbackValue('');
+    registerFallbackValue(BandSessionOp.none);
+    registerFallbackValue(const UserProfile());
+  });
+
+  SetupTestServices start() {
+    final services = SetupTestServices()..wireScanRow();
+    addTearDown(() async {
+      await services.dispose();
+      resetGetx();
+    });
+    return services;
+  }
+
+  testWidgets('scanning: shows the hero and the disabled CTA', (tester) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.state.value = FindStrapState.scanning;
+    await _pump(tester, controller);
+
+    expect(find.text('STEP 4 OF 5'), findsOneWidget);
+    expect(find.text('Finding'), findsOneWidget);
+    expect(find.text('your strap'), findsOneWidget);
+    expect(find.text('Bluetooth on · searching'), findsOneWidget);
+    expect(find.text('keep it close'), findsOneWidget);
+    expect(find.text('Scanning…'), findsOneWidget);
+    expect(find.byIcon(TdIcons.watch), findsOneWidget);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
+
+  testWidgets('scanning again: keeps the old list under the skeleton', (
+    tester,
+  ) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.state.value = FindStrapState.scanningAgain;
+    controller.devices.assignAll(_devices);
+    await _pump(tester, controller);
+
+    expect(find.text('Scanning'), findsOneWidget);
+    expect(find.text('again'), findsOneWidget);
+    expect(find.text('Looking once more…'), findsOneWidget);
+    expect(find.text('Helio Strap ..A3F2'), findsOneWidget);
+    expect(find.text('-48 dBm'), findsOneWidget);
+    expect(find.text('Scanning…'), findsOneWidget);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
+
+  testWidgets('results: lists straps and strangers and offers Connect', (
+    tester,
+  ) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.state.value = FindStrapState.results;
+    controller.devices.assignAll(_devices);
+    await _pump(tester, controller);
+
+    expect(find.text('Pick your'), findsOneWidget);
+    expect(find.text('strap'), findsOneWidget);
+    expect(find.text('One strap, two strangers.'), findsOneWidget);
+    expect(find.text('Helio Strap ..A3F2'), findsOneWidget);
+    expect(find.text('Mi Band 7'), findsOneWidget);
+    expect(find.text('Galaxy Watch'), findsOneWidget);
+    expect(find.text('STRAP'), findsOneWidget);
+    expect(find.text('Near'), findsOneWidget);
+    expect(find.text('Far'), findsNWidgets(2));
+    expect(find.text('that\'s the one'), findsOneWidget);
+    expect(find.text('Connect'), findsOneWidget);
+    expect(find.text('Helio straps only.'), findsOneWidget);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+  });
+
+  testWidgets('none found: points at the sleeping strap', (tester) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.state.value = FindStrapState.noneFound;
+    await _pump(tester, controller);
+
+    expect(find.text('No straps'), findsOneWidget);
+    expect(find.text('in range'), findsOneWidget);
+    expect(find.text('Bring it closer, then rescan.'), findsOneWidget);
+    expect(find.text('None'), findsOneWidget);
+    expect(find.text('Strap may be asleep.'), findsOneWidget);
+    expect(find.text('wake it with a tap'), findsOneWidget);
+    expect(find.text('Scan again'), findsOneWidget);
+    expect(find.byIcon(TdIcons.refreshCw), findsOneWidget);
+  });
+
+  testWidgets('scan failed: says the radio comes first', (tester) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.state.value = FindStrapState.scanFailed;
+    await _pump(tester, controller);
+
+    expect(find.text('Scan'), findsOneWidget);
+    expect(find.text('failed'), findsOneWidget);
+    expect(find.text('Scan failed'), findsOneWidget);
+    expect(find.text('Turn Bluetooth on, then retry.'), findsOneWidget);
+    expect(find.text('Unavailable'), findsOneWidget);
+    expect(find.text('Radio is off or busy.'), findsOneWidget);
+    expect(find.text('radio first, scan second'), findsOneWidget);
+    expect(find.byIcon(TdIcons.circleAlert), findsOneWidget);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+  });
+
+  testWidgets('a finished scan lists the strap and Connect saves it', (
+    tester,
+  ) async {
+    final services = start();
+    final controller = services.findStrapController();
+    await _pump(tester, controller);
+
+    services.hits.add([
+      const BandScanHit(
+        id: 'AA:BB:CC:DD:A3:F2',
+        name: 'Helio Strap ..A3F2',
+        rssi: -48,
+      ),
+    ]);
+    await tester.pump();
+    services.endScan();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pick your'), findsOneWidget);
+    await tester.tap(find.text('Connect'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => services.band.pairWith(
+        'AA:BB:CC:DD:A3:F2',
+        name: 'Helio Strap ..A3F2',
+      ),
+    ).called(1);
+    expect(Get.currentRoute, Routes.setupConnect);
+    expect(find.text('connect step'), findsOneWidget);
+  });
+}
+
+Future<void> _pump(WidgetTester tester, FindStrapController controller) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(800, 1600);
+  addTearDown(tester.view.reset);
+  Get.put(controller);
+  await tester.pumpWidget(
+    GetMaterialApp(
+      theme: tdTheme(TdMode.light, TdDayState.on),
+      home: const FindStrapView(),
+      getPages: [
+        GetPage(
+          name: Routes.setupConnect,
+          page: () => const Text('connect step'),
+        ),
+      ],
+    ),
+  );
+  await tester.pumpAndSettle();
+}

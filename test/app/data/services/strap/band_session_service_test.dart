@@ -6,11 +6,13 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 
 import '../../../modules/strap/controllers/strap_health_config_provider_test.dart' show MemoryStore;
 import '../../../../support/fake_band_radio.dart';
+import '../../../../support/fake_band_scanner.dart';
 
 class _FakeLink extends BandLink {
   _FakeLink() : super((_) {});
@@ -73,7 +75,15 @@ Future<(BandSessionService, _FakeSession)> _service({
     await auth.saveMac(mac);
   }
   final session = _FakeSession(failure: failure);
-  return (BandSessionService(session: session, auth: auth, radio: radio), session);
+  return (
+    BandSessionService(
+      session: session,
+      auth: auth,
+      radio: radio,
+      scanner: FakeBandScanner(),
+    ),
+    session,
+  );
 }
 
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
@@ -728,6 +738,81 @@ void main() {
       expect(radio.turnOns, 1);
     });
   });
+
+  group('setup scan', () {
+    test('runs one window and forwards its hits', () async {
+      final scanner = FakeBandScanner();
+      final service = BandSessionService(
+        session: _FakeSession(),
+        auth: AuthKeyStorage(store: MemoryStore()),
+        radio: FakeBandRadio(),
+        scanner: scanner,
+      );
+      final seen = <List<BandScanHit>>[];
+      final sub = service.scanResults.listen(seen.add);
+
+      final window = service.startScan(window: const Duration(seconds: 15));
+      expect(scanner.windows, [const Duration(seconds: 15)]);
+      scanner.emit([
+        const BandScanHit(id: 'AA:BB:CC:DD:EE:FF', name: 'Helio Strap', rssi: -48),
+      ]);
+      await _settle();
+      scanner.closeWindow();
+      await window;
+
+      expect(seen.single.single.name, 'Helio Strap');
+      await service.stopScan();
+      expect(scanner.stops, 1);
+      await sub.cancel();
+    });
+
+    test('saving the picked strap stores address and name', () async {
+      final store = MemoryStore();
+      final auth = AuthKeyStorage(store: store);
+      final service = BandSessionService(
+        session: _FakeSession(),
+        auth: auth,
+        radio: FakeBandRadio(),
+        scanner: FakeBandScanner(),
+      );
+
+      await service.pairWith('aa:bb:cc:dd:ee:ff', name: 'Helio Strap');
+
+      expect(await service.savedStrapMac(), 'AA:BB:CC:DD:EE:FF');
+      expect(await service.savedStrapName(), 'Helio Strap');
+      expect(await auth.isSetupPending(), isTrue);
+      expect(service.snapshot.value.linkState, BandLinkState.disconnected);
+    });
+
+    test('the saved battery reads through the service', () async {
+      final auth = AuthKeyStorage(store: MemoryStore());
+      await auth.saveBattery(84);
+      final service = BandSessionService(
+        session: _FakeSession(),
+        auth: auth,
+        radio: FakeBandRadio(),
+        scanner: FakeBandScanner(),
+      );
+
+      expect(await service.savedBattery(), 84);
+    });
+
+    test('the attempt phase is published on the service', () async {
+      final session = _FakeSession();
+      final service = BandSessionService(
+        session: session,
+        auth: AuthKeyStorage(store: MemoryStore()),
+        radio: FakeBandRadio(),
+        scanner: FakeBandScanner(),
+      );
+
+      session.onPhase!(BandConnectPhase.authenticating);
+      expect(service.connectPhase.value, BandConnectPhase.authenticating);
+
+      session.onPhase!(BandConnectPhase.retrying);
+      expect(service.connectPhase.value, BandConnectPhase.retrying);
+    });
+  });
 }
 
 class _Probe {
@@ -808,7 +893,8 @@ class _Rig {
       session: rig.session,
       auth: rig.auth,
       radio: FakeBandRadio(),
-    );
+    scanner: FakeBandScanner(),
+      );
     return rig;
   }
 }

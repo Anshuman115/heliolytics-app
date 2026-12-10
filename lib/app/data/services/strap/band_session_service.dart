@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_lock.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
@@ -55,13 +56,21 @@ class BandSessionService extends GetxService {
     required BandSession session,
     required AuthKeyStorage auth,
     required BandRadio radio,
+    required BandScanner scanner,
   }) : _session = session,
        _auth = auth,
-       _radio = radio;
+       _radio = radio,
+       _scanner = scanner {
+    _session.onPhase = (phase) => connectPhase.value = phase;
+  }
 
   final BandSession _session;
   final AuthKeyStorage _auth;
   final BandRadio _radio;
+  final BandScanner _scanner;
+
+  /// How far the current connection attempt has got; null before one starts.
+  final Rx<BandConnectPhase?> connectPhase = Rx<BandConnectPhase?>(null);
   Future<BandLink>? _connecting;
 
   /// Whether the app is in the foreground; the Bluetooth-on wait runs only
@@ -103,6 +112,30 @@ class BandSessionService extends GetxService {
   /// Asks the phone to turn Bluetooth on; the change arrives on
   /// [bluetoothChanges].
   Future<void> turnBluetoothOn() => _radio.turnOn();
+
+  /// Advertisements the phone reports while setup runs a discovery window.
+  Stream<List<BandScanHit>> get scanResults => _scanner.results;
+
+  /// Runs one discovery window; completes when it ends.
+  Future<void> startScan({required Duration window}) =>
+      _scanner.start(window: window);
+
+  Future<void> stopScan() => _scanner.stop();
+
+  /// Saves the strap picked in setup and drops any link to the old one.
+  Future<void> pairWith(String mac, {String? name}) async {
+    await _auth.markSetupPending();
+    await _auth.saveMac(mac);
+    if (name != null && name.trim().isNotEmpty) await _auth.saveName(name);
+    await pairingChanged();
+  }
+
+  Future<String?> savedStrapMac() => _auth.readMac();
+
+  Future<String?> savedStrapName() => _auth.readName();
+
+  /// The last battery the strap reported, or null before the first sync.
+  Future<int?> savedBattery() => _auth.readBattery();
 
   @override
   void onClose() {

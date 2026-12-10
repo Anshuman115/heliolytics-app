@@ -28,6 +28,7 @@ import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 
 import '../../../modules/strap/controllers/strap_health_config_provider_test.dart' show MemoryStore;
 import '../../../../support/fake_band_radio.dart';
+import '../../../../support/fake_band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 
 Future<void> settle() async {
@@ -156,6 +157,7 @@ class _Rig {
       session: rig.session,
       auth: auth,
       radio: FakeBandRadio(),
+      scanner: FakeBandScanner(),
     );
     if (enabled) rig.store.data[bandAlertsEnabledKey] = '1';
     if (allowlist) {
