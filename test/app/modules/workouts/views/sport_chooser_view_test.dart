@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -139,5 +140,98 @@ void main() {
     expect(find.byIcon(TdIcons.trophy), findsOneWidget);
     expect(find.text('Walk'), findsOneWidget);
     expect(find.text('Strength'), findsOneWidget);
+  });
+
+  testWidgets('an open Distance family lists its ten sports', (tester) async {
+    await _pump(tester, SportChooserFixture.expanded(SportFamily.distance));
+
+    expect(find.text('Distance'), findsOneWidget);
+    expect(find.text('Route, distance and pace'), findsOneWidget);
+    expect(find.text("Route needs your phone's GPS"), findsOneWidget);
+    expect(find.text('Run'), findsOneWidget);
+    expect(find.text('Trail run'), findsOneWidget);
+    expect(find.text('Walk'), findsOneWidget);
+    expect(find.text('Hike'), findsOneWidget);
+    expect(find.text('Mountain hike'), findsOneWidget);
+    expect(find.text('Outdoor cycling'), findsOneWidget);
+    expect(find.text('Swim'), findsOneWidget);
+    expect(find.text('Skiing'), findsOneWidget);
+    expect(find.text('Rucking'), findsOneWidget);
+    expect(find.text('Dog walking'), findsOneWidget);
+    expect(find.text('Search all sports'), findsNothing);
+    expect(find.text('Indoor cardio'), findsOneWidget);
+    expect(find.text('Start run'), findsOneWidget);
+  });
+
+  testWidgets('an open Indoor cardio family starts the treadmill', (
+    tester,
+  ) async {
+    await _pump(tester, SportChooserFixture.expanded(SportFamily.indoorCardio));
+
+    expect(find.text('Indoor cardio'), findsOneWidget);
+    expect(find.text('Time, heart rate and calories'), findsOneWidget);
+    expect(find.text('Time and heart rate still count'), findsOneWidget);
+    expect(find.text('Treadmill'), findsOneWidget);
+    expect(find.text('Dance'), findsOneWidget);
+    expect(find.text('Start treadmill'), findsOneWidget);
+  });
+
+  testWidgets('an open Strength family lists its eight sports', (tester) async {
+    await _pump(
+      tester,
+      SportChooserFixture.expanded(SportFamily.strengthIntervals),
+    );
+
+    expect(find.text('Strength and intervals'), findsOneWidget);
+    expect(find.text('Sets, reps and rounds'), findsOneWidget);
+    expect(find.text('Battle rope'), findsOneWidget);
+    expect(find.text('Free training'), findsOneWidget);
+    expect(find.text('Start strength'), findsOneWidget);
+  });
+
+  testWidgets('an open Mind and body family lists its four sports', (
+    tester,
+  ) async {
+    await _pump(tester, SportChooserFixture.expanded(SportFamily.mindBody));
+
+    expect(find.text('Mind and body'), findsOneWidget);
+    expect(find.text('Time and heart rate'), findsOneWidget);
+    expect(find.text('Tai chi'), findsOneWidget);
+    expect(find.text('Start yoga'), findsOneWidget);
+  });
+
+  testWidgets('an open Games family lists its nine sports', (tester) async {
+    await _pump(tester, SportChooserFixture.expanded(SportFamily.games));
+
+    expect(find.text('Games'), findsOneWidget);
+    expect(find.text('Time, heart rate and effort'), findsOneWidget);
+    expect(find.text('Golf'), findsOneWidget);
+    expect(find.text('Start football'), findsOneWidget);
+  });
+
+  testWidgets('an open Other family lists its two sports', (tester) async {
+    await _pump(tester, SportChooserFixture.expanded(SportFamily.other));
+
+    expect(find.text('Other'), findsOneWidget);
+    expect(find.text('Time and heart rate'), findsOneWidget);
+    expect(find.text('Skating'), findsOneWidget);
+    expect(find.text('Start martial arts'), findsOneWidget);
+  });
+
+  testWidgets('change mode shows the current sport and switches', (
+    tester,
+  ) async {
+    await _pump(tester, SportChooserFixture.change());
+
+    expect(find.text('Change sport'), findsOneWidget);
+    expect(find.text('NOW'), findsOneWidget);
+    expect(find.text('Run'), findsOneWidget);
+    expect(find.text('5 km goal \u00b7 outdoor'), findsOneWidget);
+    expect(find.text('Goal carries over if it fits'), findsOneWidget);
+    expect(find.text('RECENT'), findsOneWidget);
+    expect(find.text('Trail run'), findsOneWidget);
+    expect(find.text('ALL SPORTS'), findsOneWidget);
+    expect(find.text('Search all sports'), findsOneWidget);
+    expect(find.text('Switch to Trail run'), findsOneWidget);
   });
 }

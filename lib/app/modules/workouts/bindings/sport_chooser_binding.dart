@@ -11,6 +11,7 @@ import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_contr
 class SportChooserBinding extends Bindings {
   static const String _modeParam = 'mode';
   static const String _currentParam = 'current';
+  static const String _detailParam = 'detail';
 
   @override
   void dependencies() {
@@ -23,6 +24,7 @@ class SportChooserBinding extends Bindings {
             ? SportChooserMode.change
             : SportChooserMode.start,
         currentSportId: Get.parameters[_currentParam],
+        currentDetail: Get.parameters[_detailParam],
       );
     });
   }

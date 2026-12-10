@@ -45,6 +45,7 @@ class SportChooserController extends GetxController {
     required AuthKeyStorage auth,
     this.mode = SportChooserMode.start,
     this.currentSportId,
+    this.currentDetail,
     DateTime Function()? now,
   }) : _activities = activities,
        _history = history,
@@ -56,6 +57,9 @@ class SportChooserController extends GetxController {
 
   /// The sport being replaced, when the chooser was opened in change mode.
   final String? currentSportId;
+
+  /// The goal line the change flow passes in, e.g. `5 km goal · outdoor`.
+  final String? currentDetail;
 
   final ActivitiesService _activities;
   final SportHistoryStorage _history;

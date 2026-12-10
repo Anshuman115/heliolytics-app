@@ -104,12 +104,37 @@ List<ActivityMetric> _usualRows() => [
   ),
 ];
 
+/// Pen 05's recent chips: Trail run, the named HIIT session and Yoga.
+List<ActivityMetric> _changeRows() => [
+  _workout(
+    sportId: 'trail_run',
+    startedAt: DateTime.utc(2026, 12, 10, 5),
+    durationSec: 3000,
+    distanceM: 7200,
+  ),
+  _workout(
+    sportId: 'hiit',
+    startedAt: DateTime.utc(2026, 12, 1, 5),
+    durationSec: 2400,
+    sportName: 'Tue intervals',
+  ),
+  _workout(
+    sportId: 'yoga',
+    startedAt: DateTime.utc(2026, 11, 29, 5),
+    durationSec: 2700,
+  ),
+];
+
 /// Builds the sport chooser data for the Pen states.
 class SportChooserFixture {
   SportChooserFixture._({
     required this.rows,
     this.strapReady = true,
     this.query = '',
+    this.mode = SportChooserMode.start,
+    this.currentSportId,
+    this.currentDetail,
+    this.expanded,
   });
 
   /// Pen 00: Run, Strength and Yoga as usuals, Run, Tue intervals and Yoga as
@@ -129,9 +154,25 @@ class SportChooserFixture {
   factory SportChooserFixture.newUser({bool strapReady = true}) =>
       SportChooserFixture._(rows: const [], strapReady: strapReady);
 
+  /// Pen 04 and 09 to 13: the usual data with one family open.
+  factory SportChooserFixture.expanded(SportFamily family) =>
+      SportChooserFixture._(rows: _usualRows(), expanded: family);
+
+  /// Pen 05: replacing Run with the newest recent sport.
+  factory SportChooserFixture.change() => SportChooserFixture._(
+    rows: _changeRows(),
+    mode: SportChooserMode.change,
+    currentSportId: 'run',
+    currentDetail: '5 km goal \u00b7 outdoor',
+  );
+
   final List<ActivityMetric> rows;
   final bool strapReady;
   final String query;
+  final SportChooserMode mode;
+  final String? currentSportId;
+  final String? currentDetail;
+  final SportFamily? expanded;
 
   SportChooserController put() {
     final activities = _MockActivities();
@@ -147,10 +188,14 @@ class SportChooserFixture {
       activities: activities,
       history: history,
       auth: auth,
+      mode: mode,
+      currentSportId: currentSportId,
+      currentDetail: currentDetail,
       now: _now,
     );
     Get.put(controller);
     if (query.isNotEmpty) controller.setQuery(query);
+    if (expanded != null) controller.toggleFamily(expanded!);
     return controller;
   }
 }

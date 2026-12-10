@@ -21,6 +21,10 @@ abstract final class SportChooserCopy {
   static const String justStart = 'Just start';
   static const String startAsWorkout = 'Start as Workout';
 
+  static const String now = 'NOW';
+  static const String goalCarries = 'Goal carries over if it fits';
+  static const String routeNeedsGps = "Route needs your phone's GPS";
+
   static const String separator = ' \u00b7 ';
 
   static const List<String> weekdayShort = [
@@ -36,6 +40,8 @@ abstract final class SportChooserCopy {
   static String start(String sport) => 'Start ${sport.toLowerCase()}';
 
   static String choose(String sport) => 'Choose ${sport.toLowerCase()}';
+
+  static String switchTo(String sport) => 'Switch to $sport';
 
   static String noSportCalled(String query) =>
       'No sport called \u201c$query\u201d';

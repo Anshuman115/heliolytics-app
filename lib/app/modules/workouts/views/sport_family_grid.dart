@@ -21,9 +21,35 @@ IconData familyIcon(SportFamily family) => switch (family) {
 
 /// The glyph Pen draws for [sport], falling back to its family's.
 IconData sportIcon(Sport sport) => switch (sport.id) {
-  'hiit' => TdIcons.repeat,
+  'run' || 'walk' || 'treadmill' || 'indoor_walk' => TdIcons.footprints,
+  'trail_run' => TdIcons.trees,
+  'hike' => TdIcons.mountain,
+  'mountain_hike' || 'skiing' || 'rock_climbing' => TdIcons.mountainSnow,
   'outdoor_cycling' || 'indoor_cycling' || 'spin_bike' => TdIcons.bike,
-  'climbing' || 'rock_climbing' => TdIcons.mountain,
+  'open_water_swim' || 'pool_swim' || 'battle_rope' => TdIcons.waves,
+  'rucking' => TdIcons.backpack,
+  'dog_walking' => TdIcons.dog,
+  'elliptical' || 'stretching' => TdIcons.activity,
+  'rowing_machine' || 'cross_training' => TdIcons.repeat,
+  'hiit' => TdIcons.flame,
+  'stairs' || 'stepper' => TdIcons.trendingUp,
+  'jump_rope' || 'martial_arts' => TdIcons.zap,
+  'aerobics' => TdIcons.heartPulse,
+  'dance' => TdIcons.music,
+  'strength' || 'free_training' => TdIcons.dumbbell,
+  'core' || 'cricket' => TdIcons.target,
+  'climbing' => TdIcons.mountain,
+  'yoga' => TdIcons.flower2,
+  'pilates' => TdIcons.personStanding,
+  'tai_chi' => TdIcons.leaf,
+  'football' ||
+  'basketball' ||
+  'tennis' ||
+  'table_tennis' ||
+  'volleyball' ||
+  'squash' => TdIcons.circle,
+  'badminton' || 'skating' => TdIcons.wind,
+  'golf' => TdIcons.flag,
   _ => familyIcon(sport.family),
 };
 
