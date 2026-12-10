@@ -100,6 +100,44 @@ void main() {
     expect(find.byIcon(TdIcons.alertCircle), findsNWidgets(2));
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
   });
+
+  testWidgets('error: a long name and a heavy weight show both lines', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.create();
+    controller.setName('a' * 120);
+    controller.setBirthDate('1991-04-12');
+    controller.setSex(UserProfile.male);
+    controller.setHeight('178');
+    controller.setWeight('400');
+    await controller.continueAboutYou();
+    await _pump(tester, controller, state: TdDayState.off);
+
+    expect(find.text('Keep under 100 characters.'), findsOneWidget);
+    expect(find.text('Weight must be 20–300 kg.'), findsOneWidget);
+    expect(find.text('Enter a valid date.'), findsNothing);
+    expect(find.text('Height must be 50–250 cm.'), findsNothing);
+    expect(find.byIcon(TdIcons.alertCircle), findsNWidgets(2));
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
+
+  testWidgets('error: a control character in the name shows its message', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.create();
+    controller.setName('Anshu\u0001Tripathy');
+    controller.setBirthDate('1991-04-12');
+    await controller.continueAboutYou();
+    await _pump(tester, controller, state: TdDayState.off);
+
+    expect(find.text('Remove control characters.'), findsOneWidget);
+    expect(find.text('Keep under 100 characters.'), findsNothing);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
 }
 
 Future<void> _pump(

@@ -28,6 +28,13 @@ class BluetoothView extends GetView<SetupController> {
         SetupBluetoothState.turnedOn => const ['Bluetooth', 'is on'],
         SetupBluetoothState.requesting => const ['Turning', 'Bluetooth on'],
         SetupBluetoothState.off => const ['Bluetooth', 'is off'],
+        SetupBluetoothState.refused => const ['Bluetooth', 'stayed off'],
+      };
+      final caveat = switch (state) {
+        SetupBluetoothState.off => 'no radio, no sync',
+        SetupBluetoothState.requesting => 'almost there',
+        SetupBluetoothState.turnedOn => 'that was easy',
+        SetupBluetoothState.refused => null,
       };
       return SetupWizardLayout(
         stepLabel: 'STEP 2 OF 5',
@@ -42,7 +49,7 @@ class BluetoothView extends GetView<SetupController> {
             _StatusCard(state: state),
             if (requesting) const _Skeleton(),
             const Spacer(),
-            _RadioCaveat(state: state),
+            if (caveat != null) _RadioCaveat(caveat),
           ],
         ),
         action: SetupCta(
@@ -159,6 +166,7 @@ class _RadioNote extends StatelessWidget {
       SetupBluetoothState.off => 'Sync needs a live radio.',
       SetupBluetoothState.requesting => 'Android is switching it on.',
       SetupBluetoothState.turnedOn => 'Radio is ready.',
+      SetupBluetoothState.refused => 'The request was turned down.',
     };
     return Text(
       text,
@@ -185,13 +193,16 @@ class _StatusCard extends StatelessWidget {
       SetupBluetoothState.off => 'Off',
       SetupBluetoothState.requesting => 'Turning on…',
       SetupBluetoothState.turnedOn => 'On',
+      SetupBluetoothState.refused => 'Off',
     };
     final subtitle = switch (state) {
       SetupBluetoothState.off => 'Turn it on to continue.',
       SetupBluetoothState.requesting => 'Hang tight for a second.',
       SetupBluetoothState.turnedOn => 'Next: allow nearby scan.',
+      SetupBluetoothState.refused => 'Try again, or use quick settings.',
     };
-    final dotColor = state == SetupBluetoothState.off
+    final dotColor =
+        state == SetupBluetoothState.off || state == SetupBluetoothState.refused
         ? colors.dim
         : colors.ac;
     return Container(
@@ -284,18 +295,13 @@ class _Skeleton extends StatelessWidget {
 }
 
 class _RadioCaveat extends StatelessWidget {
-  const _RadioCaveat({required this.state});
+  const _RadioCaveat(this.text);
 
-  final SetupBluetoothState state;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final text = switch (state) {
-      SetupBluetoothState.off => 'no radio, no sync',
-      SetupBluetoothState.requesting => 'almost there',
-      SetupBluetoothState.turnedOn => 'that was easy',
-    };
     return Text(
       text,
       style: TextStyle(

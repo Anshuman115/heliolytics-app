@@ -63,5 +63,23 @@ void main() {
       unawaited(controller.load());
       return const AboutYouView();
     },
+    'error-name-weight': () {
+      final services = SetupTestServices();
+      addTearDown(services.dispose);
+      final controller = services.create();
+      controller.setName(
+        'Anshu Tripathy-Ramanathan Venkatesan '
+        'Anshu Tripathy-Ramanathan Venkatesan '
+        'Anshu Tripathy-Ramanathan Venkatesan',
+      );
+      controller.setBirthDate('1991-04-12');
+      controller.setSex(UserProfile.male);
+      controller.setHeight('178');
+      controller.setWeight('3000');
+      unawaited(controller.continueAboutYou());
+      Get.put(controller);
+      unawaited(controller.load());
+      return const AboutYouView();
+    },
   });
 }

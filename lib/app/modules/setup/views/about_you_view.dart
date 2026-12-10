@@ -24,6 +24,8 @@ class AboutYouView extends GetView<SetupController> {
       final error = controller.aboutYouState == AboutYouState.error;
       final dateError = error && controller.birthDateProblem != null;
       final heightError = error && controller.heightProblem != null;
+      final nameError = error && controller.nameProblem != null;
+      final weightError = error && controller.weightProblem != null;
       return SetupWizardLayout(
         stepLabel: 'STEP 1 OF 5',
         activeSegment: 1,
@@ -35,8 +37,10 @@ class AboutYouView extends GetView<SetupController> {
             const _OptionalNote(),
             _AboutYouForm(
               controller: controller,
+              nameError: nameError,
               dateError: dateError,
               heightError: heightError,
+              weightError: weightError,
             ),
             const Spacer(),
             const _SkipNote(),
@@ -122,13 +126,17 @@ class _ErrorFooter extends StatelessWidget {
 class _AboutYouForm extends StatelessWidget {
   const _AboutYouForm({
     required this.controller,
+    required this.nameError,
     required this.dateError,
     required this.heightError,
+    required this.weightError,
   });
 
   final SetupController controller;
+  final bool nameError;
   final bool dateError;
   final bool heightError;
+  final bool weightError;
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +157,14 @@ class _AboutYouForm extends StatelessWidget {
             value: controller.name.value,
             hint: 'Jane Doe',
             onChanged: controller.setName,
+            invalid: nameError,
           ),
+          if (nameError)
+            _FieldError(
+              controller.nameProblem == ProfileFieldIssue.nameControlCharacters
+                  ? 'Remove control characters.'
+                  : 'Keep under 100 characters.',
+            ),
           _SetupField(
             label: 'Birth date',
             value: controller.birthDate.value,
@@ -184,11 +199,13 @@ class _AboutYouForm extends StatelessWidget {
                     decimal: true,
                   ),
                   onChanged: controller.setWeight,
+                  invalid: weightError,
                 ),
               ),
             ],
           ),
           if (heightError) const _FieldError('Height must be 50–250 cm.'),
+          if (weightError) const _FieldError('Weight must be 20–300 kg.'),
         ],
       ),
     );

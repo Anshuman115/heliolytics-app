@@ -27,7 +27,6 @@ void main() {
     final services = SetupTestServices();
     addTearDown(services.dispose);
     final controller = services.create();
-    controller.bluetoothTurnOnFailed.value = true;
     await _pump(tester, controller);
 
     expect(find.text('STEP 2 OF 5'), findsOneWidget);
@@ -62,6 +61,26 @@ void main() {
     expect(find.text('no radio, no sync'), findsNothing);
     expect(find.byIcon(TdIcons.loader), findsOneWidget);
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
+
+  testWidgets('refused: explains the turn-on was turned down', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.create();
+    controller.bluetoothTurnOnFailed.value = true;
+    await _pump(tester, controller);
+
+    expect(find.text('STEP 2 OF 5'), findsOneWidget);
+    expect(find.text('Bluetooth'), findsNWidgets(2));
+    expect(find.text('stayed off'), findsOneWidget);
+    expect(find.text('The request was turned down.'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.text('Try again, or use quick settings.'), findsOneWidget);
+    expect(find.text('no radio, no sync'), findsNothing);
+    expect(find.text('Turn on Bluetooth'), findsOneWidget);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
   });
 
   testWidgets('turned on: confirms the radio and offers Continue', (
