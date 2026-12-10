@@ -4,13 +4,38 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/data/models/hrv_sdnn.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/models/your_normal.dart';
+import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
 import 'trends_recovery_fixtures.dart';
 
 const metricDayKey = recoveryDayKey;
 
+class MockYourNormalService extends Mock implements YourNormalService {}
+
+/// The Pen's usual bands. HRV comes from the info sheet (38–48 ms). RHR is
+/// read from the band's place in the Pen chart: the chart runs 40–70 bpm over
+/// 130 px, so the band's top at 51 px below the top is 70 - 51/130 * 30 = 58.2
+/// bpm and its bottom at 86 px is 70 - 86/130 * 30 = 50.2 bpm.
+YourNormal yourNormalFixture() => const YourNormal(
+  dayKey: metricDayKey,
+  baseline: YourNormalBaseline(nights: 30, of: 30),
+  signals: [
+    YourNormalSignal(id: 'hrv', low: 38, high: 48),
+    YourNormalSignal(id: 'rhr', low: 50, high: 58),
+  ],
+);
+
 var _fallbackRegistered = false;
+
+YourNormalService _yourNormalService() {
+  final service = MockYourNormalService();
+  when(
+    () => service.fetchDay(any()),
+  ).thenAnswer((_) async => yourNormalFixture());
+  return service;
+}
 
 void _registerFallback() {
   if (_fallbackRegistered) return;
@@ -121,7 +146,11 @@ TrendsController metricControllerSync({
     ),
   );
 
-  final controller = TrendsController(service, today: () => metricDayKey);
+  final controller = TrendsController(
+    service,
+    today: () => metricDayKey,
+    normal: _yourNormalService(),
+  );
   controller.metric.value = metric;
   controller.period.value = period;
   controller.measuresVisible.value = measures;

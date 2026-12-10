@@ -5,12 +5,15 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/hrv_sdnn.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
 const _dayKey = '2026-11-30';
 
 class _MockTrendsService extends Mock implements TrendsService {}
+class _MockYourNormalService extends Mock implements YourNormalService {}
 
 void main() {
   setUpAll(() => registerFallbackValue(TrendPeriod.day));
@@ -113,6 +116,73 @@ void main() {
       expect(controller.screenState, TrendsScreenState.hrvSixMonths);
       expect(controller.hrvRangeAverageText, '46.4');
       expect(controller.hrvRangeDaysText, '180');
+    });
+  });
+
+  group('Your normal bands', () {
+    test('the served signals set the HRV and RHR bands', () async {
+      final service = _MockTrendsService();
+      when(() => service.hrvDay(any())).thenAnswer(
+        (_) async => const MetricDaySummary(
+          dayKey: _dayKey,
+          value: 52,
+          points: 1,
+          chart: [TrendChartPoint(x: 0, value: 52)],
+        ),
+      );
+      final normal = _MockYourNormalService();
+      when(() => normal.fetchDay(any())).thenAnswer(
+        (_) async => const YourNormal(
+          dayKey: _dayKey,
+          baseline: YourNormalBaseline(nights: 30, of: 30),
+          signals: [
+            YourNormalSignal(id: 'hrv', low: 38.4, high: 48.4),
+            YourNormalSignal(id: 'rhr', low: 50, high: 58),
+          ],
+        ),
+      );
+
+      final controller = await _load(
+        service,
+        TrendsMetric.hrv,
+        TrendPeriod.day,
+        normal: normal,
+      );
+
+      expect(controller.yourNormal.value, isNotNull);
+      expect(controller.hrvBandLow, 38.4);
+      expect(controller.hrvBandHigh, 48.4);
+      expect(controller.rhrBandLow, 50);
+      expect(controller.rhrBandHigh, 58);
+      expect(controller.hrvRangeText, '38–48 ms');
+    });
+
+    test('a failed range fetch leaves no band and keeps the page', () async {
+      final service = _MockTrendsService();
+      when(() => service.hrvDay(any())).thenAnswer(
+        (_) async => const MetricDaySummary(
+          dayKey: _dayKey,
+          value: 52,
+          points: 1,
+          chart: [TrendChartPoint(x: 0, value: 52)],
+        ),
+      );
+      final normal = _MockYourNormalService();
+      when(() => normal.fetchDay(any())).thenThrow(Exception('no range'));
+
+      final controller = await _load(
+        service,
+        TrendsMetric.hrv,
+        TrendPeriod.day,
+        normal: normal,
+      );
+
+      expect(controller.yourNormal.value, isNull);
+      expect(controller.hrvBandLow, isNull);
+      expect(controller.hrvBandHigh, isNull);
+      expect(controller.hrvRangeText, '—');
+      expect(controller.screenState, TrendsScreenState.hrvDay);
+      expect(controller.status.value, LoadStatus.ready);
     });
   });
 
@@ -415,9 +485,14 @@ void main() {
 Future<TrendsController> _load(
   TrendsService service,
   TrendsMetric metric,
-  TrendPeriod period,
-) async {
-  final controller = TrendsController(service, today: () => _dayKey);
+  TrendPeriod period, {
+  YourNormalService? normal,
+}) async {
+  final controller = TrendsController(
+    service,
+    today: () => _dayKey,
+    normal: normal,
+  );
   controller.metric.value = metric;
   controller.period.value = period;
   await controller.load();

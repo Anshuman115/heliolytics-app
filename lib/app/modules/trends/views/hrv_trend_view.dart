@@ -53,6 +53,8 @@ class HrvTrendView extends StatelessWidget {
           TrendChartCard(
             chart: TrendLineChart(
               points: day?.chart ?? const [],
+              bandLow: controller.hrvBandLow,
+              bandHigh: controller.hrvBandHigh,
               minY: 18,
               maxY: 69,
             ),
@@ -123,6 +125,8 @@ class HrvTrendView extends StatelessWidget {
         TrendChartCard(
           chart: TrendLineChart(
             points: _rangePoints(trend?.points ?? const []),
+            bandLow: controller.hrvBandLow,
+            bandHigh: controller.hrvBandHigh,
             minY: 18,
             maxY: 69,
           ),
@@ -386,8 +390,13 @@ class HrvTrendView extends StatelessWidget {
 
 /// The HRV info sheet, drawn over the day frame with a scrim.
 class HrvInfoSheet extends StatelessWidget {
-  const HrvInfoSheet({super.key, required this.onClose});
+  const HrvInfoSheet({
+    super.key,
+    required this.rangeText,
+    required this.onClose,
+  });
 
+  final String rangeText;
   final VoidCallback onClose;
 
   @override
@@ -451,7 +460,7 @@ class HrvInfoSheet extends StatelessWidget {
                   children: [
                     const TrendCaption('YOUR RANGE'),
                     Text(
-                      '—',
+                      rangeText,
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsLabel,

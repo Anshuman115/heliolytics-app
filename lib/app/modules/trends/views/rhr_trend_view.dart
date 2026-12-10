@@ -163,6 +163,8 @@ class RhrTrendView extends StatelessWidget {
         TrendChartCard(
           chart: TrendLineChart(
             points: _rangePoints(trend?.points ?? const []),
+            bandLow: controller.rhrBandLow,
+            bandHigh: controller.rhrBandHigh,
             minY: 40,
             maxY: 70,
           ),
