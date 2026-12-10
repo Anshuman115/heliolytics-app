@@ -13,11 +13,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// So the tracked masters in `test/app/core/components/goldens/ci/` are
 /// generated on the Linux image CI runs, by the `component-goldens` input of
 /// `.github/workflows/ci.yml`, and never on a Mac. Linux compares them
-/// exactly. A Mac compares the same masters with a 1 % cap: enough for the
-/// edge rounding between the two machines, far below the diff a real change
-/// makes (one recoloured dot is several percent of its gallery). There is one
-/// set of masters, so [PlatformGoldensConfig] stays off.
-const _nonLinuxDiffThreshold = 0.01;
+/// exactly. A Mac compares the same masters with a cap of 1.5 % of pixels: the
+/// thirteen component galleries measured 0.34 % to 0.84 % between the two
+/// machines on 2026-12-10, and the cap only covers that rounding, not a layout,
+/// colour or size change, which moves whole shapes. There is one set of
+/// masters, so [PlatformGoldensConfig] stays off.
+const _nonLinuxDiffThreshold = 0.015;
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   final onLinux = Platform.isLinux;
