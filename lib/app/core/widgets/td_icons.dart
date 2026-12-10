@@ -12,6 +12,7 @@ abstract final class TdIcons {
   static const IconData arrowRight = LucideIcons.arrowRight;
   static const IconData arrowUpRight = LucideIcons.arrowUpRight;
   static const IconData bell = LucideIcons.bell;
+  static const IconData bluetooth = LucideIcons.bluetooth;
   static const IconData bluetoothOff = LucideIcons.bluetoothOff;
   static const IconData calendar = LucideIcons.calendar;
   static const IconData calendarDays = LucideIcons.calendarDays;
