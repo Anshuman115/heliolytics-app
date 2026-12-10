@@ -5,8 +5,6 @@ import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_apps_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_call_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_settings_screen.dart';
-import 'package:heliolytics/app/data/models/activity_detail_payload.dart';
-import 'package:heliolytics/health/activity/activity_detail_screen.dart';
 import 'package:heliolytics/health/detail/metric_detail_screen.dart';
 import 'package:heliolytics/health/monitor/health_monitor_screen.dart';
 import 'package:heliolytics/health/stress/stress_monitor_screen.dart';
@@ -29,6 +27,8 @@ import 'package:heliolytics/settings/about_screen.dart';
 import 'package:heliolytics/settings/api_settings_screen.dart';
 import 'package:heliolytics/settings/app_logs_screen.dart';
 import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_screen.dart';
+import 'package:heliolytics/app/modules/activity/bindings/activity_binding.dart';
+import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/app/modules/day/bindings/day_binding.dart';
 import 'package:heliolytics/app/modules/day/views/day_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
@@ -53,6 +53,11 @@ abstract final class AppPages {
       binding: RecoveryBinding(),
     ),
     _page(Routes.dayPattern, () => const DayView(), binding: DayBinding()),
+    _page(
+      Routes.activityDayPattern,
+      () => const ActivityView(),
+      binding: ActivityBinding(),
+    ),
     _page(Routes.trends, () => const TrendsView(), binding: TrendsBinding()),
     _page(
       Routes.healthMonitorPattern,
@@ -69,12 +74,6 @@ abstract final class AppPages {
         metricId: _param(Routes.metricIdParam),
       ),
     ),
-    _page(Routes.activityDetail, () {
-      final args = Get.arguments;
-      return ActivityDetailScreen(
-        payload: args is ActivityDetailPayload ? args : null,
-      );
-    }),
     _page(Routes.settingsApi, () => const ApiSettingsScreen()),
     _page(Routes.settingsAuthKey, () => const SettingsAuthKeyScreen()),
     _page(Routes.settingsLogs, () => const AppLogsScreen()),

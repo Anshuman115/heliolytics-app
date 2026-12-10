@@ -1,9 +1,14 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show FlutterError;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
@@ -12,6 +17,9 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-08-01';
 const _route = '$_baseUrl/api/activities?from=$_dayKey&to=$_dayKey';
+const _detailPath = '/api/activities/act_01J';
+const _detailRoute = '$_baseUrl$_detailPath';
+const _detailFixtureAsset = 'assets/fixtures/routes/activities-id.json';
 const _apiKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
@@ -103,6 +111,130 @@ void main() {
       );
     });
   });
+
+  group('ActivitiesService detail', () {
+    test('parses a workout with its zones', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_detailRoute, (server) {
+        server.reply(200, _detailJson);
+      });
+
+      final detail = await _service(mocked.dio).fetchDetail('act_01J');
+
+      expect(detail.id, 'act_01J');
+      expect(detail.kind, ActivityKind.workout);
+      expect(detail.title, 'Outdoor Running');
+      expect(detail.avgHr, 148);
+      expect(detail.maxHr, 176);
+      expect(detail.minHr, 98);
+      expect(detail.durationSec, 2538);
+      expect(detail.hasDetail, isTrue);
+      expect(detail.zones, hasLength(6));
+      expect(detail.zones.first.sec, 60);
+      expect(detail.endedAt, DateTime.utc(2026, 12, 6, 2, 22, 18));
+    });
+
+    test('404 without an error body returns the route fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_detailRoute, (server) {
+        server.reply(404, null);
+      });
+      final service = _service(mocked.dio)
+        ..fixtures = FixtureStore(
+          bundle: _MemoryBundle({
+            _detailFixtureAsset: jsonEncode(_detailJson),
+          }),
+        );
+
+      final detail = await service.fetchDetail('act_01J');
+
+      expect(detail.title, 'Outdoor Running');
+      expect(detail.zones, hasLength(6));
+    });
+
+    test('a detail failure stays an error and does not fall back', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_detailRoute, (server) {
+        server.reply(500, {
+          'error': {'code': 'internal', 'message': 'boom'},
+        });
+      });
+      final service = _service(mocked.dio)
+        ..fixtures = FixtureStore(
+          bundle: _MemoryBundle({
+            _detailFixtureAsset: jsonEncode(_detailJson),
+          }),
+        );
+
+      await expectLater(
+        service.fetchDetail('act_01J'),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
+
+    test('a zones value that is not a list is malformed', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_detailRoute, (server) {
+        server.reply(200, {..._detailJson, 'zones': 'none'});
+      });
+
+      await expectLater(
+        _service(mocked.dio).fetchDetail('act_01J'),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.type,
+            'type',
+            ApiFailureType.malformedResponse,
+          ),
+        ),
+      );
+    });
+  });
+}
+
+const Map<String, dynamic> _detailJson = {
+  'id': 'act_01J',
+  'kind': 'workout',
+  'sportType': 1,
+  'sportName': 'Outdoor Running',
+  'dayKey': _dayKey,
+  'startedAt': '2026-12-06T01:40:00Z',
+  'endedAt': '2026-12-06T02:22:18Z',
+  'durationSec': 2538,
+  'avgHr': 148,
+  'maxHr': 176,
+  'minHr': 98,
+  'calories': 412,
+  'hasDetail': true,
+  'zones': [
+    {'zone': 0, 'sec': 60},
+    {'zone': 1, 'sec': 200},
+    {'zone': 2, 'sec': 540},
+    {'zone': 3, 'sec': 960},
+    {'zone': 4, 'sec': 600},
+    {'zone': 5, 'sec': 180},
+  ],
+};
+
+class _MemoryBundle extends CachingAssetBundle {
+  _MemoryBundle(this._values);
+
+  final Map<String, String> _values;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = _values[key];
+    if (value == null) {
+      throw FlutterError('Unable to load asset: $key');
+    }
+    return ByteData.sublistView(utf8.encode(value));
+  }
 }
 
 ApiConfigStorage _config() => ApiConfigStorage(

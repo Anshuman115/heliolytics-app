@@ -7,7 +7,6 @@ abstract final class Routes {
   static const intro = '/intro';
   static const profile = '/profile';
   static const profileView = '/profile/view';
-  static const activityDetail = '/activity/detail';
 
   static const settingsApi = '/settings/api';
   static const settingsAuthKey = '/settings/auth-key';
@@ -31,12 +30,14 @@ abstract final class Routes {
 
   static const healthMonitorPattern = '/health/:$dayKeyParam';
   static const dayPattern = '/day/:$dayKeyParam';
+  static const activityDayPattern = '/activity-day/:$dayKeyParam';
   static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
   static const metricPattern = '/metric/:$dayKeyParam/:$metricIdParam';
 
   static String healthMonitor(String dayKey) => '/health/$dayKey';
   static String day(String dayKey) => '/day/$dayKey';
+  static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
   static String stress(String dayKey) => '/stress/$dayKey';
   static String metric(String dayKey, String metricId) =>

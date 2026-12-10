@@ -1,0 +1,37 @@
+{
+  "id": "act_01J",
+  "kind": "workout",
+  "sportType": 1,
+  "sportName": "Outdoor Running",
+  "dayKey": "2026-12-06",
+  "startedAt": "2026-12-06T01:40:00Z",
+  "endedAt": "2026-12-06T02:22:18Z",
+  "durationSec": 2538,
+  "distanceM": 5120,
+  "avgHr": 148,
+  "maxHr": 176,
+  "minHr": 98,
+  "calories": 412,
+  "trainingLoad": 86,
+  "trainingEffect": 3.4,
+  "recoveryHours": 18,
+  "hasDetail": true,
+  "zones": [
+    { "zone": 0, "sec": 60 },
+    { "zone": 1, "sec": 200 },
+    { "zone": 2, "sec": 540 },
+    { "zone": 3, "sec": 960 },
+    { "zone": 4, "sec": 600 },
+    { "zone": 5, "sec": 180 }
+  ],
+  "splits": [
+    { "km": 1, "sec": 352 },
+    { "km": 2, "sec": 348 },
+    { "km": 3, "sec": 341 },
+    { "km": 4, "sec": 336 },
+    { "km": 5, "sec": 329 }
+  ],
+  "sets": null,
+  "rounds": null,
+  "source": "recorded"
+}

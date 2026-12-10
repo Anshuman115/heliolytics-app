@@ -9,6 +9,7 @@ abstract final class TdIcons {
   static const IconData activity = LucideIcons.activity;
   static const IconData alertCircle = LucideIcons.alertCircle;
   static const IconData arrowDownRight = LucideIcons.arrowDownRight;
+  static const IconData arrowLeft = LucideIcons.arrowLeft;
   static const IconData arrowRight = LucideIcons.arrowRight;
   static const IconData arrowUpRight = LucideIcons.arrowUpRight;
   static const IconData ban = LucideIcons.ban;
@@ -26,6 +27,7 @@ abstract final class TdIcons {
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
+  static const IconData fileX = LucideIcons.fileX;
   static const IconData footprints = LucideIcons.footprints;
   static const IconData gauge = LucideIcons.gauge;
   static const IconData grip = LucideIcons.grip;
@@ -35,15 +37,19 @@ abstract final class TdIcons {
   static const IconData info = LucideIcons.info;
   static const IconData key = LucideIcons.key;
   static const IconData keyRound = LucideIcons.keyRound;
+  static const IconData layers = LucideIcons.layers;
   static const IconData layoutGrid = LucideIcons.layoutGrid;
   static const IconData link = LucideIcons.link;
   static const IconData listFilter = LucideIcons.listFilter;
   static const IconData loader = LucideIcons.loader;
   static const IconData lock = LucideIcons.lock;
   static const IconData moon = LucideIcons.moon;
+  static const IconData pencil = LucideIcons.pencil;
+  static const IconData personStanding = LucideIcons.personStanding;
   static const IconData radar = LucideIcons.radar;
   static const IconData refreshCw = LucideIcons.refreshCw;
   static const IconData settings = LucideIcons.settings;
+  static const IconData share2 = LucideIcons.share2;
   static const IconData sparkles = LucideIcons.sparkles;
   static const IconData stethoscope = LucideIcons.stethoscope;
   static const IconData tags = LucideIcons.tags;

@@ -1,6 +1,7 @@
 {
  "activities": [
   {
+   "id": "act_01J",
    "kind": "workout",
    "dayKey": "@D-0",
    "startedAt": "@T-0@07:10",
@@ -16,6 +17,7 @@
    "steps": 5120
   },
   {
+   "id": "act_01K",
    "kind": "auto",
    "dayKey": "@D-0",
    "startedAt": "@T-0@18:05",
@@ -31,6 +33,7 @@
    "steps": 3900
   },
   {
+   "id": "act_01L",
    "kind": "auto",
    "dayKey": "@D-1",
    "startedAt": "@T-1@12:30",
@@ -46,6 +49,7 @@
    "steps": 2100
   },
   {
+   "id": "act_01M",
    "kind": "workout",
    "dayKey": "@D-2",
    "startedAt": "@T-2@09:20",
@@ -61,6 +65,7 @@
    "steps": 6100
   },
   {
+   "id": "act_01N",
    "kind": "auto",
    "dayKey": "@D-2",
    "startedAt": "@T-2@17:40",

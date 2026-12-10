@@ -1,3 +1,5 @@
+import 'package:heliolytics/app/data/models/activity_detail.dart';
+
 /// Model factory for a bundled fixture: parses the fixture JSON into the app
 /// model and serialises that model back to JSON.
 typedef FixtureModel = ({
@@ -8,4 +10,9 @@ typedef FixtureModel = ({
 /// Fixtures covered by the contract test, keyed by their path relative to the
 /// fixture root without `.json` (for example `routes/daily-metrics`). Screen
 /// tickets register entries here as they add fixtures.
-final Map<String, FixtureModel> fixtureModels = {};
+final Map<String, FixtureModel> fixtureModels = {
+  'routes/activities-id': (
+    fromJson: ActivityDetail.fromJson,
+    toJson: (detail) => (detail as ActivityDetail).toJson(),
+  ),
+};

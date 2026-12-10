@@ -1,0 +1,122 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
+import 'package:heliolytics/app/modules/activity/views/activity_header.dart';
+import 'package:heliolytics/app/modules/activity/views/activity_hr_chart_card.dart';
+import 'package:heliolytics/app/modules/activity/views/activity_key_stats.dart';
+import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
+import 'package:heliolytics/app/modules/activity/views/activity_zones_card.dart';
+
+/// The states that show a workout's heart rate: no readings, no zone dwell, no
+/// key stats, or all of them.
+class ActivityWorkoutContent extends StatelessWidget {
+  const ActivityWorkoutContent({
+    super.key,
+    required this.controller,
+    required this.state,
+  });
+
+  final ActivityController controller;
+  final ActivityState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final noHr = state == ActivityState.noHr;
+    final noZones = state == ActivityState.noZones;
+    final noKeyStats = state == ActivityState.noKeyStats;
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          ActivityHeader(controller: controller),
+          ActivityHrHero(
+            avgHr: controller.avgHrText,
+            duration: controller.durationText,
+            missingHr: noHr,
+          ),
+          if (noHr)
+            const _HrEmptyCard()
+          else ...[
+            ActivityHrChartCard(
+              samples: controller.samples,
+              minText: controller.minHrText,
+              avgText: controller.avgHrText,
+              maxText: controller.maxHrText,
+              bounds: controller.chartBounds,
+            ),
+            ActivityZonesCard(
+              tiles: controller.zoneTiles,
+              empty: noZones
+                  ? const ActivityEmptyBlock(
+                      icon: TdIcons.layers,
+                      title: 'No zone data',
+                      body: 'Heart rate came without dwell.',
+                    )
+                  : null,
+            ),
+          ],
+          if (noKeyStats)
+            const ActivityKeysEmptyCard()
+          else
+            ActivityKeyStats(stats: controller.stats),
+          if (noHr)
+            const ActivityNote('no pulse, no zones')
+          else if (noZones)
+            const ActivityNote('zones missed this one')
+          else if (noKeyStats)
+            const ActivityNote('no extras saved'),
+        ],
+      ),
+    );
+  }
+}
+
+class _HrEmptyCard extends StatelessWidget {
+  const _HrEmptyCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ActivityCard(
+      children: [
+        _EmptyCardHead(),
+        ActivityEmptyBlock(
+          icon: TdIcons.heartPulse,
+          title: 'No heart-rate readings',
+          body: 'The strap skipped this one.',
+        ),
+      ],
+    );
+  }
+}
+
+class _EmptyCardHead extends StatelessWidget {
+  const _EmptyCardHead();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      spacing: TdSize.sp8,
+      children: [
+        const Expanded(child: ActivityCaption('HEART RATE')),
+        Text(
+          'NO SAMPLES',
+          maxLines: 1,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsXs,
+            fontWeight: TdWeight.fwRegular,
+            color: context.td.mut,
+            letterSpacing: 1,
+          ),
+        ),
+      ],
+    );
+  }
+}
