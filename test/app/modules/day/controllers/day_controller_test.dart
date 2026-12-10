@@ -207,6 +207,7 @@ void main() {
       expect(controller.statusKind, DayStatusKind.battery);
       expect(controller.loadText, '12.4');
       expect(controller.baselineText, '8.9');
+      expect(controller.loadChip, DayLoadChip.steady);
       expect(controller.stepsText, '11,240');
       expect(controller.kcalText, '2,480');
       expect(controller.zonesLowText, '1h 24m');
@@ -255,6 +256,48 @@ void main() {
       expect(controller.zonesHighText, '32m');
       expect(controller.activityRows.first.durationText, '51:40');
       expect(controller.activityRows.last.durationText, '28:05');
+    });
+
+    test('load chip turns big above 1.5 times the 30-day average', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today, selectedLoad: 30, previousLoad: 20),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.loadChip, DayLoadChip.steady);
+
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today, selectedLoad: 30.1, previousLoad: 20),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      await controller.load();
+
+      expect(controller.loadChip, DayLoadChip.bigDay);
+    });
+
+    test('load chip needs both a load and an average', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today, selectedLoad: 12.4, previousLoad: null),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.loadText, '12.4');
+      expect(controller.baselineText, isNull);
+      expect(controller.loadChip, isNull);
     });
 
     test('no activities recorded', () async {
@@ -307,6 +350,7 @@ void main() {
       expect(controller.hasTrend, isFalse);
       expect(controller.loadText, isNull);
       expect(controller.baselineText, isNull);
+      expect(controller.loadChip, isNull);
       expect(controller.weeklyBars, everyElement(isNull));
     });
 

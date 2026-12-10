@@ -102,6 +102,7 @@ DayMetric _low() => _day(
     ReadinessContributor(name: 'hrv', value: 31, delta: -21),
     ReadinessContributor(name: 'sleeping_hr', value: 62, delta: 8),
     ReadinessContributor(name: 'resp_rate', value: 16.1, delta: 1.4),
+    ReadinessContributor(name: 'skin_temp', value: 0.4, delta: 0.6),
     ReadinessContributor(name: 'sleep', value: 58, delta: -18),
   ],
   hrv: 31,

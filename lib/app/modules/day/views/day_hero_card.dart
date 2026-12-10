@@ -46,7 +46,13 @@ class _LoadHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
-          const DayHeroCaption(),
+          DayHeroCaption(
+            chip: switch (controller.loadChip) {
+              DayLoadChip.bigDay => const _LoadChip('BIG DAY'),
+              DayLoadChip.steady => const _LoadChip('STEADY'),
+              null => null,
+            },
+          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: TdSize.sp10,
@@ -186,6 +192,45 @@ class DayHeroCaption extends StatelessWidget {
         Icon(TdIcons.info, size: TdSize.sp14, color: colors.mut),
         if (showRecover) const TdPill(label: 'Recover', tone: PillTone.well),
       ],
+    );
+  }
+}
+
+/// The hero's accent chip: a 24 px pill with the activity mark.
+class _LoadChip extends StatelessWidget {
+  const _LoadChip(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TdSize.sp10,
+        vertical: TdSize.sp5,
+      ),
+      decoration: BoxDecoration(
+        color: colors.ac,
+        borderRadius: BorderRadius.circular(TdSize.rPill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: TdSize.sp5,
+        children: [
+          Icon(TdIcons.activity, size: TdSize.sp13, color: colors.onac),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwBold,
+              color: colors.onac,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

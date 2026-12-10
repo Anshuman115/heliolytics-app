@@ -25,13 +25,6 @@ const double _traceHeight = 60;
 const double _traceBarsHeight = 56;
 const double _traceHighMin = 35;
 
-/// Range bar display bands read off the Pen (green below 50, gray 50 to 70,
-/// accent above). Pending owner confirmation; the served counts use the
-/// app's stress zones (40/80), and the Pen's month sample is not consistent
-/// with either band.
-const double _stressCalmMax = 50;
-const double _stressHighMin = 70;
-
 /// The Trends · Stress body: Day, W, M and 6M.
 class StressTrendView extends StatelessWidget {
   const StressTrendView({super.key, required this.controller});
@@ -51,13 +44,14 @@ class StressTrendView extends StatelessWidget {
   }
 
   Widget _day(BuildContext context, StressDaySummary day) {
+    final note = _dayNote(day);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
         _dayHero(context, day),
         _gauge(context, day),
-        _noteSlot(context, _dayNote(day)),
+        if (note != null) _note(context, note),
         _dayChart(context, day),
         _zoneSplit(context, day),
       ],
@@ -74,7 +68,6 @@ class StressTrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         _rangeHero(context, period),
-        _noteSlot(context, ''),
         _chartCard(context, trend, period),
         _rangeStats(context),
       ],
@@ -688,22 +681,14 @@ class StressTrendView extends StatelessWidget {
     );
   }
 
-  Widget _noteSlot(BuildContext context, String text) => SizedBox(
-    height: TdSize.sp28,
-    child: text.isEmpty
-        ? null
-        : Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              text,
-              style: TextStyle(
-                fontFamily: TdFont.fontHand,
-                fontSize: TdSize.fsH3,
-                fontWeight: TdWeight.fwSemibold,
-                color: context.td.acx,
-              ),
-            ),
-          ),
+  Widget _note(BuildContext context, String text) => Text(
+    text,
+    style: TextStyle(
+      fontFamily: TdFont.fontHand,
+      fontSize: TdSize.fsH3,
+      fontWeight: TdWeight.fwSemibold,
+      color: context.td.acx,
+    ),
   );
 
   Widget _caption(BuildContext context, String text) => Text(
@@ -724,10 +709,10 @@ class StressTrendView extends StatelessWidget {
     return controller.isToday ? 'TODAY · $label' : label;
   }
 
-  String _dayNote(StressDaySummary day) {
+  String? _dayNote(StressDaySummary day) {
     final average = day.average;
-    if (average == null) return '';
-    return stressZoneOf(average) == StressZone.low ? 'calm day' : '';
+    if (average == null) return null;
+    return stressZoneOf(average) == StressZone.low ? 'calm day' : null;
   }
 
   String _sleepSplitText(StressZoneBreakdown split) {
@@ -781,14 +766,15 @@ class StressTrendView extends StatelessWidget {
     TrendPeriod.sixMonths => TdSize.sp8,
   };
 
-  /// Bar colour by the Pen's display band, pending owner confirmation.
+  /// Bar colour by the served stress zones, the same cut-offs the low,
+  /// medium and high counts use. Owner decision 2026-12-10.
   Color _barColor(BuildContext context, StressTrendSummary trend, int index) {
     final td = context.td;
     if (index == trend.points.length - 1) return td.ac;
     final value = trend.points[index].value;
     if (value == null) return td.df;
-    if (value < _stressCalmMax) return td.dg;
-    if (value < _stressHighMin) return td.df;
+    if (value < stressMediumMin) return td.dg;
+    if (value < stressHighMin) return td.df;
     return td.ac;
   }
 }

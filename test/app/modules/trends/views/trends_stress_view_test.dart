@@ -3,13 +3,18 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 
 import '../../../../support/getx_test_helpers.dart';
 import '../../../core/support/component_harness.dart';
+import 'trends_recovery_fixtures.dart';
 import 'trends_stress_fixtures.dart';
 
 void main() {
@@ -97,6 +102,68 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(find.text('calmer lately'), findsNothing);
     expect(find.byType(BarChart), findsOneWidget);
+  });
+
+  testWidgets('Stress bars use the served medium and high cut-offs', (
+    tester,
+  ) async {
+    final service = MockTrendsService();
+    when(
+      () => service.stressTrend(
+        dayKey: any(named: 'dayKey'),
+        period: TrendPeriod.week,
+      ),
+    ).thenAnswer(
+      (_) async => StressTrendSummary(
+        fromDayKey: '2026-11-24',
+        toDayKey: recoveryDayKey,
+        today: 80,
+        average: 57.6,
+        lowDays: 1,
+        mediumDays: 2,
+        highDays: 1,
+        points: [
+          for (final entry in const [
+            (0, 39.0),
+            (1, 40.0),
+            (2, 80.0),
+            (3, 50.0),
+            (4, 20.0),
+          ])
+            TrendPoint(
+              fromDayKey: shiftDayKey('2026-11-24', entry.$1),
+              toDayKey: shiftDayKey('2026-11-24', entry.$1),
+              value: entry.$2,
+            ),
+        ],
+      ),
+    );
+    final controller = TrendsController(service, today: () => recoveryDayKey);
+    controller.metric.value = TrendsMetric.stress;
+    controller.period.value = TrendPeriod.week;
+    Get.put(controller);
+    await controller.load();
+
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 900);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: themed(TdMode.light, TdDayState.on, const TrendsView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final chart = tester.widget<BarChart>(find.byType(BarChart));
+    final td = TdColors.of(TdMode.light, TdDayState.on);
+    expect(chart.data.barGroups.map((group) => group.barRods.single.color), [
+      td.dg,
+      td.df,
+      td.ac,
+      td.df,
+      td.ac,
+    ]);
   });
 
   testWidgets('Stress Day renders in the dark theme', (tester) async {
