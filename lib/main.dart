@@ -24,6 +24,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -62,7 +63,9 @@ Future<void> main() async {
   Get.put(SleepService(apiConfig), permanent: true);
   Get.put(ActivitiesService(apiConfig), permanent: true);
   Get.put(MetricSeriesService(apiConfig), permanent: true);
-  Get.put(ProfileService(apiConfig), permanent: true);
+  Get.put(container.read(profileServiceProvider), permanent: true);
+  Get.put(container.read(userProfileStorageProvider), permanent: true);
+  Get.put(container.read(authKeyStorageProvider), permanent: true);
 
   runApp(
     UncontrolledProviderScope(
