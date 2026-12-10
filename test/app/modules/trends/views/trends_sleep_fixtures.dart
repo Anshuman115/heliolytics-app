@@ -35,7 +35,7 @@ TrendsController sleepController({
 }
 
 SleepDaySummary sleepDayFixture({bool partial = false}) {
-  final started = DateTime(2026, 11, 29, 22, 58);
+  final started = DateTime.utc(2026, 11, 29, 17, 28);
   if (partial) {
     return SleepDaySummary(
       dayKey: recoveryDayKey,
@@ -48,22 +48,22 @@ SleepDaySummary sleepDayFixture({bool partial = false}) {
       remMins: 112,
       lightMins: 231,
       startedAt: started,
-      endedAt: DateTime(2026, 11, 30, 3, 12),
+      endedAt: DateTime.utc(2026, 11, 29, 21, 42),
       stagesTruncated: true,
       stages: [
         SleepStagePoint(
           start: started,
-          end: DateTime(2026, 11, 30, 2, 49),
+          end: DateTime.utc(2026, 11, 29, 21, 19),
           type: 4,
         ),
         SleepStagePoint(
-          start: DateTime(2026, 11, 30, 2, 49),
-          end: DateTime(2026, 11, 30, 4, 41),
+          start: DateTime.utc(2026, 11, 29, 21, 19),
+          end: DateTime.utc(2026, 11, 29, 23, 11),
           type: 8,
         ),
         SleepStagePoint(
-          start: DateTime(2026, 11, 30, 4, 41),
-          end: DateTime(2026, 11, 30, 6, 19),
+          start: DateTime.utc(2026, 11, 29, 23, 11),
+          end: DateTime.utc(2026, 11, 30, 0, 49),
           type: 5,
         ),
       ],
@@ -82,26 +82,26 @@ SleepDaySummary sleepDayFixture({bool partial = false}) {
     remMins: 112,
     lightMins: 231,
     startedAt: started,
-    endedAt: DateTime(2026, 11, 30, 6, 44),
+    endedAt: DateTime.utc(2026, 11, 30, 1, 14),
     stages: [
       SleepStagePoint(
         start: started,
-        end: DateTime(2026, 11, 30, 2, 49),
+        end: DateTime.utc(2026, 11, 29, 21, 19),
         type: 4,
       ),
       SleepStagePoint(
-        start: DateTime(2026, 11, 30, 2, 49),
-        end: DateTime(2026, 11, 30, 4, 41),
+        start: DateTime.utc(2026, 11, 29, 21, 19),
+        end: DateTime.utc(2026, 11, 29, 23, 11),
         type: 8,
       ),
       SleepStagePoint(
-        start: DateTime(2026, 11, 30, 4, 41),
-        end: DateTime(2026, 11, 30, 6, 19),
+        start: DateTime.utc(2026, 11, 29, 23, 11),
+        end: DateTime.utc(2026, 11, 30, 0, 49),
         type: 5,
       ),
       SleepStagePoint(
-        start: DateTime(2026, 11, 30, 6, 19),
-        end: DateTime(2026, 11, 30, 6, 44),
+        start: DateTime.utc(2026, 11, 30, 0, 49),
+        end: DateTime.utc(2026, 11, 30, 1, 14),
         type: 7,
       ),
     ],

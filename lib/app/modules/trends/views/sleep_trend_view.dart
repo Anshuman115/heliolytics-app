@@ -20,6 +20,7 @@ const double _sixMonthChartHeight = 130;
 
 /// Pen score thresholds for the Sleep bar colours, read off the export:
 /// W/M green at 60 and above, light at 35 and below; 6M green at 70 and above.
+/// Pending owner confirmation; the server serves no sleep band yet.
 const double _sleepGoodMin = 60;
 const double _sleepLowMax = 35;
 const double _sixMonthGoodMin = 70;

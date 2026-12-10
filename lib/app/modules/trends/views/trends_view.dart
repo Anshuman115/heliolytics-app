@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/recovery_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/sleep_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/stress_trend_view.dart';
 
 /// The Trends page frame: top bar, metric switcher, period control, the
 /// selected metric body and the bottom nav.
@@ -54,7 +55,7 @@ class TrendsView extends GetView<TrendsController> {
   Widget _body() => switch (controller.metric.value) {
     TrendsMetric.recovery => RecoveryTrendView(controller: controller),
     TrendsMetric.sleep => SleepTrendView(controller: controller),
-    TrendsMetric.stress => const SizedBox.shrink(),
+    TrendsMetric.stress => StressTrendView(controller: controller),
   };
 }
 
@@ -65,6 +66,19 @@ class _MetricSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const recoveryChips = <(TrendsMetric?, String)>[
+      (TrendsMetric.recovery, 'Recovery'),
+      (TrendsMetric.sleep, 'Sleep'),
+      (TrendsMetric.stress, 'Stress'),
+    ];
+    const stressChips = <(TrendsMetric?, String)>[
+      (TrendsMetric.sleep, 'Sleep'),
+      (TrendsMetric.stress, 'Stress'),
+      (null, 'HRV'),
+    ];
+    final chips = controller.metric.value == TrendsMetric.stress
+        ? stressChips
+        : recoveryChips;
     return SizedBox(
       height: 31,
       child: Row(
@@ -72,21 +86,19 @@ class _MetricSwitcher extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const _Arrow(icon: TdIcons.chevronLeft),
-          _chip(context, TrendsMetric.recovery, 'Recovery'),
-          _chip(context, TrendsMetric.sleep, 'Sleep'),
-          _chip(context, TrendsMetric.stress, 'Stress'),
+          for (final (metric, label) in chips) _chip(context, metric, label),
           const _Arrow(icon: TdIcons.chevronRight),
         ],
       ),
     );
   }
 
-  Widget _chip(BuildContext context, TrendsMetric metric, String label) {
+  Widget _chip(BuildContext context, TrendsMetric? metric, String label) {
     final td = context.td;
-    final selected = controller.metric.value == metric;
+    final selected = metric != null && controller.metric.value == metric;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: selected || metric == TrendsMetric.stress
+      onTap: selected || metric == null
           ? null
           : () => controller.selectMetric(metric),
       child: Container(
