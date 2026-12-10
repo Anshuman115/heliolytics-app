@@ -11,10 +11,8 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/models/ingest_result.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/app/data/services/sync/sync_service.dart';
-import 'package:heliolytics/app/data/services/sync/session.dart';
-import 'package:heliolytics/app/data/services/sync/session_catalog.dart';
-import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 
 const _baseUrl = 'https://example.test';
 const _apiKey =
@@ -54,19 +52,72 @@ void main() {
     });
   });
 
+  group('SyncService destination', () {
+    test('is the origin and key fingerprint', () async {
+      final service = _service(_RecordingAdapter(_never));
+
+      final destination = await service.destination();
+
+      expect(destination, startsWith('$_baseUrl\n'));
+      expect(destination, isNot(contains(_apiKey)));
+    });
+
+    test('is null when the Cloud API is not configured', () async {
+      final service = _service(
+        _RecordingAdapter(_never),
+        store: _MemoryStore(const {}),
+      );
+
+      expect(await service.destination(), isNull);
+    });
+
+    test('changes when the origin changes', () async {
+      final store = _MemoryStore({
+        'api_base_url': _baseUrl,
+        'api_key': _apiKey,
+      });
+      final service = _service(_RecordingAdapter(_never), store: store);
+      final before = await service.destination();
+
+      store.values['api_base_url'] = 'https://other.test';
+
+      expect(await service.destination(), isNot(before));
+    });
+  });
+
   group('SyncService ingest', () {
     test('a 200 returns the parsed ingest result', () async {
       final adapter = _RecordingAdapter(
         (options, body) => _json(options, 200, _ingestResponse()),
       );
+      final service = _service(adapter);
 
-      final result = await _service(adapter).uploadPayload(_payload());
+      final result = await service.uploadPayload(await _request(service));
 
       expect(result, isA<IngestResult>());
       expect(result.sessionId, _sessionId);
       expect(result.complete, isTrue);
       expect(result.types['0x25']!.dropped, 0);
       expect(adapter.requests.single.options.uri.path, '/api/ingest');
+      expect(
+        adapter.requests.single.options.headers[Headers.contentTypeHeader],
+        'multipart/form-data; boundary=test',
+      );
+    });
+
+    test('a response for another session is a protocol error', () async {
+      final adapter = _RecordingAdapter(
+        (options, body) => _json(options, 200, {
+          ..._ingestResponse(),
+          'sessionId': 'another',
+        }),
+      );
+      final service = _service(adapter);
+
+      await expectLater(
+        service.uploadPayload(await _request(service)),
+        throwsA(isA<ProtocolException>()),
+      );
     });
 
     test('a 409 is a conflict ApiException', () async {
@@ -79,9 +130,10 @@ void main() {
           },
         ),
       );
+      final service = _service(adapter);
 
       await expectLater(
-        _service(adapter).uploadPayload(_payload()),
+        service.uploadPayload(await _request(service)),
         throwsA(
           isA<ApiException>()
               .having((e) => e.type, 'type', ApiFailureType.conflict)
@@ -90,23 +142,30 @@ void main() {
       );
     });
 
-    test('a retry resends the same multipart bytes', () async {
+    test('a retry sends identical bytes with a fresh signature', () async {
       var calls = 0;
       final adapter = _RecordingAdapter(
         (options, body) => ++calls == 1
-            ? _json(options, 409, {
-                'error': {'code': 'session_conflict'},
+            ? _json(options, 503, {
+                'error': {'code': 'busy'},
               })
             : _json(options, 200, _ingestResponse()),
       );
-      final service = _service(adapter);
-      final payload = _payload();
+      var nonce = 0;
+      final service = _service(
+        adapter,
+        signer: RequestSigner(
+          now: () => 1760000000,
+          nonce: () => 'nonce-${nonce++}',
+        ),
+      );
+      final request = await _request(service);
 
       await expectLater(
-        service.uploadPayload(payload),
+        service.uploadPayload(request),
         throwsA(isA<ApiException>()),
       );
-      final result = await service.uploadPayload(payload);
+      final result = await service.uploadPayload(request);
 
       expect(result.complete, isTrue);
       expect(adapter.requests, hasLength(2));
@@ -115,6 +174,90 @@ void main() {
         adapter.requests[1].options.headers[Headers.contentTypeHeader],
         adapter.requests[0].options.headers[Headers.contentTypeHeader],
       );
+      expect(
+        adapter.requests[1].options.headers[RequestSigner.authHeaderName],
+        isNot(adapter.requests[0].options.headers[RequestSigner.authHeaderName]),
+      );
+      expect(
+        adapter.requests[1].options.headers[RequestSigner.contentShaHeaderName],
+        adapter.requests[0].options.headers[RequestSigner.contentShaHeaderName],
+      );
+    });
+
+    test('a configuration change drops the prepared bytes', () async {
+      final store = _MemoryStore({
+        'api_base_url': _baseUrl,
+        'api_key': _apiKey,
+      });
+      final adapter = _RecordingAdapter(
+        (options, body) => _json(options, 200, _ingestResponse()),
+      );
+      final service = _service(adapter, store: store);
+      final request = await _request(service);
+
+      store.values['api_base_url'] = 'https://other.test';
+
+      await expectLater(
+        service.uploadPayload(request),
+        throwsA(isA<StaleUploadTarget>()),
+      );
+      expect(adapter.requests, isEmpty);
+    });
+
+    test('a changed API key drops the prepared bytes', () async {
+      final store = _MemoryStore({
+        'api_base_url': _baseUrl,
+        'api_key': _apiKey,
+      });
+      final adapter = _RecordingAdapter(
+        (options, body) => _json(options, 200, _ingestResponse()),
+      );
+      final service = _service(adapter, store: store);
+      final request = await _request(service);
+
+      store.values['api_key'] =
+          'phone.${'a' * 64}';
+
+      await expectLater(
+        service.uploadPayload(request),
+        throwsA(isA<StaleUploadTarget>()),
+      );
+      expect(adapter.requests, isEmpty);
+    });
+
+    test('an unconfigured Cloud API sends nothing', () async {
+      final adapter = _RecordingAdapter(_never);
+      final service = _service(adapter, store: _MemoryStore(const {}));
+      final request = SyncUploadRequest(
+        sessionId: _sessionId,
+        body: Uint8List.fromList([1, 2, 3]),
+        contentType: 'multipart/form-data; boundary=test',
+        destination: 'gone',
+      );
+
+      await expectLater(
+        service.uploadPayload(request),
+        throwsA(isA<ApiNotConfigured>()),
+      );
+      expect(adapter.requests, isEmpty);
+    });
+
+    test('demo mode accepts without sending', () async {
+      final adapter = _RecordingAdapter(_never);
+      final service = _service(adapter, store: _MemoryStore(const {}));
+      service.demo = true;
+      final request = SyncUploadRequest(
+        sessionId: _sessionId,
+        body: Uint8List.fromList([1, 2, 3]),
+        contentType: 'multipart/form-data; boundary=test',
+        destination: SyncService.demoDestination,
+      );
+
+      final result = await service.uploadPayload(request);
+
+      expect(result.complete, isTrue);
+      expect(result.sessionId, _sessionId);
+      expect(adapter.requests, isEmpty);
     });
   });
 }
@@ -137,22 +280,13 @@ Map<String, dynamic> _ingestResponse() => {
   'warnings': <dynamic>[],
 };
 
-SyncPayload _payload() {
-  final start = DateTime.utc(2026, 10, 1, 20);
-  return SyncPayload(
-    session: Session(
+Future<SyncUploadRequest> _request(SyncService service) async =>
+    SyncUploadRequest(
       sessionId: _sessionId,
-      startedAt: start,
-      endedAt: start.add(const Duration(hours: 8)),
-      deviceMac: '02:00:00:00:00:01',
-      batteryPercent: 84,
-    ),
-    catalog: const SessionCatalog(chunked: []),
-    rawByCode: {
-      '0x25': Uint8List.fromList([0x00, 0xFF, 0x0D, 0x0A, 0x7F, 0x80]),
-    },
-  );
-}
+      body: Uint8List.fromList([0x00, 0xFF, 0x0D, 0x0A, 0x7F, 0x80]),
+      contentType: 'multipart/form-data; boundary=test',
+      destination: (await service.destination())!,
+    );
 
 ResponseBody _json(RequestOptions options, int status, Object body) =>
     ResponseBody.fromString(
@@ -163,18 +297,31 @@ ResponseBody _json(RequestOptions options, int status, Object body) =>
       },
     );
 
-SyncService _service(HttpClientAdapter adapter) {
+ResponseBody _never(RequestOptions options, Uint8List body) =>
+    throw StateError('no request expected');
+
+SyncService _service(
+  HttpClientAdapter adapter, {
+  _MemoryStore? store,
+  RequestSigner? signer,
+}) {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
   dio.httpClientAdapter = adapter;
   return SyncService(
     ApiConfigStorage(
-      _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
+      store ??
+          _MemoryStore({
+            'api_base_url': _baseUrl,
+            'api_key': _apiKey,
+          }),
     ),
     dio: dio,
-    signer: RequestSigner(
-      now: () => 1760000000,
-      nonce: () => '00112233445566778899aabbccddeeff',
-    ),
+    signer:
+        signer ??
+        RequestSigner(
+          now: () => 1760000000,
+          nonce: () => '00112233445566778899aabbccddeeff',
+        ),
   );
 }
 

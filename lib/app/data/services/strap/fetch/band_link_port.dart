@@ -35,6 +35,9 @@ enum TypeFetchOutcome {
 
   /// The link dropped during the fetch.
   disconnected,
+
+  /// The fetch raised an error before returning a type result.
+  failed,
 }
 
 class BandLinkDisconnectedException implements Exception {

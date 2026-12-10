@@ -97,10 +97,11 @@ Future<SyncPayload> fetchSession({
     } catch (e) {
       syncLog('  ✗ ${type.key}: ERROR — $e');
       entries.add(_unfetched(type));
+      incompleteTypes[type.key] = TypeFetchOutcome.failed;
       if (type.code == WorkoutPairFetcher.summaryCode) {
-        entries.add(
-          _unfetched(strapRecordType(WorkoutPairFetcher.detailCode)!),
-        );
+        final detailType = strapRecordType(WorkoutPairFetcher.detailCode)!;
+        entries.add(_unfetched(detailType));
+        incompleteTypes[detailType.key] = TypeFetchOutcome.failed;
       }
     }
   }
@@ -147,6 +148,7 @@ DumpEntry _entryFor(StrapRecordType type, TypeFetchResult fetched) {
     case TypeFetchOutcome.fastCharge:
     case TypeFetchOutcome.pageBudget:
     case TypeFetchOutcome.writeFailed:
+    case TypeFetchOutcome.failed:
       if (raw.isEmpty) {
         syncLog('  ✗ ${type.key}: ${fetched.outcome.name}');
         final refusal =

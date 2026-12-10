@@ -30,14 +30,18 @@ class DeviceStatusCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final band = ref.watch(bandSessionProvider);
     final syncError = ref.watch(syncOrchestratorProvider);
+    // Busy comes from the sync run, which outlives the strap lease during an
+    // upload.
+    final run = ref.watch(syncRunProvider);
     // Treated as present until storage has been read.
     final hasKey = ref.watch(authKeyStatusProvider).valueOrNull ?? true;
-    final syncing = band.activeOp == BandSessionOp.sync;
+    final syncing = run.isRunning;
     final (label, color) = _status(
       band: band,
       hasKey: hasKey,
       syncFailed: syncError != null,
       syncing: syncing,
+      uploading: run.isUploading,
     );
 
     return HelioSurfaceCard(
@@ -132,7 +136,9 @@ class DeviceStatusCard extends ConsumerWidget {
                 Expanded(
                   child: SettingsActionButton(
                     icon: Icons.sync,
-                    label: syncing ? 'SYNCING' : 'SYNC',
+                    label: syncing
+                        ? (run.isUploading ? 'UPLOADING' : 'SYNCING')
+                        : 'SYNC',
                     color: HelioColors.textPrimary,
                     loading: syncing,
                     onTap: syncing ? null : onSync,
@@ -169,9 +175,11 @@ class DeviceStatusCard extends ConsumerWidget {
     required bool hasKey,
     required bool syncFailed,
     required bool syncing,
+    required bool uploading,
   }) {
     if (!hasKey) return ('Auth key required', HelioColors.textMuted);
     if (syncFailed) return ('Sync error', HelioColors.error);
+    if (uploading) return ('Uploading data…', HelioColors.recoveryMid);
     if (band.isConnecting) return ('Connecting…', HelioColors.recoveryMid);
     if (syncing) return ('Syncing data…', HelioColors.recoveryMid);
     if (band.isConnected) return ('Connected', HelioColors.optimalGreen);

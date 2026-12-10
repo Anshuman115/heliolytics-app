@@ -49,8 +49,10 @@ class _SetupBackfillDaysScreenState
   Future<void> _finish() async {
     final days = _chosen;
     if (days == null || days <= 0) return;
+    final orchestrator = ref.read(syncOrchestratorProvider.notifier);
     Get.offAllNamed(SetupWizard.after(Routes.setupBackfillDays));
-    await ref.read(syncOrchestratorProvider.notifier).startSetupSync(days);
+    final outcome = await orchestrator.startSetupSync(days);
+    Get.snackbar('First sync', outcome.message);
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:get/get.dart' show GetxService;
 
@@ -89,6 +90,19 @@ class ApiService extends GetxService {
     final base = await _config.read(apiBaseUrlStorageKey);
     if (base == null) throw const ApiNotConfigured();
     return _policy.parseOrigin(base);
+  }
+
+  /// Origin plus a key fingerprint: the identity prepared bytes were signed
+  /// for, or null when the Cloud API is not configured. A different value
+  /// means earlier bytes must not be sent.
+  Future<String?> destinationIdentity() async {
+    final base = await _config.read(apiBaseUrlStorageKey);
+    final rawKey = await _config.read(apiKeyStorageKey);
+    if (base == null || rawKey == null) return null;
+    ApiKey.parse(rawKey);
+    final origin = await requireOrigin();
+    final keyDigest = sha256.convert(utf8.encode(rawKey.trim())).toString();
+    return '$origin\n$keyDigest';
   }
 
   Future<ApiKey> requireApiKey() async {

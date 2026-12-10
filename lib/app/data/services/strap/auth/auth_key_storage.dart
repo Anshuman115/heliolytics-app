@@ -9,6 +9,7 @@ const String strapMacStorageKey = 'heliolytics.strap_mac';
 const String strapSetupPendingStorageKey = 'heliolytics.strap_setup_pending';
 const String strapBatteryStorageKey = 'heliolytics.strap_battery';
 const String strapLastFetchStorageKey = 'heliolytics.strap_last_fetch';
+const String strapFirstSyncDaysStorageKey = 'heliolytics.strap_first_sync_days';
 
 final authKeyStorageProvider = Provider<AuthKeyStorage>(
   (ref) => AuthKeyStorage(store: ref.watch(authKeyStoreProvider)),
@@ -67,4 +68,17 @@ class AuthKeyStorage {
     final s = await _store.read(strapLastFetchStorageKey);
     return s == null ? null : DateTime.tryParse(s);
   }
+
+  /// The first-sync range the user picked in setup, kept until an upload is
+  /// accepted so a retry uses the same range while the server is empty.
+  Future<void> saveFirstSyncDays(int days) =>
+      _store.write(strapFirstSyncDaysStorageKey, '$days');
+
+  Future<int?> readFirstSyncDays() async {
+    final s = await _store.read(strapFirstSyncDaysStorageKey);
+    return s == null ? null : int.tryParse(s);
+  }
+
+  Future<void> clearFirstSyncDays() =>
+      _store.delete(strapFirstSyncDaysStorageKey);
 }
