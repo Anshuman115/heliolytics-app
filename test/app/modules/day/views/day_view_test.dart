@@ -166,8 +166,8 @@ void main() {
 
     expect(find.text('No trend data yet.'), findsOneWidget);
     expect(find.text('Load builds over the week.'), findsOneWidget);
-    expect(find.text('12.4'), findsNothing);
-    expect(find.text('—'), findsOneWidget);
+    expect(find.text('12.4'), findsOneWidget);
+    expect(find.text('STEADY'), findsOneWidget);
   });
 
   testWidgets('needs profile shows the prompt instead of the load', (

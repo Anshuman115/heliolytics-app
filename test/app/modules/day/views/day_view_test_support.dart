@@ -95,7 +95,7 @@ class DayViewFixture {
   void noTrend() {
     _dayKey = dayToday;
     _stub(
-      days: _days(dayToday, selectedNull: true, weeklyNull: true),
+      days: _days(dayToday, weeklyNull: true),
       heartRate: _zoneHeartRate(),
       activities: _todayActivities(),
     );
@@ -247,7 +247,12 @@ List<DayMetric> _days(
       .skip(1)
       .take(29)
       .fold<double>(0, (sum, load) => sum + (load ?? 0));
-  loads[0] = baseline * 30 - historySum;
+  final historyCount = loads
+      .skip(1)
+      .take(29)
+      .where((load) => load != null)
+      .length;
+  loads[0] = baseline * (historyCount + 1) - historySum;
   return [
     for (var i = 0; i < 31; i++)
       DayMetric(

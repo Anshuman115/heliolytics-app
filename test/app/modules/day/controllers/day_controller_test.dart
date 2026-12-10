@@ -354,6 +354,45 @@ void main() {
       expect(controller.weeklyBars, everyElement(isNull));
     });
 
+    test('no trend when only one day in the week has a load', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today, selectedLoad: 12.4, previousLoad: null),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.pageState, DayPageState.noTrend);
+      expect(controller.hasTrend, isFalse);
+      expect(controller.weeklyBars.where((load) => load != null), hasLength(1));
+    });
+
+    test('a trend when two days in the week have a load', () async {
+      final mocks = _Mocks();
+      final days = _days(_today, selectedLoad: 12.4, previousLoad: null);
+      days[29] = DayMetric(
+        dayKey: shiftDayKey(_today, -1),
+        trainingLoad: 9.5,
+      );
+      mocks.stub(
+        dayKey: _today,
+        days: days,
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.hasTrend, isTrue);
+      expect(controller.pageState, DayPageState.loaded);
+      expect(controller.weeklyBars.where((load) => load != null), hasLength(2));
+    });
+
     test(
       'profile needed when the load is missing and the profile is empty',
       () async {
