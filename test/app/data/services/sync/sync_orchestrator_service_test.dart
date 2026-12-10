@@ -91,15 +91,22 @@ class _FetchLink extends BandLink {
   }) async {}
 
   @override
-  Future<TypeFetchResult> fetchCode(int code, DateTime since) async {
+  Future<TypeFetchResult> fetchCode(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  }) async {
     sinceByCode[code] = since;
     if (throwOn.contains(code)) throw StateError('code $code failed');
     return results[code] ?? _result(const []);
   }
 
   @override
-  Future<TypeFetchResult> fetchExchange(int code, DateTime since) =>
-      fetchCode(code, since);
+  Future<TypeFetchResult> fetchExchange(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  }) => fetchCode(code, since, timeLeft: timeLeft);
 }
 
 class _FakeSession extends BandSession {

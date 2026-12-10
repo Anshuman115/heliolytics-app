@@ -22,7 +22,11 @@ class _ScriptedStrap {
   final List<({int code, DateTime since})> requests = [];
   int _served = 0;
 
-  Future<TypeFetchResult> exchange(int code, DateTime since) async {
+  Future<TypeFetchResult> exchange(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  }) async {
     requests.add((code: code, since: since));
     if (_served >= steps.length) {
       fail(
@@ -66,7 +70,11 @@ class _CursorStrap {
   DateTime? _summaryRequest;
   _Workout? _summaryPage;
 
-  Future<TypeFetchResult> exchange(int code, DateTime since) async {
+  Future<TypeFetchResult> exchange(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  }) async {
     requests.add((code: code, since: since));
     if (code == 0x06) {
       expect(
@@ -122,6 +130,7 @@ void main() {
   final detailBytes = _detailPage(trackId);
   final summaryBytes = _summaryBlob(trackId);
   final farNow = start.add(const Duration(hours: 1));
+  final farDeadline = start.add(const Duration(days: 1));
 
   _Step summary(
     DateTime cursor, {
@@ -171,7 +180,7 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => farNow,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(strap.requests.map((r) => (r.code, r.since)), [
       (0x05, start),
@@ -203,7 +212,7 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => farNow,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(strap.requests[2], (code: 0x05, since: nextSecond));
     expect(job.summarySegments.map((s) => s.byteOffset), [
@@ -230,7 +239,7 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => farNow,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(
       job.cursor.isAtSameMomentAs(secondTrack.add(const Duration(seconds: 1))),
@@ -251,7 +260,7 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => now,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(job.cursor.isAtSameMomentAs(now), isTrue);
   });
@@ -264,7 +273,7 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => farNow,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(strap.requests, [(code: 0x05, since: start)]);
     expect(job.failedStep, WorkoutPairStep.summary);
@@ -290,7 +299,7 @@ void main() {
       final job = await WorkoutPairFetcher(
         fetchExchange: strap.exchange,
         now: () => farNow,
-      ).fetch(start);
+      ).fetch(start, deadline: farDeadline);
 
       expect(job.failedStep, WorkoutPairStep.summary);
       expect(job.outcome, TypeFetchOutcome.badPage);
@@ -312,7 +321,7 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => farNow,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(strap.requests.map((r) => (r.code, r.since)), [
       (0x05, start),
@@ -347,7 +356,7 @@ void main() {
       final job = await WorkoutPairFetcher(
         fetchExchange: strap.exchange,
         now: () => farNow,
-      ).fetch(start);
+      ).fetch(start, deadline: farDeadline);
 
       expect(job.failedStep, WorkoutPairStep.detail);
       expect(job.outcome, TypeFetchOutcome.refused);
@@ -368,7 +377,7 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => farNow,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(job.failed, isFalse);
     expect(job.summaryRaw, summaryBytes);
@@ -389,7 +398,7 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => farNow,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(job.failed, isFalse);
     expect(job.detailRaw, oddDetail);
@@ -408,7 +417,7 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => farNow,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(job.outcome, TypeFetchOutcome.complete);
     expect(job.failed, isFalse);
@@ -423,7 +432,7 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => farNow,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(job.outcome, TypeFetchOutcome.complete);
     expect(job.failed, isFalse);
@@ -447,11 +456,31 @@ void main() {
     final job = await WorkoutPairFetcher(
       fetchExchange: strap.exchange,
       now: () => farNow,
-    ).fetch(start);
+    ).fetch(start, deadline: farDeadline);
 
     expect(job.failedStep, WorkoutPairStep.summary);
     expect(job.outcome, TypeFetchOutcome.malformed);
     expect(job.summaryRaw, isEmpty);
+  });
+
+  test('a passed deadline stops the job as incomplete', () async {
+    var clock = start;
+    final deadline = start.add(const Duration(minutes: 30));
+    final strap = _ScriptedStrap([summary(start, at: header)]);
+    final job = await WorkoutPairFetcher(
+      fetchExchange: (code, since, {required Duration timeLeft}) {
+        clock = deadline.add(const Duration(minutes: 1));
+        return strap.exchange(code, since, timeLeft: timeLeft);
+      },
+      now: () => clock,
+    ).fetch(start, deadline: deadline);
+
+    expect(strap.requests.map((r) => r.code), [0x05]);
+    expect(job.failed, isFalse);
+    expect(job.incomplete, TypeFetchOutcome.timedOut);
+    expect(job.summaryRaw, isEmpty);
+    expect(job.detailRaw, isEmpty);
+    expect(job.cursor.isAtSameMomentAs(start), isTrue);
   });
 
   group('exact-second STARTs', () {
@@ -465,7 +494,7 @@ void main() {
       final job = await WorkoutPairFetcher(
         fetchExchange: strap.exchange,
         now: () => now,
-      ).fetch(a.add(const Duration(seconds: 1)));
+      ).fetch(a.add(const Duration(seconds: 1)), deadline: farDeadline);
 
       expect(strap.requests, [
         (code: 0x05, since: a.add(const Duration(seconds: 1))),
@@ -485,7 +514,7 @@ void main() {
       final job = await WorkoutPairFetcher(
         fetchExchange: strap.exchange,
         now: () => now,
-      ).fetch(DateTime.utc(2026, 6, 22, 2));
+      ).fetch(DateTime.utc(2026, 6, 22, 2), deadline: farDeadline);
 
       expect(strap.requests.map((r) => (r.code, r.since)), [
         (0x05, DateTime.utc(2026, 6, 22, 2)),
@@ -510,7 +539,7 @@ void main() {
       final job = await WorkoutPairFetcher(
         fetchExchange: strap.exchange,
         now: () => now,
-      ).fetch(DateTime.utc(2026, 6, 22, 2));
+      ).fetch(DateTime.utc(2026, 6, 22, 2), deadline: farDeadline);
 
       expect(strap.requests.where((r) => r.code == 0x05), hasLength(2));
       expect(strap.requests.where((r) => r.code == 0x06), hasLength(1));

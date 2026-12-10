@@ -30,8 +30,7 @@ void main() {
 
   group('stop reasons', () {
     final since = DateTime(2026, 6, 30, 12);
-    final now = DateTime(2026, 7, 1, 12);
-    TypeSyncEngine newEngine() => TypeSyncEngine((_) async {}, now: () => now);
+    TypeSyncEngine newEngine() => TypeSyncEngine((_) async {});
     final complete = Uint8List.fromList([0x10, 0x02, 0x01]);
 
     test('a refused START reply is refused', () {
@@ -71,26 +70,10 @@ void main() {
       });
     });
 
-    test('the round cap with a still-advancing cursor is pageBudget', () {
+    test('a single-round opaque type is complete', () {
       fakeAsync((async) {
         final engine = newEngine();
-        final fetched = _capture(_fetch(engine, 0x01, since, maxRounds: 1));
-        engine.onControl(_startReply(expected: 1, start: since));
-        engine.onData(Uint8List.fromList([0, ...List.filled(240, 1)]));
-        engine.onControl(complete);
-        async.elapse(_window);
-        async.flushMicrotasks();
-        final result = fetched()!;
-        expect(result.outcome, TypeFetchOutcome.pageBudget);
-        expect(result.raw, hasLength(240));
-        expect(result.roundSegments, hasLength(1));
-      });
-    });
-
-    test('a single-round opaque type at the cap is complete', () {
-      fakeAsync((async) {
-        final engine = newEngine();
-        final fetched = _capture(_fetch(engine, 0x0D, since, maxRounds: 1));
+        final fetched = _capture(_fetch(engine, 0x0D, since));
         engine.onControl(_startReply(expected: 1, start: since));
         engine.onData(Uint8List.fromList([0, ...List.filled(10, 1)]));
         engine.onControl(complete);
@@ -99,6 +82,61 @@ void main() {
         final result = fetched()!;
         expect(result.outcome, TypeFetchOutcome.complete);
         expect(result.raw, hasLength(10));
+      });
+    });
+
+    test('a type with 500 pages is fetched to the end', () {
+      fakeAsync((async) {
+        final engine = newEngine();
+        final fetched = _capture(
+          _fetch(
+            engine,
+            0x01,
+            since,
+            timeout: const Duration(hours: 1),
+          ),
+        );
+        var cursor = since;
+        for (var page = 0; page < 500; page++) {
+          engine.onControl(_startReply(expected: 1, start: cursor));
+          engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
+          engine.onControl(complete);
+          async.elapse(_window);
+          cursor = cursor.add(const Duration(minutes: 3));
+        }
+        engine.onControl(_startReply(expected: 0, start: cursor));
+        async.flushMicrotasks();
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, hasLength(500 * 12));
+      });
+    });
+
+    test('a page whose next START is 10 s before now still continues', () {
+      fakeAsync((async) {
+        final writes = <List<int>>[];
+        final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
+        final now = DateTime.now();
+        final start = now.subtract(const Duration(hours: 1));
+        final next = now.subtract(const Duration(seconds: 10));
+        final fetched = _capture(_fetch(engine, 0x01, start));
+        engine.onControl(
+          _startReply(
+            expected: 1,
+            start: next.subtract(const Duration(minutes: 3)),
+          ),
+        );
+        engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
+        engine.onControl(complete);
+        async.elapse(_window);
+        expect(writes.where((w) => w[0] == 0x01), hasLength(2));
+        engine.onControl(
+          _startReply(expected: 0, start: next.add(const Duration(minutes: 3))),
+        );
+        async.flushMicrotasks();
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, hasLength(12));
       });
     });
 
@@ -139,15 +177,15 @@ void main() {
 
     test('a caught-up type is complete', () {
       fakeAsync((async) {
-        final engine = TypeSyncEngine(
-          (_) async {},
-          now: () => since.add(const Duration(minutes: 3)),
-        );
+        final engine = newEngine();
         final fetched = _capture(_fetch(engine, 0x01, since));
         engine.onControl(_startReply(expected: 1, start: since));
         engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
         engine.onControl(complete);
         async.elapse(_window);
+        engine.onControl(
+          _startReply(expected: 0, start: since.add(const Duration(minutes: 3))),
+        );
         async.flushMicrotasks();
         final result = fetched()!;
         expect(result.outcome, TypeFetchOutcome.complete);
@@ -174,7 +212,7 @@ void main() {
       final writes = <List<int>>[];
       fakeAsync((async) {
         final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
-        final fetched = _capture(_fetch(engine, code, since, maxRounds: 1));
+        final fetched = _capture(_fetch(engine, code, since));
         engine.onControl(_startReply(expected: packets.length, start: since));
         packets.forEach(engine.onData);
         engine.onControl(completion ?? done);
@@ -259,7 +297,7 @@ void main() {
       fakeAsync((async) {
         final writes = <List<int>>[];
         final engine = TypeSyncEngine((b) async => writes.add(List.of(b)));
-        final fetched = _capture(_fetch(engine, 0x0D, since, maxRounds: 1));
+        final fetched = _capture(_fetch(engine, 0x0D, since));
         engine.onControl(_startReply(expected: 1, start: since));
         engine.onData(pkt(0, [1]));
         engine.onControl(done);
@@ -274,7 +312,7 @@ void main() {
     test('completion before the last packet accepts the final packet', () {
       fakeAsync((async) {
         final engine = TypeSyncEngine((_) async {});
-        final fetched = _capture(_fetch(engine, 0x0D, since, maxRounds: 1));
+        final fetched = _capture(_fetch(engine, 0x0D, since));
         engine.onControl(_startReply(expected: 2, start: since));
         engine.onData(pkt(0, [1]));
         engine.onControl(done);
@@ -290,7 +328,7 @@ void main() {
     test('a wrong-index packet inside the window fails the page', () {
       fakeAsync((async) {
         final engine = TypeSyncEngine((_) async {});
-        final fetched = _capture(_fetch(engine, 0x05, since, maxRounds: 1));
+        final fetched = _capture(_fetch(engine, 0x05, since));
         engine.onControl(_startReply(expected: 2, start: since));
         engine.onData(pkt(0, [1]));
         engine.onControl(done);
@@ -314,7 +352,7 @@ void main() {
     test('a packet after the window closed is stale', () {
       fakeAsync((async) {
         final engine = TypeSyncEngine((_) async {});
-        final fetched = _capture(_fetch(engine, 0x0D, since, maxRounds: 1));
+        final fetched = _capture(_fetch(engine, 0x0D, since));
         engine.onControl(_startReply(expected: 2, start: since));
         engine.onData(pkt(0, [1]));
         engine.onControl(done);
@@ -328,7 +366,6 @@ void main() {
 
   group('same-cursor retry', () {
     final since = DateTime(2026, 6, 30, 12);
-    final now = DateTime(2026, 7, 1, 12);
     final done = Uint8List.fromList([0x10, 0x02, 0x01]);
     const idle = Duration(seconds: 20);
     List<int> startBytes(int code, DateTime at) => [
@@ -345,7 +382,6 @@ void main() {
       return (
         engine: TypeSyncEngine(
           (b) async => writes.add(List.of(b)),
-          now: () => now,
           log: logs.add,
         ),
         writes: writes,
@@ -374,7 +410,6 @@ void main() {
             e.engine,
             0x0D,
             since,
-            maxRounds: 1,
             timeout: const Duration(hours: 1),
           ),
         );
@@ -409,7 +444,7 @@ void main() {
     test('a bad page then a good retry equals a clean run', () {
       fakeAsync((async) {
         final e = newEngine();
-        final fetched = _capture(_fetch(e.engine, 0x0D, since, maxRounds: 1));
+        final fetched = _capture(_fetch(e.engine, 0x0D, since));
         e.engine.onControl(_startReply(expected: 2, start: since));
         e.engine.onData(Uint8List.fromList([0, 5]));
         e.engine.onData(Uint8List.fromList([2, 6]));
@@ -464,7 +499,7 @@ void main() {
     test('retries do not count as rounds', () {
       fakeAsync((async) {
         final e = newEngine();
-        final fetched = _capture(_fetch(e.engine, 0x01, since, maxRounds: 2));
+        final fetched = _capture(_fetch(e.engine, 0x01, since));
         e.engine.onControl(_startReply(expected: 1, start: since));
         e.engine.onData(Uint8List.fromList([4, 1]));
         e.engine.onControl(done);
@@ -478,8 +513,18 @@ void main() {
         e.engine.onData(Uint8List.fromList([0, ...bytesPage(12)]));
         e.engine.onControl(done);
         async.elapse(_window);
+        expect(
+          e.logs,
+          contains(
+            '  request round 2: 0x1 from ${next.toUtc().toIso8601String()}',
+          ),
+        );
+        e.engine.onControl(
+          _startReply(expected: 0, start: next.add(const Duration(minutes: 3))),
+        );
+        async.flushMicrotasks();
         final r = fetched()!;
-        expect(r.outcome, TypeFetchOutcome.pageBudget);
+        expect(r.outcome, TypeFetchOutcome.complete);
         expect(r.raw, hasLength(24));
       });
     });
@@ -525,7 +570,6 @@ void main() {
 
   group('START reply rules', () {
     final since = DateTime(2026, 6, 30, 12);
-    final now = DateTime(2026, 7, 1, 12);
     final done = Uint8List.fromList([0x10, 0x02, 0x01]);
 
     List<int> startBytes(int code, DateTime at) => [
@@ -541,7 +585,6 @@ void main() {
       return (
         engine: TypeSyncEngine(
           (b) async => writes.add(List.of(b)),
-          now: () => now,
           log: logs.add,
         ),
         writes: writes,
@@ -609,7 +652,7 @@ void main() {
     test('a non-advancing header is logged and the page still transfers', () {
       fakeAsync((async) {
         final e = newEngine();
-        final fetched = _capture(_fetch(e.engine, 0x01, since, maxRounds: 2));
+        final fetched = _capture(_fetch(e.engine, 0x01, since));
         e.engine.onControl(_startReply(expected: 1, start: since));
         e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
         e.engine.onControl(done);
@@ -686,7 +729,7 @@ void main() {
       fakeAsync((async) {
         final e = newEngine();
         final block = DateTime(2026, 6, 30, 18);
-        final fetched = _capture(_fetch(e.engine, 0x06, since, maxRounds: 2));
+        final fetched = _capture(_fetch(e.engine, 0x06, since));
         e.engine.onControl(
           _startReply(expected: 1, start: block),
         );
@@ -713,8 +756,15 @@ void main() {
         e.engine.onControl(done);
         async.elapse(_window);
 
+        e.engine.onControl(
+          _startReply(
+            expected: 0,
+            start: block.add(const Duration(minutes: 2, seconds: 1)),
+          ),
+        );
+        async.flushMicrotasks();
         final result = fetched()!;
-        expect(result.outcome, TypeFetchOutcome.pageBudget);
+        expect(result.outcome, TypeFetchOutcome.complete);
         expect(result.raw, hasLength(32));
       });
     });
@@ -724,7 +774,6 @@ void main() {
     // The June dump: the 0x05 summary start and the 0x46 track id are
     // 2026-06-22T02:20:16Z (research/06 sections 3c and 3d).
     final trackId = DateTime.utc(2026, 6, 22, 2, 20, 16);
-    final now = DateTime.utc(2026, 7, 1);
     final done = Uint8List.fromList([0x10, 0x02, 0x01]);
 
     ({TypeSyncEngine engine, List<List<int>> writes, List<String> logs})
@@ -734,7 +783,6 @@ void main() {
       return (
         engine: TypeSyncEngine(
           (b) async => writes.add(List.of(b)),
-          now: () => now,
           log: logs.add,
         ),
         writes: writes,
@@ -750,7 +798,6 @@ void main() {
             e.engine,
             0x05,
             trackId,
-            maxRounds: 2,
             timeout: const Duration(hours: 1),
           ),
         );
@@ -794,7 +841,6 @@ void main() {
           e.engine,
           0x06,
           trackId,
-          maxRounds: 2,
           timeout: const Duration(hours: 1),
         );
         e.engine.onControl(_startReply(expected: 1, start: trackId));
@@ -844,7 +890,6 @@ void main() {
             e.engine,
             0x01,
             DateTime.utc(2026, 6, 21, 5, 46),
-            maxRounds: 1,
           ),
         );
         // The captured 15-byte START reply of research/06 section 2b.
@@ -857,6 +902,10 @@ void main() {
         e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
         e.engine.onControl(done);
         async.elapse(_window);
+        e.engine.onControl(
+          _startReply(expected: 0, start: DateTime.utc(2026, 6, 21, 5, 49)),
+        );
+        async.flushMicrotasks();
 
         final anchor = fetched()!.roundSegments.single;
         expect(anchor.roundStart, DateTime.utc(2026, 6, 21, 5, 46));
@@ -870,7 +919,6 @@ void main() {
 
   group('per-page zlib decompression', () {
     final since = DateTime(2026, 6, 30, 12);
-    final now = since.add(const Duration(minutes: 5));
     final done = Uint8List.fromList([0x10, 0x02, 0x01]);
     List<int> plain(int seed) => [for (var i = 0; i < 12; i++) seed + i];
     List<int> zlib(List<int> b) => ZLibEncoder().convert(b);
@@ -878,16 +926,14 @@ void main() {
     /// One page: START reply [expansion] bytes, then [wire] split in packets.
     ({TypeFetchResult? result, List<List<int>> writes, List<String> logs}) run(
       int code,
-      List<({List<int> wire, List<int> expansion})> pages, {
-      int maxRounds = 20,
-    }) {
+      List<({List<int> wire, List<int> expansion})> pages,
+    ) {
       final writes = <List<int>>[];
       final logs = <String>[];
       TypeFetchResult? result;
       fakeAsync((async) {
         final engine = TypeSyncEngine(
           (b) async => writes.add(List.of(b)),
-          now: () => now,
           log: logs.add,
         );
         final fetched = _capture(
@@ -895,7 +941,6 @@ void main() {
             engine,
             code,
             since,
-            maxRounds: maxRounds,
             timeout: const Duration(hours: 1),
           ),
         );
@@ -917,6 +962,7 @@ void main() {
           async.elapse(_window);
           start = start.add(const Duration(minutes: 3));
         }
+        engine.onControl(_startReply(expected: 0, start: start));
         async.flushMicrotasks();
         result = fetched();
       });
@@ -947,7 +993,7 @@ void main() {
       final wire = zlib(plain(1));
       final r = run(0x0D, [
         (wire: wire, expansion: const [0x01]),
-      ], maxRounds: 1);
+      ]);
       expect(r.logs, contains('  round 1: ${wire.length}B compressed -> 12B'));
     });
 
@@ -956,7 +1002,7 @@ void main() {
       final r = run(0x0D, [
         (wire: bad, expansion: const [0x01]),
         (wire: zlib(plain(1)), expansion: const [0x01]),
-      ], maxRounds: 1);
+      ]);
       final start = [0x01, 0x0D, ...HuamiTime.fromDateTime(since)];
       expect(r.writes.where((w) => w[0] != 0x02).take(3), [
         start,
@@ -979,7 +1025,7 @@ void main() {
 
     test('an absent flag keeps the bytes as received', () {
       final wire = zlib(plain(1));
-      final r = run(0x0D, [(wire: wire, expansion: const [])], maxRounds: 1);
+      final r = run(0x0D, [(wire: wire, expansion: const [])]);
       expect(r.result?.raw, wire);
     });
 
@@ -987,7 +1033,7 @@ void main() {
       final wire = zlib(plain(1));
       final r = run(0x0D, [
         (wire: wire, expansion: const [0x00]),
-      ], maxRounds: 1);
+      ]);
       expect(r.result?.raw, wire);
     });
 
@@ -995,7 +1041,7 @@ void main() {
       final wire = zlib(plain(1));
       final r = run(0x0D, [
         (wire: wire, expansion: const [0x02]),
-      ], maxRounds: 1);
+      ]);
       expect(r.result?.raw, wire);
       expect(
         r.logs,
@@ -1009,7 +1055,7 @@ void main() {
       final r = run(0x0D, [
         (wire: bad, expansion: const [0x01]),
         (wire: good, expansion: const []),
-      ], maxRounds: 1);
+      ]);
       expect(r.result?.outcome, TypeFetchOutcome.complete);
       expect(r.result?.raw, good);
     });
@@ -1017,7 +1063,6 @@ void main() {
 
   group('completion CRC log', () {
     final since = DateTime(2026, 6, 30, 12);
-    final now = since.add(const Duration(minutes: 5));
     const wire = [1, 2, 3, 4];
 
     /// CRC-32 of [wire] (standard polynomial).
@@ -1032,10 +1077,9 @@ void main() {
       fakeAsync((async) {
         final engine = TypeSyncEngine(
           (_) async {},
-          now: () => now,
           log: logs.add,
         );
-        final fetched = _capture(_fetch(engine, 0x0D, since, maxRounds: 1));
+        final fetched = _capture(_fetch(engine, 0x0D, since));
         engine.onControl(_startReply(expected: 1, start: since));
         engine.onData(Uint8List.fromList([0, ...wire]));
         engine.onControl(reply);
@@ -1091,7 +1135,7 @@ void main() {
         async.elapse(const Duration(seconds: 5));
         expect(a?.outcome, TypeFetchOutcome.timedOut);
 
-        _fetch(engine, 0x0D, since, maxRounds: 1).then((r) => b = r);
+        _fetch(engine, 0x0D, since).then((r) => b = r);
         engine.onControl(done);
         engine.onData(Uint8List.fromList([0, 7, 7]));
         async.flushMicrotasks();
@@ -1281,7 +1325,6 @@ void main() {
             engine,
             0x25,
             firstTime.subtract(const Duration(days: 1)),
-            maxRounds: 2,
           ),
         );
         engine.onControl(firstReply);
@@ -1297,6 +1340,13 @@ void main() {
         engine.onData(Uint8List.fromList([0, ...second]));
         engine.onControl(Uint8List.fromList([0x10, 2, 1]));
         async.elapse(_window);
+        engine.onControl(
+          _startReply(
+            expected: 0,
+            start: secondTime.add(const Duration(minutes: 1)),
+          ),
+        );
+        async.flushMicrotasks();
         final result = fetched()!;
         final raw = result.raw;
         expect(raw, [...first, ...second]);
@@ -1408,13 +1458,11 @@ Future<TypeFetchResult> _fetch(
   TypeSyncEngine engine,
   int code,
   DateTime since, {
-  int maxRounds = 20,
   Duration timeout = const Duration(seconds: 30),
   bool singleExchange = false,
 }) => engine.fetchType(
   code,
   since,
-  maxRounds: maxRounds,
   timeout: timeout,
   singleExchange: singleExchange,
 );

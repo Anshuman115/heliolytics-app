@@ -245,29 +245,33 @@ class BandLink implements BandLinkPort {
     return true;
   }
 
-  /// Fetches one production record type within its table budget.
+  /// Fetches one production record type while the sync has time left.
   @override
-  Future<TypeFetchResult> fetchCode(int code, DateTime since) {
-    final type = strapRecordType(code);
-    if (type == null) throw ArgumentError.value(code, 'code', 'unknown type');
-    return _fetch(
-      code,
-      since,
-      maxRounds: type.maxRounds,
-      timeout: type.timeout,
-    );
+  Future<TypeFetchResult> fetchCode(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  }) {
+    if (strapRecordType(code) == null) {
+      throw ArgumentError.value(code, 'code', 'unknown type');
+    }
+    return _fetch(code, since, timeout: timeLeft);
   }
 
   /// Fetches one exchange of [code] at [since] for the workout pair job.
   @override
-  Future<TypeFetchResult> fetchExchange(int code, DateTime since) {
-    final type = strapRecordType(code);
-    if (type == null) throw ArgumentError.value(code, 'code', 'unknown type');
+  Future<TypeFetchResult> fetchExchange(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  }) {
+    if (strapRecordType(code) == null) {
+      throw ArgumentError.value(code, 'code', 'unknown type');
+    }
     return _fetch(
       code,
       since,
-      maxRounds: 1,
-      timeout: type.timeout,
+      timeout: timeLeft,
       singleExchange: true,
     );
   }
@@ -277,14 +281,12 @@ class BandLink implements BandLinkPort {
   Future<TypeFetchResult> dumpCode(int code, DateTime since) => _fetch(
     code,
     since,
-    maxRounds: 9999,
     timeout: const Duration(minutes: 10),
   );
 
   Future<TypeFetchResult> _fetch(
     int code,
     DateTime since, {
-    required int maxRounds,
     required Duration timeout,
     bool singleExchange = false,
   }) {
@@ -295,7 +297,6 @@ class BandLink implements BandLinkPort {
     return f.fetchType(
       code,
       since,
-      maxRounds: maxRounds,
       timeout: timeout,
       singleExchange: singleExchange,
     );

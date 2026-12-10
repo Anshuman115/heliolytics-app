@@ -24,9 +24,6 @@ enum TypeFetchOutcome {
   /// The strap is in fast-charge mode. Produced from the START-reply rules.
   fastCharge,
 
-  /// The round cap was reached while more data remained.
-  pageBudget,
-
   /// A control write failed.
   writeFailed,
 
@@ -56,11 +53,19 @@ typedef TypeFetchResult = ({
 });
 
 abstract class BandLinkPort {
-  Future<TypeFetchResult> fetchCode(int code, DateTime since);
+  Future<TypeFetchResult> fetchCode(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  });
 
   /// One START/FETCH/ACK exchange at [since], without paging. The workout job
   /// uses it to pair each summary page with its detail page at one cursor.
-  Future<TypeFetchResult> fetchExchange(int code, DateTime since);
+  Future<TypeFetchResult> fetchExchange(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  });
 
   int? get batteryPercent;
 }

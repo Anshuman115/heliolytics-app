@@ -54,8 +54,6 @@ class StrapRecordType {
     this.stride = 0,
     this.wideStride,
     this.header,
-    this.maxRounds = 400,
-    this.timeout = const Duration(minutes: 10),
     this.failedExchangeBudget = defaultFailedExchangeBudget,
   }) : key = strapRecordKey(code);
 
@@ -77,11 +75,6 @@ class StrapRecordType {
 
   /// Byte that opens an epoch-stamped stream, when it has one.
   final int? header;
-
-  /// Most rounds and longest wait for one fetch of this type. A silent strap
-  /// ends the fetch at [timeout] with what arrived.
-  final int maxRounds;
-  final Duration timeout;
 
   /// Failed exchanges one fetch of this type may spend, shared across pages.
   /// Each failure but the last re-requests the same cursor.
@@ -116,8 +109,6 @@ final List<StrapRecordType> strapRecordTypes = [
     use: RecordUse.measured,
     layout: RecordLayout.workoutSummary,
     failedExchangeBudget: 1,
-    maxRounds: 100,
-    timeout: const Duration(seconds: 150),
   ),
   StrapRecordType(
     0x06,
@@ -125,8 +116,6 @@ final List<StrapRecordType> strapRecordTypes = [
     use: RecordUse.measured,
     layout: RecordLayout.workoutDetail,
     failedExchangeBudget: 1,
-    maxRounds: 100,
-    timeout: const Duration(seconds: 150),
   ),
   StrapRecordType(0x07, 'Debug logs — not fetched (~20 MB firmware log)'),
   StrapRecordType(0x0D, 'PAI scores', use: RecordUse.measured),

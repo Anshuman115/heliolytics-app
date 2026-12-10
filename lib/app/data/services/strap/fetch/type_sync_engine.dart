@@ -60,34 +60,26 @@ class TypeSyncEngine {
 
   final Future<void> Function(List<int>) writeControl;
   final void Function(String)? log;
-  final DateTime Function() _now;
 
   _FetchJob? _job;
   bool _lost = false;
 
-  TypeSyncEngine(this.writeControl, {this.log, DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  TypeSyncEngine(this.writeControl, {this.log});
 
-  /// Fetches [code] in rounds until the strap has nothing newer, [maxRounds]
-  /// is reached, or [timeout] passes. On timeout the strap is told we are done
-  /// so it is ready for the next code, and what arrived so far is returned.
+  /// Fetches [code] in rounds until the strap has nothing newer or [timeout]
+  /// passes. On timeout the strap is told we are done so it is ready for the
+  /// next code, and what arrived so far is returned.
   ///
-  /// With [singleExchange] the job accepts one page and closes instead of
-  /// paging. The workout job uses this to pair each summary page with its
-  /// detail page at one cursor.
+  /// [timeout] is the time left in the whole sync. With [singleExchange] the
+  /// job accepts one page and closes instead of paging. The workout job uses
+  /// this to pair each summary page with its detail page at one cursor.
   Future<TypeFetchResult> fetchType(
     int code,
     DateTime since, {
-    required int maxRounds,
     required Duration timeout,
     bool singleExchange = false,
   }) {
-    final job = _FetchJob(
-      code,
-      since,
-      maxRounds,
-      singleExchange: singleExchange,
-    );
+    final job = _FetchJob(code, since, singleExchange: singleExchange);
     if (_lost) {
       return Future.value(job.result(TypeFetchOutcome.disconnected));
     }
@@ -405,13 +397,7 @@ class TypeSyncEngine {
     final nextSince = last?.add(
       cursorAdvanceFor(strapRecordType(job.code)?.layout),
     );
-    if (nextSince != null &&
-        nextSince.isBefore(_now().subtract(const Duration(seconds: 30))) &&
-        nextSince.isAfter(job.since)) {
-      if (job.rounds >= job.maxRounds) {
-        _closeWith(job, TypeFetchOutcome.pageBudget);
-        return;
-      }
+    if (nextSince != null && nextSince.isAfter(job.since)) {
       job.since = nextSince;
       _write(job, [_cmdAck, _ackKeep]);
       _startRound();
@@ -462,7 +448,6 @@ class _FetchJob {
   final int code;
   final bool singleExchange;
   _Phase phase = _Phase.starting;
-  final int maxRounds;
   DateTime since;
   DateTime roundStart;
   DateTime? firstRoundStart;
@@ -501,12 +486,8 @@ class _FetchJob {
   int rounds = 0;
   final Completer<TypeFetchResult> completer = Completer<TypeFetchResult>();
 
-  _FetchJob(
-    this.code,
-    this.since,
-    this.maxRounds, {
-    this.singleExchange = false,
-  }) : roundStart = since;
+  _FetchJob(this.code, this.since, {this.singleExchange = false})
+    : roundStart = since;
 
   TypeFetchResult result(TypeFetchOutcome outcome) => (
     raw: allRaw.toBytes(),

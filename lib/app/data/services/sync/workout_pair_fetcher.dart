@@ -47,7 +47,7 @@ class WorkoutPairFetchResult {
   final WorkoutPairStep? failedStep;
 
   /// Why a finished job is not complete: an unreadable summary page was
-  /// skipped, or the round cap was reached. Null when every page was stored.
+  /// skipped, or the sync deadline passed. Null when every page was stored.
   final TypeFetchOutcome? incomplete;
 
   /// Cursor for both types after the job: the largest track id plus one
@@ -71,7 +71,11 @@ class WorkoutPairFetchResult {
 /// to a single workout exchange, not to a paged stream.
 class WorkoutPairFetcher {
   WorkoutPairFetcher({
-    required Future<TypeFetchResult> Function(int code, DateTime since)
+    required Future<TypeFetchResult> Function(
+      int code,
+      DateTime since, {
+      required Duration timeLeft,
+    })
     fetchExchange,
     this.log,
     DateTime Function()? now,
@@ -87,14 +91,20 @@ class WorkoutPairFetcher {
     RecordLayout.workoutSummary,
   );
 
-  final Future<TypeFetchResult> Function(int code, DateTime since)
+  final Future<TypeFetchResult> Function(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  })
   _fetchExchange;
   final void Function(String)? log;
   final DateTime Function() _now;
 
-  Future<WorkoutPairFetchResult> fetch(DateTime since) async {
+  Future<WorkoutPairFetchResult> fetch(
+    DateTime since, {
+    required DateTime deadline,
+  }) async {
     final now = _now();
-    final maxPages = strapRecordType(summaryCode)?.maxRounds ?? 100;
     final summaryRaw = BytesBuilder();
     final detailRaw = BytesBuilder();
     final summarySegments = <SyncPageAnchor>[];
@@ -104,13 +114,19 @@ class WorkoutPairFetcher {
     DateTime? latestStart;
     TypeFetchOutcome? incomplete;
     var cursor = since;
-    var pages = 0;
-    var finished = false;
 
-    while (pages < maxPages) {
-      pages++;
+    while (true) {
+      if (!_now().isBefore(deadline)) {
+        log?.call('  workout job stopped at the sync time limit');
+        incomplete ??= TypeFetchOutcome.timedOut;
+        break;
+      }
       final request = cursor;
-      final summary = await _fetchExchange(summaryCode, request);
+      final summary = await _fetchExchange(
+        summaryCode,
+        request,
+        timeLeft: deadline.difference(_now()),
+      );
       if (summary.outcome == TypeFetchOutcome.disconnected) {
         return _failed(WorkoutPairStep.summary, summary.outcome, since);
       }
@@ -122,7 +138,6 @@ class WorkoutPairFetcher {
         return _failed(WorkoutPairStep.summary, summary.outcome, since);
       }
       if (summary.raw.isEmpty) {
-        finished = true;
         break;
       }
       final header = summary.roundStart;
@@ -145,7 +160,6 @@ class WorkoutPairFetcher {
         );
         incomplete ??= TypeFetchOutcome.badPage;
         if (!_advance(header, request, now)) {
-          finished = true;
           break;
         }
         cursor = header.add(_nextStep);
@@ -159,14 +173,22 @@ class WorkoutPairFetcher {
           'skipped',
         );
         if (!_advance(header, request, now)) {
-          finished = true;
           break;
         }
         cursor = header.add(_nextStep);
         continue;
       }
 
-      final detail = await _fetchExchange(detailCode, request);
+      if (!_now().isBefore(deadline)) {
+        log?.call('  workout job stopped at the sync time limit');
+        incomplete ??= TypeFetchOutcome.timedOut;
+        break;
+      }
+      final detail = await _fetchExchange(
+        detailCode,
+        request,
+        timeLeft: deadline.difference(_now()),
+      );
       if (detail.outcome == TypeFetchOutcome.disconnected) {
         return _failed(WorkoutPairStep.detail, detail.outcome, since);
       }
@@ -202,16 +224,11 @@ class WorkoutPairFetcher {
       }
 
       if (!_advance(header, request, now)) {
-        finished = true;
         break;
       }
       cursor = header.add(_nextStep);
     }
 
-    if (!finished) {
-      log?.call('  workout job reached $maxPages summary pages');
-      incomplete ??= TypeFetchOutcome.pageBudget;
-    }
     final next = _cursorAfter(since, latestStart, now);
     log?.call(
       '  workout job: ${summarySegments.length} pairs, '

@@ -17,6 +17,7 @@ class FakeBand implements BandLinkPort {
     this.bytesByCode = const {},
     this.expectedByCode = const {},
     this.workoutSteps = const [],
+    this.onFetch,
   });
 
   final Map<int, TypeFetchOutcome> outcomeByCode;
@@ -31,6 +32,9 @@ class FakeBand implements BandLinkPort {
   /// followed by an empty summary page.
   final List<TypeFetchResult> workoutSteps;
 
+  /// Runs before [fetchCode] answers; the sync limit test moves the clock.
+  final void Function(int code)? onFetch;
+
   final requested = <int>[];
   final windows = <DateTime>[];
   final exchanges = <({int code, DateTime since})>[];
@@ -38,9 +42,14 @@ class FakeBand implements BandLinkPort {
   bool _workoutServed = false;
 
   @override
-  Future<TypeFetchResult> fetchCode(int code, DateTime since) async {
+  Future<TypeFetchResult> fetchCode(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  }) async {
     requested.add(code);
     windows.add(since);
+    onFetch?.call(code);
     return (
       raw: Uint8List.fromList(bytesByCode[code] ?? bytes),
       expected: expectedByCode[code] ?? 0,
@@ -51,7 +60,11 @@ class FakeBand implements BandLinkPort {
   }
 
   @override
-  Future<TypeFetchResult> fetchExchange(int code, DateTime since) async {
+  Future<TypeFetchResult> fetchExchange(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  }) async {
     exchanges.add((code: code, since: since));
     if (workoutSteps.isNotEmpty) return workoutSteps[_servedWorkoutStep++];
     if (outcome != TypeFetchOutcome.complete) {
@@ -443,7 +456,7 @@ void main() {
           bytesByCode: {
             0x01: [1, 2, 3, 4, 5, 6, 7, 8],
           },
-          outcomeByCode: {0x01: TypeFetchOutcome.pageBudget},
+          outcomeByCode: {0x01: TypeFetchOutcome.badPage},
           segments: [
             SyncPageAnchor(byteOffset: 0, roundStart: DateTime.utc(2026)),
             SyncPageAnchor(byteOffset: 4, roundStart: DateTime.utc(2026, 1, 2)),
@@ -457,7 +470,7 @@ void main() {
       expect(entry.bytes, 8);
       expect(entry.roundSegments.map((s) => s.byteOffset), [0, 4]);
       expect(payload.rawByCode['0x01'], [1, 2, 3, 4, 5, 6, 7, 8]);
-      expect(payload.incompleteTypes, {'0x01': TypeFetchOutcome.pageBudget});
+      expect(payload.incompleteTypes, {'0x01': TypeFetchOutcome.badPage});
       expect(payload.rawByCode, hasLength(productionFetchTypeCodes.length));
     });
 
@@ -522,6 +535,41 @@ void main() {
       );
       expect(payload.rawByCode.containsKey('0x13'), isFalse);
       expect(payload.incompleteTypes, {'0x13': TypeFetchOutcome.timedOut});
+    });
+
+    test('the 30-minute limit stops the remaining types', () async {
+      var clock = DateTime.utc(2026, 1, 1);
+      final client = FakeBand(
+        bytes: const [1, 2, 3, 4],
+        onFetch: (code) {
+          if (code == 0x01) clock = clock.add(const Duration(minutes: 31));
+        },
+      );
+      final payload = await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: plan,
+        now: () => clock,
+      );
+
+      expect(client.requested, [0x01]);
+      expect(client.exchanges, isEmpty);
+      expect(payload.catalog.chunked, hasLength(productionRecordTypes.length));
+      final skipped = productionRecordTypes.skip(1).map((type) => type.key);
+      expect(payload.incompleteTypes.keys, unorderedEquals(skipped));
+      expect(
+        payload.incompleteTypes.values.every(
+          (outcome) => outcome == TypeFetchOutcome.timedOut,
+        ),
+        isTrue,
+      );
+      expect(
+        payload.catalog.chunked
+            .skip(1)
+            .every((entry) => entry.status == DumpStatus.unknown),
+        isTrue,
+      );
+      expect(payload.rawByCode.keys, ['0x01']);
     });
 
     test('a fast-charging strap stops the fetch', () async {
