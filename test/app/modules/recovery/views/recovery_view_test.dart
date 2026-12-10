@@ -95,6 +95,7 @@ DayMetric _lowDay() => _day(
     ReadinessContributor(name: 'hrv', value: 31, delta: -21),
     ReadinessContributor(name: 'sleeping_hr', value: 62, delta: 8),
     ReadinessContributor(name: 'resp_rate', value: 16.1, delta: 1.4),
+    ReadinessContributor(name: 'skin_temp', value: 0.4, delta: 0.6),
     ReadinessContributor(name: 'sleep', value: 58, delta: -18),
   ],
   hrv: 31,
@@ -178,7 +179,7 @@ void main() {
     expect(find.text('Sleep HRV 62 ms · RHR 66'), findsOneWidget);
   });
 
-  testWidgets('low: the fighting note, and no flag chips without a rule', (
+  testWidgets('low: the fighting note and one chip per held-back contributor', (
     tester,
   ) async {
     final controller = put(_lowDay);
@@ -190,10 +191,11 @@ void main() {
     expect(find.text('body is fighting'), findsOneWidget);
     expect(find.text('Baseline 71'), findsOneWidget);
     expect(find.text('Today 38'), findsOneWidget);
-    expect(find.text('HRV low'), findsNothing);
-    expect(find.text('RHR high'), findsNothing);
-    expect(find.text('Temp high'), findsNothing);
-    expect(find.text('Sleep short'), findsNothing);
+    expect(find.text('HRV low'), findsOneWidget);
+    expect(find.text('RHR high'), findsOneWidget);
+    expect(find.text('Breath high'), findsOneWidget);
+    expect(find.text('Temp high'), findsOneWidget);
+    expect(find.text('Sleep short'), findsOneWidget);
   });
 
   testWidgets('calibrating: the learning word and the night dots', (

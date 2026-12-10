@@ -18,9 +18,8 @@ const double _weekChartHeight = 110;
 const double _monthChartHeight = 110;
 const double _sixMonthChartHeight = 130;
 
-/// Pen score thresholds for the Sleep bar colours, read off the export:
-/// W/M green at 60 and above, light at 35 and below; 6M green at 70 and above.
-/// Pending owner confirmation; the server serves no sleep band yet.
+/// Sleep bar colours: W/M green at 60 and above, light at 35 and below; 6M
+/// green at 70 and above. Owner decision 2026-12-10.
 const double _sleepGoodMin = 60;
 const double _sleepLowMax = 35;
 const double _sixMonthGoodMin = 70;
@@ -49,12 +48,13 @@ class SleepTrendView extends StatelessWidget {
   }
 
   Widget _day(BuildContext context, SleepDaySummary day) {
+    final note = _sleepNote(day);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
         _dayHero(context, day),
-        _noteSlot(context, _sleepNote(day)),
+        if (note != null) _note(context, note),
         _timeline(context, day),
         _dayStats(context),
         if (day.stagesTruncated)
@@ -80,12 +80,13 @@ class SleepTrendView extends StatelessWidget {
     SleepTrendSummary trend,
     TrendPeriod period,
   ) {
+    final note = _rangeNote(trend, period);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
         _rangeHero(context, period),
-        _noteSlot(context, _rangeNote(trend, period) ?? ''),
+        if (note != null) _note(context, note),
         _chartCard(context, trend, period),
         _rangeStats(context),
       ],
@@ -602,22 +603,14 @@ class SleepTrendView extends StatelessWidget {
     ),
   );
 
-  Widget _noteSlot(BuildContext context, String text) => SizedBox(
-    height: TdSize.sp28,
-    child: text.isEmpty
-        ? null
-        : Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              text,
-              style: TextStyle(
-                fontFamily: TdFont.fontHand,
-                fontSize: TdSize.fsH3,
-                fontWeight: TdWeight.fwSemibold,
-                color: context.td.acx,
-              ),
-            ),
-          ),
+  Widget _note(BuildContext context, String text) => Text(
+    text,
+    style: TextStyle(
+      fontFamily: TdFont.fontHand,
+      fontSize: TdSize.fsH3,
+      fontWeight: TdWeight.fwSemibold,
+      color: context.td.acx,
+    ),
   );
 
   Widget _caption(BuildContext context, String text) => Text(
@@ -643,10 +636,10 @@ class SleepTrendView extends StatelessWidget {
     return value == '—' ? value : '$value% efficient';
   }
 
-  String _sleepNote(SleepDaySummary day) {
+  String? _sleepNote(SleepDaySummary day) {
     if (day.stagesTruncated) return 'timeline cut short';
     final wakes = day.wakeEvents;
-    return wakes == null ? '' : 'woke $wakes times';
+    return wakes == null ? null : 'woke $wakes times';
   }
 
   String? _rangeNote(SleepTrendSummary trend, TrendPeriod period) {

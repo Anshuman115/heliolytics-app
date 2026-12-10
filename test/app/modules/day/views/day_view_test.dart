@@ -76,6 +76,7 @@ void main() {
     expect(find.text('TRAINING LOAD'), findsOneWidget);
     expect(find.text('Recover'), findsOneWidget);
     expect(find.text('12.4'), findsOneWidget);
+    expect(find.text('STEADY'), findsOneWidget);
     expect(find.text('30-DAY AVG'), findsOneWidget);
     expect(find.text('8.9'), findsOneWidget);
     expect(find.text('30 days'), findsOneWidget);
@@ -99,6 +100,17 @@ void main() {
     expect(find.text('W'), findsNWidgets(2));
     expect(find.text('M'), findsNWidgets(2));
     expect(find.text('6M'), findsOneWidget);
+  });
+
+  testWidgets('the load chip reads BIG DAY above 1.5 times the average', (
+    tester,
+  ) async {
+    await _pump(tester, DayViewFixture()..bigDay());
+
+    expect(find.text('30.0'), findsOneWidget);
+    expect(find.text('10.0'), findsOneWidget);
+    expect(find.text('BIG DAY'), findsOneWidget);
+    expect(find.text('STEADY'), findsNothing);
   });
 
   testWidgets('loaded draws in dark', (tester) async {
