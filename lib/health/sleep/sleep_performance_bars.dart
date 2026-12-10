@@ -3,7 +3,7 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/health/sleep/sleep_colors.dart';
-import 'package:heliolytics/health/sleep/sleep_summary.dart';
+import 'package:heliolytics/app/core/utils/sleep_thresholds.dart';
 
 class SleepPerformanceBars extends StatelessWidget {
   final int? sleepMins;

@@ -26,6 +26,7 @@ abstract final class TdIcons {
   static const IconData gauge = LucideIcons.gauge;
   static const IconData grip = LucideIcons.grip;
   static const IconData heart = LucideIcons.heart;
+  static const IconData heartPulse = LucideIcons.heartPulse;
   static const IconData house = LucideIcons.house;
   static const IconData info = LucideIcons.info;
   static const IconData keyRound = LucideIcons.keyRound;
