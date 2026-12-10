@@ -20,6 +20,7 @@ import 'package:heliolytics/sync/sync_committer.dart';
 import 'package:heliolytics/sync/sync_payload.dart';
 
 import '../core/strap_health_config_provider_test.dart' show MemoryStore;
+import '../support/fake_band_radio.dart';
 
 class _FetchLink extends BandLink {
   _FetchLink(this.outcome) : super((_) {}) {
@@ -54,6 +55,7 @@ class _FetchLink extends BandLink {
 
 class _FakeSession extends BandSession {
   int connects = 0;
+  BandFailure? failure;
   TypeFetchOutcome outcome = TypeFetchOutcome.complete;
   _FetchLink? current;
 
@@ -64,12 +66,14 @@ class _FakeSession extends BandSession {
   bool get isReady => current?.isCommsReady ?? false;
 
   @override
-  Future<BandLink?> connect({
+  Future<BandConnectResult> connect({
     required String mac,
     required Uint8List authKey,
   }) async {
     connects++;
-    return current = _FetchLink(outcome);
+    final f = failure;
+    if (f != null) return BandConnectFailed(f);
+    return BandConnected(current = _FetchLink(outcome));
   }
 
   @override
@@ -122,9 +126,13 @@ Future<_Harness> _harness({bool paired = true}) async {
   final h = _Harness();
   if (paired) {
     await h.auth.save('0102030405060708090a0b0c0d0e0f10');
-    await h.auth.saveMac('AA:BB');
+    await h.auth.saveMac('AA:BB:CC:DD:EE:FF');
   }
-  h.band = BandSessionService(session: h.session, auth: h.auth);
+  h.band = BandSessionService(
+    session: h.session,
+    auth: h.auth,
+    radio: FakeBandRadio(),
+  );
   h.service = SyncOrchestratorService(
     band: h.band,
     auth: h.auth,
@@ -152,7 +160,7 @@ void main() {
 
       expect(h.repository.payloads, hasLength(1));
       final payload = h.repository.payloads.single;
-      expect(payload.session.deviceMac, 'AA:BB');
+      expect(payload.session.deviceMac, 'AA:BB:CC:DD:EE:FF');
       expect(payload.catalog.strapConfig, same(_snapshot));
       expect(payload.rawByCode.values, everyElement([1, 2, 3, 4]));
       expect(payload.rawByCode, isNotEmpty);
@@ -443,6 +451,18 @@ void main() {
       final live = await h.band.open(BandSessionOp.liveHr);
       await expectSkipped(h, connects: 1);
       live.release();
+    });
+
+    test('after a rejected auth key', () async {
+      final h = await _harness();
+      h.session.failure = BandFailure.keyRejected;
+      await expectLater(
+        h.band.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      expect(h.band.automaticConnectBlocked, isTrue);
+
+      await expectSkipped(h, connects: h.session.connects);
     });
 
     test('when the API is not configured', () async {

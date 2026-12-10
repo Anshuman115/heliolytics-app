@@ -9,12 +9,14 @@ import 'package:heliolytics/strap/health_config/strap_health_config_provider.dar
 import 'package:heliolytics/core/secure_store/auth_key_store.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/link/band_radio.dart';
 import 'package:heliolytics/strap/link/band_session.dart';
 import 'package:heliolytics/sync/sync_orchestrator.dart';
 import 'package:heliolytics/strap/health_config/strap_health_preferences_storage.dart';
 
 import 'health_config_service_test.dart'
     show FakeHealthPort, response;
+import '../support/fake_band_radio.dart';
 
 class MemoryStore implements AuthKeyStore {
   final data = <String, String>{};
@@ -69,11 +71,11 @@ class TestBandSession extends BandSession {
   @override
   bool get isReady => current?.isCommsReady ?? false;
   @override
-  Future<BandLink?> connect({
+  Future<BandConnectResult> connect({
     required String mac,
     required Uint8List authKey,
   }) async {
-    return current = createLink();
+    return BandConnected(current = createLink());
   }
 
   @override
@@ -89,12 +91,13 @@ harness(TestBandSession session) async {
   final memory = MemoryStore();
   final auth = AuthKeyStorage(store: memory);
   await auth.save('0102030405060708090a0b0c0d0e0f10');
-  await auth.saveMac('AA:BB');
+  await auth.saveMac('AA:BB:CC:DD:EE:FF');
   final preferences = StrapHealthPreferencesStorage(memory);
   final container = ProviderContainer(
     overrides: [
       authKeyStoreProvider.overrideWithValue(memory),
       bandSessionTransportProvider.overrideWithValue(session),
+      bandRadioProvider.overrideWithValue(FakeBandRadio()),
       strapHealthPreferencesStorageProvider.overrideWithValue(preferences),
     ],
   );

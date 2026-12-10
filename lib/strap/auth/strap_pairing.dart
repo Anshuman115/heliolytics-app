@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/strap/auth/auth_key_status_provider.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/strap/link/band_session_provider.dart';
 
 class StrapPairing {
   StrapPairing(this._ref);
@@ -13,12 +14,14 @@ class StrapPairing {
   Future<void> saveAuthKey(String key) async {
     await _storage.save(key);
     _ref.invalidate(authKeyStatusProvider);
+    await _ref.read(bandSessionServiceProvider).pairingChanged();
   }
 
   /// Setup stays pending until the first sync has been uploaded.
   Future<void> beginPairing(String mac) async {
     await _storage.markSetupPending();
     await _storage.saveMac(mac);
+    await _ref.read(bandSessionServiceProvider).pairingChanged();
   }
 }
 

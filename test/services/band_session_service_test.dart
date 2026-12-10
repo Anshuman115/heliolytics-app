@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/services/band_session_service.dart';
 import 'package:heliolytics/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/link/band_radio.dart';
 import 'package:heliolytics/strap/link/band_session.dart';
 import 'package:heliolytics/strap/link/band_session_state.dart';
 
 import '../core/strap_health_config_provider_test.dart' show MemoryStore;
+import '../support/fake_band_radio.dart';
 
 class _FakeLink extends BandLink {
   _FakeLink() : super((_) {});
@@ -25,9 +27,9 @@ class _FakeLink extends BandLink {
 }
 
 class _FakeSession extends BandSession {
-  _FakeSession({this.fail = false});
+  _FakeSession({this.failure});
 
-  bool fail;
+  BandFailure? failure;
   int connects = 0;
   Completer<void>? gate;
   _FakeLink? current;
@@ -39,14 +41,15 @@ class _FakeSession extends BandSession {
   bool get isReady => current?.isCommsReady ?? false;
 
   @override
-  Future<BandLink?> connect({
+  Future<BandConnectResult> connect({
     required String mac,
     required Uint8List authKey,
   }) async {
     connects++;
     await gate?.future;
-    if (fail) return null;
-    return current = _FakeLink();
+    final f = failure;
+    if (f != null) return BandConnectFailed(f);
+    return BandConnected(current = _FakeLink());
   }
 
   @override
@@ -59,15 +62,18 @@ class _FakeSession extends BandSession {
 
 Future<(BandSessionService, _FakeSession)> _service({
   bool paired = true,
-  bool fail = false,
+  BandFailure? failure,
+  String mac = 'AA:BB:CC:DD:EE:FF',
+  FakeBandRadio? radio,
 }) async {
+  radio ??= FakeBandRadio();
   final auth = AuthKeyStorage(store: MemoryStore());
   if (paired) {
     await auth.save('0102030405060708090a0b0c0d0e0f10');
-    await auth.saveMac('AA:BB');
+    await auth.saveMac(mac);
   }
-  final session = _FakeSession(fail: fail);
-  return (BandSessionService(session: session, auth: auth), session);
+  final session = _FakeSession(failure: failure);
+  return (BandSessionService(session: session, auth: auth, radio: radio), session);
 }
 
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
@@ -221,7 +227,7 @@ void main() {
   });
 
   test('a failed connect releases the lock and reports why', () async {
-    final (service, _) = await _service(fail: true);
+    final (service, _) = await _service(failure: BandFailure.unreachable);
 
     await expectLater(
       service.open(BandSessionOp.sync),
@@ -265,4 +271,509 @@ void main() {
     await service.onAppPaused();
     expect(service.snapshot.value.linkState, BandLinkState.disconnected);
   });
+
+  const messages = {
+    BandFailure.unreachable:
+        'Could not connect. Close the Zepp app if it is open, then retry.',
+    BandFailure.keyRejected:
+        'The strap rejected the auth key. Enter the key again.',
+    BandFailure.workoutRunning:
+        'Stop the workout on the strap, then retry.',
+    BandFailure.protocol:
+        'The strap did not answer as expected. Retry, or pair again if it keeps failing.',
+    BandFailure.interrupted: 'Strap connection was interrupted. Retry.',
+  };
+  for (final entry in messages.entries) {
+    test('${entry.key.name} reaches the exception and the snapshot', () async {
+      final (service, _) = await _service(failure: entry.key);
+
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(
+          isA<BandUnavailable>()
+              .having((e) => e.message, 'message', entry.value)
+              .having((e) => e.failure, 'failure', entry.key),
+        ),
+      );
+
+      final state = service.snapshot.value;
+      expect(state.failure, entry.key);
+      expect(state.errorMessage, entry.value);
+      expect(state.linkState, BandLinkState.error);
+      expect(state.activeOp, BandSessionOp.none);
+    });
+  }
+
+  test('an unpaired strap reports notPaired', () async {
+    final (service, _) = await _service(paired: false);
+
+    await expectLater(
+      service.open(BandSessionOp.sync),
+      throwsA(
+        isA<BandUnavailable>().having(
+          (e) => e.failure,
+          'failure',
+          BandFailure.notPaired,
+        ),
+      ),
+    );
+    expect(service.snapshot.value.failure, BandFailure.notPaired);
+  });
+
+  test('an invalid saved address makes no transport call', () async {
+    final (service, session) = await _service(mac: 'AA:BB');
+
+    await expectLater(
+      service.open(BandSessionOp.sync),
+      throwsA(
+        isA<BandUnavailable>()
+            .having((e) => e.failure, 'failure', BandFailure.invalidAddress)
+            .having(
+              (e) => e.message,
+              'message',
+              'The saved strap address is not valid. Pair the strap again.',
+            ),
+      ),
+    );
+    expect(session.connects, 0);
+    expect(service.snapshot.value.failure, BandFailure.invalidAddress);
+  });
+
+  test('an unexpected loss sets linkLost', () async {
+    final (service, session) = await _service();
+    await service.open(BandSessionOp.bandAlerts);
+
+    await session.link!.disconnect();
+    await _settle();
+
+    expect(service.snapshot.value.failure, BandFailure.linkLost);
+  });
+
+  test('an explicit disconnect after a failure clears it', () async {
+    final (service, _) = await _service(failure: BandFailure.keyRejected);
+    await expectLater(
+      service.open(BandSessionOp.sync),
+      throwsA(isA<BandUnavailable>()),
+    );
+
+    await service.disconnect();
+
+    expect(service.snapshot.value.failure, isNull);
+    expect(service.snapshot.value.errorMessage, isNull);
+  });
+
+  test('a failed shared admission does not release the holder', () async {
+    final (service, session) = await _service();
+    await service.open(BandSessionOp.bandAlerts);
+    await session.link!.disconnect();
+    await _settle();
+    session.failure = BandFailure.unreachable;
+
+    await expectLater(
+      service.open(BandSessionOp.motorProof),
+      throwsA(isA<BandUnavailable>()),
+    );
+
+    expect(service.snapshot.value.activeOp, BandSessionOp.bandAlerts);
+  });
+
+  group('radio check before connecting', () {
+    const cases = {
+      BandRadioState.off: BandFailure.bluetoothOff,
+      BandRadioState.permissionMissing: BandFailure.permissionMissing,
+    };
+    for (final entry in cases.entries) {
+      test('${entry.key.name} fails before any transport call', () async {
+        final radio = FakeBandRadio(entry.key);
+        final (service, session) = await _service(radio: radio);
+
+        await expectLater(
+          service.open(BandSessionOp.sync),
+          throwsA(
+            isA<BandUnavailable>().having(
+              (e) => e.failure,
+              'failure',
+              entry.value,
+            ),
+          ),
+        );
+        expect(session.connects, 0);
+        expect(service.snapshot.value.failure, entry.value);
+        expect(service.snapshot.value.activeOp, BandSessionOp.none);
+
+        radio.state = BandRadioState.ready;
+        await service.open(BandSessionOp.sync);
+        expect(session.connects, 1);
+      });
+    }
+
+    test('resume with Bluetooth off makes no transport call', () async {
+      final (service, session) = await _service(
+        radio: FakeBandRadio(BandRadioState.off),
+      );
+
+      await service.onAppResumed();
+
+      expect(session.connects, 0);
+      expect(service.snapshot.value.failure, BandFailure.bluetoothOff);
+    });
+
+    test('a ready bound link is reused without a radio check', () async {
+      final radio = FakeBandRadio();
+      final (service, session) = await _service(radio: radio);
+      (await service.open(BandSessionOp.sync)).release();
+      expect(radio.checks, 1);
+
+      await service.open(BandSessionOp.sync);
+
+      expect(session.connects, 1);
+      expect(radio.checks, 1);
+    });
+  });
+
+  group('Bluetooth-on wait and the key-rejection hold', () {
+    test('a ready event connects exactly once', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, session) = await _service(radio: radio);
+      await service.onAppResumed();
+      expect(session.connects, 0);
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+      expect(session.connects, 1);
+      expect(service.snapshot.value.linkState, BandLinkState.connected);
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+      expect(session.connects, 1);
+    });
+
+    test('two off failures arm one wait', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, session) = await _service(radio: radio);
+
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      expect(radio.listeners, 1);
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+      expect(session.connects, 1);
+    });
+
+    test('disconnect cancels the wait', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, session) = await _service(radio: radio);
+      await service.onAppResumed();
+      expect(radio.listeners, 1);
+
+      await service.disconnect();
+      radio.emit(BandRadioState.ready);
+      await _settle();
+
+      expect(session.connects, 0);
+      expect(radio.listeners, 0);
+    });
+
+    test('pause cancels the wait', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, session) = await _service(radio: radio);
+      await service.onAppResumed();
+      expect(radio.listeners, 1);
+
+      await service.onAppPaused();
+      radio.emit(BandRadioState.ready);
+      await _settle();
+
+      expect(session.connects, 0);
+      expect(radio.listeners, 0);
+    });
+
+    test('a rejected key blocks automatic connects only', () async {
+      final radio = FakeBandRadio();
+      final (service, session) = await _service(
+        failure: BandFailure.keyRejected,
+        radio: radio,
+      );
+
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      expect(service.automaticConnectBlocked, isTrue);
+      expect(session.connects, 1);
+
+      await service.onAppResumed();
+      expect(session.connects, 1);
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+      expect(session.connects, 1);
+
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      expect(session.connects, 2);
+
+      session.failure = null;
+      await service.pairingChanged();
+      expect(service.automaticConnectBlocked, isFalse);
+
+      await service.onAppResumed();
+      expect(session.connects, 3);
+      expect(service.snapshot.value.linkState, BandLinkState.connected);
+    });
+
+    test('the hold stops the armed Bluetooth-on wait', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, session) = await _service(radio: radio);
+      await service.onAppResumed();
+      expect(radio.listeners, 1);
+
+      radio.state = BandRadioState.ready;
+      session.failure = BandFailure.keyRejected;
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      expect(service.automaticConnectBlocked, isTrue);
+      final connects = session.connects;
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+
+      expect(session.connects, connects);
+      expect(radio.listeners, 0);
+    });
+  });
+
+  group('one current attempt (real transport, fake links)', () {
+    test('delayed connect then disconnect never ends connected', () async {
+      final rig = await _Rig.create(auto: false);
+      final states = <BandLinkState>[];
+      rig.service.snapshot.listen((s) => states.add(s.linkState));
+
+      final opened = rig.service.open(BandSessionOp.sync);
+      final outcome = expectLater(
+        opened,
+        throwsA(
+          isA<BandUnavailable>().having(
+            (e) => e.failure,
+            'failure',
+            BandFailure.interrupted,
+          ),
+        ),
+      );
+      await _settle();
+      await rig.service.disconnect();
+      rig.links[0].result.complete(null);
+      await outcome;
+      await _settle();
+
+      expect(states, isNot(contains(BandLinkState.connected)));
+      expect(rig.service.snapshot.value.linkState, BandLinkState.disconnected);
+      expect(rig.service.snapshot.value.activeOp, BandSessionOp.none);
+      expect(rig.probe.live, 0);
+    });
+
+    test('resume, pause, resume ends connected from the second attempt', () async {
+      final rig = await _Rig.create(auto: false);
+
+      final first = rig.service.onAppResumed();
+      await _settle();
+      await rig.service.onAppPaused();
+      final second = rig.service.onAppResumed();
+      await _settle();
+      rig.links[0].result.complete(null);
+      await first;
+      await _settle();
+      expect(rig.links, hasLength(2));
+      rig.links[1].result.complete(null);
+      await second;
+
+      expect(rig.service.snapshot.value.linkState, BandLinkState.connected);
+      expect(rig.session.link, same(rig.links[1]));
+      expect(rig.links[0].disconnects, greaterThan(0));
+      expect(rig.probe.maxLive, 1);
+    });
+
+    test('a changed strap address gets a new link and drops the old one', () async {
+      final rig = await _Rig.create();
+      (await rig.service.open(BandSessionOp.sync)).release();
+      await rig.auth.saveMac('11:22:33:44:55:66');
+
+      final lease = await rig.service.open(BandSessionOp.sync);
+
+      expect(rig.links, hasLength(2));
+      expect(rig.links[1].mac, '11:22:33:44:55:66');
+      expect(lease.link, same(rig.links[1]));
+      expect(rig.links[0].disconnects, greaterThan(0));
+      expect(rig.probe.maxLive, 1);
+    });
+
+    test('a changed auth key also reconnects', () async {
+      final rig = await _Rig.create();
+      (await rig.service.open(BandSessionOp.sync)).release();
+      await rig.auth.save('ffffffffffffffffffffffffffffffff');
+
+      await rig.service.open(BandSessionOp.sync);
+
+      expect(rig.links, hasLength(2));
+      expect(rig.probe.maxLive, 1);
+    });
+
+    test('pairingChanged reaches a holder and disconnects', () async {
+      final rig = await _Rig.create();
+      final lease = await rig.service.open(BandSessionOp.bandAlerts);
+      var lost = 0;
+      lease.onLost(() => lost++);
+
+      await rig.service.pairingChanged();
+      await _settle();
+
+      expect(lost, 1);
+      expect(rig.service.snapshot.value.linkState, BandLinkState.disconnected);
+      expect(rig.probe.live, 0);
+    });
+
+    test('dispose while connecting publishes nothing and drops the link', () async {
+      final rig = await _Rig.create(auto: false);
+      final opened = rig.service.open(BandSessionOp.sync);
+      final outcome = expectLater(opened, throwsA(isA<BandUnavailable>()));
+      await _settle();
+
+      var emissions = 0;
+      rig.service.snapshot.listen((_) => emissions++);
+      rig.service.onDelete();
+      rig.links[0].result.complete(null);
+      await outcome;
+      await _settle();
+
+      expect(emissions, 0);
+      expect(rig.links[0].disconnects, greaterThan(0));
+      expect(rig.probe.live, 0);
+    });
+
+    test('a late drop of a replaced link leaves the new link connected', () async {
+      final rig = await _Rig.create();
+      rig.completeLostOnDisconnect = false;
+      (await rig.service.open(BandSessionOp.sync)).release();
+      await rig.auth.saveMac('11:22:33:44:55:66');
+      await rig.service.open(BandSessionOp.sync);
+
+      rig.links[0].lostCompleter.complete();
+      await _settle();
+
+      expect(rig.service.snapshot.value.linkState, BandLinkState.connected);
+      expect(rig.service.snapshot.value.failure, isNull);
+    });
+
+    test('a link that is not ready after auth fails and frees the lock', () async {
+      final rig = await _Rig.create(ready: false);
+
+      await expectLater(
+        rig.service.open(BandSessionOp.sync),
+        throwsA(
+          isA<BandUnavailable>().having(
+            (e) => e.failure,
+            'failure',
+            BandFailure.unreachable,
+          ),
+        ),
+      );
+
+      expect(rig.service.snapshot.value.activeOp, BandSessionOp.none);
+      expect(rig.probe.live, 0);
+    });
+  });
+}
+
+class _Probe {
+  int live = 0;
+  int maxLive = 0;
+}
+
+class _RigLink extends BandLink {
+  _RigLink(this.rig) : super((_) {});
+
+  final _Rig rig;
+  final result = Completer<BandFailure?>();
+  final lostCompleter = Completer<void>();
+  String? mac;
+  int disconnects = 0;
+  bool _live = false;
+
+  @override
+  bool get isCommsReady => rig.ready && _live;
+
+  @override
+  Future<void> get lost => lostCompleter.future;
+
+  @override
+  Future<BandFailure?> connectAndAuth({
+    required String mac,
+    required Uint8List authKey,
+  }) {
+    this.mac = mac;
+    _live = true;
+    rig.probe.live++;
+    if (rig.probe.live > rig.probe.maxLive) {
+      rig.probe.maxLive = rig.probe.live;
+    }
+    if (rig.auto) result.complete(null);
+    return result.future;
+  }
+
+  @override
+  Future<void> disconnect() async {
+    disconnects++;
+    if (_live) {
+      _live = false;
+      rig.probe.live--;
+    }
+    if (rig.completeLostOnDisconnect && !lostCompleter.isCompleted) {
+      lostCompleter.complete();
+    }
+  }
+}
+
+class _Rig {
+  _Rig._(this.auto, this.ready);
+
+  final bool auto;
+  final bool ready;
+  bool completeLostOnDisconnect = true;
+  final probe = _Probe();
+  final links = <_RigLink>[];
+  late final BandSession session;
+  late final BandSessionService service;
+  late final AuthKeyStorage auth;
+
+  static Future<_Rig> create({bool auto = true, bool ready = true}) async {
+    final rig = _Rig._(auto, ready);
+    rig.auth = AuthKeyStorage(store: MemoryStore());
+    await rig.auth.save('0102030405060708090a0b0c0d0e0f10');
+    await rig.auth.saveMac('AA:BB:CC:DD:EE:FF');
+    rig.session = BandSession(
+      createLink: (_) {
+        final link = _RigLink(rig);
+        rig.links.add(link);
+        return link;
+      },
+      delay: (_) => Future<void>.value(),
+    );
+    rig.service = BandSessionService(
+      session: rig.session,
+      auth: rig.auth,
+      radio: FakeBandRadio(),
+    );
+    return rig;
+  }
 }

@@ -9,6 +9,7 @@ import 'package:heliolytics/strap/fetch/type_sync_engine.dart';
 import 'package:heliolytics/strap/link/encrypted_endpoint.dart';
 import 'package:heliolytics/strap/link/device_handshake.dart';
 import 'package:heliolytics/strap/link/live_hr_stream.dart';
+import 'package:heliolytics/strap/link/band_session_state.dart';
 
 class BandLink implements BandLinkPort {
   static const String writeUuid = '00000016-0000-3512-2118-0009af100700';
@@ -18,6 +19,9 @@ class BandLink implements BandLinkPort {
 
   /// Pacing the strap needs between consecutive endpoint commands.
   static const int endpointWriteGapMs = 250;
+
+  /// How long the GATT connect may take before the attempt fails.
+  static const Duration gattConnectTimeout = Duration(seconds: 30);
 
   BandLink(this._log);
 
@@ -78,11 +82,16 @@ class BandLink implements BandLinkPort {
   StreamSubscription<List<int>>? _dataSub;
   StreamSubscription<BluetoothConnectionState>? _connSub;
 
-  Future<bool> connectAndAuth({
+  bool _ready = false;
+  Future<void>? _teardown;
+
+  /// Connects and authenticates; null means the link is ready, otherwise the
+  /// reason setup failed.
+  Future<BandFailure?> connectAndAuth({
     required String mac,
     required Uint8List authKey,
   }) async {
-    final done = Completer<bool>();
+    final done = Completer<BandFailure?>();
     _device = BluetoothDevice.fromId(mac);
 
     var physicallyConnected = false;
@@ -93,7 +102,7 @@ class BandLink implements BandLinkPort {
           physicallyConnected &&
           !done.isCompleted) {
         log('• disconnected before auth completed');
-        done.complete(false);
+        done.complete(BandFailure.unreachable);
       }
       if (s == BluetoothConnectionState.disconnected && physicallyConnected) {
         log('• link lost');
@@ -104,12 +113,12 @@ class BandLink implements BandLinkPort {
     log('→ connecting to $mac');
     try {
       await _device!.connect(
-        timeout: const Duration(seconds: 20),
+        timeout: gattConnectTimeout,
         autoConnect: false,
       );
     } catch (e) {
       log('✗ connect failed: $e');
-      return false;
+      return BandFailure.unreachable;
     }
     log('✓ connected');
 
@@ -135,7 +144,7 @@ class BandLink implements BandLinkPort {
     }
     if (_write == null || _notify == null) {
       log('✗ chunked chars not found');
-      return false;
+      return BandFailure.protocol;
     }
     log(
       'char resolution: write=${_write != null}, notify=${_notify != null}, control=${_control != null}, data=${_data != null}, hrChar=${_hrChar != null}',
@@ -149,10 +158,12 @@ class BandLink implements BandLinkPort {
         await _write!.write(chunk, withoutResponse: true);
       },
       onSuccess: () {
-        if (!done.isCompleted) done.complete(true);
+        if (!done.isCompleted) done.complete(null);
       },
       onFailure: (r) {
-        if (!done.isCompleted) done.complete(false);
+        if (!done.isCompleted) {
+          done.complete(_auth!.failure ?? BandFailure.protocol);
+        }
       },
     );
 
@@ -165,18 +176,21 @@ class BandLink implements BandLinkPort {
     log('→ starting handshake');
     await _auth!.start();
 
-    final authed = await done.future.timeout(
+    final authFailure = await done.future.timeout(
       const Duration(seconds: 15),
       onTimeout: () {
         log('✗ handshake timed out');
-        return false;
+        return BandFailure.unreachable;
       },
     );
-    if (!authed || !await _postAuth()) {
+    final failure =
+        authFailure ?? (await _postAuth() ? null : BandFailure.protocol);
+    if (failure != null) {
       await disconnect();
-      return false;
+      return failure;
     }
-    return true;
+    _ready = true;
+    return null;
   }
 
   Future<bool> _postAuth() async {
@@ -369,7 +383,10 @@ class BandLink implements BandLinkPort {
     }
   }
 
-  Future<void> disconnect() async {
+  /// Every caller shares one teardown, so a second caller also waits for it.
+  Future<void> disconnect() => _teardown ??= _disconnectOnce();
+
+  Future<void> _disconnectOnce() async {
     _markLost();
     _notifyHandler = null;
     await _liveHr?.stop();
@@ -381,7 +398,9 @@ class BandLink implements BandLinkPort {
     await _connSub?.cancel();
     _connSub = null;
     try {
-      await _device?.disconnect();
+      // An unfinished link cancels its in-flight connect only unqueued; a
+      // queued disconnect waits behind the connect's BLE mutex.
+      await _device?.disconnect(queue: _ready);
     } catch (_) {
       // The peer may already be gone; the link is being discarded either way.
     }
