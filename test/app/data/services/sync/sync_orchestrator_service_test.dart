@@ -83,6 +83,9 @@ class _FetchLink extends BandLink {
     int endpoint, {
     Duration timeout = const Duration(seconds: 4),
   }) async {
+    // Only the endpoint list query is scripted; a history version reply is
+    // absent, so the advertised types stay unknown.
+    if (endpoint != 0x0000) return null;
     endpointListReads++;
     return endpointListReply;
   }

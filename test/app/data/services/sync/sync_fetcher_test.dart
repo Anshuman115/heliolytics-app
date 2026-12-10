@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heliolytics/app/data/services/strap/capabilities/strap_advertised_types.dart';
+import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_bits.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
@@ -18,7 +20,23 @@ class FakeBand implements BandLinkPort {
     this.expectedByCode = const {},
     this.workoutSteps = const [],
     this.onFetch,
+    this.featureBits,
+    this.advertised,
   });
+
+  @override
+  StrapFeatureBits? featureBits;
+
+  /// What [readAdvertisedTypes] answers; null means the query failed.
+  StrapAdvertisedTypes? advertised;
+
+  int advertisedReads = 0;
+
+  @override
+  Future<StrapAdvertisedTypes?> readAdvertisedTypes() async {
+    advertisedReads++;
+    return advertised;
+  }
 
   final Map<int, TypeFetchOutcome> outcomeByCode;
   final Map<int, List<int>> bytesByCode;
@@ -155,6 +173,30 @@ List<int> _varint(int value) {
   }
   out.add(remaining);
   return out;
+}
+
+StrapAdvertisedTypes _advertised(List<int> types) {
+  final reply = Uint8List.fromList([
+    0x10,
+    0x00,
+    0x01,
+    0x02,
+    0x00,
+    types.length & 0xff,
+    types.length >> 8,
+    for (final type in types) ...[type, 0x00],
+  ]);
+  return StrapAdvertisedTypes.fromReply(reply)!;
+}
+
+/// A feature blob with only group 2 present and every bit set, except bit 65
+/// when [bit65] is false.
+StrapFeatureBits _group2Bits({bool bit65 = true}) {
+  final block = Uint8List(9)..fillRange(0, 9, 0xff);
+  if (!bit65) block[8] &= 0xfd;
+  return StrapFeatureBits.fromBlob(
+    Uint8List.fromList([0x01, 0x02, block.length, ...block]),
+  )!;
 }
 
 void main() {
@@ -614,6 +656,75 @@ void main() {
         ),
         isTrue,
       );
+    });
+  });
+
+  group('capability gates', () {
+    test('a type the strap does not advertise is not requested', () async {
+      final client = FakeBand(advertised: _advertised([0x01]));
+
+      final payload = await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: plan,
+      );
+
+      expect(client.advertisedReads, 1);
+      expect(client.requested, [0x01]);
+      expect(client.exchanges, isEmpty, reason: '0x05 is not advertised');
+      expect(payload.incompleteTypes, isEmpty);
+      expect(
+        payload.catalog.chunked
+            .where((entry) => entry.code != '0x01')
+            .every((entry) => entry.status == DumpStatus.unknown),
+        isTrue,
+      );
+    });
+
+    test('group 2 with bit 65 clear skips 0x48', () async {
+      final client = FakeBand(featureBits: _group2Bits(bit65: false));
+
+      final payload = await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: plan,
+      );
+
+      expect(client.requested, contains(0x01));
+      expect(client.requested, isNot(contains(0x48)));
+      expect(
+        payload.catalog.chunked
+            .firstWhere((entry) => entry.code == '0x48')
+            .status,
+        DumpStatus.unknown,
+      );
+      expect(payload.incompleteTypes, isEmpty);
+    });
+
+    test('group 2 with bit 65 set requests 0x48', () async {
+      final client = FakeBand(featureBits: _group2Bits());
+
+      await fetchSession(client: client, deviceMac: null, plan: plan);
+
+      expect(client.requested, contains(0x48));
+    });
+
+    test('a failed advertised query and unknown bits request every type',
+        () async {
+      final client = FakeBand(advertised: null, featureBits: null);
+
+      await fetchSession(client: client, deviceMac: null, plan: plan);
+
+      expect(client.advertisedReads, 1);
+      expect(
+        client.requested,
+        unorderedEquals(
+          productionRecordTypes
+              .map((type) => type.code)
+              .where((code) => code != 0x05 && code != 0x06),
+        ),
+      );
+      expect(client.exchanges, isNotEmpty, reason: '0x05 is requested too');
     });
   });
 }

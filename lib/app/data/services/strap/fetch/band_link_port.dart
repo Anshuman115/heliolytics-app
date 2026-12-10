@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:heliolytics/app/data/services/strap/capabilities/strap_advertised_types.dart';
+import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_bits.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 
 /// Why a type fetch ended. Only [complete] means the strap's data for the type
@@ -68,4 +70,12 @@ abstract class BandLinkPort {
   });
 
   int? get batteryPercent;
+
+  /// The feature bits the strap reported this connection, or null when the
+  /// ask failed.
+  StrapFeatureBits? get featureBits;
+
+  /// The record types the strap advertises, queried once per connection and
+  /// not cached after a failure.
+  Future<StrapAdvertisedTypes?> readAdvertisedTypes();
 }
