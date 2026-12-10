@@ -40,6 +40,10 @@ class BandAlertsNotifier extends Notifier<BandAlertsState> {
 
   Future<bool> setEnabled(bool enabled) => _service.setEnabled(enabled);
 
+  Future<void> retry() => _service.retry();
+
+  Future<void> onAppResumed() => _service.onAppResumed();
+
   Future<void> setForwardCalls(bool value) => _service.setForwardCalls(value);
 
   Future<void> setCallsOnly(bool value) => _service.setCallsOnly(value);
