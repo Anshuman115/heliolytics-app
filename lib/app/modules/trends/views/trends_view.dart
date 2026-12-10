@@ -30,13 +30,13 @@ const List<(TrendsMetric?, String)> _metricOrder = [
   (TrendsMetric.heartRate, 'Heart rate'),
   (TrendsMetric.spo2, 'SpO2'),
   (TrendsMetric.breath, 'Breath'),
-  (null, 'Temp'),
-  (null, 'Load'),
-  (null, 'Calories'),
-  (null, 'Avg HR'),
-  (null, 'Efficiency'),
-  (null, 'Sleep hrs'),
-  (null, 'In bed'),
+  (TrendsMetric.temp, 'Temp'),
+  (TrendsMetric.load, 'Load'),
+  (TrendsMetric.calories, 'Calories'),
+  (TrendsMetric.avgHr, 'Avg HR'),
+  (TrendsMetric.efficiency, 'Efficiency'),
+  (TrendsMetric.sleepHrs, 'Sleep hrs'),
+  (TrendsMetric.inBed, 'In bed'),
 ];
 
 /// The Trends page frame: top bar, metric switcher, period control, the
@@ -106,6 +106,13 @@ class TrendsView extends GetView<TrendsController> {
           TrendsMetric.heartRate => HeartRateTrendView(controller: controller),
           TrendsMetric.spo2 => Spo2TrendView(controller: controller),
           TrendsMetric.breath => BreathTrendView(controller: controller),
+          TrendsMetric.temp ||
+          TrendsMetric.load ||
+          TrendsMetric.calories ||
+          TrendsMetric.avgHr ||
+          TrendsMetric.efficiency ||
+          TrendsMetric.sleepHrs ||
+          TrendsMetric.inBed => TrendsUnknownMetric(controller: controller),
         };
 }
 

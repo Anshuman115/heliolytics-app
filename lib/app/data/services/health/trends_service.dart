@@ -544,6 +544,7 @@ class TrendsService {
     dayKey: dayKey,
     period: period,
     valueOf: (day) => day?.trainingLoad ?? 0,
+    dailyValueOf: (day) => day?.trainingLoad,
   );
 
   /// The Calories day frame: the served workout calories, its 30-day mean, the
@@ -592,6 +593,7 @@ class TrendsService {
     dayKey: dayKey,
     period: period,
     valueOf: (day) => day?.workoutCalories?.toDouble() ?? 0,
+    dailyValueOf: (day) => day?.workoutCalories?.toDouble(),
   );
 
   /// The Avg HR day frame: the served day average, the 30-day mean, the day
@@ -763,6 +765,7 @@ class TrendsService {
     required String dayKey,
     required TrendPeriod period,
     required double? Function(DayMetric? day) valueOf,
+    double? Function(DayMetric? day)? dailyValueOf,
   }) {
     final from = period.fromDayKey(dayKey);
     return _metricTrendAsync(
@@ -770,6 +773,7 @@ class TrendsService {
       period: period,
       from: from,
       valueOf: valueOf,
+      dailyValueOf: dailyValueOf,
     );
   }
 
@@ -778,6 +782,7 @@ class TrendsService {
     required TrendPeriod period,
     required String from,
     required double? Function(DayMetric? day) valueOf,
+    double? Function(DayMetric? day)? dailyValueOf,
   }) async {
     final days = await _dailyMetrics.fetchRange(from: from, to: dayKey);
     return _summaryFromDays(
@@ -787,6 +792,7 @@ class TrendsService {
       dayKey: dayKey,
       period: period,
       valueOf: valueOf,
+      dailyValueOf: dailyValueOf,
     );
   }
 
@@ -797,8 +803,10 @@ class TrendsService {
     required String dayKey,
     required TrendPeriod period,
     required double? Function(DayMetric? day) valueOf,
+    double? Function(DayMetric? day)? dailyValueOf,
   }) {
     final values = days.map((day) => valueOf(day)).whereType<double>().toList();
+    final servedValueOf = dailyValueOf ?? valueOf;
     return MetricTrendSummary(
       fromDayKey: from,
       toDayKey: dayKey,
@@ -808,6 +816,10 @@ class TrendsService {
       max: _max(values),
       daysWithData: values.length,
       points: _points(from: from, period: period, byKey: byKey, valueOf: valueOf),
+      dailyValues: [
+        for (var index = 0; index < period.days; index++)
+          servedValueOf(byKey[shiftDayKey(from, index)]),
+      ],
     );
   }
 

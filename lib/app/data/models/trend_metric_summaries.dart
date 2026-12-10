@@ -61,6 +61,7 @@ class MetricTrendSummary {
     this.max,
     this.daysWithData = 0,
     this.points = const [],
+    this.dailyValues = const [],
   });
 
   final String fromDayKey;
@@ -71,6 +72,11 @@ class MetricTrendSummary {
   final double? max;
   final int daysWithData;
   final List<TrendPoint> points;
+
+  /// One served value per calendar day in the range, oldest first. A day
+  /// without a value stays null here; the band rules apply their own zero
+  /// fill.
+  final List<double?> dailyValues;
 }
 
 /// The HRV row's two measures: RMSSD from the existing series, SDNN from the

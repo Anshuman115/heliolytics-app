@@ -517,6 +517,9 @@ void main() {
       expect(trend.points, hasLength(7));
       expect(trend.points.first.value, isNull);
       expect(trend.points.last.value, closeTo(0.6, 0.001));
+      expect(trend.dailyValues, hasLength(7));
+      expect(trend.dailyValues.first, isNull);
+      expect(trend.dailyValues.last, closeTo(0.6, 0.001));
     });
   });
 
@@ -582,6 +585,9 @@ void main() {
       expect(trend.max, 12);
       expect(trend.daysWithData, 7);
       expect(trend.points.first.value, 0);
+      expect(trend.dailyValues, hasLength(7));
+      expect(trend.dailyValues.first, isNull);
+      expect(trend.dailyValues.last, 12);
     });
   });
 
@@ -650,6 +656,9 @@ void main() {
       expect(trend.daysWithData, 7);
       expect(trend.points.first.value, 0);
       expect(trend.points.last.value, 540);
+      expect(trend.dailyValues, hasLength(7));
+      expect(trend.dailyValues.first, isNull);
+      expect(trend.dailyValues.last, 540);
     });
   });
 
