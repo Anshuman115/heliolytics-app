@@ -1,0 +1,38 @@
+{
+  "id": "act_01M",
+  "kind": "workout",
+  "sportType": 1,
+  "sportName": "Outdoor Running",
+  "dayKey": "@D-2",
+  "startedAt": "@T-2@09:20",
+  "endedAt": "@T-2@10:12",
+  "durationSec": 3100,
+  "distanceM": 6100,
+  "avgHr": 152,
+  "maxHr": 176,
+  "minHr": 96,
+  "calories": 480,
+  "trainingLoad": 102,
+  "trainingEffect": 3.8,
+  "recoveryHours": 22,
+  "hasDetail": true,
+  "zones": [
+    { "zone": 0, "sec": 120 },
+    { "zone": 1, "sec": 300 },
+    { "zone": 2, "sec": 900 },
+    { "zone": 3, "sec": 1200 },
+    { "zone": 4, "sec": 480 },
+    { "zone": 5, "sec": 100 }
+  ],
+  "splits": [
+    { "km": 1, "sec": 372 },
+    { "km": 2, "sec": 366 },
+    { "km": 3, "sec": 358 },
+    { "km": 4, "sec": 352 },
+    { "km": 5, "sec": 344 },
+    { "km": 6, "sec": 338 }
+  ],
+  "sets": null,
+  "rounds": null,
+  "source": "recorded"
+}

@@ -1,0 +1,309 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/models/activity_detail.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/hr_sample.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
+
+/// Saturday 6 December 2026, the day the Pen frames draw.
+const String activityDay = '2026-12-06';
+
+/// 07:10 IST, the run's start.
+final DateTime activityStart = DateTime.utc(2026, 12, 6, 1, 40);
+
+/// 07:52 IST, the run's end.
+final DateTime activityEnd = DateTime.utc(2026, 12, 6, 2, 22, 18);
+
+/// 18:05 IST, the auto session's start.
+final DateTime activityWalkStart = DateTime.utc(2026, 12, 6, 12, 35);
+
+/// 18:40 IST, the auto session's end.
+final DateTime activityWalkEnd = DateTime.utc(2026, 12, 6, 13, 10);
+
+/// 19:30 IST, the yoga session's start.
+final DateTime activityYogaStart = DateTime.utc(2026, 12, 6, 14);
+
+/// 20:15 IST, the yoga session's end.
+final DateTime activityYogaEnd = DateTime.utc(2026, 12, 6, 14, 45);
+
+class _MockActivities extends Mock implements ActivitiesService {}
+
+class _MockSeries extends Mock implements MetricSeriesService {}
+
+/// Puts an [ActivityController] over mock services for one Activity Pen
+/// state.
+class ActivityViewFixture {
+  final _MockActivities _activities = _MockActivities();
+  final _MockSeries _series = _MockSeries();
+
+  /// Opens the page for the workout of the day, the way the Activity tab does.
+  void daily() =>
+      _stub(activities: [_row()], detail: _runDetail(), samples: _samples());
+
+  /// An auto-detected walking session.
+  void autoWalking() => _stub(
+    activities: [
+      _row(
+        kind: ActivityKind.auto,
+        sportName: 'Walking',
+        start: activityWalkStart,
+        end: activityWalkEnd,
+        durationSec: 2112,
+        avgHr: 104,
+        maxHr: 122,
+        minHr: 88,
+        calories: 168,
+        steps: 3940,
+      ),
+    ],
+    detail: _runDetail(
+      kind: ActivityKind.auto,
+      sportName: 'Walking',
+      start: activityWalkStart,
+      end: activityWalkEnd,
+      durationSec: 2112,
+      avgHr: 104,
+      maxHr: 122,
+      minHr: 88,
+      calories: 168,
+      zones: const [
+        ActivityZone(zone: 0, sec: 169),
+        ActivityZone(zone: 1, sec: 718),
+        ActivityZone(zone: 2, sec: 971),
+        ActivityZone(zone: 3, sec: 254),
+        ActivityZone(zone: 4, sec: 0),
+        ActivityZone(zone: 5, sec: 0),
+      ],
+    ),
+    samples: _samples(),
+  );
+
+  /// A yoga session that barely left the low zones.
+  void yoga() => _stub(
+    activities: [
+      _row(
+        sportName: 'Yoga',
+        start: activityYogaStart,
+        end: activityYogaEnd,
+        durationSec: 2700,
+        avgHr: 88,
+        maxHr: 112,
+        minHr: 64,
+        calories: 210,
+        steps: 120,
+      ),
+    ],
+    detail: _runDetail(
+      sportName: 'Yoga',
+      start: activityYogaStart,
+      end: activityYogaEnd,
+      durationSec: 2700,
+      avgHr: 88,
+      maxHr: 112,
+      minHr: 64,
+      calories: 210,
+      zones: const [
+        ActivityZone(zone: 0, sec: 594),
+        ActivityZone(zone: 1, sec: 1296),
+        ActivityZone(zone: 2, sec: 810),
+        ActivityZone(zone: 3, sec: 0),
+        ActivityZone(zone: 4, sec: 0),
+        ActivityZone(zone: 5, sec: 0),
+      ],
+    ),
+    samples: _samples(),
+  );
+
+  /// The strap saved the session but no heart-rate trace.
+  void noHr() => _stub(
+    activities: [_row(avgHr: null, maxHr: null, minHr: null)],
+    detail: _runDetail(avgHr: null, maxHr: null, minHr: null, zones: const []),
+  );
+
+  /// Heart rate came without zone dwell.
+  void noZones() => _stub(
+    activities: [_row()],
+    detail: _runDetail(zones: const []),
+    samples: _samples(),
+  );
+
+  /// No heart rate edge, calories or steps were recorded.
+  void noKeyStats() => _stub(
+    activities: [_row(maxHr: null, minHr: null, calories: null, steps: null)],
+    detail: _runDetail(maxHr: null, minHr: null, calories: null),
+    samples: _samples(),
+  );
+
+  /// The strap logged a session without a trace at all: the list row names no
+  /// detail, so the route is never asked.
+  void noDetail() => _stub(activities: [_row(hasDetail: false, id: null)]);
+
+  /// The day holds no activity to open.
+  void unavailable() => _stub(activities: const []);
+
+  /// A day whose only session was auto-detected, so the page opens it.
+  void autoOnly() =>
+      _stub(activities: [_row(kind: ActivityKind.auto, hasDetail: false)]);
+
+  void error() {
+    when(() => _activities.fetchDay(activityDay)).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/activities',
+      ),
+    );
+  }
+
+  void loading() {
+    final pending = Completer<List<ActivityMetric>>();
+    when(
+      () => _activities.fetchDay(activityDay),
+    ).thenAnswer((_) => pending.future);
+  }
+
+  /// Makes the day's list fail.
+  void failDay(Object error) {
+    when(() => _activities.fetchDay(activityDay)).thenThrow(error);
+  }
+
+  /// Makes the workout detail fail.
+  void failDetail(Object error) {
+    when(() => _activities.fetchDetail(any())).thenThrow(error);
+  }
+
+  /// Fails if the page asked the detail route at all.
+  void verifyNoDetailFetch() => verifyNever(() => _activities.fetchDetail(any()));
+
+  ActivityController put({ActivityMetric? activity}) {
+    final controller = ActivityController(
+      dayKey: activityDay,
+      activity: activity,
+      activities: _activities,
+      series: _series,
+    );
+    Get.put(controller);
+    return controller;
+  }
+
+  void _stub({
+    required List<ActivityMetric> activities,
+    ActivityDetail? detail,
+    List<HeartRateSample> samples = const <HeartRateSample>[],
+  }) {
+    when(
+      () => _activities.fetchDay(activityDay),
+    ).thenAnswer((_) async => activities);
+    if (detail != null) {
+      when(
+        () => _activities.fetchDetail(any()),
+      ).thenAnswer((_) async => detail);
+    }
+    when(
+      () => _series.fetchHeartRateForDay(activityDay),
+    ).thenAnswer((_) async => samples);
+  }
+}
+
+ActivityMetric _row({
+  String? id = 'act_01J',
+  ActivityKind kind = ActivityKind.workout,
+  String sportName = 'Outdoor Running',
+  DateTime? start,
+  DateTime? end,
+  int durationSec = 2538,
+  int? avgHr = 148,
+  int? maxHr = 176,
+  int? minHr = 98,
+  int? calories = 412,
+  int? steps = 6120,
+  bool hasDetail = true,
+}) => ActivityMetric(
+  id: id,
+  kind: kind,
+  dayKey: activityDay,
+  startedAt: start ?? activityStart,
+  endedAt: end ?? activityEnd,
+  durationSec: durationSec,
+  sportType: 1,
+  sportName: sportName,
+  hasDetail: hasDetail,
+  calories: calories,
+  avgHr: avgHr,
+  maxHr: maxHr,
+  minHr: minHr,
+  steps: steps,
+);
+
+ActivityDetail _runDetail({
+  ActivityKind kind = ActivityKind.workout,
+  String sportName = 'Outdoor Running',
+  DateTime? start,
+  DateTime? end,
+  int durationSec = 2538,
+  int? avgHr = 148,
+  int? maxHr = 176,
+  int? minHr = 98,
+  int? calories = 412,
+  List<ActivityZone> zones = const [
+    ActivityZone(zone: 0, sec: 60),
+    ActivityZone(zone: 1, sec: 200),
+    ActivityZone(zone: 2, sec: 540),
+    ActivityZone(zone: 3, sec: 960),
+    ActivityZone(zone: 4, sec: 600),
+    ActivityZone(zone: 5, sec: 180),
+  ],
+}) => ActivityDetail(
+  id: 'act_01J',
+  kind: kind,
+  dayKey: activityDay,
+  startedAt: start ?? activityStart,
+  endedAt: end ?? activityEnd,
+  durationSec: durationSec,
+  sportType: 1,
+  sportName: sportName,
+  hasDetail: true,
+  calories: calories,
+  avgHr: avgHr,
+  maxHr: maxHr,
+  minHr: minHr,
+  zones: zones,
+);
+
+/// The run's heart rate, one sample every 127 seconds between 98 and 176 bpm.
+const List<int> _runBpm = [
+  99,
+  108,
+  118,
+  127,
+  135,
+  143,
+  149,
+  153,
+  147,
+  151,
+  146,
+  150,
+  145,
+  149,
+  144,
+  148,
+  143,
+  147,
+  141,
+  145,
+];
+
+List<HeartRateSample> _samples() => [
+  for (var i = 0; i < _runBpm.length; i++)
+    HeartRateSample(
+      dayKey: activityDay,
+      sampledAt: activityStart.add(Duration(seconds: 127 * i)),
+      bpm: _runBpm[i],
+    ),
+];

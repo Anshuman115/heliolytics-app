@@ -271,7 +271,7 @@ class DayController extends GetxController {
         title: activity.title,
         kind: activity.kind,
         timeText: _clock.format(istWallClock(activity.startedAt)),
-        durationText: _durationText(activity.durationSec),
+        durationText: formatClockDuration(activity.durationSec),
       ),
   ];
 
@@ -299,16 +299,6 @@ class DayController extends GetxController {
     return hours > 0
         ? '${hours}h ${minutes.toString().padLeft(2, '0')}m'
         : '${minutes}m';
-  }
-
-  /// `42:18`, or `1:05:20` past an hour.
-  static String _durationText(int seconds) {
-    final hours = seconds ~/ 3600;
-    final minutes = (seconds % 3600) ~/ 60;
-    final secs = (seconds % 60).toString().padLeft(2, '0');
-    return hours > 0
-        ? '$hours:${minutes.toString().padLeft(2, '0')}:$secs'
-        : '$minutes:$secs';
   }
 
   Future<UserProfile?> _readProfile() async {

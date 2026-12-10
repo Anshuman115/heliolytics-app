@@ -89,3 +89,14 @@ String formatLoad(double? load) {
   if (load == null) return '—';
   return load.toStringAsFixed(1);
 }
+
+/// A workout duration as the Pen clock form: `42:18`, or `1:05:20` past an
+/// hour.
+String formatClockDuration(int sec) {
+  final hours = sec ~/ 3600;
+  final minutes = (sec % 3600) ~/ 60;
+  final seconds = (sec % 60).toString().padLeft(2, '0');
+  return hours > 0
+      ? '$hours:${minutes.toString().padLeft(2, '0')}:$seconds'
+      : '$minutes:$seconds';
+}

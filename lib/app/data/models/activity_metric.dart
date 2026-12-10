@@ -39,6 +39,7 @@ class ActivityMetric {
     required this.sportType,
     required this.sportName,
     required this.hasDetail,
+    this.id,
     this.calories,
     this.avgHr,
     this.maxHr,
@@ -59,6 +60,10 @@ class ActivityMetric {
   final String sportName;
   @JsonKey(defaultValue: false)
   final bool hasDetail;
+
+  /// The server's row id, once the list route serves it; it addresses the
+  /// detail route.
+  final String? id;
   final int? calories;
   final int? avgHr;
   final int? maxHr;

@@ -1,0 +1,315 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
+import 'package:heliolytics/app/data/models/activity_detail.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/hr_sample.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+
+/// The states Pen draws for one workout (`day-details/activity`).
+enum ActivityState {
+  loading,
+  error,
+  unavailable,
+  noDetail,
+  noHr,
+  noZones,
+  noKeyStats,
+  loaded,
+}
+
+/// One heart-rate zone tile: the ordinal, its share of the workout and the
+/// bpm range its lower bound opens.
+class ActivityZoneTile {
+  const ActivityZoneTile({
+    required this.index,
+    required this.percentText,
+    required this.rangeText,
+    required this.timeText,
+    required this.isEmpty,
+  });
+
+  final int index;
+  final String percentText;
+  final String rangeText;
+  final String timeText;
+
+  /// An empty zone draws its share in the dim tone.
+  final bool isEmpty;
+}
+
+/// One key stat tile: the caption's wire name and the formatted value with an
+/// optional unit. The view supplies the caption copy and the unit's look.
+class ActivityStat {
+  const ActivityStat({required this.name, required this.value, this.unit});
+
+  final String name;
+  final String value;
+  final String? unit;
+}
+
+/// One activity of the day, with its recorded detail when the strap saved one.
+class ActivityController extends GetxController {
+  ActivityController({
+    required this.dayKey,
+    required ActivitiesService activities,
+    required MetricSeriesService series,
+    this.activity,
+  }) : _activities = activities,
+       _series = series;
+
+  static final DateFormat _shortClock = DateFormat('H:mm');
+  static final DateFormat _paddedClock = DateFormat('HH:mm');
+
+  /// The day the workout belongs to.
+  final String dayKey;
+
+  /// The row the page was opened for. Null reads the day's workout instead,
+  /// which is how the Activity tab and a bare link reach the page.
+  final ActivityMetric? activity;
+
+  final ActivitiesService _activities;
+  final MetricSeriesService _series;
+
+  final status = LoadStatus.loading.obs;
+
+  /// The workout the page draws.
+  final selected = Rxn<ActivityMetric>();
+
+  /// The workout's recorded detail; null when the strap saved the summary
+  /// only.
+  final detail = Rxn<ActivityDetail>();
+
+  /// The day's heart rate inside the workout's span, for the chart.
+  final RxList<HeartRateSample> samples = <HeartRateSample>[].obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    unawaited(load());
+  }
+
+  /// Reads the day's workout, its detail and the heart rate it covers.
+  Future<void> load() async {
+    status.value = LoadStatus.loading;
+    detail.value = null;
+    samples.clear();
+    try {
+      final row = activity ?? _pick(await _activities.fetchDay(dayKey));
+      selected.value = row;
+      // A row without a server id has no address on the detail route, so the
+      // page draws its summary only.
+      final id = row?.id;
+      if (row == null || !row.hasDetail || id == null) {
+        status.value = LoadStatus.ready;
+        return;
+      }
+      final responses = await Future.wait<Object?>([
+        _activities.fetchDetail(id),
+        _series.fetchHeartRateForDay(dayKey),
+      ]);
+      detail.value = responses[0]! as ActivityDetail;
+      samples.assignAll(_window(responses[1]! as List<HeartRateSample>));
+      status.value = LoadStatus.ready;
+    } on ApiException catch (error) {
+      status.value = error.type == ApiFailureType.notConfigured
+          ? LoadStatus.notConfigured
+          : LoadStatus.failed;
+    } catch (_) {
+      status.value = LoadStatus.failed;
+    }
+  }
+
+  /// The page state Pen names, from the loaded data.
+  ActivityState get state {
+    switch (status.value) {
+      case LoadStatus.loading:
+        return ActivityState.loading;
+      case LoadStatus.failed:
+      case LoadStatus.notConfigured:
+        return ActivityState.error;
+      case LoadStatus.ready:
+        break;
+    }
+    final row = selected.value;
+    if (row == null) return ActivityState.unavailable;
+    final recorded = detail.value;
+    if (!row.hasDetail || recorded == null || !recorded.hasDetail) {
+      return ActivityState.noDetail;
+    }
+    if (avgHr == null) return ActivityState.noHr;
+    if (zoneTiles.isEmpty) return ActivityState.noZones;
+    if (!hasKeyStats) return ActivityState.noKeyStats;
+    return ActivityState.loaded;
+  }
+
+  /// The workout's name.
+  String get title => detail.value?.title ?? selected.value?.title ?? '';
+
+  ActivityKind? get kind => detail.value?.kind ?? selected.value?.kind;
+
+  DateTime? get startedAt =>
+      detail.value?.startedAt ?? selected.value?.startedAt;
+
+  DateTime? get endedAt => detail.value?.endedAt ?? selected.value?.endedAt;
+
+  int? get durationSec =>
+      detail.value?.durationSec ?? selected.value?.durationSec;
+
+  int? get avgHr => detail.value?.avgHr ?? selected.value?.avgHr;
+
+  int? get maxHr => detail.value?.maxHr ?? selected.value?.maxHr;
+
+  int? get minHr => detail.value?.minHr ?? selected.value?.minHr;
+
+  int? get calories => detail.value?.calories ?? selected.value?.calories;
+
+  int? get steps => selected.value?.steps;
+
+  /// `7:10–7:52` on the IST wall clock.
+  String get spanText {
+    final start = startedAt;
+    final end = endedAt;
+    if (start == null || end == null) return '';
+    return '${_shortClock.format(istWallClock(start))}'
+        '\u2013${_shortClock.format(istWallClock(end))}';
+  }
+
+  /// `07:10` for the summary rows.
+  String get startedText => _rowClock(startedAt);
+
+  /// `07:52` for the summary rows.
+  String get endedText => _rowClock(endedAt);
+
+  /// `42:18`.
+  String get durationText => _clockText(durationSec);
+
+  /// `148`.
+  String? get avgHrText => _number(avgHr);
+
+  /// `176`.
+  String? get maxHrText => _number(maxHr);
+
+  /// `98`.
+  String? get minHrText => _number(minHr);
+
+  /// The chart's bpm axis: the workout's min and max heart rate, which the
+  /// labels under the chart name. Null falls back to the samples' own range.
+  (double, double)? get chartBounds {
+    final low = minHr;
+    final high = maxHr;
+    if (low == null || high == null || high <= low) return null;
+    return (low.toDouble(), high.toDouble());
+  }
+
+  bool get hasKeyStats =>
+      maxHr != null || minHr != null || calories != null || steps != null;
+
+  /// The four key stat tiles in Pen order. A missing value draws as a dash
+  /// with no unit line.
+  List<ActivityStat> get stats => [
+    ActivityStat(
+      name: 'max_hr',
+      value: maxHrText ?? _dash,
+      unit: maxHr == null ? null : 'bpm',
+    ),
+    ActivityStat(
+      name: 'min_hr',
+      value: minHrText ?? _dash,
+      unit: minHr == null ? null : 'bpm',
+    ),
+    ActivityStat(name: 'kcal', value: _number(calories) ?? _dash),
+    ActivityStat(name: 'steps', value: _number(steps) ?? _dash),
+  ];
+
+  /// The six zone tiles, ascending; empty until the detail arrives.
+  List<ActivityZoneTile> get zoneTiles {
+    final zones = [...?detail.value?.zones]
+      ..sort((a, b) => a.zone.compareTo(b.zone));
+    if (zones.isEmpty) return const [];
+    final total = zones.fold<int>(0, (sum, zone) => sum + zone.sec);
+    if (total <= 0) return const [];
+    final bounds = _zoneBounds();
+    return [
+      for (var i = 0; i < zones.length; i++)
+        ActivityZoneTile(
+          index: i,
+          percentText: '${(100 * zones[i].sec / total).round()}%',
+          rangeText: _range(bounds, i),
+          timeText: '${zones[i].sec ~/ 60}m',
+          isEmpty: zones[i].sec <= 0,
+        ),
+    ];
+  }
+
+  static const String _dash = '\u2014';
+
+  /// Closes the page: back where it came from, or the day it belongs to.
+  void close() {
+    if (Get.key.currentState?.canPop() ?? false) {
+      Get.back();
+      return;
+    }
+    openDay();
+  }
+
+  /// Opens the day the workout belongs to.
+  void openDay() => Get.offNamed(Routes.day(dayKey));
+
+  static String _clockText(int? seconds) =>
+      seconds == null ? _dash : formatClockDuration(seconds);
+
+  static String? _number(int? value) =>
+      value == null ? null : formatStepCount(value);
+
+  static String _rowClock(DateTime? instant) =>
+      instant == null ? _dash : _paddedClock.format(istWallClock(instant));
+
+  /// Zone lower bounds for the workout's max heart rate, from the app's
+  /// rest-plus-five zone model. Pen draws six tiles.
+  List<int> _zoneBounds() {
+    final max = maxHr;
+    final reference = (max == null || max <= 0) ? defaultMaxHrFallback : max;
+    return [
+      for (final fraction in hrZoneLowerFractions)
+        (reference * fraction).round(),
+    ];
+  }
+
+  static String _range(List<int> bounds, int index) {
+    if (index <= 0) return '<${bounds[1]}';
+    if (index >= bounds.length - 1) return '${bounds[index]}+';
+    return '${bounds[index]}\u2013${bounds[index + 1] - 1}';
+  }
+
+  /// The day's workout, or the first activity when the day recorded none.
+  static ActivityMetric? _pick(List<ActivityMetric> activities) {
+    if (activities.isEmpty) return null;
+    final sorted = [...activities]
+      ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    for (final activity in sorted) {
+      if (activity.kind == ActivityKind.workout) return activity;
+    }
+    return sorted.first;
+  }
+
+  List<HeartRateSample> _window(List<HeartRateSample> all) {
+    final start = startedAt;
+    final end = endedAt;
+    if (start == null || end == null) return const [];
+    return [
+      for (final sample in all)
+        if (!sample.sampledAt.isBefore(start) && !sample.sampledAt.isAfter(end))
+          sample,
+    ];
+  }
+}

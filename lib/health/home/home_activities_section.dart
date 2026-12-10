@@ -10,7 +10,6 @@ import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
-import 'package:heliolytics/app/data/models/activity_detail_payload.dart';
 import 'package:heliolytics/health/activity/activity_row.dart';
 
 class HomeActivitiesSection extends StatelessWidget {
@@ -54,8 +53,10 @@ class HomeActivitiesSection extends StatelessWidget {
                     Duration(seconds: activity.durationSec),
                   ),
                   color: HelioColors.strainBlue,
-                  onTap: () =>
-                      Get.toNamed(Routes.activityDetail, arguments: ActivityDetailPayload(activity)),
+                  onTap: () => Get.toNamed(
+                    Routes.activityDay(activity.dayKey),
+                    arguments: activity,
+                  ),
                 );
               }),
             ],
