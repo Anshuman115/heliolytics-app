@@ -54,11 +54,7 @@ class BandNotificationService {
       payload,
       encrypt: true,
     );
-    final hex = payload
-        .take(20)
-        .map((b) => b.toRadixString(16).padLeft(2, '0'))
-        .join(' ');
-    log('→ alert sent (${payload.length}B) $hex…');
+    log('→ alert sent (${payload.length}B)');
   }
 
   List<int> _callPayload({

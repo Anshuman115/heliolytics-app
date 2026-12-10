@@ -7,10 +7,15 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 
+/**
+ * Keeps the strap link alive for alerts. One instance owns one phone monitor
+ * for its whole life; repeated starts reuse it instead of adding listeners.
+ */
 class BandAlertsForegroundService : Service() {
     private var phoneMonitor: BandAlertsPhoneMonitor? = null
 
@@ -18,6 +23,16 @@ class BandAlertsForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createChannel()
+        if (!enterForeground()) return START_NOT_STICKY
+        if (phoneMonitor == null) {
+            phoneMonitor = BandAlertsPhoneMonitor(this).also { it.start() }
+        }
+        running = true
+        replyStart(null)
+        return START_STICKY
+    }
+
+    private fun enterForeground(): Boolean {
         val launch = PendingIntent.getActivity(
             this,
             0,
@@ -32,14 +47,30 @@ class BandAlertsForegroundService : Service() {
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
-        startForeground(NOTIFICATION_ID, notification)
-        phoneMonitor = BandAlertsPhoneMonitor(this).also { it.start() }
-        return START_STICKY
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            true
+        } catch (e: Exception) {
+            // Android refused the service (background start or missing type).
+            // The Dart side must not present this as forwarding.
+            replyStart(e.message ?: "Band alerts service could not start")
+            stopSelf()
+            false
+        }
     }
 
     override fun onDestroy() {
         phoneMonitor?.stop()
         phoneMonitor = null
+        running = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -60,16 +91,40 @@ class BandAlertsForegroundService : Service() {
         const val CHANNEL_ID = "band_alerts"
         private const val NOTIFICATION_ID = 41001
 
-        fun start(context: Context) {
-            val intent = Intent(context, BandAlertsForegroundService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+        @Volatile
+        private var running = false
+
+        private var pendingStart: ((String?) -> Unit)? = null
+
+        private fun replyStart(error: String?) {
+            val callback = pendingStart ?: return
+            pendingStart = null
+            callback(error)
+        }
+
+        /** Starts the service and reports the real outcome, not just the request. */
+        fun start(context: Context, onStarted: (String?) -> Unit) {
+            if (running) {
+                onStarted(null)
+                return
+            }
+            pendingStart = onStarted
+            try {
+                val intent = Intent(context, BandAlertsForegroundService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                pendingStart = null
+                onStarted(e.message ?: "Band alerts service could not start")
             }
         }
 
         fun stop(context: Context) {
+            pendingStart = null
+            running = false
             context.stopService(Intent(context, BandAlertsForegroundService::class.java))
         }
     }

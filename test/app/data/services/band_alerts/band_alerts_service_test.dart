@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/services/band_alerts/band_alerts_platform.d
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_prefs_storage.dart';
 import 'package:heliolytics/app/data/models/band_alerts_readiness.dart';
+import 'package:heliolytics/app/data/models/band_alerts_runtime.dart';
 import 'package:heliolytics/app/data/models/notification_caps.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
@@ -38,9 +39,29 @@ Future<void> settle() async {
 class _FakeLink extends BandLink {
   _FakeLink() : super((_) {});
   bool ready = true;
+  final List<(int, List<int>)> sent = [];
+
+  int get callStarts => sent
+      .where((s) =>
+          s.$1 == 0x001e && s.$2.length > 6 && s.$2[5] == 0x03 && s.$2[6] == 0x00)
+      .length;
+  int get callEnds => sent
+      .where((s) =>
+          s.$1 == 0x001e && s.$2.length > 6 && s.$2[5] == 0x03 && s.$2[6] == 0x02)
+      .length;
 
   @override
   bool get isCommsReady => ready;
+
+  @override
+  Future<void> sendEndpointPayload(
+    int endpoint,
+    List<int> payload, {
+    bool encrypt = false,
+  }) async {
+    if (!ready) throw StateError('Strap is not connected');
+    sent.add((endpoint, List<int>.of(payload)));
+  }
 
   @override
   Future<void> disconnect() async {
@@ -52,6 +73,7 @@ class _FakeLink extends BandLink {
 class _FakeSession extends BandSession {
   int connects = 0;
   _FakeLink? current;
+  BandFailure? failure;
 
   @override
   BandLink? get link => current;
@@ -65,6 +87,8 @@ class _FakeSession extends BandSession {
     required Uint8List authKey,
   }) async {
     connects++;
+    final fail = failure;
+    if (fail != null) return BandConnectFailed(fail);
     return BandConnected(current = _FakeLink());
   }
 
@@ -122,6 +146,7 @@ class _Rig {
     bool allowlist = true,
     bool callsOnly = false,
     bool start = true,
+    bool connected = true,
   }) async {
     final rig = _Rig();
     final auth = AuthKeyStorage(store: MemoryStore());
@@ -137,6 +162,7 @@ class _Rig {
       rig.store.data[bandAlertsAllowlistKey] = jsonEncode(['com.whatsapp']);
     }
     if (callsOnly) rig.store.data[bandAlertsCallsOnlyKey] = '1';
+    rig.session.failure = connected ? null : BandFailure.unreachable;
     rig.service = BandAlertsService(
       band: rig.band,
       prefs: BandAlertsPrefsStorage(rig.store),
@@ -166,11 +192,15 @@ void main() {
 
   final calls = <String>[];
   var listens = 0;
+  var cancels = 0;
+  var failForegroundStart = false;
   MockStreamHandlerEventSink? events;
 
   setUp(() {
     calls.clear();
     listens = 0;
+    cancels = 0;
+    failForegroundStart = false;
     events = null;
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -178,6 +208,12 @@ void main() {
       const MethodChannel(bandAlertsMethodChannel),
       (call) async {
         calls.add(call.method);
+        if (failForegroundStart && call.method == 'startForegroundService') {
+          throw PlatformException(
+            code: 'band_alerts_service',
+            message: 'not allowed',
+          );
+        }
         return null;
       },
     );
@@ -187,6 +223,10 @@ void main() {
         onListen: (args, sink) {
           listens++;
           events = sink;
+        },
+        onCancel: (args) {
+          cancels++;
+          events = null;
         },
       ),
     );
@@ -313,32 +353,49 @@ void main() {
       );
     });
 
-    test('start turns alerts off when setup is no longer complete', () async {
+    test('start keeps the choice when setup is no longer complete', () async {
       final rig = await _Rig.create(enabled: true, start: false);
       rig.permissions.readiness = const BandAlertsReadiness(
         phoneStateGranted: true,
       );
       rig.service.start();
       await settle();
-      expect(rig.state.config.enabled, isFalse);
-      expect(rig.enabledStored, '0');
-      expect(rig.state.errorMessage, isNull);
+      expect(rig.state.config.enabled, isTrue);
+      expect(rig.enabledStored, '1');
+      expect(rig.state.runtime, BandAlertsRuntime.actionNeeded);
       expect(rig.activeOp, BandSessionOp.none);
       expect(rig.init.runs, isEmpty);
     });
 
-    test('enabling with setup incomplete is refused', () async {
+    test('enabling with setup incomplete saves the intent', () async {
       final rig = await _Rig.create();
       rig.permissions.readiness = const BandAlertsReadiness(
         phoneStateGranted: true,
       );
       expect(await rig.service.setEnabled(true), isFalse);
+      expect(rig.state.config.enabled, isTrue);
+      expect(rig.enabledStored, '1');
+      expect(rig.state.runtime, BandAlertsRuntime.actionNeeded);
+      expect(rig.init.runs, isEmpty);
+    });
+
+    test('boot with the strap out of range keeps the choice', () async {
+      final rig = await _Rig.create(
+        enabled: true,
+        start: false,
+        connected: false,
+      );
+      rig.service.start();
+      await settle();
+      expect(rig.enabledStored, '1');
+      expect(rig.state.config.enabled, isTrue);
+      expect(rig.state.runtime, BandAlertsRuntime.waitingForStrap);
       expect(
         rig.state.errorMessage,
-        'Complete setup before enabling band alerts',
+        'Could not connect. Close the Zepp app if it is open, then retry.',
       );
-      expect(rig.enabledStored, isNull);
-      expect(rig.init.runs, isEmpty);
+      expect(rig.activeOp, BandSessionOp.none);
+      expect(calls, isNot(contains('startForegroundService')));
     });
 
     test('turns on and off', () async {
@@ -357,17 +414,24 @@ void main() {
       expect(rig.state.errorMessage, isNull);
     });
 
-    test('a busy strap keeps alerts off', () async {
+    test('a busy strap keeps the intent and retries', () async {
       final rig = await _Rig.create(allowlist: false, callsOnly: true);
-      await rig.band.open(BandSessionOp.sync);
+      final lease = await rig.band.open(BandSessionOp.sync);
       expect(await rig.service.setEnabled(true), isFalse);
+      expect(rig.state.runtime, BandAlertsRuntime.busy);
       expect(rig.state.errorMessage, 'Strap busy (sync)');
-      expect(rig.enabledStored, '0');
+      expect(rig.enabledStored, '1');
       expect(rig.init.runs, isEmpty);
       expect(rig.activeOp, BandSessionOp.sync);
+
+      lease.release();
+      await rig.service.retry();
+      expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+      expect(rig.state.errorMessage, isNull);
+      expect(rig.activeOp, BandSessionOp.bandAlerts);
     });
 
-    test('a failed strap setup releases the strap', () async {
+    test('a failed strap setup keeps the intent and asks for setup', () async {
       final rig = await _Rig.create();
       rig.init.fail = true;
       expect(await rig.service.setEnabled(true), isFalse);
@@ -375,8 +439,24 @@ void main() {
         rig.state.errorMessage,
         'Strap setup failed — close Zepp if open, then retry',
       );
+      expect(rig.state.runtime, BandAlertsRuntime.actionNeeded);
+      expect(rig.enabledStored, '1');
       expect(rig.activeOp, BandSessionOp.none);
       expect(listens, 0);
+    });
+
+    test('a foreground service failure is not presented as forwarding', () async {
+      final rig = await _Rig.create();
+      failForegroundStart = true;
+      expect(await rig.service.setEnabled(true), isFalse);
+      expect(rig.state.runtime, BandAlertsRuntime.actionNeeded);
+      expect(rig.state.isForwarding, isFalse);
+      expect(rig.state.lastForwardStatus, isNull);
+      expect(rig.state.config.enabled, isTrue);
+      expect(rig.enabledStored, '1');
+      expect(rig.activeOp, BandSessionOp.none);
+      expect(calls, contains('startForegroundService'));
+      expect(calls, isNot(contains('stopForegroundService')));
     });
 
     test('a config change re-runs setup on the same lease', () async {
@@ -421,18 +501,87 @@ void main() {
       expect(rig.enabledStored, '0');
     });
 
-    test('losing the strap turns alerts off', () async {
+    test('losing the strap stops forwarding and keeps the choice', () async {
       final rig = await _Rig.create();
       expect(await rig.service.setEnabled(true), isTrue);
       await rig.session.current!.disconnect();
       await settle();
-      expect(rig.state.config.enabled, isFalse);
+      expect(rig.state.config.enabled, isTrue);
+      expect(rig.state.runtime, BandAlertsRuntime.waitingForStrap);
       expect(
         rig.state.errorMessage,
-        'Strap disconnected. Toggle band alerts off and on to recover.',
+        'Strap disconnected. Retry when it is in range.',
       );
-      expect(rig.enabledStored, '0');
+      expect(rig.enabledStored, '1');
       expect(rig.activeOp, BandSessionOp.none);
+      expect(calls.last, 'stopForegroundService');
+      expect(cancels, 1, reason: 'the phone listener is closed');
+
+      await rig.service.retry();
+      expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+      expect(rig.state.errorMessage, isNull);
+      expect(rig.session.connects, 2);
+    });
+
+    test('two resume events make one activation', () async {
+      final rig = await _Rig.create(enabled: true);
+      await rig.session.current!.disconnect();
+      await settle();
+      expect(rig.state.runtime, BandAlertsRuntime.waitingForStrap);
+      final runs = rig.init.runs.length;
+
+      rig.init.gate = Completer<void>();
+      final first = rig.service.onAppResumed();
+      final second = rig.service.onAppResumed();
+      await settle();
+      expect(rig.init.runs.length, runs + 1);
+
+      rig.init.gate!.complete();
+      await first;
+      await second;
+      expect(rig.init.runs.length, runs + 1);
+      expect(rig.session.connects, 2);
+      expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+    });
+
+    test('turning alerts off during a call sends the end command', () async {
+      final rig = await _Rig.create();
+      expect(await rig.service.setEnabled(true), isTrue);
+      final link = rig.session.current!;
+      events!.success({'type': 'call_ring', 'source': 'phone'});
+      await settle();
+      expect(link.callStarts, 1);
+
+      expect(await rig.service.setEnabled(false), isTrue);
+      expect(link.callEnds, 1);
+      expect(rig.enabledStored, '0');
+      expect(rig.state.runtime, BandAlertsRuntime.off);
+    });
+
+    test('a revoked permission stops forwarding, a restore resumes once',
+        () async {
+      final rig = await _Rig.create();
+      expect(await rig.service.setEnabled(true), isTrue);
+      final runs = rig.init.runs.length;
+
+      rig.permissions.readiness = const BandAlertsReadiness();
+      await rig.service.onAppResumed();
+      expect(rig.state.runtime, BandAlertsRuntime.actionNeeded);
+      expect(rig.state.config.enabled, isTrue);
+      expect(rig.enabledStored, '1');
+      expect(rig.activeOp, BandSessionOp.none);
+
+      rig.permissions.readiness = const BandAlertsReadiness(
+        notificationListenerGranted: true,
+        phoneStateGranted: true,
+        postNotificationsGranted: true,
+      );
+      await rig.service.onAppResumed();
+      expect(rig.state.runtime, BandAlertsRuntime.forwarding);
+      expect(rig.init.runs.length, runs + 1);
+
+      await rig.service.onAppResumed();
+      expect(rig.init.runs.length, runs + 1, reason: 'already forwarding');
     });
 
     test('a stale disconnect does not turn off a newer session', () async {
@@ -537,9 +686,10 @@ void main() {
         isFalse,
       );
       expect(
-        container.read(bandAlertsProvider).errorMessage,
-        'Complete setup before enabling band alerts',
+        container.read(bandAlertsProvider).runtime,
+        BandAlertsRuntime.actionNeeded,
       );
+      expect(container.read(bandAlertsProvider).config.enabled, isTrue);
     });
 
     test('alerts hold the one band lease', () async {
