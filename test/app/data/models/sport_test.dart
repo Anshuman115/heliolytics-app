@@ -42,11 +42,11 @@ void main() {
   });
 
   group('searchSports', () {
-    test('puts Climbing first, then the other cl names in catalog order', () {
+    test('lists every cl name in catalog order', () {
       expect(searchSports('cl').map((sport) => sport.name), [
-        'Climbing',
         'Outdoor cycling',
         'Indoor cycling',
+        'Climbing',
         'Rock climbing',
       ]);
     });

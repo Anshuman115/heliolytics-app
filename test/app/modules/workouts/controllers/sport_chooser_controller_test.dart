@@ -273,9 +273,9 @@ void main() {
 
       controller.setQuery('cl');
       expect(controller.results.map((s) => s.id), [
-        'climbing',
         'outdoor_cycling',
         'indoor_cycling',
+        'climbing',
         'rock_climbing',
       ]);
       expect(controller.noResults, isFalse);

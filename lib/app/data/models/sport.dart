@@ -317,21 +317,13 @@ Sport? sportForStrapType(int type) {
 List<Sport> sportsIn(SportFamily family) =>
     sportCatalog.where((sport) => sport.family == family).toList();
 
-/// The sports whose name contains [text], ignoring case. A name that starts
-/// with [text] comes before the rest; each group keeps catalog order. Empty
-/// text returns no sports.
+/// The sports whose name contains [text], ignoring case, in catalog order.
+/// Empty text returns no sports.
 List<Sport> searchSports(String text) {
   final query = text.trim().toLowerCase();
   if (query.isEmpty) return const [];
-  final startsWith = <Sport>[];
-  final contains = <Sport>[];
-  for (final sport in sportCatalog) {
-    final name = sport.name.toLowerCase();
-    if (name.startsWith(query)) {
-      startsWith.add(sport);
-    } else if (name.contains(query)) {
-      contains.add(sport);
-    }
-  }
-  return [...startsWith, ...contains];
+  return [
+    for (final sport in sportCatalog)
+      if (sport.name.toLowerCase().contains(query)) sport,
+  ];
 }

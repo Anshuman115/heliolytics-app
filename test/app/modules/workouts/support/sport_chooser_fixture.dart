@@ -1,0 +1,156 @@
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dart';
+import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
+
+class _MockActivities extends Mock implements ActivitiesService {}
+
+class _MockHistory extends Mock implements SportHistoryStorage {}
+
+class _MockAuth extends Mock implements AuthKeyStorage {}
+
+DateTime _now() => DateTime.utc(2026, 12, 11, 6);
+
+ActivityMetric _workout({
+  required String sportId,
+  required DateTime startedAt,
+  int durationSec = 2700,
+  double? distanceM,
+  int? sets,
+  String sportName = '',
+}) {
+  final sport = sportById(sportId)!;
+  return ActivityMetric(
+    kind: ActivityKind.workout,
+    dayKey: startedAt.toIso8601String().substring(0, 10),
+    startedAt: startedAt,
+    endedAt: startedAt.add(Duration(seconds: durationSec)),
+    durationSec: durationSec,
+    sportType: sport.strapType ?? 0,
+    sportName: sportName,
+    hasDetail: true,
+    distanceM: distanceM,
+    sets: sets,
+    sportId: sportId,
+  );
+}
+
+/// Run 4 workouts, Strength 3 and Yoga 2 in the last 30 days, plus a named
+/// HIIT session. The newest workouts are Run (Mon 7 Dec), the named HIIT
+/// session (Tue 1 Dec) and Yoga (Sun 29 Nov).
+List<ActivityMetric> _usualRows() => [
+  _workout(
+    sportId: 'run',
+    startedAt: DateTime.utc(2026, 12, 7, 5),
+    durationSec: 2538,
+    distanceM: 6900,
+  ),
+  _workout(
+    sportId: 'run',
+    startedAt: DateTime.utc(2026, 11, 24, 5),
+    durationSec: 2400,
+    distanceM: 6500,
+  ),
+  _workout(
+    sportId: 'run',
+    startedAt: DateTime.utc(2026, 11, 20, 5),
+    durationSec: 2300,
+    distanceM: 6200,
+  ),
+  _workout(
+    sportId: 'run',
+    startedAt: DateTime.utc(2026, 11, 16, 5),
+    durationSec: 2200,
+    distanceM: 6000,
+  ),
+  _workout(
+    sportId: 'strength',
+    startedAt: DateTime.utc(2026, 11, 26, 5),
+    durationSec: 3000,
+    sets: 4,
+  ),
+  _workout(
+    sportId: 'strength',
+    startedAt: DateTime.utc(2026, 11, 19, 5),
+    durationSec: 2700,
+    sets: 5,
+  ),
+  _workout(
+    sportId: 'strength',
+    startedAt: DateTime.utc(2026, 11, 12, 5),
+    durationSec: 2500,
+    sets: 3,
+  ),
+  _workout(
+    sportId: 'yoga',
+    startedAt: DateTime.utc(2026, 11, 29, 5),
+    durationSec: 2700,
+  ),
+  _workout(
+    sportId: 'yoga',
+    startedAt: DateTime.utc(2026, 11, 15, 5),
+    durationSec: 2400,
+  ),
+  _workout(
+    sportId: 'hiit',
+    startedAt: DateTime.utc(2026, 12, 1, 5),
+    durationSec: 2400,
+    sportName: 'Tue intervals',
+  ),
+];
+
+/// Builds the sport chooser data for the Pen states.
+class SportChooserFixture {
+  SportChooserFixture._({
+    required this.rows,
+    this.strapReady = true,
+    this.query = '',
+  });
+
+  /// Pen 00: Run, Strength and Yoga as usuals, Run, Tue intervals and Yoga as
+  /// recents.
+  factory SportChooserFixture.usual({bool strapReady = true}) =>
+      SportChooserFixture._(rows: _usualRows(), strapReady: strapReady);
+
+  /// Pen 01: the usual data with `cl` typed into the search field.
+  factory SportChooserFixture.search() =>
+      SportChooserFixture._(rows: _usualRows(), query: 'cl');
+
+  /// Pen 02: the usual data with a query that matches no sport.
+  factory SportChooserFixture.noResults({String query = 'kayak'}) =>
+      SportChooserFixture._(rows: _usualRows(), query: query);
+
+  /// Pen 03: a user with no workouts.
+  factory SportChooserFixture.newUser({bool strapReady = true}) =>
+      SportChooserFixture._(rows: const [], strapReady: strapReady);
+
+  final List<ActivityMetric> rows;
+  final bool strapReady;
+  final String query;
+
+  SportChooserController put() {
+    final activities = _MockActivities();
+    final history = _MockHistory();
+    final auth = _MockAuth();
+    when(() => auth.read()).thenAnswer((_) async => strapReady ? 'key' : null);
+    when(() => history.read()).thenAnswer((_) async => null);
+    when(() => history.save(rows)).thenAnswer((_) async {});
+    when(
+      () => activities.fetchRange(any(), any()),
+    ).thenAnswer((_) async => rows);
+    final controller = SportChooserController(
+      activities: activities,
+      history: history,
+      auth: auth,
+      now: _now,
+    );
+    Get.put(controller);
+    if (query.isNotEmpty) controller.setQuery(query);
+    return controller;
+  }
+}

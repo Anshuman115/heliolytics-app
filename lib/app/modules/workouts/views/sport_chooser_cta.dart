@@ -1,0 +1,40 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
+import 'package:heliolytics/app/modules/workouts/views/sport_chooser_copy.dart';
+import 'package:heliolytics/app/modules/workouts/views/sport_search_results.dart';
+
+/// The bottom button: start the chosen sport, or start free training.
+class SportChooserCta extends StatelessWidget {
+  const SportChooserCta({super.key, required this.controller});
+
+  final SportChooserController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final querying = controller.query.value.trim().isNotEmpty;
+      final chosen = querying ? sportSearchChoice(controller) : null;
+      final sport = chosen ?? controller.selected.value;
+      final (label, icon) = switch ((querying, controller.noResults, sport)) {
+        (true, true, _) => (SportChooserCopy.startAsWorkout, TdIcons.play),
+        (true, false, final Sport picked) => (
+          SportChooserCopy.choose(picked.name),
+          TdIcons.arrowRight,
+        ),
+        (false, _, final Sport picked) => (
+          SportChooserCopy.start(picked.name),
+          TdIcons.play,
+        ),
+        _ => (SportChooserCopy.justStart, TdIcons.play),
+      };
+      return TdButton(label: label, icon: icon);
+    });
+  }
+}
