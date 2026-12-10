@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
-import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
+import 'package:heliolytics/app/modules/activity/views/activity_copy.dart';
 
 // Pen sizes the empty pill by hand; the numbers are the export values.
 const double _wordLetterSpacing = -2.4;
@@ -60,7 +61,7 @@ class ActivityUnavailableContent extends StatelessWidget {
               ),
             ),
             _BackPill(onPressed: controller.openDay),
-            const ActivityNote('nothing to open', centered: true),
+            const TdHandNote(ActivityCopy.nothingToOpen),
           ],
         ),
       ),

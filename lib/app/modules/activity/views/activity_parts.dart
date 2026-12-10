@@ -62,30 +62,6 @@ class ActivityCaption extends StatelessWidget {
   }
 }
 
-/// The Pen's handwritten note. Only states whose copy follows from the data
-/// draw one; it sits at the content's left unless the frame centres it.
-class ActivityNote extends StatelessWidget {
-  const ActivityNote(this.text, {super.key, this.centered = false});
-
-  final String text;
-  final bool centered;
-
-  @override
-  Widget build(BuildContext context) {
-    final note = Text(
-      text,
-      style: TextStyle(
-        fontFamily: TdFont.fontHand,
-        fontSize: TdSize.fsHand,
-        fontWeight: TdWeight.fwSemibold,
-        color: context.td.acx,
-        height: 30 / TdSize.fsHand,
-      ),
-    );
-    return centered ? Center(child: note) : note;
-  }
-}
-
 /// The outlined block Pen uses for a missing part of a card: an icon, a line
 /// and a dim explanation.
 class ActivityEmptyBlock extends StatelessWidget {
