@@ -89,7 +89,7 @@ class _MissingSignal extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp10,
         TdSize.sp9,
-        TdSize.sp10,
+        TdSize.sp1,
         TdSize.sp8,
       ),
       foregroundDecoration: BoxDecoration(
@@ -108,6 +108,7 @@ class _MissingSignal extends StatelessWidget {
           Text(
             label,
             maxLines: 1,
+            softWrap: false,
             overflow: TextOverflow.visible,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
@@ -118,6 +119,9 @@ class _MissingSignal extends StatelessWidget {
           ),
           Text(
             value,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.visible,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsValue,
@@ -176,6 +180,7 @@ class _MetricEntry extends StatelessWidget {
       child: Text(
         label,
         maxLines: 1,
+        softWrap: false,
         overflow: TextOverflow.visible,
         style: TextStyle(
           fontFamily: TdFont.fontSans,

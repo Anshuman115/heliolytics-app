@@ -6,16 +6,33 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
 /// The Pen's bar chart: a row of bars whose heights map the load range onto
-/// the 10 to 40 px band. A missing load draws the shortest bar; the last bar
-/// takes the accent.
+/// the [minHeight] to [maxHeight] band inside a [chartHeight] slot. A missing
+/// load draws the shortest bar; the last bar takes the accent.
 class DayBars extends StatelessWidget {
-  const DayBars({super.key, required this.values, required this.barWidth});
+  const DayBars({
+    super.key,
+    required this.values,
+    required this.barWidth,
+    this.chartHeight = TdSize.sp40,
+    this.minHeight = TdSize.sp10,
+    this.maxHeight = TdSize.sp40,
+    this.barColor,
+  });
 
   final List<double?> values;
   final double barWidth;
 
-  static const double _minHeight = TdSize.sp10;
-  static const double _maxHeight = TdSize.sp40;
+  /// The chart slot the bars sit at the bottom of.
+  final double chartHeight;
+
+  /// The shortest bar; the Pen lifts the weekly chart's floor.
+  final double minHeight;
+
+  /// The tallest bar.
+  final double maxHeight;
+
+  /// The bar fill; null uses `dl`. The weekly chart uses `dim`.
+  final Color? barColor;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +42,7 @@ class DayBars extends StatelessWidget {
       (max, value) => max == null || value > max ? value : max,
     );
     return SizedBox(
-      height: _maxHeight,
+      height: chartHeight,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -35,7 +52,9 @@ class DayBars extends StatelessWidget {
               width: barWidth,
               height: _height(values[i], maxLoad),
               decoration: BoxDecoration(
-                color: i == values.length - 1 ? colors.ac : colors.dl,
+                color: i == values.length - 1
+                    ? colors.ac
+                    : (barColor ?? colors.dl),
                 borderRadius: BorderRadius.circular(TdSize.rBarLg),
               ),
             ),
@@ -44,8 +63,8 @@ class DayBars extends StatelessWidget {
     );
   }
 
-  static double _height(double? load, double? maxLoad) {
-    if (load == null || maxLoad == null || maxLoad <= 0) return _minHeight;
-    return _minHeight + (_maxHeight - _minHeight) * (load / maxLoad);
+  double _height(double? load, double? maxLoad) {
+    if (load == null || maxLoad == null || maxLoad <= 0) return minHeight;
+    return minHeight + (maxHeight - minHeight) * (load / maxLoad);
   }
 }

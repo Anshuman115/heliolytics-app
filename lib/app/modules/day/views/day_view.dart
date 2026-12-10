@@ -45,6 +45,11 @@ class DayView extends GetView<DayController> {
                       status: _statusText(controller),
                       statusMuted:
                           controller.statusKind == DayStatusKind.syncing,
+                      statusDotColor: switch (controller.pageState) {
+                        DayPageState.loading => colors.dim,
+                        DayPageState.error => colors.ac,
+                        _ => null,
+                      },
                     ),
                     Expanded(child: _content(controller)),
                     const TdNav(active: NavTab.today),

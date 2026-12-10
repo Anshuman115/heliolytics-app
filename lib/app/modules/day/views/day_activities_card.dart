@@ -77,7 +77,7 @@ class DayActivitiesCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(TdSize.rXl),
                   border: Border.all(
                     color: colors.df,
-                    width: TdSize.rHair,
+                    width: TdSize.sp1,
                     strokeAlign: BorderSide.strokeAlignCenter,
                   ),
                 ),

@@ -31,6 +31,7 @@ class TdTopBar extends StatelessWidget {
     required this.title,
     required this.status,
     this.statusMuted = false,
+    this.statusDotColor,
     this.onBell,
     this.onStart,
     this.onPlan,
@@ -49,6 +50,10 @@ class TdTopBar extends StatelessWidget {
 
   /// Draws the 8 px sync dot in `df` instead of `ink`.
   final bool statusMuted;
+
+  /// Overrides the sync dot's colour, e.g. `ac` for an error or `dim` for a
+  /// loading screen. Null keeps the [statusMuted] behaviour.
+  final Color? statusDotColor;
 
   final VoidCallback? onBell;
   final VoidCallback? onStart;
@@ -236,7 +241,7 @@ class TdTopBar extends StatelessWidget {
     width: _dotSize,
     height: _dotSize,
     decoration: BoxDecoration(
-      color: statusMuted ? colors.df : colors.ink,
+      color: statusDotColor ?? (statusMuted ? colors.df : colors.ink),
       shape: BoxShape.circle,
     ),
   );

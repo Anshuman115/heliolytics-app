@@ -50,18 +50,21 @@ class DayWeeklyCard extends StatelessWidget {
           if (state == DayPageState.noTrend)
             const _EmptyTrend()
           else if (state == DayPageState.needsProfile)
-            SizedBox(
-              height: TdSize.sp40 + TdSize.sp14,
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: DayBars(
-                  values: controller.weeklyBars,
-                  barWidth: TdSize.sp26,
-                ),
-              ),
+            DayBars(
+              values: controller.weeklyBars,
+              barWidth: TdSize.sp26,
+              chartHeight: TdSize.sp40 + TdSize.sp14,
+              minHeight: TdSize.sp28,
+              maxHeight: TdSize.sp40 + TdSize.sp12,
+              barColor: colors.dim,
             )
           else
-            DayBars(values: controller.weeklyBars, barWidth: TdSize.sp26),
+            DayBars(
+              values: controller.weeklyBars,
+              barWidth: TdSize.sp26,
+              minHeight: TdSize.sp16,
+              barColor: colors.dim,
+            ),
           if (state != DayPageState.noTrend)
             _DayLabels(initials: controller.weeklyDayInitials),
         ],

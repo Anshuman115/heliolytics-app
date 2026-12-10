@@ -52,22 +52,18 @@ class _LoadHero extends StatelessWidget {
             spacing: TdSize.sp10,
             children: [
               Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      controller.loadText ?? '—',
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsNum84,
-                        fontWeight: TdWeight.fwBold,
-                        color: colors.ink,
-                        letterSpacing: -3,
-                        height: 0.9,
-                      ),
-                    ),
+                child: Text(
+                  controller.loadText ?? '—',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsNum84,
+                    fontWeight: TdWeight.fwBold,
+                    color: colors.ink,
+                    letterSpacing: -3,
+                    height: 76 / TdSize.fsNum84,
+                    leadingDistribution: TextLeadingDistribution.even,
                   ),
                 ),
               ),

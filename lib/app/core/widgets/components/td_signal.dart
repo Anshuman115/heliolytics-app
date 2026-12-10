@@ -52,13 +52,14 @@ class TdSignal extends StatelessWidget {
         : const EdgeInsets.fromLTRB(
             TdSize.sp10,
             TdSize.sp9,
-            TdSize.sp10,
+            TdSize.sp1,
             TdSize.sp8,
           );
 
     final labelText = Text(
       label,
       maxLines: 1,
+      softWrap: false,
       overflow: TextOverflow.visible,
       style: TextStyle(
         fontFamily: TdFont.fontSans,
@@ -70,6 +71,8 @@ class TdSignal extends StatelessWidget {
     final valueLabel = Text(
       missing ? _missingValue : value ?? '',
       maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.visible,
       style: TextStyle(
         fontFamily: TdFont.fontSans,
         fontSize: compact ? TdSize.fsBodyLg : TdSize.fsValue,

@@ -64,7 +64,7 @@ class DayViewFixture {
       days: _days(
         dayPast,
         selectedLoad: 16.2,
-        previousLoad: 11.4,
+        baseline: 11.4,
         steps: 9480,
         kcal: 2310,
       ),
@@ -86,7 +86,7 @@ class DayViewFixture {
   void noTrend() {
     _dayKey = dayToday;
     _stub(
-      days: _days(dayToday, selectedLoad: null, previousLoad: null),
+      days: _days(dayToday, selectedNull: true, weeklyNull: true),
       heartRate: _zoneHeartRate(),
       activities: _todayActivities(),
     );
@@ -95,7 +95,7 @@ class DayViewFixture {
   void needsProfile() {
     _dayKey = dayToday;
     _stub(
-      days: _days(dayToday, selectedLoad: null),
+      days: _days(dayToday, selectedNull: true),
       heartRate: _zoneHeartRate(),
       activities: _todayActivities(),
       noProfile: true,
@@ -169,21 +169,86 @@ class DayViewFixture {
   }
 }
 
+/// The Pen's 30-day chart heights, oldest first.
+const List<int> _heroBarHeights = [
+  16,
+  26,
+  12,
+  34,
+  22,
+  38,
+  18,
+  30,
+  14,
+  36,
+  20,
+  28,
+  10,
+  32,
+  24,
+  40,
+  18,
+  34,
+  14,
+  26,
+  22,
+  38,
+  16,
+  30,
+  12,
+  36,
+  20,
+  28,
+  34,
+  40,
+];
+
+/// The Pen's weekly chart heights, Monday to Sunday.
+const List<int> _weeklyBarHeights = [26, 34, 20, 38, 30, 16, 40];
+
+/// 31 days ending on [dayKey]. The comparison chart shows the last 30; the
+/// oldest day is only in the 30-day average and is set to hit [baseline].
 List<DayMetric> _days(
   String dayKey, {
-  double? selectedLoad = 12.4,
-  double? previousLoad = 8.9,
+  double selectedLoad = 12.4,
+  double baseline = 8.9,
   int? steps = 11240,
   int? kcal = 2480,
-}) => [
-  for (var i = 30; i >= 0; i--)
-    DayMetric(
-      dayKey: shiftDayKey(dayKey, -i),
-      trainingLoad: i == 0 ? selectedLoad : previousLoad,
-      steps: i == 0 ? steps : null,
-      dayCaloriesKcal: i == 0 ? kcal : null,
-    ),
-];
+  bool selectedNull = false,
+  bool weeklyNull = false,
+}) {
+  final heroLoads = [
+    for (final height in _heroBarHeights) selectedLoad * (height - 10) / 30,
+  ];
+  final weeklyLoads = [
+    for (final height in _weeklyBarHeights) selectedLoad * (height - 16) / 24,
+  ];
+  final loads = <double?>[
+    null,
+    ...heroLoads.sublist(0, 23),
+    ...weeklyLoads.sublist(0, 6),
+    selectedNull ? null : selectedLoad,
+  ];
+  if (weeklyNull) {
+    for (var i = 24; i <= 29; i++) {
+      loads[i] = null;
+    }
+  }
+  final historySum = loads
+      .skip(1)
+      .take(29)
+      .fold<double>(0, (sum, load) => sum + (load ?? 0));
+  loads[0] = baseline * 30 - historySum;
+  return [
+    for (var i = 0; i < 31; i++)
+      DayMetric(
+        dayKey: shiftDayKey(dayKey, i - 30),
+        trainingLoad: loads[i],
+        steps: i == 30 ? steps : null,
+        dayCaloriesKcal: i == 30 ? kcal : null,
+      ),
+  ];
+}
 
 List<HeartRateSample> _zoneHeartRate({int moderate = 84, int high = 18}) {
   final start = DateTime.utc(2026, 11, 30, 1, 40);
