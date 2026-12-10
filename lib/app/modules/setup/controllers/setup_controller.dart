@@ -19,7 +19,7 @@ enum AboutYouState { empty, filled, error }
 enum AuthKeyState { empty, wrongLength, notHex, saving, saveFailed }
 
 /// The Bluetooth states drawn in Pen.
-enum SetupBluetoothState { off, requesting, turnedOn }
+enum SetupBluetoothState { off, requesting, turnedOn, refused }
 
 /// Setup wizard data for Welcome, About you, Auth key and Bluetooth.
 ///
@@ -261,13 +261,15 @@ class SetupController extends GetxController {
 
   SetupBluetoothState get bluetoothState {
     if (bluetoothRequesting.value) return SetupBluetoothState.requesting;
-    return _radio.value == BandRadioState.ready
-        ? SetupBluetoothState.turnedOn
-        : SetupBluetoothState.off;
+    if (_radio.value == BandRadioState.ready) {
+      return SetupBluetoothState.turnedOn;
+    }
+    if (bluetoothTurnOnFailed.value) return SetupBluetoothState.refused;
+    return SetupBluetoothState.off;
   }
 
-  /// Asks Android to switch Bluetooth on. A refusal (for example the Nearby
-  /// permission is not granted yet) leaves the screen in its off state.
+  /// Asks Android to switch Bluetooth on. A refused request (for example the
+  /// Nearby permission is not granted yet) shows the refused state.
   Future<void> turnOnBluetooth() async {
     if (bluetoothRequesting.value) return;
     bluetoothRequesting.value = true;

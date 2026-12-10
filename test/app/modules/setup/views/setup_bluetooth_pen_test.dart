@@ -29,6 +29,14 @@ void main() {
       Get.put(controller);
       return const BluetoothView();
     },
+    'refused': () {
+      final services = SetupTestServices();
+      addTearDown(services.dispose);
+      final controller = services.create();
+      controller.bluetoothTurnOnFailed.value = true;
+      Get.put(controller);
+      return const BluetoothView();
+    },
     'turned-on': () {
       final services = SetupTestServices();
       addTearDown(services.dispose);

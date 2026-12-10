@@ -374,7 +374,7 @@ void main() {
       verify(() => band.turnBluetoothOn()).called(1);
     });
 
-    test('a refused turn-on records the failure and stays off', () async {
+    test('a refused turn-on shows refused until the radio is ready', () async {
       when(
         () => band.turnBluetoothOn(),
       ).thenAnswer((_) async => throw Exception('permission'));
@@ -383,9 +383,13 @@ void main() {
 
       await c.turnOnBluetooth();
 
-      expect(c.bluetoothState, SetupBluetoothState.off);
+      expect(c.bluetoothState, SetupBluetoothState.refused);
       expect(c.bluetoothTurnOnFailed.value, isTrue);
       expect(c.bluetoothRequesting.value, isFalse);
+
+      changes.add(BandRadioState.ready);
+      await pumpEventQueue();
+      expect(c.bluetoothState, SetupBluetoothState.turnedOn);
     });
 
     test('a failed adapter read stays off', () async {
