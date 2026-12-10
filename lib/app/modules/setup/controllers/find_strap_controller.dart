@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
+import 'package:heliolytics/app/data/services/strap/link/strap_proximity.dart';
 
 /// The Find strap states drawn in Pen.
 enum FindStrapState { scanning, scanningAgain, results, noneFound, scanFailed }
@@ -26,7 +27,7 @@ class ScanDevice {
   /// A strap advertises its own name; other watches in the room are not.
   final bool isStrap;
 
-  /// Strong enough to pick now: -70 dBm or better.
+  /// Near or far from [StrapProximityTracker]: the median of the last 5 readings, near from -70 dBm, back to far below -75 dBm.
   final bool near;
 }
 
@@ -45,13 +46,11 @@ class FindStrapController extends GetxController {
   /// A name containing this marks the strap; Pen badges it `STRAP`.
   static const String _strapNameMark = 'helio';
 
-  /// Signal at or above this reads as near; Pen shows -48 near, -82 far.
-  static const int nearRssi = -70;
-
   final state = FindStrapState.scanning.obs;
   final devices = <ScanDevice>[].obs;
 
   final _collected = <String, BandScanHit>{};
+  final _proximity = StrapProximityTracker();
   StreamSubscription<List<BandScanHit>>? _hits;
   bool _scanning = false;
 
@@ -85,6 +84,7 @@ class FindStrapController extends GetxController {
     for (final hit in hits) {
       if (hit.name.trim().isEmpty) continue;
       _collected[hit.id] = hit;
+      _proximity.add(hit.id, hit.rssi);
     }
   }
 
@@ -123,7 +123,7 @@ class FindStrapController extends GetxController {
           name: hit.name,
           rssi: hit.rssi,
           isStrap: hit.name.toLowerCase().contains(_strapNameMark),
-          near: hit.rssi >= nearRssi,
+          near: _proximity.stateOf(hit.id) == StrapProximity.near,
         ),
     ]);
   }

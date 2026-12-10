@@ -108,6 +108,53 @@ void main() {
     expect(controller.devices.single.name, 'Helio Strap ..BEEF');
   });
 
+  test('a strap seen at -60 three times stays near through -72 and -73', () async {
+    final controller = services.findStrapController();
+    controller.onInit();
+    services.hits.add([
+      _hit('Helio Strap ..A3F2', -60),
+      _hit('Helio Strap ..A3F2', -60),
+      _hit('Helio Strap ..A3F2', -60),
+    ]);
+    await _settle();
+    services.endScan();
+    await _settle();
+    expect(controller.devices.single.near, isTrue);
+
+    unawaited(controller.scan());
+    services.hits.add([
+      _hit('Helio Strap ..A3F2', -72),
+      _hit('Helio Strap ..A3F2', -73),
+    ]);
+    await _settle();
+    services.endScan();
+    await _settle();
+
+    expect(controller.devices.single.near, isTrue);
+  });
+
+  test('a strap seen at -80 three times stays far after one -60', () async {
+    final controller = services.findStrapController();
+    controller.onInit();
+    services.hits.add([
+      _hit('Helio Strap ..A3F2', -80),
+      _hit('Helio Strap ..A3F2', -80),
+      _hit('Helio Strap ..A3F2', -80),
+    ]);
+    await _settle();
+    services.endScan();
+    await _settle();
+    expect(controller.devices.single.near, isFalse);
+
+    unawaited(controller.scan());
+    services.hits.add([_hit('Helio Strap ..A3F2', -60)]);
+    await _settle();
+    services.endScan();
+    await _settle();
+
+    expect(controller.devices.single.near, isFalse);
+  });
+
   test('picking saves the strongest strap with its name', () async {
     final controller = services.findStrapController();
     controller.onInit();
