@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 
@@ -30,6 +31,7 @@ class _TrendsTabViewState extends State<TrendsTabView> {
       series: Get.find<MetricSeriesService>(),
       sleep: Get.find<SleepService>(),
     ),
+    normal: Get.find<YourNormalService>(),
   );
 
   @override
