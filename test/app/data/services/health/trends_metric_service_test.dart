@@ -233,6 +233,46 @@ void main() {
     });
   });
 
+  group('BreathTrendService', () {
+    test('the day frame uses the served rate and the series', () async {
+      final mocked = _mockDio();
+      _mockDaily(mocked, [_dailyDay(_dayKey, resp: 14.2)]);
+      _mockSeries(mocked, _dayKey, _dayKey, [
+        _series('resp', _dayKey, '2026-11-30T00:00:00Z', [12, 14.2, 17]),
+      ]);
+
+      final day = await _service(mocked.dio).breathDay(_dayKey);
+
+      expect(day.value, 14.2);
+      expect(day.average, closeTo(14.4, 0.001));
+      expect(day.min, 12);
+      expect(day.max, 17);
+      expect(day.points, 3);
+    });
+
+    test('the month frame summarises the served daily values', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, -29);
+      _mockDaily(mocked, [
+        for (var index = 0; index < 30; index++)
+          _dailyDay(
+            shiftDayKey(from, index),
+            resp: index == 4 ? null : 13 + (index % 4).toDouble(),
+          ),
+      ]);
+
+      final trend = await _service(
+        mocked.dio,
+      ).breathTrend(dayKey: _dayKey, period: TrendPeriod.month);
+
+      expect(trend.daysWithData, 29);
+      expect(trend.min, 13);
+      expect(trend.max, 16);
+      expect(trend.points, hasLength(30));
+      expect(trend.points[4].value, isNull);
+    });
+  });
+
   group('SdnnTrendService', () {
     test('the summary, the series means and RMSSD share the range', () async {
       final mocked = _mockDio();
@@ -301,6 +341,7 @@ Map<String, dynamic> _dailyDay(
   double? hrv,
   double? restingHr,
   double? spo2,
+  double? resp,
   Map<String, dynamic>? sdnn,
 }) => {
   'dayKey': dayKey,
@@ -308,6 +349,7 @@ Map<String, dynamic> _dailyDay(
   'hrvSdnn': sdnn,
   'restingHr': restingHr,
   'spo2Avg': spo2,
+  'respRate': resp,
 };
 
 Map<String, dynamic> _series(

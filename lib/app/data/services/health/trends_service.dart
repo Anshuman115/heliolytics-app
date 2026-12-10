@@ -425,6 +425,25 @@ class TrendsService {
     valueOf: (day) => day?.spo2Avg,
   );
 
+  /// The Breath day frame: the served respiratory rate and the series samples.
+  Future<MetricDaySummary> breathDay(String dayKey) async {
+    final dayFuture = _dailyMetrics.fetchDay(dayKey);
+    final seriesFuture = _series.fetchSeriesForDay(dayKey);
+    final day = await dayFuture;
+    final samples = _ofSeries(await seriesFuture, HealthSeries.resp);
+    return _daySummary(dayKey: dayKey, value: day?.respRate, samples: samples);
+  }
+
+  /// The Breath W, M and 6M frames.
+  Future<MetricTrendSummary> breathTrend({
+    required String dayKey,
+    required TrendPeriod period,
+  }) => _metricTrend(
+    dayKey: dayKey,
+    period: period,
+    valueOf: (day) => day?.respRate,
+  );
+
   /// The HRV · SDNN frame: the served SDNN summary for the selected day, the
   /// SDNN series points and the RMSSD range beside them.
   Future<SdnnSummary> sdnn({

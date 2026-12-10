@@ -95,6 +95,8 @@ class TrendsView extends GetView<TrendsController> {
     TrendsMetric.rhr => RhrTrendView(controller: controller),
     TrendsMetric.heartRate => HeartRateTrendView(controller: controller),
     TrendsMetric.spo2 => Spo2TrendView(controller: controller),
+    // Breath view: ticket 031 step 2.
+    TrendsMetric.breath => Spo2TrendView(controller: controller),
   };
 }
 
