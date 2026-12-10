@@ -1,4 +1,5 @@
 import 'package:heliolytics/app/data/models/activity_detail.dart';
+import 'package:heliolytics/app/data/models/your_normal.dart';
 
 /// Model factory for a bundled fixture: parses the fixture JSON into the app
 /// model and serialises that model back to JSON.
@@ -14,5 +15,9 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/activities-id': (
     fromJson: ActivityDetail.fromJson,
     toJson: (detail) => (detail as ActivityDetail).toJson(),
+  ),
+  'routes/your-normal': (
+    fromJson: YourNormal.fromJson,
+    toJson: (model) => (model as YourNormal).toJson(),
   ),
 };
