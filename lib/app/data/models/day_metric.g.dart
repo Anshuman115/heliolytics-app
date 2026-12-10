@@ -12,6 +12,9 @@ DayMetric _$DayMetricFromJson(Map<String, dynamic> json) => DayMetric(
   avgHr: (json['avgHr'] as num?)?.toDouble(),
   restingHr: (json['restingHr'] as num?)?.toDouble(),
   hrvRmssd: (json['hrvRmssd'] as num?)?.toDouble(),
+  hrvSdnn: json['hrvSdnn'] == null
+      ? null
+      : HrvSdnn.fromJson(json['hrvSdnn'] as Map<String, dynamic>),
   respRate: (json['respRate'] as num?)?.toDouble(),
   spo2Avg: (json['spo2Avg'] as num?)?.toDouble(),
   spo2Samples: (json['spo2Samples'] as num?)?.toInt() ?? 0,
@@ -64,6 +67,7 @@ Map<String, dynamic> _$DayMetricToJson(DayMetric instance) => <String, dynamic>{
   'avgHr': instance.avgHr,
   'restingHr': instance.restingHr,
   'hrvRmssd': instance.hrvRmssd,
+  'hrvSdnn': instance.hrvSdnn?.toJson(),
   'respRate': instance.respRate,
   'spo2Avg': instance.spo2Avg,
   'spo2Samples': instance.spo2Samples,

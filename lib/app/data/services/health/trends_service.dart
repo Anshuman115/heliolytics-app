@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
@@ -335,7 +336,231 @@ class TrendsService {
     );
   }
 
+  /// The HRV day frame: the served RMSSD and the per-minute hrv samples.
+  Future<MetricDaySummary> hrvDay(String dayKey) async {
+    final dayFuture = _dailyMetrics.fetchDay(dayKey);
+    final seriesFuture = _series.fetchSeriesForDay(dayKey);
+    final day = await dayFuture;
+    final samples = _ofSeries(await seriesFuture, HealthSeries.hrv);
+    return _daySummary(dayKey: dayKey, value: day?.hrvRmssd, samples: samples);
+  }
+
+  /// The HRV W, M and 6M frames, from the served daily RMSSD.
+  Future<MetricTrendSummary> hrvTrend({
+    required String dayKey,
+    required TrendPeriod period,
+  }) => _metricTrend(
+    dayKey: dayKey,
+    period: period,
+    valueOf: (day) => day?.hrvRmssd,
+  );
+
+  /// The RHR day frame: today's resting heart rate, the 30-day mean and the
+  /// move from it.
+  Future<MetricDaySummary> rhrDay(String dayKey) async {
+    final from = shiftDayKey(dayKey, 1 - priorDays);
+    final days = await _dailyMetrics.fetchRange(from: from, to: dayKey);
+    final value = _findDay(days, dayKey)?.restingHr;
+    final baseline = _mean(
+      days.map((day) => day.restingHr).whereType<double>(),
+    );
+    return MetricDaySummary(
+      dayKey: dayKey,
+      value: value,
+      baseline: baseline,
+      delta: value == null || baseline == null ? null : value - baseline,
+    );
+  }
+
+  /// The RHR W, M and 6M frames.
+  Future<MetricTrendSummary> rhrTrend({
+    required String dayKey,
+    required TrendPeriod period,
+  }) => _metricTrend(
+    dayKey: dayKey,
+    period: period,
+    valueOf: (day) => day?.restingHr,
+  );
+
+  /// The Heart rate day frame: the latest reading, the served minute summary
+  /// and the minute line. Heart rate has no range frame.
+  Future<MetricDaySummary> heartRateDay(String dayKey) async {
+    final day = await _series.fetchHeartRateDay(dayKey);
+    final summary = day.minuteSummary;
+    final bpms = [for (final sample in day.samples) sample.bpm.toDouble()];
+    return MetricDaySummary(
+      dayKey: dayKey,
+      value: day.latest?.bpm?.toDouble(),
+      average: summary?.avgBpm?.toDouble() ?? _mean(bpms),
+      min: summary?.minBpm?.toDouble() ?? _min(bpms),
+      max: summary?.maxBpm?.toDouble() ?? _max(bpms),
+      points: summary?.pointCount ?? day.samples.length,
+      chart: [
+        for (final sample in day.samples)
+          TrendChartPoint(
+            x: _minuteOfDay(sample.sampledAt),
+            value: sample.bpm.toDouble(),
+          ),
+      ],
+      latestAt: day.latest?.sampledAt,
+    );
+  }
+
+  /// The SpO2 day frame: the served average and the series samples.
+  Future<MetricDaySummary> spo2Day(String dayKey) async {
+    final dayFuture = _dailyMetrics.fetchDay(dayKey);
+    final seriesFuture = _series.fetchSeriesForDay(dayKey);
+    final day = await dayFuture;
+    final samples = _ofSeries(await seriesFuture, HealthSeries.spo2);
+    return _daySummary(dayKey: dayKey, value: day?.spo2Avg, samples: samples);
+  }
+
+  /// The SpO2 W, M and 6M frames.
+  Future<MetricTrendSummary> spo2Trend({
+    required String dayKey,
+    required TrendPeriod period,
+  }) => _metricTrend(
+    dayKey: dayKey,
+    period: period,
+    valueOf: (day) => day?.spo2Avg,
+  );
+
+  /// The HRV · SDNN frame: the served SDNN summary for the selected day, the
+  /// SDNN series points and the RMSSD range beside them.
+  Future<SdnnSummary> sdnn({
+    required String dayKey,
+    required TrendPeriod period,
+  }) async {
+    final from = period.fromDayKey(dayKey);
+    final daysFuture = _dailyMetrics.fetchRange(from: from, to: dayKey);
+    final seriesFuture = _series.fetchSeriesRange(from: from, to: dayKey);
+    final days = await daysFuture;
+    final byKey = _byDayKey(days);
+    final sdnnByDay = <String, List<double>>{};
+    for (final sample in _ofSeries(await seriesFuture, HealthSeries.sdnn)) {
+      (sdnnByDay[sample.dayKey] ??= []).add(sample.value);
+    }
+    final sdnnValues = <String, double>{
+      for (final entry in sdnnByDay.entries)
+        if (entry.value.isNotEmpty) entry.key: _mean(entry.value)!,
+    };
+    return SdnnSummary(
+      fromDayKey: from,
+      toDayKey: dayKey,
+      rmssd: _summaryFromDays(
+        days: days,
+        byKey: byKey,
+        from: from,
+        dayKey: dayKey,
+        period: period,
+        valueOf: (day) => day?.hrvRmssd,
+      ),
+      summary: byKey[dayKey]?.hrvSdnn,
+      points: [
+        for (var index = 0; index < period.days; index++)
+          _pointFor(
+            shiftDayKey(from, index),
+            sdnnValues[shiftDayKey(from, index)],
+          ),
+      ],
+    );
+  }
+
+  Future<MetricTrendSummary> _metricTrend({
+    required String dayKey,
+    required TrendPeriod period,
+    required double? Function(DayMetric? day) valueOf,
+  }) {
+    final from = period.fromDayKey(dayKey);
+    return _metricTrendAsync(
+      dayKey: dayKey,
+      period: period,
+      from: from,
+      valueOf: valueOf,
+    );
+  }
+
+  Future<MetricTrendSummary> _metricTrendAsync({
+    required String dayKey,
+    required TrendPeriod period,
+    required String from,
+    required double? Function(DayMetric? day) valueOf,
+  }) async {
+    final days = await _dailyMetrics.fetchRange(from: from, to: dayKey);
+    return _summaryFromDays(
+      days: days,
+      byKey: _byDayKey(days),
+      from: from,
+      dayKey: dayKey,
+      period: period,
+      valueOf: valueOf,
+    );
+  }
+
+  MetricTrendSummary _summaryFromDays({
+    required List<DayMetric> days,
+    required Map<String, DayMetric> byKey,
+    required String from,
+    required String dayKey,
+    required TrendPeriod period,
+    required double? Function(DayMetric? day) valueOf,
+  }) {
+    final values = days.map((day) => valueOf(day)).whereType<double>().toList();
+    return MetricTrendSummary(
+      fromDayKey: from,
+      toDayKey: dayKey,
+      today: valueOf(byKey[dayKey]),
+      average: _mean(values),
+      min: _min(values),
+      max: _max(values),
+      daysWithData: values.length,
+      points: _points(from: from, period: period, byKey: byKey, valueOf: valueOf),
+    );
+  }
+
+  MetricDaySummary _daySummary({
+    required String dayKey,
+    double? value,
+    required List<HealthSample> samples,
+  }) {
+    final values = [for (final sample in samples) sample.value];
+    return MetricDaySummary(
+      dayKey: dayKey,
+      value: value,
+      average: _mean(values),
+      min: _min(values),
+      max: _max(values),
+      points: samples.length,
+      chart: [
+        for (final sample in samples)
+          TrendChartPoint(
+            x: _minuteOfDay(sample.sampledAt),
+            value: sample.value,
+          ),
+      ],
+    );
+  }
+
+  List<HealthSample> _ofSeries(List<HealthSample> samples, HealthSeries series) {
+    return [
+      for (final sample in samples)
+        if (sample.metric == series) sample,
+    ];
+  }
+
+  double _minuteOfDay(DateTime instant) {
+    final wall = istWallClock(instant);
+    return (wall.hour * 60 + wall.minute + wall.second / 60).toDouble();
+  }
+
+  TrendPoint _pointFor(String dayKey, double? value) => TrendPoint(
+    fromDayKey: dayKey,
+    toDayKey: dayKey,
+    value: value,
+  );
+
   Map<String, DayMetric> _byDayKey(List<DayMetric> days) => {
+
     for (final day in days) day.dayKey: day,
   };
 
@@ -459,5 +684,23 @@ class TrendsService {
       count++;
     }
     return count == 0 ? null : sum / count;
+  }
+
+  double? _min(List<double> values) {
+    if (values.isEmpty) return null;
+    var value = values.first;
+    for (final candidate in values) {
+      if (candidate < value) value = candidate;
+    }
+    return value;
+  }
+
+  double? _max(List<double> values) {
+    if (values.isEmpty) return null;
+    var value = values.first;
+    for (final candidate in values) {
+      if (candidate > value) value = candidate;
+    }
+    return value;
   }
 }

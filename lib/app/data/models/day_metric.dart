@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import 'package:heliolytics/app/data/models/hrv_sdnn.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/recovery_baseline.dart';
 import 'package:heliolytics/app/data/models/strap_readiness.dart';
@@ -16,6 +17,7 @@ class DayMetric {
     this.avgHr,
     this.restingHr,
     this.hrvRmssd,
+    this.hrvSdnn,
     this.respRate,
     this.spo2Avg,
     this.spo2Samples = 0,
@@ -49,6 +51,9 @@ class DayMetric {
   final double? avgHr;
   final double? restingHr;
   final double? hrvRmssd;
+
+  /// The served SDNN summary for this day. Null until the server serves it.
+  final HrvSdnn? hrvSdnn;
   final double? respRate;
   final double? spo2Avg;
   @JsonKey(defaultValue: 0)

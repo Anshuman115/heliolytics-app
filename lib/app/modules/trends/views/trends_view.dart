@@ -9,9 +9,33 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/heart_rate_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/hrv_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/recovery_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/rhr_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/sleep_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/spo2_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/stress_trend_view.dart';
+
+/// Every metric of the switcher, in Pen order. A null metric belongs to a row
+/// another ticket owns; its chip is drawn but cannot be selected yet.
+const List<(TrendsMetric?, String)> _metricOrder = [
+  (TrendsMetric.recovery, 'Recovery'),
+  (TrendsMetric.sleep, 'Sleep'),
+  (TrendsMetric.stress, 'Stress'),
+  (TrendsMetric.hrv, 'HRV'),
+  (TrendsMetric.rhr, 'RHR'),
+  (TrendsMetric.heartRate, 'Heart rate'),
+  (TrendsMetric.spo2, 'SpO2'),
+  (null, 'Breath'),
+  (null, 'Temp'),
+  (null, 'Load'),
+  (null, 'Calories'),
+  (null, 'Avg HR'),
+  (null, 'Efficiency'),
+  (null, 'Sleep hrs'),
+  (null, 'In bed'),
+];
 
 /// The Trends page frame: top bar, metric switcher, period control, the
 /// selected metric body and the bottom nav.
@@ -20,35 +44,46 @@ class TrendsView extends GetView<TrendsController> {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(TdSize.rScreen),
-      child: ColoredBox(
-        color: context.td.bg,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp16,
-            TdSize.sp18,
-            TdSize.sp16,
-            TdSize.sp16,
-          ),
-          child: Obx(
-            () => Column(
-              spacing: TdSize.sp10,
-              children: [
-                const TdTopBar(
-                  kind: TopBarKind.trendsEntries,
-                  title: 'Trends',
-                  status: '30 days',
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(TdSize.rScreen),
+          child: ColoredBox(
+            color: context.td.bg,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                TdSize.sp16,
+                TdSize.sp18,
+                TdSize.sp16,
+                TdSize.sp16,
+              ),
+              child: Obx(
+                () => Column(
+                  spacing: TdSize.sp10,
+                  children: [
+                    TdTopBar(
+                      kind: TopBarKind.trendsEntries,
+                      title: 'Trends',
+                      status: '30 days',
+                      onInfo: controller.showInfoSheet,
+                    ),
+                    _MetricSwitcher(controller: controller),
+                    _PeriodControl(controller: controller),
+                    Expanded(child: _body()),
+                    const TdNav(active: NavTab.trends),
+                  ],
                 ),
-                _MetricSwitcher(controller: controller),
-                _PeriodControl(controller: controller),
-                Expanded(child: _body()),
-                const TdNav(active: NavTab.trends),
-              ],
+              ),
             ),
           ),
         ),
-      ),
+        Obx(
+          () => controller.screenState == TrendsScreenState.hrvInfoSheet
+              ? HrvInfoSheet(onClose: controller.hideInfoSheet)
+              : const SizedBox.shrink(),
+        ),
+      ],
     );
   }
 
@@ -56,6 +91,10 @@ class TrendsView extends GetView<TrendsController> {
     TrendsMetric.recovery => RecoveryTrendView(controller: controller),
     TrendsMetric.sleep => SleepTrendView(controller: controller),
     TrendsMetric.stress => StressTrendView(controller: controller),
+    TrendsMetric.hrv => HrvTrendView(controller: controller),
+    TrendsMetric.rhr => RhrTrendView(controller: controller),
+    TrendsMetric.heartRate => HeartRateTrendView(controller: controller),
+    TrendsMetric.spo2 => Spo2TrendView(controller: controller),
   };
 }
 
@@ -66,31 +105,48 @@ class _MetricSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const recoveryChips = <(TrendsMetric?, String)>[
-      (TrendsMetric.recovery, 'Recovery'),
-      (TrendsMetric.sleep, 'Sleep'),
-      (TrendsMetric.stress, 'Stress'),
+    final selected = _metricOrder.indexWhere(
+      (entry) => entry.$1 == controller.metric.value,
+    );
+    final index = selected < 0 ? 0 : selected;
+    final start = index <= 1 ? 0 : index - 1;
+    final chips = [
+      for (var offset = 0; offset < 3; offset++)
+        _metricOrder[(start + offset) % _metricOrder.length],
     ];
-    const stressChips = <(TrendsMetric?, String)>[
-      (TrendsMetric.sleep, 'Sleep'),
-      (TrendsMetric.stress, 'Stress'),
-      (null, 'HRV'),
-    ];
-    final chips = controller.metric.value == TrendsMetric.stress
-        ? stressChips
-        : recoveryChips;
     return SizedBox(
       height: 31,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const _Arrow(icon: TdIcons.chevronLeft),
+          _Arrow(
+            icon: TdIcons.chevronLeft,
+            onTap: () => _step(-1),
+          ),
           for (final (metric, label) in chips) _chip(context, metric, label),
-          const _Arrow(icon: TdIcons.chevronRight),
+          _Arrow(
+            icon: TdIcons.chevronRight,
+            onTap: () => _step(1),
+          ),
         ],
       ),
     );
+  }
+
+  void _step(int delta) {
+    final selected = _metricOrder.indexWhere(
+      (entry) => entry.$1 == controller.metric.value,
+    );
+    var index = selected < 0 ? 0 : selected;
+    for (var attempt = 0; attempt < _metricOrder.length; attempt++) {
+      index = (index + delta) % _metricOrder.length;
+      final metric = _metricOrder[index].$1;
+      if (metric != null) {
+        controller.selectMetric(metric);
+        return;
+      }
+    }
   }
 
   Widget _chip(BuildContext context, TrendsMetric? metric, String label) {
@@ -98,9 +154,17 @@ class _MetricSwitcher extends StatelessWidget {
     final selected = metric != null && controller.metric.value == metric;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: selected || metric == null
+      onTap: metric == null
           ? null
-          : () => controller.selectMetric(metric),
+          : () {
+              if (selected) {
+                if (metric == TrendsMetric.hrv) {
+                  controller.toggleHrvMeasures();
+                }
+                return;
+              }
+              controller.selectMetric(metric);
+            },
       child: Container(
         height: 31,
         padding: const EdgeInsets.symmetric(
@@ -114,6 +178,7 @@ class _MetricSwitcher extends StatelessWidget {
         ),
         child: Text(
           label,
+          maxLines: 1,
           style: TextStyle(
             fontFamily: TdFont.fontSans,
             fontSize: TdSize.fsLabel,
@@ -127,22 +192,27 @@ class _MetricSwitcher extends StatelessWidget {
 }
 
 class _Arrow extends StatelessWidget {
-  const _Arrow({required this.icon});
+  const _Arrow({required this.icon, required this.onTap});
 
   final IconData icon;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
-      width: TdSize.sp28,
-      height: TdSize.sp28,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: td.well,
-        borderRadius: BorderRadius.circular(TdSize.rTile),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: TdSize.sp28,
+        height: TdSize.sp28,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: td.well,
+          borderRadius: BorderRadius.circular(TdSize.rTile),
+        ),
+        child: Icon(icon, size: TdSize.sp14, color: td.mut),
       ),
-      child: Icon(icon, size: TdSize.sp14, color: td.mut),
     );
   }
 }
@@ -195,6 +265,7 @@ class _PeriodControl extends StatelessWidget {
         ),
         child: Text(
           label,
+          maxLines: 1,
           style: TextStyle(
             fontFamily: TdFont.fontSans,
             fontSize: TdSize.fsBody,

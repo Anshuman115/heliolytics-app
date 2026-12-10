@@ -1,4 +1,4 @@
-enum HealthSeries { hrv, stress, resp, spo2 }
+enum HealthSeries { hrv, stress, resp, spo2, sdnn }
 
 class HealthSample {
   final HealthSeries metric;
