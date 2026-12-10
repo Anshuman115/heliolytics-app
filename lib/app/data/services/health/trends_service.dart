@@ -29,6 +29,9 @@ class TrendsService {
   /// Baseline and comparison window, today excluded.
   static const int priorDays = 30;
 
+  /// Below this many baseline nights no delta is shown.
+  static const int minBaselineNights = 5;
+
   /// Under seven hours counts as a short night on the range frame.
   static const int shortSleepMins = 420;
 
@@ -38,6 +41,49 @@ class TrendsService {
   final DailyMetricsService _dailyMetrics;
   final MetricSeriesService _series;
   final SleepService _sleep;
+
+  /// The Recovery day frame.
+  ///
+  /// The 30-day baseline and the contributor deltas are computed from the
+  /// served daily metrics, as the previous screen did. Ticket 023 adds
+  /// `recoveryBaseline` and `contributors` to the route; when they merge this
+  /// method should read them instead.
+  Future<RecoveryDaySummary> recoveryDay(String dayKey) async {
+    final days = await _dailyMetrics.fetchRange(
+      from: shiftDayKey(dayKey, -priorDays),
+      to: dayKey,
+    );
+    final day = _findDay(days, dayKey);
+    final prior = [
+      for (final item in days)
+        if (item.dayKey.compareTo(dayKey) < 0) item,
+    ];
+    final readiness = _mean(
+      prior.map((item) => item.readiness?.toDouble()).whereType<double>(),
+    );
+    final nightsScored = prior.where((item) => item.readiness != null).length;
+
+    return RecoveryDaySummary(
+      dayKey: dayKey,
+      readiness: day?.readiness,
+      verdict: day?.verdict,
+      status: day?.readinessComponents?.status,
+      baselineNights: day?.readinessComponents?.baselineNights ?? 0,
+      flags: day?.readinessComponents?.flags ?? const [],
+      baselineAverage: nightsScored >= minBaselineNights ? readiness : null,
+      nightsScored: nightsScored,
+      hrv: _contributor(day?.hrvRmssd, prior.map((item) => item.hrvRmssd)),
+      restingHr: _contributor(
+        day?.restingHr,
+        prior.map((item) => item.restingHr),
+      ),
+      breath: _contributor(day?.respRate, prior.map((item) => item.respRate)),
+      sleep: _contributor(
+        day?.sleepScore?.toDouble(),
+        prior.map((item) => item.sleepScore?.toDouble()),
+      ),
+    );
+  }
 
   /// The Recovery W, M and 6M frames.
   ///
@@ -127,8 +173,7 @@ class TrendsService {
       )?.round(),
       shortNights: days
           .where(
-            (day) =>
-                day.sleepMins != null && day.sleepMins! < shortSleepMins,
+            (day) => day.sleepMins != null && day.sleepMins! < shortSleepMins,
           )
           .length,
       points: _points(
@@ -178,9 +223,7 @@ class TrendsService {
       fromDayKey: from,
       toDayKey: dayKey,
       today: todayDay?.stressAvg,
-      average: _mean(
-        days.map((day) => day.stressAvg).whereType<double>(),
-      ),
+      average: _mean(days.map((day) => day.stressAvg).whereType<double>()),
       lowDays: low,
       mediumDays: medium,
       highDays: high,
@@ -211,10 +254,7 @@ class TrendsService {
 
     final day = _findDay(days, dayKey);
     final main = sleepDay?.main;
-    final sessions = <SleepSession>[
-      if (main != null) main,
-      ...?sleepDay?.naps,
-    ];
+    final sessions = <SleepSession>[if (main != null) main, ...?sleepDay?.naps];
     final stages = main?.stages ?? const <SleepStagePoint>[];
     final truncated = main?.stagesTruncated ?? false;
 
@@ -235,9 +275,7 @@ class TrendsService {
       awakeMins: truncated ? null : day?.sleepWakeMins ?? main?.wakeMins,
       wakeEvents: truncated || stages.isEmpty
           ? null
-          : stages
-                .where((stage) => stage.kind == SleepStageKind.awake)
-                .length,
+          : stages.where((stage) => stage.kind == SleepStageKind.awake).length,
       naps: sleepDay?.naps.length ?? 0,
       deepMins: day?.sleepDeepMins ?? main?.deepMins,
       remMins: day?.sleepRemMins ?? main?.remMins,
@@ -269,10 +307,7 @@ class TrendsService {
     final samples = _stressOnly(await seriesFuture);
 
     final main = sleepDay?.main;
-    final sessions = <SleepSession>[
-      if (main != null) main,
-      ...?sleepDay?.naps,
-    ];
+    final sessions = <SleepSession>[if (main != null) main, ...?sleepDay?.naps];
     final latest = _latest(samples);
 
     return StressDaySummary(
@@ -403,6 +438,15 @@ class TrendsService {
       }
     }
     return latest;
+  }
+
+  RecoveryContributor _contributor(double? value, Iterable<double?> history) {
+    final values = history.whereType<double>().toList();
+    final baseline = values.length >= minBaselineNights ? _mean(values) : null;
+    return RecoveryContributor(
+      value: value,
+      delta: value != null && baseline != null ? value - baseline : null,
+    );
   }
 
   double? _mean(Iterable<double> values) {

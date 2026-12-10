@@ -5,7 +5,9 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
@@ -69,11 +71,7 @@ void main() {
         (server) => server.reply(200, {
           'days': [
             for (var index = 0; index < 7; index++)
-              _dailyDay(
-                shiftDayKey(from, index),
-                readiness: 60,
-                band: 'fair',
-              ),
+              _dailyDay(shiftDayKey(from, index), readiness: 60, band: 'fair'),
           ],
         }),
       );
@@ -126,33 +124,36 @@ void main() {
       expect(summary.fairDays, 178);
     });
 
-    test('a month of sleep nights gives averages and the short count', () async {
-      final mocked = _mockDio();
-      final from = shiftDayKey(_dayKey, -29);
-      final days = [
-        for (var index = 0; index < 30; index++)
-          _dailyDay(
-            shiftDayKey(from, index),
-            sleepScore: 80 + index % 3,
-            sleepMins: index == 4 ? 400 : 470,
-            efficiency: index == 4 ? 88 : 94,
-          ),
-      ];
-      mocked.adapter.onGet(
-        '$_baseUrl/api/daily-metrics?from=$from&to=$_dayKey',
-        (server) => server.reply(200, {'days': days}),
-      );
+    test(
+      'a month of sleep nights gives averages and the short count',
+      () async {
+        final mocked = _mockDio();
+        final from = shiftDayKey(_dayKey, -29);
+        final days = [
+          for (var index = 0; index < 30; index++)
+            _dailyDay(
+              shiftDayKey(from, index),
+              sleepScore: 80 + index % 3,
+              sleepMins: index == 4 ? 400 : 470,
+              efficiency: index == 4 ? 88 : 94,
+            ),
+        ];
+        mocked.adapter.onGet(
+          '$_baseUrl/api/daily-metrics?from=$from&to=$_dayKey',
+          (server) => server.reply(200, {'days': days}),
+        );
 
-      final summary = await _service(
-        mocked.dio,
-      ).sleepTrend(dayKey: _dayKey, period: TrendPeriod.month);
+        final summary = await _service(
+          mocked.dio,
+        ).sleepTrend(dayKey: _dayKey, period: TrendPeriod.month);
 
-      expect(summary.today, 82);
-      expect(summary.averageAsleepMins, 468);
-      expect(summary.averageEfficiencyPct, 94);
-      expect(summary.shortNights, 1);
-      expect(summary.points, hasLength(30));
-    });
+        expect(summary.today, 82);
+        expect(summary.averageAsleepMins, 468);
+        expect(summary.averageEfficiencyPct, 94);
+        expect(summary.shortNights, 1);
+        expect(summary.points, hasLength(30));
+      },
+    );
 
     test('a month of stress days counts each zone', () async {
       final mocked = _mockDio();
@@ -208,38 +209,93 @@ void main() {
     });
   });
 
-  group('TrendsService sleep day', () {
-    test('combines daily metrics, the staged session and sleep stress', () async {
+  group('TrendsService recovery day', () {
+    test('computes the 30-day baseline and contributor deltas', () async {
       final mocked = _mockDio();
-      _mockDailyRange(mocked, _sleepDays());
-      _mockSleepDay(mocked, truncated: false);
-      _mockSeries(mocked, _previousKey, [
-        _sample('2026-11-29T18:00:00Z', 85),
-      ]);
-      _mockSeries(mocked, _dayKey, [
-        _sample('2026-11-30T00:30:00Z', 25),
-        _sample('2026-11-30T06:30:00Z', 85),
-      ]);
+      final from = shiftDayKey(_dayKey, -TrendsService.priorDays);
+      final days = [
+        for (var index = 0; index < 30; index++)
+          _dailyDay(
+            shiftDayKey(from, index),
+            readiness: 60,
+            band: 'fair',
+            hrv: 44,
+            restingHr: 57,
+            resp: 14.0,
+            sleepScore: 82,
+          ),
+        _dailyDay(
+          _dayKey,
+          readiness: 78,
+          band: 'good',
+          hrv: 52,
+          restingHr: 54,
+          resp: 14.2,
+          sleepScore: 86,
+          verdict: 'Push',
+          components: {
+            'status': 'scored',
+            'baselineNights': 12,
+            'flags': <String>[],
+          },
+        ),
+      ];
+      mocked.adapter.onGet(
+        '$_baseUrl/api/daily-metrics?from=$from&to=$_dayKey',
+        (server) => server.reply(200, {'days': days}),
+      );
 
-      final summary = await _service(mocked.dio).sleepDay(_dayKey);
+      final summary = await _service(mocked.dio).recoveryDay(_dayKey);
 
-      expect(summary.score, 86);
-      expect(summary.totalMins, 466);
-      expect(summary.efficiencyPct, 95);
-      expect(summary.inBedMins, 491);
-      expect(summary.awakeMins, 25);
-      expect(summary.wakeEvents, 2);
-      expect(summary.naps, 0);
-      expect(summary.deepMins, 98);
-      expect(summary.remMins, 112);
-      expect(summary.lightMins, 231);
-      expect(summary.startedAt, DateTime.utc(2026, 11, 29, 17, 28));
-      expect(summary.endedAt, DateTime.utc(2026, 11, 30, 1, 14));
-      expect(summary.stages, hasLength(5));
-      expect(summary.sleepStress.highPercent, 50);
-      expect(summary.sleepStress.zone, StressZone.medium);
-      expect(summary.vsPrior30AsleepMins, 46);
+      expect(summary.readiness, 78);
+      expect(summary.verdict, Verdict.push);
+      expect(summary.status, ReadinessStatus.scored);
+      expect(summary.baselineNights, 12);
+      expect(summary.baselineAverage, 60);
+      expect(summary.nightsScored, 30);
+      expect(summary.hrv.value, 52);
+      expect(summary.hrv.delta, 8);
+      expect(summary.restingHr.delta, -3);
+      expect(summary.breath.delta, closeTo(0.2, 0.001));
+      expect(summary.sleep.delta, 4);
     });
+  });
+
+  group('TrendsService sleep day', () {
+    test(
+      'combines daily metrics, the staged session and sleep stress',
+      () async {
+        final mocked = _mockDio();
+        _mockDailyRange(mocked, _sleepDays());
+        _mockSleepDay(mocked, truncated: false);
+        _mockSeries(mocked, _previousKey, [
+          _sample('2026-11-29T18:00:00Z', 85),
+        ]);
+        _mockSeries(mocked, _dayKey, [
+          _sample('2026-11-30T00:30:00Z', 25),
+          _sample('2026-11-30T06:30:00Z', 85),
+        ]);
+
+        final summary = await _service(mocked.dio).sleepDay(_dayKey);
+
+        expect(summary.score, 86);
+        expect(summary.totalMins, 466);
+        expect(summary.efficiencyPct, 95);
+        expect(summary.inBedMins, 491);
+        expect(summary.awakeMins, 25);
+        expect(summary.wakeEvents, 2);
+        expect(summary.naps, 0);
+        expect(summary.deepMins, 98);
+        expect(summary.remMins, 112);
+        expect(summary.lightMins, 231);
+        expect(summary.startedAt, DateTime.utc(2026, 11, 29, 17, 28));
+        expect(summary.endedAt, DateTime.utc(2026, 11, 30, 1, 14));
+        expect(summary.stages, hasLength(5));
+        expect(summary.sleepStress.highPercent, 50);
+        expect(summary.sleepStress.zone, StressZone.medium);
+        expect(summary.vsPrior30AsleepMins, 46);
+      },
+    );
 
     test('a cut timeline hides the awake total and wake count', () async {
       final mocked = _mockDio();
@@ -269,9 +325,7 @@ void main() {
         }),
       );
       _mockSleepDay(mocked, truncated: false);
-      _mockSeries(mocked, _previousKey, [
-        _sample('2026-11-29T18:00:00Z', 85),
-      ]);
+      _mockSeries(mocked, _previousKey, [_sample('2026-11-29T18:00:00Z', 85)]);
       _mockSeries(mocked, _dayKey, [
         _sample('2026-11-30T00:30:00Z', 25),
         _sample('2026-11-30T06:30:00Z', 85),
@@ -362,10 +416,20 @@ Map<String, dynamic> _dailyDay(
   int? rem,
   int? light,
   double? stressAvg,
+  double? hrv,
+  double? restingHr,
+  double? resp,
+  String? verdict,
+  Map<String, dynamic>? components,
 }) => {
   'dayKey': dayKey,
   'readiness': readiness,
   'readinessBand': band,
+  'readinessComponents': components,
+  'verdict': verdict,
+  'hrvRmssd': hrv,
+  'restingHr': restingHr,
+  'respRate': resp,
   'sleepScore': sleepScore,
   'sleepMins': sleepMins,
   'sleepDeepMins': deep,
@@ -508,11 +572,7 @@ TrendsService _service(Dio dio) {
     nonce: () => '00112233445566778899aabbccddeeff',
   );
   return TrendsService(
-    dailyMetrics: DailyMetricsService(
-      config,
-      dio: dio,
-      signer: signer,
-    ),
+    dailyMetrics: DailyMetricsService(config, dio: dio, signer: signer),
     series: MetricSeriesService(config, dio: dio, signer: signer),
     sleep: SleepService(config, dio: dio, signer: signer),
   );

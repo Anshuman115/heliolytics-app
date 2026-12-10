@@ -1,7 +1,9 @@
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/verdict.dart';
 
 /// Periods the Trends screen can show for the Recovery, Sleep and Stress rows.
 ///
@@ -35,6 +37,53 @@ class TrendPoint {
 
   /// Null means the bucket had no reading. Never zero-filled.
   final double? value;
+}
+
+/// One recovery contributor: today's reading and its move from the 30-day
+/// baseline.
+class RecoveryContributor {
+  const RecoveryContributor({this.value, this.delta});
+
+  final double? value;
+  final double? delta;
+}
+
+/// The Trends Recovery day frame.
+class RecoveryDaySummary {
+  const RecoveryDaySummary({
+    required this.dayKey,
+    this.readiness,
+    this.verdict,
+    this.status,
+    this.baselineNights = 0,
+    this.flags = const [],
+    this.baselineAverage,
+    this.nightsScored = 0,
+    this.hrv = const RecoveryContributor(),
+    this.restingHr = const RecoveryContributor(),
+    this.breath = const RecoveryContributor(),
+    this.sleep = const RecoveryContributor(),
+  });
+
+  final String dayKey;
+  final int? readiness;
+  final Verdict? verdict;
+  final ReadinessStatus? status;
+
+  /// Nights the server counted for calibration, from readiness components.
+  final int baselineNights;
+  final List<String> flags;
+
+  /// Mean readiness over the 30 days before [dayKey]. Null until enough days.
+  final double? baselineAverage;
+
+  /// Days in that window with a scored readiness.
+  final int nightsScored;
+
+  final RecoveryContributor hrv;
+  final RecoveryContributor restingHr;
+  final RecoveryContributor breath;
+  final RecoveryContributor sleep;
 }
 
 /// One sleep night, combining daily metrics with the staged session.

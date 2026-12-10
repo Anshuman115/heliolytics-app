@@ -1,0 +1,23 @@
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+
+/// Registers the Trends controller over the health services from main.dart.
+class TrendsBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<TrendsController>(
+      () => TrendsController(
+        TrendsService(
+          dailyMetrics: Get.find<DailyMetricsService>(),
+          series: Get.find<MetricSeriesService>(),
+          sleep: Get.find<SleepService>(),
+        ),
+      ),
+    );
+  }
+}
