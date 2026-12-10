@@ -132,6 +132,12 @@ class TrendsService {
       goodDays: good,
       fairDays: fair,
       lowDays: low,
+      bands: period == TrendPeriod.sixMonths
+          ? const []
+          : [
+              for (var index = 0; index < period.days; index++)
+                byKey[shiftDayKey(from, index)]?.readinessBand,
+            ],
       points: _points(
         from: from,
         period: period,

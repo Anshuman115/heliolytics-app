@@ -1,26 +1,15 @@
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
-import 'package:heliolytics/app/data/models/readiness_components.dart';
-import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 
 /// The three metric rows this module owns.
-enum TrendsMetric {
-  recovery('Recovery'),
-  sleep('Sleep'),
-  stress('Stress');
-
-  const TrendsMetric(this.label);
-
-  final String label;
-}
+enum TrendsMetric { recovery, sleep, stress }
 
 /// The Pen state the screen shows, derived from the selection, the load state
 /// and the loaded data.
@@ -43,10 +32,10 @@ enum TrendsScreenState {
   notConfigured,
 }
 
-final _dayLabelFormat = DateFormat('EEE d MMM');
-final _monthDayFormat = DateFormat('MMM d');
-
 /// Controller for Trends · Recovery, Sleep and Stress.
+///
+/// It owns the selection, the load state and the loaded numbers. Labels,
+/// units, notes and other Pen copy live in the views.
 class TrendsController extends GetxController {
   TrendsController(this._service, {String Function()? today})
     : _today = today ?? todayDayKey {
@@ -69,6 +58,8 @@ class TrendsController extends GetxController {
   final stressTrend = Rxn<StressTrendSummary>();
 
   int _request = 0;
+
+  bool get isToday => dayKey.value == _today();
 
   @override
   void onInit() {
@@ -200,109 +191,30 @@ class TrendsController extends GetxController {
     }
   }
 
-  String get metricLabel => metric.value.label;
-
-  String get periodLabel => switch (period.value) {
-    TrendPeriod.day => 'Day',
-    TrendPeriod.week => 'W',
-    TrendPeriod.month => 'M',
-    TrendPeriod.sixMonths => '6M',
-  };
-
-  String get averageCaption => switch (period.value) {
-    TrendPeriod.day => '',
-    TrendPeriod.week => 'AVERAGE · 7 DAYS',
-    TrendPeriod.month => 'AVERAGE · 30 DAYS',
-    TrendPeriod.sixMonths => 'AVERAGE · 6 MONTHS',
-  };
-
-  String get dayHeading {
-    final label = _dayLabelFormat
-        .format(dayKeyToDate(dayKey.value))
-        .toUpperCase();
-    return dayKey.value == _today() ? 'TODAY · $label' : label;
-  }
-
-  String get rangeLabel {
-    final (from, to) = switch (metric.value) {
-      TrendsMetric.recovery => (
-        recoveryTrend.value?.fromDayKey,
-        recoveryTrend.value?.toDayKey,
-      ),
-      TrendsMetric.sleep => (
-        sleepTrend.value?.fromDayKey,
-        sleepTrend.value?.toDayKey,
-      ),
-      TrendsMetric.stress => (
-        stressTrend.value?.fromDayKey,
-        stressTrend.value?.toDayKey,
-      ),
-    };
-    if (from == null || to == null) return '';
-    return '${_monthDay(from)} – ${_monthDay(to)}';
-  }
-
   // Recovery day.
 
   String get recoveryValueText => _intText(recoveryDay.value?.readiness);
 
-  String get recoveryVerdictText => recoveryDay.value?.verdict?.label ?? '';
+  String get recoveryBaselineText =>
+      _number(recoveryDay.value?.baselineAverage, 0);
 
-  String get recoveryBaselineText {
-    final average = recoveryDay.value?.baselineAverage;
-    return average == null ? '—' : '${average.round()} avg';
-  }
-
-  String get recoveryTodayText {
-    final readiness = recoveryDay.value?.readiness;
-    return readiness == null ? '—' : '$readiness today';
-  }
-
-  String get recoveryStatusText {
-    final summary = recoveryDay.value;
-    final status = summary?.status;
-    if (summary == null || status == null) return '';
-    return switch (status) {
-      ReadinessStatus.scored =>
-        'Scored over ${summary.nightsScored ?? '—'} nights · '
-            '${summary.flags.isEmpty ? 'no flags' : summary.flags.join(', ')}',
-      ReadinessStatus.calibrating =>
-        'Calibrating · ${summary.baselineNights} of 14 nights',
-      ReadinessStatus.noBaseline => 'No usable HRV baseline yet',
-      ReadinessStatus.noData => 'No overnight HRV data',
-    };
-  }
-
-  String get hrvValueText => _withUnit(recoveryDay.value?.hrv.value, 'ms');
+  String get hrvValueText => _number(recoveryDay.value?.hrv.value, 1);
 
   String get hrvDeltaText => _deltaText(recoveryDay.value?.hrv.delta);
 
   String get restingHrValueText =>
-      _withUnit(recoveryDay.value?.restingHr.value, 'bpm');
+      _number(recoveryDay.value?.restingHr.value, 1);
 
   String get restingHrDeltaText =>
       _deltaText(recoveryDay.value?.restingHr.delta);
 
-  String get breathValueText =>
-      _withUnit(recoveryDay.value?.breath.value, 'rpm');
+  String get breathValueText => _number(recoveryDay.value?.breath.value, 1);
 
   String get breathDeltaText => _deltaText(recoveryDay.value?.breath.delta);
 
-  String get sleepValueText =>
-      _withUnit(recoveryDay.value?.sleep.value, '%', space: false);
+  String get sleepValueText => _number(recoveryDay.value?.sleep.value, 0);
 
   String get sleepDeltaText => _deltaText(recoveryDay.value?.sleep.delta);
-
-  String get recoveryNote {
-    if (period.value == TrendPeriod.day) return 'you today';
-    final trend = recoveryTrend.value;
-    if (trend == null) return '';
-    return switch (period.value) {
-      TrendPeriod.week => '${trend.fairDays + trend.lowDays} days off normal',
-      TrendPeriod.month => '${trend.goodDays} good days',
-      _ => '',
-    };
-  }
 
   // Recovery ranges.
 
@@ -322,22 +234,6 @@ class TrendsController extends GetxController {
 
   String get sleepTotalText => _durationText(sleepDay.value?.totalMins);
 
-  String get sleepDurationCaption {
-    final summary = sleepDay.value;
-    if (summary == null) return '—';
-    if (summary.stagesTruncated) return 'partial stages';
-    final efficiency = summary.efficiencyPct;
-    return efficiency == null ? '—' : '$efficiency% efficient';
-  }
-
-  String get sleepNote {
-    final summary = sleepDay.value;
-    if (summary == null) return '';
-    if (summary.stagesTruncated) return 'timeline cut short';
-    final wakes = summary.wakeEvents;
-    return wakes == null ? '' : 'woke $wakes times';
-  }
-
   String get sleepStartText => _timeText(sleepDay.value?.startedAt);
 
   String get sleepEndText => _timeText(sleepDay.value?.endedAt);
@@ -352,38 +248,16 @@ class TrendsController extends GetxController {
 
   String get sleepInBedText => _durationText(sleepDay.value?.inBedMins);
 
-  String get sleepEfficiencyText {
-    final efficiency = sleepDay.value?.efficiencyPct;
-    return efficiency == null ? '—' : '$efficiency%';
-  }
+  String get sleepEfficiencyText => _intText(sleepDay.value?.efficiencyPct);
 
-  String get sleepWokeText {
-    final wakes = sleepDay.value?.wakeEvents;
-    return wakes == null ? '—' : '$wakes times';
-  }
+  String get sleepWokeText => _intText(sleepDay.value?.wakeEvents);
 
-  String get sleepNapsText => sleepDay.value?.naps.toString() ?? '—';
-
-  String get sleepStressText {
-    final stress = sleepDay.value?.sleepStress;
-    if (stress == null || !stress.hasData) return '—';
-    return '${stress.highPercent}% · ${_zoneWord(stress.zone)}';
-  }
+  String get sleepNapsText => _intText(sleepDay.value?.naps);
 
   String get sleepVsPriorText {
     final delta = sleepDay.value?.vsPrior30AsleepMins;
-    return delta == null ? '—' : '${_signedInt(delta)}m asleep';
+    return delta == null ? '—' : _signedInt(delta);
   }
-
-  String get sleepStagesNote => (sleepDay.value?.stagesTruncated ?? false)
-      ? 'Strap sent part of the timeline.'
-      : '';
-
-  String get sleepStageTotalsNote => (sleepDay.value?.stagesTruncated ?? false)
-      ? 'Stage totals may be low.'
-      : '';
-
-  List<SleepStagePoint> get sleepStages => sleepDay.value?.stages ?? const [];
 
   // Sleep ranges.
 
@@ -394,49 +268,14 @@ class TrendsController extends GetxController {
   String get sleepAverageAsleepText =>
       _durationText(sleepTrend.value?.averageAsleepMins);
 
-  String get sleepAverageEfficiencyText {
-    final efficiency = sleepTrend.value?.averageEfficiencyPct;
-    return efficiency == null ? '—' : '$efficiency%';
-  }
+  String get sleepAverageEfficiencyText =>
+      _intText(sleepTrend.value?.averageEfficiencyPct);
 
   String get sleepShortNightsText => _countText(sleepTrend.value?.shortNights);
 
   // Stress day.
 
   String get stressValueText => _number(stressDay.value?.average, 1);
-
-  String get stressZoneText => _zoneLabel(
-    stressDay.value?.average == null
-        ? null
-        : stressZoneOf(stressDay.value!.average!),
-  );
-
-  String get stressLatestText {
-    final at = stressDay.value?.latestAt;
-    return at == null ? '' : 'latest ${formatChartTime(at)}';
-  }
-
-  String get stressNote {
-    final average = stressDay.value?.average;
-    if (average == null) return '';
-    return stressZoneOf(average) == StressZone.low ? 'calm day' : '';
-  }
-
-  List<StressHourPoint> get stressHours => stressDay.value?.hours ?? const [];
-
-  String get stressDuringSleepText {
-    final split = stressDay.value?.duringSleep;
-    if (split == null || !split.hasData) return '—';
-    return '${_number(split.average, 0)} · ${_zoneWord(split.zone)}';
-  }
-
-  String get stressDuringSleepSplitText {
-    final split = stressDay.value?.duringSleep;
-    if (split == null || !split.hasData) return '';
-    return 'Low ${split.percentIn(StressZone.low)} · '
-        'Med ${split.percentIn(StressZone.medium)} · '
-        'High ${split.percentIn(StressZone.high)}';
-  }
 
   String get stressWholeDayLowText =>
       _minutesText(stressDay.value?.wholeDay, StressZone.low);
@@ -446,8 +285,6 @@ class TrendsController extends GetxController {
 
   String get stressWholeDayHighText =>
       _minutesText(stressDay.value?.wholeDay, StressZone.high);
-
-  SleepSession? get stressSleep => stressDay.value?.sleep;
 
   // Stress ranges.
 
@@ -460,9 +297,6 @@ class TrendsController extends GetxController {
   String get stressMediumText => _countText(stressTrend.value?.mediumDays);
 
   String get stressHighText => _countText(stressTrend.value?.highDays);
-
-  String _monthDay(String dayKey) =>
-      _monthDayFormat.format(dayKeyToDate(dayKey)).toUpperCase();
 
   String _timeText(DateTime? value) =>
       value == null ? '—' : formatChartTime(value);
@@ -481,11 +315,6 @@ class TrendsController extends GetxController {
   String _intText(int? value) => value?.toString() ?? '—';
 
   String _countText(int? value) => value?.toString() ?? '—';
-
-  String _withUnit(double? value, String unit, {bool space = true}) {
-    if (value == null) return '—';
-    return '${_number(value, 1)}${space ? ' ' : ''}$unit';
-  }
 
   String _number(double? value, int decimals) {
     if (value == null) return '—';
@@ -506,18 +335,4 @@ class TrendsController extends GetxController {
     if (value == 0) return '0';
     return '${value > 0 ? '+' : '−'}${value.abs()}';
   }
-
-  String _zoneWord(StressZone? zone) => switch (zone) {
-    StressZone.low => 'low',
-    StressZone.medium => 'medium',
-    StressZone.high => 'high',
-    null => '',
-  };
-
-  String _zoneLabel(StressZone? zone) => switch (zone) {
-    StressZone.low => 'LOW',
-    StressZone.medium => 'MED',
-    StressZone.high => 'HIGH',
-    null => '',
-  };
 }

@@ -245,6 +245,7 @@ class RecoveryTrendSummary {
     this.goodDays = 0,
     this.fairDays = 0,
     this.lowDays = 0,
+    this.bands = const [],
     this.points = const [],
   });
 
@@ -255,6 +256,10 @@ class RecoveryTrendSummary {
   final int goodDays;
   final int fairDays;
   final int lowDays;
+
+  /// Served band per daily point, aligned with [points]. Empty for the
+  /// six-month buckets, which have no single band.
+  final List<ReadinessBand?> bands;
   final List<TrendPoint> points;
 }
 

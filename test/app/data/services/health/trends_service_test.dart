@@ -60,6 +60,9 @@ void main() {
       expect(summary.points.first.value, 70);
       expect(summary.points.last.toDayKey, _dayKey);
       expect(summary.points.last.value, 78);
+      expect(summary.bands, hasLength(7));
+      expect(summary.bands[4], ReadinessBand.good);
+      expect(summary.bands[5], ReadinessBand.low);
     });
 
     test('a paged range keeps the TODAY value from the today route', () async {

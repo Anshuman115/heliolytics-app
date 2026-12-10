@@ -32,21 +32,17 @@ void main() {
 
       expect(controller.screenState, TrendsScreenState.recoveryDay);
       expect(controller.status.value, LoadStatus.ready);
-      expect(controller.dayHeading, 'TODAY · MON 30 NOV');
+      expect(controller.isToday, isTrue);
       expect(controller.recoveryValueText, '78');
-      expect(controller.recoveryVerdictText, 'Push');
-      expect(controller.recoveryBaselineText, '68 avg');
-      expect(controller.recoveryTodayText, '78 today');
-      expect(controller.recoveryStatusText, 'Scored over 12 nights · no flags');
-      expect(controller.hrvValueText, '52 ms');
+      expect(controller.recoveryBaselineText, '68');
+      expect(controller.hrvValueText, '52');
       expect(controller.hrvDeltaText, '+8');
-      expect(controller.restingHrValueText, '54 bpm');
+      expect(controller.restingHrValueText, '54');
       expect(controller.restingHrDeltaText, '−3');
-      expect(controller.breathValueText, '14.2 rpm');
+      expect(controller.breathValueText, '14.2');
       expect(controller.breathDeltaText, '+0.2');
-      expect(controller.sleepValueText, '86%');
+      expect(controller.sleepValueText, '86');
       expect(controller.sleepDeltaText, '+4');
-      expect(controller.recoveryNote, 'you today');
     });
 
     test(
@@ -66,10 +62,6 @@ void main() {
 
         expect(controller.hrvDeltaText, '−6');
         expect(controller.recoveryBaselineText, '—');
-        expect(
-          controller.recoveryStatusText,
-          'Scored over — nights · no flags',
-        );
       },
     );
 
@@ -122,28 +114,19 @@ void main() {
 
       await controller.selectPeriod(TrendPeriod.week);
       expect(controller.screenState, TrendsScreenState.recoveryWeek);
-      expect(controller.periodLabel, 'W');
-      expect(controller.averageCaption, 'AVERAGE · 7 DAYS');
-      expect(controller.rangeLabel, 'NOV 24 – NOV 30');
       expect(controller.recoveryAverageText, '70');
       expect(controller.recoveryTodayValueText, '78');
       expect(controller.recoveryGoodText, '4');
       expect(controller.recoveryFairText, '2');
       expect(controller.recoveryLowText, '1');
-      expect(controller.recoveryNote, '3 days off normal');
 
       await controller.selectPeriod(TrendPeriod.month);
       expect(controller.screenState, TrendsScreenState.recoveryMonth);
-      expect(controller.averageCaption, 'AVERAGE · 30 DAYS');
-      expect(controller.rangeLabel, 'NOV 1 – NOV 30');
       expect(controller.recoveryAverageText, '68');
       expect(controller.recoveryGoodText, '15');
-      expect(controller.recoveryNote, '15 good days');
 
       await controller.selectPeriod(TrendPeriod.sixMonths);
       expect(controller.screenState, TrendsScreenState.recoverySixMonths);
-      expect(controller.averageCaption, 'AVERAGE · 6 MONTHS');
-      expect(controller.rangeLabel, 'JUN 4 – NOV 30');
       expect(controller.recoveryAverageText, '66');
       expect(controller.recoveryGoodText, '96');
       expect(controller.recoveryLowText, '12');
@@ -161,8 +144,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.sleepDay);
       expect(controller.sleepScoreText, '86');
       expect(controller.sleepTotalText, '7h 46m');
-      expect(controller.sleepDurationCaption, '95% efficient');
-      expect(controller.sleepNote, 'woke 4 times');
       expect(controller.sleepStartText, '22:58');
       expect(controller.sleepEndText, '06:44');
       expect(controller.sleepLightText, '3h 51m');
@@ -170,14 +151,11 @@ void main() {
       expect(controller.sleepDeepText, '1h 38m');
       expect(controller.sleepAwakeText, '25m');
       expect(controller.sleepInBedText, '8h 11m');
-      expect(controller.sleepEfficiencyText, '95%');
-      expect(controller.sleepWokeText, '4 times');
+      expect(controller.sleepEfficiencyText, '95');
+      expect(controller.sleepWokeText, '4');
       expect(controller.sleepNapsText, '0');
-      expect(controller.sleepStressText, '8% · low');
-      expect(controller.sleepVsPriorText, '+4m asleep');
-      expect(controller.sleepStages, hasLength(1));
-      expect(controller.sleepStagesNote, '');
-      expect(controller.sleepStageTotalsNote, '');
+      expect(controller.sleepVsPriorText, '+4');
+      expect(controller.sleepDay.value!.stages, hasLength(1));
     });
 
     test('a cut timeline reports the partial stages state', () async {
@@ -190,13 +168,9 @@ void main() {
       await controller.selectMetric(TrendsMetric.sleep);
 
       expect(controller.screenState, TrendsScreenState.sleepStagesPartial);
-      expect(controller.sleepDurationCaption, 'partial stages');
-      expect(controller.sleepNote, 'timeline cut short');
       expect(controller.sleepAwakeText, '—');
       expect(controller.sleepWokeText, '—');
-      expect(controller.sleepStagesNote, 'Strap sent part of the timeline.');
-      expect(controller.sleepStageTotalsNote, 'Stage totals may be low.');
-      expect(controller.sleepStages, hasLength(1));
+      expect(controller.sleepDay.value!.stages, hasLength(1));
     });
 
     test('reports each range state and its averages', () async {
@@ -217,9 +191,8 @@ void main() {
       expect(controller.sleepAverageText, '81');
       expect(controller.sleepTodayValueText, '86');
       expect(controller.sleepAverageAsleepText, '7h 51m');
-      expect(controller.sleepAverageEfficiencyText, '93%');
+      expect(controller.sleepAverageEfficiencyText, '93');
       expect(controller.sleepShortNightsText, '22');
-      expect(controller.rangeLabel, 'NOV 24 – NOV 30');
 
       await controller.selectPeriod(TrendPeriod.month);
       expect(controller.screenState, TrendsScreenState.sleepMonth);
@@ -241,12 +214,7 @@ void main() {
 
       expect(controller.screenState, TrendsScreenState.stressDay);
       expect(controller.stressValueText, '32');
-      expect(controller.stressZoneText, 'LOW');
-      expect(controller.stressLatestText, 'latest 14:32');
-      expect(controller.stressNote, 'calm day');
-      expect(controller.stressHours, hasLength(24));
-      expect(controller.stressDuringSleepText, '12 · low');
-      expect(controller.stressDuringSleepSplitText, 'Low 70 · Med 25 · High 5');
+      expect(controller.stressDay.value!.hours, hasLength(24));
       expect(controller.stressWholeDayLowText, '15h 40m');
       expect(controller.stressWholeDayMediumText, '6h 30m');
       expect(controller.stressWholeDayHighText, '1h 50m');
@@ -274,7 +242,6 @@ void main() {
       expect(controller.stressLowText, '6');
       expect(controller.stressMediumText, '1');
       expect(controller.stressHighText, '0');
-      expect(controller.rangeLabel, 'NOV 24 – NOV 30');
 
       await controller.selectPeriod(TrendPeriod.month);
       expect(controller.screenState, TrendsScreenState.stressMonth);

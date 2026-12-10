@@ -16,11 +16,15 @@ abstract final class TdIcons {
   static const IconData chevronsUpDown = LucideIcons.chevronsUpDown;
   static const IconData cloud = LucideIcons.cloud;
   static const IconData grip = LucideIcons.grip;
+  static const IconData heart = LucideIcons.heart;
+  static const IconData heartPulse = LucideIcons.heartPulse;
   static const IconData house = LucideIcons.house;
   static const IconData info = LucideIcons.info;
   static const IconData layoutGrid = LucideIcons.layoutGrid;
+  static const IconData moon = LucideIcons.moon;
   static const IconData settings = LucideIcons.settings;
   static const IconData stethoscope = LucideIcons.stethoscope;
   static const IconData tags = LucideIcons.tags;
   static const IconData user = LucideIcons.user;
+  static const IconData wind = LucideIcons.wind;
 }
