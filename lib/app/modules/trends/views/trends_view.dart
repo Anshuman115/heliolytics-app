@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/recovery_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/sleep_trend_view.dart';
 
 /// The Trends page frame: top bar, metric switcher, period control, the
 /// selected metric body and the bottom nav.
@@ -52,7 +53,8 @@ class TrendsView extends GetView<TrendsController> {
 
   Widget _body() => switch (controller.metric.value) {
     TrendsMetric.recovery => RecoveryTrendView(controller: controller),
-    TrendsMetric.sleep || TrendsMetric.stress => const SizedBox.shrink(),
+    TrendsMetric.sleep => SleepTrendView(controller: controller),
+    TrendsMetric.stress => const SizedBox.shrink(),
   };
 }
 
@@ -84,7 +86,7 @@ class _MetricSwitcher extends StatelessWidget {
     final selected = controller.metric.value == metric;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: selected || metric != TrendsMetric.recovery
+      onTap: selected || metric == TrendsMetric.stress
           ? null
           : () => controller.selectMetric(metric),
       child: Container(
