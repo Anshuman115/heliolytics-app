@@ -14,7 +14,12 @@ import '../../../support/getx_test_helpers.dart';
 import 'component_harness.dart';
 
 const Size _fallbackFrameSize = Size(360, 760);
-const Set<String> _penFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
+const Set<String> _penFontFamilies = {
+  'Space Grotesk',
+  'Caveat',
+  'Space Mono',
+  'packages/lucide_icons_flutter/Lucide',
+};
 
 bool _penFontsLoaded = false;
 
