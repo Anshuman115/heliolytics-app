@@ -101,6 +101,7 @@ flutter:
     - assets/images/helio_strap.png
     - assets/fixtures/routes/
     - assets/fixtures/capabilities/
+    - assets/fixtures/demo/
 
   fonts:
     - family: Space Grotesk
