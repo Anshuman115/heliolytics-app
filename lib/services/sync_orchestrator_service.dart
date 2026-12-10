@@ -92,6 +92,7 @@ class SyncOrchestratorService extends GetxService {
       return;
     }
     if (_strapBusy) return;
+    if (_band.automaticConnectBlocked) return;
     if (!await _apiConfigured()) {
       syncLog('Auto-sync skipped: configure Cloud API in Settings first');
       return;
@@ -105,7 +106,11 @@ class SyncOrchestratorService extends GetxService {
     }
     // Let flutter_blue_plus finish post-hot-restart cleanup before connecting.
     await Future<void>.delayed(const Duration(milliseconds: 800));
-    if (await _auth.isSetupPending() || _strapBusy) return;
+    if (await _auth.isSetupPending() ||
+        _strapBusy ||
+        _band.automaticConnectBlocked) {
+      return;
+    }
     syncLog('Auto-sync: connecting to saved strap');
     await _sync();
   }

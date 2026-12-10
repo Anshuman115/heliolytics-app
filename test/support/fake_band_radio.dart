@@ -7,6 +7,7 @@ class FakeBandRadio implements BandRadio {
 
   BandRadioState state;
   int checks = 0;
+  int listeners = 0;
   final _changes = StreamController<BandRadioState>.broadcast();
 
   @override
@@ -16,5 +17,24 @@ class FakeBandRadio implements BandRadio {
   }
 
   @override
-  Stream<BandRadioState> get changes => _changes.stream;
+  Stream<BandRadioState> get changes => Stream<BandRadioState>.multi((
+    controller,
+  ) {
+    listeners++;
+    final sub = _changes.stream.listen(
+      controller.add,
+      onError: controller.addError,
+      onDone: controller.close,
+    );
+    controller.onCancel = () {
+      listeners--;
+      return sub.cancel();
+    };
+  });
+
+  /// Publishes an adapter change and updates [state].
+  void emit(BandRadioState next) {
+    state = next;
+    _changes.add(next);
+  }
 }

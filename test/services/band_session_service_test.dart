@@ -431,6 +431,129 @@ void main() {
     });
   });
 
+  group('Bluetooth-on wait and the key-rejection hold', () {
+    test('a ready event connects exactly once', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, session) = await _service(radio: radio);
+      await service.onAppResumed();
+      expect(session.connects, 0);
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+      expect(session.connects, 1);
+      expect(service.snapshot.value.linkState, BandLinkState.connected);
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+      expect(session.connects, 1);
+    });
+
+    test('two off failures arm one wait', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, session) = await _service(radio: radio);
+
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      expect(radio.listeners, 1);
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+      expect(session.connects, 1);
+    });
+
+    test('disconnect cancels the wait', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, session) = await _service(radio: radio);
+      await service.onAppResumed();
+      expect(radio.listeners, 1);
+
+      await service.disconnect();
+      radio.emit(BandRadioState.ready);
+      await _settle();
+
+      expect(session.connects, 0);
+      expect(radio.listeners, 0);
+    });
+
+    test('pause cancels the wait', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, session) = await _service(radio: radio);
+      await service.onAppResumed();
+      expect(radio.listeners, 1);
+
+      await service.onAppPaused();
+      radio.emit(BandRadioState.ready);
+      await _settle();
+
+      expect(session.connects, 0);
+      expect(radio.listeners, 0);
+    });
+
+    test('a rejected key blocks automatic connects only', () async {
+      final radio = FakeBandRadio();
+      final (service, session) = await _service(
+        failure: BandFailure.keyRejected,
+        radio: radio,
+      );
+
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      expect(service.automaticConnectBlocked, isTrue);
+      expect(session.connects, 1);
+
+      await service.onAppResumed();
+      expect(session.connects, 1);
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+      expect(session.connects, 1);
+
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      expect(session.connects, 2);
+
+      session.failure = null;
+      await service.pairingChanged();
+      expect(service.automaticConnectBlocked, isFalse);
+
+      await service.onAppResumed();
+      expect(session.connects, 3);
+      expect(service.snapshot.value.linkState, BandLinkState.connected);
+    });
+
+    test('the hold stops the armed Bluetooth-on wait', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, session) = await _service(radio: radio);
+      await service.onAppResumed();
+      expect(radio.listeners, 1);
+
+      radio.state = BandRadioState.ready;
+      session.failure = BandFailure.keyRejected;
+      await expectLater(
+        service.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      expect(service.automaticConnectBlocked, isTrue);
+      final connects = session.connects;
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+
+      expect(session.connects, connects);
+      expect(radio.listeners, 0);
+    });
+  });
+
   group('one current attempt (real transport, fake links)', () {
     test('delayed connect then disconnect never ends connected', () async {
       final rig = await _Rig.create(auto: false);

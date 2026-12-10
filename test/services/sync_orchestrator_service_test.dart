@@ -55,6 +55,7 @@ class _FetchLink extends BandLink {
 
 class _FakeSession extends BandSession {
   int connects = 0;
+  BandFailure? failure;
   TypeFetchOutcome outcome = TypeFetchOutcome.complete;
   _FetchLink? current;
 
@@ -70,6 +71,8 @@ class _FakeSession extends BandSession {
     required Uint8List authKey,
   }) async {
     connects++;
+    final f = failure;
+    if (f != null) return BandConnectFailed(f);
     return BandConnected(current = _FetchLink(outcome));
   }
 
@@ -448,6 +451,18 @@ void main() {
       final live = await h.band.open(BandSessionOp.liveHr);
       await expectSkipped(h, connects: 1);
       live.release();
+    });
+
+    test('after a rejected auth key', () async {
+      final h = await _harness();
+      h.session.failure = BandFailure.keyRejected;
+      await expectLater(
+        h.band.open(BandSessionOp.sync),
+        throwsA(isA<BandUnavailable>()),
+      );
+      expect(h.band.automaticConnectBlocked, isTrue);
+
+      await expectSkipped(h, connects: h.session.connects);
     });
 
     test('when the API is not configured', () async {

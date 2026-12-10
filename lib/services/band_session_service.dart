@@ -64,6 +64,20 @@ class BandSessionService extends GetxService {
   final BandRadio _radio;
   Future<BandLink>? _connecting;
 
+  /// Whether the app is in the foreground; the Bluetooth-on wait runs only
+  /// there.
+  bool _foreground = true;
+
+  /// Set when the strap rejected the auth key. Automatic connects wait for a
+  /// new pairing; a user operation still tries.
+  bool _keyRejected = false;
+
+  /// Armed while Bluetooth is off: one connect when it comes back on.
+  StreamSubscription<BandRadioState>? _bluetoothOnWait;
+
+  /// True while automatic connects must not run (the auth key was rejected).
+  bool get automaticConnectBlocked => _keyRejected;
+
   /// Bumped by every new attempt and every invalidation. An attempt whose
   /// number is no longer current is stale: it publishes nothing.
   int _generation = 0;
@@ -139,6 +153,7 @@ class BandSessionService extends GetxService {
   /// transport, which cancels its own attempt.
   int _invalidate() {
     _connecting = null;
+    _cancelBluetoothOnWait();
     return ++_generation;
   }
 
@@ -190,6 +205,7 @@ class BandSessionService extends GetxService {
       _binding = (link: link, mac: mac, key: key);
       unawaited(link.lost.then((_) => _onLinkLost(link)));
     }
+    _keyRejected = false;
     _state = _state.copyWith(
       linkState: BandLinkState.connected,
       clearError: true,
@@ -200,6 +216,10 @@ class BandSessionService extends GetxService {
   Never _fail(BandFailure failure, int attempt) {
     final message = bandFailureMessage(failure);
     if (attempt == _generation) {
+      if (failure == BandFailure.keyRejected) _keyRejected = true;
+      if (failure == BandFailure.bluetoothOff && _foreground) {
+        _armBluetoothOnWait();
+      }
       _state = _state.copyWith(
         linkState: BandLinkState.error,
         errorMessage: message,
@@ -207,6 +227,31 @@ class BandSessionService extends GetxService {
       );
     }
     throw BandUnavailable(message, failure: failure);
+  }
+
+  /// Waits for Bluetooth to come back on, then makes one attempt.
+  void _armBluetoothOnWait() {
+    if (_bluetoothOnWait != null) return;
+    _bluetoothOnWait = _radio.changes.listen((state) {
+      if (state != BandRadioState.ready) return;
+      _cancelBluetoothOnWait();
+      if (_keyRejected) return;
+      unawaited(_reconnectOnBluetoothOn());
+    });
+  }
+
+  void _cancelBluetoothOnWait() {
+    final wait = _bluetoothOnWait;
+    _bluetoothOnWait = null;
+    unawaited(wait?.cancel());
+  }
+
+  Future<void> _reconnectOnBluetoothOn() async {
+    try {
+      await _ensureConnected();
+    } on BandUnavailable {
+      // The snapshot carries the reason; the wait has no caller to tell.
+    }
   }
 
   Future<void> disconnect() async {
@@ -221,7 +266,10 @@ class BandSessionService extends GetxService {
   }
 
   /// Called after the saved strap or auth key changed.
-  Future<void> pairingChanged() => disconnect();
+  Future<void> pairingChanged() {
+    _keyRejected = false;
+    return disconnect();
+  }
 
   /// A link replaced or disconnected by the session is not "lost".
   void _onLinkLost(BandLink link) {
@@ -234,6 +282,8 @@ class BandSessionService extends GetxService {
   }
 
   Future<void> onAppResumed() async {
+    _foreground = true;
+    if (_keyRejected) return;
     try {
       await _ensureConnected();
     } on BandUnavailable {
@@ -242,6 +292,8 @@ class BandSessionService extends GetxService {
   }
 
   Future<void> onAppPaused() async {
+    _foreground = false;
+    _cancelBluetoothOnWait();
     if (_state.activeOp != BandSessionOp.none) return;
     await disconnect();
   }
