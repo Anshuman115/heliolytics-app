@@ -27,10 +27,11 @@ class LiveHrButton extends ConsumerWidget {
     }
 
     final isLive = live.isLive;
+    final isMonitoring = live.isMonitoring;
     return GestureDetector(
       onTap: () async {
         final notifier = ref.read(liveHrProvider.notifier);
-        if (isLive) {
+        if (isMonitoring) {
           await notifier.stopMonitoring();
           return;
         }
@@ -69,11 +70,14 @@ class LiveHrButton extends ConsumerWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                isLive ? 'LIVE' : 'START HR',
+                isLive
+                    ? 'LIVE'
+                    : (isMonitoring ? 'STOP HR' : 'START HR'),
                 style: HelioTypography.capsLabel.copyWith(
                   fontSize: 10,
-                  color:
-                      isLive ? HelioColors.restingHr : HelioColors.textMuted,
+                  color: isLive
+                      ? HelioColors.restingHr
+                      : HelioColors.textMuted,
                 ),
               ),
             ],

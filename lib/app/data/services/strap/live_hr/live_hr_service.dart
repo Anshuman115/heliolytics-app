@@ -1,0 +1,243 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:get/get.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+
+/// A live sample older than this is no longer labelled live.
+const Duration liveHrFreshnessLimit = Duration(seconds: 10);
+
+/// How often the freshness timer checks the age of the current sample.
+const Duration liveHrFreshnessCheckInterval = Duration(seconds: 2);
+
+const int liveHrSampleBufferMax = 60;
+
+enum LiveHrPhase {
+  /// Not monitoring. [LiveHrState.errorMessage] may explain why a start failed
+  /// or why the link was lost.
+  idle,
+
+  /// Taking the lease and opening the strap stream.
+  starting,
+
+  /// Streaming, but no valid sample has arrived yet in this run.
+  waiting,
+
+  /// The newest sample is no more than [liveHrFreshnessLimit] old.
+  fresh,
+
+  /// Monitoring is still running, but the newest sample expired.
+  stale,
+}
+
+class LiveHrSample {
+  final int bpm;
+  final DateTime at;
+
+  const LiveHrSample({required this.bpm, required this.at});
+}
+
+class LiveHrState {
+  final LiveHrPhase phase;
+
+  /// The newest valid sample of the current run. Kept after expiry so a screen
+  /// can show it with its timestamp instead of calling it live.
+  final int? bpm;
+  final DateTime? sampledAt;
+  final List<LiveHrSample> recentSamples;
+
+  /// Why live heart rate is not running, when a start failed or the strap
+  /// dropped. Cleared by the next start.
+  final String? errorMessage;
+
+  const LiveHrState({
+    this.phase = LiveHrPhase.idle,
+    this.bpm,
+    this.sampledAt,
+    this.recentSamples = const [],
+    this.errorMessage,
+  });
+
+  bool get isConnecting => phase == LiveHrPhase.starting;
+
+  bool get isMonitoring => phase != LiveHrPhase.idle;
+
+  /// True only while a sample of the current run is fresh.
+  bool get isLive => phase == LiveHrPhase.fresh;
+
+  bool get isWaiting => phase == LiveHrPhase.waiting;
+
+  bool get isStale => phase == LiveHrPhase.stale;
+}
+
+/// Owns the live heart-rate run: the band lease, the sample stream, the
+/// freshness clock and all teardown.
+class LiveHrService extends GetxService {
+  LiveHrService({required BandSessionService band, DateTime Function()? now})
+    : _band = band,
+      _now = now ?? DateTime.now;
+
+  final BandSessionService _band;
+  final DateTime Function() _now;
+
+  final Rx<LiveHrState> state = Rx<LiveHrState>(const LiveHrState());
+
+  StreamSubscription<int>? _bpmSub;
+  BandLease? _lease;
+  Timer? _freshness;
+
+  /// Bumped by every start, stop, loss and close so work from an older run
+  /// cannot update the state.
+  int _run = 0;
+
+  void _log(String message) => AppLogger.instance.log(message, tag: 'live_hr');
+
+  /// Whether the freshness check is still scheduled.
+  @visibleForTesting
+  bool get hasFreshnessTimer => _freshness?.isActive ?? false;
+
+  /// Starts a run. Calling it while a run is starting, waiting, fresh or stale
+  /// does nothing.
+  Future<void> startMonitoring() async {
+    if (state.value.isMonitoring) return;
+
+    final run = ++_run;
+    state.value = const LiveHrState(phase: LiveHrPhase.starting);
+    BandLease? lease;
+    try {
+      final opened = await _band.open(BandSessionOp.liveHr);
+      lease = opened;
+      if (run != _run) {
+        opened.release();
+        return;
+      }
+      final bpm = await opened.link.startLiveHeartRate();
+      if (run != _run) {
+        await opened.link.stopLiveHeartRate();
+        opened.release();
+        return;
+      }
+      _bpmSub = bpm.listen((value) => _onBpm(run, value));
+      _lease = opened;
+      opened.onLost(() => _onLinkLost(run, opened));
+      _freshness = Timer.periodic(
+        liveHrFreshnessCheckInterval,
+        (_) => _checkFreshness(run),
+      );
+      state.value = const LiveHrState(phase: LiveHrPhase.waiting);
+      _log('monitoring started');
+    } on BandUnavailable catch (e) {
+      _log('skipped — ${e.message}');
+      lease?.release();
+      if (run == _run) {
+        state.value = LiveHrState(
+          phase: LiveHrPhase.idle,
+          errorMessage: e.message,
+        );
+      }
+    } catch (e) {
+      _log('start failed: $e');
+      lease?.release();
+      if (run == _run) {
+        state.value = const LiveHrState(
+          phase: LiveHrPhase.idle,
+          errorMessage: 'Live heart rate could not start.',
+        );
+      }
+    }
+  }
+
+  void _onBpm(int run, int bpm) {
+    if (run != _run) return;
+    final at = _now();
+    final next = [
+      ...state.value.recentSamples,
+      LiveHrSample(bpm: bpm, at: at),
+    ];
+    if (next.length > liveHrSampleBufferMax) {
+      next.removeRange(0, next.length - liveHrSampleBufferMax);
+    }
+    state.value = LiveHrState(
+      phase: LiveHrPhase.fresh,
+      bpm: bpm,
+      sampledAt: at,
+      recentSamples: next,
+    );
+  }
+
+  void _checkFreshness(int run) {
+    if (run != _run) return;
+    final current = state.value;
+    final sampledAt = current.sampledAt;
+    if (current.phase != LiveHrPhase.fresh || sampledAt == null) return;
+    if (_now().difference(sampledAt) < liveHrFreshnessLimit) return;
+    state.value = LiveHrState(
+      phase: LiveHrPhase.stale,
+      bpm: current.bpm,
+      sampledAt: sampledAt,
+      recentSamples: current.recentSamples,
+    );
+    _log('live HR sample expired');
+  }
+
+  /// Stops the run and clears its value, samples and timers.
+  Future<void> stopMonitoring() async {
+    _run++;
+    _freshness?.cancel();
+    _freshness = null;
+    final sub = _bpmSub;
+    _bpmSub = null;
+    unawaited(sub?.cancel());
+    final lease = _lease;
+    _lease = null;
+    state.value = const LiveHrState();
+    if (lease != null) {
+      try {
+        await lease.link.stopLiveHeartRate();
+      } catch (e) {
+        _log('stop failed: $e');
+      }
+      lease.release();
+    }
+    _log('monitoring stopped');
+  }
+
+  void _onLinkLost(int run, BandLease lease) {
+    if (run != _run || !identical(_lease, lease)) return;
+    _run++;
+    _lease = null;
+    _freshness?.cancel();
+    _freshness = null;
+    final sub = _bpmSub;
+    _bpmSub = null;
+    unawaited(sub?.cancel());
+    lease.release();
+    state.value = const LiveHrState(
+      phase: LiveHrPhase.idle,
+      errorMessage: 'Strap disconnected. Live heart rate stopped.',
+    );
+    // The link is already down, so this cancels the stream without a write.
+    unawaited(lease.link.stopLiveHeartRate());
+    _log('link lost — monitoring stopped');
+  }
+
+  @override
+  void onClose() {
+    _run++;
+    _freshness?.cancel();
+    _freshness = null;
+    unawaited(_bpmSub?.cancel());
+    _bpmSub = null;
+    final lease = _lease;
+    _lease = null;
+    if (lease != null) {
+      unawaited(lease.link.stopLiveHeartRate());
+      lease.release();
+    }
+    state.value = const LiveHrState();
+    state.close();
+    super.onClose();
+  }
+}
