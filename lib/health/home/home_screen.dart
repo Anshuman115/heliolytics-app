@@ -97,7 +97,7 @@ class HomeScreen extends ConsumerWidget {
             MetricCatalog.restingHr, MetricCatalog.hrv, MetricCatalog.spo2,
             MetricCatalog.stress, MetricCatalog.temperature,
           ],
-          onHealthTap: () => Get.toNamed(Routes.healthMonitor(dayKey)),
+          onHealthTap: () => Get.toNamed(Routes.body(dayKey)),
           onStressTap: () => Get.toNamed(Routes.stress(dayKey)),
         ),
         const SizedBox(height: HelioSpacing.xl),
@@ -120,5 +120,4 @@ class HomeScreen extends ConsumerWidget {
       ],
     );
   }
-
 }

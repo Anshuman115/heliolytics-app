@@ -1,0 +1,49 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
+
+/// The Trends page as the shell's Health tab shows it.
+///
+/// The route owns an untagged controller; this tab keeps its own under a tag
+/// so a trends page opened later never picks it up.
+class TrendsTabView extends StatefulWidget {
+  const TrendsTabView({super.key});
+
+  @override
+  State<TrendsTabView> createState() => _TrendsTabViewState();
+}
+
+class _TrendsTabViewState extends State<TrendsTabView> {
+  static const String _tag = 'trends-tab';
+
+  final TrendsController _controller = TrendsController(
+    TrendsService(
+      dailyMetrics: Get.find<DailyMetricsService>(),
+      series: Get.find<MetricSeriesService>(),
+      sleep: Get.find<SleepService>(),
+    ),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    Get.put<TrendsController>(_controller, tag: _tag);
+  }
+
+  @override
+  void dispose() {
+    Get.delete<TrendsController>(tag: _tag, force: true);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const TrendsView(tag: _tag);
+}

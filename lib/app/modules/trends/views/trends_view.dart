@@ -42,7 +42,10 @@ const List<(TrendsMetric?, String)> _metricOrder = [
 /// The Trends page frame: top bar, metric switcher, period control, the
 /// selected metric body and the bottom nav.
 class TrendsView extends GetView<TrendsController> {
-  const TrendsView({super.key});
+  const TrendsView({super.key, this.tag});
+
+  @override
+  final String? tag;
 
   @override
   Widget build(BuildContext context) {
