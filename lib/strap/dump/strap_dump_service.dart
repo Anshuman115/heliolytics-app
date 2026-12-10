@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:heliolytics/core/app_paths.dart';
 import 'package:heliolytics/strap/link/band_link.dart';
+import 'package:heliolytics/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
@@ -32,7 +34,6 @@ class StrapDumpService {
     required String mac,
     DumpProgress? onProgress,
   }) async {
-    final sw = Stopwatch()..start();
     final since = DateTime.now().subtract(const Duration(days: dumpWindowDays));
 
     final appDir = await getApplicationDocumentsDirectory();
@@ -45,7 +46,31 @@ class StrapDumpService {
     await dumpDir.create(recursive: true);
     log('Dump dir: ${dumpDir.path}');
 
+    return dumpTo(
+      dumpDir,
+      fetch: link.dumpCode,
+      battery: () => link.batteryPercent,
+      mac: mac,
+      since: since,
+      onProgress: onProgress,
+    );
+  }
+
+  /// Walks every type code into [dir]. Bytes are kept for every outcome; a
+  /// disconnected or fast-charging strap stops the walk at that code.
+  @visibleForTesting
+  Future<DumpResult> dumpTo(
+    Directory dir, {
+    required Future<TypeFetchResult> Function(int code, DateTime since) fetch,
+    required int? Function() battery,
+    required String mac,
+    required DateTime since,
+    DumpProgress? onProgress,
+  }) async {
+    final sw = Stopwatch()..start();
     final codeBytes = <String, int>{};
+    final incomplete = <String, String>{};
+    String? stoppedAt;
     var totalBytes = 0;
 
     for (var i = 0; i < dumpTypeCodeCount; i++) {
@@ -57,22 +82,40 @@ class StrapDumpService {
       onProgress?.call(i, dumpTypeCodeCount, codeHex);
 
       try {
-        final result = await link.dumpCode(code, since);
+        final result = await fetch(code, since);
         final raw = result.raw;
+        final outcome = result.outcome;
+
+        if (outcome != TypeFetchOutcome.complete) {
+          incomplete[codeHex] = outcome.name;
+          if (outcome == TypeFetchOutcome.disconnected ||
+              outcome == TypeFetchOutcome.fastCharge) {
+            stoppedAt = codeHex;
+          }
+        }
 
         if (raw.isNotEmpty) {
-          final file = File(p.join(dumpDir.path, strapRawFileName(code)));
+          final file = File(p.join(dir.path, strapRawFileName(code)));
           await file.writeAsBytes(raw);
           codeBytes[codeHex] = raw.length;
           totalBytes += raw.length;
-          log('  ✓ $codeHex: ${raw.length} bytes');
-        } else {
+          if (outcome == TypeFetchOutcome.complete) {
+            log('  ✓ $codeHex: ${raw.length} bytes');
+          } else {
+            log('  ⚠ $codeHex: incomplete (${outcome.name}), '
+                '${raw.length} bytes kept');
+          }
+        } else if (outcome == TypeFetchOutcome.complete) {
           log('  — $codeHex: empty');
+        } else {
+          log('  ⚠ $codeHex: incomplete (${outcome.name})');
         }
       } catch (e) {
         // One bad code must not abort the other 254.
         log('  ✗ $codeHex: ERROR — $e');
       }
+
+      if (stoppedAt != null) break;
     }
 
     final manifest = {
@@ -80,12 +123,14 @@ class StrapDumpService {
       'mac': mac,
       'windowDays': dumpWindowDays,
       'since': since.toIso8601String(),
-      'battery': link.batteryPercent,
+      'battery': battery(),
       'totalBytes': totalBytes,
       'nonEmptyCodes': codeBytes.length,
+      'incomplete': incomplete,
+      if (stoppedAt != null) 'stoppedAt': stoppedAt,
       'codes': codeBytes,
     };
-    final manifestFile = File(p.join(dumpDir.path, 'manifest.json'));
+    final manifestFile = File(p.join(dir.path, 'manifest.json'));
     await manifestFile.writeAsString(
       const JsonEncoder.withIndent('  ').convert(manifest),
     );
@@ -95,6 +140,6 @@ class StrapDumpService {
         '${(totalBytes / 1024).toStringAsFixed(1)} KB in '
         '${sw.elapsed.inSeconds}s');
 
-    return DumpResult(dumpDir: dumpDir.path, codeBytes: codeBytes);
+    return DumpResult(dumpDir: dir.path, codeBytes: codeBytes);
   }
 }
