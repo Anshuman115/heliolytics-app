@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/breath_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/heart_rate_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/hrv_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/recovery_trend_view.dart';
@@ -27,7 +28,7 @@ const List<(TrendsMetric?, String)> _metricOrder = [
   (TrendsMetric.rhr, 'RHR'),
   (TrendsMetric.heartRate, 'Heart rate'),
   (TrendsMetric.spo2, 'SpO2'),
-  (null, 'Breath'),
+  (TrendsMetric.breath, 'Breath'),
   (null, 'Temp'),
   (null, 'Load'),
   (null, 'Calories'),
@@ -95,8 +96,7 @@ class TrendsView extends GetView<TrendsController> {
     TrendsMetric.rhr => RhrTrendView(controller: controller),
     TrendsMetric.heartRate => HeartRateTrendView(controller: controller),
     TrendsMetric.spo2 => Spo2TrendView(controller: controller),
-    // Breath view: ticket 031 step 2.
-    TrendsMetric.breath => Spo2TrendView(controller: controller),
+    TrendsMetric.breath => BreathTrendView(controller: controller),
   };
 }
 

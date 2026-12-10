@@ -237,6 +237,58 @@ void main() {
     expect(find.text('180'), findsOneWidget);
   });
 
+  testWidgets('Breath Day shows the rate, spread and shaded normal range', (
+    tester,
+  ) async {
+    await _pump(tester, TrendsMetric.breath, TrendPeriod.day);
+
+    expect(find.text('TODAY · AVERAGE'), findsOneWidget);
+    expect(find.text('14.2'), findsWidgets);
+    expect(find.text('12.8'), findsOneWidget);
+    expect(find.text('16.4'), findsOneWidget);
+    expect(find.text('402'), findsOneWidget);
+    expect(find.text('br/min'), findsOneWidget);
+    expect(find.text('Normal range shaded · 12–16'), findsOneWidget);
+    expect(find.byType(LineChart), findsOneWidget);
+  });
+
+  testWidgets('Breath W shows the week average and stats', (tester) async {
+    await _pump(tester, TrendsMetric.breath, TrendPeriod.week);
+
+    expect(find.text('AVERAGE · 7 DAYS'), findsOneWidget);
+    expect(find.text('14.6'), findsOneWidget);
+    expect(find.text('14.2'), findsOneWidget);
+    expect(find.text('NOV 24 – NOV 30'), findsOneWidget);
+    expect(find.text('DAYS'), findsOneWidget);
+    expect(find.text('13.9'), findsOneWidget);
+    expect(find.text('16.1'), findsOneWidget);
+    expect(find.text('Normal range shaded · 12–16'), findsNothing);
+  });
+
+  testWidgets('Breath M shows the month average and stats', (tester) async {
+    await _pump(tester, TrendsMetric.breath, TrendPeriod.month);
+
+    expect(find.text('AVERAGE · 30 DAYS'), findsOneWidget);
+    expect(find.text('14.7'), findsOneWidget);
+    expect(find.text('NOV 1 – NOV 30'), findsOneWidget);
+    expect(find.text('30'), findsOneWidget);
+    expect(find.text('13.8'), findsOneWidget);
+    expect(find.text('16.1'), findsOneWidget);
+  });
+
+  testWidgets('Breath 6M shows the six-month average and stats', (
+    tester,
+  ) async {
+    await _pump(tester, TrendsMetric.breath, TrendPeriod.sixMonths);
+
+    expect(find.text('AVERAGE · 6 MONTHS'), findsOneWidget);
+    expect(find.text('14.8'), findsOneWidget);
+    expect(find.text('JUN 4 – NOV 30'), findsOneWidget);
+    expect(find.text('180'), findsOneWidget);
+    expect(find.text('12.8'), findsOneWidget);
+    expect(find.text('16.4'), findsOneWidget);
+  });
+
   testWidgets('SDNN RMSSD selected shows the pills and the RMSSD stats', (
     tester,
   ) async {
