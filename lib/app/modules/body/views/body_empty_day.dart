@@ -98,7 +98,7 @@ class BodyEmptyDay extends StatelessWidget {
             child: TdButton(
               label: BodyCopy.syncNow,
               icon: TdIcons.refreshCw,
-              onPressed: controller.load,
+              onPressed: controller.syncNow,
             ),
           ),
         ],

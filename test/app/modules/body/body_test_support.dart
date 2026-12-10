@@ -15,6 +15,8 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
 
 const String bodyDay = '2026-11-30';
@@ -36,6 +38,8 @@ class _MockYourNormal extends Mock implements YourNormalService {}
 class _MockAuthStorage extends Mock implements AuthKeyStorage {}
 
 class _MockBandSession extends Mock implements BandSessionService {}
+
+class _MockSync extends Mock implements SyncOrchestratorService {}
 
 /// The real live service with the strap stream replaced by the test's state.
 class FakeLiveHr extends LiveHrService {
@@ -64,12 +68,14 @@ class BodyFixture {
   final _MockSeries _series = _MockSeries();
   final _MockYourNormal _normal = _MockYourNormal();
   final _MockAuthStorage _auth = _MockAuthStorage();
+  final _MockSync _sync = _MockSync();
   final FakeLiveHr liveHr = FakeLiveHr();
 
   DailyMetricsService get metricsService => _metrics;
   MetricSeriesService get seriesService => _series;
   YourNormalService get normalService => _normal;
   AuthKeyStorage get authStorage => _auth;
+  SyncOrchestratorService get sync => _sync;
 
   bool _pending = false;
   bool _fails = false;
@@ -220,6 +226,7 @@ class BodyFixture {
       (_) async => bodyNow().subtract(const Duration(minutes: 12)),
     );
     when(() => _auth.readBattery()).thenAnswer((_) async => 84);
+    when(() => _sync.connect()).thenAnswer((_) async => const SyncNothingNew());
 
     final controller = BodyController(
       dayKey: bodyDay,
@@ -228,6 +235,7 @@ class BodyFixture {
       normal: _normal,
       auth: _auth,
       liveHr: liveHr,
+      sync: _sync,
       now: bodyNow,
     );
     if (_priorSample) {
