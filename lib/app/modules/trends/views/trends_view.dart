@@ -17,6 +17,7 @@ import 'package:heliolytics/app/modules/trends/views/rhr_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/sleep_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/spo2_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/stress_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/temp_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/unknown_metric_view.dart';
 
 /// Every metric of the switcher, in Pen order. A null metric belongs to a row
@@ -106,7 +107,7 @@ class TrendsView extends GetView<TrendsController> {
           TrendsMetric.heartRate => HeartRateTrendView(controller: controller),
           TrendsMetric.spo2 => Spo2TrendView(controller: controller),
           TrendsMetric.breath => BreathTrendView(controller: controller),
-          TrendsMetric.temp ||
+          TrendsMetric.temp => TempTrendView(controller: controller),
           TrendsMetric.load ||
           TrendsMetric.calories ||
           TrendsMetric.avgHr ||

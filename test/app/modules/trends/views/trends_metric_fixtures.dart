@@ -135,6 +135,19 @@ TrendsController metricControllerSync({
     ),
   );
   when(
+    () => service.tempDay(any()),
+  ).thenAnswer((_) async => tempDayFixture());
+  when(
+    () => service.tempTrend(
+      dayKey: any(named: 'dayKey'),
+      period: any(named: 'period'),
+    ),
+  ).thenAnswer(
+    (invocation) async => tempTrendFixture(
+      invocation.namedArguments[#period] as TrendPeriod,
+    ),
+  );
+  when(
     () => service.sdnn(
       dayKey: any(named: 'dayKey'),
       period: any(named: 'period'),
@@ -436,3 +449,120 @@ List<double> _breathWave(int days, double base) => [
 ];
 
 const _offsets = <double>[0, 2, 1, 3, 0, -1, 1, 2, 0, -2, 1, 2, 3, 1, 0, -1, -2, 0, 1, 2];
+
+TempDaySummary tempDayFixture() => TempDaySummary(
+  minute: MetricDaySummary(
+    dayKey: metricDayKey,
+    value: 0.1,
+    average: 0.1,
+    min: -0.2,
+    max: 0.4,
+    points: 412,
+    baseline: 0,
+    chart: [
+      for (var index = 0; index < 90; index++)
+        TrendChartPoint(
+          x: 330 + index.toDouble(),
+          value: 0.1 + _offsets[index % _offsets.length] / 10,
+        ),
+    ],
+  ),
+  nightsInRange: 24,
+);
+
+MetricTrendSummary tempTrendFixture(TrendPeriod period) => switch (period) {
+  TrendPeriod.day => throw ArgumentError('Day uses tempDayFixture'),
+  TrendPeriod.week => _bandedTrend(
+    from: '2026-11-24',
+    average: 0.171,
+    today: 0.2,
+    min: -0.6,
+    max: 0.6,
+    days: 7,
+    dailyValues: const [0.1, 0.2, -0.6, 0.3, 0.6, 0.4, 0.2],
+    line: const [0.1, 0.2, -0.6, 0.3, 0.6, 0.4, 0.2],
+  ),
+  TrendPeriod.month => _bandedTrend(
+    from: '2026-11-01',
+    average: 0.1,
+    today: 0.1,
+    min: -0.6,
+    max: 0.6,
+    days: 30,
+    dailyValues: _monthTempValues(),
+    line: [for (final value in _monthTempValues()) value ?? 0],
+  ),
+  TrendPeriod.sixMonths => _bandedTrend(
+    from: '2026-06-04',
+    average: 0.1,
+    today: 0.2,
+    min: -0.6,
+    max: 0.6,
+    days: 180,
+    dailyValues: _sixMonthTempValues(),
+    line: const [
+      0.1, 0.1, 0.61, 0.1, 0.1, -0.59, 0.1, 0.1, 0.61, 0.1, 0.1, 0.1,
+    ],
+  ),
+};
+
+/// Thirty days with 24 in range, 5 high and 1 low, matching the Pen tiles.
+List<double?> _monthTempValues() {
+  final values = List<double?>.filled(30, 0.1);
+  for (final index in const [0, 1, 4, 5, 17]) {
+    values[index] = 0.6;
+  }
+  values[10] = -0.6;
+  return values;
+}
+
+/// 180 days whose twelve buckets read good, good, high, good, good, low,
+/// good, good, high, good, good, good. The day counts stay 149 in range,
+/// 23 high and 8 low like the Pen tiles.
+List<double?> _sixMonthTempValues() {
+  final values = <double?>[
+    ...List<double>.filled(6, 0.1),
+    ...List<double>.filled(9, 0.51),
+    ...List<double>.filled(15, 0.1),
+    ...List<double>.filled(8, 0.1),
+    ...List<double>.filled(7, 1.2),
+    ...List<double>.filled(15, 0.1),
+    ...List<double>.filled(15, 0.1),
+    ...List<double>.filled(8, -1.2),
+    ...List<double>.filled(7, 0.1),
+    ...List<double>.filled(15, 0.1),
+    ...List<double>.filled(15, 0.1),
+    ...List<double>.filled(8, 0.1),
+    ...List<double>.filled(7, 1.2),
+    ...List<double>.filled(45, 0.1),
+  ];
+  return values;
+}
+
+MetricTrendSummary _bandedTrend({
+  required String from,
+  required double average,
+  required double today,
+  required double min,
+  required double max,
+  required int days,
+  required List<double?> dailyValues,
+  required List<double> line,
+}) => MetricTrendSummary(
+  fromDayKey: from,
+  toDayKey: metricDayKey,
+  today: today,
+  average: average,
+  min: min,
+  max: max,
+  daysWithData: days,
+  points: [
+    for (final value in line)
+      TrendPoint(
+        fromDayKey: metricDayKey,
+        toDayKey: metricDayKey,
+        value: value,
+      ),
+  ],
+  dailyValues: dailyValues,
+);

@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 
 /// The hero at the top of a metric frame: a caption, an optional Today chip,
@@ -120,9 +122,13 @@ class TrendHero extends StatelessWidget {
 
 /// One stat tile of a metric frame: a caption and a bold value.
 class TrendStats extends StatelessWidget {
-  const TrendStats({super.key, required this.tiles});
+  const TrendStats({super.key, required this.tiles, this.large = false});
 
   final List<(String, String)> tiles;
+
+  /// The taller tile the Day and M frames draw: 58 high with a value-size
+  /// number instead of 50 high with a title-size number.
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
@@ -133,9 +139,11 @@ class TrendStats extends StatelessWidget {
         for (final (label, value) in tiles)
           Expanded(
             child: Container(
-              height: TdSize.sp40 + TdSize.sp10,
-              padding: const EdgeInsets.symmetric(
-                vertical: TdSize.sp8,
+              height: large
+                  ? TdSize.sp40 + TdSize.sp18
+                  : TdSize.sp40 + TdSize.sp10,
+              padding: EdgeInsets.symmetric(
+                vertical: large ? TdSize.sp9 : TdSize.sp8,
                 horizontal: TdSize.sp10,
               ),
               decoration: BoxDecoration(
@@ -144,17 +152,17 @@ class TrendStats extends StatelessWidget {
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: TdSize.sp1,
+                spacing: large ? TdSize.sp2 : TdSize.sp1,
                 children: [
                   Text(
                     label,
                     maxLines: 1,
                     style: TextStyle(
                       fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsXs,
+                      fontSize: large ? TdSize.fsCaption : TdSize.fsXs,
                       fontWeight: TdWeight.fwRegular,
                       color: td.mut,
-                      letterSpacing: 0.7,
+                      letterSpacing: large ? 0 : 0.7,
                     ),
                   ),
                   Text(
@@ -162,7 +170,7 @@ class TrendStats extends StatelessWidget {
                     maxLines: 1,
                     style: TextStyle(
                       fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsTitleSm,
+                      fontSize: large ? TdSize.fsValue : TdSize.fsTitleSm,
                       fontWeight: TdWeight.fwBold,
                       color: td.ink,
                     ),
@@ -171,6 +179,39 @@ class TrendStats extends StatelessWidget {
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// Three band tiles: a label and its count, from a period's band counts.
+///
+/// The labels carry the metric's own wording, so the same tiles read In range
+/// / High / Low for Temp and Hard / Steady / Easy for Load.
+class TrendBandTiles extends StatelessWidget {
+  const TrendBandTiles({
+    super.key,
+    required this.counts,
+    required this.labels,
+    this.large = false,
+  });
+
+  final BandCounts counts;
+
+  /// The three tile labels, in good, fair and low order.
+  final List<String> labels;
+
+  /// Draws the taller 58 px tiles the Day and M frames use.
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    return TrendStats(
+      large: large,
+      tiles: [
+        (labels[0], counts.good.toString()),
+        (labels[1], counts.fair.toString()),
+        (labels[2], counts.low.toString()),
       ],
     );
   }
@@ -470,3 +511,161 @@ const List<double> trendUnavailableBars = [
   10, 41, 30, 19, 50, 39, 28, 17, 48, 37, 26, 15, 46, 35, 24, 13, 44, 33, 22,
   11, 42, 31,
 ];
+
+/// The card that holds a metric's band dots.
+///
+/// W and M draw one dot per day and 6M draws one dot per fifteen-day bucket.
+/// A null band is an empty ring, and the last dot is always today.
+class TrendDotsCard extends StatelessWidget {
+  const TrendDotsCard({
+    super.key,
+    required this.title,
+    required this.chipWord,
+    required this.dots,
+  });
+
+  final String title;
+
+  /// The word after the count in the head pill, e.g. normal or steady.
+  final String chipWord;
+
+  final List<TrendBand?> dots;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final normal = dots.where((band) => band == TrendBand.good).length;
+    final perRow = dots.length > 12 ? 10 : dots.length;
+    final rowGap = dots.length == 12 ? TdSize.sp4 : TdSize.sp8;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp14,
+        horizontal: TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp12,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              TrendCaption(title),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: TdSize.sp6,
+                  horizontal: TdSize.sp12,
+                ),
+                decoration: BoxDecoration(
+                  color: td.well,
+                  borderRadius: BorderRadius.circular(TdSize.rPill),
+                ),
+                child: Text(
+                  '$normal $chipWord',
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsSm,
+                    fontWeight: TdWeight.fwBold,
+                    color: td.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: TdSize.sp8,
+            children: [
+              for (var start = 0; start < dots.length; start += perRow)
+                Row(
+                  spacing: rowGap,
+                  children: [
+                    for (
+                      var index = start;
+                      index < dots.length && index < start + perRow;
+                      index++
+                    )
+                      TdDot(
+                        kind: _kind(dots[index], index == dots.length - 1),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  DotKind _kind(TrendBand? band, bool today) {
+    if (today) return DotKind.today;
+    return switch (band) {
+      TrendBand.good => DotKind.good,
+      TrendBand.fair => DotKind.fair,
+      TrendBand.low => DotKind.low,
+      null => DotKind.empty,
+    };
+  }
+}
+
+/// The card of labelled rows a Day frame draws below its chart.
+class TrendRowsCard extends StatelessWidget {
+  const TrendRowsCard({super.key, required this.rows});
+
+  final List<(String, String)> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp8,
+        horizontal: TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (label, value) in rows)
+            SizedBox(
+              height: TdSize.sp40 + TdSize.sp1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: TdSize.sp11),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBody,
+                        fontWeight: TdWeight.fwRegular,
+                        color: td.mut,
+                      ),
+                    ),
+                    Text(
+                      value,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBodyLg,
+                        fontWeight: TdWeight.fwBold,
+                        color: td.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
