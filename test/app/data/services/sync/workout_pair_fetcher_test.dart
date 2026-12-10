@@ -24,8 +24,6 @@ class _ScriptedStrap {
 
   Future<TypeFetchResult> exchange(int code, DateTime since) async {
     requests.add((code: code, since: since));
-    expect(since.second, 0, reason: 'STARTs are minute aligned');
-    expect(since.millisecond, 0, reason: 'STARTs are minute aligned');
     if (_served >= steps.length) {
       fail(
         'unexpected exchange 0x${code.toRadixString(16)} at '
@@ -55,12 +53,12 @@ class _Workout {
   final DateTime start;
 }
 
-/// A strap whose summary answer depends on the requested wire minute: it
-/// answers with the first workout whose start minute is at or after the
-/// request, so a same-minute request returns the same page. [repeat] returns
-/// the same first page whatever is asked.
-class _MinuteStrap {
-  _MinuteStrap({required this.workouts, this.repeat = false});
+/// A strap whose summary answer depends on the requested START: it answers
+/// with the first workout whose start is at or after the request, so the same
+/// request returns the same page. [repeat] returns the same first page
+/// whatever is asked.
+class _CursorStrap {
+  _CursorStrap({required this.workouts, this.repeat = false});
 
   final List<_Workout> workouts;
   final bool repeat;
@@ -70,8 +68,6 @@ class _MinuteStrap {
 
   Future<TypeFetchResult> exchange(int code, DateTime since) async {
     requests.add((code: code, since: since));
-    expect(since.second, 0, reason: 'STARTs are minute aligned');
-    expect(since.millisecond, 0, reason: 'STARTs are minute aligned');
     if (code == 0x06) {
       expect(
         _summaryRequest != null && since.isAtSameMomentAs(_summaryRequest!),
@@ -104,9 +100,8 @@ class _MinuteStrap {
   }
 
   _Workout? _firstSince(DateTime since) {
-    final minute = _minute(since);
     for (final workout in workouts) {
-      if (!_minute(workout.start).isBefore(minute)) return workout;
+      if (!workout.start.isBefore(since)) return workout;
     }
     return null;
   }
@@ -118,11 +113,6 @@ class _MinuteStrap {
     roundStart: null,
     roundSegments: const <SyncPageAnchor>[],
   );
-}
-
-DateTime _minute(DateTime at) {
-  final utc = at.toUtc();
-  return DateTime.utc(utc.year, utc.month, utc.day, utc.hour, utc.minute);
 }
 
 void main() {
@@ -169,12 +159,13 @@ void main() {
   ));
 
   final minuteAfter = start.add(const Duration(minutes: 1));
+  final nextSecond = start.add(const Duration(seconds: 1));
 
   test('a summary is followed by its detail at the same cursor', () async {
     final strap = _ScriptedStrap([
       summary(start, at: header),
       detail(start),
-      emptySummary(minuteAfter),
+      emptySummary(nextSecond),
     ]);
 
     final job = await WorkoutPairFetcher(
@@ -185,7 +176,7 @@ void main() {
     expect(strap.requests.map((r) => (r.code, r.since)), [
       (0x05, start),
       (0x06, start),
-      (0x05, minuteAfter),
+      (0x05, nextSecond),
     ]);
     expect(job.outcome, TypeFetchOutcome.complete);
     expect(job.failed, isFalse);
@@ -204,9 +195,9 @@ void main() {
     final strap = _ScriptedStrap([
       summary(start, at: header),
       detail(start),
-      summary(minuteAfter, at: late, raw: _summaryBlob(lateTrack)),
-      detail(minuteAfter),
-      emptySummary(DateTime.utc(2026, 6, 22, 14, 17)),
+      summary(nextSecond, at: late, raw: _summaryBlob(lateTrack)),
+      detail(nextSecond),
+      emptySummary(late.add(const Duration(seconds: 1))),
     ]);
 
     final job = await WorkoutPairFetcher(
@@ -214,7 +205,7 @@ void main() {
       now: () => farNow,
     ).fetch(start);
 
-    expect(strap.requests[2], (code: 0x05, since: minuteAfter));
+    expect(strap.requests[2], (code: 0x05, since: nextSecond));
     expect(job.summarySegments.map((s) => s.byteOffset), [
       0,
       summaryBytes.length,
@@ -231,9 +222,9 @@ void main() {
     final strap = _ScriptedStrap([
       summary(start, at: header),
       detail(start),
-      summary(secondHeader, at: secondHeader, raw: _summaryBlob(secondTrack)),
-      detail(secondHeader, at: secondHeader),
-      emptySummary(DateTime.utc(2026, 6, 22, 14, 12)),
+      summary(nextSecond, at: secondHeader, raw: _summaryBlob(secondTrack)),
+      detail(nextSecond, at: secondHeader),
+      emptySummary(secondHeader.add(const Duration(seconds: 1))),
     ]);
 
     final job = await WorkoutPairFetcher(
@@ -254,6 +245,7 @@ void main() {
     final strap = _ScriptedStrap([
       summary(start, at: header, raw: _summaryBlob(track)),
       detail(start),
+      emptySummary(nextSecond),
     ]);
 
     final job = await WorkoutPairFetcher(
@@ -289,7 +281,7 @@ void main() {
         summary(start, at: header),
         detail(start),
         summary(
-          minuteAfter,
+          nextSecond,
           outcome: TypeFetchOutcome.badPage,
           raw: Uint8List(0),
         ),
@@ -312,9 +304,9 @@ void main() {
     final next = minuteAfter;
     final strap = _ScriptedStrap([
       summary(start, at: header, raw: Uint8List.fromList([1, 2, 3])),
-      summary(next, at: next),
-      detail(next),
-      emptySummary(DateTime.utc(2026, 6, 22, 14, 12)),
+      summary(nextSecond, at: next),
+      detail(nextSecond),
+      emptySummary(next.add(const Duration(seconds: 1))),
     ]);
 
     final job = await WorkoutPairFetcher(
@@ -324,9 +316,9 @@ void main() {
 
     expect(strap.requests.map((r) => (r.code, r.since)), [
       (0x05, start),
-      (0x05, next),
-      (0x06, next),
-      (0x05, DateTime.utc(2026, 6, 22, 14, 12)),
+      (0x05, nextSecond),
+      (0x06, nextSecond),
+      (0x05, next.add(const Duration(seconds: 1))),
     ], reason: 'no detail is fetched for the skipped summary');
     expect(job.failed, isFalse);
     expect(job.incomplete, TypeFetchOutcome.badPage);
@@ -341,12 +333,12 @@ void main() {
         summary(start, at: header),
         detail(start),
         summary(
-          minuteAfter,
+          nextSecond,
           at: minuteAfter,
           raw: _summaryBlob(DateTime.utc(2026, 6, 22, 14, 17)),
         ),
         detail(
-          minuteAfter,
+          nextSecond,
           outcome: TypeFetchOutcome.refused,
           raw: Uint8List(0),
         ),
@@ -370,7 +362,7 @@ void main() {
     final strap = _ScriptedStrap([
       summary(start, at: header),
       detail(start, raw: Uint8List(0)),
-      emptySummary(minuteAfter),
+      emptySummary(nextSecond),
     ]);
 
     final job = await WorkoutPairFetcher(
@@ -391,7 +383,7 @@ void main() {
     final strap = _ScriptedStrap([
       summary(start, at: header),
       detail(start, raw: oddDetail),
-      emptySummary(minuteAfter),
+      emptySummary(nextSecond),
     ]);
 
     final job = await WorkoutPairFetcher(
@@ -409,8 +401,8 @@ void main() {
     final strap = _ScriptedStrap([
       summary(start, at: header),
       detail(start),
-      summary(minuteAfter, at: header, raw: _summaryBlob(newTrack)),
-      detail(minuteAfter),
+      summary(nextSecond, at: header, raw: _summaryBlob(newTrack)),
+      detail(nextSecond),
     ]);
 
     final job = await WorkoutPairFetcher(
@@ -462,13 +454,13 @@ void main() {
     expect(job.summaryRaw, isEmpty);
   });
 
-  group('minute-aligned STARTs', () {
+  group('exact-second STARTs', () {
     final a = DateTime.utc(2026, 6, 22, 2, 20, 16);
     final b = DateTime.utc(2026, 6, 22, 5);
     final now = DateTime.utc(2026, 6, 22, 9);
 
     test('a mark past a workout does not refetch it', () async {
-      final strap = _MinuteStrap(workouts: [_Workout(a), _Workout(b)]);
+      final strap = _CursorStrap(workouts: [_Workout(a), _Workout(b)]);
 
       final job = await WorkoutPairFetcher(
         fetchExchange: strap.exchange,
@@ -476,9 +468,9 @@ void main() {
       ).fetch(a.add(const Duration(seconds: 1)));
 
       expect(strap.requests, [
-        (code: 0x05, since: DateTime.utc(2026, 6, 22, 2, 21)),
-        (code: 0x06, since: DateTime.utc(2026, 6, 22, 2, 21)),
-        (code: 0x05, since: DateTime.utc(2026, 6, 22, 5, 1)),
+        (code: 0x05, since: a.add(const Duration(seconds: 1))),
+        (code: 0x06, since: a.add(const Duration(seconds: 1))),
+        (code: 0x05, since: b.add(const Duration(seconds: 1))),
       ]);
       expect(job.summaryRaw, _summaryBlob(b));
       expect(
@@ -488,7 +480,7 @@ void main() {
     });
 
     test('a start before both workouts stores each exactly once', () async {
-      final strap = _MinuteStrap(workouts: [_Workout(a), _Workout(b)]);
+      final strap = _CursorStrap(workouts: [_Workout(a), _Workout(b)]);
 
       final job = await WorkoutPairFetcher(
         fetchExchange: strap.exchange,
@@ -498,9 +490,9 @@ void main() {
       expect(strap.requests.map((r) => (r.code, r.since)), [
         (0x05, DateTime.utc(2026, 6, 22, 2)),
         (0x06, DateTime.utc(2026, 6, 22, 2)),
-        (0x05, DateTime.utc(2026, 6, 22, 2, 21)),
-        (0x06, DateTime.utc(2026, 6, 22, 2, 21)),
-        (0x05, DateTime.utc(2026, 6, 22, 5, 1)),
+        (0x05, a.add(const Duration(seconds: 1))),
+        (0x06, a.add(const Duration(seconds: 1))),
+        (0x05, b.add(const Duration(seconds: 1))),
       ], reason: 'each workout is asked for once, never the 100-page cap');
       expect(job.summarySegments.map((s) => s.byteOffset), [
         0,
@@ -513,7 +505,7 @@ void main() {
     });
 
     test('a strap returning the same page ends after one pair', () async {
-      final strap = _MinuteStrap(workouts: [_Workout(a)], repeat: true);
+      final strap = _CursorStrap(workouts: [_Workout(a)], repeat: true);
 
       final job = await WorkoutPairFetcher(
         fetchExchange: strap.exchange,

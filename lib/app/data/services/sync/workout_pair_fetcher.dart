@@ -109,7 +109,7 @@ class WorkoutPairFetcher {
 
     while (pages < maxPages) {
       pages++;
-      final request = _wireCursor(cursor);
+      final request = cursor;
       final summary = await _fetchExchange(summaryCode, request);
       if (summary.outcome == TypeFetchOutcome.disconnected) {
         return _failed(WorkoutPairStep.summary, summary.outcome, since);
@@ -148,7 +148,7 @@ class WorkoutPairFetcher {
           finished = true;
           break;
         }
-        cursor = _wireCursor(header.add(_nextStep));
+        cursor = header.add(_nextStep);
         continue;
       }
       if (_isRepeat(parsed, since, latestStart)) {
@@ -162,7 +162,7 @@ class WorkoutPairFetcher {
           finished = true;
           break;
         }
-        cursor = _wireCursor(header.add(_nextStep));
+        cursor = header.add(_nextStep);
         continue;
       }
 
@@ -205,7 +205,7 @@ class WorkoutPairFetcher {
         finished = true;
         break;
       }
-      cursor = _wireCursor(header.add(_nextStep));
+      cursor = header.add(_nextStep);
     }
 
     if (!finished) {
@@ -234,7 +234,7 @@ class WorkoutPairFetcher {
   /// the page just served. A strap that keeps returning a stale page ends the
   /// job instead of spending the page cap on it.
   static bool _advance(DateTime header, DateTime request, DateTime now) {
-    final next = _wireCursor(header.add(_nextStep));
+    final next = header.add(_nextStep);
     return next.isBefore(now) && next.isAfter(request);
   }
 
@@ -250,26 +250,6 @@ class WorkoutPairFetcher {
         ? latestStart
         : since;
     return parsed.every((workout) => !workout.start.isAfter(floor));
-  }
-
-  /// The START wire format has no seconds until ticket 123, so a cursor with
-  /// seconds would go out at second 0 of the same minute and the strap would
-  /// answer with the page before it. Round such a cursor up to the next whole
-  /// minute; workouts last minutes, so none can start in the skipped seconds.
-  /// Ticket 123 removes this.
-  static DateTime _wireCursor(DateTime at) {
-    final utc = at.toUtc();
-    if (utc.second == 0 && utc.millisecond == 0 && utc.microsecond == 0) {
-      return utc;
-    }
-    // Zone offsets are whole minutes, so a UTC minute is a wire minute.
-    return DateTime.utc(
-      utc.year,
-      utc.month,
-      utc.day,
-      utc.hour,
-      utc.minute,
-    ).add(const Duration(minutes: 1));
   }
 
   /// Nothing buffered in this run is handed back after a failed exchange.

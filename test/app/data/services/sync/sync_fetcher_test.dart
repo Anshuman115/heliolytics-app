@@ -302,10 +302,10 @@ void main() {
         [
           (0x05, pairStart),
           (0x06, pairStart),
-          (0x05, pairStart.add(const Duration(minutes: 1))),
+          (0x05, pairStart.add(const Duration(seconds: 1))),
         ],
-        reason: 'the pair shares a cursor and the next START is the next '
-            'whole minute until ticket 123 adds seconds',
+        reason: 'the pair shares a cursor and the next START is the '
+            'summary header plus one second',
       );
       final summary = payload.catalog.chunked.firstWhere(
         (entry) => entry.code == '0x05',

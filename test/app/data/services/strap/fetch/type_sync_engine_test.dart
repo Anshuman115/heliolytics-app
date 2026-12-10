@@ -770,7 +770,10 @@ void main() {
           [0x03, 0x09],
           _startBytes(0x05, trackId.add(const Duration(seconds: 1))),
         ]);
-        expect(_startInstant(e.writes.last), DateTime.utc(2026, 6, 22, 2, 20));
+        expect(
+          _startInstant(e.writes.last),
+          DateTime.utc(2026, 6, 22, 2, 20, 17),
+        );
 
         e.engine.onControl(
           _startReply(
@@ -803,7 +806,10 @@ void main() {
           e.logs,
           contains('  request round 2: 0x6 from 2026-06-22T02:20:17.280Z'),
         );
-        expect(_startInstant(e.writes.last), DateTime.utc(2026, 6, 22, 2, 20));
+        expect(
+          _startInstant(e.writes.last),
+          DateTime.utc(2026, 6, 22, 2, 20, 17),
+        );
       });
     });
 
@@ -822,7 +828,10 @@ void main() {
         expect(e.writes.where((w) => w[0] == 0x01), [
           _startBytes(0x46, cursor),
         ]);
-        expect(_startInstant(e.writes.first), DateTime.utc(2026, 6, 22, 2, 20));
+        expect(
+          _startInstant(e.writes.first),
+          DateTime.utc(2026, 6, 22, 2, 20, 17),
+        );
         expect(fetched()?.outcome, TypeFetchOutcome.complete);
       });
     });
@@ -1429,8 +1438,7 @@ List<int> _startBytes(int code, DateTime at) => [
   ...HuamiTime.fromDateTime(at),
 ];
 
-/// Instant a written START asks for: its wall clock minus its tz byte. The
-/// wire drops the second today (ticket 123), so this lands on a whole minute.
+/// Instant a written START asks for: its wall clock minus its tz byte.
 DateTime _startInstant(List<int> write) {
   final d = Uint8List.fromList(write);
   final year = ByteData.sublistView(d, 2, 4).getUint16(0, Endian.little);
