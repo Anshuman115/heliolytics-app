@@ -28,6 +28,7 @@ abstract final class TdIcons {
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
   static const IconData fileX = LucideIcons.fileX;
+  static const IconData flame = LucideIcons.flame;
   static const IconData footprints = LucideIcons.footprints;
   static const IconData gauge = LucideIcons.gauge;
   static const IconData grip = LucideIcons.grip;
@@ -61,5 +62,7 @@ abstract final class TdIcons {
   static const IconData unplug = LucideIcons.unplug;
   static const IconData user = LucideIcons.user;
   static const IconData watch = LucideIcons.watch;
+  static const IconData waves = LucideIcons.waves;
   static const IconData wind = LucideIcons.wind;
+  static const IconData x = LucideIcons.x;
 }

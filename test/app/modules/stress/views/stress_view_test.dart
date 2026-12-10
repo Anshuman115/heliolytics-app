@@ -1,0 +1,196 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
+
+import '../../../../app/core/support/component_harness.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../stress_test_support.dart';
+
+Future<void> _loadAppFonts() async {
+  final manifest =
+      json.decode(await rootBundle.loadString('FontManifest.json'))
+          as List<dynamic>;
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final family = entry['family'] as String;
+    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
+      continue;
+    }
+    final loader = FontLoader(family);
+    for (final font
+        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  StressFixture fixture, {
+  TdMode mode = TdMode.light,
+}) async {
+  fixture.put();
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 760);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: SizedBox.fromSize(
+        size: const Size(360, 760),
+        child: themed(mode, TdDayState.on, const StressView()),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(_loadAppFonts);
+  tearDown(resetGetx);
+
+  for (final mode in TdMode.values) {
+    testWidgets('calm shows the low hero, chart and both zone splits', (
+      tester,
+    ) async {
+      await _pump(tester, StressFixture.calm(), mode: mode);
+
+      expect(find.text('Stress'), findsOneWidget);
+      expect(find.text('Mon 30 Nov \u00b7 84%'), findsOneWidget);
+      expect(find.text('STRESS'), findsOneWidget);
+      expect(find.text('LATEST \u00b7 22:40'), findsOneWidget);
+      expect(find.text('32'), findsOneWidget);
+      expect(find.text('Low'), findsNWidgets(3));
+      expect(find.text('Medium'), findsNWidgets(2));
+      expect(find.text('High'), findsNWidgets(2));
+      expect(find.byIcon(TdIcons.waves), findsOneWidget);
+      expect(find.byIcon(TdIcons.flame), findsNothing);
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('40'), findsOneWidget);
+      expect(find.text('80'), findsOneWidget);
+      expect(find.text('100'), findsOneWidget);
+      expect(find.text('TODAY'), findsOneWidget);
+      expect(find.text('calm day'), findsOneWidget);
+      expect(find.text('During sleep'), findsOneWidget);
+      expect(find.text('See trends'), findsOneWidget);
+      expect(find.text('92%'), findsOneWidget);
+      expect(find.text('8%'), findsOneWidget);
+      expect(find.text('0%'), findsOneWidget);
+      expect(find.text('Stress during sleep.'), findsOneWidget);
+      expect(find.text('Whole day'), findsOneWidget);
+      expect(find.text('5h'), findsOneWidget);
+      expect(find.text('214m'), findsOneWidget);
+      expect(find.text('96m'), findsOneWidget);
+      expect(find.text('12m'), findsOneWidget);
+      expect(find.text('Includes sleep and activities.'), findsOneWidget);
+    });
+
+    testWidgets('high shows the high hero and its day note', (tester) async {
+      await _pump(tester, StressFixture.high(), mode: mode);
+
+      expect(find.text('85'), findsOneWidget);
+      expect(find.text('High'), findsNWidgets(3));
+      expect(find.text('Low'), findsNWidgets(2));
+      expect(find.text('Medium'), findsNWidgets(2));
+      expect(find.byIcon(TdIcons.flame), findsOneWidget);
+      expect(find.byIcon(TdIcons.waves), findsNothing);
+      expect(find.text('ease off'), findsOneWidget);
+      expect(find.text('58%'), findsOneWidget);
+      expect(find.text('34%'), findsOneWidget);
+      expect(find.text('8%'), findsOneWidget);
+      expect(find.text('82m'), findsOneWidget);
+      expect(find.text('188m'), findsOneWidget);
+      expect(find.text('96m'), findsOneWidget);
+      expect(find.text('6h'), findsOneWidget);
+    });
+
+    testWidgets('medium shows the medium hero and no day note', (tester) async {
+      await _pump(tester, StressFixture.medium(), mode: mode);
+
+      expect(find.text('55'), findsOneWidget);
+      expect(find.text('Medium'), findsNWidgets(3));
+      expect(find.byIcon(TdIcons.waves), findsOneWidget);
+      expect(find.byIcon(TdIcons.flame), findsNothing);
+      expect(find.text('calm day'), findsNothing);
+      expect(find.text('ease off'), findsNothing);
+      expect(find.text('no sleep split'), findsNothing);
+      expect(find.text('70%'), findsOneWidget);
+      expect(find.text('26%'), findsOneWidget);
+      expect(find.text('4%'), findsOneWidget);
+      expect(find.text('150m'), findsOneWidget);
+      expect(find.text('160m'), findsOneWidget);
+      expect(find.text('30m'), findsOneWidget);
+      expect(find.text('6h'), findsOneWidget);
+    });
+
+    testWidgets('a day without sleep stress names the missing split', (
+      tester,
+    ) async {
+      await _pump(tester, StressFixture.noSleepStress(), mode: mode);
+
+      expect(find.text('no sleep split'), findsOneWidget);
+      expect(find.text('No sleep readings'), findsOneWidget);
+      expect(find.text('See trends'), findsNothing);
+      expect(find.text('Stress during sleep.'), findsNothing);
+      expect(find.text('5h'), findsOneWidget);
+    });
+
+    testWidgets('one reading hides the chart and counts the zones', (
+      tester,
+    ) async {
+      await _pump(tester, StressFixture.oneSample(), mode: mode);
+
+      expect(find.text('Chart needs 2 readings'), findsOneWidget);
+      expect(find.text('1 reading'), findsOneWidget);
+      expect(find.text('No sleep readings'), findsOneWidget);
+      expect(find.text('See trends'), findsNothing);
+      expect(find.text('\u2014'), findsNWidgets(2));
+      expect(find.text('00'), findsNothing);
+      expect(find.text('06'), findsNothing);
+    });
+  }
+
+  testWidgets('the info button opens the scale sheet and Got it closes it', (
+    tester,
+  ) async {
+    await _pump(tester, StressFixture.calm());
+
+    expect(find.text('Stress scale'), findsNothing);
+
+    await tester.tap(find.byIcon(TdIcons.info));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stress scale'), findsOneWidget);
+    expect(find.text('Lower is calmer.'), findsOneWidget);
+    expect(find.text('0-40'), findsOneWidget);
+    expect(find.text('40-80'), findsOneWidget);
+    expect(find.text('80-100'), findsOneWidget);
+    expect(find.text('Got it'), findsOneWidget);
+
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stress scale'), findsNothing);
+    expect(find.text('TODAY'), findsOneWidget);
+  });
+
+  testWidgets('the scrim closes the sheet', (tester) async {
+    await _pump(tester, StressFixture.calm());
+
+    await tester.tap(find.byIcon(TdIcons.info));
+    await tester.pumpAndSettle();
+    expect(find.text('Stress scale'), findsOneWidget);
+
+    await tester.tapAt(const Offset(180, 100));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stress scale'), findsNothing);
+  });
+}
