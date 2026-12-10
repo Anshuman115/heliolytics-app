@@ -16,11 +16,11 @@ class DayBinding extends Bindings {
     Get.lazyPut<DayController>(
       () => DayController(
         dayKey: Get.parameters[Routes.dayKeyParam] ?? todayDayKey(),
-        metrics: Get.find(),
-        activities: Get.find(),
-        series: Get.find(),
-        profile: Get.find(),
-        auth: Get.find(),
+        metrics: Get.find<DailyMetricsService>(),
+        activities: Get.find<ActivitiesService>(),
+        series: Get.find<MetricSeriesService>(),
+        profile: Get.find<UserProfileStorage>(),
+        auth: Get.find<AuthKeyStorage>(),
       ),
     );
   }
