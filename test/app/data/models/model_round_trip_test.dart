@@ -5,7 +5,9 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/recovery_baseline.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/strap_readiness.dart';
 
 Map<String, dynamic> _dayJson() => {
   'dayKey': '2026-08-01',
@@ -39,8 +41,13 @@ Map<String, dynamic> _dayJson() => {
     'status': 'scored',
     'baselineNights': 21,
     'flags': ['missing:resp_rate'],
+    'components': [
+      {'name': 'hrv', 'value': 52, 'delta': 6},
+    ],
   },
   'verdict': 'Train',
+  'recoveryBaseline': null,
+  'strapReadiness': null,
 };
 
 Map<String, dynamic> _stageJson({int type = 5}) => {
@@ -102,13 +109,75 @@ void main() {
     );
   });
 
+  test('DayMetric round trips the baseline and the strap estimate', () {
+    final json = _dayJson()
+      ..['readiness'] = 78
+      ..['verdict'] = 'Push'
+      ..['recoveryBaseline'] = {'average': 71, 'nightsScored': 26}
+      ..['strapReadiness'] = {
+        'dayKey': '2026-08-01',
+        'score': 91,
+        'sleepHrvMs': 62,
+        'sleepRhrBpm': 66,
+        'components': {
+          'hrv': 89,
+          'skinTemp': 100,
+          'restingHr': 86,
+          'breathing': 100,
+        },
+      };
+    expect(DayMetric.fromJson(json).toJson(), json);
+  });
+
+  test('a day without the strap estimate or baseline keeps both null', () {
+    final day = DayMetric.fromJson(_dayJson());
+    expect(day.recoveryBaseline, isNull);
+    expect(day.strapReadiness, isNull);
+    expect(day.readinessComponents!.contributors.single.name, 'hrv');
+  });
+
+  test('a strap estimate keeps unset sub-scores null', () {
+    final json = <String, dynamic>{
+      'dayKey': '2026-08-01',
+      'score': 91,
+      'sleepHrvMs': null,
+      'sleepRhrBpm': null,
+      'components': {
+        'hrv': 89,
+        'skinTemp': null,
+        'restingHr': 86,
+        'breathing': 100,
+      },
+    };
+    final strap = StrapReadiness.fromJson(json);
+    expect(strap.score, 91);
+    expect(strap.sleepHrvMs, isNull);
+    expect(strap.components!.skinTemp, isNull);
+    expect(strap.toJson(), json);
+  });
+
+  test('RecoveryBaseline round trips an unscored baseline', () {
+    final json = <String, dynamic>{'average': null, 'nightsScored': 0};
+    expect(RecoveryBaseline.fromJson(json).toJson(), json);
+  });
+
   test('ReadinessComponents round trips', () {
     final json = {
       'status': 'calibrating',
       'baselineNights': 6,
       'flags': ['temp_high'],
+      'components': <dynamic>[],
     };
     expect(ReadinessComponents.fromJson(json).toJson(), json);
+  });
+
+  test('ReadinessContributor round trips a missing value and delta', () {
+    final json = <String, dynamic>{
+      'name': 'blood_oxygen',
+      'value': null,
+      'delta': null,
+    };
+    expect(ReadinessContributor.fromJson(json).toJson(), json);
   });
 
   test('ReadinessComponents without flags is a contract error', () {

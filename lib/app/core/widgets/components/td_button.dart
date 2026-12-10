@@ -15,22 +15,28 @@ class TdButton extends StatelessWidget {
     required this.label,
     this.icon,
     this.kind = ButtonKind.primary,
+    this.disabled = false,
     this.onPressed,
   });
 
   final String label;
   final IconData? icon;
   final ButtonKind kind;
+
+  /// Draws the Pen disabled treatment: a `well` fill with `dim` content.
+  final bool disabled;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final primary = kind == ButtonKind.primary;
-    final content = primary ? colors.onac : colors.ink;
+    final primary = kind == ButtonKind.primary && !disabled;
+    final content = disabled
+        ? colors.dim
+        : (primary ? colors.onac : colors.ink);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onPressed,
+      onTap: disabled ? null : onPressed,
       child: Container(
         width: double.infinity,
         height: 48,

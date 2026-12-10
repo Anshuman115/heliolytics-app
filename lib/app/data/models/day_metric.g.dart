@@ -48,6 +48,14 @@ DayMetric _$DayMetricFromJson(Map<String, dynamic> json) => DayMetric(
     json['verdict'],
     unknownValue: JsonKey.nullForUndefinedEnumValue,
   ),
+  recoveryBaseline: json['recoveryBaseline'] == null
+      ? null
+      : RecoveryBaseline.fromJson(
+          json['recoveryBaseline'] as Map<String, dynamic>,
+        ),
+  strapReadiness: json['strapReadiness'] == null
+      ? null
+      : StrapReadiness.fromJson(json['strapReadiness'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$DayMetricToJson(DayMetric instance) => <String, dynamic>{
@@ -80,6 +88,8 @@ Map<String, dynamic> _$DayMetricToJson(DayMetric instance) => <String, dynamic>{
   'readinessBand': _$ReadinessBandEnumMap[instance.readinessBand],
   'readinessComponents': instance.readinessComponents?.toJson(),
   'verdict': _$VerdictEnumMap[instance.verdict],
+  'recoveryBaseline': instance.recoveryBaseline?.toJson(),
+  'strapReadiness': instance.strapReadiness?.toJson(),
 };
 
 const _$ReadinessBandEnumMap = {

@@ -693,6 +693,41 @@ void main() {
       expect(rig.probe.live, 0);
     });
   });
+
+  group('setup Bluetooth state', () {
+    test('reads the adapter without the permission check', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, _) = await _service(radio: radio);
+
+      expect(await service.bluetoothState(), BandRadioState.off);
+      expect(radio.adapterChecks, 1);
+      expect(radio.checks, 0);
+    });
+
+    test('forwards adapter changes to the setup screen', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, _) = await _service(radio: radio);
+      final states = <BandRadioState>[];
+      final sub = service.bluetoothChanges.listen(states.add);
+      addTearDown(sub.cancel);
+
+      radio.emit(BandRadioState.ready);
+      await _settle();
+      radio.emit(BandRadioState.off);
+      await _settle();
+
+      expect(states, [BandRadioState.ready, BandRadioState.off]);
+    });
+
+    test('turning Bluetooth on goes through the radio', () async {
+      final radio = FakeBandRadio(BandRadioState.off);
+      final (service, _) = await _service(radio: radio);
+
+      await service.turnBluetoothOn();
+
+      expect(radio.turnOns, 1);
+    });
+  });
 }
 
 class _Probe {

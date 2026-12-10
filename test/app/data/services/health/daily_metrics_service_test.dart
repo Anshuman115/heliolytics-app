@@ -54,6 +54,102 @@ void main() {
       expect(days.single.readinessBand, isNotNull);
     });
 
+    test('parses the baseline, contributor deltas and the strap estimate', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_route, (server) {
+        server.reply(200, {
+          'days': [
+            {
+              'dayKey': _dayKey,
+              'readiness': 78,
+              'readinessStatus': 'scored',
+              'verdict': 'Push',
+              'readinessComponents': {
+                'status': 'scored',
+                'baselineNights': 26,
+                'flags': <String>[],
+                'components': [
+                  {'name': 'hrv', 'value': 52, 'delta': 6},
+                  {'name': 'sleeping_hr', 'value': 54, 'delta': -3},
+                  {'name': 'resp_rate', 'value': 14.2, 'delta': 0.1},
+                  {'name': 'sleep', 'value': 86, 'delta': 9},
+                ],
+              },
+              'recoveryBaseline': {'average': 71, 'nightsScored': 26},
+              'strapReadiness': {
+                'dayKey': _dayKey,
+                'score': 91,
+                'sleepHrvMs': 62,
+                'sleepRhrBpm': 66,
+                'components': {
+                  'hrv': 89,
+                  'skinTemp': 100,
+                  'restingHr': 86,
+                  'breathing': 100,
+                },
+              },
+            },
+          ],
+        });
+      });
+
+      final day = (await _service(mocked.dio).fetchDay(_dayKey))!;
+
+      expect(day.recoveryBaseline!.average, 71);
+      expect(day.recoveryBaseline!.nightsScored, 26);
+      final contributors = day.readinessComponents!.contributors;
+      expect(contributors.map((item) => item.name), [
+        'hrv',
+        'sleeping_hr',
+        'resp_rate',
+        'sleep',
+      ]);
+      expect(contributors.first.value, 52);
+      expect(contributors.first.delta, 6);
+      expect(contributors[1].delta, -3);
+      expect(contributors.last.delta, 9);
+      expect(day.strapReadiness!.score, 91);
+      expect(day.strapReadiness!.sleepHrvMs, 62);
+      expect(day.strapReadiness!.sleepRhrBpm, 66);
+      expect(day.strapReadiness!.components!.hrv, 89);
+      expect(day.strapReadiness!.components!.breathing, 100);
+    });
+
+    test('a day without the strap estimate leaves it null', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_route, (server) {
+        server.reply(200, {
+          'days': [
+            {'dayKey': _dayKey, 'readiness': 78, 'readinessBand': 'good'},
+          ],
+        });
+      });
+
+      final day = (await _service(mocked.dio).fetchDay(_dayKey))!;
+
+      expect(day.readiness, 78);
+      expect(day.strapReadiness, isNull);
+      expect(day.recoveryBaseline, isNull);
+    });
+
+    test('a 404 is an error, not a fixture fallback', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_route, (server) {
+        server.reply(404, null);
+      });
+
+      await expectLater(
+        _service(mocked.dio).fetchDay(_dayKey),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
+    });
+
     test('a missing day returns null', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_route, (server) {

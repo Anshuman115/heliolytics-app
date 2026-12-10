@@ -14,7 +14,11 @@ String? setupRedirect({
   required bool? hasKey,
 }) {
   if (!onboardingComplete) {
-    if (location == Routes.intro || location == Routes.profile) return null;
+    if (location == Routes.intro ||
+        location == Routes.profile ||
+        location == Routes.setupAboutYou) {
+      return null;
+    }
     return Routes.intro;
   }
   final onAuth = location == Routes.auth;

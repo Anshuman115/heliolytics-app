@@ -20,17 +20,22 @@ abstract final class Routes {
       '/settings/band-alerts/call-pattern';
   static const settingsBandAlertsAppPattern = '/settings/band-alerts/pattern';
 
+  static const setupAboutYou = '/setup/about-you';
   static const setupBluetooth = '/setup/bluetooth';
   static const setupPermission = '/setup/permission';
   static const setupScan = '/setup/scan';
   static const setupConnect = '/setup/connect';
   static const setupBackfillDays = '/setup/backfill-days';
 
+  static const trends = '/trends';
+
   static const healthMonitorPattern = '/health/:$dayKeyParam';
+  static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
   static const metricPattern = '/metric/:$dayKeyParam/:$metricIdParam';
 
   static String healthMonitor(String dayKey) => '/health/$dayKey';
+  static String recovery(String dayKey) => '/recovery/$dayKey';
   static String stress(String dayKey) => '/stress/$dayKey';
   static String metric(String dayKey, String metricId) =>
       '/metric/$dayKey/$metricId';
