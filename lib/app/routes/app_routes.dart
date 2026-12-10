@@ -28,7 +28,6 @@ abstract final class Routes {
 
   static const trends = '/trends';
 
-  static const healthMonitorPattern = '/health/:$dayKeyParam';
   static const dayPattern = '/day/:$dayKeyParam';
   static const activityDayPattern = '/activity-day/:$dayKeyParam';
   static const recoveryPattern = '/recovery/:$dayKeyParam';
@@ -36,7 +35,6 @@ abstract final class Routes {
   static const stressPattern = '/stress/:$dayKeyParam';
   static const metricPattern = '/metric/:$dayKeyParam/:$metricIdParam';
 
-  static String healthMonitor(String dayKey) => '/health/$dayKey';
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';

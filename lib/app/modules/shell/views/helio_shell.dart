@@ -6,7 +6,7 @@ import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_bottom_nav.dart';
 import 'package:heliolytics/app/core/lifecycle/app_lifecycle_scope.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_tab_view.dart';
-import 'package:heliolytics/health/monitor/health_hub_screen.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_tab_view.dart';
 import 'package:heliolytics/health/home/home_screen.dart';
 import 'package:heliolytics/settings/settings_hub_screen.dart';
 import 'package:heliolytics/app/modules/shell/controllers/helio_nav_provider.dart';
@@ -24,7 +24,7 @@ class _HelioShellState extends ConsumerState<HelioShell> {
       onOpenSettings: () => goToHelioTab(ref, HelioTab.more),
       onOpenActivity: () => goToHelioTab(ref, HelioTab.activity),
     ),
-    HelioTab.health => const HealthHubScreen(),
+    HelioTab.health => const TrendsTabView(),
     HelioTab.activity => const ActivityTabView(),
     HelioTab.more => const SettingsHubScreen(),
   };

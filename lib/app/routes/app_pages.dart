@@ -6,7 +6,6 @@ import 'package:heliolytics/band_alerts/band_alerts_apps_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_call_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_settings_screen.dart';
 import 'package:heliolytics/health/detail/metric_detail_screen.dart';
-import 'package:heliolytics/health/monitor/health_monitor_screen.dart';
 import 'package:heliolytics/app/modules/setup/bindings/connect_binding.dart';
 import 'package:heliolytics/app/modules/setup/bindings/find_strap_binding.dart';
 import 'package:heliolytics/app/modules/setup/bindings/permission_binding.dart';
@@ -68,10 +67,6 @@ abstract final class AppPages {
       binding: StressBinding(),
     ),
     _page(Routes.trends, () => const TrendsView(), binding: TrendsBinding()),
-    _page(
-      Routes.healthMonitorPattern,
-      () => HealthMonitorScreen(dayKey: _param(Routes.dayKeyParam)),
-    ),
     _page(
       Routes.metricPattern,
       () => MetricDetailScreen(
