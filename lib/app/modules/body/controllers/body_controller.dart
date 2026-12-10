@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
@@ -16,6 +17,7 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 
 /// The Body states Pen draws.
 enum BodyPageState {
@@ -72,12 +74,14 @@ class BodyController extends GetxController {
     required YourNormalService normal,
     required AuthKeyStorage auth,
     required LiveHrService liveHr,
+    required SyncOrchestratorService sync,
     DateTime Function()? now,
   }) : _metrics = metrics,
        _series = series,
        _normal = normal,
        _auth = auth,
        _liveHr = liveHr,
+       _sync = sync,
        _now = now ?? DateTime.now;
 
   static const String rhrSignalId = 'rhr';
@@ -98,6 +102,7 @@ class BodyController extends GetxController {
   final YourNormalService _normal;
   final AuthKeyStorage _auth;
   final LiveHrService _liveHr;
+  final SyncOrchestratorService _sync;
   final DateTime Function() _now;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
@@ -181,6 +186,16 @@ class BodyController extends GetxController {
     } catch (_) {
       status.value = LoadStatus.failed;
     }
+  }
+
+  /// Connects the strap, then reloads the day whatever the run reports.
+  Future<void> syncNow() async {
+    try {
+      await _sync.connect();
+    } catch (error) {
+      AppLogger.instance.log('Body sync failed', tag: 'body', error: error);
+    }
+    await load();
   }
 
   /// Starts the live heart-rate run, or retries after a failed start.

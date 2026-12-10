@@ -6,6 +6,7 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -21,6 +22,7 @@ class BodyBinding extends Bindings {
         normal: Get.find<YourNormalService>(),
         auth: Get.find<AuthKeyStorage>(),
         liveHr: Get.find<LiveHrService>(),
+        sync: Get.find<SyncOrchestratorService>(),
       ),
     );
   }

@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
 
 import '../../../../support/getx_test_helpers.dart';
@@ -224,5 +227,47 @@ void main() {
 
     expect(controller.status.value, LoadStatus.failed);
     expect(controller.pageState, BodyPageState.error);
+  });
+
+  test('syncNow connects once and then reloads the day', () async {
+    final fixture = BodyFixture()..emptyDay();
+    final controller = fixture.put();
+    await pumpEventQueue();
+    var connects = 0;
+    when(() => fixture.sync.connect()).thenAnswer((_) async {
+      connects++;
+      return const SyncNothingNew();
+    });
+    clearInteractions(fixture.metricsService);
+
+    await controller.syncNow();
+
+    verifyInOrder([
+      () => fixture.sync.connect(),
+      () => fixture.metricsService.fetchRange(
+        from: shiftDayKey(bodyDay, -29),
+        to: bodyDay,
+      ),
+    ]);
+    expect(connects, 1);
+    expect(controller.pageState, BodyPageState.emptyDay);
+  });
+
+  test('syncNow reloads the day even when connect throws', () async {
+    final fixture = BodyFixture()..latest();
+    final controller = fixture.put();
+    await pumpEventQueue();
+    when(() => fixture.sync.connect()).thenThrow(StateError('strap offline'));
+    clearInteractions(fixture.metricsService);
+
+    await controller.syncNow();
+
+    verify(
+      () => fixture.metricsService.fetchRange(
+        from: shiftDayKey(bodyDay, -29),
+        to: bodyDay,
+      ),
+    ).called(1);
+    expect(controller.pageState, BodyPageState.latest);
   });
 }
