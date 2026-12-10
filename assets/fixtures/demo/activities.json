@@ -1,0 +1,79 @@
+{
+ "activities": [
+  {
+   "kind": "workout",
+   "dayKey": "@D-0",
+   "startedAt": "@T-0@07:10",
+   "endedAt": "@T-0@07:52",
+   "durationSec": 2538,
+   "sportType": 1,
+   "sportName": "Outdoor Running",
+   "hasDetail": true,
+   "calories": 412,
+   "avgHr": 148,
+   "maxHr": 171,
+   "minHr": 92,
+   "steps": 5120
+  },
+  {
+   "kind": "auto",
+   "dayKey": "@D-0",
+   "startedAt": "@T-0@18:05",
+   "endedAt": "@T-0@18:40",
+   "durationSec": 2112,
+   "sportType": 3,
+   "sportName": "Walking",
+   "hasDetail": false,
+   "calories": 140,
+   "avgHr": 98,
+   "maxHr": 112,
+   "minHr": 80,
+   "steps": 3900
+  },
+  {
+   "kind": "auto",
+   "dayKey": "@D-1",
+   "startedAt": "@T-1@12:30",
+   "endedAt": "@T-1@12:50",
+   "durationSec": 1200,
+   "sportType": 3,
+   "sportName": "Walking",
+   "hasDetail": false,
+   "calories": 96,
+   "avgHr": 94,
+   "maxHr": 108,
+   "minHr": 78,
+   "steps": 2100
+  },
+  {
+   "kind": "workout",
+   "dayKey": "@D-2",
+   "startedAt": "@T-2@09:20",
+   "endedAt": "@T-2@10:12",
+   "durationSec": 3100,
+   "sportType": 1,
+   "sportName": "Outdoor Running",
+   "hasDetail": true,
+   "calories": 480,
+   "avgHr": 152,
+   "maxHr": 176,
+   "minHr": 96,
+   "steps": 6100
+  },
+  {
+   "kind": "auto",
+   "dayKey": "@D-2",
+   "startedAt": "@T-2@17:40",
+   "endedAt": "@T-2@18:08",
+   "durationSec": 1685,
+   "sportType": 3,
+   "sportName": "Walking",
+   "hasDetail": false,
+   "calories": 120,
+   "avgHr": 96,
+   "maxHr": 110,
+   "minHr": 80,
+   "steps": 3300
+  }
+ ]
+}

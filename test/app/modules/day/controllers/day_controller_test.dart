@@ -1,0 +1,504 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show FlutterError;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/hr_sample.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
+
+const _today = '2026-11-30';
+const _past = '2026-11-28';
+
+/// 10:00 IST on Monday 30 November 2026.
+DateTime _now() => DateTime.utc(2026, 11, 30, 4, 30);
+
+final UserProfile _completeProfile = UserProfile(
+  birthDate: DateTime.utc(1990, 4, 12),
+  sex: UserProfile.male,
+);
+
+class _MockDailyMetrics extends Mock implements DailyMetricsService {}
+
+class _MockActivities extends Mock implements ActivitiesService {}
+
+class _MockSeries extends Mock implements MetricSeriesService {}
+
+class _MockProfileStorage extends Mock implements UserProfileStorage {}
+
+class _MockAuthStorage extends Mock implements AuthKeyStorage {}
+
+class _Mocks {
+  final _MockDailyMetrics metrics = _MockDailyMetrics();
+  final _MockActivities activitiesService = _MockActivities();
+  final _MockSeries series = _MockSeries();
+  final _MockProfileStorage profileStorage = _MockProfileStorage();
+  final _MockAuthStorage authStorage = _MockAuthStorage();
+
+  void stub({
+    required String dayKey,
+    required List<DayMetric> days,
+    List<HeartRateSample> heartRate = const [],
+    List<ActivityMetric> dayActivities = const [],
+    UserProfile? profile,
+    bool noProfile = false,
+    int? battery = 84,
+  }) {
+    when(
+      () => metrics.fetchRange(from: shiftDayKey(dayKey, -30), to: dayKey),
+    ).thenAnswer((_) async => days);
+    when(
+      () => series.fetchHeartRateForDay(dayKey),
+    ).thenAnswer((_) async => heartRate);
+    when(
+      () => activitiesService.fetchDay(dayKey),
+    ).thenAnswer((_) async => dayActivities);
+    final resolved = noProfile ? null : (profile ?? _completeProfile);
+    when(() => profileStorage.readProfile()).thenAnswer((_) async => resolved);
+    when(() => authStorage.readBattery()).thenAnswer((_) async => battery);
+  }
+
+  void failMetrics(String dayKey) {
+    when(
+      () => metrics.fetchRange(from: shiftDayKey(dayKey, -30), to: dayKey),
+    ).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/daily-metrics',
+      ),
+    );
+  }
+
+  DayController controller({
+    required String dayKey,
+    DateTime Function()? now,
+  }) => DayController(
+    dayKey: dayKey,
+    metrics: metrics,
+    activities: activitiesService,
+    series: series,
+    profile: profileStorage,
+    auth: authStorage,
+    now: now,
+  );
+}
+
+/// 31 days ending on [dayKey], with the selected day carrying the shown values.
+List<DayMetric> _days(
+  String dayKey, {
+  double? selectedLoad = 12.4,
+  double? previousLoad = 8.9,
+  int? steps = 11240,
+  int? kcal = 2480,
+}) => [
+  for (var i = 30; i >= 0; i--)
+    DayMetric(
+      dayKey: shiftDayKey(dayKey, -i),
+      trainingLoad: i == 0 ? selectedLoad : previousLoad,
+      steps: i == 0 ? steps : null,
+      dayCaloriesKcal: i == 0 ? kcal : null,
+    ),
+];
+
+/// [moderate] one-minute samples in zones 1-3 and [high] in zones 4-5.
+List<HeartRateSample> _zoneHeartRate({int moderate = 84, int high = 18}) {
+  final start = DateTime.utc(2026, 11, 30, 1, 40);
+  return [
+    for (var i = 0; i < moderate; i++)
+      HeartRateSample(
+        dayKey: _today,
+        sampledAt: start.add(Duration(minutes: i)),
+        bpm: 120,
+      ),
+    for (var i = 0; i < high; i++)
+      HeartRateSample(
+        dayKey: _today,
+        sampledAt: start.add(Duration(minutes: moderate + i)),
+        bpm: 160,
+      ),
+  ];
+}
+
+ActivityMetric _activity({
+  required ActivityKind kind,
+  required DateTime startedAt,
+  required int durationSec,
+  required String sportName,
+  required int sportType,
+}) => ActivityMetric(
+  kind: kind,
+  dayKey: _today,
+  startedAt: startedAt,
+  endedAt: startedAt.add(Duration(seconds: durationSec)),
+  durationSec: durationSec,
+  sportType: sportType,
+  sportName: sportName,
+  hasDetail: kind == ActivityKind.workout,
+);
+
+List<ActivityMetric> _todayActivities() => [
+  _activity(
+    kind: ActivityKind.workout,
+    startedAt: DateTime.utc(2026, 11, 30, 1, 40),
+    durationSec: 2538,
+    sportName: 'Outdoor Running',
+    sportType: 1,
+  ),
+  _activity(
+    kind: ActivityKind.auto,
+    startedAt: DateTime.utc(2026, 11, 30, 12, 35),
+    durationSec: 2112,
+    sportName: 'Walking',
+    sportType: 3,
+  ),
+];
+
+List<ActivityMetric> _pastActivities() => [
+  _activity(
+    kind: ActivityKind.workout,
+    startedAt: DateTime.utc(2026, 11, 28, 3, 50),
+    durationSec: 3100,
+    sportName: 'Outdoor Running',
+    sportType: 1,
+  ),
+  _activity(
+    kind: ActivityKind.auto,
+    startedAt: DateTime.utc(2026, 11, 28, 12, 10),
+    durationSec: 1685,
+    sportName: 'Walking',
+    sportType: 3,
+  ),
+];
+
+void main() {
+  group('DayController states', () {
+    test('loaded: today with every value', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.pageState, DayPageState.loaded);
+      expect(controller.title, 'Mon 30 Nov');
+      expect(controller.statusText, '84%');
+      expect(controller.loadText, '12.4');
+      expect(controller.baselineText, '8.9');
+      expect(controller.stepsText, '11,240');
+      expect(controller.kcalText, '2,480');
+      expect(controller.zonesLowText, '1h 24m');
+      expect(controller.zonesHighText, '18m');
+      expect(controller.activityCountText, '2');
+      expect(controller.activitiesHeading, "TODAY'S ACTIVITIES");
+      expect(controller.comparisonBars, hasLength(30));
+      expect(controller.comparisonBars.last, 12.4);
+      expect(controller.weeklyBars, hasLength(7));
+      expect(controller.weeklyBars.last, 12.4);
+      expect(controller.activityRows.first.title, 'Outdoor Running');
+      expect(controller.activityRows.first.subtitle, 'Workout · 7:10');
+      expect(controller.activityRows.first.duration, '42:18');
+      expect(controller.activityRows.last.subtitle, 'Auto · 18:05');
+      expect(controller.activityRows.last.duration, '35:12');
+    });
+
+    test('past day: saved caption and past activities', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _past,
+        days: _days(
+          _past,
+          selectedLoad: 16.2,
+          previousLoad: 11.4,
+          steps: 9480,
+          kcal: 2310,
+        ),
+        heartRate: _zoneHeartRate(moderate: 66, high: 32),
+        dayActivities: _pastActivities(),
+      );
+      final controller = mocks.controller(dayKey: _past, now: _now);
+
+      await controller.load();
+
+      expect(controller.pageState, DayPageState.pastDay);
+      expect(controller.title, 'Sat 28 Nov');
+      expect(controller.statusText, 'saved');
+      expect(controller.activitiesHeading, 'ACTIVITIES');
+      expect(controller.loadText, '16.2');
+      expect(controller.baselineText, '11.4');
+      expect(controller.zonesLowText, '1h 6m');
+      expect(controller.zonesHighText, '32m');
+      expect(controller.activityRows.first.duration, '51:40');
+      expect(controller.activityRows.last.duration, '28:05');
+    });
+
+    test('no activities recorded', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today),
+        heartRate: _zoneHeartRate(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.pageState, DayPageState.noActivities);
+      expect(controller.activityCountText, '—');
+      expect(controller.activityRows, isEmpty);
+      expect(controller.zonesLowText, '1h 24m');
+    });
+
+    test('heart-rate detail missing', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today),
+        dayActivities: _todayActivities(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.pageState, DayPageState.hrMissing);
+      expect(controller.zonesLowText, '0:00');
+      expect(controller.zonesHighText, '0:00');
+      expect(controller.loadText, '12.4');
+    });
+
+    test('no trend when the week has no load', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today, selectedLoad: null, previousLoad: null),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.pageState, DayPageState.noTrend);
+      expect(controller.hasTrend, isFalse);
+      expect(controller.loadText, '—');
+      expect(controller.baselineText, '—');
+      expect(controller.weeklyBars, everyElement(isNull));
+    });
+
+    test(
+      'profile needed when the load is missing and the profile is empty',
+      () async {
+        final mocks = _Mocks();
+        mocks.stub(
+          dayKey: _today,
+          days: _days(_today, selectedLoad: null, previousLoad: null),
+          heartRate: _zoneHeartRate(),
+          dayActivities: _todayActivities(),
+          noProfile: true,
+        );
+        final controller = mocks.controller(dayKey: _today, now: _now);
+
+        await controller.load();
+
+        expect(controller.needsProfile, isTrue);
+        expect(controller.pageState, DayPageState.needsProfile);
+      },
+    );
+
+    test('profile needed when sex is missing', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today, selectedLoad: null, previousLoad: null),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+        profile: UserProfile(birthDate: DateTime.utc(1990, 4, 12)),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.needsProfile, isTrue);
+      expect(controller.pageState, DayPageState.needsProfile);
+    });
+
+    test('a failed request is the error state', () async {
+      final mocks = _Mocks();
+      mocks.failMetrics(_today);
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.status.value, LoadStatus.failed);
+      expect(controller.pageState, DayPageState.error);
+      expect(controller.statusText, 'offline');
+    });
+
+    test('loading until the request answers', () async {
+      final mocks = _Mocks();
+      final range = Completer<List<DayMetric>>();
+      when(
+        () => mocks.metrics.fetchRange(
+          from: shiftDayKey(_today, -30),
+          to: _today,
+        ),
+      ).thenAnswer((_) => range.future);
+      when(
+        () => mocks.series.fetchHeartRateForDay(_today),
+      ).thenAnswer((_) async => const []);
+      when(
+        () => mocks.activitiesService.fetchDay(_today),
+      ).thenAnswer((_) async => const []);
+      when(
+        () => mocks.profileStorage.readProfile(),
+      ).thenAnswer((_) async => _completeProfile);
+      when(() => mocks.authStorage.readBattery()).thenAnswer((_) async => 84);
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      controller.onInit();
+
+      expect(controller.status.value, LoadStatus.loading);
+      expect(controller.pageState, DayPageState.loading);
+      expect(controller.statusText, 'syncing');
+
+      range.complete(const []);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.status.value, LoadStatus.ready);
+    });
+
+    test('strain sheet opens and closes', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+      await controller.load();
+
+      expect(controller.strainSheetOpen.value, isFalse);
+      controller.openStrainSheet();
+      expect(controller.strainSheetOpen.value, isTrue);
+      controller.closeStrainSheet();
+      expect(controller.strainSheetOpen.value, isFalse);
+    });
+  });
+
+  group('demo data', () {
+    test('metrics-hr demo file parses through the real service', () async {
+      final service = MetricSeriesService(ApiConfigStorage(_MemoryStore()))
+        ..demo = true
+        ..fixtures = _demoBundle('metrics-hr');
+
+      final samples = await service.fetchHeartRateForDay(todayDayKey());
+
+      expect(samples, hasLength(288));
+      expect(samples.first.bpm, 52);
+    });
+
+    test('activities demo file parses through the real service', () async {
+      final service = ActivitiesService(ApiConfigStorage(_MemoryStore()))
+        ..demo = true
+        ..fixtures = _demoBundle('activities');
+
+      final activities = await service.fetchDay(todayDayKey());
+
+      expect(activities, hasLength(2));
+      expect(activities.first.title, 'Outdoor Running');
+      expect(activities.last.title, 'Walking');
+    });
+
+    test('demo files show the loaded state', () async {
+      final mocks = _Mocks();
+      when(
+        () => mocks.profileStorage.readProfile(),
+      ).thenAnswer((_) async => _completeProfile);
+      when(() => mocks.authStorage.readBattery()).thenAnswer((_) async => 84);
+      final controller = DayController(
+        dayKey: todayDayKey(),
+        metrics: DailyMetricsService(ApiConfigStorage(_MemoryStore()))
+          ..demo = true
+          ..fixtures = _demoBundle('daily-metrics'),
+        activities: ActivitiesService(ApiConfigStorage(_MemoryStore()))
+          ..demo = true
+          ..fixtures = _demoBundle('activities'),
+        series: MetricSeriesService(ApiConfigStorage(_MemoryStore()))
+          ..demo = true
+          ..fixtures = _demoBundle('metrics-hr'),
+        profile: mocks.profileStorage,
+        auth: mocks.authStorage,
+      );
+
+      await controller.load();
+
+      expect(controller.pageState, DayPageState.loaded);
+      expect(controller.loadText, '9.8');
+      expect(controller.stepsText, '4,210');
+      expect(controller.kcalText, '1,320');
+      expect(controller.zonesLowText, '1h 24m');
+      expect(controller.zonesHighText, '18m');
+      expect(controller.statusText, '84%');
+      expect(controller.activityRows, hasLength(2));
+      expect(controller.activityRows.first.title, 'Outdoor Running');
+      expect(controller.activityRows.first.subtitle, 'Workout · 7:10');
+      expect(controller.activityRows.first.duration, '42:18');
+    });
+  });
+}
+
+FixtureStore _demoBundle(String name) => FixtureStore(
+  bundle: _MemoryBundle({
+    'assets/fixtures/demo/$name.json': File(
+      'assets/fixtures/demo/$name.json',
+    ).readAsStringSync(),
+  }),
+);
+
+class _MemoryBundle extends CachingAssetBundle {
+  _MemoryBundle(this.values);
+
+  final Map<String, String> values;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = values[key];
+    if (value == null) throw FlutterError('Unable to load asset: $key');
+    return ByteData.sublistView(utf8.encode(value));
+  }
+}
+
+class _MemoryStore implements AuthKeyStore {
+  final Map<String, String> values = {};
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+}
