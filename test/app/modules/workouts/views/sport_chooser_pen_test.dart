@@ -22,6 +22,9 @@ void main() {
     '04-family-expanded': () =>
         _screen(SportChooserFixture.expanded(SportFamily.distance)),
     '05-change-sport': () => _screen(SportChooserFixture.change()),
+    '06-loading': () => _screen(SportChooserFixture.loading()),
+    '07-failed': () => _screen(SportChooserFixture.failed()),
+    '08-offline': () => _screen(SportChooserFixture.offline()),
     '09-cardio-expanded': () =>
         _screen(SportChooserFixture.expanded(SportFamily.indoorCardio)),
     '10-strength-expanded': () =>

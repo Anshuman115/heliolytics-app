@@ -186,6 +186,7 @@ void main() {
     expect(find.text('Sets, reps and rounds'), findsOneWidget);
     expect(find.text('Battle rope'), findsOneWidget);
     expect(find.text('Free training'), findsOneWidget);
+    expect(tester.getSize(find.text('Free training')).height, lessThan(20));
     expect(find.text('Start strength'), findsOneWidget);
   });
 
@@ -233,5 +234,45 @@ void main() {
     expect(find.text('ALL SPORTS'), findsOneWidget);
     expect(find.text('Search all sports'), findsOneWidget);
     expect(find.text('Switch to Trail run'), findsOneWidget);
+  });
+
+  testWidgets('loading shows the skeleton and still starts', (tester) async {
+    await _pump(tester, SportChooserFixture.loading());
+
+    expect(find.text('YOUR USUAL'), findsOneWidget);
+    expect(find.text('loading'), findsOneWidget);
+    expect(find.text('RECENT'), findsOneWidget);
+    expect(find.text('ALL SPORTS'), findsOneWidget);
+    expect(find.text('Search all sports'), findsOneWidget);
+    expect(find.text('Just start'), findsOneWidget);
+    expect(find.text('Run'), findsNothing);
+  });
+
+  testWidgets('a failed load shows the strip and just starts', (tester) async {
+    await _pump(tester, SportChooserFixture.failed());
+
+    expect(find.text("Your usual didn't load"), findsOneWidget);
+    expect(find.text('All sports still work'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('YOUR USUAL'), findsOneWidget);
+    expect(find.text('RECENT'), findsNothing);
+    expect(find.text('ALL SPORTS'), findsOneWidget);
+    expect(find.text('Just start'), findsOneWidget);
+  });
+
+  testWidgets('offline shows the saved usual card without recents', (
+    tester,
+  ) async {
+    await _pump(tester, SportChooserFixture.offline());
+
+    expect(find.text("You're offline"), findsOneWidget);
+    expect(find.text('Usual saved on this phone'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('YOUR USUAL'), findsOneWidget);
+    expect(find.text('opens on last settings'), findsOneWidget);
+    expect(find.text('Run'), findsOneWidget);
+    expect(find.text('RECENT'), findsNothing);
+    expect(find.text('ALL SPORTS'), findsOneWidget);
+    expect(find.text('Start run'), findsOneWidget);
   });
 }

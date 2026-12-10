@@ -87,6 +87,7 @@ abstract final class TdIcons {
   static const IconData user = LucideIcons.user;
   static const IconData watch = LucideIcons.watch;
   static const IconData waves = LucideIcons.waves;
+  static const IconData wifiOff = LucideIcons.wifiOff;
   static const IconData wind = LucideIcons.wind;
   static const IconData x = LucideIcons.x;
   static const IconData zap = LucideIcons.zap;

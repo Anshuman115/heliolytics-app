@@ -6,6 +6,8 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_copy.dart';
@@ -14,12 +16,14 @@ import 'package:heliolytics/app/modules/workouts/views/sport_chooser_header.dart
 import 'package:heliolytics/app/modules/workouts/views/sport_family_expanded.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_family_grid.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_first_workout_card.dart';
+import 'package:heliolytics/app/modules/workouts/views/sport_loading_skeleton.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_now_card.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_other_families.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_recent_row.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_search_field.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_search_results.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_usual_card.dart';
+import 'package:heliolytics/app/modules/workouts/views/sport_usual_missing.dart';
 
 /// Workouts › Sport chooser: search, the usual sports, the recent sports and
 /// the six families. It also opens a family and, in change mode, replaces the
@@ -36,7 +40,9 @@ class SportChooserView extends GetView<SportChooserController> {
   Widget build(BuildContext context) {
     final colors = context.td;
     return Obx(() {
-      final ready = controller.status.value == LoadStatus.ready;
+      final status = controller.status.value;
+      final failed = status == LoadStatus.failed;
+      final offline = controller.offline.value;
       final change = controller.mode == SportChooserMode.change;
       final expanded = controller.expanded.value;
       return ClipRRect(
@@ -55,14 +61,20 @@ class SportChooserView extends GetView<SportChooserController> {
               spacing: TdSize.sp10,
               children: [
                 SportChooserHeader(controller: controller),
+                if (failed || offline) _strip(failed: failed),
                 if (!change && expanded == null)
                   SportSearchField(controller: controller),
                 Expanded(
-                  child: ready
-                      ? _content(change: change, expanded: expanded)
-                      : const SizedBox.shrink(),
+                  child: switch (status) {
+                    LoadStatus.loading => _loadingContent(),
+                    LoadStatus.failed => _failedContent(),
+                    LoadStatus.ready || LoadStatus.notConfigured => _content(
+                      change: change,
+                      expanded: expanded,
+                    ),
+                  },
                 ),
-                if (ready) SportChooserCta(controller: controller),
+                SportChooserCta(controller: controller),
               ],
             ),
           ),
@@ -70,6 +82,35 @@ class SportChooserView extends GetView<SportChooserController> {
       );
     });
   }
+
+  Widget _strip({required bool failed}) => failed
+      ? TdBanner(
+          icon: TdIcons.cloudOff,
+          title: SportChooserCopy.failedTitle,
+          subtitle: SportChooserCopy.failedSubtitle,
+          actionLabel: SportChooserCopy.retry,
+          onAction: () => controller.load(),
+          size: TdBannerSize.compact,
+        )
+      : const TdBanner(
+          icon: TdIcons.wifiOff,
+          title: SportChooserCopy.offlineTitle,
+          subtitle: SportChooserCopy.offlineSubtitle,
+          size: TdBannerSize.compact,
+        );
+
+  Widget _loadingContent() => _scrolled([
+    const SportUsualSkeleton(),
+    const SportRecentSkeleton(),
+    const _Caption(SportChooserCopy.allSports),
+    SportFamilyGrid(controller: controller),
+  ]);
+
+  Widget _failedContent() => _scrolled([
+    const SportUsualMissing(),
+    const _Caption(SportChooserCopy.allSports),
+    SportFamilyGrid(controller: controller),
+  ]);
 
   Widget _content({required bool change, required SportFamily? expanded}) {
     if (expanded != null) {
@@ -103,7 +144,8 @@ class SportChooserView extends GetView<SportChooserController> {
     }
     return _scrolled([
       if (controller.usual.isNotEmpty) SportUsualCard(controller: controller),
-      if (controller.recent.isNotEmpty) SportRecentRow(controller: controller),
+      if (controller.recent.isNotEmpty && !controller.offline.value)
+        SportRecentRow(controller: controller),
       const _Caption(SportChooserCopy.allSports),
       SportFamilyGrid(controller: controller),
     ]);

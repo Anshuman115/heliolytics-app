@@ -24,6 +24,12 @@ abstract final class SportChooserCopy {
   static const String now = 'NOW';
   static const String goalCarries = 'Goal carries over if it fits';
   static const String routeNeedsGps = "Route needs your phone's GPS";
+  static const String loadingLabel = 'loading';
+  static const String failedTitle = "Your usual didn't load";
+  static const String failedSubtitle = 'All sports still work';
+  static const String retry = 'Retry';
+  static const String offlineTitle = "You're offline";
+  static const String offlineSubtitle = 'Usual saved on this phone';
 
   static const String separator = ' \u00b7 ';
 

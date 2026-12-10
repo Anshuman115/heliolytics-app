@@ -175,6 +175,9 @@ class _SportCell extends StatelessWidget {
                   Icon(TdIcons.mapPin, size: 12, color: colors.mut),
               ],
             ),
+            // Pen sets these names in a 73.5 px box. Flutter's advance for
+            // "Free training" is a hair wider, so tighten the tracking to keep
+            // the one line Pen draws.
             Text(
               sport.name,
               maxLines: 2,
@@ -185,6 +188,7 @@ class _SportCell extends StatelessWidget {
                 fontWeight: TdWeight.fwBold,
                 color: colors.ink,
                 height: 14 / TdSize.fsSm,
+                letterSpacing: -0.04,
               ),
             ),
           ],

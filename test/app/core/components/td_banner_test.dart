@@ -57,4 +57,40 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a compact banner is a 54 high strip with its action', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const TdBanner(
+          icon: TdIcons.cloudOff,
+          title: 'Your usual load failed',
+          subtitle: 'All sports still work',
+          actionLabel: 'Retry',
+          size: TdBannerSize.compact,
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(TdBanner)).height, 54);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('a banner without an action draws no pill', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const TdBanner(
+          icon: TdIcons.wifiOff,
+          title: "You're offline",
+          subtitle: 'Usual saved on this phone',
+          size: TdBannerSize.compact,
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(TdBanner)).height, 54);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Set up'), findsNothing);
+  });
 }

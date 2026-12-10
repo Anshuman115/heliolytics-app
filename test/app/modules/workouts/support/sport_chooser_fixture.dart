@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -135,6 +137,9 @@ class SportChooserFixture {
     this.currentSportId,
     this.currentDetail,
     this.expanded,
+    this.pending = false,
+    this.fetchFails = false,
+    this.saved,
   });
 
   /// Pen 00: Run, Strength and Yoga as usuals, Run, Tue intervals and Yoga as
@@ -166,6 +171,21 @@ class SportChooserFixture {
     currentDetail: '5 km goal \u00b7 outdoor',
   );
 
+  /// Pen 06: the fetch has not answered yet.
+  factory SportChooserFixture.loading() =>
+      SportChooserFixture._(rows: _usualRows(), pending: true);
+
+  /// Pen 07: the fetch failed and nothing is saved.
+  factory SportChooserFixture.failed() =>
+      SportChooserFixture._(rows: const [], fetchFails: true);
+
+  /// Pen 08: the fetch failed and the saved copy is shown.
+  factory SportChooserFixture.offline() => SportChooserFixture._(
+    rows: const [],
+    fetchFails: true,
+    saved: _usualRows(),
+  );
+
   final List<ActivityMetric> rows;
   final bool strapReady;
   final String query;
@@ -173,17 +193,24 @@ class SportChooserFixture {
   final String? currentSportId;
   final String? currentDetail;
   final SportFamily? expanded;
+  final bool pending;
+  final bool fetchFails;
+  final List<ActivityMetric>? saved;
 
   SportChooserController put() {
     final activities = _MockActivities();
     final history = _MockHistory();
     final auth = _MockAuth();
     when(() => auth.read()).thenAnswer((_) async => strapReady ? 'key' : null);
-    when(() => history.read()).thenAnswer((_) async => null);
+    when(() => history.read()).thenAnswer((_) async => saved);
     when(() => history.save(rows)).thenAnswer((_) async {});
-    when(
-      () => activities.fetchRange(any(), any()),
-    ).thenAnswer((_) async => rows);
+    when(() => activities.fetchRange(any(), any())).thenAnswer((_) {
+      if (pending) return Completer<List<ActivityMetric>>().future;
+      if (fetchFails) {
+        return Future<List<ActivityMetric>>.error(Exception('offline'));
+      }
+      return Future.value(rows);
+    });
     final controller = SportChooserController(
       activities: activities,
       history: history,
