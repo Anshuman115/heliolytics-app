@@ -52,6 +52,7 @@ enum TrendsScreenState {
   sdnnSelected,
   sdnnNoData,
   sdnnWeek,
+  unknownMetric,
   loading,
   failed,
   notConfigured,
@@ -62,7 +63,7 @@ enum TrendsScreenState {
 /// It owns the selection, the load state and the loaded numbers. Labels,
 /// units, notes and other Pen copy live in the views.
 class TrendsController extends GetxController {
-  TrendsController(this._service, {String Function()? today})
+  TrendsController(this._service, {String Function()? today, this.initialMetric})
     : _today = today ?? todayDayKey {
     dayKey.value = _today();
   }
@@ -70,10 +71,16 @@ class TrendsController extends GetxController {
   final TrendsService _service;
   final String Function() _today;
 
+  /// The metric name a link asked for, if it named one.
+  final String? initialMetric;
+
   final metric = TrendsMetric.recovery.obs;
   final period = TrendPeriod.day.obs;
   final dayKey = ''.obs;
   final status = LoadStatus.loading.obs;
+
+  /// Whether the link named a metric the app does not have.
+  final unknownMetric = false.obs;
 
   final recoveryDay = Rxn<RecoveryDaySummary>();
   final recoveryTrend = Rxn<RecoveryTrendSummary>();
@@ -108,7 +115,24 @@ class TrendsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    final requested = initialMetric;
+    if (requested != null) {
+      final resolved = TrendsMetric.values.asNameMap()[requested];
+      if (resolved == null) {
+        unknownMetric.value = true;
+        return;
+      }
+      metric.value = resolved;
+    }
     load();
+  }
+
+  /// Leaves the unknown-metric state for the default Day frame.
+  Future<void> backToTrends() async {
+    unknownMetric.value = false;
+    metric.value = TrendsMetric.recovery;
+    period.value = TrendPeriod.day;
+    await load();
   }
 
   Future<void> load() async {
@@ -317,6 +341,7 @@ class TrendsController extends GetxController {
   }
 
   TrendsScreenState get screenState {
+    if (unknownMetric.value) return TrendsScreenState.unknownMetric;
     switch (status.value) {
       case LoadStatus.loading:
         return TrendsScreenState.loading;

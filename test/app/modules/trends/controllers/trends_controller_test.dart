@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -19,6 +20,77 @@ class _MockTrendsService extends Mock implements TrendsService {}
 
 void main() {
   setUpAll(() => registerFallbackValue(TrendPeriod.day));
+
+  group('TrendsController initial metric', () {
+    test('a null name keeps Recovery and loads it', () {
+      final service = _MockTrendsService();
+      when(
+        () => service.recoveryDay(any()),
+      ).thenAnswer((_) async => _recoveryDay());
+
+      final controller = TrendsController(service, today: () => _dayKey);
+      controller.onInit();
+
+      expect(controller.metric.value, TrendsMetric.recovery);
+      expect(controller.unknownMetric.value, isFalse);
+      expect(controller.screenState, TrendsScreenState.loading);
+      verify(() => service.recoveryDay(_dayKey)).called(1);
+    });
+
+    test('a known name selects that metric and loads it', () {
+      final service = _MockTrendsService();
+      when(() => service.spo2Day(any())).thenAnswer(
+        (_) async => const MetricDaySummary(dayKey: _dayKey, value: 97),
+      );
+
+      final controller = TrendsController(
+        service,
+        today: () => _dayKey,
+        initialMetric: 'spo2',
+      );
+      controller.onInit();
+
+      expect(controller.metric.value, TrendsMetric.spo2);
+      expect(controller.unknownMetric.value, isFalse);
+      verify(() => service.spo2Day(_dayKey)).called(1);
+    });
+
+    test('an unknown name raises the unknown state and loads nothing', () {
+      final service = _MockTrendsService();
+
+      final controller = TrendsController(
+        service,
+        today: () => _dayKey,
+        initialMetric: 'nonsense',
+      );
+      controller.onInit();
+
+      expect(controller.unknownMetric.value, isTrue);
+      expect(controller.screenState, TrendsScreenState.unknownMetric);
+      verifyNever(() => service.recoveryDay(any()));
+      verifyNever(() => service.spo2Day(any()));
+    });
+
+    test('backToTrends clears the unknown state and loads Recovery Day', () async {
+      final service = _MockTrendsService();
+      when(
+        () => service.recoveryDay(any()),
+      ).thenAnswer((_) async => _recoveryDay());
+
+      final controller = TrendsController(
+        service,
+        today: () => _dayKey,
+        initialMetric: 'nonsense',
+      );
+      controller.onInit();
+      await controller.backToTrends();
+
+      expect(controller.unknownMetric.value, isFalse);
+      expect(controller.metric.value, TrendsMetric.recovery);
+      expect(controller.period.value, TrendPeriod.day);
+      expect(controller.screenState, TrendsScreenState.recoveryDay);
+    });
+  });
 
   group('TrendsController recovery', () {
     test('reports the day state with every Pen value', () async {
