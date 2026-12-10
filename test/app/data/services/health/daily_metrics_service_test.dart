@@ -66,7 +66,7 @@ void main() {
                 'flags': <String>[],
                 'components': [
                   {'name': 'hrv', 'value': 52, 'delta': 6},
-                  {'name': 'resting_hr', 'value': 54, 'delta': -3},
+                  {'name': 'sleeping_hr', 'value': 54, 'delta': -3},
                   {'name': 'resp_rate', 'value': 14.2, 'delta': 0.1},
                   {'name': 'sleep', 'value': 86, 'delta': 9},
                 ],
@@ -96,7 +96,7 @@ void main() {
       final contributors = day.readinessComponents!.contributors;
       expect(contributors.map((item) => item.name), [
         'hrv',
-        'resting_hr',
+        'sleeping_hr',
         'resp_rate',
         'sleep',
       ]);
