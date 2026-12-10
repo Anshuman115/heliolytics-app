@@ -69,7 +69,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('YOUR RANGE'), findsOneWidget);
-    expect(find.text('—'), findsOneWidget);
+    expect(find.text('38–48 ms'), findsOneWidget);
     expect(find.text('Got it'), findsOneWidget);
   });
 

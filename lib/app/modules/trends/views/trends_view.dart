@@ -82,7 +82,10 @@ class TrendsView extends GetView<TrendsController> {
         ),
         Obx(
           () => controller.screenState == TrendsScreenState.hrvInfoSheet
-              ? HrvInfoSheet(onClose: controller.hideInfoSheet)
+              ? HrvInfoSheet(
+                  rangeText: controller.hrvRangeText,
+                  onClose: controller.hideInfoSheet,
+                )
               : const SizedBox.shrink(),
         ),
       ],

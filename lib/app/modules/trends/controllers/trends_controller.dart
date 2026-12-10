@@ -2,12 +2,15 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 
 /// The metric rows this module owns.
 enum TrendsMetric { recovery, sleep, stress, hrv, rhr, heartRate, spo2, breath }
@@ -63,12 +66,18 @@ enum TrendsScreenState {
 /// It owns the selection, the load state and the loaded numbers. Labels,
 /// units, notes and other Pen copy live in the views.
 class TrendsController extends GetxController {
-  TrendsController(this._service, {String Function()? today, this.initialMetric})
-    : _today = today ?? todayDayKey {
+  TrendsController(
+    this._service, {
+    String Function()? today,
+    this.initialMetric,
+    YourNormalService? normal,
+  }) : _normal = normal,
+       _today = today ?? todayDayKey {
     dayKey.value = _today();
   }
 
   final TrendsService _service;
+  final YourNormalService? _normal;
   final String Function() _today;
 
   /// The metric name a link asked for, if it named one.
@@ -99,6 +108,10 @@ class TrendsController extends GetxController {
   final breathDay = Rxn<MetricDaySummary>();
   final breathTrend = Rxn<MetricTrendSummary>();
   final sdnn = Rxn<SdnnSummary>();
+
+  /// The user's own usual ranges for the selected day, when the server
+  /// served them. A missing range never fails the page.
+  final yourNormal = Rxn<YourNormal>();
 
   /// The HRV row's two measures. The pills appear once the measures row is
   /// opened from the HRV chip.
@@ -141,6 +154,10 @@ class TrendsController extends GetxController {
     final selectedMetric = metric.value;
     final selectedPeriod = period.value;
     final selectedDay = dayKey.value;
+    final wantsNormal =
+        selectedMetric == TrendsMetric.hrv || selectedMetric == TrendsMetric.rhr;
+    if (wantsNormal) yourNormal.value = null;
+    final normalFuture = wantsNormal ? _loadNormal(selectedDay) : null;
     try {
       switch (selectedMetric) {
         case TrendsMetric.recovery:
@@ -263,6 +280,11 @@ class TrendsController extends GetxController {
             breathDay.value = null;
           }
       }
+      if (normalFuture != null) {
+        final normal = await normalFuture;
+        if (request != _request) return;
+        yourNormal.value = normal;
+      }
       if (request != _request) return;
       status.value = LoadStatus.ready;
     } on ApiNotConfigured {
@@ -273,6 +295,37 @@ class TrendsController extends GetxController {
   }
 
   Future<void> retry() => load();
+
+  /// Reads the user's usual ranges for [dayKey]. Any failure is logged and
+  /// left as no range, since the page must not depend on it.
+  Future<YourNormal?> _loadNormal(String dayKey) async {
+    final service = _normal;
+    if (service == null) return null;
+    try {
+      return await service.fetchDay(dayKey);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Your normal ranges failed to load',
+        tag: 'trends',
+        error: error,
+      );
+      return null;
+    }
+  }
+
+  // Your usual bands.
+
+  double? get hrvBandLow => yourNormal.value?.signal('hrv')?.low;
+  double? get hrvBandHigh => yourNormal.value?.signal('hrv')?.high;
+  double? get rhrBandLow => yourNormal.value?.signal('rhr')?.low;
+  double? get rhrBandHigh => yourNormal.value?.signal('rhr')?.high;
+
+  String get hrvRangeText {
+    final low = hrvBandLow;
+    final high = hrvBandHigh;
+    if (low == null || high == null) return '—';
+    return '${low.round()}–${high.round()} ms';
+  }
 
   Future<void> selectMetric(TrendsMetric value) async {
     if (metric.value == value) return;

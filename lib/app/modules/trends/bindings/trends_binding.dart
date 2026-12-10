@@ -4,6 +4,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -19,6 +20,7 @@ class TrendsBinding extends Bindings {
           sleep: Get.find<SleepService>(),
         ),
         initialMetric: Get.parameters[Routes.trendsMetricParam],
+        normal: Get.find<YourNormalService>(),
       ),
     );
   }
