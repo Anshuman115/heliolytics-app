@@ -18,11 +18,17 @@ void main() {
           hasKey: hasKey,
         );
 
-    test('profile setup comes first, allowing intro and profile', () {
+    test('profile setup comes first, allowing intro, profile and about you', () {
       expect(go(Routes.home, onboarded: false), Routes.intro);
       expect(go(Routes.auth, onboarded: false, hasKey: false), Routes.intro);
       expect(go(Routes.intro, onboarded: false), isNull);
       expect(go(Routes.profile, onboarded: false), isNull);
+      expect(go(Routes.setupAboutYou, onboarded: false), isNull);
+    });
+
+    test('setup about you follows the key gate once onboarding is done', () {
+      expect(go(Routes.setupAboutYou, hasKey: false), Routes.auth);
+      expect(go(Routes.setupAboutYou), isNull);
     });
 
     test('a missing auth key sends every screen to auth', () {

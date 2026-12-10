@@ -62,19 +62,73 @@ String? _sex(Object? raw) {
 }
 
 
-String? birthDateError(String raw) {
+/// Longest accepted profile name, in code units.
+const int profileNameMaxLength = 100;
+
+/// Why a profile field's text cannot be saved. The screen supplies its copy.
+enum ProfileFieldIssue {
+  nameTooLong,
+  nameControlCharacters,
+  birthDateFormat,
+  birthDateBefore1900,
+  birthDateFuture,
+  heightRange,
+  weightRange,
+}
+
+final RegExp _controlCharacters = RegExp(r'[\u0000-\u001F\u007F]');
+
+ProfileFieldIssue? nameIssue(String raw) {
+  final name = raw.trim();
+  if (name.codeUnits.length > profileNameMaxLength) {
+    return ProfileFieldIssue.nameTooLong;
+  }
+  if (_controlCharacters.hasMatch(name)) {
+    return ProfileFieldIssue.nameControlCharacters;
+  }
+  return null;
+}
+
+ProfileFieldIssue? birthDateIssue(String raw) {
   final value = raw.trim();
   if (value.isEmpty) return null;
   final DateTime date;
   try {
     date = dayKeyToDate(value);
   } on FormatException {
-    return 'Enter the date as YYYY-MM-DD.';
+    return ProfileFieldIssue.birthDateFormat;
   }
   final earliest = DateTime.utc(1900, 1, 1);
-  if (!date.isAfter(earliest)) return 'Enter a date after 1900-01-01.';
-  if (date.isAfter(istToday())) {
-    return 'The birth date cannot be in the future.';
+  if (!date.isAfter(earliest)) return ProfileFieldIssue.birthDateBefore1900;
+  if (date.isAfter(istToday())) return ProfileFieldIssue.birthDateFuture;
+  return null;
+}
+
+ProfileFieldIssue? heightIssue(String raw) {
+  final value = raw.trim();
+  if (value.isEmpty) return null;
+  final height = double.tryParse(value);
+  if (height == null || !height.isFinite || height < 50 || height > 250) {
+    return ProfileFieldIssue.heightRange;
   }
   return null;
 }
+
+ProfileFieldIssue? weightIssue(String raw) {
+  final value = raw.trim();
+  if (value.isEmpty) return null;
+  final weight = double.tryParse(value);
+  if (weight == null || !weight.isFinite || weight < 20 || weight > 300) {
+    return ProfileFieldIssue.weightRange;
+  }
+  return null;
+}
+
+String? birthDateError(String raw) => switch (birthDateIssue(raw)) {
+  null => null,
+  ProfileFieldIssue.birthDateFormat => 'Enter the date as YYYY-MM-DD.',
+  ProfileFieldIssue.birthDateBefore1900 => 'Enter a date after 1900-01-01.',
+  ProfileFieldIssue.birthDateFuture =>
+    'The birth date cannot be in the future.',
+  _ => null,
+};

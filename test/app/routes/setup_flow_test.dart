@@ -1,0 +1,198 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/theme/td_theme.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/data/services/strap/auth/strap_pairing.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
+import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
+import 'package:heliolytics/app/routes/app_pages.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
+import 'package:heliolytics/profile/onboarding_provider.dart';
+
+import '../../support/getx_test_helpers.dart';
+import '../modules/setup/support/setup_test_services.dart';
+
+class _MockStrapPairing extends Mock implements StrapPairing {}
+
+class _IncompleteOnboarding extends OnboardingNotifier {
+  UserProfile? saved;
+
+  @override
+  OnboardingState build() =>
+      const OnboardingState(onboardingComplete: false, profile: null);
+
+  @override
+  Future<void> saveProfile(UserProfile profile) async {
+    saved = profile;
+    state = OnboardingState(onboardingComplete: true, profile: profile);
+  }
+}
+
+class _Onboarded extends OnboardingNotifier {
+  @override
+  OnboardingState build() =>
+      const OnboardingState(onboardingComplete: true, profile: null);
+}
+
+void main() {
+  setUpAll(() => registerFallbackValue(const UserProfile()));
+
+  late ProviderContainer container;
+  late SetupTestServices services;
+  late _MockStrapPairing pairing;
+  late StateProvider<bool> hasKey;
+
+  void start({required bool onboarded, required bool key}) {
+    services = SetupTestServices();
+    addTearDown(services.dispose);
+    pairing = _MockStrapPairing();
+    hasKey = StateProvider<bool>((_) => key);
+    container = ProviderContainer(
+      overrides: [
+        authKeyStatusProvider.overrideWith((ref) async => ref.watch(hasKey)),
+        onboardingProvider.overrideWith(
+          onboarded ? _Onboarded.new : _IncompleteOnboarding.new,
+        ),
+        strapPairingProvider.overrideWithValue(pairing),
+      ],
+    );
+    when(() => pairing.saveAuthKey(any())).thenAnswer((_) async {
+      container.read(hasKey.notifier).state = true;
+    });
+    Get.put(SetupStateService(container), permanent: true);
+    Get.put<BandSessionService>(services.band);
+    Get.put<ProfileService>(services.profileService);
+  }
+
+  tearDown(() {
+    resetGetx();
+    container.dispose();
+  });
+
+  void size(WidgetTester tester) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1600);
+    addTearDown(tester.view.reset);
+  }
+
+  Widget app(String initialRoute) => GetMaterialApp(
+    theme: tdTheme(TdMode.light, TdDayState.on),
+    initialRoute: initialRoute,
+    getPages: [
+      for (final page in AppPages.pages)
+        if (page.name == Routes.home)
+          GetPage<void>(
+            name: Routes.home,
+            page: () => const Center(child: Text('home')),
+            middlewares: [SetupGateMiddleware()],
+          )
+        else
+          page,
+    ],
+  );
+
+  testWidgets('a fresh install opens Welcome; Get started opens About you', (
+    tester,
+  ) async {
+    size(tester);
+    start(onboarded: false, key: false);
+    await container.read(authKeyStatusProvider.future);
+    await tester.pumpWidget(app(Routes.intro));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.intro);
+    expect(find.text('Your baseline'), findsOneWidget);
+    expect(find.text('Get started'), findsOneWidget);
+
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.setupAboutYou);
+    expect(find.text('Tell us'), findsOneWidget);
+  });
+
+  testWidgets('Continue saves and submits the profile; the gate opens Auth key', (
+    tester,
+  ) async {
+    size(tester);
+    start(onboarded: false, key: false);
+    await container.read(authKeyStatusProvider.future);
+    await tester.pumpWidget(app(Routes.setupAboutYou));
+    await tester.pumpAndSettle();
+
+    final controller = Get.find<SetupController>();
+    controller.setName('Ada');
+    controller.setBirthDate('1990-01-01');
+    controller.setSex(UserProfile.female);
+    controller.setHeight('170');
+    controller.setWeight('65');
+    await tester.pump();
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    final onboarding =
+        container.read(onboardingProvider.notifier) as _IncompleteOnboarding;
+    expect(onboarding.saved?.name, 'Ada');
+    expect(onboarding.saved?.sex, UserProfile.female);
+    expect(Get.currentRoute, Routes.auth);
+    expect(find.text('Enter your'), findsOneWidget);
+    verify(() => services.profileService.submitProfile(any())).called(1);
+  });
+
+  testWidgets('saving a valid key leaves Auth key', (tester) async {
+    size(tester);
+    start(onboarded: true, key: false);
+    await container.read(authKeyStatusProvider.future);
+    await tester.pumpWidget(app(Routes.auth));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.auth);
+
+    final controller = Get.find<SetupController>();
+    controller.setAuthKey('4a9f22b1c0d38e7f5a162c9b44de10f2');
+    await tester.pump();
+
+    await tester.tap(find.text('Save key'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => pairing.saveAuthKey('4a9f22b1c0d38e7f5a162c9b44de10f2'),
+    ).called(1);
+    expect(Get.currentRoute, Routes.home);
+    expect(find.text('home'), findsOneWidget);
+  });
+
+  testWidgets('turned-on Bluetooth Continue opens the permission step', (
+    tester,
+  ) async {
+    size(tester);
+    start(onboarded: true, key: true);
+    when(
+      () => services.band.bluetoothState(),
+    ).thenAnswer((_) async => BandRadioState.ready);
+    await container.read(authKeyStatusProvider.future);
+    await tester.pumpWidget(app(Routes.setupBluetooth));
+    await tester.pumpAndSettle();
+
+    expect(find.text('is on'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.setupPermission);
+    expect(find.text('Allow nearby devices'), findsOneWidget);
+  });
+}
