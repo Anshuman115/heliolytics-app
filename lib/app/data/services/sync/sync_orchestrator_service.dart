@@ -105,7 +105,7 @@ class SyncOrchestratorService extends GetxService {
   Future<SyncRunOutcome> connect() => _sync();
 
   /// Setup step: connects to the freshly paired strap and reads its health
-  /// settings, so a bad pairing fails before the user picks a backfill range.
+  /// settings, so a bad pairing fails before the first sync.
   /// Returns false after recording the failure in [lastError].
   Future<bool> connectForSetup() {
     syncLog('Connecting for initial setup');
@@ -119,10 +119,8 @@ class SyncOrchestratorService extends GetxService {
   }
 
   /// Final setup step: the first sync, which fetches everything the strap
-  /// holds. [backfillDays] is kept for the setup flow until an upload is
-  /// accepted.
-  Future<SyncRunOutcome> startSetupSync(int backfillDays) async {
-    await _auth.saveFirstSyncDays(backfillDays);
+  /// holds.
+  Future<SyncRunOutcome> startSetupSync() async {
     await _auth.markSetupPending();
     return _sync();
   }
@@ -407,7 +405,6 @@ class SyncOrchestratorService extends GetxService {
           _pending = null;
           _queue.clear();
           await _auth.completeSetup();
-          await _auth.clearFirstSyncDays();
         }
         final refreshFailed = lastPart ? await _refresh() : false;
         return SyncAccepted(
