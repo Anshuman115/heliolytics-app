@@ -237,6 +237,37 @@ void main() {
       expect(controller.state, ActivityState.noDetail);
     });
 
+    test('the note is the server line for the workout', () async {
+      final fixture = ActivityViewFixture()..daily();
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.note, 'negative split');
+      fixture.verifyNotesFetched();
+    });
+
+    test(
+      'a failed notes request leaves the note null and loads the screen',
+      () async {
+        final fixture = ActivityViewFixture()
+          ..daily()
+          ..failNotes(
+            const ApiException(
+              type: ApiFailureType.serverError,
+              path: '/api/notes',
+            ),
+          );
+        final controller = fixture.put();
+
+        await controller.load();
+
+        expect(controller.state, ActivityState.loaded);
+        expect(controller.dayNotes.value, isNull);
+        expect(controller.note, isNull);
+      },
+    );
+
     test(
       'a detail that fails after the secret is missing is an error',
       () async {

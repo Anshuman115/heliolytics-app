@@ -4,6 +4,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -21,6 +22,7 @@ class ActivityBinding extends Bindings {
         activity: arguments is ActivityMetric ? arguments : null,
         activities: Get.find<ActivitiesService>(),
         series: Get.find<MetricSeriesService>(),
+        notes: Get.find<NotesService>(),
       );
     });
   }

@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
 
@@ -26,6 +27,7 @@ class _ActivityTabViewState extends State<ActivityTabView> {
     dayKey: todayDayKey(),
     activities: Get.find<ActivitiesService>(),
     series: Get.find<MetricSeriesService>(),
+    notes: Get.find<NotesService>(),
   );
 
   @override

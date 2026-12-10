@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
+import 'package:heliolytics/app/modules/activity/views/activity_copy.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
 
 // Pen sizes the ghost skeleton bars by hand; the numbers are the export
@@ -104,7 +105,7 @@ class ActivityErrorContent extends StatelessWidget {
                 ],
               ),
             ),
-            const ActivityNote('nothing to show yet'),
+            const TdHandNote(ActivityCopy.nothingToShowYet),
           ],
         ),
       ),
