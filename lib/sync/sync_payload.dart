@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:heliolytics/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/sync/session.dart';
 import 'package:heliolytics/sync/session_catalog.dart';
 
@@ -9,9 +10,14 @@ class SyncPayload {
   final SessionCatalog catalog;
   final Map<String, Uint8List> rawByCode;
 
+  /// Types whose fetch stopped before completing, by catalog code. In memory
+  /// only: never encoded into the upload.
+  final Map<String, TypeFetchOutcome> incompleteTypes;
+
   const SyncPayload({
     required this.session,
     required this.catalog,
     required this.rawByCode,
+    this.incompleteTypes = const {},
   });
 }

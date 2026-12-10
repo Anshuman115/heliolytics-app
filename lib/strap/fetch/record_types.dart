@@ -32,6 +32,10 @@ enum RecordLayout {
   opaque,
 }
 
+/// Failed exchanges allowed per type per sync, including codes the table does
+/// not know.
+const int defaultFailedExchangeBudget = 3;
+
 class StrapRecordType {
   StrapRecordType(
     this.code,
@@ -43,6 +47,7 @@ class StrapRecordType {
     this.header,
     this.maxRounds = 400,
     this.timeout = const Duration(minutes: 10),
+    this.failedExchangeBudget = defaultFailedExchangeBudget,
   }) : key = strapRecordKey(code);
 
   final int code;
@@ -68,6 +73,10 @@ class StrapRecordType {
   /// ends the fetch at [timeout] with what arrived.
   final int maxRounds;
   final Duration timeout;
+
+  /// Failed exchanges one fetch of this type may spend, shared across pages.
+  /// Each failure but the last re-requests the same cursor.
+  final int failedExchangeBudget;
 
   bool get isProduction => use != RecordUse.dumpOnly;
   bool get isMeasured => use == RecordUse.measured;
@@ -97,6 +106,7 @@ final List<StrapRecordType> strapRecordTypes = [
     'Workouts',
     use: RecordUse.measured,
     layout: RecordLayout.workoutSummary,
+    failedExchangeBudget: 1,
     maxRounds: 100,
     timeout: const Duration(seconds: 150),
   ),
@@ -105,6 +115,7 @@ final List<StrapRecordType> strapRecordTypes = [
     'Workout details',
     use: RecordUse.measured,
     layout: RecordLayout.workoutDetail,
+    failedExchangeBudget: 1,
     maxRounds: 100,
     timeout: const Duration(seconds: 150),
   ),
