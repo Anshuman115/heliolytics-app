@@ -1,0 +1,53 @@
+{
+ "dayKey": "2026-11-30",
+ "baseline": {
+  "nights": 9,
+  "of": 14
+ },
+ "signals": [
+  {
+   "id": "hrv",
+   "label": "HRV",
+   "today": 52,
+   "low": 44,
+   "high": 68,
+   "previousLow": 41,
+   "previousHigh": 66,
+   "nightsCounted": 9,
+   "partialNights": 1
+  },
+  {
+   "id": "rhr",
+   "label": "Resting HR",
+   "today": 61,
+   "low": 49,
+   "high": 58,
+   "previousLow": 50,
+   "previousHigh": 59,
+   "nightsCounted": 9,
+   "partialNights": 0
+  },
+  {
+   "id": "breath",
+   "label": "Breath",
+   "today": 14.2,
+   "low": 13.4,
+   "high": 15.2,
+   "previousLow": 13.2,
+   "previousHigh": 15.0,
+   "nightsCounted": 8,
+   "partialNights": 0
+  },
+  {
+   "id": "temp",
+   "label": "Skin temperature",
+   "today": 0.1,
+   "low": -0.3,
+   "high": 0.4,
+   "previousLow": -0.32,
+   "previousHigh": 0.38,
+   "nightsCounted": 9,
+   "partialNights": 0
+  }
+ ]
+}

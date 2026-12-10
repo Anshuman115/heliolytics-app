@@ -1,6 +1,6 @@
 import 'package:heliolytics/app/data/models/compact_series_packet.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
-import 'package:heliolytics/app/data/models/heart_rate_day.dart';
+import 'package:heliolytics/app/data/models/hr_detail.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/temp_sample.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -51,30 +51,33 @@ class MetricSeriesService extends ApiService {
   }
 
   Future<List<HeartRateSample>> fetchHeartRateForDay(String dayKey) async {
-    final day = await fetchHeartRateDay(dayKey);
-    return day.samples;
+    final detail = await fetchHrDetail(dayKey);
+    return detail.minuteSamples;
   }
 
-  /// The day's minute packets plus the served latest reading and minute
-  /// summary. Absent fields stay null.
-  Future<HeartRateDay> fetchHeartRateDay(String dayKey) async {
+  /// `/api/metrics/hr` with the optional ten-minute detail window. The
+  /// detail fields are null until the server serves them.
+  Future<HrDetail> fetchHrDetail(
+    String dayKey, {
+    DateTime? detailFrom,
+    DateTime? detailTo,
+  }) async {
     const path = '/api/metrics/hr';
-    final data = await getJsonObject(path, query: {'from': dayKey, 'to': dayKey});
+    final data = await getJsonObject(
+      path,
+      query: {
+        'from': dayKey,
+        'to': dayKey,
+        if (detailFrom != null) 'detailFrom': detailFrom.toIso8601String(),
+        if (detailTo != null) 'detailTo': detailTo.toIso8601String(),
+      },
+    );
     return parseModel(path, () {
-      final packets = _packetsFrom(data, path);
-      final latest = data['latest'];
-      final minuteSummary = data['minuteSummary'];
-      return HeartRateDay(
-        samples: _heartRateSamples(packets, path),
-        latest: latest is Map
-            ? HrLatest.fromJson(Map<String, dynamic>.from(latest))
-            : null,
-        minuteSummary: minuteSummary is Map
-            ? HrMinuteSummary.fromJson(
-                Map<String, dynamic>.from(minuteSummary),
-              )
-            : null,
-      );
+      final detail = HrDetail.fromJson(data);
+      for (final packet in detail.days) {
+        _checkLengths(packet, path);
+      }
+      return detail;
     });
   }
 
@@ -92,28 +95,6 @@ class MetricSeriesService extends ApiService {
               Duration(seconds: packet.offsets[i]),
             ),
             celsius: packet.values[i].toDouble(),
-          ),
-        );
-      }
-    }
-    return samples;
-  }
-
-  List<HeartRateSample> _heartRateSamples(
-    List<CompactSeriesPacket> packets,
-    String path,
-  ) {
-    final samples = <HeartRateSample>[];
-    for (final packet in packets) {
-      _checkLengths(packet, path);
-      for (var i = 0; i < packet.offsets.length; i++) {
-        samples.add(
-          HeartRateSample(
-            dayKey: packet.dayKey,
-            sampledAt: packet.startTime.add(
-              Duration(seconds: packet.offsets[i]),
-            ),
-            bpm: packet.values[i].toInt(),
           ),
         );
       }

@@ -19,10 +19,10 @@ abstract final class TdIcons {
   static const IconData calendar = LucideIcons.calendar;
   static const IconData calendarDays = LucideIcons.calendarDays;
   static const IconData check = LucideIcons.check;
+  static const IconData circleAlert = LucideIcons.circleAlert;
   static const IconData chevronLeft = LucideIcons.chevronLeft;
   static const IconData chevronRight = LucideIcons.chevronRight;
   static const IconData chevronsUpDown = LucideIcons.chevronsUpDown;
-  static const IconData circleAlert = LucideIcons.circleAlert;
   static const IconData cloud = LucideIcons.cloud;
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData eye = LucideIcons.eye;
@@ -32,7 +32,9 @@ abstract final class TdIcons {
   static const IconData gauge = LucideIcons.gauge;
   static const IconData grip = LucideIcons.grip;
   static const IconData heart = LucideIcons.heart;
+  static const IconData heartOff = LucideIcons.heartOff;
   static const IconData heartPulse = LucideIcons.heartPulse;
+  static const IconData hourglass = LucideIcons.hourglass;
   static const IconData house = LucideIcons.house;
   static const IconData info = LucideIcons.info;
   static const IconData key = LucideIcons.key;
@@ -47,6 +49,7 @@ abstract final class TdIcons {
   static const IconData pencil = LucideIcons.pencil;
   static const IconData personStanding = LucideIcons.personStanding;
   static const IconData radar = LucideIcons.radar;
+  static const IconData radio = LucideIcons.radio;
   static const IconData refreshCw = LucideIcons.refreshCw;
   static const IconData settings = LucideIcons.settings;
   static const IconData share2 = LucideIcons.share2;
@@ -55,6 +58,7 @@ abstract final class TdIcons {
   static const IconData tags = LucideIcons.tags;
   static const IconData thermometer = LucideIcons.thermometer;
   static const IconData triangleAlert = LucideIcons.triangleAlert;
+  static const IconData unplug = LucideIcons.unplug;
   static const IconData user = LucideIcons.user;
   static const IconData watch = LucideIcons.watch;
   static const IconData wind = LucideIcons.wind;

@@ -385,18 +385,19 @@ class TrendsService {
   /// The Heart rate day frame: the latest reading, the served minute summary
   /// and the minute line. Heart rate has no range frame.
   Future<MetricDaySummary> heartRateDay(String dayKey) async {
-    final day = await _series.fetchHeartRateDay(dayKey);
+    final day = await _series.fetchHrDetail(dayKey);
     final summary = day.minuteSummary;
-    final bpms = [for (final sample in day.samples) sample.bpm.toDouble()];
+    final samples = day.minuteSamples;
+    final bpms = [for (final sample in samples) sample.bpm.toDouble()];
     return MetricDaySummary(
       dayKey: dayKey,
       value: day.latest?.bpm?.toDouble(),
       average: summary?.avgBpm?.toDouble() ?? _mean(bpms),
       min: summary?.minBpm?.toDouble() ?? _min(bpms),
       max: summary?.maxBpm?.toDouble() ?? _max(bpms),
-      points: summary?.pointCount ?? day.samples.length,
+      points: summary?.pointCount ?? samples.length,
       chart: [
-        for (final sample in day.samples)
+        for (final sample in samples)
           TrendChartPoint(
             x: _minuteOfDay(sample.sampledAt),
             value: sample.bpm.toDouble(),

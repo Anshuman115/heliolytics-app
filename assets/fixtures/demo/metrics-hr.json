@@ -1179,5 +1179,191 @@
   "minBpm": 53,
   "maxBpm": 142,
   "pointCount": 964
- }
+},
+"secondBySecond": {
+  "from": "@T-0@10:20:00",
+  "to": "@T-0@10:30:00",
+  "maxBpm": 131,
+  "minBpm": 88,
+  "points": [
+   {
+    "sampledAt": "@T-0@10:20:00",
+    "bpm": 88,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:20:20",
+    "bpm": 92,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:20:40",
+    "bpm": 97,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:21:00",
+    "bpm": 101,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:21:20",
+    "bpm": 104,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:21:40",
+    "bpm": 109,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:22:00",
+    "bpm": 116,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:22:20",
+    "bpm": 121,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:22:40",
+    "bpm": 127,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:23:00",
+    "bpm": 131,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:23:20",
+    "bpm": 128,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:23:40",
+    "bpm": 124,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:24:00",
+    "bpm": 119,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:24:20",
+    "bpm": 114,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:24:40",
+    "bpm": 110,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:25:00",
+    "bpm": 106,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:25:20",
+    "bpm": 103,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:25:40",
+    "bpm": 99,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:26:00",
+    "bpm": 96,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:26:20",
+    "bpm": 94,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:26:40",
+    "bpm": 92,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:27:00",
+    "bpm": 90,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:27:20",
+    "bpm": 93,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:27:40",
+    "bpm": 97,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:28:00",
+    "bpm": 102,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:28:20",
+    "bpm": 108,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:28:40",
+    "bpm": 113,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:29:00",
+    "bpm": 118,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:29:20",
+    "bpm": 122,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:29:40",
+    "bpm": 120,
+    "source": "0x57"
+   },
+   {
+    "sampledAt": "@T-0@10:30:00",
+    "bpm": 115,
+    "source": "0x57"
+   }
+  ]
+ },
+ "spotReadings": [
+  {
+   "kind": "heartRate",
+   "sampledAt": "@T-0@09:14",
+   "value": 72,
+   "unit": "bpm",
+   "source": "0x02"
+  },
+  {
+   "kind": "stress",
+   "sampledAt": "@T-0@15:02",
+   "value": 34,
+   "unit": "score",
+   "source": "0x12"
+  },
+  {
+   "kind": "heartRate",
+   "sampledAt": "@T-0@21:40",
+   "value": 64,
+   "unit": "bpm",
+   "source": "0x02"
+  }
+ ]
 }

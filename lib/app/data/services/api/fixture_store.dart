@@ -63,12 +63,13 @@ class FixtureStore {
   }
 }
 
-final RegExp _demoInstant = RegExp(r'@T([+-]\d+)@(\d{2}):(\d{2})');
+final RegExp _demoInstant = RegExp(r'@T([+-]\d+)@(\d{2}):(\d{2})(?::(\d{2}))?');
 final RegExp _demoDay = RegExp(r'@D([+-]\d+)');
 
 /// Demo files are written relative to today in IST so they never go stale:
 /// `@D-3` becomes the day key three days ago, and `@T-3@07:10` becomes 07:10
-/// IST on that day as a UTC ISO-8601 instant.
+/// IST on that day as a UTC ISO-8601 instant. `@T-3@07:10:30` keeps its
+/// seconds, for series finer than a minute.
 String resolveDemoTokens(String raw, {DateTime? now}) {
   final today = todayDayKey(now: now);
   return raw
@@ -80,6 +81,7 @@ String resolveDemoTokens(String raw, {DateTime? now}) {
           day.day,
           int.parse(m[2]!),
           int.parse(m[3]!),
+          int.parse(m[4] ?? '0'),
         ).subtract(const Duration(seconds: istOffsetSec)).toIso8601String();
       })
       .replaceAllMapped(_demoDay, (m) => shiftDayKey(today, int.parse(m[1]!)));

@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/models/hr_detail.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 
 const _baseUrl = 'https://example.test';
@@ -150,6 +151,156 @@ void main() {
 
       expect(samples.single.metric, HealthSeries.hrv);
       expect(samples.single.value, 42.4);
+    });
+  });
+
+  group('hr detail', () {
+    test('parses the latest, summary, window and spot readings', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/hr?from=$_dayKey&to=$_dayKey',
+        (server) {
+          server.reply(200, {
+            'days': [
+              {
+                'dayKey': _dayKey,
+                'startTime': '2026-08-01T00:00:00Z',
+                'offsets': [0, 3600],
+                'values': [61, 72.5],
+              },
+            ],
+            'latest': {
+              'bpm': 78,
+              'sampledAt': '2026-08-01T09:02:00Z',
+              'source': '0x57',
+            },
+            'minuteSummary': {
+              'avgBpm': 76,
+              'minBpm': 52,
+              'maxBpm': 167,
+              'pointCount': 288,
+            },
+            'secondBySecond': {
+              'from': '2026-08-01T04:50:00Z',
+              'to': '2026-08-01T05:00:00Z',
+              'maxBpm': 131,
+              'minBpm': 88,
+              'points': [
+                {'bpm': 131, 'sampledAt': '2026-08-01T04:57:00Z'},
+                {'bpm': 88, 'sampledAt': '2026-08-01T04:50:00Z'},
+              ],
+            },
+            'spotReadings': [
+              {
+                'kind': 'heartRate',
+                'sampledAt': '2026-08-01T03:44:00Z',
+                'value': 72,
+                'unit': 'bpm',
+                'source': '0x02',
+              },
+              {
+                'kind': 'stress',
+                'sampledAt': '2026-08-01T09:32:00Z',
+                'value': 34,
+              },
+            ],
+          });
+        },
+      );
+
+      final detail = await _service(mocked.dio).fetchHrDetail(_dayKey);
+
+      expect(detail.minuteSamples, hasLength(2));
+      expect(detail.minuteSamples.last.bpm, 72);
+      expect(detail.latest?.bpm, 78);
+      expect(detail.latest?.source, '0x57');
+      expect(detail.latest?.sampledAt, DateTime.utc(2026, 8, 1, 9, 2));
+      expect(detail.minuteSummary?.avgBpm, 76);
+      expect(detail.minuteSummary?.pointCount, 288);
+      expect(detail.secondBySecond?.maxBpm, 131);
+      expect(detail.secondBySecond?.points, hasLength(2));
+      expect(detail.secondBySecond?.points.first.bpm, 131);
+      expect(detail.spotReadings, hasLength(2));
+      expect(detail.spotReadings!.first.kind, SpotReadingKind.heartRate);
+      expect(detail.spotReadings!.last.kind, SpotReadingKind.stress);
+      expect(detail.spotReadings!.last.value, 34);
+    });
+
+    test('absent detail fields stay null and empty spots stay empty', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/hr?from=$_dayKey&to=$_dayKey',
+        (server) {
+          server.reply(200, {
+            'days': [
+              {
+                'dayKey': _dayKey,
+                'startTime': '2026-08-01T00:00:00Z',
+                'offsets': [0],
+                'values': [61],
+              },
+            ],
+            'spotReadings': [],
+          });
+        },
+      );
+
+      final detail = await _service(mocked.dio).fetchHrDetail(_dayKey);
+
+      expect(detail.latest, isNull);
+      expect(detail.minuteSummary, isNull);
+      expect(detail.secondBySecond, isNull);
+      expect(detail.spotReadings, isEmpty);
+    });
+
+    test('sends the detail window as ISO instants', () async {
+      final mocked = _mockDio();
+      final from = DateTime.utc(2026, 8, 1, 4, 50);
+      final to = DateTime.utc(2026, 8, 1, 5, 0);
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/hr?from=$_dayKey&to=$_dayKey'
+        '&detailFrom=${Uri.encodeComponent(from.toIso8601String())}'
+        '&detailTo=${Uri.encodeComponent(to.toIso8601String())}',
+        (server) {
+          server.reply(200, {'days': []});
+        },
+      );
+
+      final detail = await _service(
+        mocked.dio,
+      ).fetchHrDetail(_dayKey, detailFrom: from, detailTo: to);
+
+      expect(detail.days, isEmpty);
+    });
+
+    test('a mismatched window is malformed', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/hr?from=$_dayKey&to=$_dayKey',
+        (server) {
+          server.reply(200, {
+            'days': [
+              {
+                'dayKey': _dayKey,
+                'startTime': '2026-08-01T00:00:00Z',
+                'offsets': [0, 1],
+                'values': [61],
+              },
+            ],
+          });
+        },
+      );
+
+      await expectLater(
+        _service(mocked.dio).fetchHrDetail(_dayKey),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.malformedResponse,
+          ),
+        ),
+      );
     });
   });
 }
