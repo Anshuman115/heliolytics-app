@@ -22,15 +22,24 @@ enum RecoveryState {
 /// The Strap's read block state drawn in Pen (`recovery-strap-s-read`).
 enum StrapReadState { loading, both, estimateOnly, noneToday }
 
-/// One contributor row of the shared Recovery frame: the wire name, the value
-/// and the delta from the 30-day baseline. The view supplies the label, the
-/// unit and the delta tone.
+/// How a contributor's change moved the day's score.
+enum ContributorTone { helps, even, holdsBack }
+
+/// One contributor row of the shared Recovery frame: the wire name, the value,
+/// the delta from the 30-day baseline and whether that delta helped. The view
+/// supplies the label, the unit and the tone's colour.
 class ContributorRead {
-  const ContributorRead({required this.name, this.value, this.delta});
+  const ContributorRead({
+    required this.name,
+    required this.tone,
+    this.value,
+    this.delta,
+  });
 
   final String name;
   final String? value;
   final String? delta;
+  final ContributorTone tone;
 }
 
 /// One raw signal row shown when our score is withheld: the wire name and the
@@ -81,6 +90,10 @@ class RecoveryController extends GetxController {
   final day = Rxn<DayMetric>();
 
   static const int calibrationNights = 14;
+
+  /// A delta smaller than this reads as no change. Pending the owner's answer
+  /// on the real threshold; keep this until that lands.
+  static const double evenDeltaBand = 0.5;
 
   static const List<String> _contributorNames = [
     'hrv',
@@ -168,6 +181,7 @@ class RecoveryController extends GetxController {
           name: name,
           value: _contributorValue(_component(name, components)?.value),
           delta: _signedDelta(_component(name, components)?.delta),
+          tone: _tone(name, _component(name, components)?.delta),
         ),
     ];
   }
@@ -274,6 +288,20 @@ class RecoveryController extends GetxController {
   static String _trim(double value) {
     final fixed = value.toStringAsFixed(1);
     return fixed.endsWith('.0') ? fixed.substring(0, fixed.length - 2) : fixed;
+  }
+
+  /// Whether the delta helped, from its direction against the direction each
+  /// contributor helps in.
+  static ContributorTone _tone(String name, double? delta) {
+    if (delta == null || delta.abs() < evenDeltaBand) {
+      return ContributorTone.even;
+    }
+    final higherHelps = switch (name) {
+      'sleeping_hr' || 'resp_rate' => false,
+      _ => true,
+    };
+    final helps = higherHelps ? delta > 0 : delta < 0;
+    return helps ? ContributorTone.helps : ContributorTone.holdsBack;
   }
 
   /// `+6`, `−3`, `+0.1`; `0` for no change.

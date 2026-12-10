@@ -380,6 +380,29 @@ void main() {
     expect(controller.contributors[3].value, isNull);
   });
 
+  test('delta tone: direction per contributor and the even band', () async {
+    when(() => service.fetchDay(_dayKey)).thenAnswer(
+      (_) async => _day(
+        contributors: const [
+          ReadinessContributor(name: 'hrv', value: 46, delta: -6),
+          ReadinessContributor(name: 'sleeping_hr', value: 55, delta: 1.4),
+          ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.1),
+          ReadinessContributor(name: 'sleep', value: 89, delta: 3),
+        ],
+      ),
+    );
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.contributors.map((row) => row.tone), [
+      ContributorTone.holdsBack,
+      ContributorTone.holdsBack,
+      ContributorTone.even,
+      ContributorTone.helps,
+    ]);
+  });
+
   group('demo data', () {
     test('the bundled demo day parses through the real service', () async {
       final demo = DailyMetricsService(ApiConfigStorage(_MemoryStore()))

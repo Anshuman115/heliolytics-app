@@ -27,10 +27,12 @@ abstract final class Routes {
   static const setupBackfillDays = '/setup/backfill-days';
 
   static const healthMonitorPattern = '/health/:$dayKeyParam';
+  static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
   static const metricPattern = '/metric/:$dayKeyParam/:$metricIdParam';
 
   static String healthMonitor(String dayKey) => '/health/$dayKey';
+  static String recovery(String dayKey) => '/recovery/$dayKey';
   static String stress(String dayKey) => '/stress/$dayKey';
   static String metric(String dayKey, String metricId) =>
       '/metric/$dayKey/$metricId';

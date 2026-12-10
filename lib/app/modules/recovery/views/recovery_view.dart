@@ -587,7 +587,7 @@ class _ContributorsCard extends StatelessWidget {
                   ),
                 ),
                 if (row.delta != null)
-                  _DeltaChip(name: row.name, delta: row.delta!),
+                  _DeltaChip(delta: row.delta!, tone: row.tone),
               ],
             ),
           ),
@@ -614,20 +614,18 @@ class _Divider extends StatelessWidget {
   );
 }
 
-enum _DeltaTone { good, bad, even }
-
-/// The change against the baseline, tinted by whether it helped the score.
+/// The change against the baseline, tinted by whether the controller says it
+/// helped.
 class _DeltaChip extends StatelessWidget {
-  const _DeltaChip({required this.name, required this.delta});
+  const _DeltaChip({required this.delta, required this.tone});
 
-  final String name;
   final String delta;
+  final ContributorTone tone;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final tone = _tone(name, delta);
-    final color = tone == _DeltaTone.good ? td.acx : td.mut;
+    final color = tone == ContributorTone.helps ? td.acx : td.mut;
     return Container(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp3,
@@ -641,13 +639,13 @@ class _DeltaChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: TdSize.sp3,
         children: [
-          if (tone != _DeltaTone.even)
+          if (tone != ContributorTone.even)
             Icon(
               delta.startsWith('\u2212')
                   ? TdIcons.arrowDownRight
                   : TdIcons.arrowUpRight,
               size: TdSize.sp14,
-              color: tone == _DeltaTone.good ? td.acx : td.dim,
+              color: tone == ContributorTone.helps ? td.acx : td.dim,
             ),
           Text(
             delta,
@@ -660,23 +658,6 @@ class _DeltaChip extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  /// No Pen rule reaches the blueprint, so the tone comes from the direction
-  /// each contributor moves the score and a half-unit neutral band. Null
-  /// deltas never reach here.
-  static _DeltaTone _tone(String name, String delta) {
-    final magnitude = double.tryParse(
-      delta.replaceAll('+', '').replaceAll('\u2212', ''),
-    );
-    if (magnitude == null || magnitude < 0.5) return _DeltaTone.even;
-    final higherHelps = switch (name) {
-      'sleeping_hr' || 'resp_rate' => false,
-      _ => true,
-    };
-    final negative = delta.startsWith('\u2212');
-    final helps = higherHelps ? !negative : negative;
-    return helps ? _DeltaTone.good : _DeltaTone.bad;
   }
 }
 
