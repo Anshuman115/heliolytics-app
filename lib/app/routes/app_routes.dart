@@ -20,6 +20,7 @@ abstract final class Routes {
       '/settings/band-alerts/call-pattern';
   static const settingsBandAlertsAppPattern = '/settings/band-alerts/pattern';
 
+  static const setupAboutYou = '/setup/about-you';
   static const setupBluetooth = '/setup/bluetooth';
   static const setupPermission = '/setup/permission';
   static const setupScan = '/setup/scan';

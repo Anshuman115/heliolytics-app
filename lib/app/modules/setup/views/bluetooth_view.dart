@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Bluetooth: the phone's radio must be on before the strap can sync.
 class BluetoothView extends GetView<SetupController> {
@@ -57,8 +58,12 @@ class BluetoothView extends GetView<SetupController> {
                 ? TdIcons.arrowRight
                 : TdIcons.bluetooth,
             disabled: requesting,
-            onPressed: requesting || turnedOn
+            onPressed: requesting
                 ? null
+                : turnedOn
+                ? () => Get.toNamed(
+                    SetupWizard.after(Routes.setupBluetooth),
+                  )
                 : () => unawaited(controller.turnOnBluetooth()),
           ),
         ),

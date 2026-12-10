@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -15,12 +17,21 @@ class _MockSetupStateService extends Mock implements SetupStateService {}
 
 class _MockBandSessionService extends Mock implements BandSessionService {}
 
+class _MockProfileService extends Mock implements ProfileService {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
 const _validKey = '4A9F 22B1 C0D3 8E7F 5A16 2C9B 44DE 10F2';
 const _validKeyStored = '4a9f22b1c0d38e7f5a162c9b44de10f2';
 
 void main() {
   late _MockSetupStateService setup;
   late _MockBandSessionService band;
+  late _MockProfileService profile;
   late StreamController<BandRadioState> changes;
 
   setUpAll(() => registerFallbackValue(const UserProfile()));
@@ -28,6 +39,7 @@ void main() {
   setUp(() {
     setup = _MockSetupStateService();
     band = _MockBandSessionService();
+    profile = _MockProfileService();
     changes = StreamController<BandRadioState>.broadcast();
     when(() => setup.readProfile()).thenAnswer((_) async => null);
     when(
@@ -35,10 +47,13 @@ void main() {
     ).thenAnswer((_) async => BandRadioState.off);
     when(() => band.bluetoothChanges).thenAnswer((_) => changes.stream);
     when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
+    when(() => profile.submitProfile(any())).thenAnswer((_) async {});
+    Get.put<ProfileService>(profile);
   });
 
   tearDown(() async {
     await changes.close();
+    Get.delete<ProfileService>(force: true);
   });
 
   SetupController controller() {
@@ -134,6 +149,7 @@ void main() {
       expect(saved.sex, UserProfile.female);
       expect(saved.heightCm, 171.5);
       expect(saved.weightKg, 62);
+      verify(() => profile.submitProfile(any())).called(1);
     });
 
     test('can be skipped: Continue saves an empty profile', () async {

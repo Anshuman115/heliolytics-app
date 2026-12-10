@@ -4,7 +4,9 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -173,10 +175,25 @@ class SetupController extends GetxController {
     );
     try {
       await _setup.saveProfile(profile);
-      return true;
     } catch (_) {
       aboutYouSaveFailed.value = true;
       return false;
+    }
+    unawaited(_submitProfile(profile));
+    return true;
+  }
+
+  /// The local save completes onboarding; the cloud copy is best effort and
+  /// never blocks the gate. A failure is logged, not drawn.
+  Future<void> _submitProfile(UserProfile profile) async {
+    try {
+      await Get.find<ProfileService>().submitProfile(profile);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Setup profile cloud save failed',
+        tag: 'setup',
+        error: error,
+      );
     }
   }
 

@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Welcome: the 30-night baseline promise before any setup work.
 class WelcomeView extends GetView<SetupController> {
@@ -16,15 +17,16 @@ class WelcomeView extends GetView<SetupController> {
 
   @override
   Widget build(BuildContext context) {
-    return const SetupWizardLayout(
+    return SetupWizardLayout(
       stepLabel: 'SETUP',
       activeSegment: 0,
-      titleLines: ['Your baseline', 'starts here'],
-      body: _WelcomeBody(),
+      titleLines: const ['Your baseline', 'starts here'],
+      body: const _WelcomeBody(),
       action: SetupCta(
         action: TdButton(
           label: 'Get started',
           icon: TdIcons.arrowRight,
+          onPressed: () => Get.toNamed(Routes.setupAboutYou),
         ),
       ),
     );
