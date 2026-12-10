@@ -10,6 +10,9 @@ import 'package:heliolytics/app/data/models/api_key.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/models/signed_request.dart';
+import 'package:heliolytics/app/core/build_config.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 
@@ -42,6 +45,7 @@ class ApiService extends GetxService {
     String path, {
     Map<String, String>? query,
   }) async {
+    if (demo) return _demoGet(path, query);
     final request = await _buildGet(path, query: query);
     final response = await send(request, await requireApiKey());
     return decodeJsonObject(path, response);
@@ -81,19 +85,30 @@ class ApiService extends GetxService {
   }
 
   Future<Uri> requireOrigin() async {
+    if (demo) return Uri.parse('https://demo.invalid');
     final base = await _config.read(apiBaseUrlStorageKey);
     if (base == null) throw const ApiNotConfigured();
     return _policy.parseOrigin(base);
   }
 
   Future<ApiKey> requireApiKey() async {
+    if (demo) return ApiKey.parse('${ApiKey.phoneKid}.${'0' * 64}');
     final raw = await _config.read(apiKeyStorageKey);
     if (raw == null) throw const ApiNotConfigured();
     return ApiKey.parse(raw);
   }
 
-  /// Sends [request] with fresh authorization for its frozen bytes.
+  /// Sends [request] with fresh authorization for its frozen bytes. In demo
+  /// mode nothing leaves the phone and every write answers an empty 200.
   Future<Response<dynamic>> send(SignedRequest request, ApiKey key) async {
+    if (demo) {
+      AppLogger.instance.log('demo: ${request.method} ${request.uri.path}');
+      return Response<dynamic>(
+        requestOptions: RequestOptions(path: request.uri.path),
+        statusCode: 200,
+        data: '{}',
+      );
+    }
     final headers = <String, String>{
       ..._signer.authHeaders(key: key, request: request),
       Headers.contentLengthHeader: '${request.body.length}',
@@ -172,14 +187,26 @@ class ApiService extends GetxService {
   /// Fixtures for routes the server does not serve yet. Tests replace this.
   FixtureStore fixtures = FixtureStore();
 
+  /// Serves every read from `assets/fixtures/demo/` ([demoMode]). Tests
+  /// replace this.
+  bool demo = demoMode;
+
   /// Like [getJsonObject], but a route the server has not registered (404 with
   /// no error body) returns the bundled [fixture] instead. Every other failure
-  /// is rethrown unchanged.
+  /// is rethrown unchanged. In demo mode a route without demo data uses the
+  /// same [fixture].
   Future<Map<String, dynamic>> getJsonObjectOrFixture(
     String path, {
     Map<String, String>? query,
     required String fixture,
   }) async {
+    if (demo) {
+      try {
+        return await _demoGet(path, query);
+      } on FixtureMissingError {
+        return fixtures.route(fixture);
+      }
+    }
     try {
       return await getJsonObject(path, query: query);
     } on ApiException catch (error) {
@@ -188,6 +215,45 @@ class ApiService extends GetxService {
       }
       rethrow;
     }
+  }
+
+  /// The demo file for [path] (`/api/metrics/hr` reads `metrics-hr.json`).
+  /// With `from` and `to` in [query], every top-level list keeps only the
+  /// items whose `dayKey`, or IST day of `startedAt`, is in that range.
+  Future<Map<String, dynamic>> _demoGet(
+    String path,
+    Map<String, String>? query,
+  ) async {
+    final data = await fixtures.demo(
+      path.replaceFirst(RegExp(r'^/api/'), '').replaceAll('/', '-'),
+    );
+    final from = query?['from'];
+    final to = query?['to'];
+    if (from == null || to == null) return data;
+    return {
+      for (final MapEntry(:key, :value) in data.entries)
+        key: value is List
+            ? [
+                for (final item in value)
+                  if (_demoItemInRange(item, from, to)) item,
+              ]
+            : value,
+    };
+  }
+
+  static bool _demoItemInRange(Object? item, String from, String to) {
+    if (item is! Map) return true;
+    final dayKey = item['dayKey'];
+    final startedAt = item['startedAt'];
+    final String day;
+    if (dayKey is String) {
+      day = dayKey;
+    } else if (startedAt is String) {
+      day = dayKeyFor(istWallClock(DateTime.parse(startedAt)));
+    } else {
+      return true;
+    }
+    return day.compareTo(from) >= 0 && day.compareTo(to) <= 0;
   }
 
   Future<Map<String, dynamic>> capabilityFixture(String name) =>
