@@ -1,0 +1,329 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/hr_sample.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+
+/// The Day states Pen draws.
+enum DayPageState {
+  loading,
+  error,
+  needsProfile,
+  noActivities,
+  hrMissing,
+  noTrend,
+  loaded,
+  pastDay,
+}
+
+/// The top bar's status caption: the sync state, or the strap battery on a
+/// loaded today.
+enum DayStatusKind { syncing, offline, saved, battery }
+
+/// One activity row, formatted the way the Pen draws it.
+class DayActivityRow {
+  const DayActivityRow({
+    required this.title,
+    required this.kind,
+    required this.timeText,
+    required this.durationText,
+  });
+
+  final String title;
+  final ActivityKind kind;
+  final String timeText;
+  final String durationText;
+}
+
+/// Day details › Day: training load, the day's signals, its activities and
+/// the weekly load.
+class DayController extends GetxController {
+  DayController({
+    required this.dayKey,
+    required DailyMetricsService metrics,
+    required ActivitiesService activities,
+    required MetricSeriesService series,
+    required UserProfileStorage profile,
+    required AuthKeyStorage auth,
+    DateTime Function()? now,
+  }) : _metrics = metrics,
+       _activities = activities,
+       _series = series,
+       _profile = profile,
+       _auth = auth,
+       _now = now ?? DateTime.now;
+
+  static final DateFormat _dayTitle = DateFormat('EEE d MMM');
+  static final DateFormat _weekday = DateFormat('E');
+  static final DateFormat _clock = DateFormat('H:mm');
+
+  /// The day this page shows.
+  final String dayKey;
+
+  final DailyMetricsService _metrics;
+  final ActivitiesService _activities;
+  final MetricSeriesService _series;
+  final UserProfileStorage _profile;
+  final AuthKeyStorage _auth;
+  final DateTime Function() _now;
+
+  final Rx<LoadStatus> status = LoadStatus.loading.obs;
+
+  /// The selected day's daily metrics; null when the server has no row.
+  final Rxn<DayMetric> day = Rxn<DayMetric>();
+
+  /// The 30 days before [dayKey], for the baseline average.
+  final RxList<DayMetric> history = <DayMetric>[].obs;
+
+  /// The day's activities, oldest first.
+  final RxList<ActivityMetric> activities = <ActivityMetric>[].obs;
+
+  final Rxn<UserProfile> profile = Rxn<UserProfile>();
+  final RxnInt batteryPercent = RxnInt();
+  final RxBool hrMissing = true.obs;
+  final RxBool strainSheetOpen = false.obs;
+
+  HrZoneBreakdown _zones = computeHrZones(const <HeartRateSample>[]);
+
+  @override
+  void onInit() {
+    super.onInit();
+    unawaited(load());
+  }
+
+  /// Loads the day, its history, heart rate, activities and phone state.
+  Future<void> load() async {
+    status.value = LoadStatus.loading;
+    day.value = null;
+    history.clear();
+    activities.clear();
+    hrMissing.value = true;
+    _zones = computeHrZones(const <HeartRateSample>[]);
+    try {
+      final responses = await Future.wait<Object?>(
+        [
+          _metrics.fetchRange(from: shiftDayKey(dayKey, -30), to: dayKey),
+          _series.fetchHeartRateForDay(dayKey),
+          _activities.fetchDay(dayKey),
+          _readProfile(),
+          _readBattery(),
+        ],
+        eagerError: true,
+      );
+      final days = responses[0]! as List<DayMetric>;
+      final heartRate = responses[1]! as List<HeartRateSample>;
+      final activityList = responses[2]! as List<ActivityMetric>;
+      profile.value = responses[3] as UserProfile?;
+      batteryPercent.value = responses[4] as int?;
+
+      final byKey = <String, DayMetric>{
+        for (final entry in days) entry.dayKey: entry,
+      };
+      day.value = byKey[dayKey];
+      final previous = <DayMetric>[];
+      for (var i = 1; i <= 30; i++) {
+        final entry = byKey[shiftDayKey(dayKey, -i)];
+        if (entry != null) previous.add(entry);
+      }
+      history.assignAll(previous);
+      activities.assignAll(
+        [...activityList]..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
+      );
+      _zones = computeHrZones(heartRate);
+      hrMissing.value = heartRate.isEmpty;
+      status.value = LoadStatus.ready;
+    } on ApiException catch (error) {
+      status.value = error.type == ApiFailureType.notConfigured
+          ? LoadStatus.notConfigured
+          : LoadStatus.failed;
+    } catch (_) {
+      status.value = LoadStatus.failed;
+    }
+  }
+
+  /// The page state Pen names, from the loaded data.
+  DayPageState get pageState {
+    switch (status.value) {
+      case LoadStatus.loading:
+        return DayPageState.loading;
+      case LoadStatus.failed:
+      case LoadStatus.notConfigured:
+        return DayPageState.error;
+      case LoadStatus.ready:
+        break;
+    }
+    if (needsProfile) return DayPageState.needsProfile;
+    if (activities.isEmpty) return DayPageState.noActivities;
+    if (hrMissing.value) return DayPageState.hrMissing;
+    if (!hasTrend) return DayPageState.noTrend;
+    return isToday ? DayPageState.loaded : DayPageState.pastDay;
+  }
+
+  /// Training load needs a birth date and sex in the profile; the load comes
+  /// back null until both exist.
+  bool get needsProfile {
+    if (day.value?.trainingLoad != null) return false;
+    final value = profile.value;
+    return value == null || value.birthDate == null || value.sex == null;
+  }
+
+  bool get isToday => dayKey == todayDayKey(now: _now());
+
+  bool get hasTrend => weeklyBars.any((load) => load != null);
+
+  /// `Mon 30 Nov`.
+  String get title {
+    try {
+      return _dayTitle.format(dayKeyToDate(dayKey));
+    } on FormatException {
+      return dayKey;
+    }
+  }
+
+  /// The top bar's status caption: the sync state, or the strap battery on a
+  /// loaded today. The copy itself belongs to the view.
+  DayStatusKind get statusKind {
+    switch (status.value) {
+      case LoadStatus.loading:
+        return DayStatusKind.syncing;
+      case LoadStatus.failed:
+      case LoadStatus.notConfigured:
+        return DayStatusKind.offline;
+      case LoadStatus.ready:
+        break;
+    }
+    return isToday ? DayStatusKind.battery : DayStatusKind.saved;
+  }
+
+  /// The formatted load, or null when the day has no row.
+  String? get loadText {
+    final load = day.value?.trainingLoad;
+    return load == null ? null : formatLoad(load);
+  }
+
+  /// The 30-day average Pen shows beside the hero number.
+  double? get baseline {
+    var sum = 0.0;
+    var count = 0;
+    for (final entry in history) {
+      final load = entry.trainingLoad;
+      if (load != null) {
+        sum += load;
+        count++;
+      }
+    }
+    return count == 0 ? null : sum / count;
+  }
+
+  /// The formatted 30-day average, or null when no history has a load.
+  String? get baselineText => baseline == null ? null : formatLoad(baseline);
+
+  /// The hero's 30 bars, oldest first, ending on [dayKey].
+  List<double?> get comparisonBars => [
+    for (var i = 29; i >= 0; i--) _loadOn(shiftDayKey(dayKey, -i)),
+  ];
+
+  /// The weekly chart's 7 bars, oldest first, ending on [dayKey].
+  List<double?> get weeklyBars => [
+    for (var i = 6; i >= 0; i--) _loadOn(shiftDayKey(dayKey, -i)),
+  ];
+
+  /// The first letter of each weekly bar's weekday, oldest first.
+  List<String> get weeklyDayInitials => [
+    for (var i = 6; i >= 0; i--)
+      _weekday
+          .format(dayKeyToDate(shiftDayKey(dayKey, -i)))
+          .substring(0, 1),
+  ];
+
+  String get zonesLowText => _zoneText(_zoneSeconds(1, 3));
+
+  String get zonesHighText => _zoneText(_zoneSeconds(4, 5));
+
+  String? get stepsText {
+    final steps = day.value?.steps;
+    return steps == null ? null : formatStepCount(steps);
+  }
+
+  String? get kcalText {
+    final kcal = day.value?.dayCaloriesKcal;
+    return kcal == null ? null : formatStepCount(kcal);
+  }
+
+  List<DayActivityRow> get activityRows => [
+    for (final activity in activities)
+      DayActivityRow(
+        title: activity.title,
+        kind: activity.kind,
+        timeText: _clock.format(istWallClock(activity.startedAt)),
+        durationText: _durationText(activity.durationSec),
+      ),
+  ];
+
+  void openStrainSheet() => strainSheetOpen.value = true;
+
+  void closeStrainSheet() => strainSheetOpen.value = false;
+
+  double? _loadOn(String key) {
+    if (key == dayKey) return day.value?.trainingLoad;
+    for (final entry in history) {
+      if (entry.dayKey == key) return entry.trainingLoad;
+    }
+    return null;
+  }
+
+  int _zoneSeconds(int first, int last) => _zones.zones
+      .where((zone) => zone.index >= first && zone.index <= last)
+      .fold(0, (total, zone) => total + zone.seconds);
+
+  /// `1h 24m`, `1h 06m`, `18m`, or `0:00` when no time was recorded.
+  static String _zoneText(int seconds) {
+    if (seconds <= 0) return '0:00';
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    return hours > 0
+        ? '${hours}h ${minutes.toString().padLeft(2, '0')}m'
+        : '${minutes}m';
+  }
+
+  /// `42:18`, or `1:05:20` past an hour.
+  static String _durationText(int seconds) {
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    final secs = (seconds % 60).toString().padLeft(2, '0');
+    return hours > 0
+        ? '$hours:${minutes.toString().padLeft(2, '0')}:$secs'
+        : '$minutes:$secs';
+  }
+
+  Future<UserProfile?> _readProfile() async {
+    try {
+      return await _profile.readProfile();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<int?> _readBattery() async {
+    try {
+      return await _auth.readBattery();
+    } catch (_) {
+      return null;
+    }
+  }
+}

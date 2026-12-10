@@ -26,6 +26,8 @@ import 'package:heliolytics/settings/about_screen.dart';
 import 'package:heliolytics/settings/api_settings_screen.dart';
 import 'package:heliolytics/settings/app_logs_screen.dart';
 import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_screen.dart';
+import 'package:heliolytics/app/modules/day/bindings/day_binding.dart';
+import 'package:heliolytics/app/modules/day/views/day_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
 import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/app/modules/trends/bindings/trends_binding.dart';
@@ -47,6 +49,7 @@ abstract final class AppPages {
       () => const RecoveryView(),
       binding: RecoveryBinding(),
     ),
+    _page(Routes.dayPattern, () => const DayView(), binding: DayBinding()),
     _page(Routes.trends, () => const TrendsView(), binding: TrendsBinding()),
     _page(
       Routes.healthMonitorPattern,

@@ -21,8 +21,10 @@ abstract final class TdIcons {
   static const IconData chevronRight = LucideIcons.chevronRight;
   static const IconData chevronsUpDown = LucideIcons.chevronsUpDown;
   static const IconData cloud = LucideIcons.cloud;
+  static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
+  static const IconData footprints = LucideIcons.footprints;
   static const IconData gauge = LucideIcons.gauge;
   static const IconData grip = LucideIcons.grip;
   static const IconData heart = LucideIcons.heart;
@@ -37,6 +39,7 @@ abstract final class TdIcons {
   static const IconData moon = LucideIcons.moon;
   static const IconData refreshCw = LucideIcons.refreshCw;
   static const IconData settings = LucideIcons.settings;
+  static const IconData sparkles = LucideIcons.sparkles;
   static const IconData stethoscope = LucideIcons.stethoscope;
   static const IconData tags = LucideIcons.tags;
   static const IconData thermometer = LucideIcons.thermometer;

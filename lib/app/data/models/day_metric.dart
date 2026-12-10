@@ -33,6 +33,7 @@ class DayMetric {
     this.workoutCount = 0,
     this.autoActivityCount = 0,
     this.workoutCalories,
+    this.dayCaloriesKcal,
     this.trainingLoad,
     this.paiScore,
     this.readiness,
@@ -68,6 +69,10 @@ class DayMetric {
   @JsonKey(defaultValue: 0)
   final int autoActivityCount;
   final int? workoutCalories;
+
+  /// The whole day's calories, resting plus active. Never [workoutCalories];
+  /// null until the server's energy model computes it.
+  final int? dayCaloriesKcal;
   final double? trainingLoad;
   final int? paiScore;
   final int? readiness;
