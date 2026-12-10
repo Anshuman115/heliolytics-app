@@ -6,11 +6,13 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -445,6 +447,360 @@ void main() {
     });
   });
 
+  group('TrendsService temp', () {
+    test(
+      'the day frame joins the deviation, its minute series and the nights in '
+      'range',
+      () async {
+        final mocked = _mockDio();
+        final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
+        _mockRecentDays(mocked, [
+          for (var index = 0; index < 30; index++)
+            _dailyDay(
+              shiftDayKey(from, index),
+              skinTemp: index < 24 ? 0.2 : 0.9,
+            ),
+        ]);
+        _mockSeriesMetric(mocked, _dayKey, 'skinTemp', [0.1, 0.3, -0.2]);
+
+        final summary = await _service(mocked.dio).tempDay(_dayKey);
+
+        expect(summary.minute.value, 0.9);
+        expect(summary.minute.average, closeTo(0.0667, 0.001));
+        expect(summary.minute.min, -0.2);
+        expect(summary.minute.max, 0.3);
+        expect(summary.minute.points, 3);
+        expect(summary.minute.chart, hasLength(3));
+        expect(summary.minute.chart.first.x, 330);
+        expect(summary.minute.chart.last.x, 332);
+        expect(summary.minute.baseline, closeTo(0.34, 0.001));
+        expect(summary.nightsInRange, 24);
+      },
+    );
+
+    test('a day with no skin temp packet keeps the spread null', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
+      _mockRecentDays(mocked, [
+        for (var index = 0; index < 30; index++)
+          _dailyDay(shiftDayKey(from, index)),
+      ]);
+      _mockSeriesMetric(mocked, _dayKey, 'skinTemp', const []);
+
+      final summary = await _service(mocked.dio).tempDay(_dayKey);
+
+      expect(summary.minute.value, isNull);
+      expect(summary.minute.average, isNull);
+      expect(summary.minute.points, 0);
+      expect(summary.minute.baseline, isNull);
+      expect(summary.nightsInRange, isNull);
+    });
+
+    test('the week keeps each day deviation and skips a null day', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, -6);
+      _mockRange(mocked, from, [
+        for (var index = 0; index < 7; index++)
+          _dailyDay(
+            shiftDayKey(from, index),
+            skinTemp: index == 0 ? null : index * 0.1,
+          ),
+      ]);
+
+      final trend = await _service(
+        mocked.dio,
+      ).tempTrend(dayKey: _dayKey, period: TrendPeriod.week);
+
+      expect(trend.today, closeTo(0.6, 0.001));
+      expect(trend.average, closeTo(0.35, 0.001));
+      expect(trend.daysWithData, 6);
+      expect(trend.points, hasLength(7));
+      expect(trend.points.first.value, isNull);
+      expect(trend.points.last.value, closeTo(0.6, 0.001));
+    });
+  });
+
+  group('TrendsService load', () {
+    test('the day frame combines the load, steps and heart rate zones', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
+      _mockRecentDays(mocked, [
+        for (var index = 0; index < 29; index++)
+          _dailyDay(shiftDayKey(from, index), trainingLoad: 10),
+        _dailyDay(_dayKey, trainingLoad: 12, steps: 11240),
+      ]);
+      _mockHr(mocked, _dayKey, [100, 150, 180]);
+
+      final summary = await _service(mocked.dio).loadDay(_dayKey);
+      final baseline = (29 * 10 + 12) / 30;
+
+      expect(summary.metric.value, 12);
+      expect(summary.metric.baseline, closeTo(baseline, 0.001));
+      expect(summary.metric.delta, closeTo(12 - baseline, 0.001));
+      expect(summary.steps, 11240);
+      expect(summary.zones1to3Sec, 120);
+      expect(summary.zones4to5Sec, 60);
+    });
+
+    test('a day without training counts as zero and has no zones', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
+      _mockRecentDays(mocked, [
+        for (var index = 0; index < 30; index++)
+          _dailyDay(shiftDayKey(from, index)),
+      ]);
+      _mockHr(mocked, _dayKey, const []);
+
+      final summary = await _service(mocked.dio).loadDay(_dayKey);
+
+      expect(summary.metric.value, 0);
+      expect(summary.metric.baseline, 0);
+      expect(summary.metric.delta, 0);
+      expect(summary.steps, isNull);
+      expect(summary.zones1to3Sec, isNull);
+      expect(summary.zones4to5Sec, isNull);
+    });
+
+    test('the week counts a null load day as zero', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, -6);
+      _mockRange(mocked, from, [
+        for (var index = 0; index < 7; index++)
+          _dailyDay(
+            shiftDayKey(from, index),
+            trainingLoad: index == 0 ? null : index * 2.0,
+          ),
+      ]);
+
+      final trend = await _service(
+        mocked.dio,
+      ).loadTrend(dayKey: _dayKey, period: TrendPeriod.week);
+
+      expect(trend.today, 12);
+      expect(trend.average, 6);
+      expect(trend.min, 0);
+      expect(trend.max, 12);
+      expect(trend.daysWithData, 7);
+      expect(trend.points.first.value, 0);
+    });
+  });
+
+  group('TrendsService calories', () {
+    test(
+      'the day frame keeps the workouts apart from the whole day total',
+      () async {
+        final mocked = _mockDio();
+        final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
+        _mockRecentDays(mocked, [
+          for (var index = 0; index < 29; index++)
+            _dailyDay(shiftDayKey(from, index), workoutCalories: 500),
+          _dailyDay(
+            _dayKey,
+            workoutCalories: 540,
+            workoutCount: 2,
+            dayCaloriesKcal: 2480,
+          ),
+        ]);
+        _mockActivities(mocked, _dayKey, [
+          _activity(sportName: 'Running', calories: 412),
+          _activity(
+            sportName: 'Yoga',
+            calories: 128,
+            startedAt: '2026-11-30T03:00:00Z',
+          ),
+          _activity(sportName: 'Walking', calories: 50, kind: 'auto'),
+          _activity(sportName: 'Stretch'),
+        ]);
+
+        final summary = await _service(mocked.dio).caloriesDay(_dayKey);
+        final baseline = (29 * 500 + 540) / 30;
+
+        expect(summary.metric.value, 540);
+        expect(summary.metric.baseline, closeTo(baseline, 0.001));
+        expect(summary.metric.delta, closeTo(540 - baseline, 0.001));
+        expect(summary.workoutCount, 2);
+        expect(summary.dayTotalKcal, 2480);
+        expect(summary.workouts, hasLength(2));
+        expect(summary.workouts.first.sportName, 'Running');
+        expect(summary.workouts.first.kcal, 412);
+        expect(summary.workouts.last.sportName, 'Yoga');
+        expect(summary.workouts.last.kcal, 128);
+      },
+    );
+
+    test('the week counts a null workout day as zero', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, -6);
+      _mockRange(mocked, from, [
+        for (var index = 0; index < 7; index++)
+          _dailyDay(
+            shiftDayKey(from, index),
+            workoutCalories: index == 0
+                ? null
+                : [300, 400, 500, 600, 700, 540][index - 1],
+          ),
+      ]);
+
+      final trend = await _service(
+        mocked.dio,
+      ).caloriesTrend(dayKey: _dayKey, period: TrendPeriod.week);
+
+      expect(trend.today, 540);
+      expect(trend.average, closeTo(3040 / 7, 0.001));
+      expect(trend.daysWithData, 7);
+      expect(trend.points.first.value, 0);
+      expect(trend.points.last.value, 540);
+    });
+  });
+
+  group('TrendsService avg hr', () {
+    test('the day frame takes the served average and minute summary', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
+      _mockRecentDays(mocked, [
+        for (var index = 0; index < 29; index++)
+          _dailyDay(shiftDayKey(from, index), avgHr: 64),
+        _dailyDay(_dayKey, avgHr: 68),
+      ]);
+      _mockHr(
+        mocked,
+        _dayKey,
+        [60, 70, 80],
+        avgBpm: 68,
+        minBpm: 48,
+        maxBpm: 176,
+        pointCount: 1280,
+      );
+
+      final summary = await _service(mocked.dio).avgHrDay(_dayKey);
+
+      expect(summary.metric.value, 68);
+      expect(summary.metric.average, 68);
+      expect(summary.metric.min, 48);
+      expect(summary.metric.max, 176);
+      expect(summary.metric.points, 1280);
+      expect(summary.metric.chart, hasLength(3));
+      expect(summary.metric.chart.first.x, 330);
+      expect(summary.chip, AvgHrChip.normal);
+    });
+
+    test('a day above the 30-day mean by more than 5 is high', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
+      _mockRecentDays(mocked, [
+        for (var index = 0; index < 29; index++)
+          _dailyDay(shiftDayKey(from, index), avgHr: 60),
+        _dailyDay(_dayKey, avgHr: 68),
+      ]);
+      _mockHr(mocked, _dayKey, [68]);
+
+      final summary = await _service(mocked.dio).avgHrDay(_dayKey);
+
+      expect(summary.chip, AvgHrChip.high);
+    });
+
+    test('without a served summary the samples give the spread', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
+      _mockRecentDays(mocked, [
+        for (var index = 0; index < 30; index++)
+          _dailyDay(shiftDayKey(from, index)),
+      ]);
+      _mockHr(mocked, _dayKey, [60, 70, 80]);
+
+      final summary = await _service(mocked.dio).avgHrDay(_dayKey);
+
+      expect(summary.metric.value, isNull);
+      expect(summary.metric.average, 70);
+      expect(summary.metric.min, 60);
+      expect(summary.metric.max, 80);
+      expect(summary.metric.points, 3);
+      expect(summary.chip, isNull);
+    });
+  });
+
+  group('TrendsService sleep rows', () {
+    test('the sleep hrs day frame shows the score and last night rows', () async {
+      final mocked = _mockDio();
+      _mockRecentDays(mocked, _sleepNightDays());
+      _mockSleepDay(mocked, truncated: false);
+
+      final summary = await _service(mocked.dio).sleepHrsDay(_dayKey);
+      final baseline = (29 * 440 + 466) / 30;
+
+      expect(summary.metric.value, 466);
+      expect(summary.metric.baseline, closeTo(baseline, 0.001));
+      expect(summary.metric.delta, closeTo(466 - baseline, 0.001));
+      expect(summary.night.score, 86);
+      expect(summary.night.asleepMins, 466);
+      expect(summary.night.awakeMins, 25);
+      expect(summary.night.inBedMins, 491);
+      expect(summary.night.deepPlusRemMins, 210);
+      expect(summary.night.efficiencyPct, 95);
+      expect(summary.night.lightsOutAt, DateTime.utc(2026, 11, 29, 17, 28));
+      expect(summary.night.wokeAt, DateTime.utc(2026, 11, 30, 1, 14));
+    });
+
+    test('the in bed day frame uses time in bed for its value', () async {
+      final mocked = _mockDio();
+      _mockRecentDays(mocked, _sleepNightDays());
+      _mockSleepDay(mocked, truncated: false);
+
+      final summary = await _service(mocked.dio).inBedDay(_dayKey);
+      final baseline = (29 * 470 + 491) / 30;
+
+      expect(summary.metric.value, 491);
+      expect(summary.metric.baseline, closeTo(baseline, 0.001));
+      expect(summary.metric.delta, closeTo(491 - baseline, 0.001));
+      expect(summary.night.asleepMins, 466);
+      expect(summary.night.inBedMins, 491);
+    });
+
+    test('the efficiency day frame uses the served percentage', () async {
+      final mocked = _mockDio();
+      _mockRecentDays(mocked, _sleepNightDays());
+      _mockSleepDay(mocked, truncated: false);
+
+      final summary = await _service(mocked.dio).efficiencyDay(_dayKey);
+      final baseline = (29 * 92 + 95) / 30;
+
+      expect(summary.metric.value, 95);
+      expect(summary.metric.baseline, closeTo(baseline, 0.001));
+      expect(summary.metric.delta, closeTo(95 - baseline, 0.001));
+      expect(summary.night.deepPlusRemMins, 210);
+      expect(summary.night.efficiencyPct, 95);
+      expect(summary.chip, EfficiencyChip.good);
+    });
+
+    test('the sleep hrs and in bed week ranges keep minutes', () async {
+      final mocked = _mockDio();
+      final from = shiftDayKey(_dayKey, -6);
+      _mockRange(mocked, from, [
+        for (var index = 0; index < 7; index++)
+          _dailyDay(
+            shiftDayKey(from, index),
+            sleepMins: 400 + index * 10,
+            inBed: 430 + index * 10,
+          ),
+      ]);
+      final service = _service(mocked.dio);
+
+      final asleep = await service.sleepHrsTrend(
+        dayKey: _dayKey,
+        period: TrendPeriod.week,
+      );
+      final inBed = await service.inBedTrend(
+        dayKey: _dayKey,
+        period: TrendPeriod.week,
+      );
+
+      expect(asleep.today, 460);
+      expect(asleep.average, 430);
+      expect(inBed.today, 490);
+      expect(inBed.average, 460);
+    });
+  });
+
   group('StressZoneBreakdown', () {
     test('counts minutes, rounds shares and takes the mean zone', () {
       final breakdown = StressZoneBreakdown.fromSamples([
@@ -484,6 +840,13 @@ Map<String, dynamic> _dailyDay(
   double? hrv,
   double? restingHr,
   double? resp,
+  double? avgHr,
+  int? steps,
+  double? skinTemp,
+  double? trainingLoad,
+  int? workoutCalories,
+  int? dayCaloriesKcal,
+  int workoutCount = 0,
   String? verdict,
   Map<String, dynamic>? components,
   Map<String, dynamic>? recoveryBaseline,
@@ -497,6 +860,13 @@ Map<String, dynamic> _dailyDay(
   'hrvRmssd': hrv,
   'restingHr': restingHr,
   'respRate': resp,
+  'avgHr': avgHr,
+  'steps': steps,
+  'skinTempDeviationC': skinTemp,
+  'trainingLoad': trainingLoad,
+  'workoutCalories': workoutCalories,
+  'dayCaloriesKcal': dayCaloriesKcal,
+  'workoutCount': workoutCount,
   'sleepScore': sleepScore,
   'sleepMins': sleepMins,
   'sleepDeepMins': deep,
@@ -533,6 +903,131 @@ void _mockDailyRange(_MockedDio mocked, List<Map<String, dynamic>> days) {
     '$_baseUrl/api/daily-metrics?from=$from&to=$_dayKey',
     (server) => server.reply(200, {'days': days}),
   );
+}
+
+void _mockRange(
+  _MockedDio mocked,
+  String from,
+  List<Map<String, dynamic>> days, {
+  String? to,
+}) {
+  mocked.adapter.onGet(
+    '$_baseUrl/api/daily-metrics?from=$from&to=${to ?? _dayKey}',
+    (server) => server.reply(200, {'days': days}),
+  );
+}
+
+void _mockRecentDays(_MockedDio mocked, List<Map<String, dynamic>> days) {
+  _mockRange(mocked, shiftDayKey(_dayKey, 1 - TrendsService.priorDays), days);
+}
+
+void _mockSeriesMetric(
+  _MockedDio mocked,
+  String dayKey,
+  String metric,
+  List<num> values,
+) {
+  mocked.adapter.onGet(
+    '$_baseUrl/api/metrics/series?from=$dayKey&to=$dayKey',
+    (server) => server.reply(200, {
+      'days': [
+        {
+          'dayKey': dayKey,
+          'metric': metric,
+          'startTime': '2026-11-30T00:00:00Z',
+          'offsets': [
+            for (var index = 0; index < values.length; index++) index * 60,
+          ],
+          'values': values,
+        },
+      ],
+    }),
+  );
+}
+
+void _mockHr(
+  _MockedDio mocked,
+  String dayKey,
+  List<int> bpms, {
+  int? avgBpm,
+  int? minBpm,
+  int? maxBpm,
+  int? pointCount,
+}) {
+  mocked.adapter.onGet(
+    '$_baseUrl/api/metrics/hr?from=$dayKey&to=$dayKey',
+    (server) => server.reply(200, {
+      'days': [
+        {
+          'dayKey': dayKey,
+          'startTime': '2026-11-30T00:00:00Z',
+          'offsets': [
+            for (var index = 0; index < bpms.length; index++) index * 60,
+          ],
+          'values': bpms,
+        },
+      ],
+      if (avgBpm != null)
+        'minuteSummary': {
+          'avgBpm': avgBpm,
+          'minBpm': minBpm,
+          'maxBpm': maxBpm,
+          'pointCount': pointCount,
+        },
+    }),
+  );
+}
+
+void _mockActivities(
+  _MockedDio mocked,
+  String dayKey,
+  List<Map<String, dynamic>> activities,
+) {
+  mocked.adapter.onGet(
+    '$_baseUrl/api/activities?from=$dayKey&to=$dayKey',
+    (server) => server.reply(200, {'activities': activities}),
+  );
+}
+
+Map<String, dynamic> _activity({
+  required String sportName,
+  int? calories,
+  String kind = 'workout',
+  String startedAt = '2026-11-30T01:00:00Z',
+}) => {
+  'kind': kind,
+  'dayKey': _dayKey,
+  'startedAt': startedAt,
+  'endedAt': '2026-11-30T02:00:00Z',
+  'durationSec': 3600,
+  'sportType': 1,
+  'sportName': sportName,
+  'hasDetail': false,
+  'calories': calories,
+};
+
+List<Map<String, dynamic>> _sleepNightDays() {
+  final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
+  return [
+    for (var index = 0; index < TrendsService.priorDays - 1; index++)
+      _dailyDay(
+        shiftDayKey(from, index),
+        sleepMins: 440,
+        inBed: 470,
+        efficiency: 92,
+      ),
+    _dailyDay(
+      _dayKey,
+      sleepScore: 86,
+      sleepMins: 466,
+      efficiency: 95,
+      inBed: 491,
+      wakeMins: 25,
+      deep: 98,
+      rem: 112,
+      light: 231,
+    ),
+  ];
 }
 
 void _mockSleepDay(_MockedDio mocked, {required bool truncated}) {
@@ -646,6 +1141,7 @@ TrendsService _service(Dio dio) {
     dailyMetrics: DailyMetricsService(config, dio: dio, signer: signer),
     series: MetricSeriesService(config, dio: dio, signer: signer),
     sleep: SleepService(config, dio: dio, signer: signer),
+    activities: ActivitiesService(config, dio: dio, signer: signer),
   );
 }
 

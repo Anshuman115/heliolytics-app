@@ -1,4 +1,5 @@
 import 'package:heliolytics/app/data/models/hrv_sdnn.dart';
+import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 
 /// One point of a metric line. [x] is the minute of the IST day for a day
@@ -39,7 +40,8 @@ class MetricDaySummary {
   final int points;
   final List<TrendChartPoint> chart;
 
-  /// Resting heart rate only: the 30-day mean and today's move from it.
+  /// Resting heart rate and Temp only: the 30-day mean. For resting heart
+  /// rate [delta] is today's move from it.
   final double? baseline;
   final double? delta;
 
@@ -97,4 +99,134 @@ class SdnnSummary {
   final List<TrendPoint> points;
 
   bool get hasSummary => summary != null;
+}
+
+/// The Temp day frame in ticket 045: the served deviation and its minute
+/// series, plus the 30-night count of nights in range.
+class TempDaySummary {
+  const TempDaySummary({required this.minute, this.nightsInRange});
+
+  /// The day value (`skinTempDeviationC`), the minute series spread and the
+  /// 30-night mean baseline.
+  final MetricDaySummary minute;
+
+  /// How many of the last 30 nights had a deviation inside plus or minus
+  /// 0.5 C. Null when the window holds no reading.
+  final int? nightsInRange;
+}
+
+/// The Load day frame in ticket 045: the served load, its 30-day baseline, the
+/// day's steps and its heart-rate zone dwell time.
+class LoadDaySummary {
+  const LoadDaySummary({
+    required this.metric,
+    this.steps,
+    this.zones1to3Sec,
+    this.zones4to5Sec,
+  });
+
+  /// The day value (`trainingLoad`, null as 0) and the 30-day mean and move.
+  final MetricDaySummary metric;
+
+  final int? steps;
+
+  /// Seconds in heart-rate zones 1 to 3 for the day. Null when the day has no
+  /// heart-rate samples.
+  final int? zones1to3Sec;
+
+  /// Seconds in heart-rate zones 4 and 5 for the day. Null when the day has no
+  /// heart-rate samples.
+  final int? zones4to5Sec;
+}
+
+/// One workout's calories on the Calories day frame.
+class WorkoutCalories {
+  const WorkoutCalories({required this.sportName, required this.kcal});
+
+  final String sportName;
+  final int kcal;
+}
+
+/// The Calories day frame in ticket 045: the served workout calories, the
+/// workouts behind them and the whole day's total.
+class CaloriesDaySummary {
+  const CaloriesDaySummary({
+    required this.metric,
+    this.workoutCount = 0,
+    this.dayTotalKcal,
+    this.workouts = const [],
+  });
+
+  /// The day value (`workoutCalories`, null as 0) and the 30-day mean and
+  /// move.
+  final MetricDaySummary metric;
+
+  /// The served workout count for the day.
+  final int workoutCount;
+
+  /// The whole day's calories (`dayCaloriesKcal`), never the workout total.
+  final int? dayTotalKcal;
+
+  /// The day's recorded workouts that carry a calorie value, oldest first.
+  final List<WorkoutCalories> workouts;
+}
+
+/// The rows of the last night that the Sleep hrs, In bed and Efficiency day
+/// frames show.
+class SleepNightRows {
+  const SleepNightRows({
+    this.score,
+    this.asleepMins,
+    this.awakeMins,
+    this.inBedMins,
+    this.deepPlusRemMins,
+    this.efficiencyPct,
+    this.lightsOutAt,
+    this.wokeAt,
+  });
+
+  final int? score;
+  final int? asleepMins;
+  final int? awakeMins;
+  final int? inBedMins;
+
+  /// Deep plus REM minutes. Null unless both stage totals exist.
+  final int? deepPlusRemMins;
+  final int? efficiencyPct;
+
+  /// The sleep session's start and end instants, from the sleep route.
+  final DateTime? lightsOutAt;
+  final DateTime? wokeAt;
+}
+
+/// The Avg HR day frame in ticket 045: the served day average, the minute
+/// series and the day chip.
+class AvgHrDaySummary {
+  const AvgHrDaySummary({required this.metric, this.chip});
+
+  final MetricDaySummary metric;
+
+  /// Normal within 5 bpm of the 30-day mean, high above it, low below it. Null
+  /// when the day or the mean has no value.
+  final AvgHrChip? chip;
+}
+
+/// The Sleep hrs, In bed or Efficiency day frame in ticket 045.
+class SleepMetricDaySummary {
+  const SleepMetricDaySummary({
+    required this.metric,
+    required this.night,
+    this.chip,
+  });
+
+  /// The day value: `sleepMins`, `timeInBedMins` or `sleepEfficiencyPct`, with
+  /// the 30-day mean and move.
+  final MetricDaySummary metric;
+
+  /// The last night's rows.
+  final SleepNightRows night;
+
+  /// Efficiency only: the day chip. Null for the other sleep frames or when
+  /// the day has no efficiency.
+  final EfficiencyChip? chip;
 }
