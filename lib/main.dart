@@ -29,6 +29,7 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
+import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +73,7 @@ Future<void> main() async {
   Get.put(NotesService(apiConfig), permanent: true);
   Get.put(container.read(profileServiceProvider), permanent: true);
   Get.put(container.read(userProfileStorageProvider), permanent: true);
+  Get.put(container.read(sportHistoryStorageProvider), permanent: true);
   Get.put(container.read(authKeyStorageProvider), permanent: true);
   Get.put<SetupPermissions>(
     const PlatformSetupPermissions(),
