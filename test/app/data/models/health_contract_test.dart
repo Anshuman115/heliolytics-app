@@ -35,6 +35,7 @@ Map<String, dynamic> _dayJson() => {
   'workoutCount': 0,
   'autoActivityCount': 0,
   'workoutCalories': null,
+  'dayCaloriesKcal': null,
   'trainingLoad': null,
   'paiScore': null,
   'readiness': null,
@@ -70,6 +71,14 @@ void main() {
       ..['caloriesTotal'] = 2500
       ..['calories'] = 2400;
     final day = DayMetric.fromJson(json);
+    expect(day.workoutCalories, isNull);
+  });
+
+  test('day calories come from dayCaloriesKcal only', () {
+    expect(DayMetric.fromJson(_dayJson()).dayCaloriesKcal, isNull);
+
+    final day = DayMetric.fromJson(_dayJson()..['dayCaloriesKcal'] = 2480);
+    expect(day.dayCaloriesKcal, 2480);
     expect(day.workoutCalories, isNull);
   });
 

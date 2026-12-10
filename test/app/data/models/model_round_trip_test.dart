@@ -30,6 +30,7 @@ Map<String, dynamic> _dayJson() => {
   'workoutCount': 1,
   'autoActivityCount': 1,
   'workoutCalories': 320,
+  'dayCaloriesKcal': 2480,
   'trainingLoad': 41.7,
   'paiScore': 77,
   'readiness': 68,

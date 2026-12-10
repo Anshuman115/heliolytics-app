@@ -30,6 +30,8 @@ void main() {
               'skinTempDeviationC': null,
               'spo2Samples': 12,
               'workoutCount': 1,
+              'workoutCalories': 620,
+              'dayCaloriesKcal': 2480,
               'readinessBand': 'good',
             },
           ],
@@ -47,6 +49,8 @@ void main() {
       expect(days.single.skinTempDeviationC, isNull);
       expect(days.single.spo2Samples, 12);
       expect(days.single.workoutCount, 1);
+      expect(days.single.workoutCalories, 620);
+      expect(days.single.dayCaloriesKcal, 2480);
       expect(days.single.readinessBand, isNotNull);
     });
 
