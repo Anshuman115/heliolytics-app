@@ -25,6 +25,7 @@ abstract final class TdIcons {
   static const IconData chevronsUpDown = LucideIcons.chevronsUpDown;
   static const IconData cloud = LucideIcons.cloud;
   static const IconData cloudOff = LucideIcons.cloudOff;
+  static const IconData download = LucideIcons.download;
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
   static const IconData fileX = LucideIcons.fileX;

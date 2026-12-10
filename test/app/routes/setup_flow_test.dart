@@ -109,10 +109,10 @@ void main() {
             page: () => const Center(child: Text('home')),
             middlewares: [SetupGateMiddleware()],
           )
-        else if (page.name == Routes.setupBackfillDays)
+        else if (page.name == Routes.setupFirstSync)
           GetPage<void>(
-            name: Routes.setupBackfillDays,
-            page: () => const Center(child: Text('range step')),
+            name: Routes.setupFirstSync,
+            page: () => const Center(child: Text('first sync step')),
             middlewares: [SetupGateMiddleware()],
           )
         else
@@ -191,7 +191,7 @@ void main() {
     expect(find.text('home'), findsOneWidget);
   });
 
-  testWidgets('permission, scan and connect carry setup to the range step', (
+  testWidgets('permission, scan and connect carry setup to the first sync step', (
     tester,
   ) async {
     size(tester);
@@ -255,7 +255,7 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(Get.currentRoute, Routes.setupBackfillDays);
-    expect(find.text('range step'), findsOneWidget);
+    expect(Get.currentRoute, Routes.setupFirstSync);
+    expect(find.text('first sync step'), findsOneWidget);
   });
 }

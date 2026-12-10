@@ -138,8 +138,8 @@ void main() {
 
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(Get.currentRoute, Routes.setupBackfillDays);
-    expect(find.text('range step'), findsOneWidget);
+    expect(Get.currentRoute, Routes.setupFirstSync);
+    expect(find.text('first sync step'), findsOneWidget);
   });
 }
 
@@ -161,8 +161,8 @@ Future<void> _pump(WidgetTester tester, ConnectController controller) async {
       home: const ConnectView(),
       getPages: [
         GetPage(
-          name: Routes.setupBackfillDays,
-          page: () => const Text('range step'),
+          name: Routes.setupFirstSync,
+          page: () => const Text('first sync step'),
         ),
       ],
     ),
