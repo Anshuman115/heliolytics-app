@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
+import 'package:heliolytics/app/modules/day/views/day_copy.dart';
 import 'package:heliolytics/app/modules/day/views/day_error_content.dart';
 import 'package:heliolytics/app/modules/day/views/day_loaded_content.dart';
 import 'package:heliolytics/app/modules/day/views/day_loading_content.dart';
@@ -82,11 +83,11 @@ class DayView extends GetView<DayController> {
     return switch (controller.pageState) {
       DayPageState.loading => const DayLoadingContent(),
       DayPageState.error => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
         children: [
           Expanded(child: DayErrorContent(controller: controller)),
-          // The Pen's offline note sits below the content; the note copy is
-          // not built, so keep its space.
-          const SizedBox(height: TdSize.sp40),
+          const TdHandNote(DayCopy.offlineNote),
         ],
       ),
       DayPageState.needsProfile ||
