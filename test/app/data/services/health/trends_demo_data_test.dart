@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
@@ -20,6 +21,7 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 const _assets = {
   'assets/fixtures/demo/daily-metrics.json': 'daily-metrics.json',
   'assets/fixtures/demo/metrics-series.json': 'metrics-series.json',
+  'assets/fixtures/demo/metrics-hr.json': 'metrics-hr.json',
   'assets/fixtures/demo/sleep.json': 'sleep.json',
 };
 
@@ -33,7 +35,37 @@ void main() {
 
         final series = await _seriesService().fetchSeriesForDay(today);
         expect(series, isNotEmpty);
-        expect(series.length, 1440);
+        expect(
+          series.where((sample) => sample.metric == HealthSeries.stress),
+          hasLength(1440),
+        );
+
+        final hrvDay = await service.hrvDay(today);
+        expect(hrvDay.value, 58);
+        expect(hrvDay.points, 240);
+        expect(hrvDay.average, isNotNull);
+
+        final spo2Day = await service.spo2Day(today);
+        expect(spo2Day.value, 96.4);
+        expect(spo2Day.points, 288);
+
+        final heartRateDay = await service.heartRateDay(today);
+        expect(heartRateDay.value, 68);
+        expect(heartRateDay.average, 68);
+        expect(heartRateDay.points, 964);
+        expect(heartRateDay.latestAt, isNotNull);
+
+        final sdnn = await service.sdnn(
+          dayKey: today,
+          period: TrendPeriod.month,
+        );
+        expect(sdnn.hasSummary, isTrue);
+        expect(sdnn.summary?.todayMs, 41);
+        expect(sdnn.summary?.usualHigh30Ms, 46);
+        expect(
+          sdnn.points.where((point) => point.value != null),
+          hasLength(30),
+        );
 
         final sleep = await _sleepService().fetchDay(today);
         expect(sleep?.main, isNotNull);

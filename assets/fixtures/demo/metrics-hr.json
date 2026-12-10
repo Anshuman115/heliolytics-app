@@ -1168,5 +1168,16 @@
     62
    ]
   }
- ]
+ ],
+ "latest": {
+  "bpm": 68,
+  "sampledAt": "@T-0@14:32",
+  "source": "0x57"
+ },
+ "minuteSummary": {
+  "avgBpm": 68,
+  "minBpm": 53,
+  "maxBpm": 142,
+  "pointCount": 964
+ }
 }

@@ -4,12 +4,13 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 
-/// The three metric rows this module owns.
-enum TrendsMetric { recovery, sleep, stress }
+/// The metric rows this module owns.
+enum TrendsMetric { recovery, sleep, stress, hrv, rhr, heartRate, spo2 }
 
 /// The Pen state the screen shows, derived from the selection, the load state
 /// and the loaded data.
@@ -27,6 +28,26 @@ enum TrendsScreenState {
   stressWeek,
   stressMonth,
   stressSixMonths,
+  hrvDay,
+  hrvWeek,
+  hrvMonth,
+  hrvSixMonths,
+  hrvInfoSheet,
+  hrvNoMinutes,
+  rhrDay,
+  rhrWeek,
+  rhrMonth,
+  rhrSixMonths,
+  heartRateDay,
+  heartRateTrendUnavailable,
+  spo2Day,
+  spo2Week,
+  spo2Month,
+  spo2SixMonths,
+  sdnnRmssd,
+  sdnnSelected,
+  sdnnNoData,
+  sdnnWeek,
   loading,
   failed,
   notConfigured,
@@ -56,6 +77,23 @@ class TrendsController extends GetxController {
   final sleepTrend = Rxn<SleepTrendSummary>();
   final stressDay = Rxn<StressDaySummary>();
   final stressTrend = Rxn<StressTrendSummary>();
+
+  final hrvDay = Rxn<MetricDaySummary>();
+  final hrvTrend = Rxn<MetricTrendSummary>();
+  final rhrDay = Rxn<MetricDaySummary>();
+  final rhrTrend = Rxn<MetricTrendSummary>();
+  final heartRateDay = Rxn<MetricDaySummary>();
+  final spo2Day = Rxn<MetricDaySummary>();
+  final spo2Trend = Rxn<MetricTrendSummary>();
+  final sdnn = Rxn<SdnnSummary>();
+
+  /// The HRV row's two measures. The pills appear once the measures row is
+  /// opened from the HRV chip.
+  final hrvMeasure = HrvMeasure.rmssd.obs;
+  final measuresVisible = false.obs;
+
+  /// The HRV info sheet, drawn over the day frame.
+  final infoSheet = false.obs;
 
   int _request = 0;
 
@@ -120,6 +158,65 @@ class TrendsController extends GetxController {
             stressTrend.value = data;
             stressDay.value = null;
           }
+        case TrendsMetric.hrv:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.hrvDay(selectedDay);
+            if (request != _request) return;
+            hrvDay.value = data;
+            hrvTrend.value = null;
+            sdnn.value = null;
+          } else {
+            final data = await _service.hrvTrend(
+              dayKey: selectedDay,
+              period: selectedPeriod,
+            );
+            if (request != _request) return;
+            hrvTrend.value = data;
+            hrvDay.value = null;
+            sdnn.value =
+                selectedPeriod == TrendPeriod.week ||
+                    selectedPeriod == TrendPeriod.month
+                ? await _service.sdnn(
+                    dayKey: selectedDay,
+                    period: selectedPeriod,
+                  )
+                : null;
+          }
+        case TrendsMetric.rhr:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.rhrDay(selectedDay);
+            if (request != _request) return;
+            rhrDay.value = data;
+            rhrTrend.value = null;
+          } else {
+            final data = await _service.rhrTrend(
+              dayKey: selectedDay,
+              period: selectedPeriod,
+            );
+            if (request != _request) return;
+            rhrTrend.value = data;
+            rhrDay.value = null;
+          }
+        case TrendsMetric.heartRate: {
+          final data = await _service.heartRateDay(selectedDay);
+          if (request != _request) return;
+          heartRateDay.value = data;
+        }
+        case TrendsMetric.spo2:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.spo2Day(selectedDay);
+            if (request != _request) return;
+            spo2Day.value = data;
+            spo2Trend.value = null;
+          } else {
+            final data = await _service.spo2Trend(
+              dayKey: selectedDay,
+              period: selectedPeriod,
+            );
+            if (request != _request) return;
+            spo2Trend.value = data;
+            spo2Day.value = null;
+          }
       }
       if (request != _request) return;
       status.value = LoadStatus.ready;
@@ -135,14 +232,62 @@ class TrendsController extends GetxController {
   Future<void> selectMetric(TrendsMetric value) async {
     if (metric.value == value) return;
     metric.value = value;
+    infoSheet.value = false;
     await load();
   }
 
   Future<void> selectPeriod(TrendPeriod value) async {
     if (period.value == value) return;
     period.value = value;
+    if (metric.value == TrendsMetric.hrv && measuresVisible.value) {
+      if (value == TrendPeriod.week) {
+        hrvMeasure.value = HrvMeasure.sdnn;
+      } else if (value == TrendPeriod.day || value == TrendPeriod.sixMonths) {
+        measuresVisible.value = false;
+        hrvMeasure.value = HrvMeasure.rmssd;
+      }
+    }
     await load();
   }
+
+  /// Opens or closes the HRV measures row. The HRV chip's second tap is the
+  /// entry, since the Pen draws no separate control.
+  Future<void> toggleHrvMeasures() async {
+    if (metric.value != TrendsMetric.hrv) return;
+    if (measuresVisible.value) {
+      measuresVisible.value = false;
+      hrvMeasure.value = HrvMeasure.rmssd;
+      if (period.value == TrendPeriod.week) period.value = TrendPeriod.month;
+    } else {
+      measuresVisible.value = true;
+      if (period.value != TrendPeriod.week && period.value != TrendPeriod.month) {
+        period.value = TrendPeriod.month;
+      }
+    }
+    await load();
+  }
+
+  Future<void> selectHrvMeasure(HrvMeasure value) async {
+    if (hrvMeasure.value == value) return;
+    measuresVisible.value = true;
+    if (value == HrvMeasure.sdnn) {
+      if (period.value != TrendPeriod.week && period.value != TrendPeriod.month) {
+        period.value = TrendPeriod.month;
+      }
+    } else if (period.value == TrendPeriod.week) {
+      period.value = TrendPeriod.month;
+    }
+    hrvMeasure.value = value;
+    await load();
+  }
+
+  void showInfoSheet() {
+    if (metric.value == TrendsMetric.hrv && period.value == TrendPeriod.day) {
+      infoSheet.value = true;
+    }
+  }
+
+  void hideInfoSheet() => infoSheet.value = false;
 
   Future<void> selectDay(String value) async {
     if (dayKey.value == value) return;
@@ -187,6 +332,49 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.stressWeek,
           TrendPeriod.month => TrendsScreenState.stressMonth,
           TrendPeriod.sixMonths => TrendsScreenState.stressSixMonths,
+        };
+      case TrendsMetric.hrv:
+        if (infoSheet.value && period.value == TrendPeriod.day) {
+          return TrendsScreenState.hrvInfoSheet;
+        }
+        if (measuresVisible.value) {
+          if (hrvMeasure.value == HrvMeasure.rmssd) {
+            return TrendsScreenState.sdnnRmssd;
+          }
+          final data = sdnn.value;
+          if (data == null || !data.hasSummary) {
+            return TrendsScreenState.sdnnNoData;
+          }
+          return period.value == TrendPeriod.week
+              ? TrendsScreenState.sdnnWeek
+              : TrendsScreenState.sdnnSelected;
+        }
+        return switch (period.value) {
+          TrendPeriod.day =>
+            hrvDay.value?.points == 0
+                ? TrendsScreenState.hrvNoMinutes
+                : TrendsScreenState.hrvDay,
+          TrendPeriod.week => TrendsScreenState.hrvWeek,
+          TrendPeriod.month => TrendsScreenState.hrvMonth,
+          TrendPeriod.sixMonths => TrendsScreenState.hrvSixMonths,
+        };
+      case TrendsMetric.rhr:
+        return switch (period.value) {
+          TrendPeriod.day => TrendsScreenState.rhrDay,
+          TrendPeriod.week => TrendsScreenState.rhrWeek,
+          TrendPeriod.month => TrendsScreenState.rhrMonth,
+          TrendPeriod.sixMonths => TrendsScreenState.rhrSixMonths,
+        };
+      case TrendsMetric.heartRate:
+        return period.value == TrendPeriod.day
+            ? TrendsScreenState.heartRateDay
+            : TrendsScreenState.heartRateTrendUnavailable;
+      case TrendsMetric.spo2:
+        return switch (period.value) {
+          TrendPeriod.day => TrendsScreenState.spo2Day,
+          TrendPeriod.week => TrendsScreenState.spo2Week,
+          TrendPeriod.month => TrendsScreenState.spo2Month,
+          TrendPeriod.sixMonths => TrendsScreenState.spo2SixMonths,
         };
     }
   }
@@ -297,6 +485,85 @@ class TrendsController extends GetxController {
   String get stressMediumText => _countText(stressTrend.value?.mediumDays);
 
   String get stressHighText => _countText(stressTrend.value?.highDays);
+
+  // HRV day and range.
+
+  String get hrvTodayText => _intValue(hrvDay.value?.value);
+  String get hrvDayAverageText => _intValue(hrvDay.value?.average);
+  String get hrvDayMinText => _intValue(hrvDay.value?.min);
+  String get hrvDayMaxText => _intValue(hrvDay.value?.max);
+  String get hrvDayPointsText => _countText(hrvDay.value?.points);
+
+  String get hrvRangeAverageText => _fixed(hrvTrend.value?.average, 1);
+  String get hrvRangeTodayText => _intValue(hrvTrend.value?.today);
+  String get hrvRangeMinText => _intValue(hrvTrend.value?.min);
+  String get hrvRangeMaxText => _intValue(hrvTrend.value?.max);
+  String get hrvRangeDaysText => _countText(hrvTrend.value?.daysWithData);
+
+  // RHR day and range.
+
+  String get rhrValueText => _intValue(rhrDay.value?.value);
+  String get rhrBaselineText => _fixed(rhrDay.value?.baseline, 1);
+  String get rhrDeltaText => _deltaText(rhrDay.value?.delta);
+
+  String get rhrRangeAverageText => _fixed(rhrTrend.value?.average, 1);
+  String get rhrRangeTodayText => _intValue(rhrTrend.value?.today);
+  String get rhrRangeMinText => _intValue(rhrTrend.value?.min);
+  String get rhrRangeMaxText => _intValue(rhrTrend.value?.max);
+  String get rhrRangeDaysText => _countText(rhrTrend.value?.daysWithData);
+
+  // Heart rate day.
+
+  String get hrValueText => _intValue(heartRateDay.value?.value);
+  String get hrLatestTimeText => _timeText(heartRateDay.value?.latestAt);
+  String get hrAverageText => _intValue(heartRateDay.value?.average);
+  String get hrMinText => _intValue(heartRateDay.value?.min);
+  String get hrMaxText => _intValue(heartRateDay.value?.max);
+  String get hrPointsText {
+    final day = heartRateDay.value;
+    return day == null ? '—' : formatStepCount(day.points);
+  }
+
+  // SpO2 day and range.
+
+  String get spo2ValueText => _intValue(spo2Day.value?.value);
+  String get spo2AverageText => _fixed(spo2Day.value?.average, 1);
+  String get spo2MinText => _intValue(spo2Day.value?.min);
+  String get spo2MaxText => _intValue(spo2Day.value?.max);
+  String get spo2PointsText => _countText(spo2Day.value?.points);
+
+  String get spo2RangeAverageText => _fixed(spo2Trend.value?.average, 1);
+  String get spo2RangeTodayText => _intValue(spo2Trend.value?.today);
+  String get spo2RangeMinText => _intValue(spo2Trend.value?.min);
+  String get spo2RangeMaxText => _intValue(spo2Trend.value?.max);
+  String get spo2RangeDaysText => _countText(spo2Trend.value?.daysWithData);
+
+  // HRV · SDNN.
+
+  String get sdnnTodayText => _intValue(sdnn.value?.summary?.todayMs);
+  String get sdnnAvg30Text => _fixed(sdnn.value?.summary?.avg30Ms, 1);
+  String get sdnnAvg7Text => _fixed(sdnn.value?.summary?.avg7Ms, 1);
+  String get sdnnDays30Text => _countText(sdnn.value?.summary?.days30);
+  String get sdnnDays7Text => _countText(sdnn.value?.summary?.days7);
+  String get sdnnUsualLow30Text =>
+      _intValue(sdnn.value?.summary?.usualLow30Ms);
+  String get sdnnUsualHigh30Text =>
+      _intValue(sdnn.value?.summary?.usualHigh30Ms);
+  String get sdnnUsualLow7Text => _intValue(sdnn.value?.summary?.usualLow7Ms);
+  String get sdnnUsualHigh7Text => _intValue(sdnn.value?.summary?.usualHigh7Ms);
+
+  String get rmssdTodayText => _intValue(sdnn.value?.rmssd.today);
+  String get rmssdAverageText => _fixed(sdnn.value?.rmssd.average, 1);
+  String get rmssdMinText => _intValue(sdnn.value?.rmssd.min);
+  String get rmssdMaxText => _intValue(sdnn.value?.rmssd.max);
+  String get rmssdDaysText => _countText(sdnn.value?.rmssd.daysWithData);
+
+  String _intValue(double? value) => value?.round().toString() ?? '—';
+
+  String _fixed(double? value, int decimals) {
+    if (value == null) return '—';
+    return value.toStringAsFixed(decimals);
+  }
 
   String _timeText(DateTime? value) =>
       value == null ? '—' : formatChartTime(value);

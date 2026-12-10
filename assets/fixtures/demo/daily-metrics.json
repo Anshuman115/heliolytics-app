@@ -17798,6 +17798,21 @@
      "restingHr": 93,
      "breathing": 93
     }
+   },
+   "hrvSdnn": {
+    "todayMs": 41,
+    "avg7Ms": 39.9,
+    "avg30Ms": 39.7,
+    "days7": 7,
+    "days30": 30,
+    "min7Ms": 32,
+    "max7Ms": 46,
+    "min30Ms": 37,
+    "max30Ms": 58,
+    "usualLow7Ms": 32,
+    "usualHigh7Ms": 46,
+    "usualLow30Ms": 32,
+    "usualHigh30Ms": 46
    }
   }
  ]

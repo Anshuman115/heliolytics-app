@@ -1,0 +1,342 @@
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/models/hrv_sdnn.dart';
+import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+
+import 'trends_recovery_fixtures.dart';
+
+const metricDayKey = recoveryDayKey;
+
+var _fallbackRegistered = false;
+
+void _registerFallback() {
+  if (_fallbackRegistered) return;
+  registerFallbackValue(TrendPeriod.day);
+  _fallbackRegistered = true;
+}
+
+/// Puts a controller loaded with the Pen's sample data for one metric and
+/// waits for its first load.
+Future<TrendsController> metricController({
+  required TrendsMetric metric,
+  required TrendPeriod period,
+  bool measures = false,
+  HrvMeasure hrvMeasure = HrvMeasure.rmssd,
+  bool hrvNoMinutes = false,
+  bool sdnnNoData = false,
+  bool infoSheet = false,
+}) async {
+  final controller = metricControllerSync(
+    metric: metric,
+    period: period,
+    measures: measures,
+    hrvMeasure: hrvMeasure,
+    hrvNoMinutes: hrvNoMinutes,
+    sdnnNoData: sdnnNoData,
+  );
+  await controller.load();
+  if (infoSheet) controller.showInfoSheet();
+  return controller;
+}
+
+/// Puts a controller for a synchronous widget builder; its first load runs
+/// from the controller's onInit hook.
+TrendsController metricControllerSync({
+  required TrendsMetric metric,
+  required TrendPeriod period,
+  bool measures = false,
+  HrvMeasure hrvMeasure = HrvMeasure.rmssd,
+  bool hrvNoMinutes = false,
+  bool sdnnNoData = false,
+}) {
+  _registerFallback();
+  final service = MockTrendsService();
+  when(
+    () => service.hrvDay(any()),
+  ).thenAnswer((_) async => hrvDayFixture(noMinutes: hrvNoMinutes));
+  when(
+    () => service.hrvTrend(
+      dayKey: any(named: 'dayKey'),
+      period: any(named: 'period'),
+    ),
+  ).thenAnswer(
+    (invocation) async => hrvTrendFixture(
+      invocation.namedArguments[#period] as TrendPeriod,
+    ),
+  );
+  when(
+    () => service.rhrDay(any()),
+  ).thenAnswer((_) async => rhrDayFixture());
+  when(
+    () => service.rhrTrend(
+      dayKey: any(named: 'dayKey'),
+      period: any(named: 'period'),
+    ),
+  ).thenAnswer(
+    (invocation) async => rhrTrendFixture(
+      invocation.namedArguments[#period] as TrendPeriod,
+    ),
+  );
+  when(
+    () => service.heartRateDay(any()),
+  ).thenAnswer((_) async => heartRateDayFixture());
+  when(
+    () => service.spo2Day(any()),
+  ).thenAnswer((_) async => spo2DayFixture());
+  when(
+    () => service.spo2Trend(
+      dayKey: any(named: 'dayKey'),
+      period: any(named: 'period'),
+    ),
+  ).thenAnswer(
+    (invocation) async => spo2TrendFixture(
+      invocation.namedArguments[#period] as TrendPeriod,
+    ),
+  );
+  when(
+    () => service.sdnn(
+      dayKey: any(named: 'dayKey'),
+      period: any(named: 'period'),
+    ),
+  ).thenAnswer(
+    (invocation) async => sdnnFixture(
+      invocation.namedArguments[#period] as TrendPeriod,
+      noData: sdnnNoData,
+    ),
+  );
+
+  final controller = TrendsController(service, today: () => metricDayKey);
+  controller.metric.value = metric;
+  controller.period.value = period;
+  controller.measuresVisible.value = measures;
+  controller.hrvMeasure.value = hrvMeasure;
+  Get.put(controller);
+  return controller;
+}
+
+MetricDaySummary hrvDayFixture({bool noMinutes = false}) => MetricDaySummary(
+  dayKey: metricDayKey,
+  value: 52,
+  average: 52.4,
+  min: 38,
+  max: 61,
+  points: noMinutes ? 0 : 812,
+  chart: [
+    for (var index = 0; index < 120; index++)
+      TrendChartPoint(
+        x: 330 + index.toDouble(),
+        value: 52 + _offsets[index % _offsets.length],
+      ),
+  ],
+);
+
+MetricTrendSummary hrvTrendFixture(TrendPeriod period) => switch (period) {
+  TrendPeriod.day => throw ArgumentError('Day uses hrvDayFixture'),
+  TrendPeriod.week => _trend(
+    from: '2026-11-24',
+    average: 47.4,
+    today: 52,
+    min: 37,
+    max: 55,
+    days: 7,
+    line: const [45, 37, 44, 50, 52, 49, 52],
+  ),
+  TrendPeriod.month => _trend(
+    from: '2026-11-01',
+    average: 47.0,
+    today: 52,
+    min: 37,
+    max: 58,
+    days: 30,
+    line: _wave(30, 47),
+  ),
+  TrendPeriod.sixMonths => _trend(
+    from: '2026-06-04',
+    average: 46.4,
+    today: 52,
+    min: 35,
+    max: 61,
+    days: 180,
+    line: const [44, 46, 45, 47, 46, 48, 47, 49, 48, 47, 46, 46],
+  ),
+};
+
+MetricDaySummary rhrDayFixture() => const MetricDaySummary(
+  dayKey: metricDayKey,
+  value: 54,
+  baseline: 56.2,
+  delta: -2.2,
+);
+
+MetricTrendSummary rhrTrendFixture(TrendPeriod period) => switch (period) {
+  TrendPeriod.day => throw ArgumentError('Day uses rhrDayFixture'),
+  TrendPeriod.week => _trend(
+    from: '2026-11-24',
+    average: 56.4,
+    today: 54,
+    min: 52,
+    max: 61,
+    days: 7,
+    line: const [56, 54, 53, 55, 58, 57, 54],
+  ),
+  TrendPeriod.month => _trend(
+    from: '2026-11-01',
+    average: 56.2,
+    today: 54,
+    min: 52,
+    max: 61,
+    days: 30,
+    line: _wave(30, 56),
+  ),
+  TrendPeriod.sixMonths => _trend(
+    from: '2026-06-04',
+    average: 56.6,
+    today: 54,
+    min: 50,
+    max: 62,
+    days: 180,
+    line: const [56, 57, 56, 55, 56, 55, 54, 55, 56, 56, 57, 56],
+  ),
+};
+
+MetricDaySummary heartRateDayFixture() => MetricDaySummary(
+  dayKey: metricDayKey,
+  value: 68,
+  average: 68,
+  min: 54,
+  max: 142,
+  points: 1024,
+  latestAt: DateTime.utc(2026, 11, 30, 9, 2),
+  chart: [
+    for (var index = 0; index < 60; index++)
+      TrendChartPoint(
+        x: 330 + index.toDouble(),
+        value: 68 + _offsets[index % _offsets.length] * 4,
+      ),
+  ],
+);
+
+MetricDaySummary spo2DayFixture() => MetricDaySummary(
+  dayKey: metricDayKey,
+  value: 97,
+  average: 96.95,
+  min: 94,
+  max: 99,
+  points: 356,
+  chart: [
+    for (var index = 0; index < 90; index++)
+      TrendChartPoint(
+        x: 30 + index.toDouble(),
+        value: 96.5 + _offsets[index % _offsets.length] / 2,
+      ),
+  ],
+);
+
+MetricTrendSummary spo2TrendFixture(TrendPeriod period) => switch (period) {
+  TrendPeriod.day => throw ArgumentError('Day uses spo2DayFixture'),
+  TrendPeriod.week => _trend(
+    from: '2026-11-24',
+    average: 96.6,
+    today: 97,
+    min: 94,
+    max: 99,
+    days: 7,
+    line: const [96, 97, 96, 95, 97, 97, 97],
+  ),
+  TrendPeriod.month => _trend(
+    from: '2026-11-01',
+    average: 96.4,
+    today: 97,
+    min: 94,
+    max: 99,
+    days: 30,
+    line: _wave(30, 96),
+  ),
+  TrendPeriod.sixMonths => _trend(
+    from: '2026-06-04',
+    average: 96.2,
+    today: 97,
+    min: 93,
+    max: 99,
+    days: 180,
+    line: const [96, 96.4, 96.2, 95.8, 96.1, 96.5, 96.3, 95.9, 96.2, 96.6, 96.4, 96.2],
+  ),
+};
+
+SdnnSummary sdnnFixture(TrendPeriod period, {bool noData = false}) =>
+    SdnnSummary(
+      fromDayKey: period == TrendPeriod.week ? '2026-11-24' : '2026-11-01',
+      toDayKey: metricDayKey,
+      rmssd: _trend(
+        from: period == TrendPeriod.week ? '2026-11-24' : '2026-11-01',
+        average: 47.0,
+        today: 52,
+        min: 37,
+        max: 58,
+        days: period == TrendPeriod.week ? 7 : 30,
+        line: period == TrendPeriod.week
+            ? const [45, 44, 47, 49, 48, 50, 52]
+            : _wave(30, 47),
+      ),
+      summary: noData
+          ? null
+          : const HrvSdnn(
+              todayMs: 41,
+              avg7Ms: 39.9,
+              avg30Ms: 39.7,
+              days7: 7,
+              days30: 30,
+              usualLow7Ms: 32,
+              usualHigh7Ms: 46,
+              usualLow30Ms: 32,
+              usualHigh30Ms: 46,
+            ),
+      points: [
+        for (
+          var index = 0;
+          index < (period == TrendPeriod.week ? 7 : 30);
+          index++
+        )
+          TrendPoint(
+            fromDayKey: metricDayKey,
+            toDayKey: metricDayKey,
+            value: noData ? null : 38 + (index % 9).toDouble(),
+          ),
+      ],
+    );
+
+MetricTrendSummary _trend({
+  required String from,
+  required double average,
+  required double today,
+  required double min,
+  required double max,
+  required int days,
+  required List<double> line,
+}) => MetricTrendSummary(
+  fromDayKey: from,
+  toDayKey: metricDayKey,
+  today: today,
+  average: average,
+  min: min,
+  max: max,
+  daysWithData: days,
+  points: [
+    for (final value in line)
+      TrendPoint(
+        fromDayKey: metricDayKey,
+        toDayKey: metricDayKey,
+        value: value,
+      ),
+  ],
+);
+
+List<double> _wave(int days, double base) => [
+  for (var index = 0; index < days; index++)
+    base + _offsets[index % _offsets.length],
+];
+
+const _offsets = <double>[0, 2, 1, 3, 0, -1, 1, 2, 0, -2, 1, 2, 3, 1, 0, -1, -2, 0, 1, 2];
