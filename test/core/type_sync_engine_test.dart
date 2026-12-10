@@ -523,6 +523,203 @@ void main() {
     });
   });
 
+  group('START reply rules', () {
+    final since = DateTime(2026, 6, 30, 12);
+    final now = DateTime(2026, 7, 1, 12);
+    final done = Uint8List.fromList([0x10, 0x02, 0x01]);
+
+    List<int> startBytes(int code, DateTime at) => [
+      0x01,
+      code,
+      ...HuamiTime.fromDateTime(at),
+    ];
+
+    ({TypeSyncEngine engine, List<List<int>> writes, List<String> logs})
+    newEngine() {
+      final writes = <List<int>>[];
+      final logs = <String>[];
+      return (
+        engine: TypeSyncEngine(
+          (b) async => writes.add(List.of(b)),
+          now: () => now,
+          log: logs.add,
+        ),
+        writes: writes,
+        logs: logs,
+      );
+    }
+
+    test('a 33 START status acknowledges and stops as fastCharge', () async {
+      final e = newEngine();
+      final fetched = _fetch(e.engine, 0x01, since);
+      e.engine.onControl(
+        Uint8List.fromList([0x10, 0x01, 0x33, 0, 0, 0, 0]),
+      );
+
+      final result = await fetched;
+      expect(result.outcome, TypeFetchOutcome.fastCharge);
+      expect(result.raw, isEmpty);
+      expect(e.writes, [
+        startBytes(0x01, since),
+        [0x03, 0x09],
+      ]);
+      expect(
+        e.logs,
+        contains('  finish 0x1: start rejected 0x33 (fast-recharge mode)'),
+      );
+      expect(
+        e.logs,
+        contains(
+          "The strap is in fast-charge mode. Sync again once it's off.",
+        ),
+      );
+    });
+
+    test('another refusal writes nothing and names the status', () async {
+      final e = newEngine();
+      final fetched = _fetch(e.engine, 0x01, since);
+      e.engine.onControl(
+        Uint8List.fromList([0x10, 0x01, 0x03, 0, 0, 0, 0]),
+      );
+
+      final result = await fetched;
+      expect(result.outcome, TypeFetchOutcome.refused);
+      expect(e.writes, [startBytes(0x01, since)]);
+      expect(
+        e.logs,
+        contains('  finish 0x1: start rejected 0x3 (invalid parameter)'),
+      );
+    });
+
+    test('an unknown refusal status prints as unknown hex', () async {
+      final e = newEngine();
+      final fetched = _fetch(e.engine, 0x01, since);
+      e.engine.onControl(
+        Uint8List.fromList([0x10, 0x01, 0x7f, 0, 0, 0, 0]),
+      );
+
+      final result = await fetched;
+      expect(result.outcome, TypeFetchOutcome.refused);
+      expect(
+        e.logs,
+        contains('  finish 0x1: start rejected 0x7f (unknown 0x7f)'),
+      );
+    });
+
+    test('a non-advancing header is logged and the page still transfers', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final fetched = _capture(_fetch(e.engine, 0x01, since, maxRounds: 2));
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        final oldHeader = since.subtract(const Duration(hours: 1));
+        final second = _startReply(expected: 1, start: oldHeader);
+        e.engine.onControl(second);
+        final newTime = HuamiTime.parseStartDate(second)!.start!;
+        final previousTime = HuamiTime.parseStartDate(
+          _startReply(expected: 1, start: since),
+        )!.start!;
+        expect(
+          e.logs,
+          contains(
+            '  cyclic page suspected (header '
+            '${newTime.toIso8601String()} <= '
+            '${previousTime.toIso8601String()})',
+          ),
+        );
+        e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, hasLength(24));
+      });
+    });
+
+    test('a same-cursor retry is not checked for cycling', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final fetched = _capture(
+          _fetch(e.engine, 0x01, since, timeout: const Duration(hours: 1)),
+        );
+        e.engine.onControl(_startReply(expected: 1, start: since));
+        e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        // Round 2 fails, so it is retried at the same cursor with a header
+        // older than the accepted page.
+        e.engine.onControl(
+          _startReply(
+            expected: 1,
+            start: since.add(const Duration(minutes: 3)),
+          ),
+        );
+        e.engine.onData(Uint8List.fromList([3, 1]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+        e.engine.onControl(
+          _startReply(
+            expected: 1,
+            start: since.subtract(const Duration(hours: 1)),
+          ),
+        );
+        e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        expect(
+          e.logs.where((l) => l.contains('cyclic page suspected')),
+          isEmpty,
+        );
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, hasLength(24));
+      });
+    });
+
+    test('workout types are not checked for cycling', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final block = DateTime(2026, 6, 30, 18);
+        final fetched = _capture(_fetch(e.engine, 0x06, since, maxRounds: 2));
+        e.engine.onControl(
+          _startReply(expected: 1, start: block),
+        );
+        e.engine.onData(Uint8List.fromList([0, ..._detailBlock(block)]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        e.engine.onControl(
+          _startReply(
+            expected: 1,
+            start: block.subtract(const Duration(hours: 2)),
+          ),
+        );
+        expect(
+          e.logs.where((l) => l.contains('cyclic page suspected')),
+          isEmpty,
+        );
+        e.engine.onData(
+          Uint8List.fromList([
+            0,
+            ..._detailBlock(block.add(const Duration(minutes: 2))),
+          ]),
+        );
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.pageBudget);
+        expect(result.raw, hasLength(32));
+      });
+    });
+  });
+
   group('per-page zlib decompression', () {
     final since = DateTime(2026, 6, 30, 12);
     final now = since.add(const Duration(minutes: 5));

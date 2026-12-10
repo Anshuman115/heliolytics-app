@@ -27,7 +27,8 @@ Future<SyncPayload> fetchSession({
   final rawByCode = <String, Uint8List>{};
   final incompleteTypes = <String, TypeFetchOutcome>{};
 
-  for (final type in productionRecordTypes) {
+  for (var i = 0; i < productionRecordTypes.length; i++) {
+    final type = productionRecordTypes[i];
     syncLog('Fetching ${type.key} (${type.label}) ...');
     try {
       final fetched = await client.fetchCode(
@@ -40,6 +41,13 @@ Future<SyncPayload> fetchSession({
       }
       entries.add(entry);
       if (entry.status == DumpStatus.ok) rawByCode[type.key] = fetched.raw;
+      if (fetched.outcome == TypeFetchOutcome.fastCharge) {
+        for (final rest in productionRecordTypes.skip(i + 1)) {
+          entries.add(_unfetched(rest));
+          incompleteTypes[rest.key] = TypeFetchOutcome.fastCharge;
+        }
+        break;
+      }
     } on BandLinkDisconnectedException {
       rethrow;
     } catch (e) {

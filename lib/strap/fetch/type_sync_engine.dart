@@ -30,6 +30,33 @@ class TypeSyncEngine {
   /// messages while a page is arriving. Both fail the exchange.
   static const Duration _receiveTimeout = Duration(seconds: 20);
 
+  /// START reply status that means the strap is charging fast and refuses to
+  /// serve history.
+  static const int _startStatusFastCharge = 0x33;
+
+  /// START reply status names, for the log line of a refused START. Unknown
+  /// values print as `unknown 0xNN`.
+  static const Map<int, String> _startStatusNames = {
+    0x01: 'success',
+    0x02: 'unknown command',
+    0x03: 'invalid parameter',
+    0x04: 'operation failed',
+    0x05: 'invalid state',
+    0x06: 'packet index error',
+    0x07: 'busy',
+    0x08: 'CRC mismatch',
+    0x09: 'cancelled by app',
+    0x0A: 'content parse error',
+    0x0B: 'unauthorized',
+    0x0C: 'compression failed',
+    0x0D: 'decompression failed',
+    0x0E: 'data size mismatch',
+    0x30: 'music running',
+    0x31: 'speech running',
+    0x32: 'timeout',
+    0x33: 'fast-recharge mode',
+  };
+
   final Future<void> Function(List<int>) writeControl;
   final void Function(String)? log;
   final DateTime Function() _now;
@@ -109,13 +136,14 @@ class TypeSyncEngine {
 
   /// Requests the page at the job's current cursor; used for a new round and
   /// byte-for-byte again for a retry.
-  void _sendStart(_FetchJob job) {
+  void _sendStart(_FetchJob job, {bool retry = false}) {
     job.data.clear();
     job.nextIndex = 0;
     job.lastPacket = null;
     job.badPage = null;
     job.completionStatus = 0;
     job.compressed = false;
+    job.retrying = retry;
     job.phase = _Phase.starting;
     _armIdle(job);
     _write(job, [
@@ -155,7 +183,7 @@ class TypeSyncEngine {
     }
     _write(job, [_cmdAck, _ackKeep]);
     log?.call('  retry ${job.failures} of round ${job.rounds}');
-    _sendStart(job);
+    _sendStart(job, retry: true);
   }
 
   void onControl(Uint8List p) {
@@ -175,10 +203,18 @@ class TypeSyncEngine {
         return;
       }
       if (status != 0x01) {
-        _finish(
-          'start rejected 0x${status.toRadixString(16)}',
-          TypeFetchOutcome.refused,
-        );
+        final reason =
+            'start rejected 0x${status.toRadixString(16)} '
+            '(${_startStatusName(status)})';
+        if (status == _startStatusFastCharge) {
+          log?.call('  finish 0x${job.code.toRadixString(16)}: $reason');
+          log?.call(
+            "The strap is in fast-charge mode. Sync again once it's off.",
+          );
+          _closeWith(job, TypeFetchOutcome.fastCharge);
+          return;
+        }
+        _finish(reason, TypeFetchOutcome.refused);
         return;
       }
       final parsed = HuamiTime.parseStartDate(p);
@@ -196,6 +232,17 @@ class TypeSyncEngine {
       if (roundStart == null) {
         _finish('missing start timestamp', TypeFetchOutcome.malformed);
         return;
+      }
+      final previous = job.lastAcceptedHeader;
+      if (previous != null &&
+          !job.retrying &&
+          job.code != 0x05 &&
+          job.code != 0x06 &&
+          !roundStart.isAfter(previous)) {
+        log?.call(
+          '  cyclic page suspected (header '
+          '${roundStart.toIso8601String()} <= ${previous.toIso8601String()})',
+        );
       }
       job.roundStart = roundStart;
       if (p.length > _compressionFlagOffset) {
@@ -280,6 +327,10 @@ class TypeSyncEngine {
     _ackAndPage(job, page, wireLength: wire.length);
   }
 
+  static String _startStatusName(int status) =>
+      _startStatusNames[status] ??
+      'unknown 0x${status.toRadixString(16).padLeft(2, '0')}';
+
   static bool _sameBytes(Uint8List a, Uint8List b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -289,6 +340,7 @@ class TypeSyncEngine {
   }
 
   void _ackAndPage(_FetchJob job, Uint8List page, {required int wireLength}) {
+    job.lastAcceptedHeader = job.roundStart;
     job.firstRoundStart ??= job.roundStart;
     if (page.isNotEmpty) {
       job.segments.add(
@@ -384,6 +436,12 @@ class _FetchJob {
   Uint8List? lastPacket;
   String? badPage;
   int completionStatus = 0;
+
+  /// START reply currently awaited repeats the previous cursor.
+  bool retrying = false;
+
+  /// Header time of the latest accepted page, used by the cyclic log.
+  DateTime? lastAcceptedHeader;
 
   /// Whether this page's START reply flagged its bytes as zlib.
   bool compressed = false;

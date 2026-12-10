@@ -250,5 +250,41 @@ void main() {
       expect(payload.rawByCode.containsKey('0x13'), isFalse);
       expect(payload.incompleteTypes, {'0x13': TypeFetchOutcome.timedOut});
     });
+
+    test('a fast-charging strap stops the fetch', () async {
+      final client = FakeBand(
+        bytes: const [1, 2, 3, 4],
+        bytesByCode: {0x05: const []},
+        outcomeByCode: {0x05: TypeFetchOutcome.fastCharge},
+      );
+      final payload = await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: plan,
+      );
+
+      expect(client.requested, [0x01, 0x05]);
+      final entries = payload.catalog.chunked;
+      expect(entries, hasLength(productionRecordTypes.length));
+
+      final first = entries.firstWhere((e) => e.code == '0x01');
+      expect(first.status, DumpStatus.ok);
+      expect(payload.rawByCode['0x01'], [1, 2, 3, 4]);
+      expect(payload.rawByCode.keys, ['0x01']);
+
+      final remaining = productionRecordTypes.skip(1).map((type) => type.key);
+      for (final key in remaining) {
+        final entry = entries.firstWhere((e) => e.code == key);
+        expect(entry.status, DumpStatus.unknown);
+        expect(entry.bytes, 0);
+      }
+      expect(payload.incompleteTypes.keys, unorderedEquals(remaining));
+      expect(
+        payload.incompleteTypes.values.every(
+          (outcome) => outcome == TypeFetchOutcome.fastCharge,
+        ),
+        isTrue,
+      );
+    });
   });
 }
