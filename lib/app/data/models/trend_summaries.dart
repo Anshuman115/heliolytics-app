@@ -39,8 +39,8 @@ class TrendPoint {
   final double? value;
 }
 
-/// One recovery contributor: today's reading and its move from the 30-day
-/// baseline.
+/// One recovery contributor: today's reading and the move the server reports
+/// against its 30-day baseline.
 class RecoveryContributor {
   const RecoveryContributor({this.value, this.delta});
 
@@ -58,11 +58,8 @@ class RecoveryDaySummary {
     this.baselineNights = 0,
     this.flags = const [],
     this.baselineAverage,
-    this.nightsScored = 0,
-    this.hrv = const RecoveryContributor(),
-    this.restingHr = const RecoveryContributor(),
-    this.breath = const RecoveryContributor(),
-    this.sleep = const RecoveryContributor(),
+    this.nightsScored,
+    this.contributors = const {},
   });
 
   final String dayKey;
@@ -74,16 +71,26 @@ class RecoveryDaySummary {
   final int baselineNights;
   final List<String> flags;
 
-  /// Mean readiness over the 30 days before [dayKey]. Null until enough days.
+  /// The served 30-day readiness baseline. Null when the server has none.
   final double? baselineAverage;
 
-  /// Days in that window with a scored readiness.
-  final int nightsScored;
+  /// Nights the served baseline was scored over. Null when there is none.
+  final int? nightsScored;
 
-  final RecoveryContributor hrv;
-  final RecoveryContributor restingHr;
-  final RecoveryContributor breath;
-  final RecoveryContributor sleep;
+  /// Served contributors by wire name. Missing names stay absent, so their
+  /// getters return null values.
+  final Map<String, RecoveryContributor> contributors;
+
+  RecoveryContributor get hrv => _contributor('hrv');
+
+  RecoveryContributor get restingHr => _contributor('sleeping_hr');
+
+  RecoveryContributor get breath => _contributor('resp_rate');
+
+  RecoveryContributor get sleep => _contributor('sleep');
+
+  RecoveryContributor _contributor(String name) =>
+      contributors[name] ?? const RecoveryContributor();
 }
 
 /// One sleep night, combining daily metrics with the staged session.

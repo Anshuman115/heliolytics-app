@@ -210,39 +210,39 @@ void main() {
   });
 
   group('TrendsService recovery day', () {
-    test('computes the 30-day baseline and contributor deltas', () async {
+    test('reads the served baseline and contributor deltas', () async {
       final mocked = _mockDio();
-      final from = shiftDayKey(_dayKey, -TrendsService.priorDays);
-      final days = [
-        for (var index = 0; index < 30; index++)
-          _dailyDay(
-            shiftDayKey(from, index),
-            readiness: 60,
-            band: 'fair',
-            hrv: 44,
-            restingHr: 57,
-            resp: 14.0,
-            sleepScore: 82,
-          ),
-        _dailyDay(
-          _dayKey,
-          readiness: 78,
-          band: 'good',
-          hrv: 52,
-          restingHr: 54,
-          resp: 14.2,
-          sleepScore: 86,
-          verdict: 'Push',
-          components: {
-            'status': 'scored',
-            'baselineNights': 12,
-            'flags': <String>[],
-          },
-        ),
-      ];
       mocked.adapter.onGet(
-        '$_baseUrl/api/daily-metrics?from=$from&to=$_dayKey',
-        (server) => server.reply(200, {'days': days}),
+        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {
+          'days': [
+            _dailyDay(
+              _dayKey,
+              readiness: 78,
+              band: 'good',
+              hrv: 52,
+              restingHr: 54,
+              resp: 14.2,
+              sleepScore: 86,
+              verdict: 'Push',
+              recoveryBaseline: {'average': 71, 'nightsScored': 26},
+              components: {
+                'status': 'scored',
+                'baselineNights': 26,
+                'flags': <String>[],
+                'components': [
+                  {'name': 'hrv', 'value': 52, 'delta': 6},
+                  {'name': 'hrv_balance', 'value': 0.64, 'delta': null},
+                  {'name': 'sleeping_hr', 'value': 54, 'delta': -3},
+                  {'name': 'sleep', 'value': 86, 'delta': 9},
+                  {'name': 'skin_temp', 'value': 0.19, 'delta': null},
+                  {'name': 'resp_rate', 'value': 14.2, 'delta': 0.1},
+                  {'name': 'load', 'value': 9.8, 'delta': -0.2},
+                ],
+              },
+            ),
+          ],
+        }),
       );
 
       final summary = await _service(mocked.dio).recoveryDay(_dayKey);
@@ -250,14 +250,48 @@ void main() {
       expect(summary.readiness, 78);
       expect(summary.verdict, Verdict.push);
       expect(summary.status, ReadinessStatus.scored);
-      expect(summary.baselineNights, 12);
-      expect(summary.baselineAverage, 60);
-      expect(summary.nightsScored, 30);
+      expect(summary.baselineNights, 26);
+      expect(summary.baselineAverage, 71);
+      expect(summary.nightsScored, 26);
       expect(summary.hrv.value, 52);
-      expect(summary.hrv.delta, 8);
+      expect(summary.hrv.delta, 6);
+      expect(summary.restingHr.value, 54);
       expect(summary.restingHr.delta, -3);
-      expect(summary.breath.delta, closeTo(0.2, 0.001));
-      expect(summary.sleep.delta, 4);
+      expect(summary.breath.value, 14.2);
+      expect(summary.breath.delta, 0.1);
+      expect(summary.sleep.value, 86);
+      expect(summary.sleep.delta, 9);
+    });
+
+    test('a missing baseline and missing contributors stay null', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {
+          'days': [
+            _dailyDay(
+              _dayKey,
+              readiness: 64,
+              band: 'fair',
+              hrv: 58,
+              restingHr: 55,
+              resp: 14.2,
+              sleepScore: 81,
+            ),
+          ],
+        }),
+      );
+
+      final summary = await _service(mocked.dio).recoveryDay(_dayKey);
+
+      expect(summary.baselineAverage, isNull);
+      expect(summary.nightsScored, isNull);
+      expect(summary.hrv.value, 58);
+      expect(summary.hrv.delta, isNull);
+      expect(summary.restingHr.delta, isNull);
+      expect(summary.breath.delta, isNull);
+      expect(summary.sleep.value, 81);
+      expect(summary.sleep.delta, isNull);
     });
   });
 
@@ -421,11 +455,13 @@ Map<String, dynamic> _dailyDay(
   double? resp,
   String? verdict,
   Map<String, dynamic>? components,
+  Map<String, dynamic>? recoveryBaseline,
 }) => {
   'dayKey': dayKey,
   'readiness': readiness,
   'readinessBand': band,
   'readinessComponents': components,
+  'recoveryBaseline': recoveryBaseline,
   'verdict': verdict,
   'hrvRmssd': hrv,
   'restingHr': restingHr,

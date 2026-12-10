@@ -264,7 +264,7 @@ class TrendsController extends GetxController {
     if (summary == null || status == null) return '';
     return switch (status) {
       ReadinessStatus.scored =>
-        'Scored over ${summary.nightsScored} nights · '
+        'Scored over ${summary.nightsScored ?? '—'} nights · '
             '${summary.flags.isEmpty ? 'no flags' : summary.flags.join(', ')}',
       ReadinessStatus.calibrating =>
         'Calibrating · ${summary.baselineNights} of 14 nights',

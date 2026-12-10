@@ -1,6 +1,7 @@
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/utils/sample_window.dart';
+import 'package:heliolytics/app/core/utils/sleep_thresholds.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
@@ -29,12 +30,6 @@ class TrendsService {
   /// Baseline and comparison window, today excluded.
   static const int priorDays = 30;
 
-  /// Below this many baseline nights no delta is shown.
-  static const int minBaselineNights = 5;
-
-  /// Under seven hours counts as a short night on the range frame.
-  static const int shortSleepMins = 420;
-
   /// The six-month chart folds its days into this many bars.
   static const int sixMonthBuckets = 12;
 
@@ -44,24 +39,41 @@ class TrendsService {
 
   /// The Recovery day frame.
   ///
-  /// The 30-day baseline and the contributor deltas are computed from the
-  /// served daily metrics, as the previous screen did. Ticket 023 adds
-  /// `recoveryBaseline` and `contributors` to the route; when they merge this
-  /// method should read them instead.
+  /// The baseline and the contributor deltas are served on the daily-metrics
+  /// day; the client never recomputes them. A missing served field stays null.
   Future<RecoveryDaySummary> recoveryDay(String dayKey) async {
-    final days = await _dailyMetrics.fetchRange(
-      from: shiftDayKey(dayKey, -priorDays),
-      to: dayKey,
+    final day = await _dailyMetrics.fetchDay(dayKey);
+    final components =
+        day?.readinessComponents?.contributors ??
+        const <ReadinessContributor>[];
+    final served = <String, ReadinessContributor>{
+      for (final component in components) component.name: component,
+    };
+    final contributors = <String, RecoveryContributor>{
+      for (final entry in served.entries)
+        entry.key: RecoveryContributor(
+          value: entry.value.value,
+          delta: entry.value.delta,
+        ),
+    };
+    // The frame prints the day's own reading in its fixed unit beside the
+    // served delta.
+    contributors['hrv'] = RecoveryContributor(
+      value: day?.hrvRmssd,
+      delta: served['hrv']?.delta,
     );
-    final day = _findDay(days, dayKey);
-    final prior = [
-      for (final item in days)
-        if (item.dayKey.compareTo(dayKey) < 0) item,
-    ];
-    final readiness = _mean(
-      prior.map((item) => item.readiness?.toDouble()).whereType<double>(),
+    contributors['sleeping_hr'] = RecoveryContributor(
+      value: day?.restingHr,
+      delta: served['sleeping_hr']?.delta,
     );
-    final nightsScored = prior.where((item) => item.readiness != null).length;
+    contributors['resp_rate'] = RecoveryContributor(
+      value: day?.respRate,
+      delta: served['resp_rate']?.delta,
+    );
+    contributors['sleep'] = RecoveryContributor(
+      value: day?.sleepScore?.toDouble(),
+      delta: served['sleep']?.delta,
+    );
 
     return RecoveryDaySummary(
       dayKey: dayKey,
@@ -70,18 +82,9 @@ class TrendsService {
       status: day?.readinessComponents?.status,
       baselineNights: day?.readinessComponents?.baselineNights ?? 0,
       flags: day?.readinessComponents?.flags ?? const [],
-      baselineAverage: nightsScored >= minBaselineNights ? readiness : null,
-      nightsScored: nightsScored,
-      hrv: _contributor(day?.hrvRmssd, prior.map((item) => item.hrvRmssd)),
-      restingHr: _contributor(
-        day?.restingHr,
-        prior.map((item) => item.restingHr),
-      ),
-      breath: _contributor(day?.respRate, prior.map((item) => item.respRate)),
-      sleep: _contributor(
-        day?.sleepScore?.toDouble(),
-        prior.map((item) => item.sleepScore?.toDouble()),
-      ),
+      baselineAverage: day?.recoveryBaseline?.average?.toDouble(),
+      nightsScored: day?.recoveryBaseline?.nightsScored,
+      contributors: contributors,
     );
   }
 
@@ -173,7 +176,9 @@ class TrendsService {
       )?.round(),
       shortNights: days
           .where(
-            (day) => day.sleepMins != null && day.sleepMins! < shortSleepMins,
+            (day) =>
+                day.sleepMins != null &&
+                day.sleepMins! < shortSleepWarningMinutes,
           )
           .length,
       points: _points(
@@ -438,15 +443,6 @@ class TrendsService {
       }
     }
     return latest;
-  }
-
-  RecoveryContributor _contributor(double? value, Iterable<double?> history) {
-    final values = history.whereType<double>().toList();
-    final baseline = values.length >= minBaselineNights ? _mean(values) : null;
-    return RecoveryContributor(
-      value: value,
-      delta: value != null && baseline != null ? value - baseline : null,
-    );
   }
 
   double? _mean(Iterable<double> values) {

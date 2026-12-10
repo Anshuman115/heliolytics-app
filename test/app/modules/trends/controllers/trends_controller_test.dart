@@ -49,6 +49,30 @@ void main() {
       expect(controller.recoveryNote, 'you today');
     });
 
+    test(
+      'a served negative delta and a missing baseline stay as served',
+      () async {
+        final service = _MockTrendsService();
+        when(() => service.recoveryDay(any())).thenAnswer(
+          (_) async => _recoveryDay(
+            hrvDelta: -6,
+            baselineAverage: null,
+            nightsScored: null,
+          ),
+        );
+
+        final controller = TrendsController(service, today: () => _dayKey);
+        await controller.load();
+
+        expect(controller.hrvDeltaText, '−6');
+        expect(controller.recoveryBaselineText, '—');
+        expect(
+          controller.recoveryStatusText,
+          'Scored over — nights · no flags',
+        );
+      },
+    );
+
     test('reports each range state and its counts', () async {
       final service = _MockTrendsService();
       when(
@@ -323,18 +347,24 @@ void main() {
   });
 }
 
-RecoveryDaySummary _recoveryDay() => const RecoveryDaySummary(
+RecoveryDaySummary _recoveryDay({
+  double? baselineAverage = 68,
+  int? nightsScored = 12,
+  double? hrvDelta = 8,
+}) => RecoveryDaySummary(
   dayKey: _dayKey,
   readiness: 78,
   verdict: Verdict.push,
   status: ReadinessStatus.scored,
   baselineNights: 12,
-  baselineAverage: 68,
-  nightsScored: 12,
-  hrv: RecoveryContributor(value: 52, delta: 8),
-  restingHr: RecoveryContributor(value: 54, delta: -3),
-  breath: RecoveryContributor(value: 14.2, delta: 0.2),
-  sleep: RecoveryContributor(value: 86, delta: 4),
+  baselineAverage: baselineAverage,
+  nightsScored: nightsScored,
+  contributors: {
+    'hrv': RecoveryContributor(value: 52, delta: hrvDelta),
+    'sleeping_hr': const RecoveryContributor(value: 54, delta: -3),
+    'resp_rate': const RecoveryContributor(value: 14.2, delta: 0.2),
+    'sleep': const RecoveryContributor(value: 86, delta: 4),
+  },
 );
 
 RecoveryTrendSummary _recoveryTrend({
