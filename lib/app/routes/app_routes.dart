@@ -27,6 +27,8 @@ abstract final class Routes {
   static const setupConnect = '/setup/connect';
   static const setupBackfillDays = '/setup/backfill-days';
 
+  static const trends = '/trends';
+
   static const healthMonitorPattern = '/health/:$dayKeyParam';
   static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
