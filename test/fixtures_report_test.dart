@@ -16,6 +16,7 @@ void main() {
     final entries = <String>[
       ..._report('assets/fixtures/routes', 'route'),
       ..._report('assets/fixtures/capabilities', 'capability'),
+      ..._report('assets/fixtures/demo', 'demo'),
     ];
     for (final entry in entries) {
       print(entry);

@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
+
 /// A fixture the app expected to be bundled could not be loaded.
 class FixtureMissingError extends Error {
   FixtureMissingError(this.asset, this.reason);
@@ -20,6 +23,7 @@ class FixtureStore {
 
   static const String routeDir = 'assets/fixtures/routes';
   static const String capabilityDir = 'assets/fixtures/capabilities';
+  static const String demoDir = 'assets/fixtures/demo';
 
   final AssetBundle _bundle;
 
@@ -29,7 +33,17 @@ class FixtureStore {
   Future<Map<String, dynamic>> capability(String name) =>
       _load('$capabilityDir/$name.json');
 
-  Future<Map<String, dynamic>> _load(String asset) async {
+  /// Demo data for [name], with its day tokens resolved against today (see
+  /// [resolveDemoTokens]).
+  Future<Map<String, dynamic>> demo(String name, {DateTime? now}) => _load(
+    '$demoDir/$name.json',
+    resolve: (raw) => resolveDemoTokens(raw, now: now),
+  );
+
+  Future<Map<String, dynamic>> _load(
+    String asset, {
+    String Function(String raw)? resolve,
+  }) async {
     final String raw;
     try {
       raw = await _bundle.loadString(asset);
@@ -38,7 +52,7 @@ class FixtureStore {
     }
     final Object? decoded;
     try {
-      decoded = jsonDecode(raw);
+      decoded = jsonDecode(resolve == null ? raw : resolve(raw));
     } on FormatException {
       throw FixtureMissingError(asset, 'not a JSON object');
     }
@@ -47,4 +61,26 @@ class FixtureStore {
     }
     return Map<String, dynamic>.from(decoded);
   }
+}
+
+final RegExp _demoInstant = RegExp(r'@T([+-]\d+)@(\d{2}):(\d{2})');
+final RegExp _demoDay = RegExp(r'@D([+-]\d+)');
+
+/// Demo files are written relative to today in IST so they never go stale:
+/// `@D-3` becomes the day key three days ago, and `@T-3@07:10` becomes 07:10
+/// IST on that day as a UTC ISO-8601 instant.
+String resolveDemoTokens(String raw, {DateTime? now}) {
+  final today = todayDayKey(now: now);
+  return raw
+      .replaceAllMapped(_demoInstant, (m) {
+        final day = dayKeyToDate(shiftDayKey(today, int.parse(m[1]!)));
+        return DateTime.utc(
+          day.year,
+          day.month,
+          day.day,
+          int.parse(m[2]!),
+          int.parse(m[3]!),
+        ).subtract(const Duration(seconds: istOffsetSec)).toIso8601String();
+      })
+      .replaceAllMapped(_demoDay, (m) => shiftDayKey(today, int.parse(m[1]!)));
 }
