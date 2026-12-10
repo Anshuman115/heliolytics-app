@@ -1,0 +1,300 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
+import 'package:heliolytics/app/modules/day/views/day_bars.dart';
+
+/// The load hero: the 30-day comparison, the baseline and the recover entry.
+/// The needs-profile variant replaces the number and chart with the profile
+/// prompt.
+class DayHeroCard extends StatelessWidget {
+  const DayHeroCard({super.key, required this.controller});
+
+  final DayController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return controller.pageState == DayPageState.needsProfile
+        ? const _ProfileHero()
+        : _LoadHero(controller: controller);
+  }
+}
+
+class _LoadHero extends StatelessWidget {
+  const _LoadHero({required this.controller});
+
+  final DayController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TdSize.sp20,
+        vertical: TdSize.sp12,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp8,
+        children: [
+          const DayHeroCaption(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: TdSize.sp10,
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      controller.loadText ?? '—',
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsNum84,
+                        fontWeight: TdWeight.fwBold,
+                        color: colors.ink,
+                        letterSpacing: -3,
+                        height: 0.9,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              _Baseline(value: controller.baselineText),
+            ],
+          ),
+          DayBars(values: controller.comparisonBars, barWidth: TdSize.sp6),
+          const _BarLabels(),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileHero extends StatelessWidget {
+  const _ProfileHero();
+
+  // Pen sizes the placeholder and the button by hand; the values come from
+  // token sums because the Pen gives no single token for them.
+  static const double _placeholderWidth = TdSize.sp64 * 2 + TdSize.sp32;
+  static const double _placeholderHeight = TdSize.sp40 + TdSize.sp6;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TdSize.sp20,
+        vertical: TdSize.sp12,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp8,
+        children: [
+          const DayHeroCaption(chip: _ProfileNeededChip(), showRecover: false),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: TdSize.sp10,
+            children: [
+              Container(
+                width: _placeholderWidth,
+                height: _placeholderHeight,
+                decoration: BoxDecoration(
+                  color: colors.dl,
+                  borderRadius: BorderRadius.circular(TdSize.r8),
+                ),
+              ),
+              const Spacer(),
+              const _Baseline(value: null),
+            ],
+          ),
+          Container(
+            height: TdSize.sp40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.ac,
+              borderRadius: BorderRadius.circular(TdSize.rTile),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: TdSize.sp8,
+              children: [
+                Icon(TdIcons.user, size: TdSize.sp18, color: colors.onac),
+                Text(
+                  'Open profile',
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsTitleSm,
+                    fontWeight: TdWeight.fwBold,
+                    color: colors.onac,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            'Add birth date and sex.',
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwRegular,
+              color: colors.mut,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The caption row: `TRAINING LOAD`, an optional state chip, the info icon and
+/// the recover entry.
+class DayHeroCaption extends StatelessWidget {
+  const DayHeroCaption({super.key, this.chip, this.showRecover = true});
+
+  final Widget? chip;
+  final bool showRecover;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Row(
+      children: [
+        Text(
+          'TRAINING LOAD',
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwMedium,
+            color: colors.mut,
+            letterSpacing: TdSize.lsCaps,
+          ),
+        ),
+        if (chip != null) chip!,
+        const Spacer(),
+        Icon(TdIcons.info, size: TdSize.sp14, color: colors.mut),
+        if (showRecover) const TdPill(label: 'Recover', tone: PillTone.well),
+      ],
+    );
+  }
+}
+
+class _ProfileNeededChip extends StatelessWidget {
+  const _ProfileNeededChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TdSize.sp10,
+        vertical: TdSize.sp5,
+      ),
+      decoration: BoxDecoration(
+        color: colors.well,
+        borderRadius: BorderRadius.circular(TdSize.rPill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: TdSize.sp5,
+        children: [
+          Icon(TdIcons.triangleAlert, size: TdSize.sp13, color: colors.acx),
+          Text(
+            'PROFILE NEEDED',
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwBold,
+              color: colors.ink,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Baseline extends StatelessWidget {
+  const _Baseline({required this.value});
+
+  final String? value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: TdSize.sp1,
+      children: [
+        Text(
+          '30-DAY AVG',
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwMedium,
+            color: colors.mut,
+            letterSpacing: TdSize.lsCaps,
+          ),
+        ),
+        Text(
+          value ?? '—',
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsValue,
+            fontWeight: TdWeight.fwBold,
+            color: colors.mut,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BarLabels extends StatelessWidget {
+  const _BarLabels();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Row(
+      children: [
+        Text(
+          '30 days',
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsXs,
+            fontWeight: TdWeight.fwRegular,
+            color: colors.dim,
+          ),
+        ),
+        const Spacer(),
+        Text(
+          'today',
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsXs,
+            fontWeight: TdWeight.fwSemibold,
+            color: colors.mut,
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -204,24 +204,27 @@ void main() {
       expect(controller.status.value, LoadStatus.ready);
       expect(controller.pageState, DayPageState.loaded);
       expect(controller.title, 'Mon 30 Nov');
-      expect(controller.statusText, '84%');
+      expect(controller.statusKind, DayStatusKind.battery);
       expect(controller.loadText, '12.4');
       expect(controller.baselineText, '8.9');
       expect(controller.stepsText, '11,240');
       expect(controller.kcalText, '2,480');
       expect(controller.zonesLowText, '1h 24m');
       expect(controller.zonesHighText, '18m');
-      expect(controller.activityCountText, '2');
-      expect(controller.activitiesHeading, "TODAY'S ACTIVITIES");
+      expect(controller.activities, hasLength(2));
+      expect(controller.isToday, isTrue);
       expect(controller.comparisonBars, hasLength(30));
       expect(controller.comparisonBars.last, 12.4);
       expect(controller.weeklyBars, hasLength(7));
       expect(controller.weeklyBars.last, 12.4);
+      expect(controller.weeklyDayInitials, ['T', 'W', 'T', 'F', 'S', 'S', 'M']);
       expect(controller.activityRows.first.title, 'Outdoor Running');
-      expect(controller.activityRows.first.subtitle, 'Workout · 7:10');
-      expect(controller.activityRows.first.duration, '42:18');
-      expect(controller.activityRows.last.subtitle, 'Auto · 18:05');
-      expect(controller.activityRows.last.duration, '35:12');
+      expect(controller.activityRows.first.kind, ActivityKind.workout);
+      expect(controller.activityRows.first.timeText, '7:10');
+      expect(controller.activityRows.first.durationText, '42:18');
+      expect(controller.activityRows.last.kind, ActivityKind.auto);
+      expect(controller.activityRows.last.timeText, '18:05');
+      expect(controller.activityRows.last.durationText, '35:12');
     });
 
     test('past day: saved caption and past activities', () async {
@@ -244,14 +247,14 @@ void main() {
 
       expect(controller.pageState, DayPageState.pastDay);
       expect(controller.title, 'Sat 28 Nov');
-      expect(controller.statusText, 'saved');
-      expect(controller.activitiesHeading, 'ACTIVITIES');
+      expect(controller.statusKind, DayStatusKind.saved);
+      expect(controller.isToday, isFalse);
       expect(controller.loadText, '16.2');
       expect(controller.baselineText, '11.4');
-      expect(controller.zonesLowText, '1h 6m');
+      expect(controller.zonesLowText, '1h 06m');
       expect(controller.zonesHighText, '32m');
-      expect(controller.activityRows.first.duration, '51:40');
-      expect(controller.activityRows.last.duration, '28:05');
+      expect(controller.activityRows.first.durationText, '51:40');
+      expect(controller.activityRows.last.durationText, '28:05');
     });
 
     test('no activities recorded', () async {
@@ -266,7 +269,7 @@ void main() {
       await controller.load();
 
       expect(controller.pageState, DayPageState.noActivities);
-      expect(controller.activityCountText, '—');
+      expect(controller.activities, isEmpty);
       expect(controller.activityRows, isEmpty);
       expect(controller.zonesLowText, '1h 24m');
     });
@@ -302,8 +305,8 @@ void main() {
 
       expect(controller.pageState, DayPageState.noTrend);
       expect(controller.hasTrend, isFalse);
-      expect(controller.loadText, '—');
-      expect(controller.baselineText, '—');
+      expect(controller.loadText, isNull);
+      expect(controller.baselineText, isNull);
       expect(controller.weeklyBars, everyElement(isNull));
     });
 
@@ -353,7 +356,29 @@ void main() {
 
       expect(controller.status.value, LoadStatus.failed);
       expect(controller.pageState, DayPageState.error);
-      expect(controller.statusText, 'offline');
+      expect(controller.statusKind, DayStatusKind.offline);
+    });
+
+    test('a not-configured service is the not-configured state', () async {
+      final mocks = _Mocks();
+      when(
+        () => mocks.metrics.fetchRange(
+          from: shiftDayKey(_today, -30),
+          to: _today,
+        ),
+      ).thenThrow(
+        const ApiException(
+          type: ApiFailureType.notConfigured,
+          path: '/api/daily-metrics',
+        ),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.status.value, LoadStatus.notConfigured);
+      expect(controller.pageState, DayPageState.error);
+      expect(controller.statusKind, DayStatusKind.offline);
     });
 
     test('loading until the request answers', () async {
@@ -381,7 +406,7 @@ void main() {
 
       expect(controller.status.value, LoadStatus.loading);
       expect(controller.pageState, DayPageState.loading);
-      expect(controller.statusText, 'syncing');
+      expect(controller.statusKind, DayStatusKind.syncing);
 
       range.complete(const []);
       await Future<void>.delayed(Duration.zero);
@@ -460,11 +485,12 @@ void main() {
       expect(controller.kcalText, '1,320');
       expect(controller.zonesLowText, '1h 24m');
       expect(controller.zonesHighText, '18m');
-      expect(controller.statusText, '84%');
+      expect(controller.statusKind, DayStatusKind.battery);
       expect(controller.activityRows, hasLength(2));
       expect(controller.activityRows.first.title, 'Outdoor Running');
-      expect(controller.activityRows.first.subtitle, 'Workout · 7:10');
-      expect(controller.activityRows.first.duration, '42:18');
+      expect(controller.activityRows.first.kind, ActivityKind.workout);
+      expect(controller.activityRows.first.timeText, '7:10');
+      expect(controller.activityRows.first.durationText, '42:18');
     });
   });
 }

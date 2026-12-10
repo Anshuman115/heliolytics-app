@@ -58,6 +58,8 @@ class TdSignal extends StatelessWidget {
 
     final labelText = Text(
       label,
+      maxLines: 1,
+      overflow: TextOverflow.visible,
       style: TextStyle(
         fontFamily: TdFont.fontSans,
         fontSize: compact ? TdSize.fsTiny : TdSize.fsCaption,

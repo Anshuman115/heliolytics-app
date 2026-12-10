@@ -31,17 +31,23 @@ enum DayPageState {
   pastDay,
 }
 
+/// The top bar's status caption: the sync state, or the strap battery on a
+/// loaded today.
+enum DayStatusKind { syncing, offline, saved, battery }
+
 /// One activity row, formatted the way the Pen draws it.
 class DayActivityRow {
   const DayActivityRow({
     required this.title,
-    required this.subtitle,
-    required this.duration,
+    required this.kind,
+    required this.timeText,
+    required this.durationText,
   });
 
   final String title;
-  final String subtitle;
-  final String duration;
+  final ActivityKind kind;
+  final String timeText;
+  final String durationText;
 }
 
 /// Day details › Day: training load, the day's signals, its activities and
@@ -63,6 +69,7 @@ class DayController extends GetxController {
        _now = now ?? DateTime.now;
 
   static final DateFormat _dayTitle = DateFormat('EEE d MMM');
+  static final DateFormat _weekday = DateFormat('E');
   static final DateFormat _clock = DateFormat('H:mm');
 
   /// The day this page shows.
@@ -108,15 +115,21 @@ class DayController extends GetxController {
     hrMissing.value = true;
     _zones = computeHrZones(const <HeartRateSample>[]);
     try {
-      final (days, heartRate, activityList, profileValue, battery) = await (
-        _metrics.fetchRange(from: shiftDayKey(dayKey, -30), to: dayKey),
-        _series.fetchHeartRateForDay(dayKey),
-        _activities.fetchDay(dayKey),
-        _readProfile(),
-        _readBattery(),
-      ).wait;
-      profile.value = profileValue;
-      batteryPercent.value = battery;
+      final responses = await Future.wait<Object?>(
+        [
+          _metrics.fetchRange(from: shiftDayKey(dayKey, -30), to: dayKey),
+          _series.fetchHeartRateForDay(dayKey),
+          _activities.fetchDay(dayKey),
+          _readProfile(),
+          _readBattery(),
+        ],
+        eagerError: true,
+      );
+      final days = responses[0]! as List<DayMetric>;
+      final heartRate = responses[1]! as List<HeartRateSample>;
+      final activityList = responses[2]! as List<ActivityMetric>;
+      profile.value = responses[3] as UserProfile?;
+      batteryPercent.value = responses[4] as int?;
 
       final byKey = <String, DayMetric>{
         for (final entry in days) entry.dayKey: entry,
@@ -182,24 +195,26 @@ class DayController extends GetxController {
     }
   }
 
-  /// The top bar's status dot text: battery on a loaded today, the sync state
-  /// while loading or offline, and the saved caption on a past day.
-  String get statusText {
+  /// The top bar's status caption: the sync state, or the strap battery on a
+  /// loaded today. The copy itself belongs to the view.
+  DayStatusKind get statusKind {
     switch (status.value) {
       case LoadStatus.loading:
-        return 'syncing';
+        return DayStatusKind.syncing;
       case LoadStatus.failed:
       case LoadStatus.notConfigured:
-        return 'offline';
+        return DayStatusKind.offline;
       case LoadStatus.ready:
         break;
     }
-    if (!isToday) return 'saved';
-    final battery = batteryPercent.value;
-    return battery == null ? '—' : '$battery%';
+    return isToday ? DayStatusKind.battery : DayStatusKind.saved;
   }
 
-  String get loadText => formatLoad(day.value?.trainingLoad);
+  /// The formatted load, or null when the day has no row.
+  String? get loadText {
+    final load = day.value?.trainingLoad;
+    return load == null ? null : formatLoad(load);
+  }
 
   /// The 30-day average Pen shows beside the hero number.
   double? get baseline {
@@ -215,7 +230,8 @@ class DayController extends GetxController {
     return count == 0 ? null : sum / count;
   }
 
-  String get baselineText => formatLoad(baseline);
+  /// The formatted 30-day average, or null when no history has a load.
+  String? get baselineText => baseline == null ? null : formatLoad(baseline);
 
   /// The hero's 30 bars, oldest first, ending on [dayKey].
   List<double?> get comparisonBars => [
@@ -227,33 +243,35 @@ class DayController extends GetxController {
     for (var i = 6; i >= 0; i--) _loadOn(shiftDayKey(dayKey, -i)),
   ];
 
+  /// The first letter of each weekly bar's weekday, oldest first.
+  List<String> get weeklyDayInitials => [
+    for (var i = 6; i >= 0; i--)
+      _weekday
+          .format(dayKeyToDate(shiftDayKey(dayKey, -i)))
+          .substring(0, 1),
+  ];
+
   String get zonesLowText => _zoneText(_zoneSeconds(1, 3));
 
   String get zonesHighText => _zoneText(_zoneSeconds(4, 5));
 
-  String get stepsText {
+  String? get stepsText {
     final steps = day.value?.steps;
-    return steps == null ? '—' : formatStepCount(steps);
+    return steps == null ? null : formatStepCount(steps);
   }
 
-  String get kcalText {
+  String? get kcalText {
     final kcal = day.value?.dayCaloriesKcal;
-    return kcal == null ? '—' : formatStepCount(kcal);
+    return kcal == null ? null : formatStepCount(kcal);
   }
-
-  String get activityCountText =>
-      activities.isEmpty ? '—' : '${activities.length}';
-
-  String get activitiesHeading => isToday ? "TODAY'S ACTIVITIES" : 'ACTIVITIES';
 
   List<DayActivityRow> get activityRows => [
     for (final activity in activities)
       DayActivityRow(
         title: activity.title,
-        subtitle:
-            '${_kindWord(activity.kind)} · '
-            '${_clock.format(istWallClock(activity.startedAt))}',
-        duration: _durationText(activity.durationSec),
+        kind: activity.kind,
+        timeText: _clock.format(istWallClock(activity.startedAt)),
+        durationText: _durationText(activity.durationSec),
       ),
   ];
 
@@ -273,12 +291,14 @@ class DayController extends GetxController {
       .where((zone) => zone.index >= first && zone.index <= last)
       .fold(0, (total, zone) => total + zone.seconds);
 
-  /// `1h 24m`, `18m`, or `0:00` when no time was recorded.
+  /// `1h 24m`, `1h 06m`, `18m`, or `0:00` when no time was recorded.
   static String _zoneText(int seconds) {
     if (seconds <= 0) return '0:00';
     final hours = seconds ~/ 3600;
     final minutes = (seconds % 3600) ~/ 60;
-    return hours > 0 ? '${hours}h ${minutes}m' : '${minutes}m';
+    return hours > 0
+        ? '${hours}h ${minutes.toString().padLeft(2, '0')}m'
+        : '${minutes}m';
   }
 
   /// `42:18`, or `1:05:20` past an hour.
@@ -290,11 +310,6 @@ class DayController extends GetxController {
         ? '$hours:${minutes.toString().padLeft(2, '0')}:$secs'
         : '$minutes:$secs';
   }
-
-  static String _kindWord(ActivityKind kind) => switch (kind) {
-    ActivityKind.workout => 'Workout',
-    ActivityKind.auto => 'Auto',
-  };
 
   Future<UserProfile?> _readProfile() async {
     try {
