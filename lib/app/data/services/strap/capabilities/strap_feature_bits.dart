@@ -1,5 +1,9 @@
 import 'dart:typed_data';
 
+/// Endpoint that answers the feature bits request. Ask with `01`, which
+/// answers `02 <blob>`; an unsolicited push is `03 <blob>`.
+const int strapFeatureEndpoint = 0x0028;
+
 /// Feature bits a strap reports about itself.
 ///
 /// The blob layout is: byte 0 is a version (u8), byte 1 is a mask (u8). Every

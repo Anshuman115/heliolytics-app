@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:heliolytics/app/data/services/strap/capabilities/strap_advertised_types.dart';
+import 'package:heliolytics/app/data/services/strap/capabilities/strap_type_gate.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
@@ -36,10 +38,38 @@ Future<SyncPayload> fetchSession({
   final rawByCode = <String, Uint8List>{};
   final incompleteTypes = <String, TypeFetchOutcome>{};
 
+  StrapAdvertisedTypes? advertised;
+  try {
+    advertised = await client.readAdvertisedTypes();
+  } catch (_) {
+    advertised = null;
+  }
+  final bits = client.featureBits;
+  syncLog(
+    advertised == null
+        ? '• advertised types unknown; requesting every type'
+        : '• advertised types: ${advertised.types.map(_hexCode).join(' ')}',
+  );
+  syncLog(
+    bits == null
+        ? '• feature bits unknown; requesting every type'
+        : '✓ feature bits: version ${bits.version}',
+  );
+
   for (var i = 0; i < productionRecordTypes.length; i++) {
     final type = productionRecordTypes[i];
     // 0x06 is fetched with 0x05 as one pair at one cursor.
     if (type.code == WorkoutPairFetcher.detailCode) continue;
+    // A gate skips only on a positive answer from the strap.
+    if (!shouldRequestType(type.code, bits: bits, advertised: advertised)) {
+      syncLog('• ${type.key} skipped: strap does not offer it');
+      entries.add(_unfetched(type));
+      if (type.code == WorkoutPairFetcher.summaryCode) {
+        final detailType = strapRecordType(WorkoutPairFetcher.detailCode)!;
+        entries.add(_unfetched(detailType));
+      }
+      continue;
+    }
     final left = deadline.difference(clock());
     if (left <= Duration.zero) {
       syncLog('  ✗ ${type.key}: timed out');
@@ -279,6 +309,8 @@ DumpEntry _failedExchangeEntry(StrapRecordType type, TypeFetchOutcome outcome) =
     ));
 
 DateTime _earlier(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
+
+String _hexCode(int code) => '0x${code.toRadixString(16).padLeft(2, '0')}';
 
 DumpEntry _unfetched(StrapRecordType type) =>
     DumpEntry(code: type.key, status: DumpStatus.unknown, samples: 0, bytes: 0);

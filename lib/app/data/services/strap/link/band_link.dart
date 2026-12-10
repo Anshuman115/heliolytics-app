@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:heliolytics/app/data/services/strap/capabilities/strap_advertised_types.dart';
+import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_bits.dart';
 import 'package:heliolytics/app/data/services/strap/clock/strap_clock_write.dart';
 import 'package:heliolytics/app/data/services/strap/endpoint_list/strap_endpoint_list.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
@@ -69,6 +71,23 @@ class BandLink implements BandLinkPort {
   StrapEndpointList? endpointList;
   Future<StrapEndpointList?>? _endpointListRead;
 
+  /// The feature bits the strap last reported, from the ask or an unsolicited
+  /// push. Null until one arrives and when the ask failed.
+  @override
+  StrapFeatureBits? featureBits;
+
+  /// The record types the strap advertises for this connection. Null until the
+  /// query succeeds; a failed query is never cached.
+  StrapAdvertisedTypes? advertisedTypes;
+
+  /// Every feature blob (ask and push) and the history version reply as
+  /// received, kept for the probe upload (ticket 125).
+  final List<Uint8List> capabilityReplies = [];
+
+  /// Completed by the control notification that answers the history version
+  /// query when the strap does not list endpoint 0x004b.
+  Completer<Uint8List>? _historyVersionReply;
+
   void _markLost() {
     _fetcher?.abortDisconnected();
     _comms?.close();
@@ -77,6 +96,11 @@ class BandLink implements BandLinkPort {
       if (!waiter.isCompleted) waiter.complete(Uint8List(0));
     }
     _endpointWaiters.clear();
+    final historyWaiter = _historyVersionReply;
+    _historyVersionReply = null;
+    if (historyWaiter != null && !historyWaiter.isCompleted) {
+      historyWaiter.complete(Uint8List(0));
+    }
     if (!_lost.isCompleted) _lost.complete();
   }
 
@@ -205,6 +229,11 @@ class BandLink implements BandLinkPort {
   }
 
   Future<bool> _postAuth() async {
+    // One link instance serves one connection; start its capability state
+    // empty so a repeated post-auth setup never keeps stale replies.
+    featureBits = null;
+    advertisedTypes = null;
+    capabilityReplies.clear();
     _comms = EncryptedEndpoint(
       sessionKey: _auth!.sessionKey,
       sequence: _auth!.sequence ?? 0,
@@ -228,7 +257,7 @@ class BandLink implements BandLinkPort {
     );
     await _control!.setNotifyValue(true);
     _controlSub = _control!.onValueReceived.listen((v) {
-      _fetcher!.onControl(Uint8List.fromList(v));
+      onControlValue(Uint8List.fromList(v));
     });
     await _data!.setNotifyValue(true);
     _dataSub = _data!.onValueReceived.listen((v) {
@@ -243,6 +272,7 @@ class BandLink implements BandLinkPort {
     }
 
     await writeClock();
+    await readFeatureBits();
     log('✓ post-auth setup complete — ready to fetch');
     return true;
   }
@@ -383,6 +413,159 @@ class BandLink implements BandLinkPort {
     return list;
   }
 
+  /// Asks the strap for its feature bits on [strapFeatureEndpoint]. Skips the
+  /// ask when the endpoint list positively leaves that endpoint out. A failed
+  /// or unparsed ask logs and returns null; it never fails the connection.
+  Future<StrapFeatureBits?> readFeatureBits({
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    if (!endpointListAllows(endpointList, strapFeatureEndpoint)) {
+      log('• feature bits: endpoint 0x0028 is not listed, skipped');
+      return null;
+    }
+    try {
+      final waiter = awaitEndpointPayload(
+        strapFeatureEndpoint,
+        timeout: timeout,
+      );
+      await sendEndpointPayload(
+        strapFeatureEndpoint,
+        const [0x01],
+        encrypt: false,
+      );
+      final reply = await waiter;
+      if (reply == null || reply.isEmpty || reply[0] != 0x02) {
+        log('• feature bits unknown');
+        return null;
+      }
+      capabilityReplies.add(reply);
+      final bits = StrapFeatureBits.fromBlob(
+        Uint8List.sublistView(reply, 1),
+      );
+      if (bits == null) {
+        log('• feature bits unknown');
+        return null;
+      }
+      featureBits = bits;
+      log('✓ feature bits: version ${bits.version}, groups ${_groupList(bits)}');
+      return bits;
+    } catch (e) {
+      _cancelEndpointPayload(strapFeatureEndpoint);
+      log('• feature bits unknown: $e');
+      return null;
+    }
+  }
+
+  /// Asks the strap which record types it advertises. Returns the cached value
+  /// when one is set. Uses endpoint 0x004b when the endpoint list names it,
+  /// otherwise the control characteristic. A failure is logged, returned as
+  /// null and not cached, so the caller asks every known type.
+  @override
+  Future<StrapAdvertisedTypes?> readAdvertisedTypes({
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final cached = advertisedTypes;
+    if (cached != null) return cached;
+
+    Uint8List? reply;
+    try {
+      if (endpointList?.isListed(historyVersionEndpoint) == true) {
+        final waiter = awaitEndpointPayload(
+          historyVersionEndpoint,
+          timeout: timeout,
+        );
+        await sendEndpointPayload(
+          historyVersionEndpoint,
+          historyVersionRequest,
+          encrypt: false,
+        );
+        reply = await waiter;
+      } else {
+        reply = await _askHistoryVersionOverControl(timeout);
+      }
+    } catch (e) {
+      _cancelEndpointPayload(historyVersionEndpoint);
+      log('• history version unknown: $e');
+      return null;
+    }
+
+    if (reply == null || reply.isEmpty) {
+      log('• history version unknown');
+      return null;
+    }
+    capabilityReplies.add(reply);
+    log('history version reply: ${_hex(reply)}');
+    final types = StrapAdvertisedTypes.fromReply(reply);
+    if (types == null) {
+      log('• history version unknown');
+      return null;
+    }
+    advertisedTypes = types;
+    return types;
+  }
+
+  /// Sends the history version request on the control characteristic and
+  /// waits for the `10 00` reply.
+  Future<Uint8List?> _askHistoryVersionOverControl(Duration timeout) async {
+    final waiter = Completer<Uint8List>();
+    _historyVersionReply = waiter;
+    try {
+      await writeControlCommand(historyVersionRequest);
+      return await waiter.future.timeout(timeout);
+    } on TimeoutException {
+      return null;
+    } finally {
+      if (identical(_historyVersionReply, waiter)) {
+        _historyVersionReply = null;
+      }
+    }
+  }
+
+  /// Writes one command on the control characteristic. Tests override it to
+  /// serve the history version reply without a GATT link.
+  @visibleForTesting
+  Future<void> writeControlCommand(List<int> command) async {
+    final control = _control;
+    if (control == null) {
+      throw StateError('control characteristic is missing');
+    }
+    await control.write(command, withoutResponse: true);
+  }
+
+  /// Routes one control notification. A `10 00` reply completes the history
+  /// version waiter; every other notification goes to the fetch engine.
+  @visibleForTesting
+  void onControlValue(Uint8List value) {
+    final waiter = _historyVersionReply;
+    if (waiter != null &&
+        !waiter.isCompleted &&
+        value.length >= 2 &&
+        value[0] == 0x10 &&
+        value[1] == 0x00) {
+      _historyVersionReply = null;
+      waiter.complete(value);
+      return;
+    }
+    _fetcher?.onControl(value);
+  }
+
+  /// Feeds one endpoint payload to the link as the comms layer would.
+  @visibleForTesting
+  void handleEndpointPayload(int endpoint, Uint8List payload) {
+    _handlePayload(endpoint, payload);
+  }
+
+  String _groupList(StrapFeatureBits bits) {
+    final groups = [
+      for (var group = 1; group <= 5; group++)
+        if (bits.hasGroup(group)) group,
+    ];
+    return groups.isEmpty ? 'none' : groups.join(', ');
+  }
+
+  String _hex(Uint8List bytes) =>
+      bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ');
+
   /// Waits for the next payload on [endpoint], or null on timeout. A second
   /// waiter on the same endpoint throws.
   Future<Uint8List?> awaitEndpointPayload(
@@ -443,6 +626,25 @@ class BandLink implements BandLinkPort {
   void _handlePayload(int endpoint, Uint8List payload) {
     final waiter = _endpointWaiters.remove(endpoint);
     if (waiter != null && !waiter.isCompleted) waiter.complete(payload);
+
+    // An unsolicited `03 <blob>` push replaces the stored feature bits.
+    if (endpoint == strapFeatureEndpoint &&
+        payload.isNotEmpty &&
+        payload[0] == 0x03) {
+      final bits = payload.length < 2
+          ? null
+          : StrapFeatureBits.fromBlob(Uint8List.sublistView(payload, 1));
+      if (bits == null) {
+        log('• feature bits push did not parse');
+      } else {
+        capabilityReplies.add(payload);
+        featureBits = bits;
+        log(
+          '✓ feature bits: version ${bits.version}, '
+          'groups ${_groupList(bits)}',
+        );
+      }
+    }
 
     _liveHr?.onEndpointPayload(endpoint, payload);
     final hex = payload.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
