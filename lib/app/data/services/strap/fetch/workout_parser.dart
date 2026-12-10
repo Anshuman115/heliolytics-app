@@ -44,7 +44,7 @@ class WorkoutParser {
     final startSec = _int(meta, 1);
     if (startSec == null || startSec < 1000000000) return null;
     return WorkoutSummary(
-      start: DateTime.fromMillisecondsSinceEpoch(startSec * 1000),
+      start: DateTime.fromMillisecondsSinceEpoch(startSec * 1000, isUtc: true),
       sportType: _int(meta, 3) ?? 0,
       durationSec: _int(dur, 1) ?? 0,
     );

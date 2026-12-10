@@ -57,7 +57,7 @@ class ActivityParser {
         i + 4,
       ).getUint32(0, Endian.little);
       if (sec >= 1577836800) {
-        last = DateTime.fromMillisecondsSinceEpoch(sec * 1000);
+        last = DateTime.fromMillisecondsSinceEpoch(sec * 1000, isUtc: true);
       }
     }
     return last;
@@ -87,7 +87,10 @@ class ActivityParser {
         millis |= raw[timestampOffset + index] << (8 * index);
       }
       if (millis < _minEpochMillis || millis > _maxEpochMillis) continue;
-      final timestamp = DateTime.fromMillisecondsSinceEpoch(millis);
+      final timestamp = DateTime.fromMillisecondsSinceEpoch(
+        millis,
+        isUtc: true,
+      );
       if (last == null || timestamp.isAfter(last)) last = timestamp;
     }
     return last;
