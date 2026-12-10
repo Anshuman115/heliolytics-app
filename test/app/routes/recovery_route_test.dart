@@ -7,9 +7,11 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
@@ -32,6 +34,19 @@ class _StubDailyMetricsService extends DailyMetricsService {
   Future<DayMetric?> fetchDay(String dayKey) async {
     fetched.add(dayKey);
     return null;
+  }
+}
+
+/// The notes route as GetX sees it, with the fetch stubbed out.
+class _StubNotesService extends NotesService {
+  _StubNotesService() : super(ApiConfigStorage(_MemoryStore()));
+
+  final List<String> fetched = [];
+
+  @override
+  Future<DayNotes> fetchDay(String dayKey) async {
+    fetched.add(dayKey);
+    return DayNotes(dayKey: dayKey);
   }
 }
 
@@ -59,6 +74,7 @@ void main() {
 
   late ProviderContainer container;
   late _StubDailyMetricsService metrics;
+  late _StubNotesService notes;
 
   setUp(() {
     container = ProviderContainer(
@@ -70,6 +86,8 @@ void main() {
     Get.put(SetupStateService(container), permanent: true);
     metrics = _StubDailyMetricsService();
     Get.put<DailyMetricsService>(metrics);
+    notes = _StubNotesService();
+    Get.put<NotesService>(notes);
   });
 
   tearDown(() {
@@ -103,5 +121,6 @@ void main() {
     expect(controller.dayKey, '2026-11-30');
     expect(controller.state, RecoveryState.nothingStored);
     expect(metrics.fetched, ['2026-11-30']);
+    expect(notes.fetched, ['2026-11-30']);
   });
 }
