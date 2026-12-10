@@ -127,8 +127,9 @@ class DeviceHandshake {
 
   /// Maps a non-success auth reply status; unknown statuses are protocol.
   static BandFailure _classify(int status) => switch (status) {
-    0x25 || 0x26 || 0x23 || 0x07 || 0x08 => BandFailure.keyRejected,
-    0x41 || 0x81 => BandFailure.bindingRequired,
+    0x25 || 0x26 || 0x23 || 0x07 || 0x08 || 0x41 || 0x81 =>
+      BandFailure.keyRejected,
+    0x05 => BandFailure.workoutRunning,
     _ => BandFailure.protocol,
   };
 

@@ -20,6 +20,9 @@ class BandLink implements BandLinkPort {
   /// Pacing the strap needs between consecutive endpoint commands.
   static const int endpointWriteGapMs = 250;
 
+  /// How long the GATT connect may take before the attempt fails.
+  static const Duration gattConnectTimeout = Duration(seconds: 30);
+
   BandLink(this._log);
 
   @visibleForTesting
@@ -110,7 +113,7 @@ class BandLink implements BandLinkPort {
     log('→ connecting to $mac');
     try {
       await _device!.connect(
-        timeout: const Duration(seconds: 20),
+        timeout: gattConnectTimeout,
         autoConnect: false,
       );
     } catch (e) {

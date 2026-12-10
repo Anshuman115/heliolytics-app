@@ -14,11 +14,12 @@ enum BandFailure {
   /// The Nearby devices permission is missing.
   permissionMissing,
 
-  /// The strap rejected the auth key (auth reply status 0x25, 0x26, 0x23, 0x07 or 0x08).
+  /// The strap rejected the auth key (auth reply status 0x25, 0x26, 0x23, 0x07,
+  /// 0x08, 0x41 or 0x81).
   keyRejected,
 
-  /// The strap must be bound in the Zepp app again (status 0x41 or 0x81).
-  bindingRequired,
+  /// A workout is running on the strap (auth reply status 0x05).
+  workoutRunning,
 
   /// The strap could not be reached: connect failed, handshake timed out, or
   /// the link dropped during setup.
@@ -60,8 +61,7 @@ String bandFailureMessage(BandFailure failure) => switch (failure) {
     'Allow Nearby devices for Heliolytics in Android settings, then retry.',
   BandFailure.keyRejected =>
     'The strap rejected the auth key. Enter the key again.',
-  BandFailure.bindingRequired =>
-    'The strap needs to be bound in the Zepp app again.',
+  BandFailure.workoutRunning => 'Stop the workout on the strap, then retry.',
   BandFailure.unreachable =>
     'Could not connect. Close the Zepp app if it is open, then retry.',
   BandFailure.protocol =>

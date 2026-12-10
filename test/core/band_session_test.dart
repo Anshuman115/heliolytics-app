@@ -129,7 +129,10 @@ void main() {
     },
   );
 
-  for (final failure in [BandFailure.keyRejected, BandFailure.bindingRequired]) {
+  for (final failure in [
+    BandFailure.keyRejected,
+    BandFailure.workoutRunning,
+  ]) {
     test('$failure is not retried', () async {
       final rig = _Rig();
       final result = rig.connect();
@@ -178,6 +181,10 @@ void main() {
     expect(_failure(await result), BandFailure.unreachable);
     expect(rig.links.every((l) => l.disconnects > 0), isTrue);
     expect(rig.session.link, isNull);
+  });
+
+  test('the GATT connect waits 30 s', () {
+    expect(BandLink.gattConnectTimeout, const Duration(seconds: 30));
   });
 
   test('connectAndAuth throwing is unreachable and not retried', () async {

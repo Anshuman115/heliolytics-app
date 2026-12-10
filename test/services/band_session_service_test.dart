@@ -277,8 +277,8 @@ void main() {
         'Could not connect. Close the Zepp app if it is open, then retry.',
     BandFailure.keyRejected:
         'The strap rejected the auth key. Enter the key again.',
-    BandFailure.bindingRequired:
-        'The strap needs to be bound in the Zepp app again.',
+    BandFailure.workoutRunning:
+        'Stop the workout on the strap, then retry.',
     BandFailure.protocol:
         'The strap did not answer as expected. Retry, or pair again if it keeps failing.',
     BandFailure.interrupted: 'Strap connection was interrupted. Retry.',

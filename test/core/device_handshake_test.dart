@@ -40,9 +40,9 @@ void main() {
     0x23: BandFailure.keyRejected,
     0x07: BandFailure.keyRejected,
     0x08: BandFailure.keyRejected,
-    0x41: BandFailure.bindingRequired,
-    0x81: BandFailure.bindingRequired,
-    0x05: BandFailure.protocol,
+    0x41: BandFailure.keyRejected,
+    0x81: BandFailure.keyRejected,
+    0x05: BandFailure.workoutRunning,
     0x02: BandFailure.protocol,
   };
 
