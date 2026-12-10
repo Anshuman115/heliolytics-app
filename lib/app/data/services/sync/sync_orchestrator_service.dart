@@ -142,6 +142,12 @@ class SyncOrchestratorService extends GetxService {
 
   Future<bool> _syncOver(BandLink link, int? backfillDays) async {
     final strapConfig = await _reconcileHealthConfig(link);
+    final endpointList = await link.readEndpointList();
+    syncLog(
+      endpointList == null
+          ? '• endpoint list unavailable; every endpoint is asked'
+          : '✓ endpoint list: ${endpointList.entries.length} endpoints',
+    );
     final plan = await _planWindow(backfillDays);
     final payload = await fetchSession(
       client: link,

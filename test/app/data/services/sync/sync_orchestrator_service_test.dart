@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
@@ -29,6 +30,8 @@ class _FetchLink extends BandLink {
 
   bool ready = true;
   TypeFetchOutcome outcome;
+  Uint8List? endpointListReply;
+  int endpointListReads = 0;
   final Map<int, DateTime> sinceByCode = {};
 
   @override
@@ -39,6 +42,22 @@ class _FetchLink extends BandLink {
     ready = false;
     await super.disconnect();
   }
+
+  @override
+  Future<Uint8List?> awaitEndpointPayload(
+    int endpoint, {
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
+    endpointListReads++;
+    return endpointListReply;
+  }
+
+  @override
+  Future<void> sendEndpointPayload(
+    int endpoint,
+    List<int> payload, {
+    bool encrypt = false,
+  }) async {}
 
   @override
   Future<TypeFetchResult> fetchCode(int code, DateTime since) async {
@@ -57,6 +76,7 @@ class _FakeSession extends BandSession {
   int connects = 0;
   BandFailure? failure;
   TypeFetchOutcome outcome = TypeFetchOutcome.complete;
+  Uint8List? endpointListReply;
   _FetchLink? current;
 
   @override
@@ -73,7 +93,9 @@ class _FakeSession extends BandSession {
     connects++;
     final f = failure;
     if (f != null) return BandConnectFailed(f);
-    return BandConnected(current = _FetchLink(outcome));
+    return BandConnected(
+      current = _FetchLink(outcome)..endpointListReply = endpointListReply,
+    );
   }
 
   @override
@@ -150,6 +172,17 @@ Future<_Harness> _harness({bool paired = true}) async {
 
 BandSessionOp _op(_Harness h) => h.band.snapshot.value.activeOp;
 
+Uint8List endpointReply(List<int> endpoints) => Uint8List.fromList([
+  0x04,
+  endpoints.length,
+  0x00,
+  for (final endpoint in endpoints) ...[
+    endpoint & 0xff,
+    endpoint >> 8,
+    0x00,
+  ],
+]);
+
 void main() {
   test(
     'manual sync uploads the session and stores battery and fetch time',
@@ -173,6 +206,45 @@ void main() {
       expect(h.link.ready, isTrue);
     },
   );
+
+  test('a list without 0x0048 or 0x0049 still asks every record type', () async {
+    final h = await _harness();
+    h.session.endpointListReply = endpointReply([
+      0x0028,
+      0x0022,
+      0x0032,
+      0x004b,
+    ]);
+
+    await h.service.connect();
+
+    expect(h.link.endpointListReads, 1);
+    expect(
+      h.link.sinceByCode.keys,
+      unorderedEquals(productionRecordTypes.map((type) => type.code)),
+    );
+  });
+
+  test('a missing endpoint list asks every type', () async {
+    final h = await _harness();
+
+    await h.service.connect();
+
+    expect(h.link.endpointListReads, 1);
+    expect(h.link.sinceByCode.keys, containsAll([0x01, 0x48, 0x49]));
+  });
+
+  test('the endpoint list is read once per connection', () async {
+    final h = await _harness();
+    h.session.endpointListReply = endpointReply([0x0048, 0x0049]);
+
+    await h.service.connect();
+    await h.service.connect();
+
+    expect(h.session.connects, 1, reason: 'second sync reuses the link');
+    expect(h.link.endpointListReads, 1);
+    expect(h.repository.payloads, hasLength(2));
+  });
 
   test(
     'not configured records the message and never connects; next run clears it',

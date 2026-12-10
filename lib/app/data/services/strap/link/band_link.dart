@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:heliolytics/app/data/services/strap/endpoint_list/strap_endpoint_list.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/type_sync_engine.dart';
@@ -61,6 +62,11 @@ class BandLink implements BandLinkPort {
   /// Set once the find-device capabilities request has gone out on this
   /// connection; the strap needs it before the first buzz of a connection.
   bool findDeviceCapabilitiesRequested = false;
+
+  /// The strap's service list, read once per connection. Null until the first
+  /// read and when the read failed.
+  StrapEndpointList? endpointList;
+  Future<StrapEndpointList?>? _endpointListRead;
 
   void _markLost() {
     _fetcher?.abortDisconnected();
@@ -283,6 +289,42 @@ class BandLink implements BandLinkPort {
 
   /// True when post-auth encrypted comms are ready on an active GATT link.
   bool get isCommsReady => _comms != null && (_device?.isConnected ?? false);
+
+  /// Sends the endpoint-list request once per connection and keeps the parsed
+  /// reply on [endpointList]. Null on timeout, no reply or a reply that did
+  /// not parse; every endpoint then counts as listed.
+  Future<StrapEndpointList?> readEndpointList({
+    Duration timeout = const Duration(seconds: 4),
+  }) {
+    final read = endpointList;
+    if (read != null) return Future.value(read);
+    return _endpointListRead ??= _readEndpointList(timeout);
+  }
+
+  Future<StrapEndpointList?> _readEndpointList(Duration timeout) async {
+    final waiter = awaitEndpointPayload(
+      strapEndpointListEndpoint,
+      timeout: timeout,
+    );
+    await sendEndpointPayload(strapEndpointListEndpoint, const [
+      strapEndpointListRequest,
+    ], encrypt: false);
+    final reply = await waiter;
+    if (reply == null || reply.isEmpty) {
+      log('• endpoint list: no reply; every endpoint counts as listed');
+      return null;
+    }
+    final list = StrapEndpointList.fromReply(reply);
+    if (list == null) {
+      log(
+        '• endpoint list: ${reply.length}B did not parse; '
+        'every endpoint counts as listed',
+      );
+      return null;
+    }
+    endpointList = list;
+    return list;
+  }
 
   /// Waits for the next payload on [endpoint], or null on timeout. A second
   /// waiter on the same endpoint throws.
