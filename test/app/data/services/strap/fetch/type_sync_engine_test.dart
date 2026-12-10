@@ -720,6 +720,145 @@ void main() {
     });
   });
 
+  group('workout cursor', () {
+    // The June dump: the 0x05 summary start and the 0x46 track id are
+    // 2026-06-22T02:20:16Z (research/06 sections 3c and 3d).
+    final trackId = DateTime.utc(2026, 6, 22, 2, 20, 16);
+    final now = DateTime.utc(2026, 7, 1);
+    final done = Uint8List.fromList([0x10, 0x02, 0x01]);
+
+    ({TypeSyncEngine engine, List<List<int>> writes, List<String> logs})
+    newEngine() {
+      final writes = <List<int>>[];
+      final logs = <String>[];
+      return (
+        engine: TypeSyncEngine(
+          (b) async => writes.add(List.of(b)),
+          now: () => now,
+          log: logs.add,
+        ),
+        writes: writes,
+        logs: logs,
+      );
+    }
+
+    test('0x05 asks for the stored track id plus one second in UTC', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final fetched = _capture(
+          _fetch(
+            e.engine,
+            0x05,
+            trackId,
+            maxRounds: 2,
+            timeout: const Duration(hours: 1),
+          ),
+        );
+        e.engine.onControl(_startReply(expected: 1, start: trackId));
+        e.engine.onData(
+          Uint8List.fromList([0, ..._workoutSummary(trackId)]),
+        );
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        expect(
+          e.logs,
+          contains('  request round 2: 0x5 from 2026-06-22T02:20:17.000Z'),
+        );
+        expect(e.writes.where((w) => w[0] != 0x02), [
+          _startBytes(0x05, trackId),
+          [0x03, 0x09],
+          _startBytes(0x05, trackId.add(const Duration(seconds: 1))),
+        ]);
+        expect(_startInstant(e.writes.last), DateTime.utc(2026, 6, 22, 2, 20));
+
+        e.engine.onControl(
+          _startReply(
+            expected: 0,
+            start: trackId.add(const Duration(seconds: 1)),
+          ),
+        );
+        async.flushMicrotasks();
+        expect(fetched()?.outcome, TypeFetchOutcome.complete);
+      });
+    });
+
+    test('0x06 asks for the detail base time plus one second in UTC', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final base = trackId.add(const Duration(milliseconds: 280));
+        _fetch(
+          e.engine,
+          0x06,
+          trackId,
+          maxRounds: 2,
+          timeout: const Duration(hours: 1),
+        );
+        e.engine.onControl(_startReply(expected: 1, start: trackId));
+        e.engine.onData(Uint8List.fromList([0, ..._detailBlock(base)]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        expect(
+          e.logs,
+          contains('  request round 2: 0x6 from 2026-06-22T02:20:17.280Z'),
+        );
+        expect(_startInstant(e.writes.last), DateTime.utc(2026, 6, 22, 2, 20));
+      });
+    });
+
+    test('0x46 keeps the stored track id cursor with no offset shift', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final cursor = trackId.add(const Duration(seconds: 1));
+        final fetched = _capture(_fetch(e.engine, 0x46, cursor));
+        e.engine.onControl(_startReply(expected: 1, start: cursor));
+        e.engine.onData(
+          Uint8List.fromList([0, ..._recoveryBlock(trackId)]),
+        );
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        expect(e.writes.where((w) => w[0] == 0x01), [
+          _startBytes(0x46, cursor),
+        ]);
+        expect(_startInstant(e.writes.first), DateTime.utc(2026, 6, 22, 2, 20));
+        expect(fetched()?.outcome, TypeFetchOutcome.complete);
+      });
+    });
+
+    test('a page anchor carries the reply header as IST wall clock', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final fetched = _capture(
+          _fetch(
+            e.engine,
+            0x01,
+            DateTime.utc(2026, 6, 21, 5, 46),
+            maxRounds: 1,
+          ),
+        );
+        // The captured 15-byte START reply of research/06 section 2b.
+        e.engine.onControl(
+          Uint8List.fromList([
+            0x10, 0x01, 0x01, 0x4f, 0x00, 0x00, 0x00,
+            0xea, 0x07, 0x06, 0x15, 0x0b, 0x10, 0x00, 0x16,
+          ]),
+        );
+        e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        final anchor = fetched()!.roundSegments.single;
+        expect(anchor.roundStart, DateTime.utc(2026, 6, 21, 5, 46));
+        expect(anchor.toJson(), {
+          'byteOffset': 0,
+          'roundStart': '2026-06-21T11:16:00',
+        });
+      });
+    });
+  });
+
   group('per-page zlib decompression', () {
     final since = DateTime(2026, 6, 30, 12);
     final now = since.add(const Duration(minutes: 5));
@@ -1056,6 +1195,7 @@ void main() {
             13,
             42,
             0,
+            0x16,
           ]),
         );
 
@@ -1090,7 +1230,7 @@ void main() {
       expect(writes.last, [
         0x01,
         0x06,
-        ...HuamiTime.fromDateTime(finalBlock.add(const Duration(minutes: 1))),
+        ...HuamiTime.fromDateTime(finalBlock.add(const Duration(seconds: 1))),
       ]);
 
       engine.onControl(_startReply(expected: 0, start: finalBlock));
@@ -1227,6 +1367,54 @@ Uint8List _startReply({required int expected, required DateTime start}) {
     (expected >> 24) & 0xff,
     ...HuamiTime.fromDateTime(start),
   ]);
+}
+
+List<int> _startBytes(int code, DateTime at) => [
+  0x01,
+  code,
+  ...HuamiTime.fromDateTime(at),
+];
+
+/// Instant a written START asks for: its wall clock minus its tz byte. The
+/// wire drops the second today (ticket 123), so this lands on a whole minute.
+DateTime _startInstant(List<int> write) {
+  final d = Uint8List.fromList(write);
+  final year = ByteData.sublistView(d, 2, 4).getUint16(0, Endian.little);
+  final wall = DateTime.utc(year, d[4], d[5], d[6], d[7], d[8]);
+  return wall.subtract(Duration(minutes: d[9].toSigned(8) * 15));
+}
+
+/// One 0x05 protobuf summary whose field 2.1 start is [start].
+List<int> _workoutSummary(DateTime start) {
+  final sec = start.millisecondsSinceEpoch ~/ 1000;
+  final meta = [0x08, ..._varint(sec), 0x18, 92];
+  final duration = [0x08, ..._varint(5400)];
+  return [
+    0x0a, 0x03, 0x32, 0x2e, 0x31,
+    0x12, meta.length, ...meta,
+    0x3a, duration.length, ...duration,
+  ];
+}
+
+/// One 0x46 block: track id u32, count u32, then the bpm bytes.
+List<int> _recoveryBlock(DateTime trackId) {
+  final sec = trackId.millisecondsSinceEpoch ~/ 1000;
+  return [
+    for (var index = 0; index < 4; index++) (sec >> (8 * index)) & 0xff,
+    0x03, 0x00, 0x00, 0x00,
+    0x41, 0x50, 0x5b,
+  ];
+}
+
+List<int> _varint(int value) {
+  final out = <int>[];
+  var rest = value;
+  while (rest > 0x7f) {
+    out.add((rest & 0x7f) | 0x80);
+    rest >>= 7;
+  }
+  out.add(rest);
+  return out;
 }
 
 List<int> _detailBlock(DateTime timestamp) {

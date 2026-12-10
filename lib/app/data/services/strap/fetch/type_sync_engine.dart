@@ -354,6 +354,16 @@ class TypeSyncEngine {
     );
   }
 
+  /// The next START asks for the record after the last one received. Workout
+  /// pages hold one workout each, keyed by its track id, so they advance one
+  /// second; every other laid out type is minute spaced.
+  static Duration _cursorAdvance(int code) =>
+      switch (strapRecordType(code)?.layout) {
+        RecordLayout.workoutSummary || RecordLayout.workoutDetail =>
+          const Duration(seconds: 1),
+        _ => const Duration(minutes: 1),
+      };
+
   static bool _sameBytes(Uint8List a, Uint8List b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -387,7 +397,7 @@ class TypeSyncEngine {
       stream: job.allRaw.toBytes,
       roundStart: job.roundStart,
     );
-    final nextSince = last?.add(const Duration(minutes: 1));
+    final nextSince = last?.add(_cursorAdvance(job.code));
     if (nextSince != null &&
         nextSince.isBefore(_now().subtract(const Duration(seconds: 30))) &&
         nextSince.isAfter(job.since)) {
