@@ -9,6 +9,9 @@ import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/huami_time.dart';
 
+/// Types whose payload may be smaller than the START size (ticket 123).
+const Set<int> startSizeExemptTypes = {60, 80, 84};
+
 /// Huami activity-fetch over plaintext GATT (control 0x0004, data 0x0005).
 /// Protocol: [0x01,type]+HuamiTime → meta reply [0x10,0x01,status,expected,date]
 /// → [0x02] fetch → data on 0x0005 [counter,payload..] → [0x03,0x09] ack (keep).
@@ -60,34 +63,26 @@ class TypeSyncEngine {
 
   final Future<void> Function(List<int>) writeControl;
   final void Function(String)? log;
-  final DateTime Function() _now;
 
   _FetchJob? _job;
   bool _lost = false;
 
-  TypeSyncEngine(this.writeControl, {this.log, DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  TypeSyncEngine(this.writeControl, {this.log});
 
-  /// Fetches [code] in rounds until the strap has nothing newer, [maxRounds]
-  /// is reached, or [timeout] passes. On timeout the strap is told we are done
-  /// so it is ready for the next code, and what arrived so far is returned.
+  /// Fetches [code] in rounds until the strap has nothing newer or [timeout]
+  /// passes. On timeout the strap is told we are done so it is ready for the
+  /// next code, and what arrived so far is returned.
   ///
-  /// With [singleExchange] the job accepts one page and closes instead of
-  /// paging. The workout job uses this to pair each summary page with its
-  /// detail page at one cursor.
+  /// [timeout] is the time left in the whole sync. With [singleExchange] the
+  /// job accepts one page and closes instead of paging. The workout job uses
+  /// this to pair each summary page with its detail page at one cursor.
   Future<TypeFetchResult> fetchType(
     int code,
     DateTime since, {
-    required int maxRounds,
     required Duration timeout,
     bool singleExchange = false,
   }) {
-    final job = _FetchJob(
-      code,
-      since,
-      maxRounds,
-      singleExchange: singleExchange,
-    );
+    final job = _FetchJob(code, since, singleExchange: singleExchange);
     if (_lost) {
       return Future.value(job.result(TypeFetchOutcome.disconnected));
     }
@@ -337,7 +332,29 @@ class TypeSyncEngine {
         return;
       }
     }
+    final sizeProblem = _sizeProblem(job, page);
+    if (sizeProblem != null) {
+      log?.call('  bad page: $sizeProblem');
+      _closeWith(job, TypeFetchOutcome.badPage);
+      return;
+    }
     _ackAndPage(job, page, wireLength: wire.length);
+  }
+
+  /// Why [page] does not fit the START size, or null when it fits.
+  String? _sizeProblem(_FetchJob job, Uint8List page) {
+    if (job.expected <= 0) return null;
+    if (startSizeExemptTypes.contains(job.code)) return null;
+    final count = job.code == 0x01
+        ? page.length ~/ strapRecordType(0x01)!.strideFor(page.length)
+        : page.length;
+    if (count < job.expected) {
+      return 'payload $count below START size ${job.expected}';
+    }
+    if (count % job.expected != 0) {
+      return 'START size ${job.expected} does not divide payload $count';
+    }
+    return null;
   }
 
   static String _startStatusName(int status) =>
@@ -391,7 +408,9 @@ class TypeSyncEngine {
           : '  round ${job.rounds}: ${page.length}B raw',
     );
 
-    if (job.singleExchange) {
+    if (job.singleExchange ||
+        singleStartTypes.contains(job.code) ||
+        keepCursorTypes.contains(job.code)) {
       _closeWith(job, TypeFetchOutcome.complete);
       return;
     }
@@ -402,16 +421,8 @@ class TypeSyncEngine {
       stream: job.allRaw.toBytes,
       roundStart: job.roundStart,
     );
-    final nextSince = last?.add(
-      cursorAdvanceFor(strapRecordType(job.code)?.layout),
-    );
-    if (nextSince != null &&
-        nextSince.isBefore(_now().subtract(const Duration(seconds: 30))) &&
-        nextSince.isAfter(job.since)) {
-      if (job.rounds >= job.maxRounds) {
-        _closeWith(job, TypeFetchOutcome.pageBudget);
-        return;
-      }
+    final nextSince = last?.add(nextStartAdvance(job.code));
+    if (nextSince != null && nextSince.isAfter(job.since)) {
       job.since = nextSince;
       _write(job, [_cmdAck, _ackKeep]);
       _startRound();
@@ -462,7 +473,6 @@ class _FetchJob {
   final int code;
   final bool singleExchange;
   _Phase phase = _Phase.starting;
-  final int maxRounds;
   DateTime since;
   DateTime roundStart;
   DateTime? firstRoundStart;
@@ -501,12 +511,8 @@ class _FetchJob {
   int rounds = 0;
   final Completer<TypeFetchResult> completer = Completer<TypeFetchResult>();
 
-  _FetchJob(
-    this.code,
-    this.since,
-    this.maxRounds, {
-    this.singleExchange = false,
-  }) : roundStart = since;
+  _FetchJob(this.code, this.since, {this.singleExchange = false})
+    : roundStart = since;
 
   TypeFetchResult result(TypeFetchOutcome outcome) => (
     raw: allRaw.toBytes(),

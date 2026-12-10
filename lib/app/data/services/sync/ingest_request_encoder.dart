@@ -42,6 +42,9 @@ class IngestRequestEncoder {
   final int maxBytes;
   final int maxParts;
 
+  /// Room for session.json, catalog.json and the multipart headers.
+  int get uploadBudget => maxBytes - 256 * 1024;
+
   Future<EncodedIngestRequest> encode(SyncPayload payload) async {
     final session = payload.session;
     final sessionId = session.sessionId;

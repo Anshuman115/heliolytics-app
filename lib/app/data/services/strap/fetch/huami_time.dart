@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 /// Huami 8-byte time encoding used by the activity-fetch start command,
 /// and the parser for the device's start-date metadata reply.
-/// Bytes: year(u16 LE) month day hour minute second(=0) tz(15-min units).
+/// Bytes: year(u16 LE) month day hour minute second tz(15-min units).
 class HuamiTime {
   /// Quarter-hours to seconds for the signed tz byte.
   static const int _secondsPerQuarterHour = 900;
@@ -17,7 +17,7 @@ class HuamiTime {
     out[3] = local.day;
     out[4] = local.hour;
     out[5] = local.minute;
-    out[6] = 0;
+    out[6] = local.second;
     out[7] = tzUnits;
     return out;
   }

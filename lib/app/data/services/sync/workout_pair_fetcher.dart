@@ -47,7 +47,7 @@ class WorkoutPairFetchResult {
   final WorkoutPairStep? failedStep;
 
   /// Why a finished job is not complete: an unreadable summary page was
-  /// skipped, or the round cap was reached. Null when every page was stored.
+  /// skipped, or the sync deadline passed. Null when every page was stored.
   final TypeFetchOutcome? incomplete;
 
   /// Cursor for both types after the job: the largest track id plus one
@@ -71,7 +71,11 @@ class WorkoutPairFetchResult {
 /// to a single workout exchange, not to a paged stream.
 class WorkoutPairFetcher {
   WorkoutPairFetcher({
-    required Future<TypeFetchResult> Function(int code, DateTime since)
+    required Future<TypeFetchResult> Function(
+      int code,
+      DateTime since, {
+      required Duration timeLeft,
+    })
     fetchExchange,
     this.log,
     DateTime Function()? now,
@@ -81,20 +85,23 @@ class WorkoutPairFetcher {
   static const int summaryCode = 0x05;
   static const int detailCode = 0x06;
 
-  /// Workout pages advance one second, the same paging rule the fetch engine
-  /// applies to a workout layout.
-  static final Duration _nextStep = cursorAdvanceFor(
-    RecordLayout.workoutSummary,
-  );
+  /// Workout pages advance one second (ticket 123 table for 0x05).
+  static final Duration _nextStep = nextStartAdvance(summaryCode);
 
-  final Future<TypeFetchResult> Function(int code, DateTime since)
+  final Future<TypeFetchResult> Function(
+    int code,
+    DateTime since, {
+    required Duration timeLeft,
+  })
   _fetchExchange;
   final void Function(String)? log;
   final DateTime Function() _now;
 
-  Future<WorkoutPairFetchResult> fetch(DateTime since) async {
+  Future<WorkoutPairFetchResult> fetch(
+    DateTime since, {
+    required DateTime deadline,
+  }) async {
     final now = _now();
-    final maxPages = strapRecordType(summaryCode)?.maxRounds ?? 100;
     final summaryRaw = BytesBuilder();
     final detailRaw = BytesBuilder();
     final summarySegments = <SyncPageAnchor>[];
@@ -104,13 +111,19 @@ class WorkoutPairFetcher {
     DateTime? latestStart;
     TypeFetchOutcome? incomplete;
     var cursor = since;
-    var pages = 0;
-    var finished = false;
 
-    while (pages < maxPages) {
-      pages++;
-      final request = _wireCursor(cursor);
-      final summary = await _fetchExchange(summaryCode, request);
+    while (true) {
+      if (!_now().isBefore(deadline)) {
+        log?.call('  workout job stopped at the sync time limit');
+        incomplete ??= TypeFetchOutcome.timedOut;
+        break;
+      }
+      final request = cursor;
+      final summary = await _fetchExchange(
+        summaryCode,
+        request,
+        timeLeft: deadline.difference(_now()),
+      );
       if (summary.outcome == TypeFetchOutcome.disconnected) {
         return _failed(WorkoutPairStep.summary, summary.outcome, since);
       }
@@ -122,7 +135,6 @@ class WorkoutPairFetcher {
         return _failed(WorkoutPairStep.summary, summary.outcome, since);
       }
       if (summary.raw.isEmpty) {
-        finished = true;
         break;
       }
       final header = summary.roundStart;
@@ -145,10 +157,9 @@ class WorkoutPairFetcher {
         );
         incomplete ??= TypeFetchOutcome.badPage;
         if (!_advance(header, request, now)) {
-          finished = true;
           break;
         }
-        cursor = _wireCursor(header.add(_nextStep));
+        cursor = header.add(_nextStep);
         continue;
       }
       if (_isRepeat(parsed, since, latestStart)) {
@@ -159,14 +170,22 @@ class WorkoutPairFetcher {
           'skipped',
         );
         if (!_advance(header, request, now)) {
-          finished = true;
           break;
         }
-        cursor = _wireCursor(header.add(_nextStep));
+        cursor = header.add(_nextStep);
         continue;
       }
 
-      final detail = await _fetchExchange(detailCode, request);
+      if (!_now().isBefore(deadline)) {
+        log?.call('  workout job stopped at the sync time limit');
+        incomplete ??= TypeFetchOutcome.timedOut;
+        break;
+      }
+      final detail = await _fetchExchange(
+        detailCode,
+        request,
+        timeLeft: deadline.difference(_now()),
+      );
       if (detail.outcome == TypeFetchOutcome.disconnected) {
         return _failed(WorkoutPairStep.detail, detail.outcome, since);
       }
@@ -202,16 +221,11 @@ class WorkoutPairFetcher {
       }
 
       if (!_advance(header, request, now)) {
-        finished = true;
         break;
       }
-      cursor = _wireCursor(header.add(_nextStep));
+      cursor = header.add(_nextStep);
     }
 
-    if (!finished) {
-      log?.call('  workout job reached $maxPages summary pages');
-      incomplete ??= TypeFetchOutcome.pageBudget;
-    }
     final next = _cursorAfter(since, latestStart, now);
     log?.call(
       '  workout job: ${summarySegments.length} pairs, '
@@ -234,7 +248,7 @@ class WorkoutPairFetcher {
   /// the page just served. A strap that keeps returning a stale page ends the
   /// job instead of spending the page cap on it.
   static bool _advance(DateTime header, DateTime request, DateTime now) {
-    final next = _wireCursor(header.add(_nextStep));
+    final next = header.add(_nextStep);
     return next.isBefore(now) && next.isAfter(request);
   }
 
@@ -250,26 +264,6 @@ class WorkoutPairFetcher {
         ? latestStart
         : since;
     return parsed.every((workout) => !workout.start.isAfter(floor));
-  }
-
-  /// The START wire format has no seconds until ticket 123, so a cursor with
-  /// seconds would go out at second 0 of the same minute and the strap would
-  /// answer with the page before it. Round such a cursor up to the next whole
-  /// minute; workouts last minutes, so none can start in the skipped seconds.
-  /// Ticket 123 removes this.
-  static DateTime _wireCursor(DateTime at) {
-    final utc = at.toUtc();
-    if (utc.second == 0 && utc.millisecond == 0 && utc.microsecond == 0) {
-      return utc;
-    }
-    // Zone offsets are whole minutes, so a UTC minute is a wire minute.
-    return DateTime.utc(
-      utc.year,
-      utc.month,
-      utc.day,
-      utc.hour,
-      utc.minute,
-    ).add(const Duration(minutes: 1));
   }
 
   /// Nothing buffered in this run is handed back after a failed exchange.

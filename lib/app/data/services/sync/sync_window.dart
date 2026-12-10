@@ -6,8 +6,12 @@ import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 /// are never missed.
 const int syncCoverageOverlapMinutes = 60;
 
-/// Backfill window for a first sync and for types the server has no coverage
-/// for.
+/// The first START for a type the server holds nothing for: older than any
+/// strap record we expect (ticket 123).
+final DateTime historyStart = DateTime(2024, 1, 1);
+
+/// Used only when the server's coverage cannot be read, so a failed read
+/// never starts a full backfill.
 const int initialSyncBackfillDays = 20;
 
 class SyncWindow {
@@ -15,11 +19,7 @@ class SyncWindow {
 
   /// Plans how far back each record type is fetched. A null [coverage] means
   /// the server's coverage could not be read.
-  static SyncWindowPlan plan({
-    SyncCoverage? coverage,
-    int? userBackfillDays,
-    DateTime? now,
-  }) {
+  static SyncWindowPlan plan({SyncCoverage? coverage, DateTime? now}) {
     final clock = now ?? DateTime.now();
     if (coverage == null) {
       return _backfillAll(
@@ -28,32 +28,36 @@ class SyncWindow {
       );
     }
     if (!coverage.hasData) {
-      final days = userBackfillDays ?? initialSyncBackfillDays;
       return _backfillAll(
         clock,
-        'Fetch: backend empty — first sync last $days days',
-        days: days,
+        'Fetch: backend empty - first sync from 2024-01-01',
+        since: historyStart,
       );
     }
-    return _fromPerType(coverage, clock);
+    return _fromPerType(coverage);
   }
 
   static DateTime sinceForType(SyncWindowPlan plan, String typeCode) {
     return plan.perTypeSince[typeCode]!;
   }
 
-  static SyncWindowPlan _fromPerType(SyncCoverage cov, DateTime clock) {
-    final backfillSince = _backfillSince(clock);
+  static SyncWindowPlan _fromPerType(SyncCoverage cov) {
     final perType = <String, DateTime>{};
+    const overlap = Duration(minutes: syncCoverageOverlapMinutes);
+    final latest = cov.dataThrough?.subtract(overlap);
     for (final type in productionRecordTypes) {
-      // The server reports no coverage for raw-only types, so they always
-      // take the full backfill window.
-      final through = type.isMeasured ? cov.types[type.key] : null;
+      // The server reports no coverage for raw-only types. Until each type has
+      // its own stored cursor (ticket 126) they resume from the server's
+      // latest data, so they are not fetched from the history floor on every
+      // sync. A measured type with no coverage starts at the history floor.
+      if (!type.isMeasured) {
+        perType[type.key] = latest ?? historyStart;
+        continue;
+      }
+      final through = cov.types[type.key];
       perType[type.key] = through == null
-          ? backfillSince
-          : through.subtract(
-              const Duration(minutes: syncCoverageOverlapMinutes),
-            );
+          ? historyStart
+          : through.subtract(overlap);
     }
     return SyncWindowPlan(
       perTypeSince: perType,
@@ -68,12 +72,10 @@ class SyncWindow {
   static SyncWindowPlan _backfillAll(
     DateTime clock,
     String headline, {
-    int? days,
+    DateTime? since,
   }) {
-    final since = days == null
-        ? _backfillSince(clock)
-        : clock.subtract(Duration(days: days));
-    final perType = {for (final c in productionFetchTypeCodes) c: since};
+    final start = since ?? _backfillSince(clock);
+    final perType = {for (final c in productionFetchTypeCodes) c: start};
     return SyncWindowPlan(
       perTypeSince: perType,
       logLines: [headline, ..._perTypeLogLines(perType)],

@@ -32,13 +32,43 @@ enum RecordLayout {
   opaque,
 }
 
-/// How far the next START moves past the last time a page yields. Workout
-/// pages hold one workout each, keyed by its track id, so they advance one
-/// second; every other laid out type is minute spaced.
-Duration cursorAdvanceFor(RecordLayout? layout) => switch (layout) {
-  RecordLayout.workoutSummary || RecordLayout.workoutDetail =>
-    const Duration(seconds: 1),
+/// Step from the last record time to the next START, per type (ticket 123
+/// table).
+Duration nextStartAdvance(int code) => switch (code) {
+  0x3A ||
+  0x38 ||
+  0x3D ||
+  0x4C ||
+  0x55 ||
+  0x57 ||
+  0x02 ||
+  0x42 ||
+  0x0D ||
+  0x46 ||
+  0x05 ||
+  0x06 => const Duration(seconds: 1),
+  0x25 || 0x26 || 0x27 => const Duration(seconds: 30),
+  // 0x01: header + N x 60 s, so the last record plus 60 s with no extra second.
+  0x48 || 0x49 || 0x4E || 0x4A || 0x01 => const Duration(minutes: 1),
+  // Per-minute records: header + N x 60 s plus 1 s.
+  0x13 || 0x58 || 0x2E => const Duration(seconds: 61),
   _ => const Duration(minutes: 1),
+};
+
+/// Types with one START per sync and no paging.
+const Set<int> singleStartTypes = {0x12, 0x3B, 0x39, 0x2C};
+
+/// Types fetched once per sync from the stored cursor. The cursor is kept
+/// until a device capture sets the rule (ticket 122).
+const Set<int> keepCursorTypes = {
+  0x07,
+  0x08,
+  0x0B,
+  0x11,
+  0x1E,
+  0x30,
+  0x3F,
+  0x40,
 };
 
 /// Failed exchanges allowed per type per sync, including codes the table does
@@ -54,8 +84,6 @@ class StrapRecordType {
     this.stride = 0,
     this.wideStride,
     this.header,
-    this.maxRounds = 400,
-    this.timeout = const Duration(minutes: 10),
     this.failedExchangeBudget = defaultFailedExchangeBudget,
   }) : key = strapRecordKey(code);
 
@@ -78,11 +106,6 @@ class StrapRecordType {
   /// Byte that opens an epoch-stamped stream, when it has one.
   final int? header;
 
-  /// Most rounds and longest wait for one fetch of this type. A silent strap
-  /// ends the fetch at [timeout] with what arrived.
-  final int maxRounds;
-  final Duration timeout;
-
   /// Failed exchanges one fetch of this type may spend, shared across pages.
   /// Each failure but the last re-requests the same cursor.
   final int failedExchangeBudget;
@@ -100,7 +123,24 @@ class StrapRecordType {
 }
 
 /// The only list of strap record types. Order is production fetch order.
+/// Fetch order of ticket 123: the normal sync plan steps 1 to 21, then the
+/// types it never fetches, 0x07 last (about 21 MB per 2 days). Readiness
+/// 08/0C/06 and the PAI channel job are channel jobs, not record types
+/// (ticket 122).
 final List<StrapRecordType> strapRecordTypes = [
+  StrapRecordType(
+    0x3A,
+    'Not used - resting HR',
+    layout: RecordLayout.epochStamped,
+    stride: 6,
+  ),
+  StrapRecordType(
+    0x48,
+    'Sleep session',
+    use: RecordUse.measured,
+    layout: RecordLayout.epochStamped,
+    stride: 594,
+  ),
   StrapRecordType(
     0x01,
     'HR samples',
@@ -109,15 +149,12 @@ final List<StrapRecordType> strapRecordTypes = [
     stride: 4,
     wideStride: 8,
   ),
-  StrapRecordType(0x02, 'Manual HR — not fetched (empty on device)'),
   StrapRecordType(
     0x05,
     'Workouts',
     use: RecordUse.measured,
     layout: RecordLayout.workoutSummary,
     failedExchangeBudget: 1,
-    maxRounds: 100,
-    timeout: const Duration(seconds: 150),
   ),
   StrapRecordType(
     0x06,
@@ -125,12 +162,14 @@ final List<StrapRecordType> strapRecordTypes = [
     use: RecordUse.measured,
     layout: RecordLayout.workoutDetail,
     failedExchangeBudget: 1,
-    maxRounds: 100,
-    timeout: const Duration(seconds: 150),
   ),
-  StrapRecordType(0x07, 'Debug logs — not fetched (~20 MB firmware log)'),
-  StrapRecordType(0x0D, 'PAI scores', use: RecordUse.measured),
-  StrapRecordType(0x12, 'Stress manual — not fetched'),
+  StrapRecordType(
+    0x49,
+    'HRV',
+    use: RecordUse.measured,
+    layout: RecordLayout.epochStamped,
+    stride: 6,
+  ),
   StrapRecordType(
     0x13,
     'Stress auto',
@@ -138,6 +177,7 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.roundRelative,
     stride: 1,
   ),
+  StrapRecordType(0x12, 'Stress manual — not fetched'),
   StrapRecordType(
     0x25,
     'SpO2',
@@ -155,14 +195,8 @@ final List<StrapRecordType> strapRecordTypes = [
     header: 0x02,
   ),
   StrapRecordType(0x27, 'Accelerometer — not fetched (raw wrist XYZ)'),
-  StrapRecordType(0x2C, 'Device metadata — not fetched (rejected)'),
-  StrapRecordType(
-    0x2E,
-    'Temperature',
-    use: RecordUse.measured,
-    layout: RecordLayout.roundRelative,
-    stride: 8,
-  ),
+  StrapRecordType(0x3B, 'Training-load snapshot - not ingested'),
+  StrapRecordType(0x0D, 'PAI scores', use: RecordUse.measured),
   StrapRecordType(
     0x38,
     'Sleep resp rate',
@@ -171,34 +205,28 @@ final List<StrapRecordType> strapRecordTypes = [
     stride: 8,
   ),
   StrapRecordType(0x39, 'Not used - daily readiness'),
-  StrapRecordType(0x3A, 'Not used - resting HR'),
-  StrapRecordType(0x3B, 'Training-load snapshot - not ingested'),
+  StrapRecordType(0x46, 'Continuous HR (PPG session)', use: RecordUse.measured),
   StrapRecordType(
     0x3D,
     'Max HR — unparsed',
     layout: RecordLayout.epochStamped,
     stride: 6,
   ),
-  StrapRecordType(0x46, 'Continuous HR (PPG session)', use: RecordUse.measured),
-  StrapRecordType(
-    0x48,
-    'Sleep session',
-    use: RecordUse.measured,
-    layout: RecordLayout.epochStamped,
-    stride: 594,
-  ),
-  StrapRecordType(
-    0x49,
-    'HRV',
-    use: RecordUse.measured,
-    layout: RecordLayout.epochStamped,
-    stride: 6,
-  ),
   StrapRecordType(0x4A, 'HRV trend — not fetched'),
-  StrapRecordType(0x4E, 'Sleep segments — unparsed'),
-  StrapRecordType(0x55, 'RR intervals — not fetched (~9 MB)'),
   StrapRecordType(0x57, 'RR blocks — not fetched (~1.8 MB)'),
   StrapRecordType(0x58, 'Raw PPG dump — not fetched'),
+  StrapRecordType(0x4E, 'Sleep segments — unparsed'),
+  StrapRecordType(0x2C, 'Device metadata — not fetched (rejected)'),
+  StrapRecordType(
+    0x2E,
+    'Temperature',
+    use: RecordUse.measured,
+    layout: RecordLayout.roundRelative,
+    stride: 8,
+  ),
+  StrapRecordType(0x02, 'Manual HR — not fetched (empty on device)'),
+  StrapRecordType(0x55, 'RR intervals — not fetched (~9 MB)'),
+  StrapRecordType(0x07, 'Debug logs — not fetched (~20 MB firmware log)'),
 ];
 
 final Map<int, StrapRecordType> _byCode = {

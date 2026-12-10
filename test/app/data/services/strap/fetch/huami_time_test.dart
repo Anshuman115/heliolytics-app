@@ -51,6 +51,13 @@ void main() {
     expect(parsed?.start, DateTime.utc(2026, 6, 20, 10, 16));
   });
 
+  test('a START carries the local second in byte 6', () {
+    final out = HuamiTime.fromDateTime(DateTime(2026, 6, 21, 11, 16, 42));
+
+    expect(out[5], 16);
+    expect(out[6], 42);
+  });
+
   test('a reply without the offset byte is malformed', () {
     final parsed = HuamiTime.parseStartDate(_startReply().sublist(0, 14));
 
