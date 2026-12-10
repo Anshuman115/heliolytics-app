@@ -68,6 +68,9 @@ dependencies:
   json_annotation: ^4.12.0
   lucide_icons_flutter: ^4.0.5
 
+  # Checksums (strap transfer CRC32 log)
+  archive: 4.7.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

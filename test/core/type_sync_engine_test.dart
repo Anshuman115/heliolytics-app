@@ -867,6 +867,62 @@ void main() {
     });
   });
 
+  group('completion CRC log', () {
+    final since = DateTime(2026, 6, 30, 12);
+    final now = since.add(const Duration(minutes: 5));
+    const wire = [1, 2, 3, 4];
+
+    /// CRC-32 of [wire] (standard polynomial).
+    const crc = 0xb63cfbcd;
+
+    Uint8List completion(List<int> extra) =>
+        Uint8List.fromList([0x10, 0x02, 0x01, ...extra]);
+
+    ({TypeFetchResult? result, List<String> logs}) run(Uint8List reply) {
+      final logs = <String>[];
+      TypeFetchResult? result;
+      fakeAsync((async) {
+        final engine = TypeSyncEngine(
+          (_) async {},
+          now: () => now,
+          log: logs.add,
+        );
+        final fetched = _capture(_fetch(engine, 0x0D, since, maxRounds: 1));
+        engine.onControl(_startReply(expected: 1, start: since));
+        engine.onData(Uint8List.fromList([0, ...wire]));
+        engine.onControl(reply);
+        async.elapse(_window);
+        async.flushMicrotasks();
+        result = fetched();
+      });
+      return (result: result, logs: logs);
+    }
+
+    test('a matching CRC logs crc ok', () {
+      final r = run(completion([0xcd, 0xfb, 0x3c, 0xb6]));
+      expect(r.logs, contains('  crc ok'));
+      expect(r.result?.outcome, TypeFetchOutcome.complete);
+      expect(r.result?.raw, wire);
+    });
+
+    test('a corrupted byte logs a mismatch and still accepts the page', () {
+      final r = run(completion([0xcc, 0xfb, 0x3c, 0xb6]));
+      expect(
+        r.logs,
+        contains('  crc mismatch got=$crc exp=${crc - 1}'),
+      );
+      expect(r.result?.outcome, TypeFetchOutcome.complete);
+      expect(r.result?.raw, wire);
+    });
+
+    test('a 3-byte completion logs crc absent', () {
+      final r = run(completion([0, 0, 0]));
+      expect(r.logs, contains('  crc absent (3 extra bytes)'));
+      expect(r.result?.outcome, TypeFetchOutcome.complete);
+      expect(r.result?.raw, wire);
+    });
+  });
+
   group('one exchange at a time', () {
     final since = DateTime(2026, 6, 30, 12);
     final done = Uint8List.fromList([0x10, 0x02, 0x01]);

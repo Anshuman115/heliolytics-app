@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show ZLibDecoder;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' show getCrc32;
 import 'package:heliolytics/strap/fetch/activity_parser.dart';
 import 'package:heliolytics/strap/fetch/record_types.dart';
 import 'package:heliolytics/strap/fetch/band_link_port.dart';
@@ -270,6 +271,7 @@ class TypeSyncEngine {
       job.idle?.cancel();
       job.phase = _Phase.draining;
       job.completionStatus = status;
+      job.completion = Uint8List.fromList(p);
       job.window = Timer(_trailingWindow, () => _closeWindow(job));
     }
   }
@@ -314,6 +316,7 @@ class TypeSyncEngine {
       return;
     }
     final wire = job.data.toBytes();
+    _logCrc(job, wire);
     var page = wire;
     if (job.compressed && wire.isNotEmpty) {
       try {
@@ -330,6 +333,26 @@ class TypeSyncEngine {
   static String _startStatusName(int status) =>
       _startStatusNames[status] ??
       'unknown 0x${status.toRadixString(16).padLeft(2, '0')}';
+
+  /// Logs the completion reply's CRC32 against the accepted wire bytes. The
+  /// check is evidence only: the page is accepted whatever the result.
+  void _logCrc(_FetchJob job, Uint8List wire) {
+    final reply = job.completion;
+    if (reply == null) return;
+    final extra = reply.length - 3;
+    if (extra != 4) {
+      log?.call('  crc absent ($extra extra bytes)');
+      return;
+    }
+    final calculated = getCrc32(wire);
+    final expected =
+        reply[3] | (reply[4] << 8) | (reply[5] << 16) | (reply[6] << 24);
+    log?.call(
+      calculated == expected
+          ? '  crc ok'
+          : '  crc mismatch got=$calculated exp=$expected',
+    );
+  }
 
   static bool _sameBytes(Uint8List a, Uint8List b) {
     if (a.length != b.length) return false;
@@ -436,6 +459,9 @@ class _FetchJob {
   Uint8List? lastPacket;
   String? badPage;
   int completionStatus = 0;
+
+  /// Bytes of the latest completion reply, kept for the CRC log.
+  Uint8List? completion;
 
   /// START reply currently awaited repeats the previous cursor.
   bool retrying = false;
