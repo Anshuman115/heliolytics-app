@@ -35,6 +35,9 @@ enum TypeFetchOutcome {
 
   /// The link dropped during the fetch.
   disconnected,
+
+  /// The fetch raised an error before returning a type result.
+  failed,
 }
 
 class BandLinkDisconnectedException implements Exception {
@@ -54,6 +57,10 @@ typedef TypeFetchResult = ({
 
 abstract class BandLinkPort {
   Future<TypeFetchResult> fetchCode(int code, DateTime since);
+
+  /// One START/FETCH/ACK exchange at [since], without paging. The workout job
+  /// uses it to pair each summary page with its detail page at one cursor.
+  Future<TypeFetchResult> fetchExchange(int code, DateTime since);
 
   int? get batteryPercent;
 }

@@ -54,6 +54,9 @@ class EncryptedEndpoint {
     return current;
   }
 
+  /// True once this channel is retired. Callers must not write over it.
+  bool get isClosed => _closed;
+
   /// Retire the authenticated channel. Later notifications are ignored and
   /// queued sends are rejected.
   void close() {

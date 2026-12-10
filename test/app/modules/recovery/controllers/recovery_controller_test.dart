@@ -403,6 +403,72 @@ void main() {
     ]);
   });
 
+  test('held-back chips come in Pen order whatever order is served', () async {
+    when(() => service.fetchDay(_dayKey)).thenAnswer(
+      (_) async => _day(
+        contributors: const [
+          ReadinessContributor(name: 'sleep', value: 58, delta: -18),
+          ReadinessContributor(name: 'skin_temp', value: 0.4, delta: 0.6),
+          ReadinessContributor(name: 'hrv', value: 31, delta: -21),
+          ReadinessContributor(name: 'resp_rate', value: 16.1, delta: 1.4),
+          ReadinessContributor(name: 'sleeping_hr', value: 62, delta: 8),
+        ],
+      ),
+    );
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.heldBackContributors, [
+      'hrv',
+      'sleeping_hr',
+      'resp_rate',
+      'skin_temp',
+      'sleep',
+    ]);
+  });
+
+  test('chips leave out even changes, helping changes and balance', () async {
+    when(() => service.fetchDay(_dayKey)).thenAnswer(
+      (_) async => _day(
+        contributors: const [
+          ReadinessContributor(name: 'hrv', value: 52, delta: 6),
+          ReadinessContributor(name: 'hrv_balance', value: 0.2, delta: -0.9),
+          ReadinessContributor(name: 'sleeping_hr', value: 54, delta: -3),
+          ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.3),
+          ReadinessContributor(name: 'skin_temp', value: 0.3, delta: -0.3),
+          ReadinessContributor(name: 'sleep', value: 86, delta: 9),
+        ],
+      ),
+    );
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.heldBackContributors, isEmpty);
+  });
+
+  test('chips stay empty while our score is withheld', () async {
+    when(() => service.fetchDay(_dayKey)).thenAnswer(
+      (_) async => _day(
+        readiness: null,
+        band: null,
+        verdict: null,
+        readinessStatus: ReadinessStatus.calibrating,
+        baseline: null,
+        contributors: const [
+          ReadinessContributor(name: 'hrv', value: 31, delta: -21),
+        ],
+      ),
+    );
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.state, RecoveryState.calibrating);
+    expect(controller.heldBackContributors, isEmpty);
+  });
+
   group('demo data', () {
     test('the bundled demo day parses through the real service', () async {
       final demo = DailyMetricsService(ApiConfigStorage(_MemoryStore()))

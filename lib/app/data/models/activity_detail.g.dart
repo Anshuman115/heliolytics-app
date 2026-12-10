@@ -14,6 +14,55 @@ ActivityZone _$ActivityZoneFromJson(Map<String, dynamic> json) => ActivityZone(
 Map<String, dynamic> _$ActivityZoneToJson(ActivityZone instance) =>
     <String, dynamic>{'zone': instance.zone, 'sec': instance.sec};
 
+ActivitySplit _$ActivitySplitFromJson(Map<String, dynamic> json) =>
+    ActivitySplit(
+      km: (json['km'] as num).toInt(),
+      sec: (json['sec'] as num).toInt(),
+    );
+
+Map<String, dynamic> _$ActivitySplitToJson(ActivitySplit instance) =>
+    <String, dynamic>{'km': instance.km, 'sec': instance.sec};
+
+ActivitySet _$ActivitySetFromJson(Map<String, dynamic> json) => ActivitySet(
+  n: (json['n'] as num?)?.toInt(),
+  reps: (json['reps'] as num?)?.toInt(),
+  kg: (json['kg'] as num?)?.toDouble(),
+  at: _$JsonConverterFromJson<String, DateTime>(
+    json['at'],
+    const UtcDateTimeConverter().fromJson,
+  ),
+);
+
+Map<String, dynamic> _$ActivitySetToJson(ActivitySet instance) =>
+    <String, dynamic>{
+      'n': instance.n,
+      'reps': instance.reps,
+      'kg': instance.kg,
+      'at': _$JsonConverterToJson<String, DateTime>(
+        instance.at,
+        const UtcDateTimeConverter().toJson,
+      ),
+    };
+
+Value? _$JsonConverterFromJson<Json, Value>(
+  Object? json,
+  Value? Function(Json json) fromJson,
+) => json == null ? null : fromJson(json as Json);
+
+Json? _$JsonConverterToJson<Json, Value>(
+  Value? value,
+  Json? Function(Value value) toJson,
+) => value == null ? null : toJson(value);
+
+ActivityRound _$ActivityRoundFromJson(Map<String, dynamic> json) =>
+    ActivityRound(
+      round: (json['round'] as num?)?.toInt(),
+      bpm: (json['bpm'] as num?)?.toInt(),
+    );
+
+Map<String, dynamic> _$ActivityRoundToJson(ActivityRound instance) =>
+    <String, dynamic>{'round': instance.round, 'bpm': instance.bpm};
+
 ActivityDetail _$ActivityDetailFromJson(Map<String, dynamic> json) =>
     ActivityDetail(
       kind: ActivityKind.fromWire(json['kind']),
@@ -27,15 +76,29 @@ ActivityDetail _$ActivityDetailFromJson(Map<String, dynamic> json) =>
       sportName: json['sportName'] as String? ?? '',
       hasDetail: json['hasDetail'] as bool? ?? false,
       id: json['id'] as String?,
+      distanceM: (json['distanceM'] as num?)?.toInt(),
       calories: (json['calories'] as num?)?.toInt(),
       avgHr: (json['avgHr'] as num?)?.toInt(),
       maxHr: (json['maxHr'] as num?)?.toInt(),
       minHr: (json['minHr'] as num?)?.toInt(),
+      trainingLoad: (json['trainingLoad'] as num?)?.toInt(),
+      trainingEffect: (json['trainingEffect'] as num?)?.toDouble(),
+      recoveryHours: (json['recoveryHours'] as num?)?.toInt(),
       zones:
           (json['zones'] as List<dynamic>?)
               ?.map((e) => ActivityZone.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
+      splits: (json['splits'] as List<dynamic>?)
+          ?.map((e) => ActivitySplit.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      sets: (json['sets'] as List<dynamic>?)
+          ?.map((e) => ActivitySet.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      rounds: (json['rounds'] as List<dynamic>?)
+          ?.map((e) => ActivityRound.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      source: json['source'] as String?,
     );
 
 Map<String, dynamic> _$ActivityDetailToJson(ActivityDetail instance) =>
@@ -49,11 +112,19 @@ Map<String, dynamic> _$ActivityDetailToJson(ActivityDetail instance) =>
       'sportType': instance.sportType,
       'sportName': instance.sportName,
       'hasDetail': instance.hasDetail,
+      'distanceM': instance.distanceM,
       'calories': instance.calories,
       'avgHr': instance.avgHr,
       'maxHr': instance.maxHr,
       'minHr': instance.minHr,
+      'trainingLoad': instance.trainingLoad,
+      'trainingEffect': instance.trainingEffect,
+      'recoveryHours': instance.recoveryHours,
       'zones': instance.zones.map((e) => e.toJson()).toList(),
+      'splits': instance.splits?.map((e) => e.toJson()).toList(),
+      'sets': instance.sets?.map((e) => e.toJson()).toList(),
+      'rounds': instance.rounds?.map((e) => e.toJson()).toList(),
+      'source': instance.source,
     };
 
 const _$ActivityKindEnumMap = {

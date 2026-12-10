@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_app_patterns_storage.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_call_pattern_storage.dart';
 import 'package:heliolytics/app/data/models/band_alerts_config.dart';
+import 'package:heliolytics/app/data/models/band_alerts_runtime.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_forwarder.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_init.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_permissions.dart';
@@ -19,6 +20,9 @@ import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 class BandAlertsState {
   final BandAlertsConfig config;
   final BandAlertsReadiness readiness;
+
+  /// What alerts are doing now. Never changes [config]'s saved choice.
+  final BandAlertsRuntime runtime;
   final bool isLoading;
   final String? errorMessage;
   final String? lastForwardStatus;
@@ -26,16 +30,19 @@ class BandAlertsState {
   const BandAlertsState({
     this.config = const BandAlertsConfig(),
     this.readiness = const BandAlertsReadiness(),
+    this.runtime = BandAlertsRuntime.off,
     this.isLoading = true,
     this.errorMessage,
     this.lastForwardStatus,
   });
 
   bool get isReady => readiness.isReadyFor(config);
+  bool get isForwarding => runtime == BandAlertsRuntime.forwarding;
 
   BandAlertsState copyWith({
     BandAlertsConfig? config,
     BandAlertsReadiness? readiness,
+    BandAlertsRuntime? runtime,
     bool? isLoading,
     String? errorMessage,
     String? lastForwardStatus,
@@ -43,6 +50,7 @@ class BandAlertsState {
   }) => BandAlertsState(
     config: config ?? this.config,
     readiness: readiness ?? this.readiness,
+    runtime: runtime ?? this.runtime,
     isLoading: isLoading ?? this.isLoading,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     lastForwardStatus: lastForwardStatus ?? this.lastForwardStatus,
@@ -124,9 +132,16 @@ class BandAlertsCallPattern {
   }
 }
 
+/// What one activation attempt achieved.
+typedef _Activation = ({BandAlertsRuntime runtime, String? message});
+
 /// Band alert forwarding: holds the band lease while alerts are on, runs every
 /// strap-touching or config operation one at a time, and ignores a link-loss
 /// callback from a lease that is no longer held. Nothing runs until [start].
+///
+/// The saved [BandAlertsConfig.enabled] is the user's intent: only an explicit
+/// [setEnabled] changes it. Every failure stops forwarding and leaves the
+/// intent alone.
 class BandAlertsService extends GetxService {
   BandAlertsService({
     required BandSessionService band,
@@ -156,6 +171,7 @@ class BandAlertsService extends GetxService {
   bool _started = false;
   BandLease? _lease;
   BandAlertsForwarder? _forwarder;
+  bool _foregroundStarted = false;
 
   /// Tail of the strap-touching operations, which run one at a time so a
   /// superseded setup can never act after a newer one.
@@ -179,14 +195,20 @@ class BandAlertsService extends GetxService {
 
   @override
   void onClose() {
-    _forwarder?.stop();
+    unawaited(_stopRuntime());
     super.onClose();
   }
 
   Future<void> _bootstrap() async {
     final config = await _prefs.load();
     final readiness = await _permissions.check(config);
-    _state = BandAlertsState(config: config, readiness: readiness);
+    _state = BandAlertsState(
+      config: config,
+      readiness: readiness,
+      runtime: config.enabled
+          ? BandAlertsRuntime.waitingForStrap
+          : BandAlertsRuntime.off,
+    );
 
     await _reconcile(config, readiness);
     _state = _state.copyWith(isLoading: false);
@@ -197,32 +219,55 @@ class BandAlertsService extends GetxService {
     _state = _state.copyWith(readiness: readiness, clearError: true);
   }
 
-  Future<void> requestPermissions() async {
+  Future<void> requestPermissions() => _serial(() async {
     await _permissions.requestFor(_state.config);
     await refreshReadiness();
-  }
+    await _reconcile(_state.config, _state.readiness);
+  });
 
+  /// Saves the user's choice, then tries to act on it. A failed attempt keeps
+  /// the choice and shows [BandAlertsRuntime.waitingForStrap],
+  /// [BandAlertsRuntime.busy] or [BandAlertsRuntime.actionNeeded].
   Future<bool> setEnabled(bool enabled) => _serial(() async {
     if (!enabled) {
-      await _disable();
+      final next = _state.config.copyWith(enabled: false);
+      await _prefs.save(next);
+      _state = _state.copyWith(config: next);
+      await _stopRuntime(endCall: true);
+      _setRuntime(BandAlertsRuntime.off);
+      _log('band alerts off');
       return true;
     }
-    await refreshReadiness();
-    if (!_state.isReady) {
-      _state = _state.copyWith(
-        errorMessage: 'Complete setup before enabling band alerts',
-      );
-      return false;
-    }
-    final failure = await _activate(_state.config);
-    if (failure != null) {
-      await _disable(error: failure);
-      return false;
-    }
+
     final next = _state.config.copyWith(enabled: true);
     await _prefs.save(next);
     _state = _state.copyWith(config: next, clearError: true);
-    return true;
+    final readiness = await _permissions.check(next);
+    _state = _state.copyWith(readiness: readiness);
+    await _reconcile(next, readiness);
+    return _state.isForwarding;
+  });
+
+  /// One manual attempt to forward again after a failure.
+  Future<void> retry() => _serial(() async {
+    if (!_state.config.enabled) return;
+    await refreshReadiness();
+    await _reconcile(_state.config, _state.readiness);
+  });
+
+  /// Called when the app returns to the foreground. Rechecks permissions, then
+  /// makes at most one activation attempt for this event.
+  Future<void> onAppResumed() => _serial(() async {
+    if (!_state.config.enabled) return;
+    await refreshReadiness();
+    final config = _state.config;
+    if (!_permissionsAllow(config, _state.readiness)) {
+      await _stopRuntime(endCall: true);
+      _setRuntime(BandAlertsRuntime.actionNeeded);
+      return;
+    }
+    if (_state.isForwarding && _lease != null) return;
+    await _reconcile(config, _state.readiness);
   });
 
   Future<void> setForwardCalls(bool value) =>
@@ -253,32 +298,43 @@ class BandAlertsService extends GetxService {
     await _reconcile(next, readiness);
   });
 
+  bool _permissionsAllow(
+    BandAlertsConfig config,
+    BandAlertsReadiness readiness,
+  ) => config.hasForwardingTarget && readiness.hasPermissionsFor(config);
+
   Future<void> _reconcile(
     BandAlertsConfig config,
     BandAlertsReadiness readiness,
   ) async {
-    if (!config.enabled) return;
-    if (!readiness.isReadyFor(config)) {
-      await _disable();
+    if (!config.enabled) {
+      await _stopRuntime();
+      _setRuntime(BandAlertsRuntime.off);
       return;
     }
-    final failure = await _activate(config);
-    if (failure != null) await _disable(error: failure);
+    if (!_permissionsAllow(config, readiness)) {
+      await _stopRuntime(endCall: true);
+      _setRuntime(BandAlertsRuntime.actionNeeded);
+      return;
+    }
+    final result = await _activate(config);
+    _setRuntime(result.runtime, error: result.message);
   }
 
   /// Holds the band lease for as long as alerts are on. Calling it again while
   /// active re-runs strap setup for the changed [config] on the same lease and
   /// keeps the running forwarder, so a ringing call keeps buzzing.
-  /// Returns null on success, else the user-facing failure; a failure leaves
-  /// nothing held.
-  Future<String?> _activate(BandAlertsConfig config) async {
+  Future<_Activation> _activate(BandAlertsConfig config) async {
     if (_lease == null) {
       try {
         final lease = await _band.open(BandSessionOp.bandAlerts);
         _lease = lease;
         lease.onLost(() => _onLinkLost(lease));
       } on BandUnavailable catch (e) {
-        return e.message;
+        if (e.failure == null) {
+          return (runtime: BandAlertsRuntime.busy, message: e.message);
+        }
+        return (runtime: BandAlertsRuntime.waitingForStrap, message: e.message);
       }
     }
 
@@ -288,8 +344,11 @@ class BandAlertsService extends GetxService {
       caps = await _strapInit.run(link, forwardCalls: config.forwardCalls);
     } catch (e) {
       _log('✗ band alerts init failed: $e');
-      await _teardown();
-      return 'Strap setup failed — close Zepp if open, then retry';
+      await _stopRuntime(endCall: true);
+      return (
+        runtime: BandAlertsRuntime.actionNeeded,
+        message: 'Strap setup failed — close Zepp if open, then retry',
+      );
     }
 
     if (_forwarder case final forwarder?) {
@@ -304,7 +363,19 @@ class BandAlertsService extends GetxService {
         callPattern: () => callPattern.current,
       )..start();
     }
-    await BandAlertsPlatform.startForeground();
+
+    try {
+      await BandAlertsPlatform.startForeground();
+      _foregroundStarted = true;
+    } catch (e) {
+      _log('✗ notification service start failed: $e');
+      await _stopRuntime(endCall: true);
+      return (
+        runtime: BandAlertsRuntime.actionNeeded,
+        message: 'Android blocked the band alerts service. Keep the app open, then retry.',
+      );
+    }
+
     final apps = config.allowedPackages.length;
     _setForwardStatus(
       apps == 0
@@ -312,39 +383,42 @@ class BandAlertsService extends GetxService {
           : 'Ready — listening ($apps app${apps == 1 ? '' : 's'})',
     );
     _log('band alerts active — sync and live HR blocked');
-    return null;
+    return (runtime: BandAlertsRuntime.forwarding, message: null);
+  }
+
+  void _setRuntime(BandAlertsRuntime runtime, {String? error}) {
+    _state = _state.copyWith(
+      runtime: runtime,
+      errorMessage: error,
+      clearError: error == null,
+    );
   }
 
   void _setForwardStatus(String msg) {
     _state = _state.copyWith(lastForwardStatus: msg);
   }
 
-  Future<void> _teardown() async {
-    _forwarder?.stop();
+  /// Stops everything runtime-side and leaves the saved choice alone. The
+  /// forwarder stops (and its writes finish) before the lease is released.
+  Future<void> _stopRuntime({bool endCall = false}) async {
+    final forwarder = _forwarder;
     _forwarder = null;
-    await BandAlertsPlatform.stopForeground();
+    if (forwarder != null) await forwarder.stop(endCall: endCall);
+    if (_foregroundStarted) {
+      _foregroundStarted = false;
+      await BandAlertsPlatform.stopForeground();
+    }
     _lease?.release();
     _lease = null;
   }
 
-  /// Turns alerts off and persists it. [error] is shown when alerts were
-  /// turned off by a failure rather than by the user.
-  Future<void> _disable({String? error}) async {
-    await _teardown();
-    final next = _state.config.copyWith(enabled: false);
-    await _prefs.save(next);
-    _state = _state.copyWith(
-      config: next,
-      errorMessage: error,
-      clearError: error == null,
-    );
-    _log('band alerts off${error == null ? '' : ' — $error'}');
-  }
-
   Future<void> _onLinkLost(BandLease lease) => _serial(() async {
     if (!identical(_lease, lease)) return;
-    await _disable(
-      error: 'Strap disconnected. Toggle band alerts off and on to recover.',
+    await _stopRuntime();
+    _setRuntime(
+      BandAlertsRuntime.waitingForStrap,
+      error: 'Strap disconnected. Retry when it is in range.',
     );
+    _log('band alerts waiting for strap');
   });
 }

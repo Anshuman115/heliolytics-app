@@ -1,5 +1,17 @@
 enum BandLinkState { disconnected, connecting, connected, error }
 
+/// Where a connection attempt has got to; setup draws one frame per phase.
+enum BandConnectPhase {
+  /// The first attempt is opening the Bluetooth link.
+  connecting,
+
+  /// The link is open and the strap is checking the auth key.
+  authenticating,
+
+  /// The strap was not reached, so the one retry is opening the link.
+  retrying,
+}
+
 /// Why a connection attempt or an established link failed.
 enum BandFailure {
   /// No strap or auth key is saved.

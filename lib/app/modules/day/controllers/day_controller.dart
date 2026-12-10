@@ -35,6 +35,10 @@ enum DayPageState {
 /// loaded today.
 enum DayStatusKind { syncing, offline, saved, battery }
 
+/// The load chip beside the hero caption. Owner decision 2026-12-10: `BIG DAY`
+/// above 1.5 times the 30-day average, `STEADY` otherwise.
+enum DayLoadChip { bigDay, steady }
+
 /// One activity row, formatted the way the Pen draws it.
 class DayActivityRow {
   const DayActivityRow({
@@ -232,6 +236,14 @@ class DayController extends GetxController {
 
   /// The formatted 30-day average, or null when no history has a load.
   String? get baselineText => baseline == null ? null : formatLoad(baseline);
+
+  /// The hero caption's chip; null without a load or an average.
+  DayLoadChip? get loadChip {
+    final load = day.value?.trainingLoad;
+    final average = baseline;
+    if (load == null || average == null) return null;
+    return load > average * 1.5 ? DayLoadChip.bigDay : DayLoadChip.steady;
+  }
 
   /// The hero's 30 bars, oldest first, ending on [dayKey].
   List<double?> get comparisonBars => [

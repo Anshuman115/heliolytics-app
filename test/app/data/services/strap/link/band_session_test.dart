@@ -90,6 +90,40 @@ void main() {
     },
   );
 
+  test('an attempt reports connecting, authenticating and retrying', () async {
+    final rig = _Rig();
+    final phases = <BandConnectPhase>[];
+    rig.session.onPhase = phases.add;
+
+    final result = rig.connect();
+    await _pump();
+    expect(phases, [BandConnectPhase.connecting]);
+
+    rig.links.single.phaseTap!(BandConnectPhase.authenticating);
+    expect(phases, [
+      BandConnectPhase.connecting,
+      BandConnectPhase.authenticating,
+    ]);
+
+    rig.links.single.result.complete(BandFailure.unreachable);
+    await _pump();
+    expect(phases.last, BandConnectPhase.retrying);
+
+    rig.delays.single.complete();
+    await _pump();
+    expect(rig.links, hasLength(2));
+    expect(phases.last, BandConnectPhase.retrying);
+
+    rig.links.last.result.complete(null);
+    await result;
+    expect(phases, [
+      BandConnectPhase.connecting,
+      BandConnectPhase.authenticating,
+      BandConnectPhase.retrying,
+      BandConnectPhase.retrying,
+    ]);
+  });
+
   test('disconnect during the retry delay creates no second link', () async {
     final rig = _Rig();
     final result = rig.connect();

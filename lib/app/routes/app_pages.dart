@@ -8,16 +8,19 @@ import 'package:heliolytics/band_alerts/band_alerts_settings_screen.dart';
 import 'package:heliolytics/health/detail/metric_detail_screen.dart';
 import 'package:heliolytics/health/monitor/health_monitor_screen.dart';
 import 'package:heliolytics/health/stress/stress_monitor_screen.dart';
+import 'package:heliolytics/app/modules/setup/bindings/connect_binding.dart';
+import 'package:heliolytics/app/modules/setup/bindings/find_strap_binding.dart';
+import 'package:heliolytics/app/modules/setup/bindings/permission_binding.dart';
 import 'package:heliolytics/app/modules/setup/bindings/setup_binding.dart';
 import 'package:heliolytics/app/modules/setup/views/about_you_view.dart';
 import 'package:heliolytics/app/modules/setup/views/auth_key_view.dart';
 import 'package:heliolytics/app/modules/setup/views/bluetooth_view.dart';
+import 'package:heliolytics/app/modules/setup/views/connect_view.dart';
+import 'package:heliolytics/app/modules/setup/views/find_strap_view.dart';
+import 'package:heliolytics/app/modules/setup/views/permission_view.dart';
 import 'package:heliolytics/app/modules/setup/views/welcome_view.dart';
 import 'package:heliolytics/onboarding/auth_key_screen.dart';
-import 'package:heliolytics/onboarding/device_scan_screen.dart';
 import 'package:heliolytics/onboarding/setup_backfill_days_screen.dart';
-import 'package:heliolytics/onboarding/setup_connect_screen.dart';
-import 'package:heliolytics/onboarding/setup_permission_screen.dart';
 import 'package:heliolytics/profile/profile_overview_screen.dart';
 import 'package:heliolytics/profile/profile_screen.dart';
 import 'package:heliolytics/settings/about_screen.dart';
@@ -98,9 +101,21 @@ abstract final class AppPages {
       () => const BluetoothView(),
       binding: SetupBinding(),
     ),
-    _page(Routes.setupPermission, () => const SetupPermissionScreen()),
-    _page(Routes.setupScan, () => const DeviceScanScreen()),
-    _page(Routes.setupConnect, () => const SetupConnectScreen()),
+    _page(
+      Routes.setupPermission,
+      () => const PermissionView(),
+      binding: PermissionBinding(),
+    ),
+    _page(
+      Routes.setupScan,
+      () => const FindStrapView(),
+      binding: FindStrapBinding(),
+    ),
+    _page(
+      Routes.setupConnect,
+      () => const ConnectView(),
+      binding: ConnectBinding(),
+    ),
     _page(Routes.setupBackfillDays, () => const SetupBackfillDaysScreen()),
   ];
 

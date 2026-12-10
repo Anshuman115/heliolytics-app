@@ -2,12 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/health/health_data_refresh_coordinator.dart';
+import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_health_config_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/sync/cloud_sync_provider.dart';
-import 'package:heliolytics/app/data/services/sync/sync_committer.dart';
 import 'package:heliolytics/app/data/services/sync/sync_coverage.dart';
 
 /// The only construction site of [SyncOrchestratorService].
@@ -24,10 +25,27 @@ final syncOrchestratorServiceProvider = Provider<SyncOrchestratorService>((
     fetchCoverage: () => ref.read(syncCoverageFetcherProvider)(),
     repository: () => ref.read(cloudSyncRepositoryProvider),
     afterUpload: () => ref.read(healthDataRefreshCoordinatorProvider).afterSync(),
+    invalidation: ref.read(pendingUploadInvalidationProvider),
   );
   ref.onDispose(() => service.onDelete());
   return service;
 });
+
+/// The run's phase and last result. Busy UI reads this, never the lease.
+class SyncRunNotifier extends Notifier<SyncRunSnapshot> {
+  @override
+  SyncRunSnapshot build() {
+    ref.keepAlive();
+    final service = ref.read(syncOrchestratorServiceProvider);
+    final sub = service.run.listen((next) => state = next);
+    ref.onDispose(sub.cancel);
+    return service.run.value;
+  }
+}
+
+final syncRunProvider = NotifierProvider<SyncRunNotifier, SyncRunSnapshot>(
+  SyncRunNotifier.new,
+);
 
 /// Old screens' view of [SyncOrchestratorService] until Riverpod is removed
 /// (ticket 105).
@@ -43,16 +61,16 @@ class SyncOrchestrator extends Notifier<String?> {
     return _service.lastError.value;
   }
 
-  Future<void> connect() => _service.connect();
+  Future<SyncRunOutcome> connect() => _service.connect();
 
   Future<bool> connectForSetup() => _service.connectForSetup();
 
-  Future<void> startSetupSync(int backfillDays) =>
+  Future<SyncRunOutcome> startSetupSync(int backfillDays) =>
       _service.startSetupSync(backfillDays);
 
   Future<void> scheduleAutoConnect() => _service.scheduleAutoConnect();
 
-  Future<UploadOutcome> retryLastUpload() => _service.retryLastUpload();
+  Future<SyncRunOutcome> retryLastUpload() => _service.retryLastUpload();
 }
 
 final syncOrchestratorProvider = NotifierProvider<SyncOrchestrator, String?>(

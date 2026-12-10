@@ -133,7 +133,10 @@ class RecoveryView extends GetView<RecoveryController> {
             score: c.score,
             head: c.baselineAverage == null ? null : '${c.baselineAverage} avg',
           ),
-          _StatusCard(text: '${c.baselineNightsScored ?? 0} nights scored.'),
+          _StatusCard(
+            text: '${c.baselineNightsScored ?? 0} nights scored.',
+            flags: c.heldBackContributors,
+          ),
           if (showStrap) ..._strap(c),
         ];
     }
@@ -871,9 +874,12 @@ class _EmptyBaselineCard extends StatelessWidget {
 }
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.text});
+  const _StatusCard({required this.text, this.flags = const []});
 
   final String text;
+
+  /// The contributors holding the day back, in Pen order; empty draws none.
+  final List<String> flags;
 
   @override
   Widget build(BuildContext context) {
@@ -894,7 +900,51 @@ class _StatusCard extends StatelessWidget {
             ),
           ],
         ),
+        if (flags.isNotEmpty)
+          Wrap(
+            spacing: TdSize.sp6,
+            runSpacing: TdSize.sp6,
+            children: [for (final name in flags) _FlagChip(name)],
+          ),
       ],
+    );
+  }
+}
+
+/// One low-day flag: the accent pill with the contributor's own word.
+class _FlagChip extends StatelessWidget {
+  const _FlagChip(this.name);
+
+  final String name;
+
+  static const Map<String, String> _labels = {
+    'hrv': 'HRV low',
+    'sleeping_hr': 'RHR high',
+    'resp_rate': 'Breath high',
+    'skin_temp': 'Temp high',
+    'sleep': 'Sleep short',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp6,
+        horizontal: TdSize.sp11,
+      ),
+      decoration: BoxDecoration(
+        color: td.ac,
+        borderRadius: BorderRadius.circular(TdSize.rPill),
+      ),
+      child: Text(
+        _labels[name] ?? name,
+        style: _sans(
+          size: TdSize.fsSm,
+          weight: TdWeight.fwBold,
+          color: td.onac,
+        ),
+      ),
     );
   }
 }

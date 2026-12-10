@@ -91,14 +91,23 @@ class RecoveryController extends GetxController {
 
   static const int calibrationNights = 14;
 
-  /// A delta smaller than this reads as no change. Pending the owner's answer
-  /// on the real threshold; keep this until that lands.
+  /// A delta smaller than this reads as no change. Owner decision
+  /// 2026-12-10: a change under 0.5 is even and neither helps nor holds back.
   static const double evenDeltaBand = 0.5;
 
   static const List<String> _contributorNames = [
     'hrv',
     'sleeping_hr',
     'resp_rate',
+    'sleep',
+  ];
+
+  /// The five contributors Pen draws a chip for, in its order.
+  static const List<String> _flagNames = [
+    'hrv',
+    'sleeping_hr',
+    'resp_rate',
+    'skin_temp',
     'sleep',
   ];
 
@@ -183,6 +192,20 @@ class RecoveryController extends GetxController {
           delta: _signedDelta(_component(name, components)?.delta),
           tone: _tone(name, _component(name, components)?.delta),
         ),
+    ];
+  }
+
+  /// The contributors whose change holds the day back, in Pen order.
+  List<String> get heldBackContributors {
+    if (state != RecoveryState.scored) return const [];
+    final components =
+        day.value?.readinessComponents?.contributors ??
+        const <ReadinessContributor>[];
+    return [
+      for (final name in _flagNames)
+        if (_tone(name, _component(name, components)?.delta) ==
+            ContributorTone.holdsBack)
+          name,
     ];
   }
 
@@ -291,13 +314,15 @@ class RecoveryController extends GetxController {
   }
 
   /// Whether the delta helped, from its direction against the direction each
-  /// contributor helps in.
+  /// contributor helps in. Owner decision 2026-12-10: higher HRV, sleep, HRV
+  /// balance and load help; lower sleeping HR, breathing rate and skin
+  /// temperature help.
   static ContributorTone _tone(String name, double? delta) {
     if (delta == null || delta.abs() < evenDeltaBand) {
       return ContributorTone.even;
     }
     final higherHelps = switch (name) {
-      'sleeping_hr' || 'resp_rate' => false,
+      'sleeping_hr' || 'resp_rate' || 'skin_temp' => false,
       _ => true,
     };
     final helps = higherHelps ? delta > 0 : delta < 0;

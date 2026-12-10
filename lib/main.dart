@@ -7,6 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
+import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/ui/components/helio_backdrop.dart';
@@ -25,6 +26,7 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,6 +58,7 @@ Future<void> main() async {
   Get.put(SetupStateService(container), permanent: true);
   Get.put(container.read(bandAlertsServiceProvider), permanent: true);
   Get.put(container.read(bandSessionServiceProvider), permanent: true);
+  Get.put(container.read(liveHrServiceProvider), permanent: true);
   Get.put(container.read(syncOrchestratorServiceProvider), permanent: true);
 
   final apiConfig = container.read(apiConfigStorageProvider);
@@ -66,6 +69,10 @@ Future<void> main() async {
   Get.put(container.read(profileServiceProvider), permanent: true);
   Get.put(container.read(userProfileStorageProvider), permanent: true);
   Get.put(container.read(authKeyStorageProvider), permanent: true);
+  Get.put<SetupPermissions>(
+    const PlatformSetupPermissions(),
+    permanent: true,
+  );
 
   runApp(
     UncontrolledProviderScope(

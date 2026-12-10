@@ -73,8 +73,7 @@ class SetupWizardLayout extends StatelessWidget {
   }
 }
 
-/// The CTA block: a 52 px slot holding the shared 48 px button, plus an
-/// optional caption under it.
+/// The CTA block: the shared 52 px button, plus an optional caption under it.
 class SetupCta extends StatelessWidget {
   const SetupCta({super.key, required this.action, this.footer});
 
@@ -89,7 +88,7 @@ class SetupCta extends StatelessWidget {
         spacing: TdSize.sp6,
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(height: 52, child: Center(child: action)),
+          action,
           if (footer != null) footer!,
         ],
       ),

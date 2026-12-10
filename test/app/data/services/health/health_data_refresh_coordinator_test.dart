@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/services/sync/sync_status_provider.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/health_data_revision.dart';
+import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 
 const _key =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
@@ -106,6 +107,36 @@ void main() {
 
     await _loadHealthData(container, dayKey);
     expect(builds.values, everyElement(2));
+  });
+
+  test('config change drops a prepared upload', () async {
+    final store = _MemoryAuthKeyStore({
+      'api_base_url': 'https://old.example',
+      'api_key': _key,
+    }, []);
+    final invalidation = PendingUploadInvalidation();
+    var invalidations = 0;
+    invalidation.add(() => invalidations++);
+    final container = ProviderContainer(
+      overrides: [
+        authKeyStoreProvider.overrideWithValue(store),
+        dailyBundleCacheStorageProvider.overrideWithValue(
+          _RecordingBundleCache([]),
+        ),
+        pendingUploadInvalidationProvider.overrideWithValue(invalidation),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final storage = container.read(apiConfigStorageProvider);
+    await container
+        .read(healthDataRefreshCoordinatorProvider)
+        .replaceApiConfiguration(
+          save: () =>
+              storage.save(ApiConfig.parse('https://new.example', _key)),
+        );
+
+    expect(invalidations, 1);
   });
 }
 

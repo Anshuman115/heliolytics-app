@@ -3,6 +3,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 
@@ -16,6 +17,7 @@ final bandSessionServiceProvider = Provider<BandSessionService>((ref) {
     session: ref.read(bandSessionTransportProvider),
     auth: ref.read(authKeyStorageProvider),
     radio: ref.read(bandRadioProvider),
+    scanner: const PlatformBandScanner(),
   );
   ref.onDispose(() => service.onDelete());
   return service;

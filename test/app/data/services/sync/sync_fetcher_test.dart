@@ -16,6 +16,7 @@ class FakeBand implements BandLinkPort {
     this.outcomeByCode = const {},
     this.bytesByCode = const {},
     this.expectedByCode = const {},
+    this.workoutSteps = const [],
   });
 
   final Map<int, TypeFetchOutcome> outcomeByCode;
@@ -25,8 +26,16 @@ class FakeBand implements BandLinkPort {
   final List<int> bytes;
   final TypeFetchOutcome outcome;
   final List<SyncPageAnchor> segments;
+
+  /// Scripted workout exchanges, served in order. Empty means one valid pair
+  /// followed by an empty summary page.
+  final List<TypeFetchResult> workoutSteps;
+
   final requested = <int>[];
   final windows = <DateTime>[];
+  final exchanges = <({int code, DateTime since})>[];
+  int _servedWorkoutStep = 0;
+  bool _workoutServed = false;
 
   @override
   Future<TypeFetchResult> fetchCode(int code, DateTime since) async {
@@ -42,7 +51,97 @@ class FakeBand implements BandLinkPort {
   }
 
   @override
+  Future<TypeFetchResult> fetchExchange(int code, DateTime since) async {
+    exchanges.add((code: code, since: since));
+    if (workoutSteps.isNotEmpty) return workoutSteps[_servedWorkoutStep++];
+    if (outcome != TypeFetchOutcome.complete) {
+      return (
+        raw: Uint8List(0),
+        expected: 0,
+        outcome: outcome,
+        roundStart: null,
+        roundSegments: const <SyncPageAnchor>[],
+      );
+    }
+    if (code == 0x05) {
+      if (_workoutServed) {
+        return (
+          raw: Uint8List(0),
+          expected: 0,
+          outcome: TypeFetchOutcome.complete,
+          roundStart: null,
+          roundSegments: const <SyncPageAnchor>[],
+        );
+      }
+      _workoutServed = true;
+      return (
+        raw: _summaryBlob(since.add(const Duration(minutes: 5))),
+        expected: 1,
+        outcome: TypeFetchOutcome.complete,
+        roundStart: since,
+        roundSegments: const <SyncPageAnchor>[],
+      );
+    }
+    return (
+      raw: _detailPage(since),
+      expected: 1,
+      outcome: TypeFetchOutcome.complete,
+      roundStart: since,
+      roundSegments: const <SyncPageAnchor>[],
+    );
+  }
+
+  @override
   int? get batteryPercent => 87;
+}
+
+Uint8List _summaryBlob(DateTime trackId) {
+  final meta = <int>[
+    0x08,
+    ..._varint(trackId.millisecondsSinceEpoch ~/ 1000),
+    0x18,
+    92,
+  ];
+  return Uint8List.fromList([
+    0x00,
+    0x80,
+    0x0a,
+    0x03,
+    0x32,
+    0x2e,
+    0x31,
+    0x12,
+    meta.length,
+    ...meta,
+    0x3a,
+    0x02,
+    0x08,
+    0x01,
+  ]);
+}
+
+Uint8List _detailPage(DateTime timestamp) {
+  final millis = timestamp.millisecondsSinceEpoch;
+  return Uint8List.fromList([
+    0x01,
+    0x0c,
+    0x70,
+    0x73,
+    0x6d,
+    0x68,
+    for (var index = 0; index < 6; index++) (millis >> (8 * index)) & 0xff,
+  ]);
+}
+
+List<int> _varint(int value) {
+  final out = <int>[];
+  var remaining = value;
+  while (remaining >= 0x80) {
+    out.add((remaining & 0x7f) | 0x80);
+    remaining >>= 7;
+  }
+  out.add(remaining);
+  return out;
 }
 
 void main() {
@@ -56,9 +155,9 @@ void main() {
     final client = FakeBand();
     await fetchSession(client: client, deviceMac: 'AA:BB', plan: plan);
     expect(client.requested, unorderedEquals([
-      0x01, 0x05, 0x06, 0x0D, 0x13, 0x25,
-      0x26, 0x2E, 0x38, 0x46, 0x48, 0x49,
+      0x01, 0x0D, 0x13, 0x25, 0x26, 0x2E, 0x38, 0x46, 0x48, 0x49,
     ]));
+    expect(client.exchanges.map((r) => r.code), [0x05, 0x06, 0x05]);
   });
 
   test('each stream is fetched from its own cursor', () async {
@@ -73,11 +172,16 @@ void main() {
       plan: SyncWindowPlan(perTypeSince: cursors, logLines: const []),
     );
 
-    expect(client.requested, hasLength(cursors.length));
+    expect(client.requested, hasLength(cursors.length - 2));
     for (final (index, code) in client.requested.indexed) {
       final key = '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
       expect(client.windows[index], cursors[key], reason: '$key cursor');
     }
+    expect(
+      client.exchanges.first.since,
+      cursors['0x05'],
+      reason: 'the pair job starts at the earlier of the two cursors',
+    );
   });
 
   test('payload carries the session, catalog and raw bytes', () async {
@@ -153,6 +257,175 @@ void main() {
     );
   });
 
+  group('workout pairs', () {
+    final pairStart = DateTime.utc(2026, 1, 2);
+
+    test('a summary and its detail share one cursor and one job', () async {
+      final cursors = {
+        for (final code in productionFetchTypeCodes) code: anchor,
+      }..['0x05'] = pairStart
+       ..['0x06'] = DateTime.utc(2026, 1, 3);
+      final client = FakeBand(
+        workoutSteps: [
+          (
+            raw: _summaryBlob(pairStart.add(const Duration(minutes: 1))),
+            expected: 1,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: pairStart,
+            roundSegments: const <SyncPageAnchor>[],
+          ),
+          (
+            raw: _detailPage(pairStart),
+            expected: 1,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: pairStart,
+            roundSegments: const <SyncPageAnchor>[],
+          ),
+          (
+            raw: Uint8List(0),
+            expected: 0,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: null,
+            roundSegments: const <SyncPageAnchor>[],
+          ),
+        ],
+      );
+
+      final payload = await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: SyncWindowPlan(perTypeSince: cursors, logLines: const []),
+      );
+
+      expect(
+        client.exchanges.map((r) => (r.code, r.since)),
+        [
+          (0x05, pairStart),
+          (0x06, pairStart),
+          (0x05, pairStart.add(const Duration(minutes: 1))),
+        ],
+        reason: 'the pair shares a cursor and the next START is the next '
+            'whole minute until ticket 123 adds seconds',
+      );
+      final summary = payload.catalog.chunked.firstWhere(
+        (entry) => entry.code == '0x05',
+      );
+      final detail = payload.catalog.chunked.firstWhere(
+        (entry) => entry.code == '0x06',
+      );
+      expect(summary.status, DumpStatus.ok);
+      expect(detail.status, DumpStatus.ok);
+      expect(summary.roundStart, pairStart);
+      expect(detail.roundStart, pairStart);
+      expect(summary.roundSegments.single.byteOffset, 0);
+      expect(detail.roundSegments.single.byteOffset, 0);
+      expect(payload.rawByCode['0x05'], isNotEmpty);
+      expect(payload.rawByCode['0x06'], isNotEmpty);
+      expect(payload.incompleteTypes, isEmpty);
+    });
+
+    test('a failed detail exchange stores neither workout type', () async {
+      final client = FakeBand(
+        bytes: const [1, 2, 3, 4],
+        workoutSteps: [
+          (
+            raw: _summaryBlob(pairStart.add(const Duration(minutes: 1))),
+            expected: 1,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: pairStart,
+            roundSegments: const <SyncPageAnchor>[],
+          ),
+          (
+            raw: Uint8List(0),
+            expected: -1,
+            outcome: TypeFetchOutcome.refused,
+            roundStart: null,
+            roundSegments: const <SyncPageAnchor>[],
+          ),
+        ],
+      );
+
+      final payload = await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: plan,
+      );
+
+      expect(payload.rawByCode.containsKey('0x05'), isFalse);
+      expect(payload.rawByCode.containsKey('0x06'), isFalse);
+      final summary = payload.catalog.chunked.firstWhere(
+        (entry) => entry.code == '0x05',
+      );
+      final detail = payload.catalog.chunked.firstWhere(
+        (entry) => entry.code == '0x06',
+      );
+      expect(summary.status, DumpStatus.unknown);
+      expect(detail.status, DumpStatus.rejected);
+      expect(payload.incompleteTypes['0x05'], TypeFetchOutcome.refused);
+      expect(payload.incompleteTypes['0x06'], TypeFetchOutcome.refused);
+      expect(
+        payload.rawByCode['0x01'],
+        isNotEmpty,
+        reason: 'the other types still upload',
+      );
+    });
+
+    test('an unreadable summary leaves both types incomplete', () async {
+      final next = pairStart.add(const Duration(minutes: 1));
+      final summaryBytes = _summaryBlob(
+        pairStart.add(const Duration(minutes: 1)),
+      );
+      final client = FakeBand(
+        workoutSteps: [
+          (
+            raw: Uint8List.fromList([1, 2, 3]),
+            expected: 1,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: pairStart,
+            roundSegments: const <SyncPageAnchor>[],
+          ),
+          (
+            raw: summaryBytes,
+            expected: 1,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: next,
+            roundSegments: const <SyncPageAnchor>[],
+          ),
+          (
+            raw: _detailPage(next),
+            expected: 1,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: next,
+            roundSegments: const <SyncPageAnchor>[],
+          ),
+          (
+            raw: Uint8List(0),
+            expected: 0,
+            outcome: TypeFetchOutcome.complete,
+            roundStart: null,
+            roundSegments: const <SyncPageAnchor>[],
+          ),
+        ],
+      );
+
+      final payload = await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: plan,
+      );
+
+      final summary = payload.catalog.chunked.firstWhere(
+        (entry) => entry.code == '0x05',
+      );
+      expect(summary.status, DumpStatus.ok);
+      expect(summary.bytes, summaryBytes.length);
+      expect(summary.roundSegments.single.roundStart, next);
+      expect(payload.rawByCode['0x05'], summaryBytes);
+      expect(payload.incompleteTypes['0x05'], TypeFetchOutcome.badPage);
+      expect(payload.incompleteTypes['0x06'], TypeFetchOutcome.badPage);
+    });
+  });
+
   group('incomplete types', () {
     test('a clean run lists no incomplete types', () async {
       final payload = await fetchSession(
@@ -192,49 +465,49 @@ void main() {
       final payload = await fetchSession(
         client: FakeBand(
           bytes: const [1, 2, 3, 4],
-          bytesByCode: {0x05: const []},
-          outcomeByCode: {0x05: TypeFetchOutcome.badPage},
+          bytesByCode: {0x13: const []},
+          outcomeByCode: {0x13: TypeFetchOutcome.badPage},
         ),
         deviceMac: null,
         plan: plan,
       );
-      final entry = payload.catalog.chunked.firstWhere((e) => e.code == '0x05');
+      final entry = payload.catalog.chunked.firstWhere((e) => e.code == '0x13');
       expect(entry.status, DumpStatus.unknown);
       expect(entry.bytes, 0);
-      expect(payload.rawByCode.containsKey('0x05'), isFalse);
-      expect(payload.incompleteTypes, {'0x05': TypeFetchOutcome.badPage});
+      expect(payload.rawByCode.containsKey('0x13'), isFalse);
+      expect(payload.incompleteTypes, {'0x13': TypeFetchOutcome.badPage});
     });
 
     test('a refused START is rejected and listed', () async {
       final payload = await fetchSession(
         client: FakeBand(
           bytes: const [1, 2, 3, 4],
-          bytesByCode: {0x06: const []},
-          expectedByCode: {0x06: -1},
-          outcomeByCode: {0x06: TypeFetchOutcome.refused},
+          bytesByCode: {0x25: const []},
+          expectedByCode: {0x25: -1},
+          outcomeByCode: {0x25: TypeFetchOutcome.refused},
         ),
         deviceMac: null,
         plan: plan,
       );
-      final entry = payload.catalog.chunked.firstWhere((e) => e.code == '0x06');
+      final entry = payload.catalog.chunked.firstWhere((e) => e.code == '0x25');
       expect(entry.status, DumpStatus.rejected);
-      expect(payload.incompleteTypes, {'0x06': TypeFetchOutcome.refused});
+      expect(payload.incompleteTypes, {'0x25': TypeFetchOutcome.refused});
     });
 
     test('a malformed START with a known count is still rejected', () async {
       final payload = await fetchSession(
         client: FakeBand(
           bytes: const [1, 2, 3, 4],
-          bytesByCode: {0x06: const []},
-          expectedByCode: {0x06: 5},
-          outcomeByCode: {0x06: TypeFetchOutcome.malformed},
+          bytesByCode: {0x2E: const []},
+          expectedByCode: {0x2E: 5},
+          outcomeByCode: {0x2E: TypeFetchOutcome.malformed},
         ),
         deviceMac: null,
         plan: plan,
       );
-      final entry = payload.catalog.chunked.firstWhere((e) => e.code == '0x06');
+      final entry = payload.catalog.chunked.firstWhere((e) => e.code == '0x2E');
       expect(entry.status, DumpStatus.rejected);
-      expect(payload.incompleteTypes, {'0x06': TypeFetchOutcome.malformed});
+      expect(payload.incompleteTypes, {'0x2E': TypeFetchOutcome.malformed});
     });
 
     test('a timed-out type uploads nothing and is listed', () async {
@@ -254,8 +527,15 @@ void main() {
     test('a fast-charging strap stops the fetch', () async {
       final client = FakeBand(
         bytes: const [1, 2, 3, 4],
-        bytesByCode: {0x05: const []},
-        outcomeByCode: {0x05: TypeFetchOutcome.fastCharge},
+        workoutSteps: [
+          (
+            raw: Uint8List(0),
+            expected: 0,
+            outcome: TypeFetchOutcome.fastCharge,
+            roundStart: null,
+            roundSegments: const <SyncPageAnchor>[],
+          ),
+        ],
       );
       final payload = await fetchSession(
         client: client,
@@ -263,7 +543,8 @@ void main() {
         plan: plan,
       );
 
-      expect(client.requested, [0x01, 0x05]);
+      expect(client.requested, [0x01]);
+      expect(client.exchanges.single.code, 0x05);
       final entries = payload.catalog.chunked;
       expect(entries, hasLength(productionRecordTypes.length));
 

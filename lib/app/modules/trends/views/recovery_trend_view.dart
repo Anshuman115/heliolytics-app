@@ -67,15 +67,7 @@ class RecoveryTrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         _rangeHero(context, period),
-        SizedBox(
-          height: TdSize.sp28,
-          child: note == null
-              ? null
-              : Align(
-                  alignment: Alignment.centerLeft,
-                  child: _note(context, note),
-                ),
-        ),
+        if (note != null) _note(context, note),
         _chartCard(context, trend, period),
         _stats(context),
       ],

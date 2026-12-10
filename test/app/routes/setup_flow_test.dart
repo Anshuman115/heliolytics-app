@@ -8,12 +8,16 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/strap_pairing.dart';
+import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
@@ -48,7 +52,12 @@ class _Onboarded extends OnboardingNotifier {
 }
 
 void main() {
-  setUpAll(() => registerFallbackValue(const UserProfile()));
+  setUpAll(() {
+    registerFallbackValue(const UserProfile());
+    registerFallbackValue(Duration.zero);
+    registerFallbackValue('');
+    registerFallbackValue(BandSessionOp.none);
+  });
 
   late ProviderContainer container;
   late SetupTestServices services;
@@ -56,7 +65,7 @@ void main() {
   late StateProvider<bool> hasKey;
 
   void start({required bool onboarded, required bool key}) {
-    services = SetupTestServices();
+    services = SetupTestServices()..wireScanRow();
     addTearDown(services.dispose);
     pairing = _MockStrapPairing();
     hasKey = StateProvider<bool>((_) => key);
@@ -75,6 +84,7 @@ void main() {
     Get.put(SetupStateService(container), permanent: true);
     Get.put<BandSessionService>(services.band);
     Get.put<ProfileService>(services.profileService);
+    Get.put<SetupPermissions>(services.permissions);
   }
 
   tearDown(() {
@@ -97,6 +107,12 @@ void main() {
           GetPage<void>(
             name: Routes.home,
             page: () => const Center(child: Text('home')),
+            middlewares: [SetupGateMiddleware()],
+          )
+        else if (page.name == Routes.setupBackfillDays)
+          GetPage<void>(
+            name: Routes.setupBackfillDays,
+            page: () => const Center(child: Text('range step')),
             middlewares: [SetupGateMiddleware()],
           )
         else
@@ -175,11 +191,12 @@ void main() {
     expect(find.text('home'), findsOneWidget);
   });
 
-  testWidgets('turned-on Bluetooth Continue opens the permission step', (
+  testWidgets('permission, scan and connect carry setup to the range step', (
     tester,
   ) async {
     size(tester);
     start(onboarded: true, key: true);
+    services.battery = 84;
     when(
       () => services.band.bluetoothState(),
     ).thenAnswer((_) async => BandRadioState.ready);
@@ -193,6 +210,52 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.setupPermission);
-    expect(find.text('Allow nearby devices'), findsOneWidget);
+    expect(find.text('Allow'), findsNWidgets(2));
+    expect(find.text('Needed'), findsOneWidget);
+
+    services.permissionStatus = SetupPermissionStatus.granted;
+    await tester.tap(find.widgetWithText(TdButton, 'Allow'));
+    await tester.pumpAndSettle();
+    expect(find.text('Granted'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.setupScan);
+    expect(find.text('Bluetooth on · searching'), findsOneWidget);
+
+    services.hits.add([
+      const BandScanHit(
+        id: 'AA:BB:CC:DD:A3:F2',
+        name: 'Helio Strap ..A3F2',
+        rssi: -48,
+      ),
+    ]);
+    await tester.pump();
+    services.endScan();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pick your'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TdButton, 'Connect'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.setupConnect);
+    expect(find.text('Handshaking with the strap.'), findsOneWidget);
+    verify(
+      () => services.band.pairWith(
+        'AA:BB:CC:DD:A3:F2',
+        name: 'Helio Strap ..A3F2',
+      ),
+    ).called(1);
+
+    services.completeConnect();
+    await tester.pumpAndSettle();
+    expect(find.text('84% battery.'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.setupBackfillDays);
+    expect(find.text('range step'), findsOneWidget);
   });
 }

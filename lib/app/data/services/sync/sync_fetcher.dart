@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/sync/dump_entry.dart';
@@ -11,6 +12,7 @@ import 'package:heliolytics/app/data/services/sync/sync_log.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
+import 'package:heliolytics/app/data/services/sync/workout_pair_fetcher.dart';
 
 /// Fetches every production record type over a connected [client] and returns
 /// the finished session in memory. Throws [BandLinkDisconnectedException] when
@@ -29,8 +31,50 @@ Future<SyncPayload> fetchSession({
 
   for (var i = 0; i < productionRecordTypes.length; i++) {
     final type = productionRecordTypes[i];
+    // 0x06 is fetched with 0x05 as one pair at one cursor.
+    if (type.code == WorkoutPairFetcher.detailCode) continue;
     syncLog('Fetching ${type.key} (${type.label}) ...');
     try {
+      if (type.code == WorkoutPairFetcher.summaryCode) {
+        final detailType = strapRecordType(WorkoutPairFetcher.detailCode)!;
+        final job = await WorkoutPairFetcher(
+          fetchExchange: client.fetchExchange,
+          log: syncLog,
+        ).fetch(
+          // Both types share one cursor from this ticket on, so the earlier
+          // server mark is the only start that loses no workout.
+          _earlier(
+            SyncWindow.sinceForType(plan, type.key),
+            SyncWindow.sinceForType(plan, detailType.key),
+          ),
+        );
+        if (job.outcome == TypeFetchOutcome.disconnected) {
+          throw const BandLinkDisconnectedException();
+        }
+        entries.addAll(_workoutEntries(job, type, detailType));
+        if (!job.failed && job.summaryRaw.isNotEmpty) {
+          rawByCode[type.key] = job.summaryRaw;
+        }
+        if (!job.failed && job.detailRaw.isNotEmpty) {
+          rawByCode[detailType.key] = job.detailRaw;
+        }
+        if (job.failed) {
+          incompleteTypes[type.key] = job.outcome;
+          incompleteTypes[detailType.key] = job.outcome;
+        } else if (job.incomplete != null) {
+          incompleteTypes[type.key] = job.incomplete!;
+          incompleteTypes[detailType.key] = job.incomplete!;
+        }
+        if (job.outcome == TypeFetchOutcome.fastCharge) {
+          for (final rest in productionRecordTypes.skip(i + 1)) {
+            if (rest.code == WorkoutPairFetcher.detailCode) continue;
+            entries.add(_unfetched(rest));
+            incompleteTypes[rest.key] = TypeFetchOutcome.fastCharge;
+          }
+          break;
+        }
+        continue;
+      }
       final fetched = await client.fetchCode(
         type.code,
         SyncWindow.sinceForType(plan, type.key),
@@ -53,6 +97,12 @@ Future<SyncPayload> fetchSession({
     } catch (e) {
       syncLog('  ✗ ${type.key}: ERROR — $e');
       entries.add(_unfetched(type));
+      incompleteTypes[type.key] = TypeFetchOutcome.failed;
+      if (type.code == WorkoutPairFetcher.summaryCode) {
+        final detailType = strapRecordType(WorkoutPairFetcher.detailCode)!;
+        entries.add(_unfetched(detailType));
+        incompleteTypes[detailType.key] = TypeFetchOutcome.failed;
+      }
     }
   }
 
@@ -98,6 +148,7 @@ DumpEntry _entryFor(StrapRecordType type, TypeFetchResult fetched) {
     case TypeFetchOutcome.fastCharge:
     case TypeFetchOutcome.pageBudget:
     case TypeFetchOutcome.writeFailed:
+    case TypeFetchOutcome.failed:
       if (raw.isEmpty) {
         syncLog('  ✗ ${type.key}: ${fetched.outcome.name}');
         final refusal =
@@ -134,20 +185,80 @@ DumpEntry _entry(
   StrapRecordType type,
   TypeFetchResult fetched,
   DumpStatus status,
+) => _rawEntry(
+  type,
+  fetched.raw,
+  status,
+  fetched.roundStart,
+  fetched.roundSegments,
+);
+
+DumpEntry _rawEntry(
+  StrapRecordType type,
+  Uint8List raw,
+  DumpStatus status,
+  DateTime? roundStart,
+  List<SyncPageAnchor> roundSegments,
+) => DumpEntry(
+  code: type.key,
+  status: status,
+  // Catalog `samples` has always been bytes / 4 whatever the record size;
+  // kept so catalog.json values do not change.
+  samples: raw.length ~/ 4,
+  bytes: raw.length,
+  file: type.rawFileName,
+  roundStart: roundStart,
+  roundSegments: roundSegments,
+);
+
+/// Catalog entries for the workout job, in fetch order. A failed exchange
+/// stores nothing from its run: the type that failed reports why, and the
+/// other type stays unknown.
+List<DumpEntry> _workoutEntries(
+  WorkoutPairFetchResult job,
+  StrapRecordType summary,
+  StrapRecordType detail,
 ) {
-  final raw = fetched.raw;
-  return DumpEntry(
-    code: type.key,
-    status: status,
-    // Catalog `samples` has always been bytes / 4 whatever the record size;
-    // kept so catalog.json values do not change.
-    samples: raw.length ~/ 4,
-    bytes: raw.length,
-    file: type.rawFileName,
-    roundStart: fetched.roundStart,
-    roundSegments: fetched.roundSegments,
-  );
+  if (job.failedStep == WorkoutPairStep.summary) {
+    return [
+      _failedExchangeEntry(summary, job.outcome),
+      _unfetched(detail),
+    ];
+  }
+  if (job.failedStep == WorkoutPairStep.detail) {
+    return [
+      _unfetched(summary),
+      _failedExchangeEntry(detail, job.outcome),
+    ];
+  }
+  return [
+    _rawEntry(
+      summary,
+      job.summaryRaw,
+      job.summaryRaw.isEmpty ? DumpStatus.empty : DumpStatus.ok,
+      job.summaryRoundStart,
+      job.summarySegments,
+    ),
+    _rawEntry(
+      detail,
+      job.detailRaw,
+      job.detailRaw.isEmpty ? DumpStatus.empty : DumpStatus.ok,
+      job.detailRoundStart,
+      job.detailSegments,
+    ),
+  ];
 }
+
+DumpEntry _failedExchangeEntry(StrapRecordType type, TypeFetchOutcome outcome) =>
+    _entryFor(type, (
+      raw: Uint8List(0),
+      expected: -1,
+      outcome: outcome,
+      roundStart: null,
+      roundSegments: const <SyncPageAnchor>[],
+    ));
+
+DateTime _earlier(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
 
 DumpEntry _unfetched(StrapRecordType type) =>
     DumpEntry(code: type.key, status: DumpStatus.unknown, samples: 0, bytes: 0);

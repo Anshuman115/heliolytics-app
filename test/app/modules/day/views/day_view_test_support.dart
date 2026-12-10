@@ -58,6 +58,15 @@ class DayViewFixture {
     );
   }
 
+  void bigDay() {
+    _dayKey = dayToday;
+    _stub(
+      days: _days(dayToday, selectedLoad: 30, baseline: 10),
+      heartRate: _zoneHeartRate(),
+      activities: _todayActivities(),
+    );
+  }
+
   void pastDay() {
     _dayKey = dayPast;
     _stub(

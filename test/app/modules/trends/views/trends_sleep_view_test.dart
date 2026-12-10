@@ -118,6 +118,25 @@ void main() {
     expect(find.byType(BarChart), findsOneWidget);
   });
 
+  testWidgets('Sleep M leaves no empty note slot between hero and chart', (
+    tester,
+  ) async {
+    await _pump(tester, TrendPeriod.week);
+    final withNote =
+        tester.getTopLeft(find.byType(BarChart)).dy -
+        tester.getBottomLeft(find.text('80')).dy;
+    final noteHeight = tester.getSize(find.text('one short night')).height;
+
+    resetGetx();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _pump(tester, TrendPeriod.month);
+    final withoutNote =
+        tester.getTopLeft(find.byType(BarChart)).dy -
+        tester.getBottomLeft(find.text('82')).dy;
+
+    expect(withNote - withoutNote, noteHeight + TdSize.sp10);
+  });
+
   testWidgets('Sleep 6M shows the six-month average and stats', (tester) async {
     await _pump(tester, TrendPeriod.sixMonths);
 

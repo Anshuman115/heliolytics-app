@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
@@ -38,6 +41,8 @@ class _AppLifecycleScopeState extends ConsumerState<AppLifecycleScope>
     switch (state) {
       case AppLifecycleState.resumed:
         band.onAppResumed();
+        // At most one alert activation per resume; the service serializes it.
+        unawaited(ref.read(bandAlertsProvider.notifier).onAppResumed());
         refreshTodayDayKey(ref);
         _checkBluetooth();
       case AppLifecycleState.paused:

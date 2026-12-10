@@ -4,6 +4,16 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 const String bandAlertsMethodChannel = 'com.heliolytics/band_alerts';
 const String bandAlertsEventChannel = 'com.heliolytics/band_alerts_events';
 
+/// The platform supports the foreground service but could not start it.
+class BandAlertsServiceStartException implements Exception {
+  const BandAlertsServiceStartException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Android foreground service, notification-listener queries and platform
 /// events for band alerts.
 class BandAlertsPlatform {
@@ -15,19 +25,27 @@ class BandAlertsPlatform {
 
   static Stream<dynamic> eventStream() => _events.receiveBroadcastStream();
 
+  /// Starts the foreground service and confirms it is running. Throws on a
+  /// platform that supports it and could not start it; an unsupported platform
+  /// is not a failure.
   static Future<void> startForeground() async {
     try {
       await _channel.invokeMethod<void>('startForegroundService');
-    } on PlatformException {
-      // Non-Android or unsupported — ignore.
+    } on MissingPluginException {
+      // Not an Android build; there is no service to start.
+    } on PlatformException catch (e) {
+      _log('foreground service start failed: ${e.code} ${e.message}');
+      throw BandAlertsServiceStartException(e.message ?? e.code);
     }
   }
 
   static Future<void> stopForeground() async {
     try {
       await _channel.invokeMethod<void>('stopForegroundService');
-    } on PlatformException {
-      // Non-Android or unsupported — ignore.
+    } on MissingPluginException {
+      // Nothing to stop.
+    } on PlatformException catch (e) {
+      _log('foreground service stop failed: $e');
     }
   }
 
