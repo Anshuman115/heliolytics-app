@@ -328,6 +328,7 @@ class TrendsService {
       latestAt: latest?.sampledAt,
       latestValue: latest?.value,
       hours: _hours(samples),
+      halfHours: _halfHours(samples),
       wholeDay: StressZoneBreakdown.fromSamples(samples),
       duringSleep: StressZoneBreakdown.fromSamples(
         _samplesInSessions([...previousSamples, ...samples], sessions),
@@ -643,6 +644,22 @@ class TrendsService {
         StressHourPoint(
           hour: hour,
           value: _mean(buckets[hour] ?? const <double>[]),
+        ),
+    ];
+  }
+
+  List<StressHourPoint> _halfHours(List<HealthSample> samples) {
+    final buckets = <int, List<double>>{};
+    for (final sample in samples) {
+      final local = sample.sampledAt.toLocal();
+      final halfHour = local.hour * 2 + (local.minute >= 30 ? 1 : 0);
+      (buckets[halfHour] ??= []).add(sample.value);
+    }
+    return [
+      for (var halfHour = 0; halfHour < 48; halfHour++)
+        StressHourPoint(
+          hour: halfHour,
+          value: _mean(buckets[halfHour] ?? const <double>[]),
         ),
     ];
   }

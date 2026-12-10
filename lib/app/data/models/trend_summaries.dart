@@ -146,7 +146,8 @@ class SleepDaySummary {
 class StressHourPoint {
   const StressHourPoint({required this.hour, this.value});
 
-  /// Asia/Kolkata wall-clock hour, 0 to 23.
+  /// Asia/Kolkata wall-clock hour, 0 to 23. In [StressDaySummary.halfHours]
+  /// the same field carries the half-hour index, 0 to 47.
   final int hour;
   final double? value;
 }
@@ -212,6 +213,7 @@ class StressDaySummary {
     this.latestAt,
     this.latestValue,
     this.hours = const [],
+    this.halfHours = const [],
     this.wholeDay = const StressZoneBreakdown.empty(),
     this.duringSleep = const StressZoneBreakdown.empty(),
     this.sleep,
@@ -228,6 +230,11 @@ class StressDaySummary {
 
   /// 24 bars, local hours with no reading left null.
   final List<StressHourPoint> hours;
+
+  /// 48 bars of the local day, index 0 to 47 where 0 is 00:00 and 47 is
+  /// 23:30. Each point's [StressHourPoint.hour] is the half-hour index, and
+  /// a half hour with no reading is null.
+  final List<StressHourPoint> halfHours;
   final StressZoneBreakdown wholeDay;
   final StressZoneBreakdown duringSleep;
 

@@ -387,6 +387,34 @@ void main() {
       expect(summary.sleep, isNotNull);
     });
 
+    test('buckets samples into half hours of the local day', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {
+          'days': [_dailyDay(_dayKey, stressAvg: 32)],
+        }),
+      );
+      _mockSleepDay(mocked, truncated: false);
+      _mockSeries(mocked, _previousKey, const []);
+      _mockSeries(mocked, _dayKey, [
+        _sample(_localIso(0, 10), 20),
+        _sample(_localIso(0, 40), 40),
+        _sample(_localIso(22, 40), 60),
+      ]);
+
+      final summary = await _service(mocked.dio).stressDay(_dayKey);
+
+      expect(summary.halfHours, hasLength(48));
+      expect(summary.halfHours.first.hour, 0);
+      expect(summary.halfHours.first.value, 20);
+      expect(summary.halfHours[1].value, 40);
+      expect(summary.halfHours[2].value, isNull);
+      expect(summary.halfHours[45].hour, 45);
+      expect(summary.halfHours[45].value, 60);
+      expect(summary.halfHours[46].value, isNull);
+    });
+
     test('a server failure on the series route is reported', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
@@ -585,6 +613,10 @@ Map<String, dynamic> _sample(String at, num value) => {
   'at': at,
   'value': value,
 };
+
+/// A UTC instant whose local wall-clock time is [hour]:[minute].
+String _localIso(int hour, int minute) =>
+    DateTime(2026, 11, 30, hour, minute).toUtc().toIso8601String();
 
 HealthSample _healthSample(String at, double value) => HealthSample(
   metric: HealthSeries.stress,

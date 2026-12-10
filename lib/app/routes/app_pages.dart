@@ -7,7 +7,6 @@ import 'package:heliolytics/band_alerts/band_alerts_call_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_settings_screen.dart';
 import 'package:heliolytics/health/detail/metric_detail_screen.dart';
 import 'package:heliolytics/health/monitor/health_monitor_screen.dart';
-import 'package:heliolytics/health/stress/stress_monitor_screen.dart';
 import 'package:heliolytics/app/modules/setup/bindings/connect_binding.dart';
 import 'package:heliolytics/app/modules/setup/bindings/find_strap_binding.dart';
 import 'package:heliolytics/app/modules/setup/bindings/permission_binding.dart';
@@ -35,6 +34,8 @@ import 'package:heliolytics/app/modules/body/bindings/body_binding.dart';
 import 'package:heliolytics/app/modules/body/views/body_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
 import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
+import 'package:heliolytics/app/modules/stress/bindings/stress_binding.dart';
+import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
 import 'package:heliolytics/app/modules/trends/bindings/trends_binding.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
@@ -61,14 +62,15 @@ abstract final class AppPages {
       binding: ActivityBinding(),
     ),
     _page(Routes.bodyPattern, () => const BodyView(), binding: BodyBinding()),
+    _page(
+      Routes.stressPattern,
+      () => const StressView(),
+      binding: StressBinding(),
+    ),
     _page(Routes.trends, () => const TrendsView(), binding: TrendsBinding()),
     _page(
       Routes.healthMonitorPattern,
       () => HealthMonitorScreen(dayKey: _param(Routes.dayKeyParam)),
-    ),
-    _page(
-      Routes.stressPattern,
-      () => StressMonitorScreen(dayKey: _param(Routes.dayKeyParam)),
     ),
     _page(
       Routes.metricPattern,
