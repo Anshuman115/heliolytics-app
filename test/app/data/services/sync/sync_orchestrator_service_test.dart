@@ -18,6 +18,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
+import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
@@ -182,9 +183,10 @@ const _snapshot = HealthConfigSnapshot(
 );
 
 class _Harness {
-  _Harness({AuthKeyStorage? auth})
+  _Harness({AuthKeyStorage? auth, this.encoder})
     : auth = auth ?? AuthKeyStorage(store: MemoryStore());
 
+  final IngestRequestEncoder? encoder;
   late SyncOrchestratorService service;
   late final BandSessionService band;
   final _FakeSession session = _FakeSession();
@@ -204,8 +206,12 @@ class _Harness {
   _FetchLink get link => session.current!;
 }
 
-Future<_Harness> _harness({bool paired = true, AuthKeyStorage? auth}) async {
-  final h = _Harness(auth: auth);
+Future<_Harness> _harness({
+  bool paired = true,
+  AuthKeyStorage? auth,
+  IngestRequestEncoder? encoder,
+}) async {
+  final h = _Harness(auth: auth, encoder: encoder);
   if (paired) {
     await h.auth.save('0102030405060708090a0b0c0d0e0f10');
     await h.auth.saveMac('AA:BB:CC:DD:EE:FF');
@@ -232,6 +238,7 @@ Future<_Harness> _harness({bool paired = true, AuthKeyStorage? auth}) async {
       h.afterUploads++;
     },
     invalidation: h.invalidation,
+    encoder: h.encoder,
     now: () => h.now,
     delay: (_) async {},
   );
@@ -709,6 +716,77 @@ void main() {
       expect((outcome as SyncFailed).message, contains('No upload'));
       expect(h.service.lastError.value, isNull);
       expect(h.repository.requests, isEmpty);
+    });
+  });
+
+  group('split uploads', () {
+    // A budget of 4 KiB keeps two 3000-byte types in separate parts.
+    IngestRequestEncoder smallEncoder() =>
+        IngestRequestEncoder(maxBytes: 256 * 1024 + 4096);
+
+    Map<int, TypeFetchResult> overBudget() => {
+      _hr: _result(List.filled(3000, 1)),
+      _stress: _result(List.filled(3000, 2)),
+    };
+
+    test('a two-part upload sends both in order and refreshes once', () async {
+      final h = await _harness(encoder: smallEncoder());
+      h.session.results = overBudget();
+
+      final outcome = await h.service.connect();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect((outcome as SyncAccepted).partial, isFalse);
+      expect(h.repository.requests, hasLength(2));
+      final first = h.repository.requests[0];
+      final second = h.repository.requests[1];
+      expect(second.sessionId, '${first.sessionId}-p2');
+      expect(_bodyText(first.body), contains('name="0x01_raw.bin"'));
+      expect(_bodyText(first.body), isNot(contains('name="0x13_raw.bin"')));
+      expect(_bodyText(second.body), contains('name="0x13_raw.bin"'));
+      expect(_bodyText(second.body), isNot(contains('name="0x01_raw.bin"')));
+      expect(_bodyText(first.body), contains('"strapConfig"'));
+      expect(_bodyText(second.body), isNot(contains('"strapConfig"')));
+      expect(h.afterUploads, 1);
+      expect(h.service.hasPendingUpload, isFalse);
+      expect(h.service.lastError.value, isNull);
+    });
+
+    test('a refused part 2 stays pending and the retry sends only part 2', () async {
+      final h = await _harness(encoder: smallEncoder());
+      h.session.results = overBudget();
+      h.repository.respond = (request) {
+        if (request.sessionId.endsWith('-p2')) {
+          throw TimeoutException('no answer');
+        }
+        return IngestResult(sessionId: request.sessionId, complete: true);
+      };
+
+      final failed = await h.service.connect();
+
+      expect((failed as SyncFailed).canRetryUpload, isTrue);
+      expect(failed.hasPendingUpload, isTrue);
+      expect(h.repository.requests, hasLength(2));
+      expect(h.afterUploads, 0);
+
+      h.repository.respond = (request) =>
+          IngestResult(sessionId: request.sessionId, complete: true);
+      final retried = await h.service.retryLastUpload();
+
+      expect(retried, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(3));
+      expect(
+        h.repository.requests[2].sessionId,
+        h.repository.requests[1].sessionId,
+      );
+      expect(
+        h.repository.requests[2].sessionId,
+        isNot(h.repository.requests[0].sessionId),
+      );
+      expect(h.repository.requests[2].body, h.repository.requests[1].body);
+      expect(h.afterUploads, 1);
+      expect(h.service.hasPendingUpload, isFalse);
+      expect(h.service.lastError.value, isNull);
     });
   });
 

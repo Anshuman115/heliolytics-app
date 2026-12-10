@@ -20,6 +20,7 @@ import 'package:heliolytics/app/data/services/sync/sync_committer.dart';
 import 'package:heliolytics/app/data/services/sync/sync_fetcher.dart';
 import 'package:heliolytics/app/data/services/sync/sync_log.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
+import 'package:heliolytics/app/data/services/sync/sync_payload_split.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
@@ -80,6 +81,9 @@ class SyncOrchestratorService extends GetxService {
 
   /// At most one upload is held for a manual retry.
   PendingUpload? _pending;
+
+  /// The parts after [_pending], in send order.
+  final List<PendingUpload> _queue = [];
   bool _running = false;
 
   /// The current or last run. Busy UI reads this, never the strap lease.
@@ -162,13 +166,12 @@ class SyncOrchestratorService extends GetxService {
   /// Sends the held upload again, with no strap and no new fetch.
   Future<SyncRunOutcome> retryLastUpload() async {
     if (_running) return _refuse(_busyMessage);
-    final pending = _pending;
-    if (pending == null) {
+    if (_pending == null) {
       return const SyncFailed('No upload is waiting. Sync first.');
     }
     _running = true;
     try {
-      final outcome = await _upload(pending);
+      final outcome = await _uploadAll();
       return _finish(outcome);
     } catch (e) {
       syncLog('✗ unexpected retry failure', error: e);
@@ -196,7 +199,7 @@ class SyncOrchestratorService extends GetxService {
       }
       final waiting = _pending;
       if (waiting != null) {
-        final retried = await _upload(waiting);
+        final retried = await _uploadAll();
         if (retried is! SyncAccepted) return _finish(retried);
         _enter(SyncPhase.connecting);
       }
@@ -240,9 +243,12 @@ class SyncOrchestratorService extends GetxService {
             : SyncFailed(_noDataMessage, missingTypes: missing);
       } else {
         try {
-          final pending = await _prepare(payload, missing);
-          _pending = pending;
-          outcome = await _upload(pending);
+          final parts = await _prepare(payload, missing);
+          _pending = parts.first;
+          _queue
+            ..clear()
+            ..addAll(parts.skip(1));
+          outcome = await _uploadAll();
         } on ApiNotConfigured {
           outcome = const SyncFailed(cloudApiNotConfiguredMessage);
         } on IngestEncodingException catch (e) {
@@ -325,21 +331,53 @@ class SyncOrchestratorService extends GetxService {
     return plan;
   }
 
-  Future<PendingUpload> _prepare(
+  Future<List<PendingUpload>> _prepare(
     SyncPayload payload,
     Map<String, TypeFetchOutcome> missing,
   ) async {
     final destination = await _repository().destination();
     if (destination == null) throw const ApiNotConfigured();
-    final encoded = await _encoder.encode(payload);
-    return PendingUpload(
-      sessionId: encoded.sessionId,
-      body: encoded.body,
-      contentType: encoded.contentType,
-      destination: destination,
-      deviceMac: payload.session.deviceMac,
-      missingTypes: missing,
+    final parts = splitForUpload(
+      payload,
+      budgetBytes: _encoder.uploadBudget,
     );
+    final uploads = <PendingUpload>[];
+    for (final part in parts) {
+      final encoded = await _encoder.encode(part);
+      uploads.add(
+        PendingUpload(
+          sessionId: encoded.sessionId,
+          body: encoded.body,
+          contentType: encoded.contentType,
+          destination: destination,
+          deviceMac: part.session.deviceMac,
+          missingTypes: missing,
+        ),
+      );
+    }
+    return List.unmodifiable(uploads);
+  }
+
+  /// Sends the pending part and every queued part after it, in order. A
+  /// refused part stops the run with that part still pending.
+  Future<SyncRunOutcome> _uploadAll() async {
+    var partial = false;
+    final partialCodes = <String>{};
+    while (true) {
+      final outcome = await _upload(_pending!);
+      if (outcome is! SyncAccepted) return outcome;
+      partial = partial || outcome.partial;
+      partialCodes.addAll(outcome.partialCodes);
+      if (_queue.isEmpty) {
+        return SyncAccepted(
+          partial: partial,
+          partialCodes: List.unmodifiable(partialCodes),
+          refreshFailed: outcome.refreshFailed,
+          missingTypes: outcome.missingTypes,
+        );
+      }
+      _pending = _queue.removeAt(0);
+    }
   }
 
   /// Sends [pending] once. The strap is not used and the pending bytes are
@@ -366,10 +404,14 @@ class SyncOrchestratorService extends GetxService {
             missingTypes: pending.missingTypes,
           );
         }
-        _pending = null;
-        await _auth.completeSetup();
-        await _auth.clearFirstSyncDays();
-        final refreshFailed = await _refresh();
+        final lastPart = _queue.isEmpty;
+        if (lastPart) {
+          _pending = null;
+          _queue.clear();
+          await _auth.completeSetup();
+          await _auth.clearFirstSyncDays();
+        }
+        final refreshFailed = lastPart ? await _refresh() : false;
         return SyncAccepted(
           partial: !result.complete || pending.missingTypes.isNotEmpty,
           partialCodes: result.partialCodes,
@@ -383,6 +425,7 @@ class SyncOrchestratorService extends GetxService {
       ):
         if (error is StaleUploadTarget || !identical(_pending, pending)) {
           _pending = null;
+          _queue.clear();
           return const SyncFailed(
             _settingsChangedMessage,
             recovery: SyncRecovery.openSettings,
@@ -390,6 +433,7 @@ class SyncOrchestratorService extends GetxService {
         }
         if (!retryable) {
           _pending = null;
+          _queue.clear();
           return SyncFailed(
             _uploadMessage(error),
             recovery: needsSettings
@@ -461,6 +505,7 @@ class SyncOrchestratorService extends GetxService {
   void _dropPendingUpload() {
     if (_pending == null) return;
     _pending = null;
+    _queue.clear();
     syncLog('• pending upload dropped: Cloud API settings changed');
   }
 
