@@ -17,6 +17,8 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-08-01';
 const _route = '$_baseUrl/api/activities?from=$_dayKey&to=$_dayKey';
+const _rangeRoute =
+    '$_baseUrl/api/activities?from=2026-07-03&to=2026-08-01';
 const _detailPath = '/api/activities/act_01J';
 const _detailRoute = '$_baseUrl$_detailPath';
 const _detailFixtureAsset = 'assets/fixtures/routes/activities-id.json';
@@ -71,6 +73,34 @@ void main() {
       });
 
       expect(await _service(mocked.dio).fetchDay(_dayKey), isEmpty);
+    });
+
+    test('fetchRange sends its from and to keys', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_rangeRoute, (server) {
+        server.reply(200, {
+          'activities': [
+            {
+              'kind': 'workout',
+              'dayKey': '2026-08-01',
+              'startedAt': '2026-08-01T06:00:00Z',
+              'endedAt': '2026-08-01T06:45:00Z',
+              'durationSec': 2700,
+              'sportType': 1,
+              'sportName': 'Run',
+              'hasDetail': true,
+            },
+          ],
+        });
+      });
+
+      final activities = await _service(mocked.dio).fetchRange(
+        '2026-07-03',
+        '2026-08-01',
+      );
+
+      expect(activities, hasLength(1));
+      expect(activities.single.sportName, 'Run');
     });
 
     test('a null activities value is a malformed response', () async {

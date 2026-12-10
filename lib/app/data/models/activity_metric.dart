@@ -2,6 +2,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'package:heliolytics/app/core/utils/sport_labels.dart';
 import 'package:heliolytics/app/data/models/json_converters.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 
 part 'activity_metric.g.dart';
 
@@ -45,6 +46,9 @@ class ActivityMetric {
     this.maxHr,
     this.minHr,
     this.steps,
+    this.distanceM,
+    this.sets,
+    this.sportId,
   });
 
   @JsonKey(fromJson: ActivityKind.fromWire)
@@ -71,7 +75,28 @@ class ActivityMetric {
   final int? minHr;
   final int? steps;
 
+  /// The workout distance, when the server sends one.
+  @JsonKey(includeIfNull: false)
+  final double? distanceM;
+
+  /// The number of sets a strength workout logged, when the server sends it.
+  @JsonKey(includeIfNull: false)
+  final int? sets;
+
+  /// The phone sport id the workout was recorded with; absent for a workout
+  /// recorded on the strap alone.
+  @JsonKey(includeIfNull: false)
+  final String? sportId;
+
   String get title => sportName.isEmpty ? sportLabel(sportType) : sportName;
+
+  /// The catalog sport behind this workout: its phone sport id when the server
+  /// sends one, otherwise the sport of its strap type.
+  Sport? get sport {
+    final id = sportId;
+    if (id != null) return sportById(id);
+    return sportForStrapType(sportType);
+  }
 
   factory ActivityMetric.fromJson(Map<String, dynamic> json) =>
       _$ActivityMetricFromJson(json);

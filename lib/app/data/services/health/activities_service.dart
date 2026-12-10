@@ -11,11 +11,15 @@ class ActivitiesService extends ApiService {
   /// 404.
   static const String detailFixture = 'activities-id';
 
-  Future<List<ActivityMetric>> fetchDay(String dayKey) async {
+  Future<List<ActivityMetric>> fetchDay(String dayKey) =>
+      fetchRange(dayKey, dayKey);
+
+  /// Activities whose day is in the inclusive range [fromKey] to [toKey].
+  Future<List<ActivityMetric>> fetchRange(String fromKey, String toKey) async {
     const path = '/api/activities';
     final data = await getJsonObject(
       path,
-      query: {'from': dayKey, 'to': dayKey},
+      query: {'from': fromKey, 'to': toKey},
     );
     return parseModel(path, () {
       final activities = requireList(data, 'activities', path);
