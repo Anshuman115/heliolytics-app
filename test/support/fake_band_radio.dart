@@ -7,6 +7,8 @@ class FakeBandRadio implements BandRadio {
 
   BandRadioState state;
   int checks = 0;
+  int adapterChecks = 0;
+  int turnOns = 0;
   int listeners = 0;
   final _changes = StreamController<BandRadioState>.broadcast();
 
@@ -15,6 +17,15 @@ class FakeBandRadio implements BandRadio {
     checks++;
     return state;
   }
+
+  @override
+  Future<BandRadioState> adapterState() async {
+    adapterChecks++;
+    return state;
+  }
+
+  @override
+  Future<void> turnOn() async => turnOns++;
 
   @override
   Stream<BandRadioState> get changes => Stream<BandRadioState>.multi((

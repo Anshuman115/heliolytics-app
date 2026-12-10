@@ -93,6 +93,17 @@ class BandSessionService extends GetxService {
   BandSessionSnapshot get _state => snapshot.value;
   set _state(BandSessionSnapshot next) => snapshot.value = next;
 
+  /// The phone's Bluetooth state, without a permission check. Setup reads the
+  /// radio before the Nearby permission is asked for.
+  Future<BandRadioState> bluetoothState() => _radio.adapterState();
+
+  /// Bluetooth turning on ([BandRadioState.ready]) or off.
+  Stream<BandRadioState> get bluetoothChanges => _radio.changes;
+
+  /// Asks the phone to turn Bluetooth on; the change arrives on
+  /// [bluetoothChanges].
+  Future<void> turnBluetoothOn() => _radio.turnOn();
+
   @override
   void onClose() {
     _invalidate();
