@@ -104,18 +104,18 @@ void main() {
       expect(controller.state, RecoveryState.scored);
       expect(controller.strapState, StrapReadState.both);
       expect(controller.dayLabel, 'Mon 30 Nov');
-      expect(controller.heroValue, '78');
-      expect(controller.verdictLabel, 'Push');
-      expect(controller.note, 'sleep carried you');
-      expect(controller.contributors.map((row) => row.label), [
-        'HRV',
-        'Resting HR',
-        'Breath',
-        'Sleep',
+      expect(controller.score, 78);
+      expect(controller.day.value!.verdict, Verdict.push);
+      expect(controller.bandIsLow, isFalse);
+      expect(controller.contributors.map((row) => row.name), [
+        'hrv',
+        'sleeping_hr',
+        'resp_rate',
+        'sleep',
       ]);
       expect(controller.contributors.map((row) => row.value), [
-        '52 ms',
-        '54 bpm',
+        '52',
+        '54',
         '14.2',
         '86',
       ]);
@@ -125,20 +125,25 @@ void main() {
         '+0.1',
         '+9',
       ]);
-      expect(controller.baselineAverageText, '71 avg');
-      expect(controller.baselineCenterText, 'Baseline 71');
-      expect(controller.baselineNightsText, '26 nights scored.');
-      expect(controller.todayText, 'Today 78');
-      expect(controller.learningDaysText, isNull);
+      expect(controller.baselineAverage, 71);
+      expect(controller.baselineNightsScored, 26);
+      expect(controller.learningNights, isNull);
       expect(controller.rawSignals, isEmpty);
       expect(controller.strapRead!.score, 91);
+      expect(controller.strapRead!.scores.map((row) => row.name), [
+        'hrv',
+        'skin_temp',
+        'resting_hr',
+        'breathing',
+      ]);
       expect(controller.strapRead!.scores.map((row) => row.value), [
         '89',
         '100',
         '86',
         '100',
       ]);
-      expect(controller.strapRead!.foot, 'Sleep HRV 62 ms · RHR 66');
+      expect(controller.strapRead!.sleepHrvMs, 62);
+      expect(controller.strapRead!.sleepRhrBpm, 66);
     });
 
     test('low: a low band picks its own note', () async {
@@ -158,9 +163,9 @@ void main() {
       await controller.load();
 
       expect(controller.state, RecoveryState.scored);
-      expect(controller.heroValue, '38');
-      expect(controller.verdictLabel, 'Rest');
-      expect(controller.note, 'body is fighting');
+      expect(controller.score, 38);
+      expect(controller.day.value!.verdict, Verdict.rest);
+      expect(controller.bandIsLow, isTrue);
     });
 
     test('estimate only: raw signals replace contributors', () async {
@@ -184,25 +189,24 @@ void main() {
 
       expect(controller.state, RecoveryState.calibrating);
       expect(controller.strapState, StrapReadState.estimateOnly);
-      expect(controller.heroValue, 'Learning');
-      expect(controller.verdictLabel, isNull);
-      expect(controller.note, 'learning you');
-      expect(controller.learningDaysText, '6 of 14');
+      expect(controller.score, isNull);
+      expect(controller.day.value!.verdict, isNull);
+      expect(controller.learningNights, 6);
       expect(controller.contributors, isEmpty);
-      expect(controller.rawSignals.map((row) => row.label), [
-        'HRV',
-        'Resting HR',
-        'Breath',
-        'Sleep',
+      expect(controller.rawSignals.map((row) => row.name), [
+        'hrv',
+        'sleeping_hr',
+        'resp_rate',
+        'sleep',
       ]);
       expect(controller.rawSignals.map((row) => row.value), [
-        '48 ms',
-        '56 bpm',
+        '48',
+        '56',
         '14.8',
         '7h 12m',
       ]);
-      expect(controller.baselineAverageText, isNull);
-      expect(controller.baselineNightsText, isNull);
+      expect(controller.baselineAverage, isNull);
+      expect(controller.baselineNightsScored, isNull);
       expect(controller.strapRead!.score, 91);
     });
 
@@ -217,7 +221,7 @@ void main() {
       expect(controller.state, RecoveryState.scored);
       expect(controller.strapState, StrapReadState.noneToday);
       expect(controller.strapRead, isNull);
-      expect(controller.heroValue, '78');
+      expect(controller.score, 78);
     });
 
     test('no baseline: raw signals and no baseline numbers', () async {
@@ -239,9 +243,8 @@ void main() {
       await controller.load();
 
       expect(controller.state, RecoveryState.noBaseline);
-      expect(controller.heroValue, 'No baseline');
-      expect(controller.note, 'no baseline to compare');
-      expect(controller.baselineAverageText, isNull);
+      expect(controller.score, isNull);
+      expect(controller.baselineAverage, isNull);
       expect(controller.rawSignals.last.value, '7h 04m');
     });
 
@@ -268,13 +271,11 @@ void main() {
         await controller.load();
 
         expect(controller.state, RecoveryState.noHrv);
-        expect(controller.heroValue, 'No HRV');
-        expect(controller.note, 'check the strap fit');
+        expect(controller.score, isNull);
         expect(controller.rawSignals.first.value, '—');
         expect(controller.rawSignals.last.value, '86');
-        expect(controller.baselineNightsText, '30 nights');
-        expect(controller.baselineCenterText, 'Baseline 71');
-        expect(controller.todayText, 'Today —');
+        expect(controller.baselineNightsScored, 30);
+        expect(controller.baselineAverage, 71);
       },
     );
 
@@ -285,8 +286,7 @@ void main() {
       await controller.load();
 
       expect(controller.state, RecoveryState.nothingStored);
-      expect(controller.heroValue, 'Nothing stored');
-      expect(controller.note, 'No metrics for this day.');
+      expect(controller.score, isNull);
       expect(controller.contributors, isEmpty);
       expect(controller.strapState, StrapReadState.noneToday);
     });
@@ -301,8 +301,7 @@ void main() {
       expect(controller.status.value, LoadStatus.loading);
       expect(controller.state, RecoveryState.loading);
       expect(controller.strapState, StrapReadState.loading);
-      expect(controller.heroValue, isNull);
-      expect(controller.note, isNull);
+      expect(controller.score, isNull);
 
       pending.complete(_day());
       await load;
@@ -341,8 +340,7 @@ void main() {
 
       expect(controller.status.value, LoadStatus.failed);
       expect(controller.state, RecoveryState.error);
-      expect(controller.heroValue, '—');
-      expect(controller.note, 'check your connection');
+      expect(controller.score, isNull);
       expect(controller.contributors, isEmpty);
     });
 
@@ -370,13 +368,13 @@ void main() {
 
     await controller.load();
 
-    expect(controller.contributors.map((row) => row.label), [
-      'HRV',
-      'Resting HR',
-      'Breath',
-      'Sleep',
+    expect(controller.contributors.map((row) => row.name), [
+      'hrv',
+      'sleeping_hr',
+      'resp_rate',
+      'sleep',
     ]);
-    expect(controller.contributors[1].value, '54 bpm');
+    expect(controller.contributors[1].value, '54');
     expect(controller.contributors[1].delta, isNull);
     expect(controller.contributors[2].value, isNull);
     expect(controller.contributors[3].value, isNull);
@@ -395,7 +393,6 @@ void main() {
       expect(controller.strapState, StrapReadState.both);
       expect(controller.strapRead!.score, greaterThan(0));
       expect(controller.contributors, hasLength(4));
-      expect(controller.note, isNotEmpty);
     });
   });
 }

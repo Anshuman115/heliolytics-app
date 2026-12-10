@@ -5,7 +5,6 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
-import 'package:heliolytics/app/data/models/strap_readiness.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 
@@ -23,39 +22,47 @@ enum RecoveryState {
 /// The Strap's read block state drawn in Pen (`recovery-strap-s-read`).
 enum StrapReadState { loading, both, estimateOnly, noneToday }
 
-/// One contributor row of the shared Recovery frame: the fixed label, the
-/// value with its unit and the delta from the 30-day baseline.
+/// One contributor row of the shared Recovery frame: the wire name, the value
+/// and the delta from the 30-day baseline. The view supplies the label, the
+/// unit and the delta tone.
 class ContributorRead {
-  const ContributorRead({required this.label, this.value, this.delta});
+  const ContributorRead({required this.name, this.value, this.delta});
 
-  final String label;
+  final String name;
   final String? value;
   final String? delta;
 }
 
-/// One raw signal row shown when our score is withheld.
+/// One raw signal row shown when our score is withheld: the wire name and the
+/// formatted value. The view supplies the label and the unit.
 class RawSignalRead {
-  const RawSignalRead({required this.label, required this.value});
+  const RawSignalRead({required this.name, required this.value});
 
-  final String label;
+  final String name;
   final String value;
 }
 
 /// The Strap's read card: the strap's own score, its four sub-scores and the
-/// sleep HRV and RHR foot line. Never combined with our score.
+/// two numbers of the foot line. Never combined with our score.
 class StrapReadView {
-  const StrapReadView({required this.score, required this.scores, this.foot});
+  const StrapReadView({
+    required this.score,
+    required this.scores,
+    this.sleepHrvMs,
+    this.sleepRhrBpm,
+  });
 
   final int score;
   final List<StrapScoreRead> scores;
-  final String? foot;
+  final int? sleepHrvMs;
+  final int? sleepRhrBpm;
 }
 
 /// One strap sub-score row of the Strap's read card.
 class StrapScoreRead {
-  const StrapScoreRead({required this.label, this.value});
+  const StrapScoreRead({required this.name, this.value});
 
-  final String label;
+  final String name;
   final String? value;
 }
 
@@ -81,18 +88,6 @@ class RecoveryController extends GetxController {
     'resp_rate',
     'sleep',
   ];
-
-  static const Map<String, String> _contributorLabels = {
-    'hrv': 'HRV',
-    'sleeping_hr': 'Resting HR',
-    'resp_rate': 'Breath',
-    'sleep': 'Sleep',
-  };
-
-  static const Map<String, String> _contributorUnits = {
-    'hrv': 'ms',
-    'sleeping_hr': 'bpm',
-  };
 
   @override
   void onInit() {
@@ -154,33 +149,11 @@ class RecoveryController extends GetxController {
   /// The selected day as `Mon 30 Nov`.
   String get dayLabel => DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
 
-  /// The big number: our score, or the word that replaces it.
-  String? get heroValue => switch (state) {
-    RecoveryState.loading => null,
-    RecoveryState.scored => day.value?.readiness?.toString(),
-    RecoveryState.calibrating => 'Learning',
-    RecoveryState.noBaseline => 'No baseline',
-    RecoveryState.noHrv => 'No HRV',
-    RecoveryState.nothingStored => 'Nothing stored',
-    RecoveryState.error => '—',
-  };
+  /// Our score for the day; null while no score stands.
+  int? get score => day.value?.readiness;
 
-  String? get verdictLabel =>
-      state == RecoveryState.scored ? day.value?.verdict?.label : null;
-
-  /// The handwritten note, one per state from the fixed rules.
-  String? get note => switch (state) {
-    RecoveryState.loading => null,
-    RecoveryState.scored =>
-      day.value?.readinessBand == ReadinessBand.low
-          ? 'body is fighting'
-          : 'sleep carried you',
-    RecoveryState.calibrating => 'learning you',
-    RecoveryState.noBaseline => 'no baseline to compare',
-    RecoveryState.noHrv => 'check the strap fit',
-    RecoveryState.nothingStored => 'No metrics for this day.',
-    RecoveryState.error => 'check your connection',
-  };
+  /// Whether the day's band is low, which picks a different note in the view.
+  bool get bandIsLow => day.value?.readinessBand == ReadinessBand.low;
 
   /// The four contributor rows the frame draws, in Pen order. Rows whose
   /// input is missing stay in place with no value.
@@ -192,8 +165,8 @@ class RecoveryController extends GetxController {
     return [
       for (final name in _contributorNames)
         ContributorRead(
-          label: _contributorLabels[name]!,
-          value: _contributorValue(name, _component(name, components)?.value),
+          name: name,
+          value: _contributorValue(_component(name, components)?.value),
           delta: _signedDelta(_component(name, components)?.delta),
         ),
     ];
@@ -205,13 +178,13 @@ class RecoveryController extends GetxController {
     if (!_showsRawSignals) return const [];
     final current = day.value;
     return [
-      RawSignalRead(label: 'HRV', value: _withUnit(current?.hrvRmssd, 'ms')),
+      RawSignalRead(name: 'hrv', value: _numberOrDash(current?.hrvRmssd)),
       RawSignalRead(
-        label: 'Resting HR',
-        value: _withUnit(current?.restingHr, 'bpm'),
+        name: 'sleeping_hr',
+        value: _numberOrDash(current?.restingHr),
       ),
-      RawSignalRead(label: 'Breath', value: _decimal(current?.respRate)),
-      RawSignalRead(label: 'Sleep', value: _sleepSignal(current)),
+      RawSignalRead(name: 'resp_rate', value: _oneDecimal(current?.respRate)),
+      RawSignalRead(name: 'sleep', value: _sleepSignal(current)),
     ];
   }
 
@@ -231,27 +204,10 @@ class RecoveryController extends GetxController {
   int? get baselineNightsScored =>
       _showsBaseline ? day.value?.recoveryBaseline?.nightsScored : null;
 
-  String? get baselineAverageText =>
-      baselineAverage == null ? null : '$baselineAverage avg';
-
-  String? get baselineCenterText =>
-      baselineAverage == null ? null : 'Baseline $baselineAverage';
-
-  String? get baselineNightsText {
-    final nights = baselineNightsScored;
-    if (nights == null) return null;
-    return state == RecoveryState.noHrv
-        ? '$nights nights'
-        : '$nights nights scored.';
-  }
-
-  String get todayText => 'Today ${day.value?.readiness?.toString() ?? '—'}';
-
-  /// `6 of 14` on the Learning chip; null outside calibration.
-  String? get learningDaysText {
+  /// Nights counted towards the baseline while calibrating; null otherwise.
+  int? get learningNights {
     if (state != RecoveryState.calibrating) return null;
-    final nights = day.value?.readinessComponents?.baselineNights;
-    return nights == null ? null : '$nights of $calibrationNights';
+    return day.value?.readinessComponents?.baselineNights;
   }
 
   /// The strap's own reading; null when the strap recorded nothing.
@@ -261,21 +217,22 @@ class RecoveryController extends GetxController {
     return StrapReadView(
       score: strap.score,
       scores: [
-        StrapScoreRead(label: 'HRV', value: _count(strap.components?.hrv)),
+        StrapScoreRead(name: 'hrv', value: _count(strap.components?.hrv)),
         StrapScoreRead(
-          label: 'Skin temp',
+          name: 'skin_temp',
           value: _count(strap.components?.skinTemp),
         ),
         StrapScoreRead(
-          label: 'Resting HR',
+          name: 'resting_hr',
           value: _count(strap.components?.restingHr),
         ),
         StrapScoreRead(
-          label: 'Breathing',
+          name: 'breathing',
           value: _count(strap.components?.breathing),
         ),
       ],
-      foot: _strapFoot(strap),
+      sleepHrvMs: strap.sleepHrvMs,
+      sleepRhrBpm: strap.sleepRhrBpm,
     );
   }
 
@@ -289,32 +246,21 @@ class RecoveryController extends GetxController {
     return null;
   }
 
-  String? _contributorValue(String name, double? value) {
-    if (value == null) return null;
-    final unit = _contributorUnits[name];
-    final text = _trim(value);
-    return unit == null ? text : '$text $unit';
-  }
+  String? _contributorValue(double? value) =>
+      value == null ? null : _trim(value);
 
   String? _count(int? value) => value?.toString();
 
-  String _withUnit(double? value, String unit) =>
-      value == null ? '—' : '${_trim(value)} $unit';
+  String _numberOrDash(double? value) => value == null ? '—' : _trim(value);
 
-  String _decimal(double? value) => value == null ? '—' : _trim(value);
+  /// `15.0`, `14.8`: the raw breath rate always carries its decimal.
+  String _oneDecimal(double? value) =>
+      value == null ? '—' : value.toStringAsFixed(1);
 
   String _sleepSignal(DayMetric? day) {
     final minutes = day?.sleepMins;
     if (minutes != null) return _duration(minutes);
     return day?.sleepScore?.toString() ?? '—';
-  }
-
-  static String? _strapFoot(StrapReadiness strap) {
-    final parts = [
-      if (strap.sleepHrvMs != null) 'Sleep HRV ${strap.sleepHrvMs} ms',
-      if (strap.sleepRhrBpm != null) 'RHR ${strap.sleepRhrBpm}',
-    ];
-    return parts.isEmpty ? null : parts.join(' · ');
   }
 
   /// `7h 12m`, with the minutes always two digits.
