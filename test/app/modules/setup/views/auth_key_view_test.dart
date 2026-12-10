@@ -1,0 +1,145 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/theme/td_theme.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
+import 'package:heliolytics/app/modules/setup/views/auth_key_view.dart';
+
+import '../../../../support/getx_test_helpers.dart';
+import '../support/setup_test_services.dart';
+
+const _validKey = '4A9F22B1C0D38E7F5A162C9B44DE10F2';
+const _wrongLengthKey = '4A9F22B1C0D38E7F5A162C9B44DE';
+const _notHexKey = '4A9F22B1C0D38E7F5A162C9B44DEG7Z9';
+const _validFormatted = '4A9F 22B1 C0D3 8E7F\n5A16 2C9B 44DE 10F2';
+
+void main() {
+  setUpAll(() => registerFallbackValue(const UserProfile()));
+  tearDown(resetGetx);
+
+  testWidgets('empty: asks for the key and disables Save', (tester) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    await _pump(tester, services.create());
+
+    expect(find.text('HELIO'), findsOneWidget);
+    expect(find.text('STEP 1 OF 5'), findsOneWidget);
+    expect(find.text('Enter your'), findsOneWidget);
+    expect(find.text('strap key'), findsOneWidget);
+    expect(find.text('Found in the Zepp app.'), findsOneWidget);
+    expect(find.text('AUTH KEY'), findsOneWidget);
+    expect(find.text('32 hex characters'), findsOneWidget);
+    expect(find.text('Sign in with Zepp'), findsOneWidget);
+    expect(find.text('stored on this device'), findsOneWidget);
+    expect(find.text('Save key'), findsOneWidget);
+    expect(find.text('Paste your 32-character key.'), findsOneWidget);
+    expect(find.text('Fix the key to save.'), findsNothing);
+    expect(find.byIcon(TdIcons.eye), findsOneWidget);
+    expect(find.byIcon(TdIcons.eyeOff), findsNothing);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
+
+  testWidgets('wrong length: counts the typed characters and disables Save', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.create();
+    controller.setAuthKey(_wrongLengthKey);
+    await controller.saveAuthKey();
+    await _pump(tester, controller);
+
+    expect(find.text('Needs 32 · you have 28.'), findsOneWidget);
+    expect(find.text('Fix the key to save.'), findsOneWidget);
+    expect(find.text('Save key'), findsOneWidget);
+    expect(find.text('Paste your 32-character key.'), findsNothing);
+    expect(find.byIcon(TdIcons.alertCircle), findsOneWidget);
+    expect(find.byIcon(TdIcons.eyeOff), findsOneWidget);
+    expect(_keyText(tester), '4A9F 22B1 C0D3 8E7F\n5A16 2C9B 44DE');
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
+
+  testWidgets('not hex: names the character set and disables Save', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.create();
+    controller.setAuthKey(_notHexKey);
+    await controller.saveAuthKey();
+    await _pump(tester, controller);
+
+    expect(find.text('Only hex 0-9 and a-f.'), findsOneWidget);
+    expect(find.text('Fix the key to save.'), findsOneWidget);
+    expect(find.text('Needs 32 · you have 32.'), findsNothing);
+    expect(find.byIcon(TdIcons.alertCircle), findsOneWidget);
+    expect(find.byIcon(TdIcons.eyeOff), findsOneWidget);
+    expect(_keyText(tester), '4A9F 22B1 C0D3 8E7F\n5A16 2C9B 44DE G7Z9');
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
+
+  testWidgets('saving: shows the local save status and disables Save', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.create();
+    controller.setAuthKey(_validKey);
+    controller.authKeySaving.value = true;
+    await _pump(tester, controller);
+
+    expect(find.text('Saving on this device…'), findsOneWidget);
+    expect(find.text('Saving…'), findsOneWidget);
+    expect(find.text('Paste your 32-character key.'), findsNothing);
+    expect(find.text('Fix the key to save.'), findsNothing);
+    expect(_keyText(tester), _validFormatted);
+    expect(find.byIcon(TdIcons.loader), findsNWidgets(2));
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
+
+  testWidgets('save failed: shows the banner and an enabled Try again', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.create();
+    controller.setAuthKey(_validKey);
+    controller.authKeySaveFailed.value = true;
+    await _pump(tester, controller);
+
+    expect(find.text('Key not saved'), findsOneWidget);
+    expect(find.text('Storage refused it. Try again.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Paste your 32-character key.'), findsNothing);
+    expect(find.text('Fix the key to save.'), findsNothing);
+    expect(_keyText(tester), _validFormatted);
+    expect(find.byIcon(TdIcons.lock), findsOneWidget);
+    expect(find.byIcon(TdIcons.refreshCw), findsOneWidget);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+  });
+}
+
+Future<void> _pump(WidgetTester tester, SetupController controller) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(800, 1600);
+  addTearDown(tester.view.reset);
+  Get.put(controller);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: tdTheme(TdMode.light, TdDayState.on),
+      home: const AuthKeyView(),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+String _keyText(WidgetTester tester) =>
+    tester.widget<EditableText>(find.byType(EditableText)).controller.text;

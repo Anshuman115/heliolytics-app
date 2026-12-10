@@ -10,11 +10,14 @@ import 'package:heliolytics/health/activity/activity_detail_screen.dart';
 import 'package:heliolytics/health/detail/metric_detail_screen.dart';
 import 'package:heliolytics/health/monitor/health_monitor_screen.dart';
 import 'package:heliolytics/health/stress/stress_monitor_screen.dart';
+import 'package:heliolytics/app/modules/setup/bindings/setup_binding.dart';
+import 'package:heliolytics/app/modules/setup/views/about_you_view.dart';
+import 'package:heliolytics/app/modules/setup/views/auth_key_view.dart';
+import 'package:heliolytics/app/modules/setup/views/bluetooth_view.dart';
+import 'package:heliolytics/app/modules/setup/views/welcome_view.dart';
 import 'package:heliolytics/onboarding/auth_key_screen.dart';
 import 'package:heliolytics/onboarding/device_scan_screen.dart';
-import 'package:heliolytics/onboarding/intro_screen.dart';
 import 'package:heliolytics/onboarding/setup_backfill_days_screen.dart';
-import 'package:heliolytics/onboarding/setup_bluetooth_screen.dart';
 import 'package:heliolytics/onboarding/setup_connect_screen.dart';
 import 'package:heliolytics/onboarding/setup_permission_screen.dart';
 import 'package:heliolytics/profile/profile_overview_screen.dart';
@@ -32,8 +35,8 @@ abstract final class AppPages {
   static const initial = Routes.home;
 
   static final List<GetPage<void>> pages = [
-    _page(Routes.auth, () => const SetupAuthKeyScreen()),
-    _page(Routes.intro, () => const IntroScreen()),
+    _page(Routes.auth, () => const AuthKeyView(), binding: SetupBinding()),
+    _page(Routes.intro, () => const WelcomeView(), binding: SetupBinding()),
     _page(Routes.profile, () => const ProfileScreen()),
     _page(Routes.profileView, () => const ProfileOverviewScreen()),
     _page(Routes.home, () => const HelioShell()),
@@ -80,7 +83,16 @@ abstract final class AppPages {
           ? BandAlertsAppPatternScreen(args: args)
           : const BandAlertsAppsScreen();
     }),
-    _page(Routes.setupBluetooth, () => const SetupBluetoothScreen()),
+    _page(
+      Routes.setupAboutYou,
+      () => const AboutYouView(),
+      binding: SetupBinding(),
+    ),
+    _page(
+      Routes.setupBluetooth,
+      () => const BluetoothView(),
+      binding: SetupBinding(),
+    ),
     _page(Routes.setupPermission, () => const SetupPermissionScreen()),
     _page(Routes.setupScan, () => const DeviceScanScreen()),
     _page(Routes.setupConnect, () => const SetupConnectScreen()),

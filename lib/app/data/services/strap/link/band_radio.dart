@@ -8,6 +8,13 @@ enum BandRadioState { ready, off, permissionMissing }
 abstract interface class BandRadio {
   Future<BandRadioState> check();
 
+  /// The Bluetooth adapter state, without a permission check. Setup reads it
+  /// before the Nearby permission is asked for.
+  Future<BandRadioState> adapterState();
+
+  /// Asks the phone to turn Bluetooth on. The change arrives on [changes].
+  Future<void> turnOn();
+
   /// Bluetooth turning on ([BandRadioState.ready]) or off.
   Stream<BandRadioState> get changes;
 }
@@ -20,6 +27,11 @@ class PlatformBandRadio implements BandRadio {
     if (!await Permission.bluetoothConnect.status.isGranted) {
       return BandRadioState.permissionMissing;
     }
+    return adapterState();
+  }
+
+  @override
+  Future<BandRadioState> adapterState() async {
     final adapter = await FlutterBluePlus.adapterState.first;
     return switch (adapter) {
       BluetoothAdapterState.off ||
@@ -28,6 +40,9 @@ class PlatformBandRadio implements BandRadio {
       _ => BandRadioState.ready,
     };
   }
+
+  @override
+  Future<void> turnOn() => FlutterBluePlus.turnOn();
 
   @override
   Stream<BandRadioState> get changes => FlutterBluePlus.adapterState

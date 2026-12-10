@@ -7,9 +7,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// stays behind one seam. Later tickets append icons here.
 abstract final class TdIcons {
   static const IconData activity = LucideIcons.activity;
+  static const IconData alertCircle = LucideIcons.alertCircle;
   static const IconData arrowDownRight = LucideIcons.arrowDownRight;
+  static const IconData arrowRight = LucideIcons.arrowRight;
   static const IconData arrowUpRight = LucideIcons.arrowUpRight;
   static const IconData bell = LucideIcons.bell;
+  static const IconData bluetooth = LucideIcons.bluetooth;
   static const IconData bluetoothOff = LucideIcons.bluetoothOff;
   static const IconData calendar = LucideIcons.calendar;
   static const IconData calendarDays = LucideIcons.calendarDays;
@@ -18,14 +21,19 @@ abstract final class TdIcons {
   static const IconData chevronRight = LucideIcons.chevronRight;
   static const IconData chevronsUpDown = LucideIcons.chevronsUpDown;
   static const IconData cloud = LucideIcons.cloud;
+  static const IconData eye = LucideIcons.eye;
+  static const IconData eyeOff = LucideIcons.eyeOff;
   static const IconData gauge = LucideIcons.gauge;
   static const IconData grip = LucideIcons.grip;
   static const IconData heart = LucideIcons.heart;
   static const IconData heartPulse = LucideIcons.heartPulse;
   static const IconData house = LucideIcons.house;
   static const IconData info = LucideIcons.info;
+  static const IconData keyRound = LucideIcons.keyRound;
   static const IconData layoutGrid = LucideIcons.layoutGrid;
   static const IconData listFilter = LucideIcons.listFilter;
+  static const IconData loader = LucideIcons.loader;
+  static const IconData lock = LucideIcons.lock;
   static const IconData moon = LucideIcons.moon;
   static const IconData refreshCw = LucideIcons.refreshCw;
   static const IconData settings = LucideIcons.settings;

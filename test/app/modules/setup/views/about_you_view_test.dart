@@ -1,0 +1,122 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/theme/td_theme.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
+import 'package:heliolytics/app/modules/setup/views/about_you_view.dart';
+
+import '../../../../support/getx_test_helpers.dart';
+import '../support/setup_test_services.dart';
+
+void main() {
+  setUpAll(() => registerFallbackValue(const UserProfile()));
+  tearDown(resetGetx);
+
+  testWidgets('empty: shows the optional profile with placeholder hints', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    await _pump(tester, services.create());
+
+    expect(find.text('HELIO'), findsOneWidget);
+    expect(find.text('STEP 1 OF 5'), findsOneWidget);
+    expect(find.text('Tell us'), findsOneWidget);
+    expect(find.text('about you'), findsOneWidget);
+    expect(find.text('Optional · sharpens your load'), findsOneWidget);
+    expect(find.text('Name'), findsOneWidget);
+    expect(find.text('Jane Doe'), findsOneWidget);
+    expect(find.text('Birth date'), findsOneWidget);
+    expect(find.text('YYYY-MM-DD'), findsOneWidget);
+    expect(find.text('Sex for load'), findsOneWidget);
+    expect(find.text('Not set'), findsOneWidget);
+    expect(find.text('Male'), findsOneWidget);
+    expect(find.text('Female'), findsOneWidget);
+    expect(find.text('Height cm'), findsOneWidget);
+    expect(find.text('170'), findsOneWidget);
+    expect(find.text('Weight kg'), findsOneWidget);
+    expect(find.text('65'), findsOneWidget);
+    expect(find.text('you can skip this'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('Enter a valid date.'), findsNothing);
+    expect(find.text('Height must be 50–250 cm.'), findsNothing);
+    expect(find.text('Fix the errors to continue.'), findsNothing);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+  });
+
+  testWidgets('filled: loads the saved profile into the fields', (
+    tester,
+  ) async {
+    final services = SetupTestServices()
+      ..profile = UserProfile(
+        name: 'Anshu Tripathy',
+        birthDate: DateTime.utc(1991, 6, 14),
+        sex: UserProfile.male,
+        heightCm: 178,
+        weightKg: 72,
+      );
+    addTearDown(services.dispose);
+    await _pump(tester, services.create());
+
+    expect(find.text('Anshu Tripathy'), findsOneWidget);
+    expect(find.text('1991-06-14'), findsOneWidget);
+    expect(find.text('178'), findsOneWidget);
+    expect(find.text('72'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+  });
+
+  testWidgets('error: shows both field messages and a disabled Continue', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.create();
+    controller.setName('Anshu Tripathy');
+    controller.setBirthDate('1991-13-40');
+    controller.setSex(UserProfile.male);
+    controller.setHeight('400');
+    controller.setWeight('72');
+    await controller.continueAboutYou();
+    await _pump(tester, controller, state: TdDayState.off);
+
+    expect(find.text('Anshu Tripathy'), findsOneWidget);
+    expect(find.text('1991-13-40'), findsOneWidget);
+    expect(find.text('400'), findsOneWidget);
+    expect(find.text('72'), findsOneWidget);
+    expect(find.text('Enter a valid date.'), findsOneWidget);
+    expect(find.text('Height must be 50–250 cm.'), findsOneWidget);
+    expect(find.text('Fix the errors to continue.'), findsOneWidget);
+    expect(find.byIcon(TdIcons.alertCircle), findsNWidgets(2));
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  SetupController controller, {
+  TdDayState state = TdDayState.on,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(800, 1600);
+  addTearDown(tester.view.reset);
+  Get.put(controller);
+  unawaited(controller.load());
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: tdTheme(TdMode.light, state),
+      home: const AboutYouView(),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
