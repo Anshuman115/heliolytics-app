@@ -156,17 +156,6 @@ class SetupController extends GetxController {
     return hasValue ? AboutYouState.filled : AboutYouState.empty;
   }
 
-  /// The date copy drawn in the Pen error state. Every invalid date reads the
-  /// same there, so the reason is not spelled out.
-  String? get birthDateError =>
-      aboutYouAttempted.value && birthDateProblem != null
-      ? 'Enter a valid date.'
-      : null;
-
-  String? get heightError => aboutYouAttempted.value && heightProblem != null
-      ? 'Height must be 50–250 cm.'
-      : null;
-
   /// Validates and saves About you on this phone. Returns false while a field
   /// is invalid or the local save fails.
   Future<bool> continueAboutYou() async {
@@ -217,15 +206,8 @@ class SetupController extends GetxController {
 
   AuthKeyIssue? get authKeyProblem => AuthKeyValidator.issue(_compactAuthKey);
 
-  String? get authKeyError {
-    if (!authKeyAttempted.value) return null;
-    return switch (authKeyProblem) {
-      AuthKeyIssue.wrongLength =>
-        'Needs 32 · you have ${_compactAuthKey.length}.',
-      AuthKeyIssue.notHex => 'Only hex 0-9 and a-f.',
-      null => null,
-    };
-  }
+  /// The typed key length after the spaces the Pen groups it in.
+  int get authKeyLength => _compactAuthKey.length;
 
   AuthKeyState get authKeyState {
     if (authKeySaving.value) return AuthKeyState.saving;

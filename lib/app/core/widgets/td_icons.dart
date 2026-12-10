@@ -6,6 +6,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// Components and screens reference these names only, so the icon package
 /// stays behind one seam. Later tickets append icons here.
 abstract final class TdIcons {
+  static const IconData alertCircle = LucideIcons.alertCircle;
+  static const IconData arrowRight = LucideIcons.arrowRight;
   static const IconData arrowUpRight = LucideIcons.arrowUpRight;
   static const IconData bell = LucideIcons.bell;
   static const IconData bluetoothOff = LucideIcons.bluetoothOff;

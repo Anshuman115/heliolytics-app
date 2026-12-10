@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
@@ -92,8 +93,8 @@ void main() {
       expect(await c.continueAboutYou(), isFalse);
 
       expect(c.aboutYouState, AboutYouState.error);
-      expect(c.birthDateError, 'Enter a valid date.');
-      expect(c.heightError, 'Height must be 50–250 cm.');
+      expect(c.birthDateProblem, ProfileFieldIssue.birthDateFormat);
+      expect(c.heightProblem, ProfileFieldIssue.heightRange);
       verifyNever(() => setup.saveProfile(any()));
     });
 
@@ -180,12 +181,13 @@ void main() {
   });
 
   group('Auth key', () {
-    test('empty: no error before Save', () async {
+    test('empty: no error shown before Save', () async {
       final c = controller();
       await c.load();
 
       expect(c.authKeyState, AuthKeyState.empty);
-      expect(c.authKeyError, isNull);
+      expect(c.authKeyProblem, AuthKeyIssue.wrongLength);
+      expect(c.authKeyLength, 0);
     });
 
     test('wrong length: 28 hex characters', () async {
@@ -196,7 +198,8 @@ void main() {
       expect(await c.saveAuthKey(), isFalse);
 
       expect(c.authKeyState, AuthKeyState.wrongLength);
-      expect(c.authKeyError, 'Needs 32 · you have 28.');
+      expect(c.authKeyProblem, AuthKeyIssue.wrongLength);
+      expect(c.authKeyLength, 28);
       verifyNever(() => setup.saveAuthKey(any()));
     });
 
@@ -208,7 +211,8 @@ void main() {
       expect(await c.saveAuthKey(), isFalse);
 
       expect(c.authKeyState, AuthKeyState.notHex);
-      expect(c.authKeyError, 'Only hex 0-9 and a-f.');
+      expect(c.authKeyProblem, AuthKeyIssue.notHex);
+      expect(c.authKeyLength, 32);
       verifyNever(() => setup.saveAuthKey(any()));
     });
 
