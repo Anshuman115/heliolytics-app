@@ -3,10 +3,13 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 
 /// The Recovery page state drawn in Pen (`day-details/t3-recovery`).
 enum RecoveryState {
@@ -78,16 +81,30 @@ class StrapScoreRead {
 /// State for the Recovery page of one day: our score and contributors, the
 /// 30-day baseline, and the strap's own readiness beside them.
 class RecoveryController extends GetxController {
-  RecoveryController(this._metrics, {String? dayKey})
-    : dayKey = dayKey ?? todayDayKey();
+  RecoveryController(
+    this._metrics, {
+    required NotesService notes,
+    String? dayKey,
+  }) : _notes = notes,
+       dayKey = dayKey ?? todayDayKey();
 
   final DailyMetricsService _metrics;
+  final NotesService _notes;
 
   /// The day this page shows.
   final String dayKey;
 
   final status = LoadStatus.loading.obs;
   final day = Rxn<DayMetric>();
+
+  /// The served handwritten note lines for [dayKey]. A failed fetch leaves
+  /// them null and never fails the screen.
+  final dayNotes = Rxn<DayNotes>();
+
+  /// Slots of the two rows this page draws: the page without the strap block
+  /// and the page with it.
+  static const String recoverySlot = 'day-details.t3-recovery';
+  static const String strapReadSlot = 'day-details.recovery-strap-s-read';
 
   static const int calibrationNights = 14;
 
@@ -117,10 +134,12 @@ class RecoveryController extends GetxController {
     load();
   }
 
-  /// Reads the day. A refresh keeps the values already on screen, so a
-  /// loading request never replaces an existing strap estimate with null.
+  /// Reads the day and its served note lines. A refresh keeps the values
+  /// already on screen, so a loading request never replaces an existing strap
+  /// estimate or note with null.
   Future<void> load() async {
     status.value = LoadStatus.loading;
+    final notes = _fetchNotes();
     try {
       day.value = await _metrics.fetchDay(dayKey);
       status.value = LoadStatus.ready;
@@ -128,6 +147,21 @@ class RecoveryController extends GetxController {
       status.value = LoadStatus.notConfigured;
     } catch (_) {
       status.value = LoadStatus.failed;
+    }
+    await notes;
+  }
+
+  /// Fetches the day's note lines. A failed fetch logs and leaves the last
+  /// lines in place, so the screen still loads without a note.
+  Future<void> _fetchNotes() async {
+    try {
+      dayNotes.value = await _notes.fetchDay(dayKey);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Recovery notes failed',
+        tag: 'recovery',
+        error: error,
+      );
     }
   }
 
@@ -174,8 +208,11 @@ class RecoveryController extends GetxController {
   /// Our score for the day; null while no score stands.
   int? get score => day.value?.readiness;
 
-  /// Whether the day's band is low, which picks a different note in the view.
-  bool get bandIsLow => day.value?.readinessBand == ReadinessBand.low;
+  /// The served note for the page without the strap block, or null.
+  String? get noteRecovery => dayNotes.value?.text(recoverySlot);
+
+  /// The served note for the page with the strap block, or null.
+  String? get noteStrapRead => dayNotes.value?.text(strapReadSlot);
 
   /// The four contributor rows the frame draws, in Pen order. Rows whose
   /// input is missing stay in place with no value.

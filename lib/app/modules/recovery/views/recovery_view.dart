@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
+import 'package:heliolytics/app/modules/recovery/views/recovery_copy.dart';
 import 'package:heliolytics/app/modules/recovery/views/recovery_strap_read.dart';
 
 /// The Recovery page of one day: our score and what built it, the 30-day
@@ -65,17 +66,21 @@ class RecoveryView extends GetView<RecoveryController> {
           _ProblemBanner(onRetry: c.load),
           const _HeroCard(date: '\u2014'),
           const _ErrorStatusCard(),
-          const _FootNote(text: 'check your connection', size: TdSize.fsH3),
+          const _HandNoteRow(RecoveryCopy.checkConnection),
         ];
       case RecoveryState.nothingStored:
         return [
           _EmptyCard(date: date, onSync: c.load),
-          const _FootNote(text: 'nothing to score', size: TdSize.fsHand),
+          const _HandNoteRow(RecoveryCopy.nothingToScore),
         ];
       case RecoveryState.calibrating:
         final nights = c.learningNights ?? 0;
         return [
-          _HeroCard(date: date, word: 'Learning', note: 'learning you'),
+          _HeroCard(
+            date: date,
+            word: 'Learning',
+            note: RecoveryCopy.learningYou,
+          ),
           _CalibrationCard(
             nights: nights,
             total: RecoveryController.calibrationNights,
@@ -94,7 +99,7 @@ class RecoveryView extends GetView<RecoveryController> {
           _HeroCard(
             date: date,
             word: 'No baseline',
-            note: 'no baseline to compare',
+            note: RecoveryCopy.noBaseline,
           ),
           _RawSignalsCard(rows: c.rawSignals),
           const _EmptyBaselineCard(hint: 'No HRV nights yet.'),
@@ -103,7 +108,11 @@ class RecoveryView extends GetView<RecoveryController> {
         ];
       case RecoveryState.noHrv:
         return [
-          _HeroCard(date: date, word: 'No HRV', note: 'check the strap fit'),
+          _HeroCard(
+            date: date,
+            word: 'No HRV',
+            note: RecoveryCopy.checkStrapFit,
+          ),
           _RawSignalsCard(rows: c.rawSignals),
           _BaselineCard(
             average: c.baselineAverage,
@@ -125,7 +134,7 @@ class RecoveryView extends GetView<RecoveryController> {
             date: date,
             score: c.score,
             verdict: c.day.value?.verdict,
-            note: c.bandIsLow ? 'body is fighting' : 'sleep carried you',
+            note: _scoredNote(c),
           ),
           _ContributorsCard(rows: c.contributors),
           _BaselineCard(
@@ -145,6 +154,16 @@ class RecoveryView extends GetView<RecoveryController> {
   List<Widget> _strap(RecoveryController c) => [
     RecoveryStrapReadCard(state: c.strapState, read: c.strapRead),
   ];
+
+  /// The served note for the scored page: the row without the strap block, or
+  /// the row with it. While the strap block is still reading, the state note
+  /// stands so the last scored line is never replaced with null.
+  String? _scoredNote(RecoveryController c) {
+    if (c.strapState == StrapReadState.loading) {
+      return RecoveryCopy.sleepCarriedYou;
+    }
+    return showStrap ? c.noteStrapRead : c.noteRecovery;
+  }
 }
 
 TextStyle _sans({
@@ -339,22 +358,7 @@ class _HeroCard extends StatelessWidget {
         else
           const Align(alignment: Alignment.centerLeft, child: _PendingNumber()),
         if (note != null)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                note!,
-                style: TextStyle(
-                  fontFamily: TdFont.fontHand,
-                  fontSize: TdSize.fsHand,
-                  fontWeight: TdWeight.fwSemibold,
-                  height: 1.25,
-                  color: td.acx,
-                ),
-              ),
-            ],
-          ),
+          Align(alignment: Alignment.centerRight, child: TdHandNote(note!)),
       ],
     );
   }
@@ -1094,31 +1098,15 @@ class _DashedRow extends StatelessWidget {
   }
 }
 
-class _FootNote extends StatelessWidget {
-  const _FootNote({required this.text, required this.size});
+/// A state note line under a card, right aligned as in Pen.
+class _HandNoteRow extends StatelessWidget {
+  const _HandNoteRow(this.text);
 
   final String text;
-  final double size;
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Text(
-          text,
-          style: TextStyle(
-            fontFamily: TdFont.fontHand,
-            fontSize: size,
-            fontWeight: TdWeight.fwSemibold,
-            height: 1.25,
-            color: context.td.acx,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      Align(alignment: Alignment.centerRight, child: TdHandNote(text));
 }
 
 class _HeroSkeleton extends StatelessWidget {

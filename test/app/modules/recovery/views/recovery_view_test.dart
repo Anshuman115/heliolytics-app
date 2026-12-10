@@ -16,13 +16,17 @@ import 'package:heliolytics/app/data/models/strap_readiness.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
 import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
+import '../recovery_test_support.dart';
 
 class _MockDailyMetricsService extends Mock implements DailyMetricsService {}
+
+class _MockNotesService extends Mock implements NotesService {}
 
 const String _dayKey = '2026-11-30';
 
@@ -108,9 +112,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _MockDailyMetricsService service;
+  late _MockNotesService notes;
 
   setUp(() {
     service = _MockDailyMetricsService();
+    notes = _MockNotesService();
+    when(
+      () => notes.fetchDay(any()),
+    ).thenAnswer((_) async => recoveryNotes(recoveryHighNote));
   });
 
   tearDown(resetGetx);
@@ -138,7 +147,11 @@ void main() {
 
   RecoveryController put(DayMetric? Function() day) {
     when(() => service.fetchDay(any())).thenAnswer((_) async => day());
-    final controller = RecoveryController(service, dayKey: _dayKey);
+    final controller = RecoveryController(
+      service,
+      notes: notes,
+      dayKey: _dayKey,
+    );
     Get.put<RecoveryController>(controller);
     return controller;
   }
@@ -182,6 +195,9 @@ void main() {
   testWidgets('low: the fighting note and one chip per held-back contributor', (
     tester,
   ) async {
+    when(
+      () => notes.fetchDay(any()),
+    ).thenAnswer((_) async => recoveryNotes(recoveryLowNote));
     final controller = put(_lowDay);
     await controller.load();
     await show(tester);
@@ -327,7 +343,9 @@ void main() {
   testWidgets('loading: only the title bar and the skeletons', (tester) async {
     final pending = Completer<DayMetric?>();
     when(() => service.fetchDay(any())).thenAnswer((_) => pending.future);
-    Get.put<RecoveryController>(RecoveryController(service, dayKey: _dayKey));
+    Get.put<RecoveryController>(
+      RecoveryController(service, notes: notes, dayKey: _dayKey),
+    );
     await show(tester);
 
     expect(find.text('Recovery'), findsOneWidget);

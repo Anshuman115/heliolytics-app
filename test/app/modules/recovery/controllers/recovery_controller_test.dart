@@ -12,10 +12,15 @@ import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
 
+import '../recovery_test_support.dart';
+
 class _MockDailyMetricsService extends Mock implements DailyMetricsService {}
+
+class _MockNotesService extends Mock implements NotesService {}
 
 const String _dayKey = '2026-11-30';
 
@@ -85,13 +90,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _MockDailyMetricsService service;
+  late _MockNotesService notes;
 
   setUp(() {
     service = _MockDailyMetricsService();
+    notes = _MockNotesService();
+    when(
+      () => notes.fetchDay(any()),
+    ).thenAnswer((_) async => recoveryNotes(recoveryHighNote));
   });
 
   RecoveryController newController() =>
-      RecoveryController(service, dayKey: _dayKey);
+      RecoveryController(service, notes: notes, dayKey: _dayKey);
 
   group('Pen states', () {
     test('both: our score and the strap estimate are shown apart', () async {
@@ -106,7 +116,6 @@ void main() {
       expect(controller.dayLabel, 'Mon 30 Nov');
       expect(controller.score, 78);
       expect(controller.day.value!.verdict, Verdict.push);
-      expect(controller.bandIsLow, isFalse);
       expect(controller.contributors.map((row) => row.name), [
         'hrv',
         'sleeping_hr',
@@ -165,7 +174,6 @@ void main() {
       expect(controller.state, RecoveryState.scored);
       expect(controller.score, 38);
       expect(controller.day.value!.verdict, Verdict.rest);
-      expect(controller.bandIsLow, isTrue);
     });
 
     test('estimate only: raw signals replace contributors', () async {
@@ -469,11 +477,43 @@ void main() {
     expect(controller.heldBackContributors, isEmpty);
   });
 
+  group('notes', () {
+    test('the day lines arrive with the day, one getter per row', () async {
+      when(() => service.fetchDay(_dayKey)).thenAnswer((_) async => _day());
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.dayNotes.value?.dayKey, _dayKey);
+      expect(controller.noteRecovery, recoveryHighNote);
+      expect(controller.noteStrapRead, recoveryHighNote);
+    });
+
+    test('a failed notes fetch leaves null and the day still loads', () async {
+      when(() => service.fetchDay(_dayKey)).thenAnswer((_) async => _day());
+      when(() => notes.fetchDay(any())).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        ),
+      );
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.state, RecoveryState.scored);
+      expect(controller.dayNotes.value, isNull);
+      expect(controller.noteRecovery, isNull);
+      expect(controller.noteStrapRead, isNull);
+    });
+  });
+
   group('demo data', () {
     test('the bundled demo day parses through the real service', () async {
       final demo = DailyMetricsService(ApiConfigStorage(_MemoryStore()))
         ..demo = true;
-      final controller = RecoveryController(demo);
+      final controller = RecoveryController(demo, notes: notes);
 
       await controller.load();
 
