@@ -10,7 +10,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 
 /// The metric rows this module owns.
-enum TrendsMetric { recovery, sleep, stress, hrv, rhr, heartRate, spo2 }
+enum TrendsMetric { recovery, sleep, stress, hrv, rhr, heartRate, spo2, breath }
 
 /// The Pen state the screen shows, derived from the selection, the load state
 /// and the loaded data.
@@ -44,10 +44,15 @@ enum TrendsScreenState {
   spo2Week,
   spo2Month,
   spo2SixMonths,
+  breathDay,
+  breathWeek,
+  breathMonth,
+  breathSixMonths,
   sdnnRmssd,
   sdnnSelected,
   sdnnNoData,
   sdnnWeek,
+  unknownMetric,
   loading,
   failed,
   notConfigured,
@@ -58,7 +63,7 @@ enum TrendsScreenState {
 /// It owns the selection, the load state and the loaded numbers. Labels,
 /// units, notes and other Pen copy live in the views.
 class TrendsController extends GetxController {
-  TrendsController(this._service, {String Function()? today})
+  TrendsController(this._service, {String Function()? today, this.initialMetric})
     : _today = today ?? todayDayKey {
     dayKey.value = _today();
   }
@@ -66,10 +71,16 @@ class TrendsController extends GetxController {
   final TrendsService _service;
   final String Function() _today;
 
+  /// The metric name a link asked for, if it named one.
+  final String? initialMetric;
+
   final metric = TrendsMetric.recovery.obs;
   final period = TrendPeriod.day.obs;
   final dayKey = ''.obs;
   final status = LoadStatus.loading.obs;
+
+  /// Whether the link named a metric the app does not have.
+  final unknownMetric = false.obs;
 
   final recoveryDay = Rxn<RecoveryDaySummary>();
   final recoveryTrend = Rxn<RecoveryTrendSummary>();
@@ -85,6 +96,8 @@ class TrendsController extends GetxController {
   final heartRateDay = Rxn<MetricDaySummary>();
   final spo2Day = Rxn<MetricDaySummary>();
   final spo2Trend = Rxn<MetricTrendSummary>();
+  final breathDay = Rxn<MetricDaySummary>();
+  final breathTrend = Rxn<MetricTrendSummary>();
   final sdnn = Rxn<SdnnSummary>();
 
   /// The HRV row's two measures. The pills appear once the measures row is
@@ -102,7 +115,24 @@ class TrendsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    final requested = initialMetric;
+    if (requested != null) {
+      final resolved = TrendsMetric.values.asNameMap()[requested];
+      if (resolved == null) {
+        unknownMetric.value = true;
+        return;
+      }
+      metric.value = resolved;
+    }
     load();
+  }
+
+  /// Leaves the unknown-metric state for the default Day frame.
+  Future<void> backToTrends() async {
+    unknownMetric.value = false;
+    metric.value = TrendsMetric.recovery;
+    period.value = TrendPeriod.day;
+    await load();
   }
 
   Future<void> load() async {
@@ -217,6 +247,21 @@ class TrendsController extends GetxController {
             spo2Trend.value = data;
             spo2Day.value = null;
           }
+        case TrendsMetric.breath:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.breathDay(selectedDay);
+            if (request != _request) return;
+            breathDay.value = data;
+            breathTrend.value = null;
+          } else {
+            final data = await _service.breathTrend(
+              dayKey: selectedDay,
+              period: selectedPeriod,
+            );
+            if (request != _request) return;
+            breathTrend.value = data;
+            breathDay.value = null;
+          }
       }
       if (request != _request) return;
       status.value = LoadStatus.ready;
@@ -296,6 +341,7 @@ class TrendsController extends GetxController {
   }
 
   TrendsScreenState get screenState {
+    if (unknownMetric.value) return TrendsScreenState.unknownMetric;
     switch (status.value) {
       case LoadStatus.loading:
         return TrendsScreenState.loading;
@@ -375,6 +421,13 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.spo2Week,
           TrendPeriod.month => TrendsScreenState.spo2Month,
           TrendPeriod.sixMonths => TrendsScreenState.spo2SixMonths,
+        };
+      case TrendsMetric.breath:
+        return switch (period.value) {
+          TrendPeriod.day => TrendsScreenState.breathDay,
+          TrendPeriod.week => TrendsScreenState.breathWeek,
+          TrendPeriod.month => TrendsScreenState.breathMonth,
+          TrendPeriod.sixMonths => TrendsScreenState.breathSixMonths,
         };
     }
   }
@@ -537,6 +590,10 @@ class TrendsController extends GetxController {
   String get spo2RangeMinText => _intValue(spo2Trend.value?.min);
   String get spo2RangeMaxText => _intValue(spo2Trend.value?.max);
   String get spo2RangeDaysText => _countText(spo2Trend.value?.daysWithData);
+
+  // Breath day.
+
+  String get breathDayValueText => _fixed(breathDay.value?.value, 1);
 
   // HRV · SDNN.
 

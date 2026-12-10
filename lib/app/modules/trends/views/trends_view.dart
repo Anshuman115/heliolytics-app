@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/breath_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/heart_rate_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/hrv_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/recovery_trend_view.dart';
@@ -16,6 +17,7 @@ import 'package:heliolytics/app/modules/trends/views/rhr_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/sleep_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/spo2_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/stress_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/unknown_metric_view.dart';
 
 /// Every metric of the switcher, in Pen order. A null metric belongs to a row
 /// another ticket owns; its chip is drawn but cannot be selected yet.
@@ -27,7 +29,7 @@ const List<(TrendsMetric?, String)> _metricOrder = [
   (TrendsMetric.rhr, 'RHR'),
   (TrendsMetric.heartRate, 'Heart rate'),
   (TrendsMetric.spo2, 'SpO2'),
-  (null, 'Breath'),
+  (TrendsMetric.breath, 'Breath'),
   (null, 'Temp'),
   (null, 'Load'),
   (null, 'Calories'),
@@ -87,15 +89,18 @@ class TrendsView extends GetView<TrendsController> {
     );
   }
 
-  Widget _body() => switch (controller.metric.value) {
-    TrendsMetric.recovery => RecoveryTrendView(controller: controller),
-    TrendsMetric.sleep => SleepTrendView(controller: controller),
-    TrendsMetric.stress => StressTrendView(controller: controller),
-    TrendsMetric.hrv => HrvTrendView(controller: controller),
-    TrendsMetric.rhr => RhrTrendView(controller: controller),
-    TrendsMetric.heartRate => HeartRateTrendView(controller: controller),
-    TrendsMetric.spo2 => Spo2TrendView(controller: controller),
-  };
+  Widget _body() => controller.unknownMetric.value
+      ? TrendsUnknownMetric(controller: controller)
+      : switch (controller.metric.value) {
+          TrendsMetric.recovery => RecoveryTrendView(controller: controller),
+          TrendsMetric.sleep => SleepTrendView(controller: controller),
+          TrendsMetric.stress => StressTrendView(controller: controller),
+          TrendsMetric.hrv => HrvTrendView(controller: controller),
+          TrendsMetric.rhr => RhrTrendView(controller: controller),
+          TrendsMetric.heartRate => HeartRateTrendView(controller: controller),
+          TrendsMetric.spo2 => Spo2TrendView(controller: controller),
+          TrendsMetric.breath => BreathTrendView(controller: controller),
+        };
 }
 
 class _MetricSwitcher extends StatelessWidget {
@@ -151,7 +156,10 @@ class _MetricSwitcher extends StatelessWidget {
 
   Widget _chip(BuildContext context, TrendsMetric? metric, String label) {
     final td = context.td;
-    final selected = metric != null && controller.metric.value == metric;
+    final selected =
+        !controller.unknownMetric.value &&
+        metric != null &&
+        controller.metric.value == metric;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: metric == null

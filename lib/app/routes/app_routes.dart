@@ -2,6 +2,10 @@ abstract final class Routes {
   static const dayKeyParam = 'dayKey';
   static const metricIdParam = 'metricId';
 
+  /// Optional query parameter of /trends naming a TrendsMetric, e.g.
+  /// /trends?metric=spo2.
+  static const trendsMetricParam = 'metric';
+
   static const home = '/';
   static const auth = '/auth';
   static const intro = '/intro';

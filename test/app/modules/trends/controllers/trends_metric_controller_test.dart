@@ -274,6 +274,51 @@ void main() {
     });
   });
 
+  group('Breath', () {
+    test('the day state reports the respiratory rate', () async {
+      final service = _MockTrendsService();
+      when(() => service.breathDay(any())).thenAnswer(
+        (_) async => const MetricDaySummary(
+          dayKey: _dayKey,
+          value: 14.2,
+          average: 14.6,
+          min: 12,
+          max: 17,
+          points: 356,
+          chart: [TrendChartPoint(x: 60, value: 14.2)],
+        ),
+      );
+
+      final controller = await _load(
+        service,
+        TrendsMetric.breath,
+        TrendPeriod.day,
+      );
+
+      expect(controller.screenState, TrendsScreenState.breathDay);
+      expect(controller.breathDayValueText, '14.2');
+    });
+
+    test('the W, M and 6M states are selected', () async {
+      final service = _MockTrendsService();
+      _stubBreathRanges(service);
+
+      final controller = await _load(
+        service,
+        TrendsMetric.breath,
+        TrendPeriod.week,
+      );
+
+      expect(controller.screenState, TrendsScreenState.breathWeek);
+
+      await controller.selectPeriod(TrendPeriod.month);
+      expect(controller.screenState, TrendsScreenState.breathMonth);
+
+      await controller.selectPeriod(TrendPeriod.sixMonths);
+      expect(controller.screenState, TrendsScreenState.breathSixMonths);
+    });
+  });
+
   group('HRV · SDNN', () {
     test('the HRV chip opens the measures row with RMSSD selected', () async {
       final service = _MockTrendsService();
@@ -448,6 +493,30 @@ void _stubSpo2Ranges(TrendsService service) {
     ),
   ).thenAnswer(
     (_) async => _range(average: 96.2, min: 93, max: 99, days: 180, today: 97),
+  );
+}
+
+void _stubBreathRanges(TrendsService service) {
+  final mock = service as _MockTrendsService;
+  when(
+    () => mock.breathTrend(
+      dayKey: any(named: 'dayKey'),
+      period: TrendPeriod.week,
+    ),
+  ).thenAnswer((_) async => _range(average: 14.6, min: 12, max: 17, days: 7, today: 14.2));
+  when(
+    () => mock.breathTrend(
+      dayKey: any(named: 'dayKey'),
+      period: TrendPeriod.month,
+    ),
+  ).thenAnswer((_) async => _range(average: 14.4, min: 12, max: 17, days: 30, today: 14.2));
+  when(
+    () => mock.breathTrend(
+      dayKey: any(named: 'dayKey'),
+      period: TrendPeriod.sixMonths,
+    ),
+  ).thenAnswer(
+    (_) async => _range(average: 14.3, min: 11, max: 18, days: 180, today: 14.2),
   );
 }
 

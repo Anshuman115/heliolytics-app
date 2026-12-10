@@ -64,13 +64,17 @@ class TdButton extends StatelessWidget {
               Icon(icon, size: 18, color: content),
               const SizedBox(width: TdSize.sp8),
             ],
-            Text(
-              label,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitleSm,
-                fontWeight: TdWeight.fwBold,
-                color: content,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsTitleSm,
+                  fontWeight: TdWeight.fwBold,
+                  color: content,
+                ),
               ),
             ),
           ],

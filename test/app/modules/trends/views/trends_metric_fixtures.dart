@@ -97,6 +97,19 @@ TrendsController metricControllerSync({
     ),
   );
   when(
+    () => service.breathDay(any()),
+  ).thenAnswer((_) async => breathDayFixture());
+  when(
+    () => service.breathTrend(
+      dayKey: any(named: 'dayKey'),
+      period: any(named: 'period'),
+    ),
+  ).thenAnswer(
+    (invocation) async => breathTrendFixture(
+      invocation.namedArguments[#period] as TrendPeriod,
+    ),
+  );
+  when(
     () => service.sdnn(
       dayKey: any(named: 'dayKey'),
       period: any(named: 'period'),
@@ -266,6 +279,55 @@ MetricTrendSummary spo2TrendFixture(TrendPeriod period) => switch (period) {
   ),
 };
 
+MetricDaySummary breathDayFixture() => MetricDaySummary(
+  dayKey: metricDayKey,
+  value: 14.2,
+  average: 14.2,
+  min: 12.8,
+  max: 16.4,
+  points: 402,
+  chart: [
+    for (var index = 0; index < 90; index++)
+      TrendChartPoint(
+        x: 30 + index.toDouble(),
+        value: 14.2 + _offsets[index % _offsets.length] / 4,
+      ),
+  ],
+);
+
+MetricTrendSummary breathTrendFixture(TrendPeriod period) => switch (period) {
+  TrendPeriod.day => throw ArgumentError('Day uses breathDayFixture'),
+  TrendPeriod.week => _trend(
+    from: '2026-11-24',
+    average: 14.6,
+    today: 14.2,
+    min: 13.9,
+    max: 16.1,
+    days: 7,
+    line: const [14.2, 14.5, 14.6, 14.9, 15.1, 14.7, 14.2],
+  ),
+  TrendPeriod.month => _trend(
+    from: '2026-11-01',
+    average: 14.7,
+    today: 14.2,
+    min: 13.8,
+    max: 16.1,
+    days: 30,
+    line: _breathWave(30, 14.7),
+  ),
+  TrendPeriod.sixMonths => _trend(
+    from: '2026-06-04',
+    average: 14.8,
+    today: 14.2,
+    min: 12.8,
+    max: 16.4,
+    days: 180,
+    line: const [
+      14.4, 14.8, 14.6, 14.2, 14.5, 14.9, 14.7, 14.3, 14.6, 15.0, 14.8, 14.6,
+    ],
+  ),
+};
+
 SdnnSummary sdnnFixture(TrendPeriod period, {bool noData = false}) =>
     SdnnSummary(
       fromDayKey: period == TrendPeriod.week ? '2026-11-24' : '2026-11-01',
@@ -337,6 +399,11 @@ MetricTrendSummary _trend({
 List<double> _wave(int days, double base) => [
   for (var index = 0; index < days; index++)
     base + _offsets[index % _offsets.length],
+];
+
+List<double> _breathWave(int days, double base) => [
+  for (var index = 0; index < days; index++)
+    base + _offsets[index % _offsets.length] * 0.2,
 ];
 
 const _offsets = <double>[0, 2, 1, 3, 0, -1, 1, 2, 0, -2, 1, 2, 3, 1, 0, -1, -2, 0, 1, 2];
