@@ -188,7 +188,9 @@ class DayController extends GetxController {
 
   bool get isToday => dayKey == todayDayKey(now: _now());
 
-  bool get hasTrend => weeklyBars.any((load) => load != null);
+  /// The weekly trend needs at least two days with a load; one day alone
+  /// shows "No trend data yet."
+  bool get hasTrend => weeklyBars.where((load) => load != null).length >= 2;
 
   /// `Mon 30 Nov`.
   String get title {
