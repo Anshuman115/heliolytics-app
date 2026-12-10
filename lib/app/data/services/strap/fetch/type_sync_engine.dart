@@ -71,13 +71,23 @@ class TypeSyncEngine {
   /// Fetches [code] in rounds until the strap has nothing newer, [maxRounds]
   /// is reached, or [timeout] passes. On timeout the strap is told we are done
   /// so it is ready for the next code, and what arrived so far is returned.
+  ///
+  /// With [singleExchange] the job accepts one page and closes instead of
+  /// paging. The workout job uses this to pair each summary page with its
+  /// detail page at one cursor.
   Future<TypeFetchResult> fetchType(
     int code,
     DateTime since, {
     required int maxRounds,
     required Duration timeout,
+    bool singleExchange = false,
   }) {
-    final job = _FetchJob(code, since, maxRounds);
+    final job = _FetchJob(
+      code,
+      since,
+      maxRounds,
+      singleExchange: singleExchange,
+    );
     if (_lost) {
       return Future.value(job.result(TypeFetchOutcome.disconnected));
     }
@@ -178,7 +188,7 @@ class TypeSyncEngine {
         strapRecordType(job.code)?.failedExchangeBudget ??
         defaultFailedExchangeBudget;
     log?.call('  failed exchange ${job.failures} of $budget: $reason');
-    if (job.failures >= budget) {
+    if (job.singleExchange || job.failures >= budget) {
       _closeWith(job, TypeFetchOutcome.badPage);
       return;
     }
@@ -354,16 +364,6 @@ class TypeSyncEngine {
     );
   }
 
-  /// The next START asks for the record after the last one received. Workout
-  /// pages hold one workout each, keyed by its track id, so they advance one
-  /// second; every other laid out type is minute spaced.
-  static Duration _cursorAdvance(int code) =>
-      switch (strapRecordType(code)?.layout) {
-        RecordLayout.workoutSummary || RecordLayout.workoutDetail =>
-          const Duration(seconds: 1),
-        _ => const Duration(minutes: 1),
-      };
-
   static bool _sameBytes(Uint8List a, Uint8List b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -391,13 +391,20 @@ class TypeSyncEngine {
           : '  round ${job.rounds}: ${page.length}B raw',
     );
 
+    if (job.singleExchange) {
+      _closeWith(job, TypeFetchOutcome.complete);
+      return;
+    }
+
     final last = ActivityParser.lastSampleTime(
       strapRecordType(job.code),
       page: page,
       stream: job.allRaw.toBytes,
       roundStart: job.roundStart,
     );
-    final nextSince = last?.add(_cursorAdvance(job.code));
+    final nextSince = last?.add(
+      cursorAdvanceFor(strapRecordType(job.code)?.layout),
+    );
     if (nextSince != null &&
         nextSince.isBefore(_now().subtract(const Duration(seconds: 30))) &&
         nextSince.isAfter(job.since)) {
@@ -453,6 +460,7 @@ enum _Phase {
 
 class _FetchJob {
   final int code;
+  final bool singleExchange;
   _Phase phase = _Phase.starting;
   final int maxRounds;
   DateTime since;
@@ -493,7 +501,12 @@ class _FetchJob {
   int rounds = 0;
   final Completer<TypeFetchResult> completer = Completer<TypeFetchResult>();
 
-  _FetchJob(this.code, this.since, this.maxRounds) : roundStart = since;
+  _FetchJob(
+    this.code,
+    this.since,
+    this.maxRounds, {
+    this.singleExchange = false,
+  }) : roundStart = since;
 
   TypeFetchResult result(TypeFetchOutcome outcome) => (
     raw: allRaw.toBytes(),

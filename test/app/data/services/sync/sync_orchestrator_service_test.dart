@@ -70,6 +70,18 @@ class _FetchLink extends BandLink {
       roundSegments: const <SyncPageAnchor>[],
     );
   }
+
+  @override
+  Future<TypeFetchResult> fetchExchange(int code, DateTime since) async {
+    sinceByCode[code] = since;
+    return (
+      raw: Uint8List(0),
+      expected: 0,
+      outcome: outcome,
+      roundStart: null,
+      roundSegments: const <SyncPageAnchor>[],
+    );
+  }
 }
 
 class _FakeSession extends BandSession {
@@ -221,7 +233,13 @@ void main() {
     expect(h.link.endpointListReads, 1);
     expect(
       h.link.sinceByCode.keys,
-      unorderedEquals(productionRecordTypes.map((type) => type.code)),
+      unorderedEquals(
+        productionRecordTypes
+            .map((type) => type.code)
+            // 0x06 is requested with 0x05 for each workout, so an empty
+            // summary page never asks for it on its own.
+            .where((code) => code != 0x06),
+      ),
     );
   });
 
