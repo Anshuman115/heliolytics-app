@@ -21,7 +21,7 @@ mixin LiveHrScreenLifecycle<T extends ConsumerStatefulWidget> on ConsumerState<T
     _activeScreens--;
     if (_activeScreens == 0) {
       final live = ref.read(liveHrProvider);
-      if (live.isLive || live.isConnecting) {
+      if (live.isMonitoring) {
         ref.read(liveHrProvider.notifier).stopMonitoring();
       }
     }
