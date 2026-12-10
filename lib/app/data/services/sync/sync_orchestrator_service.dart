@@ -1,19 +1,26 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
-import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
+import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
+import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_committer.dart';
 import 'package:heliolytics/app/data/services/sync/sync_fetcher.dart';
 import 'package:heliolytics/app/data/services/sync/sync_log.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 
@@ -21,11 +28,15 @@ import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 /// is never throttled and backend coverage remains the fetch authority.
 const Duration autoSyncCooldown = Duration(minutes: 15);
 
+const String _busyMessage = 'Wait for the current sync operation to finish';
+const String _disconnectedMessage =
+    'Strap disconnected during sync. Reconnect and retry.';
+const String _noDataMessage = 'No data could be read from the strap. Try again.';
+const String _settingsChangedMessage = 'Cloud API settings changed. Sync again.';
+
 /// Runs strap syncs. Manual sync, auto-sync and first-time setup all go through
-/// [_sync]; the band lease is the only guard against concurrent strap use.
-///
-/// [lastError] is the message of the latest failed run, or null. Whether a sync
-/// is running is `BandSessionService.snapshot`'s `activeOp`.
+/// one run guard. The strap lease is held only for health settings and the BLE
+/// fetch; the upload runs after it is released, and [run] reports the phase.
 class SyncOrchestratorService extends GetxService {
   SyncOrchestratorService({
     required BandSessionService band,
@@ -36,13 +47,23 @@ class SyncOrchestratorService extends GetxService {
     required Future<SyncCoverage> Function() fetchCoverage,
     required CloudSyncRepository Function() repository,
     required Future<void> Function() afterUpload,
+    PendingUploadInvalidation? invalidation,
+    IngestRequestEncoder? encoder,
+    DateTime Function()? now,
+    Future<void> Function(Duration)? delay,
   }) : _band = band,
        _auth = auth,
        _apiConfigured = apiConfigured,
        _reconcileWithinSession = reconcileWithinSession,
        _fetchCoverage = fetchCoverage,
        _repository = repository,
-       _afterUpload = afterUpload;
+       _afterUpload = afterUpload,
+       _invalidation = invalidation ?? PendingUploadInvalidation(),
+       _encoder = encoder ?? IngestRequestEncoder(),
+       _now = now ?? DateTime.now,
+       _delay = delay ?? Future<void>.delayed {
+    _invalidation.add(_dropPendingUpload);
+  }
 
   final BandSessionService _band;
   final AuthKeyStorage _auth;
@@ -52,14 +73,32 @@ class SyncOrchestratorService extends GetxService {
   final Future<SyncCoverage> Function() _fetchCoverage;
   final CloudSyncRepository Function() _repository;
   final Future<void> Function() _afterUpload;
+  final PendingUploadInvalidation _invalidation;
+  final IngestRequestEncoder _encoder;
+  final DateTime Function() _now;
+  final Future<void> Function(Duration) _delay;
 
-  SyncPayload? _lastPayload;
+  /// At most one upload is held for a manual retry.
+  PendingUpload? _pending;
+  bool _running = false;
+
+  /// The current or last run. Busy UI reads this, never the strap lease.
+  final Rx<SyncRunSnapshot> run = Rx(const SyncRunSnapshot());
 
   final Rxn<String> lastError = Rxn<String>();
 
   set _state(String? next) => lastError.value = next;
 
-  Future<void> connect() => _sync();
+  /// True while fetched bytes wait for a manual upload retry.
+  bool get hasPendingUpload => _pending != null;
+
+  @override
+  void onClose() {
+    _invalidation.remove(_dropPendingUpload);
+    super.onClose();
+  }
+
+  Future<SyncRunOutcome> connect() => _sync();
 
   /// Setup step: connects to the freshly paired strap and reads its health
   /// settings, so a bad pairing fails before the user picks a backfill range.
@@ -75,22 +114,25 @@ class SyncOrchestratorService extends GetxService {
     );
   }
 
-  /// Final setup step: the first sync, over the range the user picked.
-  /// Setup stays pending (auto-sync off) until a sync has been uploaded.
-  Future<void> startSetupSync(int backfillDays) async {
+  /// Final setup step: the first sync, over the range the user picked. The
+  /// range is kept until an upload is accepted, so a retry while the server is
+  /// still empty uses the same range.
+  Future<SyncRunOutcome> startSetupSync(int backfillDays) async {
+    await _auth.saveFirstSyncDays(backfillDays);
     await _auth.markSetupPending();
-    await _sync(backfillDays: backfillDays);
+    return _sync(backfillDays: backfillDays);
   }
 
   /// Syncs on app start when a strap is paired and nothing synced recently.
   /// Skips silently, never as an error, whenever another operation holds the
-  /// strap or the Cloud API is not configured.
+  /// strap, an upload waits for a retry, or the Cloud API is not configured.
   Future<void> scheduleAutoConnect() async {
     if (!await _auth.hasKey() ||
         !await _auth.hasMac() ||
         await _auth.isSetupPending()) {
       return;
     }
+    if (_running || _pending != null) return;
     if (_strapBusy) return;
     if (_band.automaticConnectBlocked) return;
     if (!await _apiConfigured()) {
@@ -105,8 +147,10 @@ class SyncOrchestratorService extends GetxService {
       return;
     }
     // Let flutter_blue_plus finish post-hot-restart cleanup before connecting.
-    await Future<void>.delayed(const Duration(milliseconds: 800));
+    await _delay(const Duration(milliseconds: 800));
     if (await _auth.isSetupPending() ||
+        _running ||
+        _pending != null ||
         _strapBusy ||
         _band.automaticConnectBlocked) {
       return;
@@ -115,55 +159,114 @@ class SyncOrchestratorService extends GetxService {
     await _sync();
   }
 
-  Future<UploadOutcome> retryLastUpload() async {
-    final payload = _lastPayload;
-    if (payload == null) {
-      return UploadFailed(StateError('No session in memory — sync first'));
+  /// Sends the held upload again, with no strap and no new fetch.
+  Future<SyncRunOutcome> retryLastUpload() async {
+    if (_running) return _refuse(_busyMessage);
+    final pending = _pending;
+    if (pending == null) {
+      return const SyncFailed('No upload is waiting. Sync first.');
     }
-    return _upload(payload);
+    _running = true;
+    try {
+      final outcome = await _upload(pending);
+      return _finish(outcome);
+    } catch (e) {
+      syncLog('✗ unexpected retry failure', error: e);
+      return _finish(
+        SyncFailed(
+          'Sync failed: ${friendlyError(e).message}',
+          hasPendingUpload: _pending != null,
+          canRetryUpload: _pending != null,
+        ),
+      );
+    } finally {
+      _running = false;
+    }
   }
 
   bool get _strapBusy => _band.snapshot.value.activeOp != BandSessionOp.none;
 
-  /// Returns true when the session was uploaded.
-  Future<bool> _sync({int? backfillDays}) async {
-    if (!await _apiConfigured()) {
-      return _fail(cloudApiNotConfiguredMessage);
+  Future<SyncRunOutcome> _sync({int? backfillDays}) async {
+    if (_running) return _refuse(_busyMessage);
+    _running = true;
+    _enter(SyncPhase.connecting);
+    try {
+      if (!await _apiConfigured()) {
+        return _finish(const SyncFailed(cloudApiNotConfiguredMessage));
+      }
+      final waiting = _pending;
+      if (waiting != null) {
+        final retried = await _upload(waiting);
+        if (retried is! SyncAccepted) return _finish(retried);
+        _enter(SyncPhase.connecting);
+      }
+      final plan = await _planWindow(backfillDays);
+      _enter(SyncPhase.fetching);
+      final SyncPayload payload;
+      try {
+        payload = await _band.withLink(BandSessionOp.sync, (link) async {
+          final strapConfig = await _reconcileHealthConfig(link);
+          final endpointList = await link.readEndpointList();
+          syncLog(
+            endpointList == null
+                ? '• endpoint list unavailable; every endpoint is asked'
+                : '✓ endpoint list: ${endpointList.entries.length} endpoints',
+          );
+          return fetchSession(
+            client: link,
+            deviceMac: await _auth.readMac(),
+            plan: plan,
+            strapConfig: strapConfig,
+          );
+        });
+      } on BandUnavailable catch (e) {
+        return _finish(SyncFailed(e.message));
+      } on HealthConfigError catch (e) {
+        return _finish(SyncFailed(e.message));
+      } on BandLinkDisconnectedException {
+        return _finish(const SyncFailed(_disconnectedMessage));
+      } catch (e) {
+        syncLog('✗ unexpected failure', error: e);
+        return _finish(SyncFailed('Sync failed: ${friendlyError(e).message}'));
+      }
+      final battery = payload.session.batteryPercent;
+      if (battery != null) await _auth.saveBattery(battery);
+      syncLog('✓ fetch done, strap stays connected');
+      final missing = _measuredMissing(payload);
+      SyncRunOutcome outcome;
+      if (payload.rawByCode.isEmpty) {
+        outcome = missing.isEmpty
+            ? const SyncNothingNew()
+            : SyncFailed(_noDataMessage, missingTypes: missing);
+      } else {
+        try {
+          final pending = await _prepare(payload, missing);
+          _pending = pending;
+          outcome = await _upload(pending);
+        } on ApiNotConfigured {
+          outcome = const SyncFailed(cloudApiNotConfiguredMessage);
+        } on IngestEncodingException catch (e) {
+          outcome = SyncFailed(e.message, missingTypes: missing);
+        } catch (e) {
+          syncLog('✗ upload preparation failed', error: e);
+          outcome = SyncFailed(
+            'Sync failed: ${friendlyError(e).message}',
+            missingTypes: missing,
+          );
+        }
+      }
+      await _saveFetchTime();
+      return _finish(outcome);
+    } catch (e) {
+      syncLog('✗ unexpected failure', error: e);
+      return _finish(SyncFailed('Sync failed: ${friendlyError(e).message}'));
+    } finally {
+      _running = false;
     }
-    return _guarded(
-      () => _band.withLink(
-        BandSessionOp.sync,
-        (link) => _syncOver(link, backfillDays),
-      ),
-      disconnectedMessage:
-          'Strap disconnected during sync. Reconnect and retry.',
-    );
   }
 
-  Future<bool> _syncOver(BandLink link, int? backfillDays) async {
-    final strapConfig = await _reconcileHealthConfig(link);
-    final endpointList = await link.readEndpointList();
-    syncLog(
-      endpointList == null
-          ? '• endpoint list unavailable; every endpoint is asked'
-          : '✓ endpoint list: ${endpointList.entries.length} endpoints',
-    );
-    final plan = await _planWindow(backfillDays);
-    final payload = await fetchSession(
-      client: link,
-      deviceMac: await _auth.readMac(),
-      plan: plan,
-      strapConfig: strapConfig,
-    );
-    final battery = payload.session.batteryPercent;
-    if (battery != null) await _auth.saveBattery(battery);
-    await _auth.saveLastFetchAt(DateTime.now());
-    _lastPayload = payload;
-    syncLog('✓ fetch done — strap stays connected');
-    return await _upload(payload) is Uploaded;
-  }
-
-  /// Runs a strap operation and turns every way it can fail into [lastError].
+  /// Runs the strap operation and turns every way it can fail into
+  /// [lastError].
   Future<bool> _guarded(
     Future<bool> Function() body, {
     required String disconnectedMessage,
@@ -210,41 +313,176 @@ class SyncOrchestratorService extends GetxService {
     }
     final plan = SyncWindow.plan(
       coverage: coverage,
-      userBackfillDays: backfillDays,
+      userBackfillDays: backfillDays ?? await _auth.readFirstSyncDays(),
+      now: _now(),
     );
     plan.logLines.forEach(syncLog);
     final through = plan.backendDataThrough;
     if (through != null) {
-      final gap = DateTime.now().difference(through);
+      final gap = _now().difference(through);
       syncLog('Gap to fill: ${gap.inHours}h ${gap.inMinutes.remainder(60)}m');
     }
     return plan;
   }
 
-  Future<UploadOutcome> _upload(SyncPayload payload) async {
-    final outcome = await SyncCommitter(
+  Future<PendingUpload> _prepare(
+    SyncPayload payload,
+    Map<String, TypeFetchOutcome> missing,
+  ) async {
+    final destination = await _repository().destination();
+    if (destination == null) throw const ApiNotConfigured();
+    final encoded = await _encoder.encode(payload);
+    return PendingUpload(
+      sessionId: encoded.sessionId,
+      body: encoded.body,
+      contentType: encoded.contentType,
+      destination: destination,
+      deviceMac: payload.session.deviceMac,
+      missingTypes: missing,
+    );
+  }
+
+  /// Sends [pending] once. The strap is not used and the pending bytes are
+  /// never rewritten; only the signature is rebuilt by the repository.
+  Future<SyncRunOutcome> _upload(PendingUpload pending) async {
+    _enter(SyncPhase.uploading);
+    final attempt = await SyncCommitter(
       repository: _repository(),
-      onUploaded: _afterUpload,
-    ).commit(payload);
-    switch (outcome) {
-      case Uploaded(:final result):
-        if (!result.complete) {
-          syncLog('• partial upload: ${result.partialCodes.join(', ')}');
+    ).commit(pending);
+    switch (attempt) {
+      case UploadAccepted(:final result):
+        if (!identical(_pending, pending)) {
+          return const SyncFailed(
+            _settingsChangedMessage,
+            recovery: SyncRecovery.openSettings,
+          );
         }
-        _lastPayload = null;
+        if (result.sessionId != pending.sessionId) {
+          return SyncFailed(
+            'The server answered for another session. Retry the upload.',
+            hasPendingUpload: true,
+            canRetryUpload: true,
+            recovery: SyncRecovery.retryUpload,
+            missingTypes: pending.missingTypes,
+          );
+        }
+        _pending = null;
         await _auth.completeSetup();
-        _state = null;
-      case final UploadFailed failed:
-        _fail(failed.message);
+        await _auth.clearFirstSyncDays();
+        final refreshFailed = await _refresh();
+        return SyncAccepted(
+          partial: !result.complete || pending.missingTypes.isNotEmpty,
+          partialCodes: result.partialCodes,
+          refreshFailed: refreshFailed,
+          missingTypes: pending.missingTypes,
+        );
+      case UploadRefused(
+        :final error,
+        :final retryable,
+        :final needsSettings,
+      ):
+        if (error is StaleUploadTarget || !identical(_pending, pending)) {
+          _pending = null;
+          return const SyncFailed(
+            _settingsChangedMessage,
+            recovery: SyncRecovery.openSettings,
+          );
+        }
+        if (!retryable) {
+          _pending = null;
+          return SyncFailed(
+            _uploadMessage(error),
+            recovery: needsSettings
+                ? SyncRecovery.openSettings
+                : SyncRecovery.syncAgain,
+            missingTypes: pending.missingTypes,
+          );
+        }
+        return SyncFailed(
+          _uploadMessage(error),
+          hasPendingUpload: true,
+          canRetryUpload: true,
+          recovery: SyncRecovery.retryUpload,
+          missingTypes: pending.missingTypes,
+        );
     }
+  }
+
+  /// Refreshes the cached health data after an accepted upload. A failure
+  /// stays a refresh error, never a reason to send the bytes again.
+  Future<bool> _refresh() async {
+    try {
+      await _afterUpload();
+      return false;
+    } catch (e) {
+      syncLog('• health data refresh failed', error: e);
+      return true;
+    }
+  }
+
+  /// Measured types the fetch did not complete. Raw-only types never make a
+  /// measured sync partial.
+  Map<String, TypeFetchOutcome> _measuredMissing(SyncPayload payload) {
+    final measured = {
+      for (final type in productionRecordTypes)
+        if (type.isMeasured) type.key,
+    };
+    return Map.unmodifiable({
+      for (final entry in payload.incompleteTypes.entries)
+        if (measured.contains(entry.key)) entry.key: entry.value,
+    });
+  }
+
+  String _uploadMessage(Object error) {
+    final friendly = friendlyApiError(error);
+    if (friendly != null) return 'Cloud upload failed: ${friendly.message}';
+    if (error is TimeoutException) {
+      return 'Upload failed: the request timed out. Retry the upload.';
+    }
+    return 'Upload failed. Retry the upload.';
+  }
+
+  /// The cooldown counts the last finished fetch, saved after the upload
+  /// attempt. A confirmed ingest time stays with the server's coverage.
+  Future<void> _saveFetchTime() async {
+    try {
+      await _auth.saveLastFetchAt(_now());
+    } catch (e) {
+      syncLog('• fetch time not saved', error: e);
+    }
+  }
+
+  /// The cooldown is an automatic fetch throttle, never evidence of ingest.
+  Future<bool> _fetchedRecently() async {
+    final last = await _auth.readLastFetchAt();
+    return last != null && _now().difference(last) < autoSyncCooldown;
+  }
+
+  void _dropPendingUpload() {
+    if (_pending == null) return;
+    _pending = null;
+    syncLog('• pending upload dropped: Cloud API settings changed');
+  }
+
+  void _enter(SyncPhase phase) => run.value = SyncRunSnapshot(phase: phase);
+
+  SyncRunOutcome _finish(SyncRunOutcome outcome) {
+    if (outcome is SyncFailed) {
+      _state = outcome.message;
+      syncLog('✗ ${outcome.message}');
+    } else {
+      _state = null;
+      syncLog('✓ ${outcome.message}');
+    }
+    run.value = SyncRunSnapshot(outcome: outcome);
     return outcome;
   }
 
-  /// The cooldown counts the last completed fetch, not the last confirmed
-  /// upload.
-  Future<bool> _fetchedRecently() async {
-    final last = await _auth.readLastFetchAt();
-    return last != null && DateTime.now().difference(last) < autoSyncCooldown;
+  /// Records a refusal without touching the active run's snapshot.
+  SyncRunOutcome _refuse(String message) {
+    syncLog('✗ $message');
+    _state = message;
+    return SyncFailed(message);
   }
 
   bool _fail(String message) {

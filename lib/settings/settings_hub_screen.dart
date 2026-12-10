@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/data/services/sync/sync_committer.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/ui/components/helio_cloud_banner.dart';
@@ -85,10 +84,8 @@ class SettingsHubScreen extends ConsumerWidget {
         .read(syncOrchestratorProvider.notifier)
         .retryLastUpload();
     if (!context.mounted) return;
-    final message = switch (outcome) {
-      Uploaded() => 'Upload complete',
-      UploadFailed(:final message) => message,
-    };
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(outcome.message)),
+    );
   }
 }
