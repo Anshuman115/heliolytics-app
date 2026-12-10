@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/stress/controllers/stress_controller.dart';
 
 const String stressDayKey = '2026-11-30';
@@ -230,8 +234,12 @@ StressZoneBreakdown _breakdown(
 
 /// Builds the Stress data for one Pen state over mock services.
 class StressFixture {
-  StressFixture._({required StressDaySummary summary, this.infoOpen = false})
-    : _summary = summary;
+  StressFixture._({
+    this.summary,
+    this.infoOpen = false,
+    this.failing = false,
+    this.pending = false,
+  });
 
   /// 32 Low, 92/8/0 during sleep, 214/96/12 across the day.
   factory StressFixture.calm({bool infoOpen = false}) => StressFixture._(
@@ -303,22 +311,53 @@ class StressFixture {
     ),
   );
 
-  final StressDaySummary _summary;
+  /// The failed load.
+  factory StressFixture.failed() => StressFixture._(failing: true);
+
+  /// The load that never arrives.
+  factory StressFixture.loading() => StressFixture._(pending: true);
+
+  /// A day with nothing recorded.
+  factory StressFixture.noData() =>
+      StressFixture._(summary: const StressDaySummary(dayKey: stressDayKey));
+
+  final StressDaySummary? summary;
   final bool infoOpen;
+  final bool failing;
+  final bool pending;
+
+  final _MockTrends _trends = _MockTrends();
+  final _MockAuth _auth = _MockAuth();
+  final _MockSync _sync = _MockSync();
+
+  TrendsService get trends => _trends;
+
+  SyncOrchestratorService get sync => _sync;
 
   StressController put() {
-    final trends = _MockTrends();
-    final auth = _MockAuth();
-    final sync = _MockSync();
-    when(
-      () => trends.stressDay(stressDayKey),
-    ).thenAnswer((_) async => _summary);
-    when(() => auth.readBattery()).thenAnswer((_) async => 84);
+    when(() => _auth.readBattery()).thenAnswer((_) async => 84);
+    when(() => _sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    if (pending) {
+      when(
+        () => _trends.stressDay(stressDayKey),
+      ).thenAnswer((_) => Completer<StressDaySummary>().future);
+    } else if (failing) {
+      when(() => _trends.stressDay(stressDayKey)).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/stress',
+        ),
+      );
+    } else {
+      when(
+        () => _trends.stressDay(stressDayKey),
+      ).thenAnswer((_) async => summary!);
+    }
     final controller = StressController(
       dayKey: stressDayKey,
-      trends: trends,
-      auth: auth,
-      sync: sync,
+      trends: _trends,
+      auth: _auth,
+      sync: _sync,
     );
     Get.put(controller);
     if (infoOpen) controller.openInfo();

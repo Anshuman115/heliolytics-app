@@ -33,6 +33,16 @@ abstract final class StressCopy {
   static const String gotIt = 'Got it';
   static const List<String> infoRanges = ['0-40', '40-80', '80-100'];
 
+  static const String couldNotLoad = 'Could not load';
+  static const String stressDidNotArrive = "Stress data didn't arrive.";
+  static const String retry = 'Retry';
+  static const String cloudApiSettings = 'Cloud API settings';
+
+  static const String noStressData = 'No stress data';
+  static const String syncNow = 'Sync now';
+
+  static String nothingRecordedOn(String date) => 'Nothing recorded on $date.';
+
   static String zone(StressZone zone) => switch (zone) {
     StressZone.low => 'Low',
     StressZone.medium => 'Medium',

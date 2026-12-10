@@ -10,9 +10,12 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/stress/controllers/stress_controller.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_copy.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_day_chart.dart';
+import 'package:heliolytics/app/modules/stress/views/stress_error.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_header.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_hero.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_info_sheet.dart';
+import 'package:heliolytics/app/modules/stress/views/stress_loading.dart';
+import 'package:heliolytics/app/modules/stress/views/stress_no_data.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_zone_card.dart';
 
 /// Day details › Stress: the latest reading, the half-hour day chart and the
@@ -29,28 +32,17 @@ class StressView extends GetView<StressController> {
         borderRadius: BorderRadius.circular(TdSize.rScreen),
         child: ColoredBox(
           color: colors.bg,
-          child: _drawn(state)
-              ? Stack(
-                  children: [
-                    _page(state),
-                    if (controller.infoOpen.value)
-                      StressInfoSheet(onClose: controller.closeInfo),
-                  ],
-                )
-              : Center(child: Text(state.name)),
+          child: Stack(
+            children: [
+              _page(state),
+              if (controller.infoOpen.value)
+                StressInfoSheet(onClose: controller.closeInfo),
+            ],
+          ),
         ),
       );
     });
   }
-
-  static bool _drawn(StressPageState state) => switch (state) {
-    StressPageState.loaded ||
-    StressPageState.noSleepStress ||
-    StressPageState.oneSample => true,
-    StressPageState.loading ||
-    StressPageState.error ||
-    StressPageState.noData => false,
-  };
 
   Widget _page(StressPageState state) => Padding(
     padding: const EdgeInsets.fromLTRB(
@@ -65,18 +57,29 @@ class StressView extends GetView<StressController> {
       children: [
         StressHeader(controller: controller),
         Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                StressHero(controller: controller),
-                StressDayChart(controller: controller, state: state),
-                _SleepCard(controller: controller, state: state),
-                _WholeDayCard(controller: controller, state: state),
-              ],
+          child: switch (state) {
+            StressPageState.loading => const StressLoading(),
+            StressPageState.error => Center(
+              child: StressError(controller: controller),
             ),
-          ),
+            StressPageState.noData => Center(
+              child: StressNoData(controller: controller),
+            ),
+            StressPageState.loaded ||
+            StressPageState.noSleepStress ||
+            StressPageState.oneSample => SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  StressHero(controller: controller),
+                  StressDayChart(controller: controller, state: state),
+                  _SleepCard(controller: controller, state: state),
+                  _WholeDayCard(controller: controller, state: state),
+                ],
+              ),
+            ),
+          },
         ),
       ],
     ),

@@ -5,9 +5,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/stress/views/stress_loading.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -36,6 +38,7 @@ Future<void> _pump(
   WidgetTester tester,
   StressFixture fixture, {
   TdMode mode = TdMode.light,
+  TdDayState dayState = TdDayState.on,
 }) async {
   fixture.put();
   tester.view.devicePixelRatio = 1;
@@ -45,7 +48,7 @@ Future<void> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, TdDayState.on, const StressView()),
+        child: themed(mode, dayState, const StressView()),
       ),
     ),
   );
@@ -154,6 +157,51 @@ void main() {
       expect(find.text('\u2014'), findsNWidgets(2));
       expect(find.text('00'), findsNothing);
       expect(find.text('06'), findsNothing);
+    });
+
+    testWidgets('loading shows the skeleton under the header', (tester) async {
+      await _pump(tester, StressFixture.loading(), mode: mode);
+
+      expect(find.text('Stress'), findsOneWidget);
+      expect(find.text('Mon 30 Nov \u00b7 84%'), findsOneWidget);
+      expect(find.byType(StressLoading), findsOneWidget);
+      expect(find.text('Could not load'), findsNothing);
+      expect(find.text('No stress data'), findsNothing);
+    });
+
+    testWidgets('the failed load shows the retry card and Retry reloads', (
+      tester,
+    ) async {
+      final fixture = StressFixture.failed();
+      await _pump(tester, fixture, mode: mode, dayState: TdDayState.off);
+
+      expect(find.text('Stress'), findsOneWidget);
+      expect(find.text('Could not load'), findsOneWidget);
+      expect(find.text("Stress data didn't arrive."), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Cloud API settings'), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      verify(() => fixture.trends.stressDay(stressDayKey)).called(2);
+    });
+
+    testWidgets('a day with nothing shows the sync card and Sync now loads', (
+      tester,
+    ) async {
+      final fixture = StressFixture.noData();
+      await _pump(tester, fixture, mode: mode);
+
+      expect(find.text('No stress data'), findsOneWidget);
+      expect(find.text('Nothing recorded on 30 Nov.'), findsOneWidget);
+      expect(find.text('Sync now'), findsOneWidget);
+
+      await tester.tap(find.text('Sync now'));
+      await tester.pumpAndSettle();
+
+      verify(() => fixture.sync.connect()).called(1);
+      verify(() => fixture.trends.stressDay(stressDayKey)).called(2);
     });
   }
 

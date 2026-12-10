@@ -20,5 +20,8 @@ void main() {
     'no-sleep-stress': () => _screen(StressFixture.noSleepStress()),
     'one-sample': () => _screen(StressFixture.oneSample()),
     'info-sheet': () => _screen(StressFixture.calm(infoOpen: true)),
+    'loading': () => _screen(StressFixture.loading()),
+    'error': () => _screen(StressFixture.failed()),
+    'no-data': () => _screen(StressFixture.noData()),
   });
 }
