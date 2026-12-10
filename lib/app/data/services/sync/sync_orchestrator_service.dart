@@ -118,13 +118,13 @@ class SyncOrchestratorService extends GetxService {
     );
   }
 
-  /// Final setup step: the first sync, over the range the user picked. The
-  /// range is kept until an upload is accepted, so a retry while the server is
-  /// still empty uses the same range.
+  /// Final setup step: the first sync, which fetches everything the strap
+  /// holds. [backfillDays] is kept for the setup flow until an upload is
+  /// accepted.
   Future<SyncRunOutcome> startSetupSync(int backfillDays) async {
     await _auth.saveFirstSyncDays(backfillDays);
     await _auth.markSetupPending();
-    return _sync(backfillDays: backfillDays);
+    return _sync();
   }
 
   /// Syncs on app start when a strap is paired and nothing synced recently.
@@ -189,7 +189,7 @@ class SyncOrchestratorService extends GetxService {
 
   bool get _strapBusy => _band.snapshot.value.activeOp != BandSessionOp.none;
 
-  Future<SyncRunOutcome> _sync({int? backfillDays}) async {
+  Future<SyncRunOutcome> _sync() async {
     if (_running) return _refuse(_busyMessage);
     _running = true;
     _enter(SyncPhase.connecting);
@@ -203,7 +203,7 @@ class SyncOrchestratorService extends GetxService {
         if (retried is! SyncAccepted) return _finish(retried);
         _enter(SyncPhase.connecting);
       }
-      final plan = await _planWindow(backfillDays);
+      final plan = await _planWindow();
       _enter(SyncPhase.fetching);
       final SyncPayload payload;
       try {
@@ -307,7 +307,7 @@ class SyncOrchestratorService extends GetxService {
     }
   }
 
-  Future<SyncWindowPlan> _planWindow(int? backfillDays) async {
+  Future<SyncWindowPlan> _planWindow() async {
     SyncCoverage? coverage;
     try {
       coverage = await _fetchCoverage();
@@ -317,11 +317,7 @@ class SyncOrchestratorService extends GetxService {
         error: e,
       );
     }
-    final plan = SyncWindow.plan(
-      coverage: coverage,
-      userBackfillDays: backfillDays ?? await _auth.readFirstSyncDays(),
-      now: _now(),
-    );
+    final plan = SyncWindow.plan(coverage: coverage, now: _now());
     plan.logLines.forEach(syncLog);
     final through = plan.backendDataThrough;
     if (through != null) {

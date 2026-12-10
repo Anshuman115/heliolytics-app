@@ -6,26 +6,7 @@ import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 void main() {
   final now = DateTime(2026, 7, 26, 12);
 
-  test('clean backend honors the selected first-sync range', () {
-    final coverage = SyncCoverage(
-      hasData: false,
-      types: {for (final code in productionFetchTypeCodes) code: null},
-    );
-
-    final plan = SyncWindow.plan(
-      coverage: coverage,
-      userBackfillDays: 14,
-      now: now,
-    );
-
-    final since = now.subtract(const Duration(days: 14));
-    for (final code in productionFetchTypeCodes) {
-      expect(SyncWindow.sinceForType(plan, code), since);
-    }
-    expect(plan.logLines.first, contains('last 14 days'));
-  });
-
-  test('clean backend defaults to the full first-sync range', () {
+  test('an empty backend fetches every type from the history floor', () {
     final plan = SyncWindow.plan(
       coverage: SyncCoverage(
         hasData: false,
@@ -34,13 +15,16 @@ void main() {
       now: now,
     );
 
-    final since = now.subtract(const Duration(days: initialSyncBackfillDays));
     for (final code in productionFetchTypeCodes) {
-      expect(SyncWindow.sinceForType(plan, code), since);
+      expect(SyncWindow.sinceForType(plan, code), historyStart);
     }
+    expect(
+      plan.logLines.first,
+      'Fetch: backend empty - first sync from 2024-01-01',
+    );
   });
 
-  test('existing backend data continues to use per-type coverage', () {
+  test('a type with no coverage starts at the history floor', () {
     final through = now.subtract(const Duration(hours: 2));
     final plan = SyncWindow.plan(
       coverage: SyncCoverage(
@@ -48,7 +32,6 @@ void main() {
         dataThrough: through,
         types: {'0x01': through},
       ),
-      userBackfillDays: 14,
       now: now,
     );
 
@@ -58,10 +41,54 @@ void main() {
     );
     expect(
       SyncWindow.sinceForType(plan, '0x25'),
-      now.subtract(const Duration(days: initialSyncBackfillDays)),
-      reason: 'A different type never inherits the global display watermark',
+      historyStart,
+      reason: 'A type the server holds nothing for starts at the floor',
     );
   });
+
+  test('raw-only types resume from the server watermark less the overlap', () {
+    final through = now.subtract(const Duration(hours: 2));
+    final plan = SyncWindow.plan(
+      coverage: SyncCoverage(
+        hasData: true,
+        dataThrough: through,
+        types: {'0x01': through},
+      ),
+      now: now,
+    );
+
+    expect(
+      SyncWindow.sinceForType(plan, '0x26'),
+      through.subtract(const Duration(minutes: syncCoverageOverlapMinutes)),
+    );
+  });
+
+  test('raw-only types start at the history floor without a watermark', () {
+    final plan = SyncWindow.plan(
+      coverage: const SyncCoverage(hasData: true, types: {}),
+      now: now,
+    );
+
+    expect(SyncWindow.sinceForType(plan, '0x26'), historyStart);
+  });
+
+  test('covered types continue from their coverage mark less the overlap', () {
+    final through = now.subtract(const Duration(hours: 2));
+    final plan = SyncWindow.plan(
+      coverage: SyncCoverage(
+        hasData: true,
+        dataThrough: through,
+        types: {'0x01': through},
+      ),
+      now: now,
+    );
+
+    expect(
+      SyncWindow.sinceForType(plan, '0x01'),
+      through.subtract(const Duration(minutes: syncCoverageOverlapMinutes)),
+    );
+  });
+
   test(
     'partial accepted prefix uses its watermark plus normal overlap, never the trailing fragment time',
     () {
@@ -86,8 +113,8 @@ void main() {
     },
   );
 
-  test('unavailable coverage backfills every type from the full range', () {
-    final plan = SyncWindow.plan(userBackfillDays: 3, now: now);
+  test('unavailable coverage backfills every type from the 20-day window', () {
+    final plan = SyncWindow.plan(now: now);
 
     final since = now.subtract(const Duration(days: initialSyncBackfillDays));
     for (final code in productionFetchTypeCodes) {

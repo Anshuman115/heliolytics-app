@@ -904,21 +904,25 @@ void main() {
       expect(h.repository.requests, isEmpty);
     });
 
-    test('setup fetches from the chosen range when the backend is empty', () async {
+    test('setup fetches everything when the backend is empty', () async {
       final h = await _harness();
       h.coverage = () async => const SyncCoverage(hasData: false, types: {});
 
       await h.service.startSetupSync(7);
 
+      expect(h.link.sinceByCode, isNotEmpty);
       for (final since in h.link.sinceByCode.values) {
-        expect(
-          since.difference(h.now.subtract(const Duration(days: 7))).abs(),
-          lessThan(const Duration(minutes: 1)),
-        );
+        expect(since.isAtSameMomentAs(historyStart), isTrue);
       }
+      expect(
+        h.link.sinceByCode[0x01]!.isAtSameMomentAs(historyStart),
+        isTrue,
+        reason: 'The first START asks from 2024-01-01',
+      );
+      expect(h.link.sinceByCode[0x48]!.isAtSameMomentAs(historyStart), isTrue);
     });
 
-    test('the chosen range survives a failed fetch and drives the retry', () async {
+    test('a failed first fetch keeps the setup range and the retry fetches all history', () async {
       final auth = AuthKeyStorage(store: MemoryStore());
       final first = await _harness(auth: auth);
       first.session.failure = BandFailure.unreachable;
@@ -931,13 +935,9 @@ void main() {
 
       await second.service.connect();
 
-      final expected = second.now.subtract(const Duration(days: 7));
       expect(second.link.sinceByCode, isNotEmpty);
       for (final since in second.link.sinceByCode.values) {
-        expect(
-          since.difference(expected).abs(),
-          lessThan(const Duration(minutes: 1)),
-        );
+        expect(since.isAtSameMomentAs(historyStart), isTrue);
       }
     });
 
