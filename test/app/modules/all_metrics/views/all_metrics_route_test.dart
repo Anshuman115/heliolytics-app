@@ -19,8 +19,12 @@ void main() {
     );
   });
 
+  test('the VO2 max and distance rows open their health pages', () {
+    expect(allMetricsDayRoute(AllMetricId.vo2Max, day), Routes.vo2Max(day));
+    expect(allMetricsDayRoute(AllMetricId.distance, day), Routes.distance(day));
+  });
+
   test('the rows with no detail page open nothing', () {
-    expect(allMetricsDayRoute(AllMetricId.vo2Max, day), isNull);
-    expect(allMetricsDayRoute(AllMetricId.distance, day), isNull);
+    expect(allMetricsDayRoute(AllMetricId.calories, day), isNull);
   });
 }

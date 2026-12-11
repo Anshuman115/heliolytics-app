@@ -110,6 +110,7 @@ abstract final class TdIcons {
   static const IconData rotateCcw = LucideIcons.rotateCcw;
   static const IconData rotateCw = LucideIcons.rotateCw;
   static const IconData route = LucideIcons.route;
+  static const IconData ruler = LucideIcons.ruler;
   static const IconData satellite = LucideIcons.satellite;
   static const IconData scrollText = LucideIcons.scrollText;
   static const IconData search = LucideIcons.search;

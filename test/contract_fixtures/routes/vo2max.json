@@ -1,8 +1,219 @@
 {
-  "dayKey": "2026-12-06",
-  "value": 47.2,
-  "unit": "ml/kg/min",
-  "sourceWorkoutIds": ["act_01J"],
-  "band": { "label": "Above average", "low": 41, "high": 49 },
-  "reason": null
+ "dayKey": "2026-12-06",
+ "value": 46.4,
+ "unit": "ml/kg/min",
+ "sourceWorkoutIds": [
+  "act_01J"
+ ],
+ "band": {
+  "label": "Good",
+  "low": 42,
+  "high": 47
+ },
+ "reason": null,
+ "scale": {
+  "caption": "FOR MEN 30–39",
+  "bands": [
+   {
+    "label": "Low",
+    "low": null,
+    "high": 38
+   },
+   {
+    "label": "Fair",
+    "low": 38,
+    "high": 42
+   },
+   {
+    "label": "Good",
+    "low": 42,
+    "high": 47
+   },
+   {
+    "label": "Great",
+    "low": 47,
+    "high": 51
+   },
+   {
+    "label": "Top",
+    "low": 51,
+    "high": null
+   }
+  ]
+ },
+ "fitnessAgeYears": 34,
+ "sources": [
+  {
+   "dayKey": "2026-11-30",
+   "value": 46.4,
+   "sportName": "Run"
+  },
+  {
+   "dayKey": "2026-11-26",
+   "value": 45.8,
+   "sportName": "Run"
+  },
+  {
+   "dayKey": "2026-11-22",
+   "value": 45.1,
+   "sportName": "Brisk walk"
+  },
+  {
+   "dayKey": "2026-11-18",
+   "value": 45.0,
+   "sportName": "Run"
+  }
+ ],
+ "totals30": [
+  {
+   "dayKey": "2026-11-07",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-08",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-09",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-10",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-11",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-12",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-13",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-14",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-15",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-16",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-17",
+   "value": 44.6,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-18",
+   "value": 45.0,
+   "classification": "new"
+  },
+  {
+   "dayKey": "2026-11-19",
+   "value": 45.0,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-20",
+   "value": 45.0,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-21",
+   "value": 45.0,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-22",
+   "value": 45.1,
+   "classification": "new"
+  },
+  {
+   "dayKey": "2026-11-23",
+   "value": 45.1,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-24",
+   "value": 45.1,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-25",
+   "value": 45.1,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-26",
+   "value": 45.8,
+   "classification": "new"
+  },
+  {
+   "dayKey": "2026-11-27",
+   "value": 45.8,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-28",
+   "value": 45.8,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-29",
+   "value": 45.8,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-11-30",
+   "value": 46.4,
+   "classification": "new"
+  },
+  {
+   "dayKey": "2026-12-01",
+   "value": 46.4,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-12-02",
+   "value": 46.4,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-12-03",
+   "value": 46.4,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-12-04",
+   "value": 46.4,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-12-05",
+   "value": 46.4,
+   "classification": "carried"
+  },
+  {
+   "dayKey": "2026-12-06",
+   "value": 46.4,
+   "classification": "carried"
+  }
+ ]
 }

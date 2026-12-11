@@ -1,3 +1,7 @@
+import 'package:heliolytics/app/modules/health_metrics/controllers/vo2_max_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/distance_controller.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'dart:async';
 
 import 'package:get/get.dart';
@@ -5,8 +9,10 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/habit_age_week.dart';
@@ -86,6 +92,237 @@ class MockYourNormalService extends Mock implements YourNormalService {}
 class MockProfileService extends Mock implements ProfileService {}
 
 class MockTrendsService extends Mock implements TrendsService {}
+
+class MockActivitiesService extends Mock implements ActivitiesService {}
+
+/// The profile Pen draws: born 1990, male, 178 cm.
+UserProfileDetails healthProfile({
+  bool withBirthDate = true,
+  bool withSex = true,
+  double? heightCm = 178,
+}) => UserProfileDetails(
+  birthDate: withBirthDate ? DateTime.utc(1990, 4, 12) : null,
+  sex: withSex ? 'male' : null,
+  heightCm: heightCm,
+);
+
+/// The five bands of the Pen scale for men 30 to 39.
+List<Vo2MaxBand> healthVo2Bands() => const [
+  Vo2MaxBand(label: 'Low', high: 38),
+  Vo2MaxBand(label: 'Fair', low: 38, high: 42),
+  Vo2MaxBand(label: 'Good', low: 42, high: 47),
+  Vo2MaxBand(label: 'Great', low: 47, high: 51),
+  Vo2MaxBand(label: 'Top', low: 51),
+];
+
+/// The four runs the source sheet lists, newest first.
+List<Vo2MaxSource> healthVo2Sources() => const [
+  Vo2MaxSource(dayKey: '2026-11-30', value: 46.4, sportName: 'Run'),
+  Vo2MaxSource(dayKey: '2026-11-26', value: 45.8, sportName: 'Run'),
+  Vo2MaxSource(dayKey: '2026-11-22', value: 45.1, sportName: 'Brisk walk'),
+  Vo2MaxSource(dayKey: '2026-11-18', value: 45.0, sportName: 'Run'),
+];
+
+/// 30 days ending on [healthDayKey], oldest first, with the strip and the
+/// line Pen draws: six new estimates and the run values between them.
+List<Vo2MaxDayTotal> healthVo2Totals() {
+  const anchors = [45.1, 45.4, 45.6, 45.6, 45.1, 45.8, 46.4];
+  const anchorDays = [0, 5, 10, 15, 19, 24, 29];
+  const newDays = {2, 7, 12, 16, 22, 27};
+  double valueAt(int index) {
+    for (var anchor = 0; anchor < anchorDays.length; anchor++) {
+      final day = anchorDays[anchor];
+      if (index == day) return anchors[anchor];
+      if (index < day) {
+        final from = anchorDays[anchor - 1];
+        final span = day - from;
+        final ratio = (index - from) / span;
+        return anchors[anchor - 1] +
+            (anchors[anchor] - anchors[anchor - 1]) * ratio;
+      }
+    }
+    return anchors.last;
+  }
+
+  return [
+    for (var index = 0; index < 30; index++)
+      Vo2MaxDayTotal(
+        dayKey: shiftDayKey(healthDayKey, index - 29),
+        value: double.parse(valueAt(index).toStringAsFixed(1)),
+        classification: newDays.contains(index)
+            ? Vo2MaxDayWeight.newEstimate
+            : Vo2MaxDayWeight.carried,
+      ),
+  ];
+}
+
+/// The Pen day: 46.4 good for 34, with the scale, the runs and the strip.
+Vo2MaxDay healthVo2Max({
+  double? value = 46.4,
+  String? reason,
+  bool withBand = true,
+  bool withScale = true,
+}) => Vo2MaxDay(
+  dayKey: healthDayKey,
+  value: value,
+  unit: 'ml/kg/min',
+  sourceWorkoutIds: const ['act_01J'],
+  band: withBand && value != null
+      ? const Vo2MaxBand(label: 'Good', low: 42, high: 47)
+      : null,
+  scale: withScale
+      ? Vo2MaxScale(caption: 'FOR MEN 30–39', bands: healthVo2Bands())
+      : null,
+  fitnessAgeYears: value == null ? null : 34,
+  reason: reason,
+  sources: value == null ? const [] : healthVo2Sources(),
+  totals30: value == null ? const [] : healthVo2Totals(),
+);
+
+/// The Pen day split by hour: 5.9 km from the phone and the step stubs
+/// around it.
+List<DistanceHour> healthDistanceHours({bool withRoute = true}) => [
+  DistanceHour(
+    hour: 7,
+    routeM: withRoute ? 5120 : 0,
+    stepM: withRoute ? 340 : 5460,
+  ),
+  const DistanceHour(hour: 18, routeM: 0, stepM: 620),
+  const DistanceHour(hour: 19, routeM: 0, stepM: 1260),
+];
+
+/// The Pen day total with the 30-day strip.
+DistanceDay healthDistance({bool withRoute = true}) => DistanceDay(
+  dayKey: healthDayKey,
+  totalM: 7340,
+  hourly: healthDistanceHours(withRoute: withRoute),
+  strideM: 0.72,
+  routeIds: withRoute ? const ['act_01J'] : const [],
+  totals30: [
+    for (var offset = 29; offset >= 0; offset--)
+      DistanceDayTotal(
+        dayKey: shiftDayKey(healthDayKey, -offset),
+        m: 6120,
+        classification: healthDistanceBand(29 - offset),
+      ),
+  ],
+);
+
+/// The day Pen draws: 8.4 km, the route in hour 7 and 2.5 km from steps.
+List<DistanceHour> healthPenDistanceHours({bool withRoute = true}) {
+  if (!withRoute) {
+    return [
+      const DistanceHour(hour: 7, routeM: 0, stepM: 5200),
+      const DistanceHour(hour: 8, routeM: 0, stepM: 700),
+      for (var hour = 9; hour <= 21; hour++)
+        DistanceHour(hour: hour, routeM: 0, stepM: hour == 21 ? 164 : 153),
+    ];
+  }
+  return [
+    const DistanceHour(hour: 6, routeM: 0, stepM: 166),
+    const DistanceHour(hour: 7, routeM: 5900, stepM: 0),
+    for (var hour = 8; hour <= 21; hour++)
+      DistanceHour(hour: hour, routeM: 0, stepM: hour == 18 ? 176 : 166),
+  ];
+}
+
+/// Pen's Distance day with its 30-day strip.
+DistanceDay healthPenDistance({bool withRoute = true}) => DistanceDay(
+  dayKey: healthDayKey,
+  totalM: withRoute ? 8400 : 7900,
+  hourly: healthPenDistanceHours(withRoute: withRoute),
+  strideM: 0.72,
+  routeIds: withRoute ? const ['act_01J'] : const [],
+  totals30: [
+    for (var index = 0; index < 30; index++)
+      DistanceDayTotal(
+        dayKey: shiftDayKey(healthDayKey, index - 29),
+        m: 6120,
+        classification: healthDistanceBand(index),
+      ),
+  ],
+);
+
+/// The strip Pen draws for the Distance row, oldest first.
+DistanceDayBand healthDistanceBand(int index) {
+  const pattern = [
+    DistanceDayBand.usual,
+    DistanceDayBand.long,
+    DistanceDayBand.usual,
+    DistanceDayBand.long,
+    DistanceDayBand.long,
+    DistanceDayBand.usual,
+    DistanceDayBand.usual,
+    DistanceDayBand.usual,
+    DistanceDayBand.long,
+    DistanceDayBand.long,
+    DistanceDayBand.usual,
+    DistanceDayBand.short,
+    DistanceDayBand.usual,
+    DistanceDayBand.long,
+    DistanceDayBand.long,
+    DistanceDayBand.long,
+    DistanceDayBand.usual,
+    DistanceDayBand.usual,
+    DistanceDayBand.long,
+    DistanceDayBand.usual,
+    DistanceDayBand.usual,
+    DistanceDayBand.long,
+    DistanceDayBand.long,
+    DistanceDayBand.long,
+    DistanceDayBand.usual,
+    DistanceDayBand.usual,
+    DistanceDayBand.long,
+    DistanceDayBand.long,
+    DistanceDayBand.usual,
+  ];
+  return pattern[index % pattern.length];
+}
+
+/// The 07:10 to 07:52 Outdoor Running workout the route hour draws.
+ActivityMetric healthRouteActivity() => ActivityMetric(
+  kind: ActivityKind.workout,
+  dayKey: healthDayKey,
+  startedAt: healthIst(7, 10),
+  endedAt: healthIst(7, 52),
+  durationSec: 2520,
+  sportType: 1,
+  sportName: 'Outdoor Running',
+  hasDetail: true,
+  id: 'act_01J',
+  distanceM: 5900,
+);
+
+/// 11,240 steps as 24 hours, the count the step estimate was made from.
+StepsDay healthStepsDay() => const StepsDay(
+  dayKey: healthDayKey,
+  hourly: [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    120,
+    940,
+    1180,
+    610,
+    320,
+    860,
+    1010,
+    740,
+    420,
+    380,
+    280,
+    640,
+    1300,
+    980,
+    1060,
+    260,
+    140,
+    0,
+  ],
+);
 
 DayNotes healthNotes(String? note, {String slot = EnergyController.noteSlot}) =>
     DayNotes(
@@ -2296,6 +2533,333 @@ class NightVitalsFixture {
       notes: notes,
       connectivity: connectivity,
     );
+    Get.put(controller);
+    return controller;
+  }
+}
+
+/// The VO2 max page in the state one test needs.
+class Vo2MaxFixture {
+  Vo2MaxFixture._({
+    this.day,
+    this.note,
+    this.failing = false,
+    this.pending = false,
+    this.offlineAt,
+    this.notesFail = false,
+    this.profileFail = false,
+    this.profileDetails,
+    this.withSheet = false,
+  });
+
+  /// 46.4 good for 34, with the scale, the four runs and the strip.
+  factory Vo2MaxFixture.value({String? note = 'good for your age'}) =>
+      Vo2MaxFixture._(day: healthVo2Max(), note: note);
+
+  /// The value state with the source sheet open.
+  factory Vo2MaxFixture.sourceSheet() =>
+      Vo2MaxFixture._(day: healthVo2Max(), withSheet: true);
+
+  /// No estimate, with the scale still drawn.
+  factory Vo2MaxFixture.noEstimate({String? note = 'one run will do'}) =>
+      Vo2MaxFixture._(
+        day: healthVo2Max(
+          value: null,
+          reason: Vo2MaxController.noEstimateReason,
+        ),
+        note: note,
+      );
+
+  /// A carried value with no band and no scale.
+  factory Vo2MaxFixture.needsProfile({String? note}) => Vo2MaxFixture._(
+    day: Vo2MaxDay(
+      dayKey: healthDayKey,
+      value: 46.4,
+      unit: 'ml/kg/min',
+      reason: Vo2MaxController.needsProfileReason,
+      sources: healthVo2Sources(),
+      totals30: healthVo2Totals(),
+    ),
+    note: note,
+    profileDetails: healthProfile(withBirthDate: false),
+  );
+
+  /// A full value with a profile that has no birth date.
+  factory Vo2MaxFixture.profileMissing() => Vo2MaxFixture._(
+    day: healthVo2Max(),
+    profileDetails: healthProfile(withBirthDate: false),
+  );
+
+  factory Vo2MaxFixture.failed() => Vo2MaxFixture._(failing: true);
+
+  factory Vo2MaxFixture.loading() => Vo2MaxFixture._(pending: true);
+
+  /// The saved copy from 09:40, with the frame's 46.4.
+  factory Vo2MaxFixture.offline() =>
+      Vo2MaxFixture._(day: healthVo2Max(), offlineAt: healthIst(9, 40));
+
+  /// A failed note read on an otherwise loaded day.
+  factory Vo2MaxFixture.notesFail() =>
+      Vo2MaxFixture._(day: healthVo2Max(), notesFail: true);
+
+  /// A failed profile read on an otherwise loaded day.
+  factory Vo2MaxFixture.profileFail() =>
+      Vo2MaxFixture._(day: healthVo2Max(), profileFail: true);
+
+  final Vo2MaxDay? day;
+  final String? note;
+  final bool failing;
+  final bool pending;
+  final DateTime? offlineAt;
+  final bool notesFail;
+  final bool profileFail;
+  final UserProfileDetails? profileDetails;
+  final bool withSheet;
+  final String dayKey = healthDayKey;
+
+  final MockHealthMetricsService health = MockHealthMetricsService();
+  final MockNotesService notes = MockNotesService();
+  final MockProfileService profileService = MockProfileService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  Vo2MaxController create() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: Vo2MaxController.noteSlot);
+    });
+    when(() => profileService.fetchProfile()).thenAnswer((_) async {
+      if (profileFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: ProfileService.profilePath,
+        );
+      }
+      return profileDetails ?? healthProfile();
+    });
+    if (pending) {
+      when(
+        () => health.fetchVo2Max(dayKey),
+      ).thenAnswer((_) => Completer<Vo2MaxDay>().future);
+    } else if (failing) {
+      when(() => health.fetchVo2Max(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: HealthMetricsService.vo2MaxPath,
+        ),
+      );
+    } else {
+      when(() => health.fetchVo2Max(any())).thenAnswer((_) async => day!);
+    }
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final controller = Vo2MaxController(
+      dayKey: dayKey,
+      healthMetrics: health,
+      notes: notes,
+      profile: profileService,
+      connectivity: connectivity,
+    );
+    if (withSheet) controller.sourceSheetOpen.value = true;
+    return controller;
+  }
+
+  /// Puts the controller where the view finds it.
+  Vo2MaxController put() {
+    final controller = create();
+    Get.put(controller);
+    return controller;
+  }
+}
+
+/// The Distance page in the state one test needs.
+class DistanceFixture {
+  DistanceFixture._({
+    this.day,
+    this.stepsDay,
+    this.activities = const [],
+    this.note,
+    this.dayKey = healthDayKey,
+    this.failing = false,
+    this.pending = false,
+    this.offlineAt,
+    this.notesFail = false,
+    this.stepsFail = false,
+    this.activitiesFail = false,
+    this.profileFail = false,
+  });
+
+  /// 7.3 km with a route hour and no workout row.
+  factory DistanceFixture.dayTotal({
+    String? note = 'phone came along',
+    String? dayKey,
+  }) => DistanceFixture._(
+    day: healthDistance(),
+    stepsDay: healthStepsDay(),
+    note: note,
+    dayKey: dayKey ?? healthDayKey,
+  );
+
+  /// Pen's own day: 8.4 km, route 5.9 and steps 2.5, the route in hour 7.
+  factory DistanceFixture.penDayTotal() => DistanceFixture._(
+    day: healthPenDistance(),
+    stepsDay: healthStepsDay(),
+    note: 'phone came along',
+  );
+
+  /// Pen's route day, with the 07:10 Outdoor Running workout.
+  factory DistanceFixture.penFromRoute() => DistanceFixture._(
+    day: healthPenDistance(),
+    stepsDay: healthStepsDay(),
+    activities: [healthRouteActivity()],
+  );
+
+  /// Pen's step-only day: about 7.9 km, all of it estimated.
+  factory DistanceFixture.penEstimated() => DistanceFixture._(
+    day: healthPenDistance(withRoute: false),
+    stepsDay: healthStepsDay(),
+  );
+
+  /// The route hour with its Outdoor Running workout.
+  factory DistanceFixture.fromRoute() => DistanceFixture._(
+    day: healthDistance(),
+    stepsDay: healthStepsDay(),
+    activities: [healthRouteActivity()],
+  );
+
+  /// A day with no route metres, all of it estimated from steps.
+  factory DistanceFixture.estimated({String? note}) => DistanceFixture._(
+    day: healthDistance(withRoute: false),
+    stepsDay: healthStepsDay(),
+    note: note,
+  );
+
+  factory DistanceFixture.failed() => DistanceFixture._(failing: true);
+
+  factory DistanceFixture.loading() => DistanceFixture._(pending: true);
+
+  /// The saved copy from 09:40, with the frame's total.
+  factory DistanceFixture.offline() => DistanceFixture._(
+    day: healthDistance(),
+    stepsDay: healthStepsDay(),
+    offlineAt: healthIst(9, 40),
+  );
+
+  factory DistanceFixture.notesFail() => DistanceFixture._(
+    day: healthDistance(),
+    stepsDay: healthStepsDay(),
+    notesFail: true,
+  );
+
+  /// A failed steps read on an otherwise loaded day.
+  factory DistanceFixture.stepsFail() =>
+      DistanceFixture._(day: healthDistance(), stepsFail: true);
+
+  /// A failed activities read on a day with a route hour.
+  factory DistanceFixture.activitiesFail() => DistanceFixture._(
+    day: healthDistance(),
+    stepsDay: healthStepsDay(),
+    activitiesFail: true,
+  );
+
+  /// A failed profile read on an otherwise loaded day.
+  factory DistanceFixture.profileFail() => DistanceFixture._(
+    day: healthDistance(),
+    stepsDay: healthStepsDay(),
+    profileFail: true,
+  );
+
+  final DistanceDay? day;
+  final StepsDay? stepsDay;
+  final List<ActivityMetric> activities;
+  final String? note;
+  final String dayKey;
+  final bool failing;
+  final bool pending;
+  final DateTime? offlineAt;
+  final bool notesFail;
+  final bool stepsFail;
+  final bool activitiesFail;
+  final bool profileFail;
+
+  final MockHealthMetricsService health = MockHealthMetricsService();
+  final MockStepsService steps = MockStepsService();
+  final MockActivitiesService activityService = MockActivitiesService();
+  final MockNotesService notes = MockNotesService();
+  final MockProfileService profile = MockProfileService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  DistanceController create() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: DistanceController.noteSlot);
+    });
+    when(() => profile.fetchProfile()).thenAnswer((_) async {
+      if (profileFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: ProfileService.profilePath,
+        );
+      }
+      return healthProfile();
+    });
+    when(() => steps.fetchDay(any())).thenAnswer((_) async {
+      if (stepsFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/steps',
+        );
+      }
+      return stepsDay!;
+    });
+    when(() => activityService.fetchDay(any())).thenAnswer((_) async {
+      if (activitiesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/activities',
+        );
+      }
+      return activities;
+    });
+    if (pending) {
+      when(
+        () => health.fetchDistance(dayKey),
+      ).thenAnswer((_) => Completer<DistanceDay>().future);
+    } else if (failing) {
+      when(() => health.fetchDistance(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: HealthMetricsService.distancePath,
+        ),
+      );
+    } else {
+      when(() => health.fetchDistance(any())).thenAnswer((_) async => day!);
+    }
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    return DistanceController(
+      dayKey: dayKey,
+      healthMetrics: health,
+      steps: steps,
+      activities: activityService,
+      notes: notes,
+      profile: profile,
+      connectivity: connectivity,
+    );
+  }
+
+  /// Puts the controller where the view finds it.
+  DistanceController put() {
+    final controller = create();
     Get.put(controller);
     return controller;
   }

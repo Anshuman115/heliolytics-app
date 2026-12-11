@@ -75,9 +75,11 @@ import 'package:heliolytics/app/modules/health_metrics/bindings/floors_binding.d
 import 'package:heliolytics/app/modules/health_metrics/bindings/habit_age_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/heart_points_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/on_your_feet_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/distance_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/night_vitals_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/recovery_contributors_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/regularity_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/vo2_max_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/your_normal_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/active_minutes_view.dart';
@@ -86,9 +88,11 @@ import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/habit_age_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/heart_points_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/distance_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/night_vitals_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/recovery_contributors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/regularity_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/vo2_max_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
@@ -223,6 +227,16 @@ abstract final class AppPages {
       Routes.healthRegularity,
       () => const RegularityView(),
       binding: RegularityBinding(),
+    ),
+    _page(
+      Routes.healthVo2Max,
+      () => const Vo2MaxView(),
+      binding: Vo2MaxBinding(),
+    ),
+    _page(
+      Routes.healthDistance,
+      () => const DistanceView(),
+      binding: DistanceBinding(),
     ),
     _page(
       Routes.healthYourNormal,

@@ -134,6 +134,12 @@ abstract final class Routes {
   /// Health metrics › Regularity, with the same day query.
   static const healthRegularity = '/health/regularity';
 
+  /// Health metrics › VO2 max, with the same day query.
+  static const healthVo2Max = '/health/vo2-max';
+
+  /// Health metrics › Distance, with the same day query.
+  static const healthDistance = '/health/distance';
+
   /// Health metrics › Your normal, with the same day query.
   static const healthYourNormal = '/health/your-normal';
 
@@ -165,6 +171,10 @@ abstract final class Routes {
       '$healthOnYourFeet?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String regularity(String dayKey) =>
       '$healthRegularity?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String vo2Max(String dayKey) =>
+      '$healthVo2Max?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String distance(String dayKey) =>
+      '$healthDistance?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String yourNormal(String dayKey) =>
       '$healthYourNormal?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String recoveryContributors(String dayKey) =>
