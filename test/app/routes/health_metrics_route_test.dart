@@ -13,6 +13,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
@@ -28,9 +29,11 @@ import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/on_your_feet_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
@@ -69,6 +72,17 @@ class _StubHealthMetrics extends HealthMetricsService {
   _StubHealthMetrics() : super(ApiConfigStorage(_MemoryStore()));
 
   final List<String> fetched = [];
+
+  @override
+  Future<FloorsDay> fetchFloors(String dayKey) async {
+    fetched.add(dayKey);
+    return FloorsDay(
+      dayKey: dayKey,
+      total: 12,
+      goal: 10,
+      asOfAt: DateTime.utc(2026, 11, 30, 9, 40),
+    );
+  }
 
   @override
   Future<OnYourFeetDay> fetchOnYourFeet(String dayKey) async {
@@ -209,6 +223,7 @@ void main() {
             (page) =>
                 page.name == Routes.healthEnergy ||
                 page.name == Routes.healthSteps ||
+                page.name == Routes.healthFloors ||
                 page.name == Routes.healthOnYourFeet,
           ),
         ],
@@ -248,6 +263,22 @@ void main() {
     expect(controller.total, 7480);
     expect(steps.fetched, ['2026-11-30']);
     expect(metrics.fetched, ['2026-11-30']);
+  });
+
+  testWidgets('the floors route opens the page for the day in the query', (
+    tester,
+  ) async {
+    await open(tester);
+
+    Get.toNamed<void>(Routes.floors('2026-11-30'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FloorsView), findsOneWidget);
+    final controller = Get.find<FloorsController>();
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.pageState, FloorsPageState.loaded);
+    expect(controller.total, 12);
+    expect(healthMetrics.fetched, ['2026-11-30']);
   });
 
   testWidgets(

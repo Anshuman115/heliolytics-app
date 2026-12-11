@@ -10,6 +10,7 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
@@ -272,6 +273,43 @@ final _cases = <_RouteCase>[
       expect(day.offWrist.single.startedAt, DateTime.utc(2026, 11, 30, 7, 30));
     },
   ),
+  _RouteCase(
+    name: 'floors',
+    path: HealthMetricsService.floorsPath,
+    fixture: 'floors',
+    response: {
+      'dayKey': _dayKey,
+      'total': 3,
+      'goal': 10,
+      'goalMetAt': null,
+      'asOfAt': '2026-12-06T09:40:00Z',
+      'hourly': [
+        {'hour': 8, 'floors': 2},
+        {'hour': 9, 'floors': 1},
+      ],
+      'totals30': [
+        {'dayKey': '2026-11-07', 'floors': 9, 'classification': 'close'},
+      ],
+    },
+    fetch: (service) => service.fetchFloors(_dayKey),
+    checkServed: (value) {
+      final day = value as FloorsDay;
+      expect(day.total, 3);
+      expect(day.goal, 10);
+      expect(day.goalMetAt, isNull);
+      expect(day.asOfAt, DateTime.utc(2026, 12, 6, 9, 40));
+      expect(day.hourly, hasLength(2));
+      expect(day.totals30.single.classification, 'close');
+    },
+    checkFixture: (value) {
+      final day = value as FloorsDay;
+      expect(day.total, 12);
+      expect(day.goal, 10);
+      expect(day.goalMetAt, DateTime.utc(2026, 11, 30, 4, 12));
+      expect(day.hourly, hasLength(24));
+      expect(day.totals30, hasLength(4));
+    },
+  ),
 ];
 
 void main() {
@@ -352,6 +390,7 @@ const _assets = [
   'assets/fixtures/routes/heart-points.json',
   'assets/fixtures/routes/active-minutes.json',
   'assets/fixtures/routes/distance.json',
+  'assets/fixtures/routes/floors.json',
   'assets/fixtures/routes/on-your-feet.json',
 ];
 
