@@ -83,6 +83,19 @@ class ApiService extends GetxService {
     );
   }
 
+  Future<SignedRequest> buildJsonPost(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final origin = await requireOrigin();
+    return SignedRequest(
+      method: 'POST',
+      uri: _policy.resolve(origin, path),
+      body: utf8.encode(jsonEncode(body)),
+      contentType: 'application/json',
+    );
+  }
+
   Future<SignedRequest> buildMultipart(
     String path, {
     required Uint8List body,

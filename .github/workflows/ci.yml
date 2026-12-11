@@ -5,15 +5,16 @@ on:
     branches: [upgrades-v4, v7, main]
   pull_request:
     branches: [upgrades-v4, v7, main]
-  # The component goldens are rendered by the engine of the machine that
-  # compares them, so the masters in test/app/core/components/goldens/ci are
-  # generated on the Linux image this workflow runs. Dispatch the branch with
-  # component-goldens on, download the artifact, and commit the images; the
-  # test step is skipped on such a run.
+  # The goldens are rendered by the engine of the machine that compares them,
+  # so the masters in test/app/core/components/goldens/ci and
+  # test/app/modules/workouts/views/goldens/ci are generated on the Linux image
+  # this workflow runs. Dispatch the branch with component-goldens on,
+  # download the artifact, and commit the images; the test step is skipped on
+  # such a run.
   workflow_dispatch:
     inputs:
       component-goldens:
-        description: Regenerate the component and strap goldens on Linux and upload them
+        description: Regenerate the component, strap and Ready view goldens on Linux and upload them
         type: boolean
         default: false
 
@@ -48,24 +49,22 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
-      - name: Regenerate component goldens
+      - name: Regenerate component and view goldens
         if: github.event_name == 'workflow_dispatch' && inputs.component-goldens
-        run: flutter test --update-goldens test/app/core/components test/app/modules/strap
+        run: >-
+          flutter test --update-goldens test/app/core/components
+          test/app/modules/strap/views/strap_golden_test.dart
+          test/app/modules/workouts/views/ready_golden_test.dart
 
       - name: Upload component goldens
         if: github.event_name == 'workflow_dispatch' && inputs.component-goldens
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: component-goldens
-          path: test/app/core/components/goldens/ci
-          if-no-files-found: error
-
-      - name: Upload strap goldens
-        if: github.event_name == 'workflow_dispatch' && inputs.component-goldens
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        with:
-          name: strap-goldens
-          path: test/app/modules/strap/views/goldens/ci
+          path: |
+            test/app/core/components/goldens/ci
+            test/app/modules/workouts/views/goldens/ci
+            test/app/modules/strap/views/goldens/ci
           if-no-files-found: error
 
       - name: Test

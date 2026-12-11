@@ -40,6 +40,10 @@ import 'package:heliolytics/app/modules/stress/bindings/stress_binding.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
 import 'package:heliolytics/app/modules/trends/bindings/trends_binding.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
+import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
+import 'package:heliolytics/app/modules/workouts/bindings/sport_chooser_binding.dart';
+import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
+import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -71,6 +75,16 @@ abstract final class AppPages {
       binding: StressBinding(),
     ),
     _page(Routes.trends, () => const TrendsView(), binding: TrendsBinding()),
+    _page(
+      Routes.workoutSportChooser,
+      () => const SportChooserView(),
+      binding: SportChooserBinding(),
+    ),
+    _page(
+      Routes.workoutReady,
+      () => const ReadyView(),
+      binding: ReadyBinding(),
+    ),
     _page(
       Routes.metricPattern,
       () => MetricDetailScreen(
