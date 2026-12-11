@@ -16,6 +16,9 @@ class HrvLineChart extends StatelessWidget {
 
   static const double height = 112;
 
+  /// The line keeps its element while the scrub adds and removes its overlay.
+  static const ValueKey<String> viewKey = ValueKey('hrv-line-chart');
+
   @override
   Widget build(BuildContext context) {
     final points = controller.chart;

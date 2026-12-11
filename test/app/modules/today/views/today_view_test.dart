@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -19,7 +20,9 @@ import 'package:heliolytics/app/modules/today/views/today_hero.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 import 'package:heliolytics/app/modules/today/views/today_sleep_load.dart';
 import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
+import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -51,16 +54,17 @@ Future<void> _pump(
   TdDayState dayState = TdDayState.on,
   VoidCallback? onOpenSettings,
   VoidCallback? onOpenActivity,
+  Size size = const Size(360, 760),
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(360, 760);
+  tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   Get.put(fixture.put());
   addTearDown(() => Get.delete<TodayController>(force: true));
   await tester.pumpWidget(
     MaterialApp(
       home: SizedBox.fromSize(
-        size: const Size(360, 760),
+        size: size,
         child: themed(
           mode,
           dayState,
@@ -817,5 +821,107 @@ void main() {
       tester.getTopLeft(find.text('BODY')).dy,
       lessThan(tester.getTopLeft(find.text('SLEEP')).dy),
     );
+  });
+
+  /// One real pull on the page's scroll view, ended with a release.
+  Future<void> pull(WidgetTester tester, TodayFixture fixture) async {
+    final content = find.byType(SingleChildScrollView).first;
+    final gesture = await tester.startGesture(tester.getCenter(content));
+    for (var step = 0; step < 4; step++) {
+      await gesture.moveBy(const Offset(0, 30));
+      await tester.pump();
+    }
+    expect(fixture.controller.pullArmed, isTrue);
+    await gesture.up();
+    await tester.pump();
+  }
+
+  testWidgets('a header swipe past the threshold moves one day', (
+    tester,
+  ) async {
+    final fixture = TodayFixture();
+    await _pump(tester, fixture);
+    final controller = fixture.controller;
+    final bar = find.byKey(const ValueKey('today-header-swipe'));
+    final detector = tester.element(bar);
+    final gesture = await tester.startGesture(tester.getCenter(bar));
+
+    await gesture.moveBy(const Offset(24, 0));
+    await tester.pump();
+    final armed = controller.headerSwipe.value;
+    expect(armed, greaterThan(0));
+
+    await gesture.moveBy(const Offset(24, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(24, 0));
+    await tester.pump();
+    // Later moves still reach the recognizer the first one started.
+    expect(controller.headerSwipe.value, greaterThan(armed));
+    expect(tester.element(bar), same(detector));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(controller.selectedDayKey.value, yesterdayKey);
+  });
+
+  testWidgets('a short header swipe moves no day', (tester) async {
+    final fixture = TodayFixture();
+    await _pump(tester, fixture);
+    final controller = fixture.controller;
+    final bar = find.byKey(const ValueKey('today-header-swipe'));
+    final gesture = await tester.startGesture(tester.getCenter(bar));
+
+    await gesture.moveBy(const Offset(10, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(10, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(controller.selectedDayKey.value, todayKey);
+    expect(controller.headerSwipe.value, 0);
+  });
+
+  testWidgets('two pull releases start one sync', (tester) async {
+    final fixture = TodayFixture();
+    final pending = Completer<SyncRunOutcome>();
+    // A short window makes the day long enough to scroll, which the pull
+    // needs so the page reports its overscroll.
+    await _pump(tester, fixture, size: const Size(360, 420));
+    when(() => fixture.sync.connect()).thenAnswer((_) => pending.future);
+
+    await pull(tester, fixture);
+    await pull(tester, fixture);
+    await tester.pump();
+
+    verify(() => fixture.sync.connect()).called(1);
+  });
+
+  testWidgets('a pull release and a button tap start one sync', (
+    tester,
+  ) async {
+    final fixture = penStale();
+    final pending = Completer<SyncRunOutcome>();
+    await _pump(tester, fixture, size: const Size(360, 420));
+    when(() => fixture.sync.connect()).thenAnswer((_) => pending.future);
+
+    await pull(tester, fixture);
+    await tester.tap(find.text(TodayCopy.sync));
+    await tester.pump();
+
+    verify(() => fixture.sync.connect()).called(1);
+  });
+
+  testWidgets('a sync that throws draws the failed banner', (tester) async {
+    final fixture = TodayFixture();
+    await _pump(tester, fixture);
+    when(() => fixture.sync.connect()).thenThrow(StateError('strap gone'));
+
+    await fixture.controller.syncNow();
+    await tester.pump();
+
+    expect(fixture.controller.syncFailed, TodaySyncFailure.other);
+    expect(find.text(TodayCopy.syncFailed), findsOneWidget);
   });
 }

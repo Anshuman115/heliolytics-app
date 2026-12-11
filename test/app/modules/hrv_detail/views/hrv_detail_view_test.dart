@@ -200,4 +200,36 @@ void main() {
       () => shell.open(NavTab.trends, metric: 'rhr', dayKey: todayKey),
     ).called(1);
   });
+
+  testWidgets('a drag across the line scrubs and clears on release', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, Fixture());
+    final chart = find.byKey(HrvLineChart.viewKey);
+    final element = tester.element(chart);
+    final rect = tester.getRect(chart);
+    final gesture = await tester.startGesture(
+      Offset(rect.left + rect.width * 0.1, rect.center.dy),
+    );
+
+    await gesture.moveBy(Offset(rect.width * 0.12, 0));
+    await tester.pump();
+    expect(controller.scrubbing, isTrue);
+    final first = controller.scrubIndex.value;
+
+    for (var step = 0; step < 3; step++) {
+      await gesture.moveBy(Offset(rect.width * 0.11, 0));
+      await tester.pump();
+    }
+
+    expect(controller.scrubIndex.value, isNot(first));
+    expect(controller.scrubBucket, isNotNull);
+    expect(tester.element(chart), same(element));
+
+    await gesture.up();
+    await tester.pump();
+
+    expect(controller.scrubbing, isFalse);
+    expect(controller.scrubBucket, isNull);
+  });
 }
