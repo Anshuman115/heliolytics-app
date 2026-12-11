@@ -105,12 +105,16 @@ void stubBackupServices({
   when(
     () => capabilities.scheduleDaily(enabled: any(named: 'enabled')),
   ).thenAnswer((_) async => const BackupScheduleStatus(scheduled: true));
+  registerFallbackValue(backupZip());
+  registerFallbackValue(run());
   when(
     () => capabilities.pickRestoreFile(),
   ).thenAnswer((_) async => backupZip());
-  when(() => capabilities.downloadCopy()).thenAnswer((_) async => backupZip());
   when(
-    () => capabilities.saveCopy(),
+    () => capabilities.downloadCopy(copy: any(named: 'copy')),
+  ).thenAnswer((_) async => backupZip());
+  when(
+    () => capabilities.saveCopy(zip: any(named: 'zip')),
   ).thenAnswer((_) async => const BackupSaveStatus(saved: true));
   when(() => imports.uploadZip(any())).thenAnswer(
     (_) async =>

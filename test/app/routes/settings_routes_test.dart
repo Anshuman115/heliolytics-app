@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
@@ -121,7 +122,13 @@ void main() {
   });
 
   testWidgets('the Data row reads the backup and opens it', (tester) async {
-    SettingsHubFixture.list().put();
+    final fixture = SettingsHubFixture.list();
+    var reads = 0;
+    when(() => fixture.exports.status(any())).thenAnswer((_) async {
+      reads++;
+      return goodBackupJob();
+    });
+    fixture.put();
     await tester.pumpWidget(
       GetMaterialApp(
         theme: tdTheme(TdMode.light, TdDayState.on),
@@ -147,5 +154,12 @@ void main() {
 
     expect(Get.currentRoute, Routes.backup);
     expect(find.text('backup page'), findsOneWidget);
+
+    final beforeReturn = reads;
+    Get.back<void>();
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.settings);
+    expect(reads, greaterThan(beforeReturn));
   });
 }

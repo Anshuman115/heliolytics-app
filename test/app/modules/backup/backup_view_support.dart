@@ -4,7 +4,6 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
-import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/data/models/import_result.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -160,7 +159,6 @@ class BackupViewFixture {
   BackupController put() {
     Get.put<BackupController>(controller);
     controller.job.value = job;
-    controller.jobStatus.value = LoadStatus.ready;
     controller.justCompleted.value = done;
     controller.pickingFolder.value = picking;
     controller.restoreOpen.value = restoreOpen;

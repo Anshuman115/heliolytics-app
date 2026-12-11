@@ -30,12 +30,14 @@ class SettingsHubController extends GetxController {
     required ExportService exports,
     required BackupSettingsStorage settings,
     int additionalFixes = 0,
+    DateTime Function()? now,
   }) : _profileService = profile,
        _version = version,
        _connectivity = connectivity,
        _exports = exports,
        _settings = settings,
-       _additionalFixes = additionalFixes;
+       _additionalFixes = additionalFixes,
+       _now = now ?? DateTime.now;
 
   final ProfileService _profileService;
   final AppVersionService _version;
@@ -43,11 +45,12 @@ class SettingsHubController extends GetxController {
   final ExportService _exports;
   final BackupSettingsStorage _settings;
   final int _additionalFixes;
+  final DateTime Function() _now;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
   final Rxn<BackupStatus> backup = Rxn<BackupStatus>();
-  bool _backupReadFailed = false;
+  int _backupGeneration = 0;
 
   @override
   void onInit() {
@@ -89,9 +92,10 @@ class SettingsHubController extends GetxController {
   }
 
   /// Reads the export job the Data row's label counts on. A read that fails
-  /// leaves the row failed without taking the page down.
+  /// keeps the last known job, marks it not refreshed, and leaves the row
+  /// failed without taking the page down. Only the newest read is applied.
   Future<void> _loadBackup() async {
-    _backupReadFailed = false;
+    final generation = ++_backupGeneration;
     final folder = _settings.folder.value;
     final jobId = _settings.jobId.value;
     if (jobId == null || jobId.trim().isEmpty) {
@@ -99,13 +103,16 @@ class SettingsHubController extends GetxController {
       return;
     }
     try {
-      backup.value = BackupStatus(
-        job: await _exports.status(jobId),
-        folder: folder,
-      );
+      final job = await _exports.status(jobId);
+      if (generation != _backupGeneration) return;
+      backup.value = BackupStatus(job: job, folder: folder);
     } catch (error) {
-      _backupReadFailed = true;
-      backup.value = BackupStatus(folder: folder);
+      if (generation != _backupGeneration) return;
+      backup.value = BackupStatus(
+        job: backup.value?.job,
+        folder: folder,
+        stale: true,
+      );
       AppLogger.instance.log(
         'Settings hub backup read failed',
         tag: 'settings',
@@ -143,15 +150,20 @@ class SettingsHubController extends GetxController {
 
   /// True when the Data row needs a fix: no folder, a failed last run, or a
   /// status read that failed.
-  bool get dataNeedsFix =>
-      _backupReadFailed || (backup.value?.needsFix ?? false);
+  bool get dataNeedsFix => backup.value?.needsFix ?? false;
 
-  /// True when the Data row shows the failed label.
-  bool get dataFailed =>
-      _backupReadFailed || !(backup.value?.backedUp ?? false);
+  /// The shared backup status the Data row reads, or null before it loads.
+  BackupStatus? get backupStatus => backup.value;
+
+  /// True when the last status read failed and the row shows the last known
+  /// run, not refreshed.
+  bool get dataStale => backup.value?.stale ?? false;
 
   /// The last run's instant, for the Data row's age.
   DateTime? get backupLastRunAt => backup.value?.lastRun?.at;
+
+  /// The clock the Data row's age is read on, injected so tests are fixed.
+  DateTime get now => _now();
 
   /// The installed version the About row draws, such as `1.0.2`.
   String get version => _version.version.value;

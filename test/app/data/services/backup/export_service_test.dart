@@ -118,7 +118,8 @@ void main() {
       DioAdapter(dio: dio).onPost(
         '$_baseUrl/api/exports',
         (server) => server.reply(202, _job),
-        data: Matchers.any,
+        data: utf8.encode(jsonEncode(ExportService.dailyBody)),
+        headers: {Headers.contentTypeHeader: 'application/json'},
       );
 
       final job = await _service(dio).startDaily();
@@ -134,7 +135,8 @@ void main() {
       DioAdapter(dio: dio).onPost(
         '$_baseUrl/api/exports',
         (server) => server.reply(404, null),
-        data: Matchers.any,
+        data: utf8.encode(jsonEncode(ExportService.dailyBody)),
+        headers: {Headers.contentTypeHeader: 'application/json'},
       );
 
       await expectLater(
@@ -157,7 +159,8 @@ void main() {
         DioAdapter(dio: dio).onPost(
           '$_baseUrl/api/exports',
           (server) => server.reply(503, null),
-          data: Matchers.any,
+          data: utf8.encode(jsonEncode(ExportService.dailyBody)),
+          headers: {Headers.contentTypeHeader: 'application/json'},
         );
 
         await expectLater(
@@ -182,7 +185,6 @@ void main() {
           'state': 'failed',
           'error': 'cancelled',
         }),
-        data: Matchers.any,
       );
 
       final job = await _service(dio).cancel('exp_09');
@@ -198,7 +200,6 @@ void main() {
       DioAdapter(dio: dio).onPost(
         '$_baseUrl/api/exports/exp_09/cancel',
         (server) => server.reply(404, null),
-        data: Matchers.any,
       );
 
       await expectLater(
@@ -219,7 +220,6 @@ void main() {
       DioAdapter(dio: dio).onPost(
         '$_baseUrl/api/exports/exp_09/cancel',
         (server) => server.reply(500, null),
-        data: Matchers.any,
       );
 
       await expectLater(
@@ -235,6 +235,7 @@ void main() {
     });
   });
 }
+
 
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 

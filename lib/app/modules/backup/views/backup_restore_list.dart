@@ -25,6 +25,7 @@ class BackupRestoreList extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final copies = controller.copies.take(listedCopies).toList();
+    final picked = controller.pickingFile.value;
     return TdScreen(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -50,7 +51,7 @@ class BackupRestoreList extends StatelessWidget {
               children: [
                 for (final run in copies)
                   _CopyRow(run: run, controller: controller),
-                _FileRow(controller: controller),
+                _FileRow(controller: controller, disabled: picked),
               ],
             ),
           ),
@@ -78,16 +79,17 @@ class _CopyRow extends StatelessWidget {
 }
 
 class _FileRow extends StatelessWidget {
-  const _FileRow({required this.controller});
+  const _FileRow({required this.controller, required this.disabled});
 
   final BackupController controller;
+  final bool disabled;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: controller.selectFile,
+      onTap: disabled ? null : controller.selectFile,
       child: SizedBox(
         height: 64,
         child: Row(

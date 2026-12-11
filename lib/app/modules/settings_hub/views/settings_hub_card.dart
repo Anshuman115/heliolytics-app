@@ -22,6 +22,13 @@ class SettingsHubCard extends StatelessWidget {
   final SettingsHubController controller;
   final SettingsHubPageState state;
 
+  /// Opens the Backup page, then reads the backup status again so the row
+  /// shows what the backup just did.
+  Future<void> _openBackup() async {
+    await Get.toNamed<void>(Routes.backup);
+    await controller.load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
@@ -66,15 +73,16 @@ class SettingsHubCard extends StatelessWidget {
             value: loading
                 ? null
                 : SettingsHubCopy.dataValue(
-                    failed: controller.dataFailed,
+                    status: controller.backupStatus,
                     at: controller.backupLastRunAt,
+                    now: controller.now,
                     saved: offline,
                   ),
             valueColor: dataWarning ? colors.acx : valueColor,
             warning: dataWarning,
             loading: loading,
             skeletonWidth: 100,
-            onTap: loading ? null : () => Get.toNamed<void>(Routes.backup),
+            onTap: loading ? null : () => _openBackup(),
           ),
           TdAreaRow(
             icon: TdIcons.lifeBuoy,

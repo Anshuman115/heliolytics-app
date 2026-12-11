@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/backup_schedule.dart';
 import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/modules/backup/controllers/backup_controller.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_confirm_dialog.dart';
@@ -24,8 +25,6 @@ import 'package:heliolytics/app/modules/backup/views/backup_switch_card.dart';
 /// the restore list and the results.
 class BackupView extends GetView<BackupController> {
   const BackupView({super.key});
-
-  static const int _gridDays = 30;
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +75,19 @@ class BackupView extends GetView<BackupController> {
             onAction: controller.load,
             size: TdBannerSize.problem,
           ),
+        if (controller.failedAction != null)
+          TdBanner(
+            icon: TdIcons.triangleAlert,
+            title: BackupCopy.bannerAction,
+            subtitle: BackupCopy.actionReason(
+              controller.failedAction,
+              controller.actionError,
+              rollbackError: controller.scheduleRollbackError,
+            ),
+            actionLabel: BackupCopy.retry,
+            onAction: controller.retryAction,
+            size: TdBannerSize.problem,
+          ),
         _hero(state),
         if (state == BackupPageState.done)
           _copyCard(context)
@@ -91,6 +103,14 @@ class BackupView extends GetView<BackupController> {
         if (state == BackupPageState.running)
           const TdHandNote(BackupCopy.chargingNote),
         if (state == BackupPageState.done) ...[
+          TdToast(
+            icon: TdIcons.check,
+            label: BackupCopy.toastBackedUp,
+            iconColor: colors.acx,
+          ),
+          const SizedBox(height: 50),
+        ],
+        if (controller.savedCopy.value) ...[
           TdToast(
             icon: TdIcons.check,
             label: BackupCopy.toastBackedUp,
@@ -120,6 +140,11 @@ class BackupView extends GetView<BackupController> {
         chip: BackupCopy.sizeExact(controller.lastCopyBytes),
         chipAccent: true,
         chipIcon: TdIcons.check,
+        sub: BackupCopy.savedTo(controller.folder),
+      ),
+      BackupPageState.ready => BackupHero(
+        word: BackupCopy.on,
+        chip: BackupCopy.readyChip,
         sub: BackupCopy.savedTo(controller.folder),
       ),
       BackupPageState.failed => BackupHero(
@@ -263,7 +288,7 @@ class BackupView extends GetView<BackupController> {
     final today = dayKeyFor(istToday(now: controller.now));
     final running = controller.isRunning;
     final days = <BackupDot>[];
-    for (var offset = _gridDays - 1; offset >= 0; offset--) {
+    for (var offset = BackupSchedule.historyDays - 1; offset >= 0; offset--) {
       final key = shiftDayKey(today, -offset);
       final run = runs[key];
       days.add(
@@ -336,6 +361,11 @@ class BackupView extends GetView<BackupController> {
         kind: ButtonKind.secondary,
         onPressed: controller.cancel,
       ),
+      BackupPageState.ready => TdButton(
+        label: BackupCopy.saveCopy,
+        icon: TdIcons.copy,
+        onPressed: controller.saveCopy,
+      ),
       BackupPageState.done => TdButton(
         label: BackupCopy.doneButton,
         icon: TdIcons.check,
@@ -350,6 +380,7 @@ class BackupView extends GetView<BackupController> {
         label: BackupCopy.turnOn,
         icon: TdIcons.power,
         onPressed: () => controller.setDaily(true),
+        disabled: controller.settingDaily.value,
       ),
       BackupPageState.offline => _primaryAndRestore(
         label: BackupCopy.backUpNow,
@@ -361,6 +392,7 @@ class BackupView extends GetView<BackupController> {
         label: BackupCopy.backUpNow,
         icon: TdIcons.refreshCw,
         onPressed: controller.startBackup,
+        disabled: controller.starting.value,
       ),
     };
   }
@@ -400,6 +432,7 @@ class BackupView extends GetView<BackupController> {
                 kind: ButtonKind.secondary,
                 height: 46,
                 onPressed: controller.saveCopy,
+                disabled: controller.savingCopy.value,
               ),
             ),
           ],

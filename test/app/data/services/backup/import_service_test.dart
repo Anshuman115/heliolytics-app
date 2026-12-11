@@ -26,7 +26,8 @@ void main() {
         '$_baseUrl/api/imports',
         (server) =>
             server.reply(200, {'records': 4120, 'settings': 12, 'skipped': 0}),
-        data: Matchers.any,
+        data: _zip(),
+        headers: {Headers.contentTypeHeader: 'application/zip'},
       );
 
       final result = await _service(dio).uploadZip(_zip());
@@ -42,7 +43,8 @@ void main() {
       DioAdapter(dio: dio).onPost(
         '$_baseUrl/api/imports',
         (server) => server.reply(404, null),
-        data: Matchers.any,
+        data: _zip(),
+        headers: {Headers.contentTypeHeader: 'application/zip'},
       );
 
       await expectLater(
@@ -63,7 +65,8 @@ void main() {
       DioAdapter(dio: dio).onPost(
         '$_baseUrl/api/imports',
         (server) => server.reply(500, null),
-        data: Matchers.any,
+        data: _zip(),
+        headers: {Headers.contentTypeHeader: 'application/zip'},
       );
 
       await expectLater(
@@ -81,6 +84,7 @@ void main() {
 }
 
 Uint8List _zip() => Uint8List.fromList([0x50, 0x4b, 0x03, 0x04]);
+
 
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 

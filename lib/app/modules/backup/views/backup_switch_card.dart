@@ -77,7 +77,9 @@ class BackupSwitchCard extends StatelessWidget {
                 ),
                 TdToggle(
                   value: controller.daily,
-                  onChanged: controller.setDaily,
+                  onChanged: controller.settingDaily.value
+                      ? null
+                      : controller.setDaily,
                 ),
               ],
             ),
@@ -129,7 +131,9 @@ class BackupSwitchCard extends StatelessWidget {
                     label: hasFolder ? BackupCopy.change : BackupCopy.pick,
                     tone: PillTone.well,
                     size: PillSize.regular,
-                    onTap: controller.openFolderPicker,
+                    onTap: controller.usingFolder.value
+                        ? null
+                        : controller.openFolderPicker,
                   ),
                 ],
               ),
