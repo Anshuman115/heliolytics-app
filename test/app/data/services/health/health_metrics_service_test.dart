@@ -62,6 +62,23 @@ final _cases = <_RouteCase>[
       'sourceWorkoutIds': ['act_01J'],
       'band': {'label': 'Above average', 'low': 41, 'high': 49},
       'reason': null,
+      'scale': {
+        'caption': 'FOR MEN 30–39',
+        'bands': [
+          {'label': 'Low', 'low': null, 'high': 38},
+          {'label': 'Fair', 'low': 38, 'high': 42},
+          {'label': 'Good', 'low': 42, 'high': 47},
+          {'label': 'Great', 'low': 47, 'high': 51},
+          {'label': 'Top', 'low': 51, 'high': null},
+        ],
+      },
+      'fitnessAgeYears': 34,
+      'sources': [
+        {'dayKey': '2026-11-30', 'value': 46.0, 'sportName': 'Run'},
+      ],
+      'totals30': [
+        {'dayKey': '2026-11-07', 'value': 44.6, 'classification': 'new'},
+      ],
     },
     fetch: (service) => service.fetchVo2Max(_dayKey),
     checkServed: (value) {
@@ -70,11 +87,25 @@ final _cases = <_RouteCase>[
       expect(day.band?.label, 'Above average');
       expect(day.reason, isNull);
       expect(day.sourceWorkoutIds, ['act_01J']);
+      expect(day.scale?.caption, 'FOR MEN 30–39');
+      expect(day.scale?.bands, hasLength(5));
+      expect(day.scale?.bands.last.high, isNull);
+      expect(day.fitnessAgeYears, 34);
+      expect(day.sources.single.sportName, 'Run');
+      expect(day.totals30.single.classification, Vo2MaxDayWeight.newEstimate);
     },
     checkFixture: (value) {
       final day = value as Vo2MaxDay;
-      expect(day.value, 47.2);
-      expect(day.band?.low, 41);
+      expect(day.value, 46.4);
+      expect(day.band?.low, 42);
+      expect(day.band?.label, 'Good');
+      expect(day.scale?.caption, 'FOR MEN 30–39');
+      expect(day.scale?.bands.first.low, isNull);
+      expect(day.fitnessAgeYears, 34);
+      expect(day.sources, hasLength(4));
+      expect(day.sources.last.sportName, 'Run');
+      expect(day.totals30, hasLength(30));
+      expect(day.totals30.last.classification, Vo2MaxDayWeight.carried);
     },
   ),
   _RouteCase(
@@ -239,7 +270,7 @@ final _cases = <_RouteCase>[
       'strideM': 0.72,
       'routeIds': ['act_01J'],
       'totals30': [
-        {'dayKey': '2026-11-07', 'm': 6120},
+        {'dayKey': '2026-11-07', 'm': 6120, 'classification': 'long'},
       ],
     },
     fetch: (service) => service.fetchDistance(_dayKey),
@@ -249,11 +280,15 @@ final _cases = <_RouteCase>[
       expect(day.strideM, 0.72);
       expect(day.hourly.single.routeM, 5120);
       expect(day.routeIds, ['act_01J']);
+      expect(day.totals30.single.classification, DistanceDayBand.long);
     },
     checkFixture: (value) {
       final day = value as DistanceDay;
       expect(day.totalM, 7340);
-      expect(day.totals30, hasLength(2));
+      expect(day.hourly, hasLength(3));
+      expect(day.totals30, hasLength(30));
+      expect(day.totals30.first.classification, DistanceDayBand.usual);
+      expect(day.totals30.last.classification, DistanceDayBand.long);
     },
   ),
   _RouteCase(
