@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
+import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
@@ -31,6 +32,7 @@ import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/breathing_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/habit_age_controller.dart';
@@ -1730,6 +1732,133 @@ final UserProfileDetails _habitAgeProfile = UserProfileDetails(
   birthDate: DateTime.utc(1992, 6, 15),
   sex: 'male',
 );
+
+/// The seven nights Pen's breathing chart draws, ending on [healthDayKey].
+List<BreathingNight> _breathingNights({double latest = 4.2}) => [
+  const BreathingNight(dayKey: '2026-11-24', perHour: 3.9),
+  const BreathingNight(dayKey: '2026-11-25', perHour: 4.6),
+  const BreathingNight(dayKey: '2026-11-26', perHour: 3.2),
+  const BreathingNight(dayKey: '2026-11-27', perHour: 5.1),
+  const BreathingNight(dayKey: '2026-11-28', perHour: 4.0),
+  const BreathingNight(dayKey: '2026-11-29', perHour: 4.8),
+  BreathingNight(dayKey: healthDayKey, perHour: latest),
+];
+
+/// A breathing screen: last night, the band and the notes.
+class BreathingFixture {
+  BreathingFixture._({
+    this.day,
+    this.note,
+    this.failing = false,
+    this.pending = false,
+    this.offlineAt,
+    this.notesFail = false,
+  });
+
+  /// 4.2 inside the 2.5 to 5.5 band, with 33 events.
+  factory BreathingFixture.inBand({String? note = 'a quiet night'}) =>
+      BreathingFixture._(
+        day: BreathingDay(
+          dayKey: healthDayKey,
+          events: 33,
+          perHour: 4.2,
+          band: const BreathingBand(low: 2.5, high: 5.5),
+          nights7: _breathingNights(),
+        ),
+        note: note,
+      );
+
+  /// 7.8 above the band with 47 events; one of the seven nights is above.
+  factory BreathingFixture.aboveBand({String? note = 'just one night'}) =>
+      BreathingFixture._(
+        day: BreathingDay(
+          dayKey: healthDayKey,
+          events: 47,
+          perHour: 7.8,
+          band: const BreathingBand(low: 2.5, high: 5.5),
+          nights7: _breathingNights(latest: 7.8),
+        ),
+        note: note,
+      );
+
+  /// No value for last night; the band and three earlier nights still show.
+  factory BreathingFixture.noData({String? note = 'wear it tonight'}) =>
+      BreathingFixture._(
+        day: const BreathingDay(
+          dayKey: healthDayKey,
+          band: BreathingBand(low: 2.5, high: 5.5),
+          nights7: [
+            BreathingNight(dayKey: '2026-11-24', perHour: 3.9),
+            BreathingNight(dayKey: '2026-11-26', perHour: 4.6),
+            BreathingNight(dayKey: '2026-11-29', perHour: 3.3),
+          ],
+        ),
+        note: note,
+      );
+
+  factory BreathingFixture.failed() => BreathingFixture._(failing: true);
+
+  factory BreathingFixture.loading() => BreathingFixture._(pending: true);
+
+  /// The saved copy from 09:40, with the frame's 4.2.
+  factory BreathingFixture.offline() {
+    final fixture = BreathingFixture.inBand(note: null);
+    return BreathingFixture._(day: fixture.day, offlineAt: healthIst(9, 40));
+  }
+
+  /// A failed note read on an otherwise loaded day.
+  factory BreathingFixture.notesFail() {
+    final fixture = BreathingFixture.inBand(note: null);
+    return BreathingFixture._(day: fixture.day, notesFail: true);
+  }
+
+  final BreathingDay? day;
+  final String? note;
+  final bool failing;
+  final bool pending;
+  final DateTime? offlineAt;
+  final bool notesFail;
+
+  final MockHealthMetricsService health = MockHealthMetricsService();
+  final MockNotesService notes = MockNotesService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  BreathingController put() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: BreathingController.noteSlot);
+    });
+    if (pending) {
+      when(
+        () => health.fetchBreathing(healthDayKey),
+      ).thenAnswer((_) => Completer<BreathingDay>().future);
+    } else if (failing) {
+      when(() => health.fetchBreathing(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: HealthMetricsService.breathingPath,
+        ),
+      );
+    } else {
+      when(() => health.fetchBreathing(any())).thenAnswer((_) async => day!);
+    }
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final controller = BreathingController(
+      dayKey: healthDayKey,
+      healthMetrics: health,
+      notes: notes,
+      connectivity: connectivity,
+    );
+    Get.put(controller);
+    return controller;
+  }
+}
 
 /// Builds the Habit Age data for one Pen state over mock services.
 class HabitAgeFixture {
