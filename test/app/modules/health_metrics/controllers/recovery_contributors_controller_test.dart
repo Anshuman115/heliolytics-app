@@ -119,7 +119,7 @@ void main() {
     expect(controller.detailRow?.value, 52);
     expect(controller.detailLow, 44);
     expect(controller.detailHigh, 68);
-    expect(controller.detailZone, NormalZone.inside);
+    expect(controller.detailZone, NormalZone.normal);
     expect(controller.detailRow?.series7, hasLength(7));
 
     controller.closeDetail();
@@ -153,7 +153,7 @@ void main() {
 
     controller.openDetail('hrv');
 
-    expect(controller.detailZone, NormalZone.above);
+    expect(controller.detailZone, NormalZone.high);
   });
 
   test('a contributor with no usual signal draws no band', () async {

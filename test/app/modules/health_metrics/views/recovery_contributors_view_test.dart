@@ -140,7 +140,7 @@ void main() {
       expect(find.text('Resting HR'), findsOneWidget);
       expect(find.text('54 bpm'), findsOneWidget);
       expect(find.text('Sleep'), findsOneWidget);
-      expect(find.text('466'), findsOneWidget);
+      expect(find.text('86'), findsOneWidget);
       expect(find.text('right in your normal'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

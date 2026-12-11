@@ -599,7 +599,7 @@ class HealthMetricsBanner extends StatelessWidget {
   final String subtitle;
   final VoidCallback onRetry;
 
-  /// Overrides the state's icon. Null keeps the failed or saved-copy icon.
+  /// Overrides the notice icon; null keeps the failure or wifi icon.
   final IconData? icon;
 
   /// Overrides the action's word. Null keeps `Retry`.

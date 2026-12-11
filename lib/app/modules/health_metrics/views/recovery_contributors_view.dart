@@ -186,7 +186,7 @@ class _HeroCard extends StatelessWidget {
                   TdPill(
                     label: verdict.label,
                     icon: _verdictIcon(verdict),
-                    size: PillSize.hero,
+                    size: PillSize.action,
                   ),
                 const Spacer(),
                 Text(
@@ -462,7 +462,7 @@ class _DetailHeroCard extends StatelessWidget {
                   TdPill(
                     label: effect,
                     icon: TdIcons.arrowUpRight,
-                    size: PillSize.hero,
+                    size: PillSize.action,
                   ),
               ],
             ),
@@ -665,11 +665,11 @@ class _RelatedCard extends StatelessWidget {
                   ),
                   const Spacer(),
                   Text(
-                    rows[index].componentValue == null
+                    _value(rows[index]) == null
                         ? RecoveryContributorsCopy.dash
                         : RecoveryContributorsCopy.relatedValue(
                             rows[index].name,
-                            rows[index].componentValue!,
+                            _value(rows[index])!,
                           ),
                     style: TextStyle(
                       fontFamily: TdFont.fontSans,
@@ -686,6 +686,9 @@ class _RelatedCard extends StatelessWidget {
       ),
     );
   }
+
+  double? _value(ContributorRow row) =>
+      row.name == 'sleep' ? controller.sleepScore?.toDouble() : row.value;
 
   static IconData _icon(String name) => switch (name) {
     'sleeping_hr' => TdIcons.heart,

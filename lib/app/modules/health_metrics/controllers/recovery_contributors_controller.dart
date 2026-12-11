@@ -36,7 +36,6 @@ class ContributorRow {
   const ContributorRow({
     required this.name,
     this.value,
-    this.componentValue,
     this.effect,
     this.n,
     this.nights,
@@ -51,10 +50,6 @@ class ContributorRow {
   /// The value the row prints. For `sleep` and `hrv_balance` this is the
   /// asleep duration in minutes, not the served component value.
   final double? value;
-
-  /// The component's own served value, which the related rows print. For
-  /// `sleep` this is the score, not the asleep duration.
-  final double? componentValue;
 
   /// The served state word; null draws no state.
   final ContributorEffect? effect;
@@ -191,7 +186,6 @@ class RecoveryContributorsController extends GetxController {
         ContributorRow(
           name: name,
           value: _valueFor(name, component),
-          componentValue: component.value,
           effect: component.effect,
           n: component.n,
           nights: component.nights,
@@ -287,6 +281,9 @@ class RecoveryContributorsController extends GetxController {
 
   /// Last night's asleep duration, in minutes.
   int? get lastNightSleepMins => day.value?.sleepMins;
+
+  /// Last night's sleep score, served with the day.
+  int? get sleepScore => day.value?.sleepScore;
 
   /// The mean asleep duration over the seven days ending on the selected day,
   /// skipping days with no sleep. Null when none of them has sleep.

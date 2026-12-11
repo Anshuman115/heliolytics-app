@@ -214,7 +214,7 @@ class _HeroCard extends StatelessWidget {
                   TdPill(
                     label: NightVitalsCopy.avgAsleep(avg),
                     icon: TdIcons.heart,
-                    size: PillSize.hero,
+                    size: PillSize.action,
                   ),
               ],
             ),
@@ -279,13 +279,18 @@ class _NoNightHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 const _PendingNumber(width: 80),
-                TdPill(
-                  label: NightVitalsCopy.noReading,
-                  icon: TdIcons.heart,
-                  size: PillSize.hero,
-                  fillColor: Colors.transparent,
-                  labelColor: td.mut,
-                  borderColor: td.df,
+                Container(
+                  foregroundDecoration: BoxDecoration(
+                    border: Border.all(color: td.df),
+                    borderRadius: BorderRadius.circular(TdSize.rPill),
+                  ),
+                  child: TdPill(
+                    label: NightVitalsCopy.noReading,
+                    icon: TdIcons.heart,
+                    size: PillSize.action,
+                    fillColor: Colors.transparent,
+                    labelColor: td.mut,
+                  ),
                 ),
               ],
             ),

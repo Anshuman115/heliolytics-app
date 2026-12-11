@@ -100,7 +100,16 @@ class _Capture {
 /// frames land. Files go to `build/pen_compare/screens/<pageRow>/` for
 /// `tool/pen_compare_screens.sh`. Tagged `pen`, so the normal suite skips
 /// them. The builder runs inside each test body, so it may `Get.put` fakes.
-void screenCaptureTests(String pageRow, Map<String, Widget Function()> states) {
+/// [beforeCapture] runs after the first frame, for a frame that Pen draws at a
+/// scrolled position; the stem lets it act on that state only. [dayState] pins
+/// the day's tone when the export's own theme metadata disagrees with the
+/// frame, as the sync failed frame does.
+void screenCaptureTests(
+  String pageRow,
+  Map<String, Widget Function()> states, {
+  Future<void> Function(WidgetTester tester, String stem)? beforeCapture,
+  TdDayState? dayState,
+}) {
   final exportsDir = _exportsDir();
   final captures = <_Capture>[];
   if (exportsDir != null) {
@@ -119,7 +128,7 @@ void screenCaptureTests(String pageRow, Map<String, Widget Function()> states) {
           _Capture(
             entry.key,
             TdMode.values.byName(theme['mode'] as String),
-            _dayStateFrom(theme['state']),
+            dayState ?? _dayStateFrom(theme['state']),
             _frameSize(root),
           ),
         );
@@ -162,6 +171,10 @@ void screenCaptureTests(String pageRow, Map<String, Widget Function()> states) {
           ),
         );
         await tester.pumpAndSettle();
+        if (beforeCapture != null) {
+          await beforeCapture(tester, capture.stem);
+          await tester.pumpAndSettle();
+        }
 
         final boundary = tester.renderObject<RenderRepaintBoundary>(
           find.byKey(boundaryKey),

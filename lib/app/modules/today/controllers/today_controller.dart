@@ -45,12 +45,14 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
 
 /// The Today page states Pen draws (`today/today`, `today/evening` and
@@ -95,6 +97,10 @@ enum TodayVitalStatus { missing, low, high, within }
 
 /// The body card caption: a missing value wins over an off value.
 enum TodayBodySummary { allNormal, off, missing }
+
+/// Why a pull to sync stopped: the strap could not be reached, or another
+/// failure. The view picks its copy from it.
+enum TodaySyncFailure { outOfRange, other }
 
 /// One body card cell: the vital, its number as Pen writes it and where it
 /// sits against the user's band.
@@ -1000,6 +1006,19 @@ class TodayController extends GetxController {
   /// `Mon 30 Nov` for the top bar.
   String get title => _formatDay(selectedDayKey.value, _titleFormat);
 
+  /// The title of the day a header swipe would land on: the day before for a
+  /// drag to the right, the day after for a drag to the left. Today has no day
+  /// after it, so a left drag keeps the title still.
+  String get swipeTargetTitle {
+    final dx = headerSwipe.value;
+    if (dx == 0) return title;
+    if (dx > 0) {
+      return _formatDay(shiftDayKey(selectedDayKey.value, -1), _titleFormat);
+    }
+    if (isTodaySelected) return title;
+    return _formatDay(shiftDayKey(selectedDayKey.value, 1), _titleFormat);
+  }
+
   /// `Sat 28` for the recovery card's day chip.
   String get displayedShortDay => _formatDay(displayedDayKey, _shortDayFormat);
 
@@ -1216,6 +1235,16 @@ class TodayController extends GetxController {
 
   Future<void> goToToday() => selectDay(todayKey);
 
+  /// Moves the page one day back. The header swipe and arrow use it.
+  Future<void> showPreviousDay() =>
+      selectDay(shiftDayKey(selectedDayKey.value, -1));
+
+  /// Moves the page one day forward. Today has no next day, so it stays.
+  Future<void> showNextDay() async {
+    if (isTodaySelected) return;
+    await selectDay(shiftDayKey(selectedDayKey.value, 1));
+  }
+
   /// Syncs when Bluetooth is on; otherwise opens the Bluetooth dialog.
   Future<void> syncNow() async {
     BandRadioState? radio;
@@ -1234,6 +1263,85 @@ class TodayController extends GetxController {
       return;
     }
     await _runSync();
+  }
+
+  /// Starts the same sync the strip's Sync now button runs.
+  Future<void> pullToSync() => syncNow();
+
+  /// True while a sync run is going, so the page can show its progress and a
+  /// second pull starts nothing.
+  bool get syncRunning => _sync.run.value.isRunning;
+
+  /// How far the page has been pulled down for a sync, in logical pixels.
+  final syncPull = 0.0.obs;
+
+  /// Pull depth that arms the release, in logical pixels.
+  static const double pullSyncThreshold = 56;
+
+  /// True once a pull has gone deep enough for a release to sync.
+  bool get pullArmed => syncPull.value >= pullSyncThreshold;
+
+  /// Adds to the pull while the finger moves down.
+  void addSyncPull(double delta) {
+    if (delta <= 0) return;
+    syncPull.value = (syncPull.value + delta).clamp(0.0, 120.0);
+  }
+
+  /// Ends a pull: past the threshold it syncs, otherwise the page springs
+  /// back. A run already going keeps going and nothing starts twice.
+  Future<void> releaseSyncPull() async {
+    final pulled = syncPull.value;
+    syncPull.value = 0;
+    if (pulled < pullSyncThreshold || syncRunning) return;
+    await pullToSync();
+  }
+
+  /// The header swipe in progress, in logical pixels. Positive drags right,
+  /// toward the day before.
+  final headerSwipe = 0.0.obs;
+
+  /// Swipe length that changes the day, in logical pixels.
+  static const double headerSwipeThreshold = 40;
+
+  void startHeaderSwipe() => headerSwipe.value = 0;
+
+  void moveHeaderSwipe(double delta) => headerSwipe.value += delta;
+
+  /// Ends a header swipe: past the threshold it moves one day, and today has
+  /// no day after it.
+  Future<void> endHeaderSwipe() async {
+    final dx = headerSwipe.value;
+    headerSwipe.value = 0;
+    if (dx >= headerSwipeThreshold) {
+      await showPreviousDay();
+    } else if (dx <= -headerSwipeThreshold) {
+      await showNextDay();
+    }
+  }
+
+  /// Retries a stopped sync through the same entry.
+  Future<void> retrySync() => syncNow();
+
+  /// How far the current run has got, 0 to 100.
+  int get syncProgressPct => _sync.run.value.progressPct;
+
+  /// Dots Pen fills of the ten under the syncing card, one per ten per cent.
+  static const int syncDotCount = 10;
+
+  /// Filled dots of [syncDotCount] for the current progress.
+  int get syncDots =>
+      (syncProgressPct ~/ 10).clamp(0, syncDotCount);
+
+  /// Why the last run failed, or null when it did not. A strap that could not
+  /// be reached is outOfRange; every other failure is other.
+  TodaySyncFailure? get syncFailed {
+    final outcome = _sync.run.value.outcome;
+    if (outcome is! SyncFailed) return null;
+    final failure = _band.snapshot.value.failure;
+    if (failure == BandFailure.unreachable || failure == BandFailure.linkLost) {
+      return TodaySyncFailure.outOfRange;
+    }
+    return TodaySyncFailure.other;
   }
 
   void dismissBluetoothPrompt() => bluetoothPromptOpen.value = false;

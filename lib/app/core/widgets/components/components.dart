@@ -11,6 +11,7 @@ export 'td_list_row.dart';
 export 'td_nav.dart';
 export 'td_pill.dart';
 export 'td_round_control.dart';
+export 'td_tab_bar.dart';
 export 'td_signal.dart';
 export 'td_toast.dart';
 export 'td_toggle.dart';
