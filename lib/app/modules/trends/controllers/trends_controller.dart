@@ -988,6 +988,19 @@ class TrendsController extends GetxController {
 
   String get avgHrPointsText => _pointsText(avgHrDay.value?.metric);
 
+  /// The chart's normal band: the 30-day mean avgHr plus or minus 5 bpm, the
+  /// same rule as the day chip. Null when the mean is missing, so no band is
+  /// drawn.
+  double? get avgHrBandLow {
+    final mean = avgHrDay.value?.mean;
+    return mean == null ? null : mean - 5;
+  }
+
+  double? get avgHrBandHigh {
+    final mean = avgHrDay.value?.mean;
+    return mean == null ? null : mean + 5;
+  }
+
   // Efficiency day.
 
   String get efficiencyValueText =>

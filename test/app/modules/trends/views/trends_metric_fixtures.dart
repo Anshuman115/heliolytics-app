@@ -74,6 +74,18 @@ DayNotes inBedNotes() => const DayNotes(
   notes: {'trends.trends-in-bed.day': '25m awake'},
 );
 
+/// The Pen's hand note line for the Avg HR row's Day frame.
+DayNotes avgHrNotes() => const DayNotes(
+  dayKey: metricDayKey,
+  notes: {'trends.trends-avg-hr.day': '68 bpm across the day'},
+);
+
+/// The Pen's hand note line for the Efficiency row's Day frame.
+DayNotes efficiencyNotes() => const DayNotes(
+  dayKey: metricDayKey,
+  notes: {'trends.trends-efficiency.day': 'five percent awake'},
+);
+
 class MockYourNormalService extends Mock implements YourNormalService {}
 
 /// The Pen's usual bands. HRV comes from the info sheet (38–48 ms). RHR is
@@ -211,9 +223,8 @@ TrendsController metricControllerSync({
       period: any(named: 'period'),
     ),
   ).thenAnswer(
-    (invocation) async => caloriesTrendFixture(
-      invocation.namedArguments[#period] as TrendPeriod,
-    ),
+    (invocation) async =>
+        caloriesTrendFixture(invocation.namedArguments[#period] as TrendPeriod),
   );
   when(
     () => service.loadTrend(
@@ -233,9 +244,8 @@ TrendsController metricControllerSync({
       period: any(named: 'period'),
     ),
   ).thenAnswer(
-    (invocation) async => sleepHrsTrendFixture(
-      invocation.namedArguments[#period] as TrendPeriod,
-    ),
+    (invocation) async =>
+        sleepHrsTrendFixture(invocation.namedArguments[#period] as TrendPeriod),
   );
   when(
     () => service.inBedDay(any()),
@@ -246,10 +256,15 @@ TrendsController metricControllerSync({
       period: any(named: 'period'),
     ),
   ).thenAnswer(
-    (invocation) async => inBedTrendFixture(
-      invocation.namedArguments[#period] as TrendPeriod,
-    ),
+    (invocation) async =>
+        inBedTrendFixture(invocation.namedArguments[#period] as TrendPeriod),
   );
+  when(
+    () => service.avgHrDay(any()),
+  ).thenAnswer((_) async => avgHrDayFixture());
+  when(
+    () => service.efficiencyDay(any()),
+  ).thenAnswer((_) async => efficiencyDayFixture());
   when(
     () => service.sdnn(
       dayKey: any(named: 'dayKey'),
@@ -538,8 +553,8 @@ SdnnSummary sdnnFixture(TrendPeriod period, {bool noData = false}) =>
             value: noData
                 ? null
                 : (period == TrendPeriod.week
-                          ? _sdnnWeekLine
-                          : _sdnnMonthLine)[index],
+                      ? _sdnnWeekLine
+                      : _sdnnMonthLine)[index],
           ),
       ],
     );
@@ -760,7 +775,17 @@ MetricTrendSummary sleepHrsTrendFixture(TrendPeriod period) => switch (period) {
     days: 180,
     dailyValues: _sixMonthSleepValues(),
     line: const [
-      417.9, 450, 423.2, 460.7, 471.4, 412.5, 444.6, 460.7, 428.6, 450, 396.4,
+      417.9,
+      450,
+      423.2,
+      460.7,
+      471.4,
+      412.5,
+      444.6,
+      460.7,
+      428.6,
+      450,
+      396.4,
       460.7,
     ],
   ),
@@ -813,9 +838,36 @@ List<double?> _monthSleepValues() {
 }
 
 const List<double> _monthSleepLine = [
-  358.9, 433.9, 332.1, 482.1, 391.1, 300, 466.1, 417.9, 369.6, 508.9, 348.2,
-  450, 407.1, 310.7, 482.1, 433.9, 358.9, 541.1, 391.1, 332.1, 466.1, 417.9,
-  369.6, 530.4, 358.9, 450, 407.1, 300, 492.9, 444.6,
+  358.9,
+  433.9,
+  332.1,
+  482.1,
+  391.1,
+  300,
+  466.1,
+  417.9,
+  369.6,
+  508.9,
+  348.2,
+  450,
+  407.1,
+  310.7,
+  482.1,
+  433.9,
+  358.9,
+  541.1,
+  391.1,
+  332.1,
+  466.1,
+  417.9,
+  369.6,
+  530.4,
+  358.9,
+  450,
+  407.1,
+  300,
+  492.9,
+  444.6,
 ];
 
 /// 180 days whose twelve buckets read fair ten times, good once and low once,
@@ -890,16 +942,53 @@ MetricTrendSummary inBedTrendFixture(TrendPeriod period) => switch (period) {
     days: 180,
     dailyValues: _sixMonthInBedValues(),
     line: const [
-      471.4, 492.9, 428.6, 503.6, 514.3, 455.4, 482.1, 508.9, 466.1, 487.5,
-      412.5, 508.9,
+      471.4,
+      492.9,
+      428.6,
+      503.6,
+      514.3,
+      455.4,
+      482.1,
+      508.9,
+      466.1,
+      487.5,
+      412.5,
+      508.9,
     ],
   ),
 };
 
 const List<double> _monthInBedLine = [
-  391.1, 417.9, 358.9, 466.1, 407.1, 348.2, 450, 433.9, 391.1, 482.1, 369.6,
-  444.6, 417.9, 358.9, 466.1, 433.9, 396.4, 508.9, 407.1, 358.9, 455.4, 417.9,
-  385.7, 492.9, 369.6, 433.9, 417.9, 348.2, 482.1, 450,
+  391.1,
+  417.9,
+  358.9,
+  466.1,
+  407.1,
+  348.2,
+  450,
+  433.9,
+  391.1,
+  482.1,
+  369.6,
+  444.6,
+  417.9,
+  358.9,
+  466.1,
+  433.9,
+  396.4,
+  508.9,
+  407.1,
+  358.9,
+  455.4,
+  417.9,
+  385.7,
+  492.9,
+  369.6,
+  433.9,
+  417.9,
+  348.2,
+  482.1,
+  450,
 ];
 
 /// Thirty days matching the Pen tiles (14 long, 11 in band, 5 short). Its dots
@@ -1208,21 +1297,54 @@ MetricTrendSummary caloriesTrendFixture(TrendPeriod period) => switch (period) {
     max: 578,
     days: 180,
     dailyValues: _sixMonthCaloriesValues(),
-    line: const [
-      268, 463, 292, 480, 519, 451, 280, 470, 548, 390, 554, 532,
-    ],
+    line: const [268, 463, 292, 480, 519, 451, 280, 470, 548, 390, 554, 532],
   ),
 };
 
 /// Seven days with 2 big days, 4 in band and 1 low, matching the Pen tiles.
-List<double?> _weekCaloriesValues() => const [286, 487, 402, 529, 450, 365, 578];
+List<double?> _weekCaloriesValues() => const [
+  286,
+  487,
+  402,
+  529,
+  450,
+  365,
+  578,
+];
 
 /// Thirty days whose bands follow the Pen dot strip and whose bars keep the
 /// Pen heights: 13 big days, 15 in band and 2 low.
 List<double?> _monthCaloriesValues() => const [
-  125, 300, 300, 500, 159, 320, 500, 330, 300, 505,
-  320, 510, 310, 330, 500, 320, 505, 330, 510, 320,
-  300, 500, 505, 330, 315, 500, 560, 340, 505, 575,
+  125,
+  300,
+  300,
+  500,
+  159,
+  320,
+  500,
+  330,
+  300,
+  505,
+  320,
+  510,
+  310,
+  330,
+  500,
+  320,
+  505,
+  330,
+  510,
+  320,
+  300,
+  500,
+  505,
+  330,
+  315,
+  500,
+  560,
+  340,
+  505,
+  575,
 ];
 
 /// 180 days whose twelve buckets read low, fair, low, fair, good, fair, low,
@@ -1256,3 +1378,67 @@ List<double?> _sixMonthCaloriesValues() => [
   460,
   460,
 ];
+
+/// The Pen's Avg HR day line, read from the frame's chart path: 30 points
+/// mapped through the frame's own 58.08 to 79.62 bpm domain.
+const _avgHrLine = <double>[
+  66.92,
+  66.73,
+  67.31,
+  67.69,
+  68.27,
+  67.88,
+  67.50,
+  68.27,
+  69.04,
+  68.65,
+  69.81,
+  69.62,
+  68.27,
+  67.69,
+  68.65,
+  70.19,
+  71.35,
+  70.77,
+  69.04,
+  68.27,
+  67.88,
+  69.23,
+  70.58,
+  69.81,
+  68.65,
+  68.27,
+  69.62,
+  71.73,
+  70.38,
+  69.23,
+];
+
+AvgHrDaySummary avgHrDayFixture() => AvgHrDaySummary(
+  metric: MetricDaySummary(
+    dayKey: metricDayKey,
+    value: 68,
+    average: 68,
+    min: 48,
+    max: 176,
+    points: 1280,
+    chart: [
+      for (var index = 0; index < _avgHrLine.length; index++)
+        TrendChartPoint(x: 330 + index.toDouble(), value: _avgHrLine[index]),
+    ],
+  ),
+  chip: AvgHrChip.normal,
+  mean: 70,
+);
+
+SleepMetricDaySummary efficiencyDayFixture() => const SleepMetricDaySummary(
+  metric: MetricDaySummary(dayKey: metricDayKey, value: 95),
+  night: SleepNightRows(
+    asleepMins: 466,
+    awakeMins: 25,
+    inBedMins: 492,
+    deepPlusRemMins: 210,
+    efficiencyPct: 95,
+  ),
+  chip: EfficiencyChip.good,
+);

@@ -690,6 +690,7 @@ void main() {
       expect(summary.metric.points, 1280);
       expect(summary.metric.chart, hasLength(3));
       expect(summary.metric.chart.first.x, 330);
+      expect(summary.mean, closeTo(64.13, 0.01));
       expect(summary.chip, AvgHrChip.normal);
     });
 

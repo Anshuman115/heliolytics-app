@@ -688,6 +688,27 @@ void main() {
       expect(controller.avgHrMinText, '48');
       expect(controller.avgHrMaxText, '176');
       expect(controller.avgHrPointsText, '1,280');
+      expect(controller.avgHrBandLow, 65);
+      expect(controller.avgHrBandHigh, 75);
+    });
+
+    test('draws no band when the 30-day mean is missing', () async {
+      final service = _MockTrendsService();
+      when(() => service.avgHrDay(any())).thenAnswer(
+        (_) async => const AvgHrDaySummary(
+          metric: MetricDaySummary(dayKey: _dayKey, value: 68),
+        ),
+      );
+
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
+      await controller.selectMetric(TrendsMetric.avgHr);
+
+      expect(controller.avgHrBandLow, isNull);
+      expect(controller.avgHrBandHigh, isNull);
     });
 
     test('every range other than Day is disabled and fetches nothing', () async {
@@ -1230,6 +1251,7 @@ AvgHrDaySummary _avgHrDay() => const AvgHrDaySummary(
     points: 1280,
   ),
   chip: AvgHrChip.normal,
+  mean: 70,
 );
 
 SleepMetricDaySummary _efficiencyDay() => const SleepMetricDaySummary(

@@ -208,9 +208,13 @@ class SleepNightRows {
 /// The Avg HR day frame in ticket 045: the served day average, the minute
 /// series and the day chip.
 class AvgHrDaySummary {
-  const AvgHrDaySummary({required this.metric, this.chip});
+  const AvgHrDaySummary({required this.metric, this.mean, this.chip});
 
   final MetricDaySummary metric;
+
+  /// The 30-day mean avgHr behind the chip and the chart's normal band. Null
+  /// when the window holds no reading.
+  final double? mean;
 
   /// Normal within 5 bpm of the 30-day mean, high above it, low below it. Null
   /// when the day or the mean has no value.

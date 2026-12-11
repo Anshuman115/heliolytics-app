@@ -9,7 +9,9 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/avg_hr_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/breath_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/efficiency_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/heart_rate_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/hrv_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/calories_trend_view.dart';
@@ -114,10 +116,12 @@ class TrendsView extends GetView<TrendsController> {
           TrendsMetric.temp => TempTrendView(controller: controller),
           TrendsMetric.load => LoadTrendView(controller: controller),
           TrendsMetric.calories => CaloriesTrendView(controller: controller),
+          TrendsMetric.avgHr => AvgHrTrendView(controller: controller),
+          TrendsMetric.efficiency => EfficiencyTrendView(
+            controller: controller,
+          ),
           TrendsMetric.sleepHrs => SleepHrsTrendView(controller: controller),
           TrendsMetric.inBed => InBedTrendView(controller: controller),
-          TrendsMetric.avgHr ||
-          TrendsMetric.efficiency => TrendsUnknownMetric(controller: controller),
         };
 }
 
@@ -255,6 +259,14 @@ class _PeriodControl extends StatelessWidget {
     (TrendPeriod.sixMonths, '6M'),
   ];
 
+  /// Whether this frame draws every range but Day as off: a day-only metric
+  /// with a range tapped. The Day frame keeps the range tiles in their usual
+  /// colour.
+  bool get _offRanges =>
+      controller.period.value != TrendPeriod.day &&
+      (controller.metric.value == TrendsMetric.avgHr ||
+          controller.metric.value == TrendsMetric.efficiency);
+
   @override
   Widget build(BuildContext context) {
     final td = context.td;
@@ -278,10 +290,14 @@ class _PeriodControl extends StatelessWidget {
 
   Widget _tile(BuildContext context, TrendPeriod period, String label) {
     final td = context.td;
-    final selected = controller.period.value == period;
+    final current = controller.period.value;
+    final selected = _offRanges ? period == TrendPeriod.day : current == period;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: selected ? null : () => controller.selectPeriod(period),
+      // A day-only metric draws Day as the selected period even when a range
+      // was tapped, since the range tiles are off. Day stays tappable so the
+      // frame can return to its own body.
+      onTap: current == period ? null : () => controller.selectPeriod(period),
       child: Container(
         height: TdSize.sp32,
         alignment: Alignment.center,
@@ -296,7 +312,7 @@ class _PeriodControl extends StatelessWidget {
             fontFamily: TdFont.fontSans,
             fontSize: TdSize.fsBody,
             fontWeight: TdWeight.fwBold,
-            color: selected ? td.card : td.mut,
+            color: selected ? td.card : (_offRanges ? td.dim : td.mut),
           ),
         ),
       ),
@@ -309,7 +325,7 @@ class _PeriodControl extends StatelessWidget {
       height: TdSize.sp32,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: td.well,
+        color: _offRanges ? td.bg : td.well,
         borderRadius: BorderRadius.circular(TdSize.rMd),
       ),
       child: Text(
@@ -318,7 +334,7 @@ class _PeriodControl extends StatelessWidget {
           fontFamily: TdFont.fontSans,
           fontSize: TdSize.fsBody,
           fontWeight: TdWeight.fwBold,
-          color: td.ink,
+          color: _offRanges ? td.dim : td.ink,
         ),
       ),
     );

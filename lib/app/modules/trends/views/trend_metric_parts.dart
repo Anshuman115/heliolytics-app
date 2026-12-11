@@ -906,3 +906,215 @@ class TrendRowsCard extends StatelessWidget {
     );
   }
 }
+
+/// The hero card of the Day frames that draw the value, its date and a
+/// status pill: Avg HR, Efficiency and the sleep rows.
+class TrendDayValueCard extends StatelessWidget {
+  const TrendDayValueCard({
+    super.key,
+    required this.caption,
+    required this.value,
+    required this.unit,
+    required this.dateText,
+    this.statusWord,
+  });
+
+  final String caption;
+  final String value;
+  final String unit;
+
+  /// The framed day, e.g. `‹ MON 30 NOV ›`.
+  final String dateText;
+
+  /// The pill word, e.g. normal or good. No pill is drawn when null.
+  final String? statusWord;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final word = statusWord;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp16,
+        horizontal: TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: TdSize.sp8,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TdSize.sp2,
+              children: [
+                TrendCaption(caption),
+                SizedBox(
+                  height: TdSize.sp64,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    spacing: TdSize.sp6,
+                    children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.bottomLeft,
+                          child: Text(
+                            value,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsDisplaySm,
+                              fontWeight: TdWeight.fwBold,
+                              color: td.ink,
+                              letterSpacing: -2.5,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        unit,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsValue,
+                          fontWeight: TdWeight.fwSemibold,
+                          color: td.mut,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: TdSize.sp4,
+            children: [
+              Text(
+                dateText,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsXs,
+                  fontWeight: TdWeight.fwRegular,
+                  color: td.mut,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              if (word != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: TdSize.sp6,
+                    horizontal: TdSize.sp12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: td.ac,
+                    borderRadius: BorderRadius.circular(TdSize.rPill),
+                  ),
+                  child: Text(
+                    word,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsSm,
+                      fontWeight: TdWeight.fwBold,
+                      color: td.onac,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The card that replaces a metric's range chart when the metric has no
+/// long-range trend: a caption, a dashed outline with nine dash marks, and
+/// the reason.
+class TrendNoRangeCard extends StatelessWidget {
+  const TrendNoRangeCard({
+    super.key,
+    required this.caption,
+    required this.title,
+    required this.reason,
+  });
+
+  final String caption;
+  final String title;
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp14,
+        horizontal: TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          TrendCaption(caption),
+          Container(
+            height: 132,
+            decoration: BoxDecoration(
+              border: Border.all(color: td.dl, width: 2),
+              borderRadius: BorderRadius.circular(TdSize.r22),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: TdSize.sp8,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: TdSize.sp6,
+                  children: [
+                    for (var index = 0; index < 9; index++)
+                      Container(
+                        width: 18,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: td.df,
+                          borderRadius: BorderRadius.circular(TdSize.rBar),
+                        ),
+                      ),
+                  ],
+                ),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsBodyLg,
+                    fontWeight: TdWeight.fwBold,
+                    color: td.ink,
+                  ),
+                ),
+                Text(
+                  reason,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsSm,
+                    fontWeight: TdWeight.fwRegular,
+                    color: td.mut,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
