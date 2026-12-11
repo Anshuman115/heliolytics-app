@@ -85,7 +85,7 @@ class StrapFixture {
     bool initialHasPendingUpload = false,
     bool initialAutomaticConnectBlocked = false,
     String? initialStrapName = 'HELIO',
-    String? initialStrapMac = 'AA:BB:CC:DD:EE:FF',
+    String? initialStrapMac = 'AA:BB:CC:DD:A3:F2',
     String? initialNote,
     bool initialIdentityFails = false,
     bool initialBatteryFails = false,
@@ -140,6 +140,8 @@ class StrapFixture {
     when(() => health.load()).thenAnswer((_) async {
       if (healthLoadFails) throw StateError('health');
     });
+    when(() => health.setAllDay(any())).thenAnswer((_) async {});
+    when(() => health.setLowAlert(any())).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
     when(
       () => sync.retryLastUpload(),

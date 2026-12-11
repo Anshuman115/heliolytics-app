@@ -231,6 +231,12 @@ class StrapController extends GetxController {
   /// The app's low-alert choice, always drawn as the selected segment.
   int get lowAlertChoice => healthState.desired.lowAlert ?? defaultLowAlert;
 
+  /// How long ago the last sync finished, or null when it never ran.
+  Duration? get syncedAgo {
+    final at = lastSyncAt.value;
+    return at == null ? null : _now().difference(at);
+  }
+
   /// What the strap reported, or null when it reported nothing.
   int? get lowAlertReported => healthConfig?.spo2LowAlert;
 
@@ -330,6 +336,12 @@ class StrapController extends GetxController {
 
   /// Sends the held upload again, without the strap.
   Future<void> retryUpload() => _run(_sync.retryLastUpload);
+
+  /// Saves and applies the all-day SpO2 choice.
+  Future<void> setAllDay(bool on) => _health.setAllDay(on);
+
+  /// Saves and applies the low-alert threshold.
+  Future<void> setLowAlert(int value) => _health.setLowAlert(value);
 
   /// Re-reads the strap's health settings; may connect the strap.
   Future<void> readAgain() async {
