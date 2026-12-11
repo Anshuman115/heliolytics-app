@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/services/storage/number_style_storage.dart'
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
+import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
@@ -150,6 +151,10 @@ Future<void> main() async {
     await WindDownReminderStorage(
       container.read(authKeyStoreProvider),
     ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await WakeBuzzStorage(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(

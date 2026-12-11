@@ -48,9 +48,13 @@ import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_plan_binding.dart';
+import 'package:heliolytics/app/modules/sleep_plan/bindings/wake_buzz_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wind_down_reminder_binding.dart';
+import 'package:heliolytics/app/modules/sleep_plan/bindings/morning_summary_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_view.dart';
+import 'package:heliolytics/app/modules/sleep_plan/views/wake_buzz_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wind_down_reminder_view.dart';
+import 'package:heliolytics/app/modules/sleep_plan/views/morning_summary_view.dart';
 import 'package:heliolytics/app/modules/stress/bindings/stress_binding.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
 import 'package:heliolytics/app/modules/all_metrics/bindings/all_metrics_binding.dart';
@@ -96,6 +100,16 @@ abstract final class AppPages {
       Routes.windDown,
       () => const WindDownReminderView(),
       binding: WindDownReminderBinding(),
+    ),
+    _page(
+      Routes.sleepWakeBuzz,
+      () => const WakeBuzzView(),
+      binding: WakeBuzzBinding(),
+    ),
+    _page(
+      Routes.sleepMorning,
+      () => const MorningSummaryView(),
+      binding: MorningSummaryBinding(),
     ),
     _page(Routes.home, () => const HelioShell(), binding: ShellBinding()),
     _page(

@@ -17,6 +17,13 @@ abstract final class Routes {
 
   /// Wind-down reminder: lead time, the buzz pattern and its test.
   static const windDown = '/sleep/wind-down';
+
+  /// Sleep › Wake buzz, opened from the sleep plan's wake buzz row.
+  static const sleepWakeBuzz = '/sleep/wake-buzz';
+
+  /// Sleep › Morning summary, with the night in the query:
+  /// /sleep/morning?dayKey=2026-11-30.
+  static const sleepMorning = '/sleep/morning';
   static const cloudApi = '/you/cloud-api';
 
   /// You & settings › Auth key, opened from the You menu and the Strap page.

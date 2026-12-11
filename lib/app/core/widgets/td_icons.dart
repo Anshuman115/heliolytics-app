@@ -124,6 +124,7 @@ abstract final class TdIcons {
   static const IconData target = LucideIcons.target;
   static const IconData thermometer = LucideIcons.thermometer;
   static const IconData timer = LucideIcons.timer;
+  static const IconData trash2 = LucideIcons.trash2;
   static const IconData trees = LucideIcons.trees;
   static const IconData trendingDown = LucideIcons.trendingDown;
   static const IconData trendingUp = LucideIcons.trendingUp;

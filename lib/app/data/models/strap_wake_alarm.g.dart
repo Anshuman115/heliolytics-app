@@ -7,7 +7,13 @@ part of 'strap_wake_alarm.dart';
 // **************************************************************************
 
 StrapWakeAlarm _$StrapWakeAlarmFromJson(Map<String, dynamic> json) =>
-    StrapWakeAlarm(enabled: json['enabled'] as bool?);
+    StrapWakeAlarm(
+      enabled: json['enabled'] as bool?,
+      onStrap: json['onStrap'] as bool?,
+    );
 
 Map<String, dynamic> _$StrapWakeAlarmToJson(StrapWakeAlarm instance) =>
-    <String, dynamic>{'enabled': ?instance.enabled};
+    <String, dynamic>{
+      'enabled': ?instance.enabled,
+      'onStrap': ?instance.onStrap,
+    };
