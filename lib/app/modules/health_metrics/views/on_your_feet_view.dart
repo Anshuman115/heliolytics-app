@@ -12,6 +12,7 @@ import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/on_your_feet_controller.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_parts.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_chart_card.dart';
@@ -40,7 +41,10 @@ class OnYourFeetView extends GetView<OnYourFeetController> {
             const MetricSwitcher(labels: OnYourFeetCopy.switcher),
             const MetricPeriodControl(),
             Expanded(child: _content(context, state)),
-            const TdNav(active: NavTab.trends),
+            TdNav(
+              active: NavTab.trends,
+              onTap: (tab) => Get.find<ShellNavController>().open(tab),
+            ),
           ],
         ),
       );

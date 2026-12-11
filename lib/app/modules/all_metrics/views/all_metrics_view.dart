@@ -21,26 +21,20 @@ class AllMetricsView extends GetView<AllMetricsController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(TdSize.rScreen),
-        child: ColoredBox(
-          color: context.td.bg,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp18,
-              TdSize.sp16,
-              TdSize.sp16,
-              TdSize.sp16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                _head(context, state),
-                Expanded(child: _body(context, state)),
-              ],
-            ),
-          ),
+      return TdScreen(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp18,
+          TdSize.sp16,
+          TdSize.sp16,
+          TdSize.sp16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            _head(context, state),
+            Expanded(child: _body(context, state)),
+          ],
         ),
       );
     });
