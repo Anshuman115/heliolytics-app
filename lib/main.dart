@@ -23,12 +23,14 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/core/secure_store/secure_key_store.dart';
 import 'package:heliolytics/app/data/services/health/cache_box_bootstrap.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/core/build_config.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -90,6 +92,11 @@ Future<void> main() async {
   final apiConfig = container.read(apiConfigStorageProvider);
   Get.put(apiConfig, permanent: true);
   Get.put(container.read(dailyBundleCacheStorageProvider), permanent: true);
+  Get.put(
+    container.read(healthDataRefreshCoordinatorProvider),
+    permanent: true,
+  );
+  Get.put(ApiService(apiConfig), permanent: true);
   Get.put(DailyMetricsService(apiConfig), permanent: true);
   Get.put(SleepService(apiConfig), permanent: true);
   Get.put(ActivitiesService(apiConfig), permanent: true);
