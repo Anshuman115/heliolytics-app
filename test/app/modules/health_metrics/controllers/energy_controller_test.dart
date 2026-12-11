@@ -70,7 +70,10 @@ void main() {
     expect(controller.showsBody, isTrue);
     expect(controller.note, isNull);
     expect(controller.drainFractions.length, 3);
-    expect(controller.drainFractions.reduce((a, b) => a + b), closeTo(1, 0.001));
+    expect(
+      controller.drainFractions.reduce((a, b) => a + b),
+      closeTo(1, 0.001),
+    );
     expect(controller.drainDominant, EnergyDrainPart.movement);
 
     controller.closeBreakdown();
@@ -143,10 +146,12 @@ void main() {
     when(
       () => fixture.energy.fetchDay('2026-11-29'),
     ).thenAnswer((_) => fresh.future);
-    when(() => fixture.notes.fetchDay(any())).thenAnswer(
-      (_) async => healthNotes(null),
-    );
-    when(() => fixture.sleepService.fetchDay(any())).thenAnswer((_) async => null);
+    when(
+      () => fixture.notes.fetchDay(any()),
+    ).thenAnswer((_) async => healthNotes(null));
+    when(
+      () => fixture.sleepService.fetchDay(any()),
+    ).thenAnswer((_) async => null);
     final controller = EnergyController(
       dayKey: '2026-11-30',
       energy: fixture.energy,
@@ -178,10 +183,12 @@ void main() {
     when(
       () => fixture.energy.fetchDay('2026-11-29'),
     ).thenAnswer((_) => fresh.future);
-    when(() => fixture.notes.fetchDay(any())).thenAnswer(
-      (_) async => healthNotes(null),
-    );
-    when(() => fixture.sleepService.fetchDay(any())).thenAnswer((_) async => null);
+    when(
+      () => fixture.notes.fetchDay(any()),
+    ).thenAnswer((_) async => healthNotes(null));
+    when(
+      () => fixture.sleepService.fetchDay(any()),
+    ).thenAnswer((_) async => null);
     final controller = EnergyController(
       dayKey: '2026-11-30',
       energy: fixture.energy,

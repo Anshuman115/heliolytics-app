@@ -55,9 +55,10 @@ class EnergyView extends GetView<EnergyController> {
     final note = switch (state) {
       EnergyPageState.firstNight => HealthMetricsCopy.learningYou,
       EnergyPageState.failed => HealthMetricsCopy.cloudIsQuiet,
-      EnergyPageState.offline => controller.savedCopyClock == null
-          ? HealthMetricsCopy.cloudIsQuiet
-          : HealthMetricsCopy.lastSeen(controller.savedCopyClock!),
+      EnergyPageState.offline =>
+        controller.savedCopyClock == null
+            ? HealthMetricsCopy.cloudIsQuiet
+            : HealthMetricsCopy.lastSeen(controller.savedCopyClock!),
       _ => controller.note,
     };
     return Column(
@@ -78,10 +79,7 @@ class EnergyView extends GetView<EnergyController> {
             _banner(failed: false),
             // The cached drawer is drawn lighter, as Pen shows a saved copy.
             Opacity(opacity: HealthMetricsCopy.cachedFade, child: _hero(state)),
-            Opacity(
-              opacity: HealthMetricsCopy.cachedFade,
-              child: _dots(state),
-            ),
+            Opacity(opacity: HealthMetricsCopy.cachedFade, child: _dots(state)),
           ],
           EnergyPageState.firstNight => [
             _hero(state),

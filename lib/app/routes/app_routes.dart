@@ -137,6 +137,12 @@ abstract final class Routes {
   /// Health metrics › Your normal, with the same day query.
   static const healthYourNormal = '/health/your-normal';
 
+  /// Health metrics › Recovery contributors, with the same day query.
+  static const healthRecoveryContributors = '/health/recovery-contributors';
+
+  /// Health metrics › Night vitals, with the same day query.
+  static const healthNightVitals = '/health/night-vitals';
+
   /// Health metrics › Habit Age, with the same day query.
   static const healthHabitAge = '/health/habit-age';
 
@@ -161,6 +167,10 @@ abstract final class Routes {
       '$healthRegularity?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String yourNormal(String dayKey) =>
       '$healthYourNormal?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String recoveryContributors(String dayKey) =>
+      '$healthRecoveryContributors?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String nightVitals(String dayKey) =>
+      '$healthNightVitals?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String habitAge(String dayKey) =>
       '$healthHabitAge?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';

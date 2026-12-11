@@ -23,6 +23,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 enum NightPageState {
   loading,
   error,
+
   /// Pen draws a deleted night as dashes and a note, not as the night.
   deleted,
   notWorn,
@@ -325,8 +326,8 @@ class NightController extends GetxController {
     return bars;
   }
 
-  /// Opens today's Vitals page for this night's day.
-  void openVitals() => Get.toNamed<void>(Routes.body(dayKey));
+  /// Opens the Night vitals row for this night's day.
+  void openVitals() => Get.toNamed<void>(Routes.nightVitals(dayKey));
 
   Future<void> _readNotes() async {
     try {

@@ -54,17 +54,20 @@ void main() {
     expect(controller.dropOffDay?.points, 12);
   });
 
-  test('the bars are sized on the fixed 25 point scale and mark the day', () async {
-    final controller = await _load(HeartPointsFixture.sevenDayTotal());
+  test(
+    'the bars are sized on the fixed 25 point scale and mark the day',
+    () async {
+      final controller = await _load(HeartPointsFixture.sevenDayTotal());
 
-    final bars = controller.bars7;
-    expect(bars, hasLength(7));
-    expect(bars[5].points, 21);
-    expect(bars[5].fraction, closeTo(21 / 25, 0.0001));
-    expect(bars[0].fraction, closeTo(12 / 25, 0.0001));
-    expect(bars.last.isSelectedDay, isTrue);
-    expect(bars.first.isSelectedDay, isFalse);
-  });
+      final bars = controller.bars7;
+      expect(bars, hasLength(7));
+      expect(bars[5].points, 21);
+      expect(bars[5].fraction, closeTo(21 / 25, 0.0001));
+      expect(bars[0].fraction, closeTo(12 / 25, 0.0001));
+      expect(bars.last.isSelectedDay, isTrue);
+      expect(bars.first.isSelectedDay, isFalse);
+    },
+  );
 
   test('the drop off day carries its weekday and points', () async {
     final controller = await _load(HeartPointsFixture.sevenDayTotal());
