@@ -49,7 +49,10 @@ class HrvHeroCard extends StatelessWidget {
                 icon: TdIcons.moonStar,
                 label: HrvDetailCopy.noReadingThisNight,
               ),
-              _ => HrvLineChart(controller: controller),
+              _ => HrvLineChart(
+                key: HrvLineChart.viewKey,
+                controller: controller,
+              ),
             },
             _axis(context),
           ],

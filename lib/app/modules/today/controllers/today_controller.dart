@@ -422,6 +422,15 @@ class TodayController extends GetxController {
   bool _syncOnRadioReady = false;
   int _generation = 0;
 
+  /// True from the moment a sync entry claims it until its run ends. A pull,
+  /// a button tap and Retry share it, so only one Bluetooth read and one run
+  /// start.
+  bool _syncEntryBusy = false;
+
+  /// True when the last run threw instead of publishing an outcome, so the
+  /// page still shows its failed state.
+  bool _syncThrew = false;
+
   @override
   void onInit() {
     super.onInit();
@@ -1245,24 +1254,31 @@ class TodayController extends GetxController {
     await selectDay(shiftDayKey(selectedDayKey.value, 1));
   }
 
-  /// Syncs when Bluetooth is on; otherwise opens the Bluetooth dialog.
+  /// Syncs when Bluetooth is on; otherwise opens the Bluetooth dialog. The
+  /// entry is claimed before the radio is asked, so a second pull, a button
+  /// tap or Retry while it is in flight does nothing.
   Future<void> syncNow() async {
-    BandRadioState? radio;
+    if (!_claimSyncEntry()) return;
     try {
-      radio = await _band.bluetoothState();
-    } catch (error) {
-      AppLogger.instance.log(
-        'Today Bluetooth read failed',
-        tag: 'today',
-        error: error,
-      );
+      BandRadioState? radio;
+      try {
+        radio = await _band.bluetoothState();
+      } catch (error) {
+        AppLogger.instance.log(
+          'Today Bluetooth read failed',
+          tag: 'today',
+          error: error,
+        );
+      }
+      bluetoothState.value = radio;
+      if (radio == BandRadioState.off) {
+        bluetoothPromptOpen.value = true;
+        return;
+      }
+      await _runSync();
+    } finally {
+      _releaseSyncEntry();
     }
-    bluetoothState.value = radio;
-    if (radio == BandRadioState.off) {
-      bluetoothPromptOpen.value = true;
-      return;
-    }
-    await _runSync();
   }
 
   /// Starts the same sync the strip's Sync now button runs.
@@ -1271,6 +1287,16 @@ class TodayController extends GetxController {
   /// True while a sync run is going, so the page can show its progress and a
   /// second pull starts nothing.
   bool get syncRunning => _sync.run.value.isRunning;
+
+  /// Claims the one sync entry. False when a pull, a tap or Retry already
+  /// holds it.
+  bool _claimSyncEntry() {
+    if (_syncEntryBusy) return false;
+    _syncEntryBusy = true;
+    return true;
+  }
+
+  void _releaseSyncEntry() => _syncEntryBusy = false;
 
   /// How far the page has been pulled down for a sync, in logical pixels.
   final syncPull = 0.0.obs;
@@ -1333,10 +1359,13 @@ class TodayController extends GetxController {
       (syncProgressPct ~/ 10).clamp(0, syncDotCount);
 
   /// Why the last run failed, or null when it did not. A strap that could not
-  /// be reached is outOfRange; every other failure is other.
+  /// be reached is outOfRange; every other failure is other. A run that threw
+  /// before the service published an outcome is other too.
   TodaySyncFailure? get syncFailed {
     final outcome = _sync.run.value.outcome;
-    if (outcome is! SyncFailed) return null;
+    if (outcome is! SyncFailed) {
+      return _syncThrew ? TodaySyncFailure.other : null;
+    }
     final failure = _band.snapshot.value.failure;
     if (failure == BandFailure.unreachable || failure == BandFailure.linkLost) {
       return TodaySyncFailure.outOfRange;
@@ -1364,12 +1393,27 @@ class TodayController extends GetxController {
   }
 
   Future<void> _runSync() async {
+    _syncThrew = false;
     try {
       await _sync.connect();
     } catch (error) {
+      // The service logs its own failures; this catch covers one thrown before
+      // it published an outcome, so the page still draws its failed state.
+      _syncThrew = true;
       AppLogger.instance.log('Today sync failed', tag: 'today', error: error);
     }
     await load();
+  }
+
+  /// Starts the sync the radio's ready signal asked for, through the same
+  /// single entry as a pull and the button.
+  Future<void> _runSyncWhenReady() async {
+    if (!_claimSyncEntry()) return;
+    try {
+      await _runSync();
+    } finally {
+      _releaseSyncEntry();
+    }
   }
 
   void _listenToBluetooth() {
@@ -1380,7 +1424,7 @@ class TodayController extends GetxController {
           bluetoothState.value = state;
           if (state == BandRadioState.ready && _syncOnRadioReady) {
             _syncOnRadioReady = false;
-            unawaited(_runSync());
+            unawaited(_runSyncWhenReady());
           }
         },
         onError: (Object error) {

@@ -20,18 +20,19 @@ class HrvDetailView extends GetView<HrvDetailController> {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final page = TdScreen(child: _page(controller.pageState));
-      if (!controller.scrubbing) return page;
+      // The page keeps its place in the tree while a finger is on the chart,
+      // so the drag that started the scrub keeps reaching the same chart.
       // Pen pins the drag pill to the bottom of the screen, over the page.
       return Stack(
         children: [
-          page,
-          Positioned(
-            left: TdSize.sp16,
-            right: TdSize.sp16,
-            bottom: TdSize.sp16,
-            child: Center(child: _toast()),
-          ),
+          TdScreen(child: _page(controller.pageState)),
+          if (controller.scrubbing)
+            Positioned(
+              left: TdSize.sp16,
+              right: TdSize.sp16,
+              bottom: TdSize.sp16,
+              child: Center(child: _toast()),
+            ),
         ],
       );
     });
