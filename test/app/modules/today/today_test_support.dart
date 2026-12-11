@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
@@ -215,6 +216,8 @@ class TodayFixture {
   StressDaySummary? stress = defaultStress();
 
   bool apiMissing = false;
+  bool offline = false;
+  final Map<String, DayBundle> savedBundles = {};
   bool stressFail = false;
   bool pending = false;
   int battery = 84;
@@ -244,6 +247,7 @@ class TodayFixture {
   final MockSync sync = MockSync();
   final MockCache cache = MockCache();
   final MockConfig config = MockConfig();
+  final ConnectivityState connectivity = ConnectivityState();
 
   TodayController? _controller;
 
@@ -325,11 +329,12 @@ class TodayFixture {
       return lastSyncedAt ?? _now;
     });
     when(() => cache.newestDayKey()).thenAnswer((_) async => newestSaved);
-    when(() => cache.read(any())).thenAnswer(
-      (invocation) async => invocation.positionalArguments.first == savedKey
-          ? cachedBundle
-          : null,
-    );
+    when(() => cache.read(any())).thenAnswer((invocation) async {
+      final key = invocation.positionalArguments.first as String;
+      final saved = savedBundles[key];
+      if (saved != null) return saved;
+      return key == savedKey ? cachedBundle : null;
+    });
     when(() => cache.write(any(), any())).thenAnswer((_) async {});
     when(() => config.isConfigured()).thenAnswer((_) async => !apiMissing);
     when(() => band.bluetoothState()).thenAnswer((_) async => bluetooth!);
@@ -338,6 +343,7 @@ class TodayFixture {
     ).thenAnswer((_) => radio?.stream ?? const Stream<BandRadioState>.empty());
     when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    connectivity.offline.value = offline;
     final controller = TodayController(
       metrics: metrics,
       sleep: sleepService,
@@ -350,6 +356,7 @@ class TodayFixture {
       sync: sync,
       cache: cache,
       config: config,
+      connectivity: connectivity,
       initialDayKey: initialDayKey,
       now: () => _now,
     );
@@ -756,10 +763,20 @@ TodayFixture penFailedToLoad() => TodayFixture()
   ..newestSaved = savedKey
   ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2));
 
-/// 05: no Cloud API configured, the cached day still draws.
-TodayFixture penCloudApiNotSet() => penGoodMorning()
-  ..apiMissing = true
-  ..stressFail = true;
+/// 05: no Cloud API configured, the phone's saved days still draw.
+TodayFixture penCloudApiNotSet() {
+  final fixture = penGoodMorning()..apiMissing = true;
+  for (var index = 0; index < TodayController.dotCount; index++) {
+    final key = shiftDayKey(todayKey, -index);
+    fixture.savedBundles[key] = DayBundle(day: fixture.metric(key));
+  }
+  fixture.savedBundles[todayKey] = DayBundle(
+    day: fixture.metric(todayKey),
+    sleep: fixture.sleep,
+    activities: fixture.activities,
+  );
+  return fixture;
+}
 
 /// 06: the day exists but carries no data.
 TodayFixture penNoData() => TodayFixture()

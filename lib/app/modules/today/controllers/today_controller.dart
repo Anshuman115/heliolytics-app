@@ -18,6 +18,7 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
@@ -106,6 +107,7 @@ class TodayController extends GetxController {
     required SyncOrchestratorService sync,
     required DailyBundleCacheStorage cache,
     required ApiConfigStorage config,
+    required ConnectivityState connectivity,
     String? initialDayKey,
     DateTime Function()? now,
   }) : _metrics = metrics,
@@ -119,6 +121,7 @@ class TodayController extends GetxController {
        _sync = sync,
        _cache = cache,
        _config = config,
+       _connectivity = connectivity,
        _now = now ?? DateTime.now {
     final start = _validDayKey(initialDayKey) ?? todayDayKey(now: _now());
     selectedDayKey = start.obs;
@@ -160,6 +163,7 @@ class TodayController extends GetxController {
   final SyncOrchestratorService _sync;
   final DailyBundleCacheStorage _cache;
   final ApiConfigStorage _config;
+  final ConnectivityState _connectivity;
   final DateTime Function() _now;
 
   /// The day the page opens on. The hero and calendar change it.
@@ -200,6 +204,10 @@ class TodayController extends GetxController {
 
   /// True when no Cloud API is configured; read from the stored config only.
   final RxBool apiMissing = false.obs;
+
+  /// True while the page draws a saved copy because the phone cannot reach
+  /// the server.
+  bool get offline => _connectivity.offline.value;
 
   final RxBool calendarOpen = false.obs;
   final RxBool bluetoothPromptOpen = false.obs;
@@ -254,11 +262,16 @@ class TodayController extends GetxController {
     bluetoothState.value = device[4] as BandRadioState?;
 
     final target = dataDayKey;
-    final notes = _fetchNotes(target);
-    final bands = _fetchNormal(target);
-    final range = _fetchRange(target);
+    // With no Cloud API there is nothing to ask: the day and the days around
+    // it come from the phone's saved copies only.
+    final online = !apiMissing.value;
+    final notes = online ? _fetchNotes(target) : Future<DayNotes?>.value();
+    final bands = online ? _fetchNormal(target) : Future<YourNormal?>.value();
+    final range = online ? _fetchRange(target) : _fetchSavedRange(target);
     final bundle = _fetchBundle(target);
-    final stress = _fetchStress(target, generation);
+    final stress = online
+        ? _fetchStress(target, generation)
+        : Future<void>.value();
     _settleLater(bands);
     _settleLater(range);
 
@@ -752,9 +765,12 @@ class TodayController extends GetxController {
 
   Future<DayBundle> _fetchBundle(String dayKey) async {
     final finalDay = isFinalDayKey(dayKey, now: _now());
-    if (finalDay) {
+    if (finalDay || apiMissing.value) {
       final cached = await _cache.read(dayKey);
       if (cached != null) return cached;
+      // No Cloud API and nothing saved for the day: the page has no data to
+      // draw and shows the banner over the no-data layout.
+      if (apiMissing.value) return const DayBundle();
     }
     final responses = await Future.wait<Object?>([
       _metrics.fetchDay(dayKey),
@@ -774,6 +790,19 @@ class TodayController extends GetxController {
     from: shiftDayKey(dayKey, -(dotCount - 1)),
     to: dayKey,
   );
+
+  /// The saved days' metrics for the dot grid and the load bars, read from the
+  /// phone when no Cloud API is configured.
+  Future<List<DayMetric>> _fetchSavedRange(String dayKey) async {
+    final saved = await Future.wait([
+      for (var index = 0; index < dotCount; index++)
+        _cache.read(shiftDayKey(dayKey, -index)),
+    ]);
+    return [
+      for (final bundle in saved.reversed)
+        if (bundle?.day != null) bundle!.day!,
+    ];
+  }
 
   Future<YourNormal?> _fetchNormal(String dayKey) => _normal.fetchDay(dayKey);
 

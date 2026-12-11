@@ -48,54 +48,54 @@ class TodayView extends GetView<TodayController> {
   /// The rounded screen: the day under its top bar and nav, with the sheet or
   /// the dialog over it when one is open.
   Widget _page(BuildContext context, TodayPageState state) => ClipRRect(
-        borderRadius: BorderRadius.circular(TdSize.rScreen),
-        child: ColoredBox(
-          color: context.td.bg,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  TdSize.sp16,
-                  TdSize.sp18,
-                  TdSize.sp16,
-                  TdSize.sp16,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: TdSize.sp10,
-                  children: [
-                    _topBar(context, state),
-                    Expanded(child: _content(state)),
-                    const TdNav(active: NavTab.today),
-                  ],
-                ),
-              ),
-              if (state == TodayPageState.calendarSheet) ...[
-                const TodayScrim(),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: TodayCalendarSheet(controller: controller),
-                ),
+    borderRadius: BorderRadius.circular(TdSize.rScreen),
+    child: ColoredBox(
+      color: context.td.bg,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              TdSize.sp16,
+              TdSize.sp18,
+              TdSize.sp16,
+              TdSize.sp16,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp10,
+              children: [
+                _topBar(context, state),
+                Expanded(child: _content(state)),
+                const TdNav(active: NavTab.today),
               ],
-              if (state == TodayPageState.bluetoothOff) ...[
-                const TodayScrim(),
-                // Pen draws the dialog a little below the screen's centre.
-                Padding(
-                  padding: const EdgeInsets.only(
-                    top: TdSize.sp26 + TdSize.sp1,
-                  ),
-                  child: Center(
-                    child: TodayBluetoothDialog(controller: controller),
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
-      );
+          if (state == TodayPageState.calendarSheet) ...[
+            const TodayScrim(),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: TodayCalendarSheet(controller: controller),
+            ),
+          ],
+          if (state == TodayPageState.bluetoothOff) ...[
+            const TodayScrim(),
+            // Pen draws the dialog a little below the screen's centre.
+            Padding(
+              padding: const EdgeInsets.only(
+                top: TdSize.sp26 + TdSize.sp1,
+              ),
+              child: Center(
+                child: TodayBluetoothDialog(controller: controller),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 
   Widget _topBar(BuildContext context, TodayPageState state) {
     final td = context.td;
@@ -115,8 +115,8 @@ class TodayView extends GetView<TodayController> {
       TodayPageState.noDataForDay => TdTopBar(
         kind: TopBarKind.todayBellEdit,
         title: controller.title,
-        status: TodayCopy.dash,
-        statusDotColor: td.dim,
+        status: controller.offline ? TodayCopy.offline : TodayCopy.dash,
+        statusDotColor: controller.offline ? td.df : td.dim,
       ),
       // The sheet and the dialog take the screen: the bell steps aside.
       TodayPageState.calendarSheet ||
@@ -131,10 +131,14 @@ class TodayView extends GetView<TodayController> {
         status: TodayCopy.daysAgo(controller.notSyncedDays ?? 0),
         statusDotColor: td.df,
       ),
+      // A saved copy on screen says so where the battery would sit.
       _ => TdTopBar(
         kind: TopBarKind.todayBell,
         title: controller.title,
-        status: TodayCopy.percent(controller.batteryPercent.value),
+        status: controller.offline
+            ? TodayCopy.offline
+            : TodayCopy.percent(controller.batteryPercent.value),
+        statusDotColor: controller.offline ? td.df : null,
       ),
     };
   }
@@ -205,21 +209,36 @@ class TodayView extends GetView<TodayController> {
     ),
   );
 
-  /// The same page under the Cloud API strip. The strip's own data comes from
-  /// the API, so its card is not drawn.
-  Widget _cloudMismatch() => SingleChildScrollView(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp6,
-      children: [
-        const TodayCloudStrip(),
-        TodayHero(controller: controller),
-        TodaySleepLoad(controller: controller),
-        TodayBodyCard(controller: controller),
-        TodayDayCard(controller: controller),
-      ],
-    ),
-  );
+  /// The saved days under the Cloud API strip, or the no-data layout when the
+  /// phone has nothing saved. The strip's own data comes from the API, so its
+  /// card is not drawn.
+  Widget _cloudMismatch() => controller.hasDayData
+      ? SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp6,
+            children: [
+              const TodayCloudStrip(),
+              TodayHero(controller: controller),
+              TodaySleepLoad(controller: controller),
+              TodayBodyCard(controller: controller),
+              TodayDayCard(controller: controller),
+            ],
+          ),
+        )
+      : Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp6,
+            children: [
+              const TodayCloudStrip(),
+              TodayHero(controller: controller, mode: TodayHeroMode.empty),
+              TodaySyncCard(onSync: controller.syncNow),
+              const TodayAfterSyncCard(),
+            ],
+          ),
+        );
 
   /// The failed day: the error card over the last good day and its empty grid.
   Widget _failed() => Center(

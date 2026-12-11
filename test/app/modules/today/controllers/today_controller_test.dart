@@ -82,7 +82,7 @@ void main() {
       },
     );
 
-    test('an unconfigured Cloud API is cloudApiNotSet', () async {
+    test('an unconfigured Cloud API asks nothing', () async {
       final fixture = TodayFixture()..apiMissing = true;
       final controller = fixture.put();
 
@@ -91,6 +91,57 @@ void main() {
       expect(controller.apiMissing.value, isTrue);
       expect(controller.status.value, LoadStatus.ready);
       expect(controller.state, TodayPageState.cloudApiNotSet);
+      expect(controller.hasDayData, isFalse);
+      verifyNever(() => fixture.metrics.fetchDay(any()));
+      verifyNever(
+        () => fixture.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      );
+      verifyNever(() => fixture.sleepService.fetchDay(any()));
+      verifyNever(() => fixture.activitiesService.fetchDay(any()));
+      verifyNever(() => fixture.normalService.fetchDay(any()));
+      verifyNever(() => fixture.notesService.fetchDay(any()));
+      verifyNever(() => fixture.trendsService.stressDay(any()));
+    });
+
+    test('an unconfigured Cloud API draws the saved days', () async {
+      final fixture = TodayFixture()..apiMissing = true;
+      for (var index = 0; index < TodayController.dotCount; index++) {
+        final key = shiftDayKey(todayKey, -index);
+        fixture.savedBundles[key] = DayBundle(day: dayMetric(key));
+      }
+      fixture.savedBundles[todayKey] = DayBundle(
+        day: dayMetric(todayKey),
+        sleep: defaultSleep(),
+        activities: defaultActivities(),
+      );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.cloudApiNotSet);
+      expect(controller.hasDayData, isTrue);
+      expect(controller.day.value?.dayKey, todayKey);
+      expect(controller.mainSleep, isNotNull);
+      expect(controller.activities, isNotEmpty);
+      expect(controller.dots, hasLength(TodayController.dotCount));
+      expect(controller.history, isNotEmpty);
+      verifyNever(() => fixture.metrics.fetchDay(any()));
+    });
+
+    test('offline follows the app-wide saved-copy state', () async {
+      final fixture = TodayFixture()..offline = true;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.offline, isTrue);
+
+      fixture.connectivity.markNetworkReply();
+
+      expect(controller.offline, isFalse);
     });
 
     test('a not-configured error is failedToLoad', () async {

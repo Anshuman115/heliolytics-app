@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 
@@ -179,17 +181,60 @@ void main() {
     expect(find.text('STRESS'), findsNothing);
   });
 
-  testWidgets('a missing Cloud API draws the strip over the day', (tester) async {
-    await _pump(tester, penCloudApiNotSet());
+  testWidgets('a missing Cloud API draws the strip over the saved day', (
+    tester,
+  ) async {
+    final fixture = penCloudApiNotSet();
+    await _pump(tester, fixture);
 
-    expect(find.text('84%'), findsOneWidget);
     expect(find.text('Cloud API not set'), findsOneWidget);
     expect(find.text('Add URL and key'), findsOneWidget);
     expect(find.text('Set up'), findsOneWidget);
     expect(find.text('RECOVERY'), findsOneWidget);
     expect(find.text('84'), findsOneWidget);
+    expect(find.text('All normal'), findsOneWidget);
+    expect(find.text('2,480 kcal'), findsOneWidget);
     expect(find.text('STRESS'), findsNothing);
     expect(find.text('DAY'), findsOneWidget);
+    verifyNever(() => fixture.metrics.fetchDay(any()));
+    verifyNever(() => fixture.sleepService.fetchDay(any()));
+  });
+
+  testWidgets('no Cloud API and nothing saved shows the banner over no data', (
+    tester,
+  ) async {
+    await _pump(tester, TodayFixture()..apiMissing = true);
+
+    expect(find.text('Cloud API not set'), findsOneWidget);
+    expect(find.text('Add URL and key'), findsOneWidget);
+    expect(find.text('No data yet'), findsOneWidget);
+    expect(find.text('Sync to fill this day.'), findsOneWidget);
+    expect(find.text('AFTER SYNC'), findsOneWidget);
+    expect(find.text('DAY'), findsNothing);
+    expect(find.text('RECOVERY'), findsOneWidget);
+  });
+
+  testWidgets('a saved copy shows Offline in the top bar', (tester) async {
+    await _pump(tester, penGoodMorning()..offline = true);
+
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('84%'), findsNothing);
+    expect(find.text('84'), findsOneWidget);
+
+    final dot = tester
+        .widgetList<Container>(
+          find.descendant(
+            of: find.byType(TdTopBar),
+            matching: find.byType(Container),
+          ),
+        )
+        .firstWhere(
+          (widget) =>
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+        );
+    final td = tester.element(find.byType(TodayView)).td;
+    expect((dot.decoration! as BoxDecoration).color, td.df);
   });
 
   testWidgets('an empty day draws the sync card and its preview', (
