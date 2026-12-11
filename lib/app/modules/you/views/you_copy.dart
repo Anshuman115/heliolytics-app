@@ -53,6 +53,14 @@ abstract final class YouCopy {
   static const String battery = 'battery';
   static const String strapPrefix = ' ..';
 
+  // Banners.
+  static const String alertsNeedSetup = 'Alerts need setup';
+  static const String grantNotifications = 'Grant notification access';
+  static const String open = 'Open';
+  static const String cloudApiRequired = 'Cloud API required';
+  static const String addUrlAndKey = 'Add URL and key';
+  static const String setUp = 'Set up';
+
   // Menu.
   static const String bandAlerts = 'Band alerts';
   static const String cloudApi = 'Cloud API';

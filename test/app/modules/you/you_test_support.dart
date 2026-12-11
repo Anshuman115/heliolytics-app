@@ -237,22 +237,28 @@ class YouFixture {
       YouFixture(recordsPending: true, syncedAgo: syncedAgo);
 
   /// Alerts off and every gate open.
-  factory YouFixture.bandOff() => YouFixture(band: youAlertsOffState);
+  factory YouFixture.bandOff({Duration? syncedAgo}) =>
+      YouFixture(band: youAlertsOffState, syncedAgo: syncedAgo);
 
   /// A permission or a forwarding target is missing.
-  factory YouFixture.bandSetup() => YouFixture(band: youAlertsSetupState);
+  factory YouFixture.bandSetup({Duration? syncedAgo}) =>
+      YouFixture(band: youAlertsSetupState, syncedAgo: syncedAgo);
 
   /// Alerts on and forwarding, the frame that matches the loaded one.
-  factory YouFixture.bandForwarding() => YouFixture();
+  factory YouFixture.bandForwarding({Duration? syncedAgo}) =>
+      YouFixture(syncedAgo: syncedAgo);
 
   /// Alerts on and the strap away.
-  factory YouFixture.bandDisconnected() => YouFixture(band: youAlertsAwayState);
+  factory YouFixture.bandDisconnected({Duration? syncedAgo}) =>
+      YouFixture(band: youAlertsAwayState, syncedAgo: syncedAgo);
 
   /// No cloud origin and key.
-  factory YouFixture.cloudMissing() => YouFixture(cloudConfigured: false);
+  factory YouFixture.cloudMissing({Duration? syncedAgo}) =>
+      YouFixture(cloudConfigured: false, syncedAgo: syncedAgo);
 
   /// No strap auth key on the phone.
-  factory YouFixture.keyMissing() => YouFixture(authKeySaved: false);
+  factory YouFixture.keyMissing({Duration? syncedAgo}) =>
+      YouFixture(authKeySaved: false, syncedAgo: syncedAgo);
 
   final List<DayMetric> days;
   final UserProfileDetails profile;

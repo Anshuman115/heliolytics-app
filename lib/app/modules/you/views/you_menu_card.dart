@@ -19,7 +19,8 @@ class YouMenuCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final (bandText, bandDot) = _bandStatus(colors);
+    final band = _bandStatus(colors);
+    final keyMissing = controller.authKeySaved.value == false;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
@@ -34,19 +35,31 @@ class YouMenuCard extends StatelessWidget {
           TdListRow(
             icon: TdIcons.bell,
             label: YouCopy.bandAlerts,
-            value: bandText,
-            valueDotColor: bandDot,
+            value: band.text,
+            valueDotColor: band.dot,
+            valueDotOutlined: band.outlined,
             first: true,
           ),
           TdListRow(
             icon: TdIcons.cloud,
             label: YouCopy.cloudApi,
             value: _cloudText,
+            valueColor: controller.cloudConfigured.value == false
+                ? colors.acx
+                : null,
           ),
           TdListRow(
             icon: TdIcons.keyRound,
             label: YouCopy.authKey,
-            value: _keyText,
+            value: keyMissing ? null : _keyText,
+            valueWidget: keyMissing
+                ? TdPill(
+                    label: YouCopy.required,
+                    tone: PillTone.well,
+                    size: PillSize.status,
+                    dotColor: colors.acx,
+                  )
+                : null,
           ),
           const TdListRow(
             icon: TdIcons.stethoscope,
@@ -71,14 +84,38 @@ class YouMenuCard extends StatelessWidget {
     null => YouCopy.empty,
   };
 
-  (String, Color?) _bandStatus(TdColors colors) {
+  ({String text, Color? dot, bool outlined}) _bandStatus(TdColors colors) {
     return switch (controller.bandAlertsStatus) {
-      YouBandAlertsStatus.forwarding => (YouCopy.forwarding, colors.dg),
-      YouBandAlertsStatus.connecting => (YouCopy.connecting, colors.ac),
-      YouBandAlertsStatus.setupRequired => (YouCopy.setupRequired, colors.acx),
-      YouBandAlertsStatus.off => (YouCopy.off, colors.dl),
-      YouBandAlertsStatus.disconnected => (YouCopy.disconnected, colors.df),
-      YouBandAlertsStatus.unknown => (YouCopy.empty, null),
+      YouBandAlertsStatus.forwarding => (
+        text: YouCopy.forwarding,
+        dot: colors.dg,
+        outlined: false,
+      ),
+      YouBandAlertsStatus.connecting => (
+        text: YouCopy.connecting,
+        dot: colors.ac,
+        outlined: false,
+      ),
+      YouBandAlertsStatus.setupRequired => (
+        text: YouCopy.setupRequired,
+        dot: colors.acx,
+        outlined: false,
+      ),
+      YouBandAlertsStatus.off => (
+        text: YouCopy.off,
+        dot: colors.dl,
+        outlined: false,
+      ),
+      YouBandAlertsStatus.disconnected => (
+        text: YouCopy.disconnected,
+        dot: colors.df,
+        outlined: true,
+      ),
+      YouBandAlertsStatus.unknown => (
+        text: YouCopy.empty,
+        dot: null,
+        outlined: false,
+      ),
     };
   }
 }

@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_baselines_card.dart';
 import 'package:heliolytics/app/modules/you/views/you_copy.dart';
@@ -23,8 +24,9 @@ class YouView extends GetView<YouController> {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Obx(
-      () => ClipRRect(
+    return Obx(() {
+      final banner = _banner(controller.pageState);
+      return ClipRRect(
         borderRadius: BorderRadius.circular(TdSize.rScreen),
         child: ColoredBox(
           color: colors.bg,
@@ -38,7 +40,7 @@ class YouView extends GetView<YouController> {
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp8,
+                spacing: banner == null ? TdSize.sp8 : TdSize.sp7,
                 children: [
                   TdTopBar(
                     kind: TopBarKind.youSettings,
@@ -47,6 +49,7 @@ class YouView extends GetView<YouController> {
                       controller.batteryPercent.value,
                     ),
                   ),
+                  if (banner != null) banner,
                   YouProfileHero(controller: controller),
                   YouBaselinesCard(controller: controller),
                   YouRecordsCard(controller: controller),
@@ -59,7 +62,24 @@ class YouView extends GetView<YouController> {
             ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
+
+  /// The setup strip Pen adds above the hero for the two blocked states.
+  static Widget? _banner(YouPageState state) => switch (state) {
+    YouPageState.bandSetup => const TdBanner(
+      icon: TdIcons.bell,
+      title: YouCopy.alertsNeedSetup,
+      subtitle: YouCopy.grantNotifications,
+      actionLabel: YouCopy.open,
+    ),
+    YouPageState.cloudMissing => const TdBanner(
+      icon: TdIcons.cloud,
+      title: YouCopy.cloudApiRequired,
+      subtitle: YouCopy.addUrlAndKey,
+      actionLabel: YouCopy.setUp,
+    ),
+    _ => null,
+  };
 }

@@ -27,5 +27,19 @@ void main() {
         _screen(YouFixture.recordsLoading(syncedAgo: Duration.zero)),
     'records-error': () =>
         _screen(YouFixture.recordsError(syncedAgo: const Duration(hours: 3))),
+    'band-off': () =>
+        _screen(YouFixture.bandOff(syncedAgo: const Duration(hours: 3))),
+    'band-setup': () =>
+        _screen(YouFixture.bandSetup(syncedAgo: const Duration(days: 2))),
+    'band-forwarding': () => _screen(
+      YouFixture.bandForwarding(syncedAgo: const Duration(minutes: 12)),
+    ),
+    'band-disconnected': () => _screen(
+      YouFixture.bandDisconnected(syncedAgo: const Duration(days: 2)),
+    ),
+    'cloud-missing': () =>
+        _screen(YouFixture.cloudMissing(syncedAgo: const Duration(hours: 3))),
+    'key-missing': () =>
+        _screen(YouFixture.keyMissing(syncedAgo: const Duration(minutes: 12))),
   });
 }

@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_view.dart';
 
@@ -187,6 +188,74 @@ void main() {
         to: youTodayKey,
       ),
     ).called(1);
+  });
+
+  testWidgets('band off draws the off status and no banner', (tester) async {
+    final controller = await _pump(tester, YouFixture.bandOff());
+
+    expect(controller.pageState, YouPageState.bandOff);
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.byType(TdBanner), findsNothing);
+    expect(find.text('Alerts need setup'), findsNothing);
+  });
+
+  testWidgets('band setup draws the alerts banner and the status row', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, YouFixture.bandSetup());
+
+    expect(controller.pageState, YouPageState.bandSetup);
+    expect(find.text('Alerts need setup'), findsOneWidget);
+    expect(find.text('Grant notification access'), findsOneWidget);
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.text('Setup required'), findsOneWidget);
+    expect(find.text('Forwarding'), findsNothing);
+  });
+
+  testWidgets('band forwarding draws the forwarding status and no banner', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, YouFixture.bandForwarding());
+
+    expect(controller.pageState, YouPageState.bandForwarding);
+    expect(find.byType(TdBanner), findsNothing);
+    expect(find.text('Forwarding'), findsOneWidget);
+  });
+
+  testWidgets('band disconnected draws the away status and no banner', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, YouFixture.bandDisconnected());
+
+    expect(controller.pageState, YouPageState.bandDisconnected);
+    expect(find.byType(TdBanner), findsNothing);
+    expect(find.text('Disconnected'), findsOneWidget);
+  });
+
+  testWidgets('cloud missing draws the cloud banner and a required row', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, YouFixture.cloudMissing());
+
+    expect(controller.pageState, YouPageState.cloudMissing);
+    expect(find.text('Cloud API required'), findsOneWidget);
+    expect(find.text('Add URL and key'), findsOneWidget);
+    expect(find.text('Set up'), findsOneWidget);
+    expect(find.text('Required'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('8h 52m'), findsOneWidget);
+  });
+
+  testWidgets('key missing draws the required pill in the auth row', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, YouFixture.keyMissing());
+
+    expect(controller.pageState, YouPageState.keyMissing);
+    expect(find.byType(TdBanner), findsNothing);
+    expect(find.text('Saved'), findsNothing);
+    expect(find.text('Required'), findsOneWidget);
+    expect(find.text('Forwarding'), findsOneWidget);
   });
 
   testWidgets('dark theme draws the loaded page', (tester) async {

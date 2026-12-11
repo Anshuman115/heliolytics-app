@@ -384,7 +384,12 @@ class _Error extends StatelessWidget {
             ],
           ),
         ),
-        TdPill(label: YouCopy.retry, tone: PillTone.ink, onTap: onRetry),
+        TdPill(
+          label: YouCopy.retry,
+          tone: PillTone.ink,
+          size: PillSize.compact,
+          onTap: onRetry,
+        ),
       ],
     );
   }

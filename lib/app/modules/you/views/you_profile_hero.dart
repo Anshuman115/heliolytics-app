@@ -80,7 +80,11 @@ class YouProfileHero extends StatelessWidget {
           ),
           if (!empty) _TodayScores(controller: controller),
           if (empty)
-            const TdPill(label: YouCopy.add, icon: TdIcons.plus)
+            const TdPill(
+              label: YouCopy.add,
+              icon: TdIcons.plus,
+              size: PillSize.action,
+            )
           else
             const _EditButton(),
         ],
