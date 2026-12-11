@@ -15,16 +15,18 @@ class ReadySwitches extends StatelessWidget {
     super.key,
     required this.controller,
     this.showOutdoor = true,
+    this.outdoorSub = ReadyCopy.outdoorSub,
   });
 
   final ReadyController controller;
   final bool showOutdoor;
+  final String outdoorSub;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     final setup = controller.setup.value;
-    final outdoor = showOutdoor && controller.usesLocation;
+    final outdoor = showOutdoor && controller.sport.gps;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp18,
@@ -37,14 +39,14 @@ class ReadySwitches extends StatelessWidget {
       child: Column(
         children: [
           if (outdoor)
-            _SwitchRow(
+            ReadySwitchRow(
               icon: TdIcons.mapPin,
               label: ReadyCopy.outdoor,
-              sub: ReadyCopy.outdoorSub,
+              sub: outdoorSub,
               value: setup.outdoor,
               onChanged: controller.toggleOutdoor,
             ),
-          _SwitchRow(
+          ReadySwitchRow(
             icon: TdIcons.hand,
             label: ReadyCopy.askToEnd,
             sub: ReadyCopy.askToEndSub,
@@ -58,8 +60,9 @@ class ReadySwitches extends StatelessWidget {
   }
 }
 
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({
+class ReadySwitchRow extends StatelessWidget {
+  const ReadySwitchRow({
+    super.key,
     required this.icon,
     required this.label,
     required this.sub,

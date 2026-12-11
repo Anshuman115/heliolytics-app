@@ -6,16 +6,23 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_copy.dart';
+import 'package:heliolytics/app/modules/workouts/views/ready_count_dots.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_hero_card.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_ruler.dart';
 
 /// Distance goal: the big kilometre number on its ruler.
 class ReadyDistanceHero extends StatelessWidget {
-  const ReadyDistanceHero({super.key, required this.controller});
+  const ReadyDistanceHero({
+    super.key,
+    required this.controller,
+    this.indoor = false,
+  });
 
   final ReadyController controller;
+  final bool indoor;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +45,12 @@ class ReadyDistanceHero extends StatelessWidget {
           icon: TdIcons.vibrate,
           text: ReadyCopy.halfwayAndGoal(controller.distanceM),
         ),
-        if (minutes != null)
+        if (indoor)
+          const ReadyHeroLine(
+            icon: TdIcons.footprints,
+            text: ReadyCopy.distanceFromSteps,
+          )
+        else if (minutes != null)
           ReadyHeroLine(
             icon: TdIcons.timer,
             text: ReadyCopy.aboutPace(minutes),
@@ -56,29 +68,84 @@ class ReadyTimeHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final minutes = controller.timeMinutes;
-    final start = ((minutes ~/ 10 - 3) * 10).clamp(0, 1000);
+    return _MinutesHero(
+      controller: controller,
+      caption: ReadyCopy.timeGoal,
+      minutes: controller.timeMinutes,
+      step: 10,
+      endFirst: true,
+      endIcon: TdIcons.clock,
+      buzz: ReadyCopy.buzzHalfway,
+    );
+  }
+}
+
+/// Mind and body time goal: the same ruler with five-minute labels.
+class ReadyMindHero extends StatelessWidget {
+  const ReadyMindHero({super.key, required this.controller});
+
+  final ReadyController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return _MinutesHero(
+      controller: controller,
+      caption: ReadyCopy.timeGoal,
+      minutes: controller.mindMinutes,
+      step: 5,
+      endFirst: false,
+      endIcon: TdIcons.timer,
+      buzz: ReadyCopy.oneBuzzEnd,
+    );
+  }
+}
+
+class _MinutesHero extends StatelessWidget {
+  const _MinutesHero({
+    required this.controller,
+    required this.caption,
+    required this.minutes,
+    required this.step,
+    required this.endFirst,
+    required this.endIcon,
+    required this.buzz,
+  });
+
+  final ReadyController controller;
+  final String caption;
+  final int minutes;
+  final int step;
+  final bool endFirst;
+  final IconData endIcon;
+  final String buzz;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = ((minutes ~/ step - 3) * step).clamp(0, 1000);
     final labels = [
-      for (var index = 0; index < 7; index++) '${start + index * 10}',
+      for (var index = 0; index < 7; index++) '${start + index * step}',
     ];
     final endsAt = controller.endsAt;
+    final endLine = endsAt == null
+        ? null
+        : ReadyHeroLine(
+            icon: endIcon,
+            text: ReadyCopy.endsAbout(formatChartTime(endsAt)),
+          );
     return ReadyHeroCard(
-      caption: ReadyCopy.timeGoal,
+      caption: caption,
       trailing: const ReadyHeroEdit(),
       children: [
         ReadyHeroNumber(number: '$minutes', unit: ReadyCopy.min),
         ReadyRuler(
           min: start.toDouble(),
-          max: (start + 60).toDouble(),
+          max: (start + step * 6).toDouble(),
           value: minutes.toDouble(),
           labels: labels,
         ),
-        if (endsAt != null)
-          ReadyHeroLine(
-            icon: TdIcons.clock,
-            text: ReadyCopy.endsAbout(formatChartTime(endsAt)),
-          ),
-        const ReadyHeroLine(icon: TdIcons.vibrate, text: ReadyCopy.buzzHalfway),
+        if (endFirst && endLine != null) endLine,
+        ReadyHeroLine(icon: TdIcons.vibrate, text: buzz),
+        if (!endFirst && endLine != null) endLine,
       ],
     );
   }
@@ -219,7 +286,6 @@ class ReadyIntervalHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final reps = controller.intervalReps;
     final meters = controller.intervalRepDistanceM;
     final seconds = controller.intervalRepSec;
@@ -238,39 +304,249 @@ class ReadyIntervalHero extends StatelessWidget {
       trailing: const ReadyHeroEdit(),
       children: [
         ReadyHeroNumber(number: '$reps', unit: unit),
-        SizedBox(
-          height: 20,
-          child: Row(
-            spacing: TdSize.sp6,
-            children: [
-              for (var index = 0; index < reps; index++) ...[
-                if (index > 0)
-                  Container(
-                    width: 14,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.df,
-                      borderRadius: BorderRadius.circular(TdSize.rBar),
-                    ),
-                  ),
-                Container(
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: colors.dg,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+        ReadyCountDots(count: reps, gap: TdSize.sp6, dashWidth: 14),
         ReadyHeroLine(
           icon: TdIcons.vibrate,
           text: total == null
               ? ReadyCopy.buzzEachRepOnly
               : ReadyCopy.buzzEachRep(total),
         ),
+      ],
+    );
+  }
+}
+
+/// Strength plan: the set count, its dots and the time the plan ends.
+class ReadyStrengthHero extends StatelessWidget {
+  const ReadyStrengthHero({super.key, required this.controller});
+
+  final ReadyController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final endsAt = controller.endsAt;
+    return ReadyHeroCard(
+      caption: ReadyCopy.strengthGoal,
+      trailing: const ReadyHeroEdit(),
+      children: [
+        ReadyHeroNumber(
+          number: '${controller.strengthSets}',
+          unit: ReadyCopy.sets,
+        ),
+        ReadyCountDots(
+          count: controller.strengthSets,
+          gap: TdSize.sp6,
+          dashWidth: 22,
+        ),
+        if (endsAt != null)
+          ReadyHeroLine(
+            icon: TdIcons.timer,
+            text: '${ReadyCopy.endsNear} ${formatChartTime(endsAt)}',
+          ),
+      ],
+    );
+  }
+}
+
+/// HIIT timed: the round count, the preset chips and the work line.
+class ReadyHiitTimedHero extends StatelessWidget {
+  const ReadyHiitTimedHero({super.key, required this.controller});
+
+  final ReadyController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final preset = controller.setup.value.hiitPreset;
+    final duration = controller.plannedDurationSec ?? 0;
+    return ReadyHeroCard(
+      caption: ReadyCopy.timedGoal,
+      trailing: const ReadyHeroEdit(),
+      children: [
+        ReadyHeroNumber(
+          number: '${controller.hiitRounds}',
+          unit: ReadyCopy.rounds,
+        ),
+        SizedBox(
+          height: 33,
+          child: Row(
+            spacing: TdSize.sp6,
+            children: [
+              for (final option in controller.hiitPresets)
+                _PresetChip(
+                  label: ReadyCopy.hiitPresetLabel(option),
+                  selected: preset == option,
+                  onTap: () => controller.setHiitPreset(option),
+                ),
+            ],
+          ),
+        ),
+        ReadyCountDots(
+          count: controller.hiitRounds,
+          dotSize: 18,
+          gap: TdSize.sp5,
+          dashWidth: 6,
+        ),
+        ReadyHeroLine(
+          icon: TdIcons.vibrate,
+          text: ReadyCopy.timedLine(
+            controller.hiitWorkSec,
+            controller.hiitRestSec,
+            duration,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PresetChip extends StatelessWidget {
+  const _PresetChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: selected ? null : onTap,
+      child: Container(
+        height: 33,
+        padding: const EdgeInsets.symmetric(horizontal: TdSize.sp12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? colors.ac : colors.well,
+          borderRadius: BorderRadius.circular(TdSize.rPill),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsLabel,
+            fontWeight: TdWeight.fwBold,
+            color: selected ? colors.onac : colors.ink,
+            height: 17 / TdSize.fsLabel,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// HIIT every minute: the round count and the round clock.
+class ReadyHiitEveryMinuteHero extends StatelessWidget {
+  const ReadyHiitEveryMinuteHero({super.key, required this.controller});
+
+  final ReadyController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ReadyHeroCard(
+      caption: ReadyCopy.everyMinuteGoal,
+      trailing: const ReadyHeroEdit(),
+      children: [
+        ReadyHeroNumber(
+          number: '${controller.hiitRounds}',
+          unit: ReadyCopy.rounds,
+        ),
+        ReadyCountDots(
+          count: controller.hiitRounds,
+          dotSize: 18,
+          gap: TdSize.sp7,
+          showDashes: false,
+        ),
+        ReadyHeroLine(
+          icon: TdIcons.vibrate,
+          text: ReadyCopy.newRoundEvery(
+            formatClockDuration(controller.hiitRoundEverySec),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Game periods: the period count and how the strap marks them.
+class ReadyGameHero extends StatelessWidget {
+  const ReadyGameHero({super.key, required this.controller});
+
+  final ReadyController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final split = controller.setup.value.gameSplit ?? PeriodSplit.halves;
+    return ReadyHeroCard(
+      caption: ReadyCopy.gameGoal,
+      trailing: const ReadyHeroEdit(),
+      children: [
+        ReadyHeroNumber(
+          number: '${controller.periodCount}',
+          unit: ReadyCopy.gamePeriodsUnit(controller.gamePeriodMin),
+        ),
+        ReadyCountDots(
+          count: controller.periodCount,
+          dotSize: 22,
+          gap: TdSize.sp6,
+          dashWidth: 48,
+        ),
+        ReadyHeroLine(
+          icon: TdIcons.vibrate,
+          text: ReadyCopy.strapBuzzes(split),
+        ),
+      ],
+    );
+  }
+}
+
+/// No goal: a free session that counts up until the user stops it.
+class ReadyNoGoalHero extends StatelessWidget {
+  const ReadyNoGoalHero({super.key, required this.controller});
+
+  final ReadyController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return ReadyHeroCard(
+      caption: ReadyCopy.noGoal,
+      trailing: Text(
+        ReadyCopy.countsUp,
+        style: TextStyle(
+          fontFamily: TdFont.fontSans,
+          fontSize: TdSize.fsCaption,
+          fontWeight: TdWeight.fwRegular,
+          color: colors.mut,
+          height: 14 / TdSize.fsCaption,
+        ),
+      ),
+      children: [
+        SizedBox(
+          height: 64,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              ReadyCopy.justRun,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsDisplaySm,
+                fontWeight: TdWeight.fwBold,
+                color: colors.ink,
+                letterSpacing: -2.88,
+                height: 1,
+                leadingDistribution: TextLeadingDistribution.even,
+              ),
+            ),
+          ),
+        ),
+        const ReadyHeroLine(icon: TdIcons.timer, text: ReadyCopy.endsWhenStop),
       ],
     );
   }

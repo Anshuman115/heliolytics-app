@@ -11,15 +11,37 @@ abstract final class ReadyCopy {
   static const String zone = 'Zone';
   static const String intervals = 'Intervals';
 
+  static const String open = 'Open';
+  static const String plan = 'Plan';
+  static const String free = 'Free';
+  static const String timed = 'Timed';
+  static const String everyMinute = 'Every minute';
+  static const String periods = 'Periods';
+  static const String halves = 'Halves';
+  static const String quarters = 'Quarters';
+
   static const String distanceGoal = 'DISTANCE GOAL';
   static const String timeGoal = 'TIME GOAL';
   static const String zoneGoal = 'ZONE GOAL';
   static const String intervalGoal = 'INTERVALS';
+  static const String strengthGoal = 'PLAN';
+  static const String timedGoal = 'TIMED';
+  static const String gameGoal = 'PERIODS';
+  static const String noGoal = 'NO GOAL';
+  static const String everyMinuteGoal = 'EVERY MINUTE';
   static const String yourZones = 'Your zones';
+  static const String countsUp = 'counts up';
+  static const String justRun = 'Just run';
+  static const String endsWhenStop = 'Ends when you stop it';
+  static const String endsNear = 'Ends near';
+  static const String strapBuzzesHalf = 'Strap buzzes each half and break';
+  static const String oneBuzzEnd = 'One soft buzz at the end';
 
   static const String km = 'km';
   static const String min = 'min';
   static const String zones = 'zones';
+  static const String rounds = 'rounds';
+  static const String sets = 'sets';
   static const String seconds = 's';
   static const String separator = ' \u00b7 ';
   static const String rangeSeparator = '\u2013';
@@ -37,13 +59,39 @@ abstract final class ReadyCopy {
 
   static const String eachRep = 'Each rep';
   static const String rest = 'Rest';
+  static const String restBetweenSets = 'Rest between sets';
+  static const String trackSets = 'Track sets';
+  static const String trackSetsSub = 'Count sets, time the rest';
+  static const String logReps = 'Log reps and weight';
+  static const String logRepsSub = 'Quick card after each set';
+  static const String endRestEarly = 'End rest early';
+  static const String endRestEarlySub = 'Once under 110 bpm';
+  static const String warmUp = 'Warm up first';
+  static const String warmUpSub = 'No timer until rounds start';
+  static const String quietStrap = 'Quiet strap';
+  static const String quietStrapSub = 'Only the end buzz';
+  static const String work = 'Work';
+  static const String roundEvery = 'Round every';
+  static const String eachHalf = 'Each half';
+  static const String eachQuarter = 'Each quarter';
+  static const String eachPeriod = 'Each period';
+  static const String breakTime = 'Break';
+  static const String indoorSub = 'Treadmill \u00b7 no route';
+  static const String distanceFromSteps = 'Distance from your steps';
   static const String save = 'Save';
+
+  static const String tabata = 'Tabata';
+  static const String fortyTwenty = '40 / 20';
+  static const String custom = 'Custom';
+  static const String phoneInBag = 'phone can stay in your bag';
+  static const String treadmillToday = 'treadmill today';
+  static const String breatheSlow = 'breathe slow';
   static const String noStrap = 'No strap';
   static const String empty = '\u2014';
 
   static const String timeFigure = 'Time';
   static const String distanceFigure = 'Distance';
-  static const String paceFigure = 'Pace';
+  static const String paceFigure = 'Avg pace';
   static const String averageBpmFigure = 'Avg bpm';
   static const String peakBpmFigure = 'Peak bpm';
   static const String lowBpmFigure = 'Low bpm';
@@ -57,6 +105,39 @@ abstract final class ReadyCopy {
     DistanceGoal.time => time,
     DistanceGoal.zone => zone,
     DistanceGoal.intervals => intervals,
+  };
+
+  static String strengthModeLabel(StrengthMode mode) => switch (mode) {
+    StrengthMode.open => open,
+    StrengthMode.plan => plan,
+  };
+
+  static String hiitModeLabel(HiitMode mode) => switch (mode) {
+    HiitMode.free => free,
+    HiitMode.timed => timed,
+    HiitMode.everyMinute => everyMinute,
+  };
+
+  static String hiitPresetLabel(HiitPreset preset) => switch (preset) {
+    HiitPreset.tabata => tabata,
+    HiitPreset.fortyTwenty => fortyTwenty,
+    HiitPreset.custom => custom,
+  };
+
+  static String gameModeLabel(GameMode mode) => switch (mode) {
+    GameMode.free => free,
+    GameMode.periods => periods,
+  };
+
+  static String splitLabel(PeriodSplit split) => switch (split) {
+    PeriodSplit.halves => halves,
+    PeriodSplit.quarters => quarters,
+    PeriodSplit.periods => periods,
+  };
+
+  static String mindModeLabel(MindBodyMode mode) => switch (mode) {
+    MindBodyMode.open => open,
+    MindBodyMode.time => time,
   };
 
   /// The distance the goal buzzes at, e.g. `5` for 5 km.
@@ -130,10 +211,33 @@ abstract final class ReadyCopy {
     LastTimeFigure.rounds => roundsFigure,
   };
 
-  static String startLabel(Sport sport, DistanceGoal goal) {
+  static String timedLine(int workSec, int restSec, int totalSec) =>
+      '$workSec s on, $restSec s off$separator${(totalSec / 60).round()} min';
+
+  static String newRoundEvery(String clock) => 'A new round every $clock';
+
+  static String gamePeriodsUnit(int periodMin) => '$times $periodMin $min';
+
+  static String strapBuzzes(PeriodSplit split) => switch (split) {
+    PeriodSplit.halves => strapBuzzesHalf,
+    PeriodSplit.quarters => 'Strap buzzes each quarter and break',
+    PeriodSplit.periods => 'Strap buzzes each period and break',
+  };
+
+  static String beatWeekday(String? weekday) {
+    if (weekday == null || weekday.isEmpty) return empty;
+    return 'beat ${weekday.toLowerCase()}?';
+  }
+
+  static String startLabel(
+    Sport sport,
+    DistanceGoal goal, {
+    bool outdoor = true,
+  }) {
     if (goal == DistanceGoal.intervals) return 'Start intervals';
+    if (sport.id == 'hiit') return 'Start HIIT';
     return switch (sport.id) {
-      'run' => 'Start run',
+      'run' => outdoor ? 'Start run' : 'Start treadmill run',
       'trail_run' => 'Start trail run',
       'walk' || 'indoor_walk' || 'dog_walking' => 'Start walk',
       'hike' || 'mountain_hike' => 'Start hike',
@@ -147,5 +251,5 @@ abstract final class ReadyCopy {
   }
 
   static String _pace(int? seconds) =>
-      seconds == null ? empty : '${formatClockDuration(seconds)} /km';
+      seconds == null ? empty : formatClockDuration(seconds);
 }

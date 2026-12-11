@@ -19,6 +19,7 @@ class ReadyScreenFixture {
     this.plans = const [],
     this.note,
     this.now,
+    this.detailRounds = 0,
   });
 
   factory ReadyScreenFixture.distance() => ReadyScreenFixture._(
@@ -123,18 +124,156 @@ class ReadyScreenFixture {
     now: DateTime.utc(2026, 12, 11, 12, 40),
   );
 
+  factory ReadyScreenFixture.strength() => ReadyScreenFixture._(
+    sport: sportById('strength')!,
+    setup: WorkoutSetup.defaultsFor(sportById('strength')!).copyWith(
+      strengthMode: StrengthMode.plan,
+      strengthSets: 4,
+      strengthRestSec: 90,
+      trackSets: true,
+      logReps: true,
+    ),
+    activities: [
+      readyWorkout(
+        sportId: 'strength',
+        startedAt: DateTime.utc(2026, 12, 10, 4, 5),
+        durationSec: 2300,
+        sets: 4,
+        avgHr: 112,
+      ),
+    ],
+    now: DateTime.utc(2026, 12, 11, 13, 10),
+  );
+
+  factory ReadyScreenFixture.hiitTimed() => ReadyScreenFixture._(
+    sport: sportById('hiit')!,
+    setup: WorkoutSetup.defaultsFor(sportById('hiit')!).copyWith(
+      hiitMode: HiitMode.timed,
+      hiitPreset: HiitPreset.tabata,
+      hiitRounds: 8,
+      hiitWorkSec: 20,
+      hiitRestSec: 10,
+      warmUp: true,
+    ),
+    activities: [
+      readyWorkout(
+        sportId: 'hiit',
+        startedAt: DateTime.utc(2026, 12, 8, 4, 5),
+        durationSec: 2400,
+        maxHr: 171,
+        calories: 96,
+        id: 'act_hiit',
+      ),
+    ],
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+    detailRounds: 8,
+  );
+
+  factory ReadyScreenFixture.hiitEveryMinute() => ReadyScreenFixture._(
+    sport: sportById('hiit')!,
+    setup: WorkoutSetup.defaultsFor(sportById('hiit')!).copyWith(
+      hiitMode: HiitMode.everyMinute,
+      hiitRounds: 10,
+      hiitWorkSec: 60,
+      warmUp: true,
+    ),
+    activities: [
+      readyWorkout(
+        sportId: 'hiit',
+        startedAt: DateTime.utc(2026, 12, 11, 4, 5),
+        durationSec: 3600,
+        maxHr: 168,
+        calories: 121,
+        id: 'act_hiit',
+      ),
+    ],
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+    detailRounds: 10,
+  );
+
+  factory ReadyScreenFixture.game() => ReadyScreenFixture._(
+    sport: sportById('football')!,
+    setup: WorkoutSetup.defaultsFor(sportById('football')!).copyWith(
+      gameMode: GameMode.periods,
+      gameSplit: PeriodSplit.halves,
+      periodMin: 45,
+      breakMin: 15,
+    ),
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+  );
+
+  factory ReadyScreenFixture.indoor() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: WorkoutSetup.defaultsFor(sportById('run')!).copyWith(
+      goal: DistanceGoal.distance,
+      distanceM: 5000,
+      outdoor: false,
+      askToEnd: true,
+    ),
+    activities: [
+      readyWorkout(
+        sportId: 'run',
+        startedAt: DateTime.utc(2026, 12, 7, 4, 12),
+        durationSec: 2538,
+        distanceM: 6900,
+        avgHr: 148,
+      ),
+    ],
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+  );
+
+  factory ReadyScreenFixture.noGoal() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: WorkoutSetup.defaultsFor(
+      sportById('run')!,
+    ).copyWith(goal: DistanceGoal.none, outdoor: true, askToEnd: true),
+    activities: [
+      readyWorkout(
+        sportId: 'run',
+        startedAt: DateTime.utc(2026, 11, 30, 4, 12),
+        durationSec: 2538,
+        distanceM: 6900,
+        avgHr: 148,
+        maxHr: 176,
+        calories: 412,
+      ),
+    ],
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+  );
+
+  factory ReadyScreenFixture.mind() => ReadyScreenFixture._(
+    sport: sportById('yoga')!,
+    setup: WorkoutSetup.defaultsFor(sportById('yoga')!).copyWith(
+      mindMode: MindBodyMode.time,
+      mindTimeSec: 1200,
+      quietStrap: true,
+    ),
+    activities: [
+      readyWorkout(
+        sportId: 'yoga',
+        startedAt: DateTime.utc(2026, 12, 6, 4, 20),
+        durationSec: 2700,
+        avgHr: 82,
+        minHr: 64,
+      ),
+    ],
+    now: DateTime.utc(2026, 12, 11, 14),
+  );
+
   final Sport sport;
   final WorkoutSetup setup;
   final List<ActivityMetric> activities;
   final List<IntervalPlan> plans;
   final String? note;
   final DateTime? now;
+  final int detailRounds;
 
   ReadyController put() {
     final harness = ReadyHarness(
       storedSetup: setup,
       activities: activities,
       plans: plans,
+      detailRounds: detailRounds,
       notes: {
         if (note != null) 'workouts.ready.00-distance-goal': note!,
         if (note != null) 'workouts.ready.01-time-goal': note!,

@@ -140,6 +140,141 @@ void main() {
       expect(find.text('Start intervals'), findsOneWidget);
     });
 
+    testWidgets('a strength plan draws the set frame', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.strength(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.strengthPlan);
+      expect(find.text('PLAN'), findsOneWidget);
+      expect(find.text('sets'), findsOneWidget);
+      expect(find.text('Ends near 18:50'), findsOneWidget);
+      expect(find.text('Sets'), findsOneWidget);
+      expect(find.text('38:20'), findsOneWidget);
+      expect(find.text('Rest between sets'), findsOneWidget);
+      expect(find.text('Track sets'), findsOneWidget);
+      expect(find.text('Log reps and weight'), findsOneWidget);
+      expect(find.text('End rest early'), findsOneWidget);
+      expect(find.text('Start strength'), findsOneWidget);
+    });
+
+    testWidgets('a timed HIIT setup draws the preset frame', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.hiitTimed(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.hiitTimed);
+      expect(find.text('TIMED'), findsOneWidget);
+      expect(find.text('rounds'), findsOneWidget);
+      expect(find.text('Tabata'), findsOneWidget);
+      expect(find.text('20 s on, 10 s off \u00b7 4 min'), findsOneWidget);
+      expect(find.text('Work'), findsOneWidget);
+      expect(find.text('Warm up first'), findsOneWidget);
+      expect(find.text('171'), findsOneWidget);
+      expect(find.text('96'), findsOneWidget);
+      expect(find.text('Start HIIT'), findsOneWidget);
+    });
+
+    testWidgets('a game setup draws the period frame', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.game(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.gamePeriods);
+      expect(find.text('PERIODS'), findsOneWidget);
+      expect(find.text('\u00d7 45 min'), findsOneWidget);
+      expect(find.text('Strap buzzes each half and break'), findsOneWidget);
+      expect(find.text('Halves'), findsOneWidget);
+      expect(find.text('Quarters'), findsOneWidget);
+      expect(find.text('Each half'), findsOneWidget);
+      expect(find.text('Break'), findsOneWidget);
+      expect(find.text('phone can stay in your bag'), findsOneWidget);
+      expect(find.text('Start football'), findsOneWidget);
+      expect(find.text('LAST TIME'), findsNothing);
+    });
+
+    testWidgets('an indoor run draws the GPS off frame', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.indoor(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.indoorOutdoorOff);
+      expect(find.text('Distance from your steps'), findsOneWidget);
+      expect(find.text('Treadmill \u00b7 no route'), findsOneWidget);
+      expect(find.text('treadmill today'), findsOneWidget);
+      expect(find.text('Start treadmill run'), findsOneWidget);
+      expect(find.text('Outdoor'), findsOneWidget);
+    });
+
+    testWidgets('a no goal run draws all six last time figures', (
+      tester,
+    ) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.noGoal(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.lastTimeFigures);
+      expect(find.text('NO GOAL'), findsOneWidget);
+      expect(find.text('Just run'), findsOneWidget);
+      expect(find.text('counts up'), findsOneWidget);
+      expect(find.text('Ends when you stop it'), findsOneWidget);
+      expect(find.text('Mon 30 Nov'), findsOneWidget);
+      expect(find.text('Avg pace'), findsOneWidget);
+      expect(find.text('6:08'), findsOneWidget);
+      expect(find.text('412'), findsOneWidget);
+      expect(find.text('beat monday?'), findsOneWidget);
+      expect(find.text('Start run'), findsOneWidget);
+    });
+
+    testWidgets('a mind and body setup draws the soft buzz frame', (
+      tester,
+    ) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.mind(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.mindAndBody);
+      expect(find.text('TIME GOAL'), findsOneWidget);
+      expect(find.text('min'), findsOneWidget);
+      expect(find.text('One soft buzz at the end'), findsOneWidget);
+      expect(find.text('Ends about 19:50'), findsOneWidget);
+      expect(find.text('Quiet strap'), findsOneWidget);
+      expect(find.text('Only the end buzz'), findsOneWidget);
+      expect(find.text('breathe slow'), findsOneWidget);
+      expect(find.text('Start yoga'), findsOneWidget);
+    });
+
+    testWidgets('an every minute HIIT setup draws the round clock', (
+      tester,
+    ) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.hiitEveryMinute(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.hiitEveryMinute);
+      expect(find.text('EVERY MINUTE'), findsOneWidget);
+      expect(find.text('rounds'), findsOneWidget);
+      expect(find.text('A new round every 1:00'), findsOneWidget);
+      expect(find.text('Round every'), findsOneWidget);
+      expect(find.text('168'), findsOneWidget);
+      expect(find.text('121'), findsOneWidget);
+      expect(find.text('Start HIIT'), findsOneWidget);
+    });
+
     testWidgets('the goal tabs change the frame', (tester) async {
       final controller = await _pump(
         tester,

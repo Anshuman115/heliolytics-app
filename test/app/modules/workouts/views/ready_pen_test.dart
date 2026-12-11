@@ -20,5 +20,12 @@ void main() {
     '01-time-goal': () => _screen(ReadyScreenFixture.time()),
     '02-heart-rate-zone-goal': () => _screen(ReadyScreenFixture.zone()),
     '03-run-intervals': () => _screen(ReadyScreenFixture.intervals()),
+    '04-strength-plan': () => _screen(ReadyScreenFixture.strength()),
+    '05-hiit-timed-tabata-40-20': () => _screen(ReadyScreenFixture.hiitTimed()),
+    '06-game-periods': () => _screen(ReadyScreenFixture.game()),
+    '07-indoor-outdoor-off': () => _screen(ReadyScreenFixture.indoor()),
+    '08-last-time-figures': () => _screen(ReadyScreenFixture.noGoal()),
+    '18-mind-and-body': () => _screen(ReadyScreenFixture.mind()),
+    '19-hiit-every-minute': () => _screen(ReadyScreenFixture.hiitEveryMinute()),
   });
 }

@@ -16,6 +16,7 @@ abstract final class TdIcons {
   static const IconData backpack = LucideIcons.backpack;
   static const IconData ban = LucideIcons.ban;
   static const IconData bell = LucideIcons.bell;
+  static const IconData bellOff = LucideIcons.bellOff;
   static const IconData bike = LucideIcons.bike;
   static const IconData bluetooth = LucideIcons.bluetooth;
   static const IconData bluetoothOff = LucideIcons.bluetoothOff;
@@ -58,12 +59,14 @@ abstract final class TdIcons {
   static const IconData layoutGrid = LucideIcons.layoutGrid;
   static const IconData leaf = LucideIcons.leaf;
   static const IconData link = LucideIcons.link;
+  static const IconData listChecks = LucideIcons.listChecks;
   static const IconData listFilter = LucideIcons.listFilter;
   static const IconData loader = LucideIcons.loader;
   static const IconData lock = LucideIcons.lock;
   static const IconData mapPin = LucideIcons.mapPin;
   static const IconData minus = LucideIcons.minus;
   static const IconData moon = LucideIcons.moon;
+  static const IconData notebookPen = LucideIcons.notebookPen;
   static const IconData mountain = LucideIcons.mountain;
   static const IconData mountainSnow = LucideIcons.mountainSnow;
   static const IconData music = LucideIcons.music;

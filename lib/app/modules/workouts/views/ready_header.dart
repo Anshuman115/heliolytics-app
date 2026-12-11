@@ -109,6 +109,7 @@ class _SportPill extends StatelessWidget {
   }
 
   static IconData _sportIcon(Sport sport) {
+    if (sport.id == 'hiit') return TdIcons.timer;
     if (sport.id.contains('cycling') || sport.id == 'spin_bike') {
       return TdIcons.bike;
     }

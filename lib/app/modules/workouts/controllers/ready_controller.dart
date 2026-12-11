@@ -160,6 +160,8 @@ class ReadyController extends GetxController {
   static const int zoneMax = 5;
 
   static final DateFormat _weekdayFormat = DateFormat('EEE');
+  static final DateFormat _dateFormat = DateFormat('EEE d MMM');
+  static final DateFormat _weekdayLongFormat = DateFormat('EEEE');
 
   /// The sport this screen starts.
   final Sport sport;
@@ -410,6 +412,20 @@ class ReadyController extends GetxController {
     final row = lastWorkout.value;
     if (row == null) return null;
     return _weekdayFormat.format(istWallClock(row.startedAt));
+  }
+
+  /// The newest workout's full weekday, for the no-goal note.
+  String? get lastWeekdayLong {
+    final row = lastWorkout.value;
+    if (row == null) return null;
+    return _weekdayLongFormat.format(istWallClock(row.startedAt));
+  }
+
+  /// The newest workout's weekday and date, for the no-goal LAST TIME card.
+  String? get lastDateLabel {
+    final row = lastWorkout.value;
+    if (row == null) return null;
+    return _dateFormat.format(istWallClock(row.startedAt));
   }
 
   DateTime? get lastStartedAt => lastWorkout.value?.startedAt;

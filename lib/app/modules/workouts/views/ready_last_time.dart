@@ -10,16 +10,27 @@ import 'package:heliolytics/app/modules/workouts/views/ready_copy.dart';
 
 /// The LAST TIME caption and up to three figure tiles.
 class ReadyLastTime extends StatelessWidget {
-  const ReadyLastTime({super.key, required this.controller});
+  const ReadyLastTime({
+    super.key,
+    required this.controller,
+    this.fullDate = false,
+  });
 
   final ReadyController controller;
+  final bool fullDate;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     final figures = controller.lastTimeFigures;
     if (figures.isEmpty) return const SizedBox.shrink();
-    final weekday = controller.lastWeekday;
+    final weekday = fullDate
+        ? controller.lastDateLabel
+        : controller.lastWeekday;
+    final rows = [
+      for (var index = 0; index < figures.length; index += 3)
+        figures.sublist(index, (index + 3).clamp(0, figures.length)),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
@@ -57,18 +68,19 @@ class ReadyLastTime extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(
-          height: 57,
-          child: Row(
-            spacing: TdSize.sp8,
-            children: [
-              for (final figure in figures)
-                Expanded(
-                  child: _Figure(figure: figure, controller: controller),
-                ),
-            ],
+        for (final row in rows)
+          SizedBox(
+            height: 57,
+            child: Row(
+              spacing: TdSize.sp8,
+              children: [
+                for (final figure in row)
+                  Expanded(
+                    child: _Figure(figure: figure, controller: controller),
+                  ),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
