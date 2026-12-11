@@ -647,6 +647,7 @@ class SleepTrendView extends StatelessWidget {
     TrendPeriod.week => 'AVERAGE · 7 DAYS',
     TrendPeriod.month => 'AVERAGE · 30 DAYS',
     TrendPeriod.sixMonths => 'AVERAGE · 6 MONTHS',
+    TrendPeriod.year => 'AVERAGE · 6 MONTHS',
   };
 
   String _rangeLabel(SleepTrendSummary trend) {
@@ -718,6 +719,7 @@ class SleepTrendView extends StatelessWidget {
     TrendPeriod.week => _weekChartHeight,
     TrendPeriod.month => _monthChartHeight,
     TrendPeriod.sixMonths => _sixMonthChartHeight,
+    TrendPeriod.year => _sixMonthChartHeight,
   };
 
   double _barGap(TrendPeriod period) => switch (period) {
@@ -725,6 +727,7 @@ class SleepTrendView extends StatelessWidget {
     TrendPeriod.week => TdSize.sp3,
     TrendPeriod.month => TdSize.sp3,
     TrendPeriod.sixMonths => TdSize.sp8,
+    TrendPeriod.year => TdSize.sp8,
   };
 
   Color _barColor(

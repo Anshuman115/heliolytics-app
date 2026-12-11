@@ -1,10 +1,17 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/models/year_trend.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 
 import '../../../../support/getx_test_helpers.dart';
@@ -107,6 +114,101 @@ void main() {
     expect(find.text('a steady climb'), findsOneWidget);
   });
 
+  testWidgets('Recovery Y shows the year average, weeks and counts', (
+    tester,
+  ) async {
+    await _pump(tester, TrendPeriod.year);
+
+    expect(find.text('AVERAGE · 12 MONTHS'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('78'), findsOneWidget);
+    expect(find.text('67'), findsOneWidget);
+    expect(find.text('%'), findsOneWidget);
+    expect(find.text('a steady year'), findsOneWidget);
+    expect(find.text('DEC 1 – NOV 30'), findsOneWidget);
+    expect(find.text('Dec'), findsOneWidget);
+    expect(find.text('Mar'), findsOneWidget);
+    expect(find.text('Jun'), findsOneWidget);
+    expect(find.text('Sep'), findsOneWidget);
+    expect(find.text('Nov'), findsOneWidget);
+    expect(find.text('Weekly averages ran 54 to 79.'), findsOneWidget);
+    expect(find.text('Good weeks'), findsOneWidget);
+    expect(find.text('28'), findsOneWidget);
+    expect(find.text('Fair'), findsOneWidget);
+    expect(find.text('19'), findsOneWidget);
+    expect(find.text('Low'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
+    expect(find.byType(BarChart), findsOneWidget);
+  });
+
+  testWidgets('Recovery Y with gaps shows the sparse year frame', (
+    tester,
+  ) async {
+    await _pump(tester, TrendPeriod.year, sparse: true);
+
+    expect(find.text('AVERAGE · 19 OF 52 WEEKS'), findsOneWidget);
+    expect(find.text('65'), findsOneWidget);
+    expect(find.text('a steady year'), findsOneWidget);
+    expect(find.text('Weekly averages ran 54 to 77.'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('8'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.byType(BarChart), findsOneWidget);
+  });
+
+  testWidgets('Recovery Y while loading shows its skeletons', (tester) async {
+    await _pump(tester, TrendPeriod.year, pending: Completer());
+
+    expect(find.text('AVERAGE · 12 MONTHS'), findsNothing);
+    expect(find.text('Weekly averages ran 54 to 79.'), findsNothing);
+    expect(find.byType(TrendSkeletonBars), findsOneWidget);
+    expect(find.byType(BarChart), findsNothing);
+    expect(find.text('Good weeks'), findsNothing);
+  });
+
+  testWidgets('Recovery Y that failed shows the banner and the empty card', (
+    tester,
+  ) async {
+    await _pump(tester, TrendPeriod.year, error: StateError('down'));
+
+    expect(find.text("Couldn't load"), findsOneWidget);
+    expect(find.text('The last 12 months'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('AVERAGE · 12 MONTHS'), findsOneWidget);
+    expect(find.text('Nothing to show.'), findsOneWidget);
+    expect(find.text('check your connection'), findsOneWidget);
+    expect(find.byType(BarChart), findsNothing);
+  });
+
+  testWidgets('Recovery Y from a saved copy shows the offline frame', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      TrendPeriod.year,
+      connectivity: ConnectivityState()
+        // 09:02 IST, whatever the test machine zone is.
+        ..markSavedCopy(DateTime.utc(2026, 11, 30, 3, 32)),
+    );
+
+    expect(find.text("You're offline"), findsOneWidget);
+    expect(find.text('Saved copy · 09:02'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('saved copy'), findsOneWidget);
+    expect(find.text('67'), findsOneWidget);
+    expect(find.byType(BarChart), findsOneWidget);
+  });
+
+  testWidgets('The Y tile opens the year frame for Recovery', (tester) async {
+    await _pump(tester, TrendPeriod.day);
+
+    await tester.tap(find.text('Y'));
+    await tester.pumpAndSettle();
+
+    expect(Get.find<TrendsController>().period.value, TrendPeriod.year);
+    expect(find.text('AVERAGE · 12 MONTHS'), findsOneWidget);
+  });
+
   testWidgets('Recovery Day renders in the dark theme', (tester) async {
     await _pump(tester, TrendPeriod.day, mode: TdMode.dark);
 
@@ -120,12 +222,22 @@ Future<void> _pump(
   WidgetTester tester,
   TrendPeriod period, {
   TdMode mode = TdMode.light,
+  bool sparse = false,
+  Object? error,
+  Completer<RecoveryYearSummary>? pending,
+  ConnectivityState? connectivity,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 900);
   addTearDown(tester.view.reset);
 
-  recoveryController(period);
+  recoveryController(
+    period,
+    sparse: sparse,
+    yearError: error,
+    yearPending: pending,
+    connectivity: connectivity,
+  );
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,

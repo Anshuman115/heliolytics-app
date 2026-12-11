@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
@@ -25,6 +26,7 @@ class TrendsBinding extends Bindings {
         initialMetric: Get.parameters[Routes.trendsMetricParam],
         normal: Get.find<YourNormalService>(),
         notes: Get.find<NotesService>(),
+        connectivity: Get.find<ConnectivityState>(),
       ),
     );
   }

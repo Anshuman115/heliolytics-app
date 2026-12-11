@@ -310,16 +310,26 @@ class TrendChartCard extends StatelessWidget {
     required this.chartHeight,
     this.gap = TdSize.sp8,
     this.caption,
+    this.ticks,
     this.periodLabel,
     this.bandLabel,
+    this.footer,
   });
 
   final Widget chart;
   final double chartHeight;
   final double gap;
   final String? caption;
+
+  /// A row of axis labels drawn right under the chart, as the year frame
+  /// draws its month names.
+  final Widget? ticks;
   final String? periodLabel;
   final String? bandLabel;
+
+  /// A last line in its own style, for the frames whose closing sentence is
+  /// not the caption size. The year frame uses it for the week range.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -341,6 +351,7 @@ class TrendChartCard extends StatelessWidget {
         spacing: gap,
         children: [
           SizedBox(height: chartHeight, child: chart),
+          if (ticks != null) ticks!,
           if (captionText != null)
             Text(
               captionText,
@@ -362,6 +373,7 @@ class TrendChartCard extends StatelessWidget {
                 color: td.mut,
               ),
             ),
+          if (footer != null) footer!,
         ],
       ),
     );
@@ -592,6 +604,36 @@ class TrendBarChart extends StatelessWidget {
   }
 }
 
+/// The six-month bar colours: each bar takes the colour of its matching month
+/// dot in the frame's dots card, and today's bar takes the accent.
+///
+/// The dots card maps a band to a [DotKind], so the bars reuse that mapping:
+/// good is the filled dot, fair the fair ring, low the low dot and an empty
+/// dot is as pale as a low bar.
+List<Color> trendSixMonthBarColors(
+  TdColors td,
+  List<TrendBand?> dots,
+) => [
+  for (var index = 0; index < dots.length; index++)
+    switch (trendDotKind(dots[index], today: index == dots.length - 1)) {
+      DotKind.good => td.dg,
+      DotKind.fair => td.df,
+      DotKind.low || DotKind.empty || DotKind.pending => td.dl,
+      DotKind.today => td.ac,
+    },
+];
+
+/// The dot one band draws in a dots card; the last dot is always today.
+DotKind trendDotKind(TrendBand? band, {required bool today}) {
+  if (today) return DotKind.today;
+  return switch (band) {
+    TrendBand.good => DotKind.good,
+    TrendBand.fair => DotKind.fair,
+    TrendBand.low => DotKind.low,
+    null => DotKind.empty,
+  };
+}
+
 /// The pale skeleton bars of the empty and unavailable cards.
 class TrendSkeletonBars extends StatelessWidget {
   const TrendSkeletonBars({
@@ -599,11 +641,16 @@ class TrendSkeletonBars extends StatelessWidget {
     required this.heights,
     required this.barWidth,
     this.barColor,
+    this.gap = TdSize.sp4,
   });
 
   final List<double> heights;
   final double barWidth;
   final Color? barColor;
+
+  /// The space between two bars. The year frame draws 52 bars, so it closes
+  /// the gap to sp2.
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -617,7 +664,7 @@ class TrendSkeletonBars extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: TdSize.sp4,
+          spacing: gap,
           children: [
             for (final barHeight in heights)
               Container(width: barWidth, height: barHeight, color: color),
@@ -797,7 +844,12 @@ class TrendDotsCard extends StatelessWidget {
                       index < dots.length && index < start + perRowCount;
                       index++
                     )
-                      TdDot(kind: _kind(dots[index], index == dots.length - 1)),
+                      TdDot(
+                        kind: trendDotKind(
+                          dots[index],
+                          today: index == dots.length - 1,
+                        ),
+                      ),
                   ],
                 ),
             ],
@@ -805,16 +857,6 @@ class TrendDotsCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  DotKind _kind(TrendBand? band, bool today) {
-    if (today) return DotKind.today;
-    return switch (band) {
-      TrendBand.good => DotKind.good,
-      TrendBand.fair => DotKind.fair,
-      TrendBand.low => DotKind.low,
-      null => DotKind.empty,
-    };
   }
 }
 

@@ -36,6 +36,7 @@ class CaloriesTrendView extends StatelessWidget {
       TrendPeriod.week ||
       TrendPeriod.month ||
       TrendPeriod.sixMonths => _range(context),
+      TrendPeriod.year => _range(context),
     };
   }
 
@@ -222,6 +223,7 @@ class CaloriesTrendView extends StatelessWidget {
         TrendDotsCard(
           title: switch (controller.period.value) {
             TrendPeriod.sixMonths => '6 MONTHS IN DOTS',
+            TrendPeriod.year => '6 MONTHS IN DOTS',
             TrendPeriod.month => 'THE MONTH IN DOTS',
             _ => 'THE WEEK IN DOTS',
           },
@@ -245,6 +247,7 @@ class CaloriesTrendView extends StatelessWidget {
     return TrendCardHero(
       caption: switch (controller.period.value) {
         TrendPeriod.sixMonths => 'WORKOUT KCAL ·\n6-MONTH AVG',
+        TrendPeriod.year => 'WORKOUT KCAL ·\n6-MONTH AVG',
         TrendPeriod.month => 'WORKOUT KCAL · 30-DAY AVG',
         _ => 'WORKOUT KCAL · 7-DAY AVG',
       },
@@ -269,7 +272,7 @@ class CaloriesTrendView extends StatelessWidget {
                   Text(
                     controller.caloriesRangeTodayText,
                     style: TextStyle(
-                      fontFamily: TdFont.fontHand,
+                      fontFamily: TdFont.fontSans,
                       fontSize: TdSize.fsHand,
                       fontWeight: TdWeight.fwBold,
                       color: td.onac,
@@ -293,15 +296,17 @@ class CaloriesTrendView extends StatelessWidget {
     final values = _barValues(trend, sixMonths);
     return TrendBarChart(
       values: values,
-      colors: [
-        for (var index = 0; index < values.length; index++)
-          index == values.length - 1
-              ? td.ac
-              : trendBand(BandedMetric.calories, values[index]) ==
-                    TrendBand.low
-              ? td.dl
-              : td.dg,
-      ],
+      colors: sixMonths
+          ? trendSixMonthBarColors(td, controller.dots)
+          : [
+              for (var index = 0; index < values.length; index++)
+                index == values.length - 1
+                    ? td.ac
+                    : trendBand(BandedMetric.calories, values[index]) ==
+                          TrendBand.low
+                    ? td.dl
+                    : td.dg,
+            ],
       gap: controller.period.value == TrendPeriod.month
           ? TdSize.sp3
           : TdSize.sp6,

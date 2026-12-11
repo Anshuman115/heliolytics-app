@@ -1,8 +1,14 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show FlutterError;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
@@ -302,6 +308,86 @@ void main() {
         ),
       );
     });
+
+    test('year trend parses weekly averages, gaps and counts', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/readiness/trend?range=year',
+        (server) {
+          server.reply(200, {
+            'metricId': 'readiness',
+            'range': 'year',
+            'from': '2025-12-01',
+            'to': '2026-11-30',
+            'label': 'Last 12 months',
+            'points': [
+              {'weekStart': '2026-11-24', 'avg': 66, 'daysWithData': 7},
+              {'weekStart': '2026-11-17', 'avg': null, 'daysWithData': 0},
+              {'weekStart': '2026-11-10', 'avg': 60, 'daysWithData': 5},
+            ],
+            'counts': {'good': 28, 'fair': 19, 'low': 5},
+          });
+        },
+      );
+
+      final trend = await _service(mocked.dio).fetchYearTrend('readiness');
+
+      expect(trend.metricId, 'readiness');
+      expect(trend.range, 'year');
+      expect(trend.fromDayKey, '2025-12-01');
+      expect(trend.toDayKey, '2026-11-30');
+      expect(trend.label, 'Last 12 months');
+      expect(trend.counts.good, 28);
+      expect(trend.counts.fair, 19);
+      expect(trend.counts.low, 5);
+      expect(trend.points, hasLength(3));
+      expect(trend.points[1].avg, isNull);
+      expect(trend.weeksWithData, 2);
+      expect(trend.average, 63);
+      expect(trend.minAverage, 60);
+      expect(trend.maxAverage, 66);
+    });
+
+    test('a 404 without a code reads the year trend fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/readiness/trend?range=year',
+        (server) => server.reply(404, null),
+      );
+
+      final trend = await _service(
+        mocked.dio,
+        fixtures: _fixtures(),
+      ).fetchYearTrend('readiness');
+
+      expect(trend.metricId, 'hrv');
+      expect(trend.range, 'year');
+      expect(trend.fromDayKey, '2025-12-01');
+      expect(trend.toDayKey, '2026-11-30');
+      expect(trend.points, hasLength(2));
+      expect(trend.points.first.avg, 51.2);
+      expect(trend.counts.good, 31);
+      expect(trend.counts.low, 7);
+    });
+
+    test('a server error is not replaced by the year trend fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/readiness/trend?range=year',
+        (server) => server.reply(500, null),
+      );
+
+      await expectLater(
+        _service(mocked.dio, fixtures: _fixtures()).fetchYearTrend('readiness'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
   });
 }
 
@@ -314,16 +400,40 @@ _MockedDio _mockDio() {
   return (dio: dio, adapter: adapter);
 }
 
-MetricSeriesService _service(Dio dio) => MetricSeriesService(
-  ApiConfigStorage(
-    _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-  ),
-  dio: dio,
-  signer: RequestSigner(
-    now: () => 1760000000,
-    nonce: () => '00112233445566778899aabbccddeeff',
-  ),
+MetricSeriesService _service(Dio dio, {FixtureStore? fixtures}) =>
+    MetricSeriesService(
+      ApiConfigStorage(
+        _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
+      ),
+      dio: dio,
+      signer: RequestSigner(
+        now: () => 1760000000,
+        nonce: () => '00112233445566778899aabbccddeeff',
+      ),
+    )..fixtures = fixtures ?? FixtureStore(bundle: _MemoryBundle(const {}));
+
+FixtureStore _fixtures() => FixtureStore(
+  bundle: _MemoryBundle({
+    for (final path in _assets) path: File(path).readAsStringSync(),
+  }),
 );
+
+const _assets = ['assets/fixtures/routes/metrics-year-trend.json'];
+
+class _MemoryBundle extends CachingAssetBundle {
+  _MemoryBundle(this.values);
+
+  final Map<String, String> values;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = values[key];
+    if (value == null) {
+      throw FlutterError('Unable to load asset: $key');
+    }
+    return ByteData.sublistView(utf8.encode(value));
+  }
+}
 
 class _MemoryStore implements AuthKeyStore {
   _MemoryStore(this.values);

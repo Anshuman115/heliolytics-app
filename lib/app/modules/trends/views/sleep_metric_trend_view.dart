@@ -59,6 +59,7 @@ class SleepMetricTrendView extends StatelessWidget {
       TrendPeriod.week ||
       TrendPeriod.month ||
       TrendPeriod.sixMonths => _range(context),
+      TrendPeriod.year => _range(context),
     };
   }
 
@@ -297,7 +298,7 @@ class SleepMetricTrendView extends StatelessWidget {
                 for (final point in trend?.points ?? const <TrendPoint>[])
                   point.value,
               ],
-              colors: _barColors(context, trend),
+              colors: _barColors(context, trend, period),
               gap: period == TrendPeriod.month ? TdSize.sp3 : TdSize.sp6,
               maxY: _barMaxMinutes,
             ),
@@ -339,7 +340,7 @@ class SleepMetricTrendView extends StatelessWidget {
                 ? controller.sleepHrsRangeTodayText
                 : controller.inBedRangeTodayText,
             style: TextStyle(
-              fontFamily: TdFont.fontHand,
+              fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsHand,
               fontWeight: TdWeight.fwBold,
               color: td.onac,
@@ -351,9 +352,17 @@ class SleepMetricTrendView extends StatelessWidget {
     );
   }
 
-  /// The Pen range frames draw every bar in ink except today's accent.
-  List<Color> _barColors(BuildContext context, MetricTrendSummary? trend) {
+  /// The Pen range frames draw every bar in ink except today's accent. The
+  /// six-month frame instead matches each bar to its month dot.
+  List<Color> _barColors(
+    BuildContext context,
+    MetricTrendSummary? trend,
+    TrendPeriod period,
+  ) {
     final td = context.td;
+    if (period == TrendPeriod.sixMonths) {
+      return trendSixMonthBarColors(td, controller.dots);
+    }
     final points = trend?.points ?? const <TrendPoint>[];
     return [
       for (var index = 0; index < points.length; index++)

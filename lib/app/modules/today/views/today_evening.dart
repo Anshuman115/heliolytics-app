@@ -247,7 +247,7 @@ class TodayEveningStressCard extends StatelessWidget {
                   child: Container(
                     height: peak <= 0 ? 0 : value / peak * _barMax,
                     decoration: BoxDecoration(
-                      color: td.df,
+                      color: todayZoneBarColor(td, stressZoneOf(value)),
                       borderRadius: BorderRadius.circular(TdSize.rHair),
                     ),
                   ),
