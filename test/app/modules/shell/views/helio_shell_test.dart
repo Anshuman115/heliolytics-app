@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
+import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
@@ -28,6 +29,7 @@ import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
@@ -59,6 +61,8 @@ class _MockProfileStorage extends Mock implements UserProfileStorage {}
 class _MockAlertsService extends Mock implements BandAlertsService {}
 
 class _MockCheckIns extends Mock implements CheckInsService {}
+
+class _MockNudges extends Mock implements NudgesService {}
 
 class _MockPending extends Mock implements CheckInPendingStorage {}
 
@@ -92,6 +96,11 @@ TodayFixture _putServices() {
   when(() => pending.save(any(), any())).thenAnswer((_) async {});
   when(() => pending.clear()).thenAnswer((_) async {});
 
+  final nudges = _MockNudges();
+  when(() => nudges.fetchHealthDay(any())).thenAnswer(
+    (_) async => const Nudges(),
+  );
+
   for (final service in <GetLifeCycleBase>[
     fixture.metrics,
     fixture.sleepService,
@@ -111,6 +120,7 @@ TodayFixture _putServices() {
     fixture.recorder,
     checkIns,
     pending,
+    nudges,
   ]) {
     _stubLifecycle(service);
   }
@@ -136,6 +146,7 @@ TodayFixture _putServices() {
   Get.put<LiveHrService>(fixture.liveHr);
   Get.put<WorkoutRecorderService>(fixture.recorder);
   Get.put<CheckInsService>(checkIns);
+  Get.put<NudgesService>(nudges);
   Get.put<CheckInPendingStorage>(pending);
 
   when(() => fixture.auth.hasKey()).thenAnswer((_) async => false);
