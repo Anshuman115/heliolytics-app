@@ -84,6 +84,10 @@ class ExportRun {
 /// Packing order.
 @JsonSerializable()
 class ExportJob {
+  /// The server code that marks a run the owner stopped, which is not a
+  /// failure.
+  static const String cancelledCode = 'cancelled';
+
   const ExportJob({
     required this.jobId,
     this.state,

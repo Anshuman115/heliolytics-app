@@ -37,6 +37,9 @@ BackupSettingsStorage goodBackupSettings() {
   return storage;
 }
 
+/// The clock every hub frame and test reads, so ages are fixed.
+final DateTime hubNow = DateTime.utc(2026, 12, 11, 9, 30);
+
 ExportJob goodBackupJob({DateTime? at}) => ExportJob(
   jobId: 'exp_01',
   state: ExportState.ready,
@@ -46,7 +49,7 @@ ExportJob goodBackupJob({DateTime? at}) => ExportJob(
   tables: const ['heart_rate', 'sleep_session', 'stress'],
   runs30: [
     ExportRun(
-      at: at ?? DateTime.now().toUtc().subtract(const Duration(hours: 12)),
+      at: at ?? hubNow.subtract(const Duration(hours: 12)),
       ok: true,
       records: 120000,
       settings: 12,
@@ -65,7 +68,7 @@ ExportJob failedBackupJob() => ExportJob(
   tableCount: 31,
   runs30: [
     ExportRun(
-      at: DateTime.now().toUtc().subtract(const Duration(days: 3)),
+      at: hubNow.subtract(const Duration(days: 3)),
       ok: false,
       errorCode: 'folder_missing',
     ),
@@ -155,6 +158,7 @@ class SettingsHubFixture {
         exports: exports,
         settings: settings,
         additionalFixes: additionalFixes,
+        now: () => hubNow,
       ),
     );
   }

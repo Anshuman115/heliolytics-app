@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/modules/backup/controllers/backup_controller.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_copy.dart';
 
@@ -68,13 +69,30 @@ class BackupConfirmDialog extends StatelessWidget {
                     height: 18 / TdSize.fsBody,
                   ),
                 ),
+                if (controller.uploadError != null)
+                  Text(
+                    BackupCopy.failureReason(
+                      controller.uploadError is CapabilityUnavailable
+                          ? BackupFailure.unavailable
+                          : BackupFailure.network,
+                    ),
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsSm,
+                      fontWeight: TdWeight.fwMedium,
+                      color: colors.acx,
+                      height: 15 / TdSize.fsSm,
+                    ),
+                  ),
                 TdButton(
                   label: BackupCopy.restore,
+                  disabled: controller.uploading.value,
                   onPressed: controller.confirmRestore,
                 ),
                 TdButton(
                   label: BackupCopy.cancel,
                   kind: ButtonKind.secondary,
+                  disabled: controller.uploading.value,
                   onPressed: controller.cancelRestore,
                 ),
               ],

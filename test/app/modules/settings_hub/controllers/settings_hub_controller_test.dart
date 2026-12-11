@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/backup_status.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -14,6 +15,7 @@ import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dar
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_controller.dart';
+import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_copy.dart';
 
 import '../../../../support/memory_store.dart';
 
@@ -54,6 +56,8 @@ Future<AppVersionService> _version() => AppVersionService(
   ),
 ).init();
 
+final DateTime _now = DateTime.utc(2026, 12, 11, 9, 30);
+
 void main() {
   late _MockProfile profile;
   late _MockExports exports;
@@ -77,6 +81,7 @@ void main() {
     exports: exports,
     settings: settings,
     additionalFixes: additionalFixes,
+    now: () => _now,
   );
 
   test('starts in loading before the profile arrives', () async {
@@ -178,7 +183,7 @@ void main() {
     await controller.load();
 
     expect(controller.dataNeedsFix, isTrue);
-    expect(controller.dataFailed, isTrue);
+    expect(controller.backupStatus?.outcome, BackupOutcome.failed);
     expect(controller.fixCount, 1);
     expect(controller.pageState, SettingsHubPageState.warning);
   });
@@ -191,7 +196,10 @@ void main() {
     await controller.load();
 
     expect(controller.dataNeedsFix, isTrue);
-    expect(controller.dataFailed, isTrue);
+    expect(
+      SettingsHubCopy.dataValue(status: controller.backupStatus),
+      SettingsHubCopy.dataNoFolder,
+    );
     expect(controller.fixCount, 1);
   });
 
@@ -211,7 +219,7 @@ void main() {
 
       expect(controller.status.value, LoadStatus.ready);
       expect(controller.dataNeedsFix, isTrue);
-      expect(controller.dataFailed, isTrue);
+      expect(controller.backupStatus?.outcome, BackupOutcome.unavailable);
       expect(controller.fixCount, 1);
     },
   );
@@ -242,5 +250,118 @@ void main() {
 
     expect(controller.fixCount, 1);
     expect(controller.pageState, SettingsHubPageState.offline);
+  });
+
+  test('a folder with no run yet is not a fix', () async {
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
+    when(() => exports.status(any())).thenAnswer(
+      (_) async => const ExportJob(jobId: 'exp_01', tables: []),
+    );
+    final controller = await newController();
+
+    await controller.load();
+
+    expect(controller.backup.value?.outcome, BackupOutcome.notRun);
+    expect(
+      SettingsHubCopy.dataValue(status: controller.backupStatus),
+      SettingsHubCopy.dataNotRun,
+    );
+    expect(controller.dataNeedsFix, isFalse);
+    expect(controller.fixCount, 0);
+    expect(controller.pageState, SettingsHubPageState.list);
+  });
+
+  test('a cancelled last run is not a fix', () async {
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
+    when(() => exports.status(any())).thenAnswer(
+      (_) async => ExportJob(
+        jobId: 'exp_01',
+        state: ExportState.failed,
+        error: 'cancelled',
+        runs30: [
+          ExportRun(
+            at: DateTime.utc(2026, 12, 10, 3),
+            ok: false,
+            errorCode: 'cancelled',
+          ),
+        ],
+      ),
+    );
+    final controller = await newController();
+
+    await controller.load();
+
+    expect(controller.backup.value?.outcome, BackupOutcome.cancelled);
+    expect(controller.dataNeedsFix, isFalse);
+    expect(
+      SettingsHubCopy.dataValue(status: controller.backupStatus),
+      startsWith(SettingsHubCopy.dataCancelled),
+    );
+    expect(controller.fixCount, 0);
+  });
+
+  test('a failed status read keeps the last run and marks it stale', () async {
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
+    final controller = await newController();
+    await controller.load();
+    final lastRun = controller.backupLastRunAt;
+    expect(lastRun, isNotNull);
+
+    when(() => exports.status(any())).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/exports',
+      ),
+    );
+    await controller.load();
+
+    expect(controller.backupLastRunAt, lastRun);
+    expect(controller.backup.value?.stale, isTrue);
+    expect(controller.backup.value?.outcome, BackupOutcome.unavailable);
+    expect(controller.dataStale, isTrue);
+    expect(controller.dataNeedsFix, isTrue);
+    expect(controller.fixCount, 1);
+  });
+
+  test('an older status read never replaces a newer one', () async {
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
+    final first = Completer<ExportJob>();
+    final second = Completer<ExportJob>();
+    var calls = 0;
+    when(() => exports.status(any())).thenAnswer((_) {
+      calls++;
+      return calls == 1 ? first.future : second.future;
+    });
+    final controller = await newController();
+
+    final older = controller.load();
+    final newer = controller.load();
+    second.complete(
+      ExportJob(
+        jobId: 'exp_01',
+        state: ExportState.ready,
+        runs30: [
+          ExportRun(at: DateTime.utc(2026, 12, 11, 3), ok: true),
+        ],
+      ),
+    );
+    await newer;
+    first.complete(
+      ExportJob(
+        jobId: 'exp_01',
+        state: ExportState.ready,
+        runs30: [
+          ExportRun(
+            at: DateTime.utc(2026, 12, 9, 3),
+            ok: false,
+            errorCode: 'folder_missing',
+          ),
+        ],
+      ),
+    );
+    await older;
+
+    expect(controller.backup.value?.outcome, BackupOutcome.saved);
+    expect(controller.backupLastRunAt, DateTime.utc(2026, 12, 11, 3));
   });
 }

@@ -85,6 +85,7 @@ class BackupFolderSheet extends StatelessWidget {
                 TdButton(
                   label: BackupCopy.useThisFolder,
                   icon: TdIcons.check,
+                  disabled: controller.usingFolder.value,
                   onPressed: controller.useFolder,
                 ),
               ],

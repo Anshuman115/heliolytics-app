@@ -1,6 +1,7 @@
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/utils/relative_time.dart';
 import 'package:heliolytics/app/data/models/export_job.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/modules/backup/controllers/backup_controller.dart';
 
 /// The words the Backup screen and the restore pages put around their numbers.
@@ -22,6 +23,7 @@ abstract final class BackupCopy {
   static const String noCopyYet = 'no copy yet';
   static const String copies = 'copies';
   static const String restoredChip = 'restored';
+  static const String readyChip = 'ready to save';
 
   // The daily card.
   static const String dailyTitle = 'Daily backup';
@@ -74,6 +76,15 @@ abstract final class BackupCopy {
   static const String bannerFailed = 'Last backup failed';
   static const String bannerOffline = "You're offline";
   static const String bannerOfflineSub = 'Backup waits for a link';
+  static const String bannerAction = 'That did not work';
+
+  // Failed actions, for the banner's reason line.
+  static const String actionFolder = 'Could not pick the folder';
+  static const String actionDaily = 'Could not change the daily copy';
+  static const String actionSaveCopy = 'Could not save the copy';
+  static const String actionRollback = 'The schedule is unchanged';
+  static const String actionUnavailable =
+      'Not available on this phone yet';
 
   // Hero subs.
   static const String subPickWhere = 'Pick where copies go';
@@ -162,8 +173,28 @@ abstract final class BackupCopy {
     BackupFailure.writeFailed => "Couldn't write the copy",
     BackupFailure.network => "Couldn't reach the folder",
     BackupFailure.server => 'Try again later',
+    BackupFailure.unavailable => actionUnavailable,
     null => 'Try again later',
   };
+
+  /// The reason a failed action shows, as one line, with the schedule's
+  /// rollback failure after it when both failed.
+  static String actionReason(
+    BackupFailedAction? action,
+    Object? error, {
+    Object? rollbackError,
+  }) {
+    final base = switch (action) {
+      BackupFailedAction.folder => actionFolder,
+      BackupFailedAction.daily => actionDaily,
+      BackupFailedAction.saveCopy => actionSaveCopy,
+      null => bannerAction,
+    };
+    if (error is CapabilityUnavailable) {
+      return '$base$separator$actionUnavailable';
+    }
+    return rollbackError == null ? base : '$base$separator$actionRollback';
+  }
 
   /// `12h ago`, `1 day ago`, `3 days ago`; `just now` in the first hour.
   static String ago(DateTime at, DateTime now) => timeAgo(at, now);
