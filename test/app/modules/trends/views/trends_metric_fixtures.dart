@@ -3,6 +3,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hrv_sdnn.dart';
+import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
@@ -17,6 +18,24 @@ const metricDayKey = recoveryDayKey;
 DayNotes tempNotes() => const DayNotes(
   dayKey: metricDayKey,
   notes: {'trends.trends-temp.m': 'steady all month'},
+);
+
+/// The Pen's hand notes for the Sleep hrs rows.
+DayNotes sleepHrsNotes() => const DayNotes(
+  dayKey: metricDayKey,
+  notes: {
+    'trends.trends-sleep-hrs.day': 'woke twice',
+    'trends.trends-sleep-hrs.w': 'short Fridays',
+    'trends.trends-sleep-hrs.m': 'short Fridays',
+    'trends.trends-sleep-hrs.6m': 'steady for months',
+  },
+);
+
+/// The Pen's hand note for the In bed Day frame. Its range frames carry the
+/// fixed note the view draws.
+DayNotes inBedNotes() => const DayNotes(
+  dayKey: metricDayKey,
+  notes: {'trends.trends-in-bed.day': '25m awake'},
 );
 
 class MockYourNormalService extends Mock implements YourNormalService {}
@@ -60,6 +79,7 @@ Future<TrendsController> metricController({
   bool hrvNoMinutes = false,
   bool sdnnNoData = false,
   bool infoSheet = false,
+  DayNotes? notes,
 }) async {
   final controller = metricControllerSync(
     metric: metric,
@@ -68,6 +88,7 @@ Future<TrendsController> metricController({
     hrvMeasure: hrvMeasure,
     hrvNoMinutes: hrvNoMinutes,
     sdnnNoData: sdnnNoData,
+    notes: notes,
   );
   await controller.load();
   if (infoSheet) controller.showInfoSheet();
@@ -152,6 +173,32 @@ TrendsController metricControllerSync({
     ),
   ).thenAnswer(
     (invocation) async => tempTrendFixture(
+      invocation.namedArguments[#period] as TrendPeriod,
+    ),
+  );
+  when(
+    () => service.sleepHrsDay(any()),
+  ).thenAnswer((_) async => sleepHrsDayFixture());
+  when(
+    () => service.sleepHrsTrend(
+      dayKey: any(named: 'dayKey'),
+      period: any(named: 'period'),
+    ),
+  ).thenAnswer(
+    (invocation) async => sleepHrsTrendFixture(
+      invocation.namedArguments[#period] as TrendPeriod,
+    ),
+  );
+  when(
+    () => service.inBedDay(any()),
+  ).thenAnswer((_) async => inBedDayFixture());
+  when(
+    () => service.inBedTrend(
+      dayKey: any(named: 'dayKey'),
+      period: any(named: 'period'),
+    ),
+  ).thenAnswer(
+    (invocation) async => inBedTrendFixture(
       invocation.namedArguments[#period] as TrendPeriod,
     ),
   );
@@ -545,6 +592,264 @@ List<double?> _sixMonthTempValues() {
     ...List<double>.filled(7, 1.2),
     ...List<double>.filled(45, 0.1),
   ];
+  return values;
+}
+
+SleepMetricDaySummary sleepHrsDayFixture() => SleepMetricDaySummary(
+  metric: const MetricDaySummary(
+    dayKey: metricDayKey,
+    value: 468,
+    average: 444,
+    delta: 24,
+  ),
+  night: SleepNightRows(
+    score: 86,
+    lightsOutAt: DateTime.utc(2026, 11, 30, 17, 28),
+    wokeAt: DateTime.utc(2026, 12, 1, 1, 14),
+    efficiencyPct: 95,
+    inBedMins: 492,
+  ),
+);
+
+MetricTrendSummary sleepHrsTrendFixture(TrendPeriod period) => switch (period) {
+  TrendPeriod.day => throw ArgumentError('Day uses sleepHrsDayFixture'),
+  TrendPeriod.week => _bandedTrend(
+    from: '2026-11-24',
+    average: 444,
+    today: 468,
+    min: 360,
+    max: 510,
+    days: 7,
+    dailyValues: const [450, 440, 400, 390, 500, 510, 468],
+    line: const [428.6, 450, 401.8, 364.3, 492.9, 471.4, 433.9],
+  ),
+  TrendPeriod.month => _bandedTrend(
+    from: '2026-11-01',
+    average: 444,
+    today: 468,
+    min: 300,
+    max: 541,
+    days: 30,
+    dailyValues: _monthSleepValues(),
+    line: _monthSleepLine,
+  ),
+  TrendPeriod.sixMonths => _bandedTrend(
+    from: '2026-06-04',
+    average: 444,
+    today: 468,
+    min: 396,
+    max: 471,
+    days: 180,
+    dailyValues: _sixMonthSleepValues(),
+    line: const [
+      417.9, 450, 423.2, 460.7, 471.4, 412.5, 444.6, 460.7, 428.6, 450, 396.4,
+      460.7,
+    ],
+  ),
+};
+
+/// The size in minutes of a day in each of the Pen's three bands.
+double _sleepBand(TrendBand band) => switch (band) {
+  TrendBand.good => 500,
+  TrendBand.fair => 450,
+  TrendBand.low => 400,
+};
+
+/// Thirty days matching the Pen tiles (8 long, 13 in band, 9 short). Its dots
+/// follow the Pen strip except for the three dots the Pen draws in a band its
+/// own tiles do not count.
+List<double?> _monthSleepValues() {
+  const bands = [
+    TrendBand.low,
+    TrendBand.low,
+    TrendBand.low,
+    TrendBand.good,
+    TrendBand.low,
+    TrendBand.low,
+    TrendBand.good,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.good,
+    TrendBand.low,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.low,
+    TrendBand.good,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.good,
+    TrendBand.fair,
+    TrendBand.low,
+    TrendBand.good,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.good,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.low,
+    TrendBand.good,
+    TrendBand.fair,
+  ];
+  return [for (final band in bands) _sleepBand(band)];
+}
+
+const List<double> _monthSleepLine = [
+  358.9, 433.9, 332.1, 482.1, 391.1, 300, 466.1, 417.9, 369.6, 508.9, 348.2,
+  450, 407.1, 310.7, 482.1, 433.9, 358.9, 541.1, 391.1, 332.1, 466.1, 417.9,
+  369.6, 530.4, 358.9, 450, 407.1, 300, 492.9, 444.6,
+];
+
+/// 180 days whose twelve buckets read fair ten times, good once and low once,
+/// with the Pen tile counts (44 long, 79 in band, 57 short).
+List<double?> _sixMonthSleepValues() {
+  final values = <double?>[];
+  for (var bucket = 0; bucket < 12; bucket++) {
+    if (bucket == 4) {
+      values.addAll(List<double>.filled(15, 500));
+    } else if (bucket == 10) {
+      values.addAll(List<double>.filled(15, 400));
+    } else if (bucket == 0) {
+      values.addAll([
+        ...List<double>.filled(2, 500),
+        ...List<double>.filled(7, 450),
+        ...List<double>.filled(6, 400),
+      ]);
+    } else {
+      values.addAll([
+        ...List<double>.filled(3, 500),
+        ...List<double>.filled(8, 450),
+        ...List<double>.filled(4, 400),
+      ]);
+    }
+  }
+  return values;
+}
+
+SleepMetricDaySummary inBedDayFixture() => const SleepMetricDaySummary(
+  metric: MetricDaySummary(
+    dayKey: metricDayKey,
+    value: 492,
+    average: 486,
+    delta: 6,
+  ),
+  night: SleepNightRows(
+    asleepMins: 466,
+    awakeMins: 25,
+    inBedMins: 492,
+    efficiencyPct: 95,
+  ),
+);
+
+MetricTrendSummary inBedTrendFixture(TrendPeriod period) => switch (period) {
+  TrendPeriod.day => throw ArgumentError('Day uses inBedDayFixture'),
+  TrendPeriod.week => _bandedTrend(
+    from: '2026-11-24',
+    average: 486,
+    today: 492,
+    min: 400,
+    max: 530,
+    days: 7,
+    dailyValues: const [450, 500, 460, 400, 510, 520, 492],
+    line: const [466.1, 492.9, 444.6, 407.1, 530.4, 514.3, 487.5],
+  ),
+  TrendPeriod.month => _bandedTrend(
+    from: '2026-11-01',
+    average: 486,
+    today: 492,
+    min: 400,
+    max: 530,
+    days: 30,
+    dailyValues: _monthInBedValues(),
+    line: _monthInBedLine,
+  ),
+  TrendPeriod.sixMonths => _bandedTrend(
+    from: '2026-06-04',
+    average: 486,
+    today: 492,
+    min: 400,
+    max: 530,
+    days: 180,
+    dailyValues: _sixMonthInBedValues(),
+    line: const [
+      471.4, 492.9, 428.6, 503.6, 514.3, 455.4, 482.1, 508.9, 466.1, 487.5,
+      412.5, 508.9,
+    ],
+  ),
+};
+
+const List<double> _monthInBedLine = [
+  391.1, 417.9, 358.9, 466.1, 407.1, 348.2, 450, 433.9, 391.1, 482.1, 369.6,
+  444.6, 417.9, 358.9, 466.1, 433.9, 396.4, 508.9, 407.1, 358.9, 455.4, 417.9,
+  385.7, 492.9, 369.6, 433.9, 417.9, 348.2, 482.1, 450,
+];
+
+/// Thirty days matching the Pen tiles (14 long, 11 in band, 5 short). Its dots
+/// differ where the Pen strip's own bands cannot add up to those tiles.
+List<double?> _monthInBedValues() {
+  const bands = [
+    TrendBand.low,
+    TrendBand.fair,
+    TrendBand.low,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.low,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.low,
+    TrendBand.good,
+    TrendBand.low,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.good,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.fair,
+    TrendBand.good,
+    TrendBand.fair,
+    TrendBand.good,
+    TrendBand.good,
+    TrendBand.good,
+    TrendBand.good,
+    TrendBand.good,
+    TrendBand.good,
+    TrendBand.good,
+    TrendBand.good,
+    TrendBand.good,
+    TrendBand.good,
+    TrendBand.good,
+  ];
+  return [for (final band in bands) _sleepBand(band)];
+}
+
+/// 180 days whose twelve buckets read good eight times and fair four times,
+/// with the Pen tile counts (86 long, 66 in band, 28 short).
+List<double?> _sixMonthInBedValues() {
+  final values = <double?>[];
+  for (var bucket = 0; bucket < 12; bucket++) {
+    if (const {0, 1, 3, 4, 6, 7, 9, 10}.contains(bucket)) {
+      values.addAll([
+        ...List<double>.filled(9, 500),
+        ...List<double>.filled(6, 450),
+      ]);
+    } else if (bucket == 2 || bucket == 5) {
+      values.addAll([
+        ...List<double>.filled(5, 500),
+        ...List<double>.filled(2, 450),
+        ...List<double>.filled(8, 400),
+      ]);
+    } else if (bucket == 8) {
+      values.addAll([
+        ...List<double>.filled(4, 500),
+        ...List<double>.filled(11, 400),
+      ]);
+    } else {
+      values.addAll([
+        ...List<double>.filled(14, 450),
+        ...List<double>.filled(1, 400),
+      ]);
+    }
+  }
   return values;
 }
 

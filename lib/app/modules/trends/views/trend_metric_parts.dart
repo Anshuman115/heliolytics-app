@@ -442,6 +442,62 @@ class TrendLineChart extends StatelessWidget {
   }
 }
 
+/// A bar chart of one value per day, with today's bar in the accent.
+///
+/// The sleep range frames share a fixed scale: a full chart is [maxY]
+/// minutes, so a short night stays short in every period. A null value draws
+/// no bar.
+class TrendBarChart extends StatelessWidget {
+  const TrendBarChart({
+    super.key,
+    required this.values,
+    required this.gap,
+    this.maxY = 600,
+  });
+
+  final List<double?> values;
+  final double gap;
+  final double maxY;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final count = values.length;
+    if (count == 0) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = ((constraints.maxWidth - gap * (count - 1)) / count)
+            .clamp(0.0, double.infinity);
+        return BarChart(
+          BarChartData(
+            maxY: maxY,
+            minY: 0,
+            alignment: BarChartAlignment.spaceBetween,
+            barGroups: [
+              for (var index = 0; index < count; index++)
+                BarChartGroupData(
+                  x: index,
+                  barRods: [
+                    BarChartRodData(
+                      toY: values[index] ?? 0,
+                      width: width,
+                      color: index == count - 1 ? td.ac : td.dg,
+                      borderRadius: BorderRadius.circular(TdSize.rBarLg),
+                    ),
+                  ],
+                ),
+            ],
+            titlesData: const FlTitlesData(show: false),
+            gridData: const FlGridData(show: false),
+            borderData: FlBorderData(show: false),
+            barTouchData: BarTouchData(enabled: false),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// The pale skeleton bars of the empty and unavailable cards.
 class TrendSkeletonBars extends StatelessWidget {
   const TrendSkeletonBars({
@@ -524,6 +580,8 @@ class TrendDotsCard extends StatelessWidget {
     required this.chipWord,
     required this.chipBand,
     required this.dots,
+    this.maxPerRow,
+    this.rowGap,
   });
 
   final String title;
@@ -536,12 +594,20 @@ class TrendDotsCard extends StatelessWidget {
 
   final List<TrendBand?> dots;
 
+  /// Caps the dots in one row. The sleep frames put the twelve 6M dots in a
+  /// 10 + 2 grid, where the temp frame draws them in one row.
+  final int? maxPerRow;
+
+  /// The gap between dots. Defaults to the 12-dot row's 4 px and the other
+  /// rows' 8 px.
+  final double? rowGap;
+
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     final counted = dots.where((band) => band == chipBand).length;
-    final perRow = dots.length > 12 ? 10 : dots.length;
-    final rowGap = dots.length == 12 ? TdSize.sp4 : TdSize.sp8;
+    final perRow = maxPerRow ?? (dots.length > 12 ? 10 : dots.length);
+    final gap = rowGap ?? (dots.length == 12 ? TdSize.sp4 : TdSize.sp8);
     return Container(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
@@ -587,16 +653,14 @@ class TrendDotsCard extends StatelessWidget {
             children: [
               for (var start = 0; start < dots.length; start += perRow)
                 Row(
-                  spacing: rowGap,
+                  spacing: gap,
                   children: [
                     for (
                       var index = start;
                       index < dots.length && index < start + perRow;
                       index++
                     )
-                      TdDot(
-                        kind: _kind(dots[index], index == dots.length - 1),
-                      ),
+                      TdDot(kind: _kind(dots[index], index == dots.length - 1)),
                   ],
                 ),
             ],
@@ -619,9 +683,12 @@ class TrendDotsCard extends StatelessWidget {
 
 /// The card of labelled rows a Day frame draws below its chart.
 class TrendRowsCard extends StatelessWidget {
-  const TrendRowsCard({super.key, required this.rows});
+  const TrendRowsCard({super.key, required this.rows, this.caption});
 
   final List<(String, String)> rows;
+
+  /// A small caps label above the rows, as the sleep frames draw it.
+  final String? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -638,35 +705,60 @@ class TrendRowsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (label, value) in rows)
+          if (caption != null)
+            SizedBox(
+              height: TdSize.sp24,
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  top: TdSize.sp8,
+                  bottom: TdSize.sp2,
+                ),
+                child: TrendCaption(caption!),
+              ),
+            ),
+          for (var index = 0; index < rows.length; index++)
             SizedBox(
               height: TdSize.sp40 + TdSize.sp1,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: TdSize.sp11),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsBody,
-                        fontWeight: TdWeight.fwRegular,
-                        color: td.mut,
+              child: Stack(
+                children: [
+                  if (index > 0)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: SizedBox(
+                        height: 1,
+                        child: ColoredBox(color: td.line),
                       ),
                     ),
-                    Text(
-                      value,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsBodyLg,
-                        fontWeight: TdWeight.fwBold,
-                        color: td.ink,
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: TdSize.sp11),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Text(
+                          rows[index].$1,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsBody,
+                            fontWeight: TdWeight.fwRegular,
+                            color: td.mut,
+                          ),
+                        ),
+                        Text(
+                          rows[index].$2,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsBodyLg,
+                            fontWeight: TdWeight.fwBold,
+                            color: td.ink,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
         ],
