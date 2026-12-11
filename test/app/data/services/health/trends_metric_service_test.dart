@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
-import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
@@ -69,7 +68,7 @@ void main() {
 
     test('a series failure keeps the daily summary and flags it', () async {
       final mocked = _mockDio();
-      _mockDaily(mocked, [_dailyDay(_dayKey, hrv: 52, band: 'good')]);
+      _mockDaily(mocked, [_dailyDay(_dayKey, hrv: 52)]);
       mocked.adapter.onGet(
         '$_baseUrl/api/metrics/series?from=$_dayKey&to=$_dayKey',
         (server) => server.reply(500, {
@@ -85,7 +84,6 @@ void main() {
       expect(day.points, 0);
       expect(day.chart, isEmpty);
       expect(day.hasDay, isTrue);
-      expect(day.band, ReadinessBand.good);
     });
 
     test('a day without a daily row is no day data, not a missing reading',
@@ -101,7 +99,6 @@ void main() {
 
       expect(day.value, isNull);
       expect(day.hasDay, isFalse);
-      expect(day.band, isNull);
       expect(day.seriesFailed, isFalse);
     });
 
@@ -372,7 +369,6 @@ Map<String, dynamic> _dailyDay(
   double? spo2,
   double? resp,
   Map<String, dynamic>? sdnn,
-  String? band,
 }) => {
   'dayKey': dayKey,
   'hrvRmssd': hrv,
@@ -380,7 +376,6 @@ Map<String, dynamic> _dailyDay(
   'restingHr': restingHr,
   'spo2Avg': spo2,
   'respRate': resp,
-  'readinessBand': band,
 };
 
 Map<String, dynamic> _series(

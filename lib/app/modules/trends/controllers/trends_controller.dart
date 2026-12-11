@@ -55,7 +55,6 @@ enum TrendsScreenState {
   hrvMonth,
   hrvSixMonths,
   hrvInfoSheet,
-  hrvNoMinutes,
   rhrDay,
   rhrWeek,
   rhrMonth,
@@ -98,11 +97,25 @@ enum TrendsScreenState {
   sdnnSelected,
   sdnnNoData,
   sdnnWeek,
+  noDayData,
+  dayNoReading,
+  daySummaryOnly,
+  seriesError,
+  trendLoading,
+  trendError,
+  trendEmpty,
   unknownMetric,
   loading,
   failed,
   notConfigured,
 }
+
+/// The pill beside the day on the shared Trends frames.
+///
+/// It compares the day's metric with the user's usual band. HRV reads higher
+/// as good, resting heart rate reads lower as good. A missing band or day
+/// value gives no pill.
+enum MetricPill { good, normal, low, high }
 
 /// Controller for Trends · Recovery, Sleep and Stress.
 ///
@@ -133,6 +146,10 @@ class TrendsController extends GetxController {
   final period = TrendPeriod.day.obs;
   final dayKey = ''.obs;
   final status = LoadStatus.loading.obs;
+
+  /// The W, M and 6M request's own state. A trend failure leaves the page
+  /// ready and shows only the trend card's error.
+  final trendStatus = LoadStatus.ready.obs;
 
   /// Whether the link named a metric the app does not have.
   final unknownMetric = false.obs;
@@ -212,10 +229,21 @@ class TrendsController extends GetxController {
 
   Future<void> load() async {
     final request = ++_request;
-    status.value = LoadStatus.loading;
     final selectedMetric = metric.value;
     final selectedPeriod = period.value;
     final selectedDay = dayKey.value;
+    final loadsTrend =
+        selectedPeriod != TrendPeriod.day &&
+        selectedMetric != TrendsMetric.heartRate &&
+        selectedMetric != TrendsMetric.avgHr &&
+        selectedMetric != TrendsMetric.efficiency;
+    if (loadsTrend) {
+      status.value = LoadStatus.ready;
+      trendStatus.value = LoadStatus.loading;
+    } else {
+      status.value = LoadStatus.loading;
+      trendStatus.value = LoadStatus.ready;
+    }
     final notes = _readNotes(selectedDay);
     final wantsNormal =
         selectedMetric == TrendsMetric.hrv || selectedMetric == TrendsMetric.rhr;
@@ -436,11 +464,24 @@ class TrendsController extends GetxController {
         yourNormal.value = normal;
       }
       if (request != _request) return;
+      if (loadsTrend) trendStatus.value = LoadStatus.ready;
       status.value = LoadStatus.ready;
     } on ApiNotConfigured {
-      if (request == _request) status.value = LoadStatus.notConfigured;
+      if (request == _request) {
+        if (loadsTrend) {
+          trendStatus.value = LoadStatus.notConfigured;
+        } else {
+          status.value = LoadStatus.notConfigured;
+        }
+      }
     } catch (_) {
-      if (request == _request) status.value = LoadStatus.failed;
+      if (request == _request) {
+        if (loadsTrend) {
+          trendStatus.value = LoadStatus.failed;
+        } else {
+          status.value = LoadStatus.failed;
+        }
+      }
     }
     await notes;
   }
@@ -571,6 +612,9 @@ class TrendsController extends GetxController {
     await load();
   }
 
+  /// The frame to draw, decided in this order:
+  /// unknown metric, page loading or error, info sheet, the shared day state,
+  /// the trend request's state, then the metric's own frame.
   TrendsScreenState get screenState {
     if (unknownMetric.value) return TrendsScreenState.unknownMetric;
     switch (status.value) {
@@ -582,6 +626,24 @@ class TrendsController extends GetxController {
         return TrendsScreenState.notConfigured;
       case LoadStatus.ready:
         break;
+    }
+    if (infoSheet.value && period.value == TrendPeriod.day) {
+      return TrendsScreenState.hrvInfoSheet;
+    }
+    if (period.value == TrendPeriod.day) {
+      final shared = _sharedDayState;
+      if (shared != null) return shared;
+    } else if (_loadsTrend) {
+      switch (trendStatus.value) {
+        case LoadStatus.loading:
+          return TrendsScreenState.trendLoading;
+        case LoadStatus.failed:
+        case LoadStatus.notConfigured:
+          return TrendsScreenState.trendError;
+        case LoadStatus.ready:
+          break;
+      }
+      if (!_trendHasData) return TrendsScreenState.trendEmpty;
     }
     switch (metric.value) {
       case TrendsMetric.recovery:
@@ -611,9 +673,6 @@ class TrendsController extends GetxController {
           TrendPeriod.sixMonths => TrendsScreenState.stressSixMonths,
         };
       case TrendsMetric.hrv:
-        if (infoSheet.value && period.value == TrendPeriod.day) {
-          return TrendsScreenState.hrvInfoSheet;
-        }
         if (measuresVisible.value) {
           if (hrvMeasure.value == HrvMeasure.rmssd) {
             return TrendsScreenState.sdnnRmssd;
@@ -627,10 +686,7 @@ class TrendsController extends GetxController {
               : TrendsScreenState.sdnnSelected;
         }
         return switch (period.value) {
-          TrendPeriod.day =>
-            hrvDay.value?.points == 0
-                ? TrendsScreenState.hrvNoMinutes
-                : TrendsScreenState.hrvDay,
+          TrendPeriod.day => TrendsScreenState.hrvDay,
           TrendPeriod.week => TrendsScreenState.hrvWeek,
           TrendPeriod.month => TrendsScreenState.hrvMonth,
           TrendPeriod.sixMonths => TrendsScreenState.hrvSixMonths,
@@ -704,6 +760,128 @@ class TrendsController extends GetxController {
           TrendPeriod.sixMonths => TrendsScreenState.inBedSixMonths,
         };
     }
+  }
+
+  // Shared page states.
+
+  /// Whether a range period loads a trend request. Heart rate, Avg HR and
+  /// Efficiency keep their day-only frames on every period.
+  bool get _loadsTrend =>
+      metric.value != TrendsMetric.heartRate &&
+      metric.value != TrendsMetric.avgHr &&
+      metric.value != TrendsMetric.efficiency;
+
+  /// The selected metric's day summary, when the metric draws one.
+  ///
+  /// Load and Calories are left out because a null value there means no
+  /// workout and counts as 0, not a missing reading.
+  MetricDaySummary? get _sharedDaySummary => switch (metric.value) {
+    TrendsMetric.hrv => hrvDay.value,
+    TrendsMetric.rhr => rhrDay.value,
+    TrendsMetric.heartRate => heartRateDay.value,
+    TrendsMetric.spo2 => spo2Day.value,
+    TrendsMetric.breath => breathDay.value,
+    TrendsMetric.temp => tempDay.value?.minute,
+    TrendsMetric.avgHr => avgHrDay.value?.metric,
+    TrendsMetric.efficiency => efficiencyDay.value?.metric,
+    TrendsMetric.sleepHrs => sleepHrsDay.value?.metric,
+    TrendsMetric.inBed => inBedDay.value?.metric,
+    TrendsMetric.recovery ||
+    TrendsMetric.sleep ||
+    TrendsMetric.stress ||
+    TrendsMetric.load ||
+    TrendsMetric.calories => null,
+  };
+
+  /// Whether the selected metric draws a minute series, so a day with a
+  /// summary and no packets is the shared summary-only state.
+  bool get _hasMinuteSeries => switch (metric.value) {
+    TrendsMetric.hrv ||
+    TrendsMetric.heartRate ||
+    TrendsMetric.spo2 ||
+    TrendsMetric.breath ||
+    TrendsMetric.temp ||
+    TrendsMetric.avgHr => true,
+    _ => false,
+  };
+
+  /// The shared day state, in the order the frames decide it: no row, then a
+  /// row without the metric, then the metric without its minutes, then the
+  /// summary alone.
+  TrendsScreenState? get _sharedDayState {
+    final day = _sharedDaySummary;
+    if (day == null) return null;
+    if (!day.hasDay) return TrendsScreenState.noDayData;
+    if (day.value == null) return TrendsScreenState.dayNoReading;
+    if (day.seriesFailed) return TrendsScreenState.seriesError;
+    if (_hasMinuteSeries && day.points == 0) {
+      return TrendsScreenState.daySummaryOnly;
+    }
+    return null;
+  }
+
+  /// Whether the loaded range has at least one value. A summary can carry
+  /// served daily values without a filled count, so both are checked.
+  bool get _trendHasData => switch (metric.value) {
+    TrendsMetric.recovery => recoveryTrend.value?.average != null,
+    TrendsMetric.sleep => sleepTrend.value?.averageScore != null,
+    TrendsMetric.stress => stressTrend.value?.average != null,
+    TrendsMetric.hrv => _hasTrendValues(hrvTrend.value),
+    TrendsMetric.rhr => _hasTrendValues(rhrTrend.value),
+    TrendsMetric.spo2 => _hasTrendValues(spo2Trend.value),
+    TrendsMetric.breath => _hasTrendValues(breathTrend.value),
+    TrendsMetric.temp => _hasTrendValues(tempTrend.value),
+    TrendsMetric.load => loadTrend.value?.average != null,
+    TrendsMetric.calories => caloriesTrend.value?.average != null,
+    TrendsMetric.sleepHrs => _hasTrendValues(sleepHrsTrend.value),
+    TrendsMetric.inBed => _hasTrendValues(inBedTrend.value),
+    TrendsMetric.heartRate ||
+    TrendsMetric.avgHr ||
+    TrendsMetric.efficiency => true,
+  };
+
+  bool _hasTrendValues(MetricTrendSummary? trend) =>
+      trend != null &&
+      (trend.daysWithData > 0 ||
+          trend.dailyValues.any((value) => value != null));
+
+  /// The day pill beside the shared frames, or null when the band or the day
+  /// value is missing, or the metric has no pill rule.
+  ///
+  /// HRV reads higher as good: above the band is good, inside is normal and
+  /// below is low. Resting heart rate is inverted: below the band is good,
+  /// inside is normal and above is high.
+  MetricPill? get metricPill => switch (metric.value) {
+    TrendsMetric.hrv => _pill(
+      value: hrvDay.value?.value,
+      low: hrvBandLow,
+      high: hrvBandHigh,
+      higherIsBetter: true,
+    ),
+    TrendsMetric.rhr => _pill(
+      value: rhrDay.value?.value,
+      low: rhrBandLow,
+      high: rhrBandHigh,
+      higherIsBetter: false,
+    ),
+    _ => null,
+  };
+
+  MetricPill? _pill({
+    required double? value,
+    required double? low,
+    required double? high,
+    required bool higherIsBetter,
+  }) {
+    if (value == null || low == null || high == null) return null;
+    if (higherIsBetter) {
+      if (value > high) return MetricPill.good;
+      if (value < low) return MetricPill.low;
+      return MetricPill.normal;
+    }
+    if (value < low) return MetricPill.good;
+    if (value > high) return MetricPill.high;
+    return MetricPill.normal;
   }
 
   // Recovery day.

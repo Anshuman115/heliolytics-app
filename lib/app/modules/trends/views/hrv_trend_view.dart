@@ -38,6 +38,8 @@ class HrvTrendView extends StatelessWidget {
   Widget _day(BuildContext context) {
     final day = controller.hrvDay.value;
     final note = controller.noteFor(_noteRow);
+    final summaryOnly =
+        controller.screenState == TrendsScreenState.daySummaryOnly;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -47,7 +49,7 @@ class HrvTrendView extends StatelessWidget {
           value: controller.hrvTodayText,
           unit: 'ms',
         ),
-        if (controller.screenState != TrendsScreenState.hrvNoMinutes)
+        if (!summaryOnly)
           TrendStats(
             tiles: [
               ('AVG', controller.hrvDayAverageText),
@@ -56,7 +58,7 @@ class HrvTrendView extends StatelessWidget {
               ('PTS', controller.hrvDayPointsText),
             ],
           ),
-        if (controller.screenState == TrendsScreenState.hrvNoMinutes) ...[
+        if (summaryOnly) ...[
           _summaryOnly(context),
           const TdHandNote('summary only', size: TdHandNoteSize.h3),
         ] else ...[

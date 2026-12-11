@@ -365,7 +365,6 @@ class TrendsService {
       value: day?.hrvRmssd,
       samples: samples,
       hasDay: day != null,
-      band: day?.readinessBand,
       seriesFailed: seriesFailed,
     );
   }
@@ -385,7 +384,8 @@ class TrendsService {
   Future<MetricDaySummary> rhrDay(String dayKey) async {
     final from = shiftDayKey(dayKey, 1 - priorDays);
     final days = await _dailyMetrics.fetchRange(from: from, to: dayKey);
-    final value = _findDay(days, dayKey)?.restingHr;
+    final day = _findDay(days, dayKey);
+    final value = day?.restingHr;
     final baseline = _mean(
       days.map((day) => day.restingHr).whereType<double>(),
     );
@@ -394,6 +394,7 @@ class TrendsService {
       value: value,
       baseline: baseline,
       delta: value == null || baseline == null ? null : value - baseline,
+      hasDay: day != null,
     );
   }
 
@@ -443,7 +444,6 @@ class TrendsService {
       value: day?.spo2Avg,
       samples: samples,
       hasDay: day != null,
-      band: day?.readinessBand,
     );
   }
 
@@ -468,7 +468,6 @@ class TrendsService {
       value: day?.respRate,
       samples: samples,
       hasDay: day != null,
-      band: day?.readinessBand,
     );
   }
 
@@ -518,7 +517,6 @@ class TrendsService {
         samples: samples,
         baseline: baseline,
         hasDay: day != null,
-        band: day?.readinessBand,
       ),
       nightsInRange: nights == 0 ? null : nightsInRange,
     );
@@ -657,6 +655,7 @@ class TrendsService {
               value: sample.bpm.toDouble(),
             ),
         ],
+        hasDay: day != null,
       ),
       chip: avgHrChip(day?.avgHr, mean),
       mean: mean,
@@ -728,6 +727,7 @@ class TrendsService {
         value: value,
         baseline: baseline,
         delta: value == null || baseline == null ? null : value - baseline,
+        hasDay: day != null,
       ),
       night: SleepNightRows(
         score: day?.sleepScore ?? main?.score,
@@ -861,7 +861,6 @@ class TrendsService {
     double? baseline,
     double? delta,
     bool hasDay = true,
-    ReadinessBand? band,
     bool seriesFailed = false,
   }) {
     final values = [for (final sample in samples) sample.value];
@@ -882,7 +881,6 @@ class TrendsService {
       baseline: baseline,
       delta: delta,
       hasDay: hasDay,
-      band: band,
       seriesFailed: seriesFailed,
     );
   }
