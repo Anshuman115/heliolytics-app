@@ -20,6 +20,7 @@ class TdButton extends StatelessWidget {
     this.disabled = false,
     this.onPressed,
     this.height = 48,
+    this.radius = TdSize.rButton,
   });
 
   /// The 52 px button of the setup wizard screens.
@@ -30,13 +31,18 @@ class TdButton extends StatelessWidget {
     this.kind = ButtonKind.primary,
     this.disabled = false,
     this.onPressed,
-  }) : height = 52;
+    this.height = 52,
+    this.radius = TdSize.rButton,
+  });
 
   final double height;
 
   final String label;
   final IconData? icon;
   final ButtonKind kind;
+
+  /// The Pen quiet button on the failed day draws 44 px with the tile radius.
+  final double radius;
 
   /// Draws the Pen disabled treatment: a `well` fill with `dim` content.
   final bool disabled;
@@ -57,7 +63,7 @@ class TdButton extends StatelessWidget {
         height: height,
         decoration: BoxDecoration(
           color: primary ? colors.ac : colors.well,
-          borderRadius: BorderRadius.circular(TdSize.rButton),
+          borderRadius: BorderRadius.circular(radius),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

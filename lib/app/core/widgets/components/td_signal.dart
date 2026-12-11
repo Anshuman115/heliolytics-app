@@ -24,12 +24,22 @@ class TdSignal extends StatelessWidget {
     this.value,
     this.tone = SignalTone.normal,
     this.size = SignalSize.regular,
+    this.faded = false,
+    this.outlineColor,
   });
 
   final String label;
   final String? value;
   final SignalTone tone;
   final SignalSize size;
+
+  /// Draws the value in `dim`: the stale page shows readings it cannot vouch
+  /// for without hiding them.
+  final bool faded;
+
+  /// Draws [SignalTone.missing] as a solid 1 px outline in this colour, in
+  /// place of the dashed edge the component draws by default.
+  final Color? outlineColor;
 
   static const String _missingValue = '\u2014';
 
@@ -77,7 +87,7 @@ class TdSignal extends StatelessWidget {
         fontFamily: TdFont.fontSans,
         fontSize: compact ? TdSize.fsBodyLg : TdSize.fsValue,
         fontWeight: TdWeight.fwBold,
-        color: missing ? td.dim : (accent ? td.onac : td.ink),
+        color: missing ? td.dim : (accent ? td.onac : (faded ? td.dim : td.ink)),
       ),
     );
     // Pen centres the font's natural line inside the line box; Flutter scales
@@ -104,6 +114,19 @@ class TdSignal extends StatelessWidget {
       children: [labelText, valueText],
     );
 
+    if (missing && compact && outlineColor != null) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(TdSize.rLg),
+          border: Border.all(
+            color: outlineColor!,
+            width: 1,
+            strokeAlign: BorderSide.strokeAlignInside,
+          ),
+        ),
+        child: Padding(padding: padding, child: column),
+      );
+    }
     if (missing && compact) {
       return DottedBorder(
         options: RoundedRectDottedBorderOptions(

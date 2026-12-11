@@ -42,6 +42,19 @@ class DailyBundleCacheStorage {
     }
   }
 
+  /// The newest day with a cached bundle, or null when nothing is cached.
+  /// Day keys sort as dates, so the last key is the newest day.
+  Future<String?> newestDayKey() async {
+    final box = _box;
+    if (box == null || box.isEmpty) return null;
+    String? newest;
+    for (final key in box.keys) {
+      final day = key.toString();
+      if (newest == null || day.compareTo(newest) > 0) newest = day;
+    }
+    return newest;
+  }
+
   Future<void> clear() async {
     await _box?.clear();
   }

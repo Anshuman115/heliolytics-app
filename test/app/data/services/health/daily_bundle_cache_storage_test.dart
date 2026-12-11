@@ -42,6 +42,27 @@ void main() {
     expect(await storage.read('2026-08-01'), isNull);
   });
 
+  test('the newest cached day is the latest key', () async {
+    await storage.write(
+      '2026-07-30',
+      const DayBundle(day: DayMetric(dayKey: '2026-07-30')),
+    );
+    await storage.write(
+      '2026-08-01',
+      const DayBundle(day: DayMetric(dayKey: '2026-08-01')),
+    );
+    await storage.write(
+      '2026-07-28',
+      const DayBundle(day: DayMetric(dayKey: '2026-07-28')),
+    );
+
+    expect(await storage.newestDayKey(), '2026-08-01');
+  });
+
+  test('an empty cache has no newest day', () async {
+    expect(await storage.newestDayKey(), isNull);
+  });
+
   test('clear drops every entry', () async {
     await box.put('2026-08-01', 'not json');
 
