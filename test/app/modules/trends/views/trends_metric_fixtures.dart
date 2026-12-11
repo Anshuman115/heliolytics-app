@@ -19,6 +19,16 @@ DayNotes tempNotes() => const DayNotes(
   notes: {'trends.trends-temp.m': 'steady all month'},
 );
 
+/// The Pen's hand note lines for the Load row: one on the day and one on the
+/// month.
+DayNotes loadNotes() => const DayNotes(
+  dayKey: metricDayKey,
+  notes: {
+    'trends.trends-load.day': 'one hard run',
+    'trends.trends-load.m': 'two big days',
+  },
+);
+
 class MockYourNormalService extends Mock implements YourNormalService {}
 
 /// The Pen's usual bands. HRV comes from the info sheet (38–48 ms). RHR is
@@ -55,6 +65,7 @@ void _registerFallback() {
 Future<TrendsController> metricController({
   required TrendsMetric metric,
   required TrendPeriod period,
+  DayNotes? notes,
   bool measures = false,
   HrvMeasure hrvMeasure = HrvMeasure.rmssd,
   bool hrvNoMinutes = false,
@@ -64,6 +75,7 @@ Future<TrendsController> metricController({
   final controller = metricControllerSync(
     metric: metric,
     period: period,
+    notes: notes,
     measures: measures,
     hrvMeasure: hrvMeasure,
     hrvNoMinutes: hrvNoMinutes,
@@ -96,38 +108,31 @@ TrendsController metricControllerSync({
       period: any(named: 'period'),
     ),
   ).thenAnswer(
-    (invocation) async => hrvTrendFixture(
-      invocation.namedArguments[#period] as TrendPeriod,
-    ),
+    (invocation) async =>
+        hrvTrendFixture(invocation.namedArguments[#period] as TrendPeriod),
   );
-  when(
-    () => service.rhrDay(any()),
-  ).thenAnswer((_) async => rhrDayFixture());
+  when(() => service.rhrDay(any())).thenAnswer((_) async => rhrDayFixture());
   when(
     () => service.rhrTrend(
       dayKey: any(named: 'dayKey'),
       period: any(named: 'period'),
     ),
   ).thenAnswer(
-    (invocation) async => rhrTrendFixture(
-      invocation.namedArguments[#period] as TrendPeriod,
-    ),
+    (invocation) async =>
+        rhrTrendFixture(invocation.namedArguments[#period] as TrendPeriod),
   );
   when(
     () => service.heartRateDay(any()),
   ).thenAnswer((_) async => heartRateDayFixture());
-  when(
-    () => service.spo2Day(any()),
-  ).thenAnswer((_) async => spo2DayFixture());
+  when(() => service.spo2Day(any())).thenAnswer((_) async => spo2DayFixture());
   when(
     () => service.spo2Trend(
       dayKey: any(named: 'dayKey'),
       period: any(named: 'period'),
     ),
   ).thenAnswer(
-    (invocation) async => spo2TrendFixture(
-      invocation.namedArguments[#period] as TrendPeriod,
-    ),
+    (invocation) async =>
+        spo2TrendFixture(invocation.namedArguments[#period] as TrendPeriod),
   );
   when(
     () => service.breathDay(any()),
@@ -138,22 +143,28 @@ TrendsController metricControllerSync({
       period: any(named: 'period'),
     ),
   ).thenAnswer(
-    (invocation) async => breathTrendFixture(
-      invocation.namedArguments[#period] as TrendPeriod,
-    ),
+    (invocation) async =>
+        breathTrendFixture(invocation.namedArguments[#period] as TrendPeriod),
   );
-  when(
-    () => service.tempDay(any()),
-  ).thenAnswer((_) async => tempDayFixture());
+  when(() => service.tempDay(any())).thenAnswer((_) async => tempDayFixture());
   when(
     () => service.tempTrend(
       dayKey: any(named: 'dayKey'),
       period: any(named: 'period'),
     ),
   ).thenAnswer(
-    (invocation) async => tempTrendFixture(
-      invocation.namedArguments[#period] as TrendPeriod,
+    (invocation) async =>
+        tempTrendFixture(invocation.namedArguments[#period] as TrendPeriod),
+  );
+  when(() => service.loadDay(any())).thenAnswer((_) async => loadDayFixture());
+  when(
+    () => service.loadTrend(
+      dayKey: any(named: 'dayKey'),
+      period: any(named: 'period'),
     ),
+  ).thenAnswer(
+    (invocation) async =>
+        loadTrendFixture(invocation.namedArguments[#period] as TrendPeriod),
   );
   when(
     () => service.sdnn(
@@ -326,7 +337,20 @@ MetricTrendSummary spo2TrendFixture(TrendPeriod period) => switch (period) {
     min: 93,
     max: 99,
     days: 180,
-    line: const [96, 96.4, 96.2, 95.8, 96.1, 96.5, 96.3, 95.9, 96.2, 96.6, 96.4, 96.2],
+    line: const [
+      96,
+      96.4,
+      96.2,
+      95.8,
+      96.1,
+      96.5,
+      96.3,
+      95.9,
+      96.2,
+      96.6,
+      96.4,
+      96.2,
+    ],
   ),
 };
 
@@ -374,7 +398,18 @@ MetricTrendSummary breathTrendFixture(TrendPeriod period) => switch (period) {
     max: 16.4,
     days: 180,
     line: const [
-      14.4, 14.8, 14.6, 14.2, 14.5, 14.9, 14.7, 14.3, 14.6, 15.0, 14.8, 14.6,
+      14.4,
+      14.8,
+      14.6,
+      14.2,
+      14.5,
+      14.9,
+      14.7,
+      14.3,
+      14.6,
+      15.0,
+      14.8,
+      14.6,
     ],
   ),
 };
@@ -457,7 +492,28 @@ List<double> _breathWave(int days, double base) => [
     base + _offsets[index % _offsets.length] * 0.2,
 ];
 
-const _offsets = <double>[0, 2, 1, 3, 0, -1, 1, 2, 0, -2, 1, 2, 3, 1, 0, -1, -2, 0, 1, 2];
+const _offsets = <double>[
+  0,
+  2,
+  1,
+  3,
+  0,
+  -1,
+  1,
+  2,
+  0,
+  -2,
+  1,
+  2,
+  3,
+  1,
+  0,
+  -1,
+  -2,
+  0,
+  1,
+  2,
+];
 
 TempDaySummary tempDayFixture() => TempDaySummary(
   minute: MetricDaySummary(
@@ -510,7 +566,18 @@ MetricTrendSummary tempTrendFixture(TrendPeriod period) => switch (period) {
     days: 180,
     dailyValues: _sixMonthTempValues(),
     line: const [
-      0.1, 0.1, 0.61, 0.1, 0.1, -0.59, 0.1, 0.1, 0.61, 0.1, 0.1, 0.1,
+      0.1,
+      0.1,
+      0.61,
+      0.1,
+      0.1,
+      -0.59,
+      0.1,
+      0.1,
+      0.61,
+      0.1,
+      0.1,
+      0.1,
     ],
   ),
 };
@@ -575,3 +642,167 @@ MetricTrendSummary _bandedTrend({
   ],
   dailyValues: dailyValues,
 );
+
+LoadDaySummary loadDayFixture() => const LoadDaySummary(
+  metric: MetricDaySummary(
+    dayKey: metricDayKey,
+    value: 12.4,
+    baseline: 9.8,
+    delta: 2.6,
+  ),
+  steps: 11240,
+  zones1to3Sec: 7500,
+  zones4to5Sec: 1080,
+);
+
+MetricTrendSummary loadTrendFixture(TrendPeriod period) => switch (period) {
+  TrendPeriod.day => throw ArgumentError('Day uses loadDayFixture'),
+  TrendPeriod.week => _loadTrend(
+    from: '2026-11-24',
+    average: 10.6,
+    dailyValues: const [9, 8, 15, 2.6, 10, 14.2, 12.4],
+    points: const [6.5, 4.4, 8.1, 10.6, 7.0, 8.7, 12.4],
+  ),
+  TrendPeriod.month => _loadTrend(
+    from: '2026-11-01',
+    average: 9.8,
+    dailyValues: const [
+      2.6,
+      9,
+      9,
+      9,
+      2.6,
+      9,
+      2.6,
+      9,
+      2.6,
+      9,
+      15,
+      9,
+      9,
+      9,
+      15,
+      9,
+      9,
+      15,
+      2.6,
+      9,
+      2.6,
+      9,
+      15,
+      9,
+      9,
+      15,
+      2.6,
+      9,
+      15,
+      12.4,
+    ],
+    points: const [
+      2.6,
+      6.1,
+      4.4,
+      8.1,
+      2.9,
+      5.1,
+      9.0,
+      7.0,
+      3.6,
+      5.9,
+      10.2,
+      7.6,
+      4.4,
+      6.5,
+      8.7,
+      5.1,
+      7.3,
+      11.0,
+      8.5,
+      5.9,
+      3.9,
+      7.3,
+      9.5,
+      6.5,
+      4.4,
+      8.1,
+      10.6,
+      7.0,
+      8.7,
+      12.4,
+    ],
+  ),
+  TrendPeriod.sixMonths => _loadTrend(
+    from: '2026-06-04',
+    average: 9.1,
+    dailyValues: _sixMonthLoadValues(),
+    points: const [
+      2.6,
+      4.4,
+      5.1,
+      7.0,
+      10.2,
+      4.4,
+      5.1,
+      11.0,
+      3.9,
+      9.5,
+      8.1,
+      12.4,
+    ],
+  ),
+};
+
+MetricTrendSummary _loadTrend({
+  required String from,
+  required double average,
+  required List<double?> dailyValues,
+  required List<double> points,
+}) => MetricTrendSummary(
+  fromDayKey: from,
+  toDayKey: metricDayKey,
+  today: 12.4,
+  average: average,
+  min: 2.6,
+  max: 16,
+  daysWithData: dailyValues.length,
+  points: [
+    for (final value in points)
+      TrendPoint(
+        fromDayKey: metricDayKey,
+        toDayKey: metricDayKey,
+        value: value,
+      ),
+  ],
+  dailyValues: dailyValues,
+);
+
+/// 180 days whose twelve buckets read easy, steady, steady, hard, easy,
+/// steady, hard, steady, steady, steady, hard and steady. The day counts stay
+/// 34 hard, 102 steady and 44 easy like the Pen tiles.
+List<double?> _sixMonthLoadValues() => [
+  ..._loadBucket(low: 15),
+  ..._loadBucket(fair: 13, low: 2),
+  ..._loadBucket(fair: 13, low: 2),
+  ..._loadBucket(good: 12, fair: 3),
+  ..._loadBucket(low: 15),
+  ..._loadBucket(fair: 13, low: 2),
+  ..._loadBucket(good: 12, fair: 3),
+  ..._loadBucket(fair: 13, low: 2),
+  ..._loadBucket(fair: 13, low: 2),
+  ..._loadBucket(fair: 13, low: 2),
+  ..._loadBucket(good: 10, fair: 5, fairValue: 10),
+  ..._loadBucket(fair: 12, low: 2, tail: 12.4),
+];
+
+List<double?> _loadBucket({
+  int good = 0,
+  int fair = 0,
+  double fairValue = 9,
+  int low = 0,
+  double? tail,
+}) => [
+  ...List<double>.filled(good, 16),
+  ...List<double>.filled(fair, fairValue),
+  ...List<double>.filled(low, 2.6),
+  if (tail != null) tail,
+];
