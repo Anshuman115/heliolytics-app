@@ -2,6 +2,7 @@
 
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -12,6 +13,7 @@ import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 /// The page both health metric rows share: the top bar, the metric switcher,
 /// the period control, the row's own content and the bottom nav.
@@ -60,7 +62,10 @@ class HealthMetricsShell extends StatelessWidget {
               MetricSwitcher(labels: switcher),
               const MetricPeriodControl(),
               Expanded(child: content),
-              const TdNav(active: NavTab.trends),
+              TdNav(
+                active: NavTab.trends,
+                onTap: (tab) => Get.find<ShellNavController>().open(tab),
+              ),
             ],
           ),
         ),

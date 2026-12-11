@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
@@ -165,7 +166,10 @@ class TodayView extends GetView<TodayController> {
                   Expanded(
                     child: _content(base, gap: gap, edge: edge),
                   ),
-                  const TdNav(active: NavTab.today),
+                  TdNav(
+                    active: NavTab.today,
+                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                  ),
                 ],
               ),
             ),
