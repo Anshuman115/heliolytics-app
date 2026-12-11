@@ -50,6 +50,8 @@ import 'package:heliolytics/app/modules/stress/bindings/stress_binding.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
 import 'package:heliolytics/app/modules/all_metrics/bindings/all_metrics_binding.dart';
 import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_view.dart';
+import 'package:heliolytics/app/modules/today/bindings/your_week_binding.dart';
+import 'package:heliolytics/app/modules/today/views/your_week_view.dart';
 import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.dart';
@@ -134,6 +136,11 @@ abstract final class AppPages {
       Routes.allMetrics,
       () => const AllMetricsView(),
       binding: AllMetricsBinding(),
+    ),
+    _page(
+      Routes.yourWeek,
+      () => const YourWeekView(),
+      binding: YourWeekBinding(),
     ),
     _page(
       Routes.workoutSportChooser,

@@ -5,13 +5,16 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 
 /// The Your week states Pen draws (`today/your-week`).
@@ -51,12 +54,16 @@ class YourWeekController extends GetxController {
   YourWeekController({
     required WeekSummaryService week,
     required DailyMetricsService metrics,
+    required StepsService steps,
+    required ActivitiesService activities,
     required NotesService notes,
     required ConnectivityState connectivity,
     String? dayKey,
     DateTime Function()? now,
   }) : _week = week,
        _metrics = metrics,
+       _steps = steps,
+       _activities = activities,
        _notes = notes,
        _connectivity = connectivity,
        _now = now ?? DateTime.now {
@@ -65,6 +72,9 @@ class YourWeekController extends GetxController {
 
   /// The hand note slot the row carries; all its states share it.
   static const String noteSlot = 'today.your-week';
+
+  /// The hand note slot the week story page carries.
+  static const String storyNoteSlot = 'today.your-week.week-story-page';
 
   /// The days a week has.
   static const int weekDays = 7;
@@ -83,6 +93,8 @@ class YourWeekController extends GetxController {
 
   final WeekSummaryService _week;
   final DailyMetricsService _metrics;
+  final StepsService _steps;
+  final ActivitiesService _activities;
   final NotesService _notes;
   final ConnectivityState _connectivity;
   final DateTime Function() _now;
@@ -116,6 +128,12 @@ class YourWeekController extends GetxController {
 
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
+  /// The step goal the rings compare each day against, from `GET /api/steps`.
+  final RxnInt stepGoal = RxnInt();
+
+  /// The first workout's sport name for each day of the week.
+  final RxMap<String, String> sportByDay = <String, String>{}.obs;
+
   /// The screen drawn: the Today card, the week story or the day by day list.
   final Rx<YourWeekPage> page = YourWeekPage.todayWeek.obs;
 
@@ -135,9 +153,19 @@ class YourWeekController extends GetxController {
   /// The week's days, oldest first.
   List<WeekSummaryDay> get days => week.value?.days ?? const [];
 
-  int get recordedDays => days.where((day) => day.recorded).length;
+  int get recordedDays => week.value == null
+      ? 0
+      : recordedDaysOf(week.value!);
 
-  int get goalDays => days.where((day) => day.goalMet ?? false).length;
+  int get goalDays => week.value == null ? 0 : goalDaysOf(week.value!);
+
+  /// The days of a week that have a reading behind them.
+  static int recordedDaysOf(WeekSummary summary) =>
+      summary.days.where((day) => day.recorded).length;
+
+  /// The days of a week that reached their goal.
+  static int goalDaysOf(WeekSummary summary) =>
+      summary.days.where((day) => day.goalMet ?? false).length;
 
   int get weekSteps => days.fold(0, (sum, day) => sum + (day.steps ?? 0));
 
@@ -145,15 +173,38 @@ class YourWeekController extends GetxController {
 
   /// This week's steps over last week's; null without last week's total.
   double? get stepsRatio {
-    final last = lastWeekSteps;
-    if (last == null || last <= 0) return null;
-    return weekSteps / last;
+    final shown = week.value;
+    return shown == null ? null : ratioOf(shown);
   }
 
   /// The signed percent change against last week, for the row's right side.
   int? get stepsChangePct {
-    final ratio = stepsRatio;
+    final shown = week.value;
+    return shown == null ? null : changePctOf(shown);
+  }
+
+  /// The week's steps over last week's; null without last week's total.
+  static double? ratioOf(WeekSummary summary) {
+    final last = summary.lastWeek?.steps;
+    if (last == null || last <= 0) return null;
+    final steps = summary.days.fold(0, (sum, day) => sum + (day.steps ?? 0));
+    return steps / last;
+  }
+
+  /// The signed percent change of a week against the one before it.
+  static int? changePctOf(WeekSummary summary) {
+    final ratio = ratioOf(summary);
     return ratio == null ? null : ((ratio - 1) * 100).round();
+  }
+
+  /// The state a loaded week draws: too few days, a rough week, or the up card.
+  static YourWeekState stateOf(WeekSummary summary) {
+    if (recordedDaysOf(summary) <= tooFewDays) {
+      return YourWeekState.onlyFourDaysRecorded;
+    }
+    final ratio = ratioOf(summary);
+    if (ratio != null && ratio <= roughRatio) return YourWeekState.roughWeek;
+    return YourWeekState.sevenDaysUpOnLastWeek;
   }
 
   /// The steps an average recorded day had.
@@ -239,6 +290,17 @@ class YourWeekController extends GetxController {
   /// The server's hand note for the row, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
+  /// The server's hand note for the week story page, or null when it has
+  /// none.
+  String? get storyNote => dayNotes.value?.text(storyNoteSlot);
+
+  /// The sport the day's first workout was, for the day by day list.
+  String? sportFor(String dayKey) => sportByDay[dayKey];
+
+  /// True when the drawn week is the week today falls in; the week picker's
+  /// forward arrow stops here.
+  bool get isThisWeek => weekStart == weekStartFor(todayKey);
+
   /// The state Pen names, strongest first.
   YourWeekState get state {
     switch (status.value) {
@@ -258,11 +320,9 @@ class YourWeekController extends GetxController {
       case YourWeekPage.todayWeek:
         break;
     }
-    if (week.value == null) return YourWeekState.failedToLoad;
-    if (recordedDays <= tooFewDays) return YourWeekState.onlyFourDaysRecorded;
-    final ratio = stepsRatio;
-    if (ratio != null && ratio <= roughRatio) return YourWeekState.roughWeek;
-    return YourWeekState.sevenDaysUpOnLastWeek;
+    final shown = week.value;
+    if (shown == null) return YourWeekState.failedToLoad;
+    return stateOf(shown);
   }
 
   @override
@@ -279,6 +339,8 @@ class YourWeekController extends GetxController {
     final side = Future.wait([
       _readNotes(_dayKey.value, generation),
       _readMetrics(start, generation),
+      _readSteps(_dayKey.value, generation),
+      _readActivities(start, generation),
     ]);
     try {
       final summary = await _week.fetchWeek(start);
@@ -319,6 +381,8 @@ class YourWeekController extends GetxController {
     dayMetrics.clear();
     asleepMinsByDay.clear();
     dayNotes.value = null;
+    stepGoal.value = null;
+    sportByDay.clear();
     page.value = YourWeekPage.todayWeek;
     await load();
   }
@@ -372,5 +436,50 @@ class YourWeekController extends GetxController {
         error: error,
       );
     }
+  }
+
+  Future<void> _readSteps(String dayKey, int generation) async {
+    try {
+      final day = await _steps.fetchDay(dayKey);
+      if (generation != _generation) return;
+      stepGoal.value = day.goal;
+    } catch (error) {
+      if (generation != _generation) return;
+      stepGoal.value = null;
+      AppLogger.instance.log(
+        'Today your week goal failed',
+        tag: 'today',
+        error: error,
+      );
+    }
+  }
+
+  Future<void> _readActivities(String weekStart, int generation) async {
+    final List<ActivityMetric> activities;
+    try {
+      activities = await _activities.fetchRange(
+        weekStart,
+        shiftDayKey(weekStart, weekDays - 1),
+      );
+    } catch (error) {
+      if (generation != _generation) return;
+      sportByDay.clear();
+      AppLogger.instance.log(
+        'Today your week sports failed',
+        tag: 'today',
+        error: error,
+      );
+      return;
+    }
+    if (generation != _generation) return;
+    final workouts = activities
+        .where((activity) => activity.kind == ActivityKind.workout)
+        .toList()
+      ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    final first = <String, String>{};
+    for (final workout in workouts) {
+      first.putIfAbsent(workout.dayKey, () => workout.sportName);
+    }
+    sportByDay.assignAll(first);
   }
 }

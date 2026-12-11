@@ -84,11 +84,16 @@ class TodayBinding extends Bindings {
     notes: Get.find<NotesService>(),
   );
 
-  /// The week row, its story page and its day by day page.
-  static YourWeekController createYourWeek() => YourWeekController(
-    week: Get.find<WeekSummaryService>(),
-    metrics: Get.find<DailyMetricsService>(),
-    notes: Get.find<NotesService>(),
-    connectivity: Get.find<ConnectivityState>(),
-  );
+  /// The week row, its story page and its day by day page. [dayKey] opens the
+  /// page on another week; null draws the week of today.
+  static YourWeekController createYourWeek({String? dayKey}) =>
+      YourWeekController(
+        week: Get.find<WeekSummaryService>(),
+        metrics: Get.find<DailyMetricsService>(),
+        steps: Get.find<StepsService>(),
+        activities: Get.find<ActivitiesService>(),
+        notes: Get.find<NotesService>(),
+        connectivity: Get.find<ConnectivityState>(),
+        dayKey: dayKey,
+      );
 }

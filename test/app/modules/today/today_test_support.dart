@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
@@ -100,6 +101,7 @@ DayMetric dayMetric(
   double? stressAvg = 32,
   int? sleepDebtMin,
   int? sleepEfficiencyPct,
+  int? sleepMins,
 }) {
   return DayMetric(
     dayKey: dayKey,
@@ -113,7 +115,7 @@ DayMetric dayMetric(
     stressAvg: stressAvg,
     skinTempDeviationC: temp,
     sleepScore: 86,
-    sleepMins: 466,
+    sleepMins: sleepMins ?? 466,
     sleepDebtMin: sleepDebtMin,
     sleepEfficiencyPct: sleepEfficiencyPct,
     workoutCount: 1,
@@ -1591,3 +1593,205 @@ TodayFixture penBodyLoading() =>
 
 /// 17: the vitals request failed on its own.
 TodayFixture penBodyError() => penGoodMorning()..bodyFail = true;
+
+/// The moments page at [now], with the cards the moment needs.
+TodayFixture penMomentsFixture({
+  required DateTime now,
+  int readiness = 78,
+  Verdict verdict = Verdict.push,
+  int steps = 9210,
+  int energyNow = 54,
+  int recharged = 41,
+  int drained = 26,
+  bool recovered = false,
+  DateTime? readyAt,
+  int? hoursLeft,
+  double load = 12.4,
+  int hr = 56,
+  List<ActivityMetric>? activities,
+  List<ReadinessBand>? bands,
+}) {
+  return TodayFixture()
+    ..now = now
+    ..metric = ((key) {
+      final offset =
+          DateTime.parse(todayKey).difference(DateTime.parse(key)).inDays;
+      final pattern = bands ?? _momentBands;
+      final index = pattern.length - 1 - offset;
+      return dayMetric(
+        key,
+        readiness: readiness,
+        verdict: verdict,
+        steps: steps,
+        trainingLoad: load,
+        band: index >= 0 && index < pattern.length
+            ? pattern[index]
+            : ReadinessBand.good,
+      );
+    })
+    ..stepsDay = StepsDay(
+      dayKey: todayKey,
+      goal: 10000,
+      hourly: _momentHourly(now, steps),
+      asOfAt: now,
+    )
+    ..energy = EnergyDay(
+      dayKey: todayKey,
+      now: energyNow,
+      recharged: recharged,
+      drained: drained,
+      rechargeSplit: const EnergyRechargeSplit(sleep: 31, calmRest: 10),
+      drainSplit: const EnergyDrainSplit(movement: 18, stress: 3, awake: 1),
+      workoutProjection: const EnergyWorkoutProjection(
+        sportId: 'run',
+        steps: 5000,
+        workoutsCounted: 12,
+      ),
+      waking30: [
+        for (var index = 0; index < 10; index++)
+          EnergyWakingDay(
+            dayKey: '2026-11-2$index',
+            value: 58 + index % 6,
+            classification: index < 6
+                ? EnergyWakingBand.full
+                : index < 7
+                ? EnergyWakingBand.some
+                : null,
+          ),
+      ],
+    )
+    ..recovery = RecoveryTime(
+      dayKey: todayKey,
+      hoursLeft: hoursLeft ?? 18,
+      recovered: recovered,
+      readyAt: readyAt,
+    )
+    ..heartRate = MetricDaySummary(
+      dayKey: todayKey,
+      value: hr.toDouble(),
+      average: 62,
+      points: 1200,
+      latestAt: istAt(13, 10),
+      chart: const [
+        TrendChartPoint(x: 0, value: 56),
+        TrendChartPoint(x: 1, value: 56),
+        TrendChartPoint(x: 2, value: 56),
+        TrendChartPoint(x: 3, value: 57),
+        TrendChartPoint(x: 4, value: 57),
+        TrendChartPoint(x: 5, value: 56),
+        TrendChartPoint(x: 6, value: 56),
+        TrendChartPoint(x: 7, value: 56),
+        TrendChartPoint(x: 8, value: 55),
+        TrendChartPoint(x: 9, value: 56),
+        TrendChartPoint(x: 10, value: 56),
+        TrendChartPoint(x: 11, value: 56),
+        TrendChartPoint(x: 12, value: 57),
+        TrendChartPoint(x: 13, value: 56),
+        TrendChartPoint(x: 14, value: 56),
+        TrendChartPoint(x: 15, value: 56),
+        TrendChartPoint(x: 16, value: 56),
+        TrendChartPoint(x: 17, value: 56),
+      ],
+    )
+    ..activities = activities ?? _momentActivities()
+    ..recent = [
+      for (var index = 0; index < 12; index++)
+        ActivityMetric(
+          kind: ActivityKind.workout,
+          dayKey: dayKeyFor(istAt(17, 45, day: 30 - index * 2)),
+          startedAt: istAt(17, 45, day: 30 - index * 2),
+          endedAt: istAt(18, 30, day: 30 - index * 2),
+          durationSec: 2700,
+          sportType: 2,
+          sportName: 'Run',
+          hasDetail: true,
+          distanceM: 6100,
+        ),
+    ]
+    ..notes = const DayNotes(
+      dayKey: todayKey,
+      notes: {
+        'today.moments.waking': 'good morning',
+        'today.moments.midday': 'plenty left',
+        'today.moments.workout': 'good time for it',
+        'today.moments.after': 'settling',
+        'today.moments.evening': 'full day',
+        'today.moments.night': 'lights out soon',
+        'today.check-in': 'good morning',
+      },
+    );
+}
+
+const List<ReadinessBand> _momentBands = [
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.low,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.good,
+];
+
+/// The pen day's walks and runs, with the names the frames write.
+List<ActivityMetric> _momentActivities() => [
+  ActivityMetric(
+    kind: ActivityKind.workout,
+    dayKey: todayKey,
+    startedAt: istAt(7, 10),
+    endedAt: istAt(7, 52),
+    durationSec: 2520,
+    sportType: 2,
+    sportName: 'Run',
+    hasDetail: true,
+    distanceM: 6100,
+    maxHr: 162,
+  ),
+  ActivityMetric(
+    kind: ActivityKind.workout,
+    dayKey: todayKey,
+    startedAt: istAt(18, 5),
+    endedAt: istAt(18, 40),
+    durationSec: 2100,
+    sportType: 1,
+    sportName: 'Walk',
+    hasDetail: true,
+    distanceM: 1200,
+    maxHr: 128,
+  ),
+];
+
+/// A day of steps that peaks in the morning and climbs again after lunch.
+List<int> _momentHourly(DateTime now, int total) {
+  final hour = istWallClock(now).hour;
+  return [
+    for (var index = 0; index < 24; index++)
+      if (index <= hour && index >= 6)
+        600 + (index % 4) * 450
+      else if (index > hour && index <= 19)
+        0
+      else
+        0,
+  ];
+}

@@ -5,8 +5,10 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -60,12 +62,16 @@ void main() {
 
   late MockWeek week;
   late MockMetrics metrics;
+  late MockDailySteps steps;
+  late MockActivities activities;
   late MockNotes notes;
   late ConnectivityState connectivity;
 
   setUp(() {
     week = MockWeek();
     metrics = MockMetrics();
+    steps = MockDailySteps();
+    activities = MockActivities();
     notes = MockNotes();
     connectivity = ConnectivityState();
     when(() => week.fetchWeek(any())).thenAnswer((_) async => weekSummary());
@@ -75,6 +81,12 @@ void main() {
         to: any(named: 'to'),
       ),
     ).thenAnswer((_) async => const <DayMetric>[]);
+    when(() => steps.fetchDay(any())).thenAnswer(
+      (_) async => const StepsDay(dayKey: todayKey, goal: 10000),
+    );
+    when(
+      () => activities.fetchRange(any(), any()),
+    ).thenAnswer((_) async => const <ActivityMetric>[]);
     when(() => notes.fetchDay(any())).thenAnswer(
       (_) async => const DayNotes(
         dayKey: todayKey,
@@ -86,6 +98,8 @@ void main() {
   YourWeekController controller() => YourWeekController(
     week: week,
     metrics: metrics,
+    steps: steps,
+    activities: activities,
     notes: notes,
     connectivity: connectivity,
     now: fixedNow,
@@ -389,5 +403,62 @@ void main() {
     final withNight = await loaded();
     expect(withNight.asleepMins(todayKey), 450);
     expect(withNight.isTonight(todayKey), isFalse);
+  });
+
+  test('the story note reads its own slot', () async {
+    when(() => notes.fetchDay(any())).thenAnswer(
+      (_) async => const DayNotes(
+        dayKey: todayKey,
+        notes: {'today.your-week.week-story-page': 'a strong week'},
+      ),
+    );
+    final data = await loaded();
+    expect(data.storyNote, 'a strong week');
+  });
+
+  test('a day sport comes from that day activity', () async {
+    final wednesday = shiftDayKey(todayKey, 2);
+    when(() => activities.fetchRange(any(), any())).thenAnswer(
+      (_) async => [
+        ActivityMetric(
+          kind: ActivityKind.workout,
+          dayKey: wednesday,
+          startedAt: fixedNow(),
+          endedAt: fixedNow(),
+          durationSec: 2700,
+          sportType: 2,
+          sportName: 'Running',
+          hasDetail: false,
+        ),
+      ],
+    );
+    final data = await loaded();
+    expect(data.sportFor(wednesday), 'Running');
+    expect(data.sportFor(todayKey), isNull);
+  });
+
+  test('the goal comes from the shown day steps', () async {
+    when(() => steps.fetchDay(any())).thenAnswer(
+      (_) async => const StepsDay(dayKey: todayKey, goal: 7500),
+    );
+    final data = await loaded();
+    expect(data.stepGoal.value, 7500);
+  });
+
+  test('a past week reports it is not this week', () async {
+    final shown = await loaded();
+    expect(shown.isThisWeek, isTrue);
+    final past = YourWeekController(
+      week: week,
+      metrics: metrics,
+      steps: steps,
+      activities: activities,
+      notes: notes,
+      connectivity: connectivity,
+      now: fixedNow,
+      dayKey: shiftDayKey(todayKey, -7),
+    );
+    await past.load();
+    expect(past.isThisWeek, isFalse);
   });
 }

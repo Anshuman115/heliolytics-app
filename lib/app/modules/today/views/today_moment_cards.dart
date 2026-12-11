@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
-import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_moments_copy.dart';
@@ -994,113 +993,6 @@ class MomentsRecoveryCard extends StatelessWidget {
       ],
     );
   }
-}
-
-/// The YOUR WEEK card: seven goal rings and last week's line.
-class MomentsYourWeekCard extends StatelessWidget {
-  const MomentsYourWeekCard({super.key, required this.week});
-
-  final WeekSummary? week;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    final days = week?.days ?? const <WeekSummaryDay>[];
-    final goalDays = days.where((day) => day.goalMet ?? false).length;
-    return TodayCard(
-      height: TdSize.sp20 + TdSize.sp64 + (TdSize.sp18 + TdSize.sp1),
-      gap: TdSize.sp8,
-      children: [
-        SizedBox(
-          height: TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const TodayCaption(TodayMomentsCopy.yourWeek),
-              Text(
-                TodayMomentsCopy.weekOf,
-                style: todaySans(
-                  size: TdSize.fsXs,
-                  weight: TdWeight.fwBold,
-                  color: td.mut,
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(
-          height: (TdSize.sp40 + TdSize.sp1),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (var index = 0; index < 7; index++)
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: TdSize.sp4,
-                  children: [
-                    SizedBox(
-                      width: TdSize.sp26,
-                      height: TdSize.sp26,
-                      child: CustomPaint(
-                        painter: _WeekRingPainter(
-                          done: index < days.length &&
-                              (days[index].goalMet ?? false),
-                          colors: td,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][index],
-                      style: todaySans(
-                        size: TdSize.fsTiny,
-                        weight: index == 0
-                            ? TdWeight.fwBold
-                            : TdWeight.fwRegular,
-                        color: index == 0 ? td.ink : td.mut,
-                      ),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        ),
-        Text(
-          TodayMomentsCopy.lastWeekLine(goalDays),
-          style: todaySans(size: TdSize.fsXs, color: td.mut),
-        ),
-      ],
-    );
-  }
-}
-
-class _WeekRingPainter extends CustomPainter {
-  const _WeekRingPainter({required this.done, required this.colors});
-
-  final bool done;
-  final TdColors colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final td = colors;
-    final rect = Offset.zero & size;
-    canvas.drawOval(
-      rect,
-      Paint()
-        ..color = td.well
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawOval(
-      rect.deflate(TdSize.sp2),
-      Paint()
-        ..color = done ? td.ac : td.well
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = done ? TdSize.sp3 : TdSize.sp2,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_WeekRingPainter oldDelegate) =>
-      oldDelegate.done != done || oldDelegate.colors != colors;
 }
 
 /// The check-in card: the Feel scale with its five states and the compact

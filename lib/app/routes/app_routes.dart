@@ -57,6 +57,10 @@ abstract final class Routes {
   /// Today › All metrics.
   static const allMetrics = '/today/metrics';
 
+  /// Today › Your week story, with the day's week in the query:
+  /// /today/week?dayKey=2026-11-30.
+  static const yourWeek = '/today/week';
+
   static const workoutSportChooser = '/workouts/sport';
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';
@@ -85,6 +89,10 @@ abstract final class Routes {
   static String steps(String dayKey) =>
       '$healthSteps?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
+
+  /// A link to the week story page for the week [dayKey] falls in.
+  static String yourWeekFor(String dayKey) =>
+      '$yourWeek?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
 
   /// A link to the Trends frame for [metricId] on [dayKey]. The old metric ids
   /// from the health pages are accepted and mapped by the Trends controller.

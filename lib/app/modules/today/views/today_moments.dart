@@ -11,12 +11,16 @@ import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
+import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_moment_cards.dart';
 import 'package:heliolytics/app/modules/today/views/today_moments_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
+import 'package:heliolytics/app/modules/today/views/today_strap_alert.dart';
+import 'package:heliolytics/app/modules/today/views/your_week_card.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Today page as the Moments frames draw it: the hero for the moment the
 /// clock is in, then the cards that moment shows.
@@ -29,6 +33,7 @@ class TodayMomentsView extends StatelessWidget {
     this.tag,
     this.checkIn,
     this.forceMoment,
+    this.strapAlert,
   });
 
   final String? tag;
@@ -41,12 +46,21 @@ class TodayMomentsView extends StatelessWidget {
   /// Draws this moment whatever the clock says; the Pen frames use it.
   final TodayMoment? forceMoment;
 
+  /// The strap alert row's controller; null finds a registered one and draws
+  /// no row when none is registered.
+  final StrapAlertController? strapAlert;
+
   CheckInController get _checkIn =>
       checkIn ?? Get.find<CheckInController>();
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
+    final alert =
+        strapAlert ??
+        (Get.isRegistered<StrapAlertController>()
+            ? Get.find<StrapAlertController>()
+            : null);
     return Obx(() {
       final moment = forceMoment ?? controller.moment;
       return Container(
@@ -54,32 +68,44 @@ class TodayMomentsView extends StatelessWidget {
           color: td.bg,
           borderRadius: BorderRadius.circular(TdSize.rScreen),
         ),
-        padding: const EdgeInsets.fromLTRB(
-          TdSize.sp16,
-          TdSize.sp18,
-          TdSize.sp16,
-          TdSize.sp16,
-        ),
-        child: Column(
-          spacing: TdSize.sp10,
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            _TopBar(controller: controller),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  spacing: TdSize.sp8,
-                  children: _body(moment),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                TdSize.sp16,
+                TdSize.sp18,
+                TdSize.sp16,
+                TdSize.sp16,
+              ),
+              child: Column(
+                spacing: TdSize.sp10,
+                children: [
+                  _TopBar(controller: controller),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        spacing: TdSize.sp8,
+                        children: _body(moment, alert),
+                      ),
+                    ),
+                  ),
+                  const TdNav(active: NavTab.today),
+                ],
               ),
             ),
-            const TdNav(active: NavTab.today),
+            if (alert != null)
+              Positioned.fill(
+                child: StrapAlertSheetLayer(controller: alert),
+              ),
           ],
         ),
       );
     });
   }
 
-  List<Widget> _body(TodayMoment moment) => switch (moment) {
+  List<Widget> _body(TodayMoment moment, StrapAlertController? alert) =>
+      switch (moment) {
     TodayMoment.waking => [
       _WakingHero(controller: controller),
       MomentsCheckInCard(controller: _checkIn),
@@ -106,6 +132,7 @@ class TodayMomentsView extends StatelessWidget {
     ],
     TodayMoment.midday => [
       _MiddayHero(controller: controller),
+      if (alert != null) StrapAlertCard(controller: alert),
       _Pair(
         left: MomentsRecoveryCard(
           score: controller.readiness,
@@ -233,7 +260,14 @@ class TodayMomentsView extends StatelessWidget {
         session: controller.mainSleep,
         score: controller.sleepScore,
       ),
-      MomentsYourWeekCard(week: controller.weekSummary.value),
+      YourWeekCard(
+        week: controller.weekSummary.value,
+        dayKey: controller.selectedDayKey.value,
+        stepGoal: controller.stepsGoal,
+        onOpen: () => Get.toNamed<void>(
+          Routes.yourWeekFor(controller.selectedDayKey.value),
+        ),
+      ),
     ],
     TodayMoment.night => [
       _NightHero(controller: controller),

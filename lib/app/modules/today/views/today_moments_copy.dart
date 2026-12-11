@@ -39,8 +39,6 @@ abstract final class TodayMomentsCopy {
   static const String readyBy = 'Ready by';
   static const String now = 'Now';
   static const String recovered = 'Recovered';
-  static const String yourWeek = 'YOUR WEEK';
-  static const String weekOf = 'Week 1 of 7';
   static const String stick = 'Solid night';
   static const String bpm = 'bpm';
   static const String bpmNow = 'bpm now';
@@ -143,10 +141,6 @@ abstract final class TodayMomentsCopy {
     if (score == null || length == null) return length ?? '';
     return '$score · $length';
   }
-
-  /// `Last week: 5 of 7 days at goal`.
-  static String lastWeekLine(int goalDays) =>
-      'Last week: $goalDays of 7 days at goal';
 
   static String grouped(int? value) {
     if (value == null) return '';
