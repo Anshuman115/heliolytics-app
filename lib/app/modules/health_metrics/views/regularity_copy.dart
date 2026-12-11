@@ -38,10 +38,7 @@ abstract final class RegularityCopy {
   static const String bandFair = 'Fair';
   static const String bandIrregular = 'Irregular';
 
-  // The index chip and the learning pill.
-  static const String chipRegular = 'Regular';
-  static const String chipIrregular = 'Irregular';
-  static const String chipFair = 'Fair';
+  // The learning pill.
 
   /// `3 of 5 nights`: the chip a day with too few worn nights draws.
   static String nightsCount(int nights, int of) => '$nights of $of nights';

@@ -202,11 +202,17 @@ class DistanceController extends GetxController {
 
   /// Reads the day's distance as the page's required data, and the steps, the
   /// activities and the profile beside it. Only the distance read decides the
-  /// page's failed state; the others leave their value null and are logged.
+  /// page's failed state; the others leave their value empty and are logged.
+  /// Starting a load clears the side reads of the day it replaces, so the new
+  /// day never renders the prior day's steps, activities or note, and a
+  /// failed side read leaves its value empty rather than the old day's.
   Future<void> load() async {
     final generation = ++_generation;
     final key = dayKey.value;
     status.value = LoadStatus.loading;
+    steps.value = null;
+    activities.clear();
+    dayNotes.value = null;
     final stepsRead = _readSteps(generation, key);
     final activitiesRead = _readActivities(generation, key);
     final profileRead = _readProfile(generation, key);

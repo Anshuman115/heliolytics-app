@@ -122,6 +122,31 @@ void main() {
       expect(find.byType(Opacity), findsWidgets);
     });
 
+    testWidgets('${mode.name}: a failed chart read shows its retry', (
+      tester,
+    ) async {
+      final fixture = YourNormalFixture.trendFails();
+      fixture.put();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SizedBox.fromSize(
+            size: const Size(360, 760),
+            child: themed(mode, TdDayState.on, const YourNormalView()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(YourNormalCopy.chartUnavailable), findsOneWidget);
+      expect(find.text(YourNormalCopy.chartRetry), findsOneWidget);
+    });
+
     testWidgets('${mode.name}: a pending read draws the skeleton', (
       tester,
     ) async {

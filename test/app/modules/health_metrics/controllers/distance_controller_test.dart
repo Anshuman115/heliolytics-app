@@ -233,4 +233,49 @@ void main() {
     expect(controller.pageState, DistancePageState.fromRoute);
     expect(controller.status.value, LoadStatus.ready);
   });
+
+  test('the next day keeps no old steps or note when its side reads fail', () async {
+    final fixture = DistanceFixture.dayTotal();
+    final controller = fixture.create();
+    await controller.load();
+    expect(controller.stepsTotal, 11240);
+    expect(controller.note, 'phone came along');
+
+    when(() => fixture.health.fetchDistance('2026-12-01')).thenAnswer(
+      (_) async => const DistanceDay(
+        dayKey: '2026-12-01',
+        totalM: 5000,
+        strideM: 0.7,
+        routeIds: ['act_01J'],
+      ),
+    );
+    when(() => fixture.steps.fetchDay('2026-12-01')).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/steps',
+      ),
+    );
+    when(() => fixture.activityService.fetchDay('2026-12-01')).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/activities',
+      ),
+    );
+    when(() => fixture.notes.fetchDay('2026-12-01')).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/notes',
+      ),
+    );
+
+    await controller.setDay('2026-12-01');
+
+    expect(controller.dayKey.value, '2026-12-01');
+    expect(controller.totalM, 5000);
+    expect(controller.status.value, LoadStatus.ready);
+    expect(controller.stepsTotal, 0);
+    expect(controller.activities, isEmpty);
+    expect(controller.routeActivity, isNull);
+    expect(controller.note, isNull);
+  });
 }

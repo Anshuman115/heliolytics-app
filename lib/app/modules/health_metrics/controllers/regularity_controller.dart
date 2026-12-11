@@ -22,24 +22,25 @@ enum RegularityPageState {
   failed,
   offline,
   notEnoughNights,
-  irregular,
   scored,
 }
 
-/// The three words the index and the 30-night dots share.
+/// The three words the 30-night strip dots share. Ticket 051's strip cutoffs
+/// only: the hero carries no band until the server sends one.
 enum RegularityBand {
   regular,
   fair,
   irregular;
 
-  /// The lowest index in the regular band.
+  /// The lowest strip score in the regular band.
   static const int regularFloor = 70;
 
-  /// The lowest index in the fair band.
+  /// The lowest strip score in the fair band.
   static const int fairFloor = 50;
 
-  /// The band for a 0 to 100 score: 70 and above is regular, 50 to 69 fair,
-  /// below 50 irregular. A score the server does not send has no band.
+  /// The strip band for a 0 to 100 nightly score: 70 and above is regular,
+  /// 50 to 69 fair, below 50 irregular. A score the server does not send has
+  /// no band.
   static RegularityBand? fromScore(int? score) {
     if (score == null) return null;
     if (score >= regularFloor) return regular;
@@ -112,12 +113,17 @@ class RegularityController extends GetxController {
   final Rxn<RegularityDay> regularity = Rxn<RegularityDay>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
+  /// Counts loads so a slow earlier reply cannot replace a newer one, on the
+  /// same day as much as on a new day.
+  int _generation = 0;
+
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
   /// The page state Pen names, in a fixed priority order: the request first,
-  /// then the saved copy, then a day with too few nights, then the index
-  /// band.
+  /// then the saved copy, then a day with too few nights. The hero carries no
+  /// band word: the server sends no hero band yet, so the page never judges
+  /// the index itself.
   RegularityPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
@@ -130,23 +136,18 @@ class RegularityController extends GetxController {
     }
     if (regularity.value == null) return RegularityPageState.failed;
     if (_connectivity.offline.value) return RegularityPageState.offline;
-    if (index == null || nightsUsed < minNights) {
-      return RegularityPageState.notEnoughNights;
-    }
-    if (band == RegularityBand.irregular) {
-      return RegularityPageState.irregular;
-    }
+    if (!hasEnoughNights) return RegularityPageState.notEnoughNights;
     return RegularityPageState.scored;
   }
 
   int? get index => regularity.value?.index;
 
-  RegularityBand? get band => RegularityBand.fromScore(index);
-
   int get nightsUsed => regularity.value?.nightsUsed ?? 0;
 
   int get minNights => regularity.value?.minNights ?? 5;
 
+  /// True when the day carries an index built from at least [minNights]
+  /// nights; the one predicate both [pageState] and the tests read.
   bool get hasEnoughNights => index != null && nightsUsed >= minNights;
 
   String? get usualOnset => regularity.value?.usual?.onset;
@@ -210,32 +211,39 @@ class RegularityController extends GetxController {
   Future<void> setDay(String day) async {
     if (day == dayKey.value) return;
     dayKey.value = day;
+    // The note belongs to the day it was read for; a failed read for the new
+    // day must not leave the old day's note on screen.
+    dayNotes.value = null;
     await load();
   }
 
   void retry() => unawaited(load());
 
   /// Reads the day's index, its nights and the hand note in parallel. A note
-  /// failure leaves the note null.
+  /// failure keeps the same day's note ([setDay] clears it on a day change).
+  /// Every reply checks the load's
+  /// generation before it commits, so a slower earlier load, same day
+  /// included, never replaces a newer one.
   Future<void> load() async {
+    final generation = ++_generation;
     status.value = LoadStatus.loading;
     final key = dayKey.value;
-    final notes = _readNotes(key);
+    final notes = _readNotes(generation, key);
     try {
       final day = await _health.fetchRegularity(key);
-      if (key != dayKey.value) return;
+      if (generation != _generation) return;
       regularity.value = day;
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
-      if (key != dayKey.value) return;
+      if (generation != _generation) return;
       status.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
     } catch (_) {
-      if (key != dayKey.value) return;
+      if (generation != _generation) return;
       status.value = LoadStatus.failed;
     }
-    if (key != dayKey.value) return;
+    if (generation != _generation) return;
     await notes;
   }
 
@@ -295,10 +303,11 @@ class RegularityController extends GetxController {
     return hour * 60 + minute;
   }
 
-  Future<void> _readNotes(String key) async {
+  Future<void> _readNotes(int generation, String key) async {
     try {
       final notes = await _notes.fetchDay(key);
-      if (key == dayKey.value) dayNotes.value = notes;
+      if (generation != _generation) return;
+      dayNotes.value = notes;
     } catch (error) {
       AppLogger.instance.log(
         'Regularity notes failed',

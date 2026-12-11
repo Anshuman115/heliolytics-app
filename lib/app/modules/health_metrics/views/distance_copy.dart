@@ -11,9 +11,17 @@ abstract final class DistanceCopy {
   static const int periodDay = 0;
 
   // The hero.
-  static const String caption = 'DISTANCE \u00b7 TODAY';
+  static const String label = 'DISTANCE';
+  static const String todayLabel = 'TODAY';
   static const String atLabel = 'AT';
   static const String unit = 'km';
+
+  /// `DISTANCE · TODAY` on IST today, else `DISTANCE · MON 30 NOV` in the
+  /// selected day's existing label format.
+  static String captionFor(bool isToday, String dayLabel) =>
+      isToday ? '$label \u00b7 $todayLabel' : '$label \u00b7 $dayLabel';
+
+  static const String caption = '$label \u00b7 $todayLabel';
 
   static String savedCaption(String clock) => 'DISTANCE \u00b7 $atLabel $clock';
 
