@@ -558,11 +558,50 @@ List<String> _lastSevenDays() => [
   for (var offset = 6; offset >= 0; offset--) _dayKeyAt(29 - offset),
 ];
 
-List<HeartPointsDayTotal> _heartTotals30(int todayTotal) => [
-  for (var index = 0; index < 30; index++)
+/// The 30 day bands Pen draws on the two week rows, oldest first.
+const List<String> _penHealthBands = [
+  'close',
+  'met',
+  'close',
+  'met',
+  'met',
+  'close',
+  'close',
+  'close',
+  'met',
+  'met',
+  'close',
+  'low',
+  'close',
+  'met',
+  'met',
+  'met',
+  'close',
+  'close',
+  'met',
+  'close',
+  'close',
+  'met',
+  'met',
+  'met',
+  'close',
+  'close',
+  'met',
+  'met',
+  'close',
+  // The day the page shows; the controller draws it as the haloed dot.
+  'met',
+];
+
+List<HeartPointsDayTotal> _heartTotals30() => [
+  for (var index = 0; index < _penHealthBands.length; index++)
     HeartPointsDayTotal(
       dayKey: _dayKeyAt(index),
-      total7: index == 29 ? todayTotal : 20 + (index * 7) % 95,
+      total7: switch (_penHealthBands[index]) {
+        'met' => 104,
+        'low' => 64,
+        _ => 88,
+      },
     ),
 ];
 
@@ -577,7 +616,7 @@ List<HeartPointsPerDay> _heartDays7(List<int> points) {
 /// The week Pen draws: 86 of 100, 14 to go, four sources, seven bars.
 HeartPointsDay _heartDay() => HeartPointsDay(
   dayKey: healthDayKey,
-  points: 14,
+  points: 12,
   total7: 86,
   aim: 100,
   sources: const [
@@ -596,8 +635,8 @@ HeartPointsDay _heartDay() => HeartPointsDay(
     ),
     HeartPointsSource(kind: 'everyday', label: 'Everyday', points: 18),
   ],
-  days7: _heartDays7(const [12, 9, 8, 14, 11, 18, 14]),
-  series30: _heartTotals30(86),
+  days7: _heartDays7(const [12, 0, 18, 9, 14, 21, 12]),
+  series30: _heartTotals30(),
 );
 
 /// Builds the Heart points data for one Pen state over mock services.
@@ -622,12 +661,11 @@ class HeartPointsFixture {
   /// No points in the last seven days.
   factory HeartPointsFixture.noneYet({String? note = 'a brisk walk counts'}) =>
       HeartPointsFixture._(
-        day: HeartPointsDay(
+        day: const HeartPointsDay(
           dayKey: healthDayKey,
           points: 0,
           total7: 0,
           aim: 100,
-          series30: _heartTotals30(0),
         ),
         note: note,
       );
@@ -644,7 +682,7 @@ class HeartPointsFixture {
       total7: 74,
       aim: 100,
       days7: _heartDays7(const [8, 10, 6, 12, 9, 23, 6]),
-      series30: _heartTotals30(74),
+      series30: _heartTotals30(),
     ),
     offlineAt: healthIst(9, 40),
   );
@@ -704,11 +742,15 @@ class HeartPointsFixture {
   }
 }
 
-List<ActiveMinutesDayTotal> _activeTotals30(int todayTotal) => [
-  for (var index = 0; index < 30; index++)
+List<ActiveMinutesDayTotal> _activeTotals30() => [
+  for (var index = 0; index < _penHealthBands.length; index++)
     ActiveMinutesDayTotal(
       dayKey: _dayKeyAt(index),
-      total7: index == 29 ? todayTotal : 90 + (index * 11) % 90,
+      total7: switch (_penHealthBands[index]) {
+        'met' => 164,
+        'low' => 96,
+        _ => 132,
+      },
     ),
 ];
 
@@ -724,26 +766,27 @@ List<ActiveMinutesDaySplit> _activeDays7(List<(int, int)> minutes) {
   ];
 }
 
-/// A week of moderate and vigorous minutes summing to 164 minutes weighted.
+/// The week Pen draws at or above the aim: 164 of 150, met on the Sunday
+/// before the frame's day.
 const List<(int, int)> _penMinuteWeek = [
-  (14, 0),
-  (18, 2),
-  (10, 0),
-  (20, 4),
-  (6, 1),
-  (16, 2),
-  (38, 12),
+  (18, 0),
+  (12, 6),
+  (10, 4),
+  (8, 4),
+  (13, 7),
+  (21, 8),
+  (11, 8),
 ];
 
-/// A week summing to 118 minutes weighted.
+/// The week Pen draws below the aim: 118 of 150, 32 to go.
 const List<(int, int)> _steadyMinuteWeek = [
-  (10, 0),
-  (12, 1),
-  (8, 0),
-  (14, 2),
-  (6, 0),
-  (10, 1),
-  (38, 6),
+  (12, 0),
+  (14, 7),
+  (0, 0),
+  (9, 5),
+  (16, 0),
+  (12, 9),
+  (12, 10),
 ];
 
 /// Builds the Active minutes data for one Pen state over mock services.
@@ -779,13 +822,16 @@ class ActiveMinutesFixture {
           dayKey: healthDayKey,
           moderate: 14,
           vigorous: 9,
-          hourly: const [ActiveMinutesHour(hour: 7, moderate: 14, vigorous: 9)],
+          hourly: const [
+            ActiveMinutesHour(hour: 7, moderate: 9, vigorous: 13),
+            ActiveMinutesHour(hour: 18, moderate: 12, vigorous: 0),
+          ],
           total7: 164,
           aim: 150,
           fromHrMin: 12,
           aimMetOn: '2026-11-29',
           days7: _activeDays7(_penMinuteWeek),
-          series30: _activeTotals30(164),
+          series30: _activeTotals30(),
         ),
         note: note,
         period: ActiveMinutesPeriod.day,
@@ -877,5 +923,5 @@ ActiveMinutesDay _activeWeek(
   aim: 150,
   aimMetOn: aimMetOn,
   days7: _activeDays7(days),
-  series30: _activeTotals30(total7),
+  series30: _activeTotals30(),
 );

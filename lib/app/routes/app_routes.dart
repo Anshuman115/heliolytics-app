@@ -75,6 +75,12 @@ abstract final class Routes {
   /// Health metrics › Steps, with the same day query.
   static const healthSteps = '/health/steps';
 
+  /// Health metrics › Heart points, with the same day query.
+  static const healthHeartPoints = '/health/heart-points';
+
+  /// Health metrics › Active minutes, with the same day query.
+  static const healthActiveMinutes = '/health/active-minutes';
+
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
@@ -84,6 +90,10 @@ abstract final class Routes {
       '$healthEnergy?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String steps(String dayKey) =>
       '$healthSteps?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String heartPoints(String dayKey) =>
+      '$healthHeartPoints?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String activeMinutes(String dayKey) =>
+      '$healthActiveMinutes?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
 
   /// A link to the Trends frame for [metricId] on [dayKey]. The old metric ids

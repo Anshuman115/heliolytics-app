@@ -59,6 +59,9 @@ void main() {
     expect(controller.total7, 164);
     expect(controller.gapToAim, isNull);
     expect(controller.aimMetOn, '2026-11-29');
+    expect(controller.aimMetWeekday, 'Sunday');
+    expect(controller.dayLetter('2026-11-30'), 'M');
+    expect(controller.dayLetter('not-a-day'), '');
     expect(controller.note, 'met this week');
   });
 
@@ -91,19 +94,18 @@ void main() {
     },
   );
 
-  test('the stacked bars weight vigorous minutes twice', () async {
+  test('the stacked bars weight vigorous minutes twice on a fixed scale', () async {
     final controller = await _load(ActiveMinutesFixture.weekVs150());
 
     final bars = controller.bars7;
-    expect(controller.maxDayMinutes, 50);
     expect(bars, hasLength(7));
-    expect(bars.last.weighted, 50);
-    expect(bars.last.fraction, 1);
-    expect(bars.last.moderateShare, closeTo(38 / 50, 0.0001));
-    expect(bars.last.vigorousShare, closeTo(12 / 50, 0.0001));
-    expect(bars[3].weighted, 18);
-    expect(bars[3].moderateShare, closeTo(14 / 18, 0.0001));
-    expect(bars[3].vigorousShare, closeTo(4 / 18, 0.0001));
+    expect(bars.last.weighted, 32);
+    expect(bars.last.fraction, closeTo(32 / 40, 0.0001));
+    expect(bars.last.moderateShare, closeTo(12 / 32, 0.0001));
+    expect(bars.last.vigorousShare, closeTo(20 / 32, 0.0001));
+    expect(bars[3].weighted, 19);
+    expect(bars[3].moderateShare, closeTo(9 / 19, 0.0001));
+    expect(bars[3].vigorousShare, closeTo(10 / 19, 0.0001));
     expect(bars.last.isSelectedDay, isTrue);
   });
 
@@ -116,8 +118,16 @@ void main() {
     expect(controller.vigorous, 9);
     expect(controller.weightedDay, 32);
     expect(controller.fromHrMin, 12);
-    expect(controller.hourlyWeighted(controller.hourly.single), 32);
-    expect(controller.maxHourlyWeighted, 32);
+    expect(controller.hourlyWeighted(controller.hourly.first), 35);
+    expect(controller.hourlyWeighted(controller.hourly.last), 12);
+    expect(
+      controller.hourlyModerateFraction(controller.hourly.first),
+      closeTo(9 / 40, 0.0001),
+    );
+    expect(
+      controller.hourlyVigorousFraction(controller.hourly.first),
+      closeTo(26 / 40, 0.0001),
+    );
     expect(controller.note, 'the run did most');
   });
 

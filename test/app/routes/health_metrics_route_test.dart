@@ -10,9 +10,11 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
@@ -20,14 +22,19 @@ import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/heart_points_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/active_minutes_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/heart_points_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -58,6 +65,31 @@ class _StubSteps extends StepsService {
   Future<StepsDay> fetchDay(String dayKey) async {
     fetched.add(dayKey);
     return StepsDay(dayKey: dayKey, goal: 10000, usualByNow: 6100);
+  }
+}
+
+class _StubHealthMetrics extends HealthMetricsService {
+  _StubHealthMetrics() : super(ApiConfigStorage(_MemoryStore()));
+
+  final List<String> heartFetched = [];
+  final List<String> activeFetched = [];
+
+  @override
+  Future<HeartPointsDay> fetchHeartPoints(String dayKey) async {
+    heartFetched.add(dayKey);
+    return HeartPointsDay(dayKey: dayKey, points: 12, total7: 86, aim: 100);
+  }
+
+  @override
+  Future<ActiveMinutesDay> fetchActiveMinutes(String dayKey) async {
+    activeFetched.add(dayKey);
+    return ActiveMinutesDay(
+      dayKey: dayKey,
+      moderate: 12,
+      vigorous: 10,
+      total7: 118,
+      aim: 150,
+    );
   }
 }
 
@@ -139,6 +171,7 @@ void main() {
   late _StubSteps steps;
   late _StubNotes notes;
   late _StubMetrics metrics;
+  late _StubHealthMetrics healthMetrics;
 
   setUp(() {
     container = ProviderContainer(
@@ -158,6 +191,8 @@ void main() {
     Get.put<NotesService>(notes);
     metrics = _StubMetrics();
     Get.put<DailyMetricsService>(metrics);
+    healthMetrics = _StubHealthMetrics();
+    Get.put<HealthMetricsService>(healthMetrics);
   });
 
   tearDown(() {
@@ -178,7 +213,9 @@ void main() {
           ...AppPages.pages.where(
             (page) =>
                 page.name == Routes.healthEnergy ||
-                page.name == Routes.healthSteps,
+                page.name == Routes.healthSteps ||
+                page.name == Routes.healthHeartPoints ||
+                page.name == Routes.healthActiveMinutes,
           ),
         ],
       ),
@@ -217,5 +254,38 @@ void main() {
     expect(controller.total, 7480);
     expect(steps.fetched, ['2026-11-30']);
     expect(metrics.fetched, ['2026-11-30']);
+  });
+
+  testWidgets('the heart points route opens the page for the day in the query', (
+    tester,
+  ) async {
+    await open(tester);
+
+    Get.toNamed<void>(Routes.heartPoints('2026-11-30'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(HeartPointsView), findsOneWidget);
+    final controller = Get.find<HeartPointsController>();
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.pageState, HeartPointsPageState.sevenDayTotal);
+    expect(controller.total7, 86);
+    expect(healthMetrics.heartFetched, ['2026-11-30']);
+    expect(notes.fetched, ['2026-11-30']);
+  });
+
+  testWidgets('the active minutes route opens the page for the day in the '
+      'query', (tester) async {
+    await open(tester);
+
+    Get.toNamed<void>(Routes.activeMinutes('2026-11-30'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ActiveMinutesView), findsOneWidget);
+    final controller = Get.find<ActiveMinutesController>();
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.pageState, ActiveMinutesPageState.weekVs150);
+    expect(controller.total7, 118);
+    expect(healthMetrics.activeFetched, ['2026-11-30']);
+    expect(notes.fetched, ['2026-11-30']);
   });
 }

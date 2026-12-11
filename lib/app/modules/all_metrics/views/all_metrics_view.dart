@@ -738,6 +738,10 @@ class AllMetricsView extends GetView<AllMetricsController> {
     AllMetricId.skinTemp => Routes.metric(controller.selectedDayKey, 'temp'),
     AllMetricId.breath => Routes.metric(controller.selectedDayKey, 'breath'),
     AllMetricId.stress => Routes.stress(controller.selectedDayKey),
+    AllMetricId.heartPoints => Routes.heartPoints(controller.selectedDayKey),
+    AllMetricId.activeMinutes => Routes.activeMinutes(
+      controller.selectedDayKey,
+    ),
     _ => null,
   };
 }

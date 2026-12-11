@@ -11,6 +11,8 @@ import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/core/widgets/td_screen.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/metric_band.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 
 /// The page both health metric rows share: the top bar, the metric switcher,
@@ -64,6 +66,51 @@ class HealthMetricsShell extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A routed Health metrics page: [TdScreen] owns the scroll view and the
+/// bottom nav sits under the row's content.
+class HealthMetricsPage extends StatelessWidget {
+  const HealthMetricsPage({
+    super.key,
+    required this.status,
+    this.statusMuted = false,
+    required this.switcher,
+    this.period = const MetricPeriodControl(),
+    required this.content,
+    this.onInfo,
+  });
+
+  final String status;
+  final bool statusMuted;
+  final List<String> switcher;
+  final Widget period;
+  final Widget content;
+  final VoidCallback? onInfo;
+
+  @override
+  Widget build(BuildContext context) {
+    return TdScreen(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          TdTopBar(
+            kind: TopBarKind.trends,
+            title: HealthMetricsCopy.pageTitle,
+            status: status,
+            statusDotColor: statusMuted ? context.td.dim : null,
+            onInfo: onInfo,
+          ),
+          MetricSwitcher(labels: switcher),
+          period,
+          content,
+          const Spacer(),
+          const TdNav(active: NavTab.trends),
+        ],
       ),
     );
   }
@@ -145,10 +192,25 @@ class _Arrow extends StatelessWidget {
   }
 }
 
-/// The Day/W/M/6M/Y tiles. Both rows are day-only pages, so Day stays
-/// selected and the range tiles are drawn but do nothing.
+/// The Day/W/M/6M/Y tiles. The Energy and Steps rows are day-only pages, so
+/// their Day stays selected and the range tiles do nothing; the week rows
+/// pass a [selected] tab and an [onChanged] tap handler.
 class MetricPeriodControl extends StatelessWidget {
-  const MetricPeriodControl({super.key});
+  const MetricPeriodControl({
+    super.key,
+    this.selected = HealthMetricsCopy.periodSelected,
+    this.dayLocked = false,
+    this.onChanged,
+  });
+
+  /// The tile index drawn in the ink pill.
+  final int selected;
+
+  /// Draws Pen's small lock beside Day on a week-only row.
+  final bool dayLocked;
+
+  /// Handles a tile tap; null leaves every tile inert.
+  final ValueChanged<int>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -174,23 +236,39 @@ class MetricPeriodControl extends StatelessWidget {
 
   Widget _tile(BuildContext context, String label, int index) {
     final td = context.td;
-    final selected = index == HealthMetricsCopy.periodSelected;
-    return Container(
-      height: TdSize.sp32,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: selected ? td.ink : null,
-        borderRadius: BorderRadius.circular(TdSize.rMd),
+    final isSelected = index == selected;
+    final handler = onChanged;
+    final locked = dayLocked && index == HealthMetricsCopy.periodDay;
+    final text = Text(
+      label,
+      maxLines: 1,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsBody,
+        fontWeight: TdWeight.fwBold,
+        color: isSelected ? td.card : td.mut,
       ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: TextStyle(
-          fontFamily: TdFont.fontSans,
-          fontSize: TdSize.fsBody,
-          fontWeight: TdWeight.fwBold,
-          color: selected ? td.card : td.mut,
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: handler == null ? null : () => handler(index),
+      child: Container(
+        height: TdSize.sp32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? td.ink : null,
+          borderRadius: BorderRadius.circular(TdSize.rMd),
         ),
+        child: locked
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: TdSize.sp3,
+                children: [
+                  Icon(TdIcons.lock, size: TdSize.sp10, color: td.dim),
+                  text,
+                ],
+              )
+            : text,
       ),
     );
   }
@@ -219,6 +297,7 @@ class HealthMetricsHero extends StatelessWidget {
     super.key,
     required this.caption,
     required this.dayHeader,
+    this.trailing,
     this.value,
     this.unit,
     this.chip,
@@ -227,6 +306,10 @@ class HealthMetricsHero extends StatelessWidget {
 
   final String caption;
   final String dayHeader;
+
+  /// Replaces the day header text on the caption row, e.g. the day detail's
+  /// tappable date nav.
+  final Widget? trailing;
 
   /// The number, or null when [dashed] stands in for it.
   final String? value;
@@ -263,17 +346,18 @@ class HealthMetricsHero extends StatelessWidget {
                 color: td.mut,
               ),
             ),
-            Text(
-              dayHeader,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsXs,
-                fontWeight: TdWeight.fwRegular,
-                color: td.mut,
-                letterSpacing: 1,
-              ),
-            ),
+            trailing ??
+                Text(
+                  dayHeader,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsXs,
+                    fontWeight: TdWeight.fwRegular,
+                    color: td.mut,
+                    letterSpacing: 1,
+                  ),
+                ),
           ],
         ),
         if (dashed)
@@ -289,64 +373,66 @@ class HealthMetricsHero extends StatelessWidget {
             ),
           )
         else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final label = value ?? '';
-              final size = _fits(constraints.maxWidth, label, chip)
-                  ? _bigValue
-                  : _smallValue;
-              return SizedBox(
-                height: size,
-                width: constraints.maxWidth,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: TdSize.sp5,
-                      children: [
-                        // Pen hangs the digits just under the box top; the
-                        // font metrics here sit a little higher.
-                        Transform.translate(
-                          offset: Offset(0, size * _numberDrop),
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: size,
-                              fontWeight: TdWeight.fwBold,
-                              color: td.ink,
-                              height: 1,
-                              letterSpacing: _numberTracking,
-                            ),
-                          ),
-                        ),
-                        if (unit != null)
-                          Text(
-                            unit!,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: TdSize.fsBody,
-                              fontWeight: TdWeight.fwSemibold,
-                              color: td.mut,
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (chip != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: TdSize.sp5),
-                        child: MetricPill(chip: chip!),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
+          _numberRow(context, value ?? '', chip),
       ],
+    );
+  }
+
+  /// The number and its pill. The width comes from the screen, as the page
+  /// content must not use a LayoutBuilder under TdScreen's intrinsic measure.
+  Widget _numberRow(BuildContext context, String label, MetricChipSpec? chip) {
+    final td = context.td;
+    final width =
+        MediaQuery.sizeOf(context).width - TdScreen.screenPadding.horizontal;
+    final size = _fits(width, label, chip) ? _bigValue : _smallValue;
+    return SizedBox(
+      height: size,
+      width: width,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: TdSize.sp5,
+            children: [
+              // Pen hangs the digits just under the box top; the font
+              // metrics here sit a little higher.
+              Transform.translate(
+                offset: Offset(0, size * _numberDrop),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: size,
+                    fontWeight: TdWeight.fwBold,
+                    color: td.ink,
+                    height: 1,
+                    letterSpacing: _numberTracking,
+                  ),
+                ),
+              ),
+              if (unit != null)
+                Text(
+                  unit!,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsBody,
+                    fontWeight: TdWeight.fwSemibold,
+                    color: td.mut,
+                  ),
+                ),
+            ],
+          ),
+          if (chip != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: TdSize.sp5),
+              child: MetricPill(chip: chip),
+            ),
+        ],
+      ),
     );
   }
 
@@ -844,4 +930,29 @@ class HealthMetricsDotsSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The 30 dot kinds for a set of seven day totals: a filled dot for a met
+/// aim, a ring for close, a pale dot for low, a hollow dot for a day with no
+/// reading, and the haloed accent on the day the page shows (a ring while
+/// that day has no reading yet).
+List<DotKind> healthMetricDots(List<HealthMetricBand?> bands) {
+  final dots = <DotKind>[
+    for (final band in bands)
+      switch (band) {
+        HealthMetricBand.met => DotKind.good,
+        HealthMetricBand.close => DotKind.fair,
+        HealthMetricBand.low => DotKind.low,
+        null => DotKind.empty,
+      },
+  ];
+  if (dots.isNotEmpty) {
+    dots[dots.length - 1] = bands.last == null
+        ? DotKind.pending
+        : DotKind.today;
+  }
+  while (dots.length < 30) {
+    dots.insert(0, DotKind.empty);
+  }
+  return dots;
 }

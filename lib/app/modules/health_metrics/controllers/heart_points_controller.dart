@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
@@ -27,7 +25,7 @@ enum HeartPointsPageState {
 }
 
 /// One bar of the seven day strip: the day's points and its share of the
-/// tallest day.
+/// full bar, which Pen scales at 25 points.
 class HeartPointsBar {
   const HeartPointsBar({
     required this.dayKey,
@@ -39,7 +37,7 @@ class HeartPointsBar {
   final String dayKey;
   final int points;
 
-  /// The bar's height as a share of the tallest day, from 0 to 1.
+  /// The bar's height as a share of [fullScale], from 0 to 1.
   final double fraction;
 
   /// True for the day the page shows, which Pen draws in the accent.
@@ -65,6 +63,8 @@ class HeartPointsController extends GetxController {
   static const String noteSlot = 'health-metrics.heart-points';
 
   static final DateFormat _clock = DateFormat('HH:mm');
+  static final DateFormat _letter = DateFormat('EEEEE');
+  static final DateFormat _weekday = DateFormat('EEE');
 
   final HealthMetricsService _metrics;
   final NotesService _notes;
@@ -141,24 +141,19 @@ class HeartPointsController extends GetxController {
     return aim - total;
   }
 
-  /// The tallest day of the window, the scale of the bars. Zero when the
-  /// window has no points.
-  int get maxDayPoints =>
-      days7.fold(0, (best, day) => math.max(best, day.points ?? 0));
+  /// The points that fill a bar, the fixed scale Pen draws the strip at.
+  static const int barFullScale = 25;
 
-  /// The seven bars, oldest first, each sized against the tallest day.
-  List<HeartPointsBar> get bars7 {
-    final maxPoints = maxDayPoints;
-    return [
-      for (final day in days7)
-        HeartPointsBar(
-          dayKey: day.dayKey,
-          points: day.points ?? 0,
-          fraction: maxPoints == 0 ? 0 : (day.points ?? 0) / maxPoints,
-          isSelectedDay: day.dayKey == dayKey.value,
-        ),
-    ];
-  }
+  /// The seven bars, oldest first, each sized on the fixed scale.
+  List<HeartPointsBar> get bars7 => [
+    for (final day in days7)
+      HeartPointsBar(
+        dayKey: day.dayKey,
+        points: day.points ?? 0,
+        fraction: ((day.points ?? 0) / barFullScale).clamp(0.0, 1.0),
+        isSelectedDay: day.dayKey == dayKey.value,
+      ),
+  ];
 
   /// The 30 dots, oldest first, padded with empty days at the front so the
   /// strip always has 30 slots.
@@ -170,6 +165,27 @@ class HeartPointsController extends GetxController {
       dots.insert(0, null);
     }
     return dots;
+  }
+
+  /// `T`, the weekday letter under one bar.
+  String dayLetter(String key) {
+    try {
+      return _letter.format(dayKeyToDate(key));
+    } on FormatException {
+      return '';
+    }
+  }
+
+  /// `Tue`, the weekday of the day that drops off the window tomorrow; null
+  /// when that day has no points to lose.
+  String? get dropOffWeekday {
+    final day = dropOffDay;
+    if (day == null || (day.points ?? 0) <= 0) return null;
+    try {
+      return _weekday.format(dayKeyToDate(day.dayKey));
+    } on FormatException {
+      return null;
+    }
   }
 
   /// `09:40`, the saved copy's IST time while offline.

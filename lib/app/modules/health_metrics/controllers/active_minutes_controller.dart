@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
@@ -55,7 +53,8 @@ class ActiveMinutesBar {
   /// The vigorous part of this bar's height, from 0 to 1.
   final double vigorousShare;
 
-  /// The bar's height as a share of the tallest day, from 0 to 1.
+  /// The bar's height as a share of [ActiveMinutesController.barFullScale],
+  /// from 0 to 1.
   final double fraction;
 
   /// True for the day the page shows, which Pen draws in the accent.
@@ -83,6 +82,8 @@ class ActiveMinutesController extends GetxController {
 
   static final DateFormat _dayFormat = DateFormat('EEE d MMM');
   static final DateFormat _clock = DateFormat('HH:mm');
+  static final DateFormat _letter = DateFormat('EEEEE');
+  static final DateFormat _weekday = DateFormat('EEEE');
 
   final HealthMetricsService _metrics;
   final NotesService _notes;
@@ -181,36 +182,35 @@ class ActiveMinutesController extends GetxController {
   int hourlyWeighted(ActiveMinutesHour hour) =>
       hour.moderate + 2 * hour.vigorous;
 
-  /// The tallest hour of the day detail, the scale of its bars.
-  int get maxHourlyWeighted =>
-      hourly.fold(0, (best, hour) => math.max(best, hourlyWeighted(hour)));
+  /// The weighted minutes that fill a bar, the fixed scale Pen draws the
+  /// strip at.
+  static const int barFullScale = 40;
 
-  /// The tallest day of the window, the scale of the bars.
-  int get maxDayMinutes => days7.fold(
-    0,
-    (best, day) =>
-        math.max(best, (day.moderate ?? 0) + 2 * (day.vigorous ?? 0)),
-  );
+  /// The moderate share of one hour's bar height, on the same fixed scale.
+  double hourlyModerateFraction(ActiveMinutesHour hour) =>
+      (hour.moderate / barFullScale).clamp(0.0, 1.0);
 
-  /// The seven bars, oldest first, each sized against the tallest day.
-  List<ActiveMinutesBar> get bars7 {
-    final maxMinutes = maxDayMinutes;
-    return [
-      for (final day in days7)
-        ActiveMinutesBar(
-          dayKey: day.dayKey,
-          moderate: day.moderate ?? 0,
-          vigorous: day.vigorous ?? 0,
-          weighted: (day.moderate ?? 0) + 2 * (day.vigorous ?? 0),
-          moderateShare: _share(day.moderate ?? 0, day.vigorous ?? 0, false),
-          vigorousShare: _share(day.moderate ?? 0, day.vigorous ?? 0, true),
-          fraction: maxMinutes == 0
-              ? 0
-              : ((day.moderate ?? 0) + 2 * (day.vigorous ?? 0)) / maxMinutes,
-          isSelectedDay: day.dayKey == dayKey.value,
-        ),
-    ];
-  }
+  /// The vigorous share of one hour's bar height; a vigorous minute counts
+  /// twice.
+  double hourlyVigorousFraction(ActiveMinutesHour hour) =>
+      (2 * hour.vigorous / barFullScale).clamp(0.0, 1.0);
+
+  /// The seven bars, oldest first, each sized on the fixed scale.
+  List<ActiveMinutesBar> get bars7 => [
+    for (final day in days7)
+      ActiveMinutesBar(
+        dayKey: day.dayKey,
+        moderate: day.moderate ?? 0,
+        vigorous: day.vigorous ?? 0,
+        weighted: (day.moderate ?? 0) + 2 * (day.vigorous ?? 0),
+        moderateShare: _share(day.moderate ?? 0, day.vigorous ?? 0, false),
+        vigorousShare: _share(day.moderate ?? 0, day.vigorous ?? 0, true),
+        fraction: (((day.moderate ?? 0) + 2 * (day.vigorous ?? 0)) /
+                barFullScale)
+            .clamp(0.0, 1.0),
+        isSelectedDay: day.dayKey == dayKey.value,
+      ),
+  ];
 
   /// The 30 dots, oldest first, padded with empty days at the front so the
   /// strip always has 30 slots.
@@ -228,6 +228,26 @@ class ActiveMinutesController extends GetxController {
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
     return saved == null ? null : _clock.format(istWallClock(saved));
+  }
+
+  /// `T`, the weekday letter under one bar.
+  String dayLetter(String key) {
+    try {
+      return _letter.format(dayKeyToDate(key));
+    } on FormatException {
+      return '';
+    }
+  }
+
+  /// `Sunday`, the day the rolling total reached the aim.
+  String? get aimMetWeekday {
+    final key = aimMetOn;
+    if (key == null) return null;
+    try {
+      return _weekday.format(dayKeyToDate(key));
+    } on FormatException {
+      return null;
+    }
   }
 
   /// `MON 30 NOV`, the selected day as Pen writes it.

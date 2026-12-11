@@ -44,7 +44,7 @@ void main() {
     expect(controller.status.value, LoadStatus.ready);
     expect(controller.total7, 86);
     expect(controller.aim, 100);
-    expect(controller.points, 14);
+    expect(controller.points, 12);
     expect(controller.gapToAim, 14);
     expect(controller.aimMet, isFalse);
     expect(controller.showsBody, isTrue);
@@ -54,17 +54,24 @@ void main() {
     expect(controller.dropOffDay?.points, 12);
   });
 
-  test('the bars are sized against the tallest day and mark the day', () async {
+  test('the bars are sized on the fixed 25 point scale and mark the day', () async {
     final controller = await _load(HeartPointsFixture.sevenDayTotal());
 
     final bars = controller.bars7;
-    expect(controller.maxDayPoints, 18);
     expect(bars, hasLength(7));
-    expect(bars[5].points, 18);
-    expect(bars[5].fraction, 1);
-    expect(bars[0].fraction, closeTo(12 / 18, 0.0001));
+    expect(bars[5].points, 21);
+    expect(bars[5].fraction, closeTo(21 / 25, 0.0001));
+    expect(bars[0].fraction, closeTo(12 / 25, 0.0001));
     expect(bars.last.isSelectedDay, isTrue);
     expect(bars.first.isSelectedDay, isFalse);
+  });
+
+  test('the drop off day carries its weekday and points', () async {
+    final controller = await _load(HeartPointsFixture.sevenDayTotal());
+
+    expect(controller.dropOffWeekday, 'Tue');
+    expect(controller.dayLetter('2026-11-30'), 'M');
+    expect(controller.dayLetter('not-a-day'), '');
   });
 
   test('the sources sheet opens over the week and closes again', () async {
