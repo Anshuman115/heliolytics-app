@@ -16,6 +16,7 @@ import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -55,6 +56,7 @@ class TodayBinding extends Bindings {
     config: Get.find<ApiConfigStorage>(),
     connectivity: Get.find<ConnectivityState>(),
     reminder: Get.find<WindDownReminderStorage>(),
+    layout: Get.find<TodayLayoutStorage>(),
     energy: Get.find<EnergyService>(),
     dailySteps: Get.find<StepsService>(),
     recovery: Get.find<RecoveryTimeService>(),

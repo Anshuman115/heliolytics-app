@@ -15,7 +15,9 @@ class TodayDayCard extends StatelessWidget {
     super.key,
     required this.controller,
     this.stale = false,
+    this.compact = false,
     this.showEdit = true,
+    this.onEdit,
     this.onAdd,
     this.onActivityTap,
   });
@@ -25,8 +27,14 @@ class TodayDayCard extends StatelessWidget {
   /// Names the day the rows belong to instead of counting its calories.
   final bool stale;
 
+  /// The Edit Today frames draw a 13 px head instead of the 27 px one.
+  final bool compact;
+
   /// Draws the Edit entry. The sheet and dialog frames leave it out.
   final bool showEdit;
+
+  /// Opens Today edit from the Edit entry.
+  final VoidCallback? onEdit;
 
   /// The shell's way into the activity tab from the empty day card.
   final VoidCallback? onAdd;
@@ -41,7 +49,7 @@ class TodayDayCard extends StatelessWidget {
     return TodayCard(
       children: [
         SizedBox(
-          height: TdSize.sp26 + TdSize.sp1,
+          height: compact ? TdSize.sp13 : TdSize.sp26 + TdSize.sp1,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -56,7 +64,14 @@ class TodayDayCard extends StatelessWidget {
                 style: todaySans(size: TdSize.fsXs, color: td.mut),
               ),
               if (showEdit)
-                const TdPill(label: TodayCopy.edit, tone: PillTone.well),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onEdit,
+                  child: const TdPill(
+                    label: TodayCopy.edit,
+                    tone: PillTone.well,
+                  ),
+                ),
             ],
           ),
         ),
