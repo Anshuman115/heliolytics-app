@@ -618,4 +618,116 @@ void main() {
       );
     });
   });
+
+  group('skips', () {
+    test('skipping the rest ends it and starts the set clock', () async {
+      final clock = TestClock();
+      final harness = await _loaded(fixture: _restFixture(), clock: clock);
+      final controller = harness.controller;
+
+      expect(controller.state, LiveModesState.strengthRest);
+      expect(controller.restLeftSec, 60);
+      clock.advance(const Duration(seconds: 20));
+      expect(controller.setElapsedSec, 0);
+
+      controller.skipRest();
+
+      expect(controller.restLeftSec, 0);
+      expect(controller.state, LiveModesState.strengthSet);
+      clock.advance(const Duration(seconds: 5));
+      expect(controller.setElapsedSec, 5);
+    });
+
+    test('skipping a rest that is already over changes nothing', () async {
+      final harness = await _loaded(fixture: _setFixture());
+      final controller = harness.controller;
+
+      expect(controller.state, LiveModesState.strengthSet);
+      controller.skipRest();
+
+      expect(controller.state, LiveModesState.strengthSet);
+    });
+
+    test(
+      'skipping a set records it without reps and starts its rest',
+      () async {
+        final harness = await _loaded(fixture: _setFixture());
+        final controller = harness.controller;
+        final before = controller.setsDone;
+
+        controller.openLog();
+        await controller.skipSet();
+
+        expect(controller.logOpen.value, isFalse);
+        expect(controller.setsDone, before + 1);
+        expect(controller.lastSetReps, isNull);
+        expect(controller.lastSetKg, isNull);
+        expect(controller.restLeftSec, controller.setRestSec);
+        expect(controller.state, LiveModesState.strengthRest);
+      },
+    );
+
+    test('skipping an interval jumps to the other side of the cycle', () async {
+      final harness = await _loaded(sportId: 'hiit');
+      final controller = harness.controller;
+
+      expect(controller.hiitWorkLeftSec, 14);
+      controller.skipInterval();
+      expect(controller.hiitRestLeftSec, 10);
+      expect(controller.hiitRound, 8);
+
+      controller.skipInterval();
+      expect(controller.hiitWorkLeftSec, 20);
+
+      controller.skipInterval();
+      expect(controller.hiitRestLeftSec, 10);
+      expect(controller.hiitRound, 8);
+    });
+
+    test('a skipped rest moves the set clock start forward', () {
+      final started = DateTime.utc(2026, 1, 1, 9);
+      final lastSet = started.add(const Duration(minutes: 5));
+      final now = started.add(const Duration(minutes: 7));
+
+      expect(
+        LiveModesController.setElapsedSecAt(
+          now,
+          startedAt: started,
+          lastSetAt: lastSet,
+          restSec: 90,
+        ),
+        30,
+      );
+      expect(
+        LiveModesController.setElapsedSecAt(
+          now,
+          startedAt: started,
+          lastSetAt: lastSet,
+          restSec: 90,
+          skippedAt: now,
+        ),
+        0,
+      );
+      expect(
+        LiveModesController.setElapsedSecAt(
+          now,
+          startedAt: started,
+          lastSetAt: lastSet,
+          restSec: 90,
+          skippedAt: lastSet.add(const Duration(seconds: 30)),
+        ),
+        90,
+      );
+      expect(
+        LiveModesController.setElapsedSecAt(
+          now,
+          startedAt: started,
+          lastSetAt: lastSet,
+          restSec: 90,
+          skippedAt: lastSet.subtract(const Duration(seconds: 5)),
+        ),
+        30,
+      );
+    });
+  });
 }

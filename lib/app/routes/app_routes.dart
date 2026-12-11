@@ -61,6 +61,10 @@ abstract final class Routes {
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';
 
+  /// Live workout for every sport family but distance: intervals, indoor
+  /// cardio, strength, HIIT, mind and body, and games.
+  static const workoutLiveModes = '/workouts/live-modes';
+
   static const dayPattern = '/day/:$dayKeyParam';
   static const activityDayPattern = '/activity-day/:$dayKeyParam';
   static const recoveryPattern = '/recovery/:$dayKeyParam';

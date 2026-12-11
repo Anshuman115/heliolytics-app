@@ -134,22 +134,21 @@ class LiveModesController extends GetxController {
   final tick = 0.obs;
 
   Worker? _liveWorker;
-  Timer? _ticker;
   String _clientId = '';
   int? _maxHr;
+  DateTime? _restSkippedAt;
+  int _hiitSkippedSec = 0;
 
   @override
   void onInit() {
     super.onInit();
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
-    _ticker = Timer.periodic(tickInterval, (_) => tick.value++);
     unawaited(load());
   }
 
   @override
   void onClose() {
     _liveWorker?.dispose();
-    _ticker?.cancel();
     unawaited(_liveHr.stopMonitoring());
     super.onClose();
   }
@@ -308,6 +307,9 @@ class LiveModesController extends GetxController {
   /// The newest strap heart rate, kept after it ages.
   int? get bpm => live.value.bpm;
 
+  /// The strap samples of this run, oldest first, for the heart line.
+  List<LiveHrSample> get recentSamples => live.value.recentSamples;
+
   /// The estimated maximum heart rate from the profile's age when served,
   /// else [defaultMaxHrFallback].
   int get maxHr => _maxHr ?? defaultMaxHrFallback;
@@ -437,12 +439,20 @@ class LiveModesController extends GetxController {
   DateTime? get restStart => _setEvents.isEmpty ? null : _setEvents.last.at;
 
   /// Seconds left of the rest after the last set, 0 when none runs.
-  int get restLeftSec => restLeftSecAt(
-    _now(),
-    restStart: restStart,
-    restSec: setRestSec,
-    addedSec: restAddedSec.value,
-  );
+  int get restLeftSec => _restSkippedAt != null
+      ? 0
+      : restLeftSecAt(
+          _now(),
+          restStart: restStart,
+          restSec: setRestSec,
+          addedSec: restAddedSec.value,
+        );
+
+  /// Ends the rest early, so the next set starts now.
+  void skipRest() {
+    if (restLeftSec <= 0) return;
+    _restSkippedAt = _now();
+  }
 
   /// Adds [restExtensionSec] to the running rest.
   void extendRest() => restAddedSec.value += restExtensionSec;
@@ -454,6 +464,7 @@ class LiveModesController extends GetxController {
     startedAt: session?.startedAt,
     lastSetAt: restStart,
     restSec: setRestSec,
+    skippedAt: _restSkippedAt,
   );
 
   /// The drop from the last recorded set or round peak, else the workout's
@@ -491,23 +502,34 @@ class LiveModesController extends GetxController {
   /// One work plus rest round in seconds, at least one.
   int get hiitCycleSec => math.max(1, (hiitWorkSec ?? 0) + (hiitRestSec ?? 0));
 
+  /// Seconds the plan has run, counting the intervals passed over.
+  int get _hiitElapsedSec => (elapsedSec ?? 0) + _hiitSkippedSec;
+
   /// The round in progress, from 1, capped at [hiitRounds].
   int get hiitRound =>
-      hiitRoundAt(elapsedSec ?? 0, cycleSec: hiitCycleSec, rounds: hiitRounds);
+      hiitRoundAt(_hiitElapsedSec, cycleSec: hiitCycleSec, rounds: hiitRounds);
 
   /// Seconds left of the work interval, 0 during a rest.
   int get hiitWorkLeftSec => hiitWorkLeftSecAt(
-    elapsedSec ?? 0,
+    _hiitElapsedSec,
     cycleSec: hiitCycleSec,
     workSec: hiitWorkSec,
   );
 
   /// Seconds left of the rest interval, 0 during work.
   int get hiitRestLeftSec => hiitRestLeftSecAt(
-    elapsedSec ?? 0,
+    _hiitElapsedSec,
     cycleSec: hiitCycleSec,
     workSec: hiitWorkSec,
   );
+
+  /// Jumps to the next work or rest interval.
+  void skipInterval() {
+    final left = hiitWorkLeftSec > 0 ? hiitWorkLeftSec : hiitRestLeftSec;
+    if (left > 0) {
+      _hiitSkippedSec += left;
+    }
+  }
 
   /// The peak heart rate of each finished round, oldest first.
   List<WorkoutRoundPeak> get roundPeaks =>
@@ -590,9 +612,13 @@ class LiveModesController extends GetxController {
     required DateTime? startedAt,
     required DateTime? lastSetAt,
     required int? restSec,
+    DateTime? skippedAt,
   }) {
-    final DateTime? start;
-    if (lastSetAt != null) {
+    DateTime? start;
+    if (skippedAt != null &&
+        (lastSetAt == null || skippedAt.isAfter(lastSetAt))) {
+      start = skippedAt;
+    } else if (lastSetAt != null) {
       start = lastSetAt.add(Duration(seconds: restSec ?? 0));
     } else {
       start = startedAt;
@@ -684,6 +710,20 @@ class LiveModesController extends GetxController {
     );
     logOpen.value = false;
     restAddedSec.value = 0;
+    _restSkippedAt = null;
+    await _push(value?.session);
+  }
+
+  /// Records a set finished without logging its reps.
+  Future<void> skipSet() async {
+    final durationSec = setElapsedSec;
+    final value = await _recorder.mark(
+      WorkoutEventType.set,
+      durationSec: durationSec > 0 ? durationSec : null,
+    );
+    logOpen.value = false;
+    restAddedSec.value = 0;
+    _restSkippedAt = null;
     await _push(value?.session);
   }
 

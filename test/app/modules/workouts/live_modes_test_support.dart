@@ -59,6 +59,7 @@ class LiveModesFixture {
     WorkoutSetup? setup,
     int? bpm = 152,
     LiveHrPhase phase = LiveHrPhase.fresh,
+    List<LiveHrSample> samples = const [],
     DayNotes? dayNotes,
     bool uploadFails = false,
     bool notesFail = false,
@@ -73,7 +74,12 @@ class LiveModesFixture {
     final profile = MockProfileService();
     final time = clock ?? TestClock();
     final live = Rx<LiveHrState>(
-      LiveHrState(phase: phase, bpm: bpm, sampledAt: time.now),
+      LiveHrState(
+        phase: phase,
+        bpm: bpm,
+        sampledAt: time.now,
+        recentSamples: samples,
+      ),
     );
 
     when(() => liveHr.state).thenReturn(live);
