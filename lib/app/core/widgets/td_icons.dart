@@ -20,6 +20,7 @@ abstract final class TdIcons {
   static const IconData ban = LucideIcons.ban;
   static const IconData batteryFull = LucideIcons.batteryFull;
   static const IconData batteryLow = LucideIcons.batteryLow;
+  static const IconData batteryMedium = LucideIcons.batteryMedium;
   static const IconData bell = LucideIcons.bell;
   static const IconData bellOff = LucideIcons.bellOff;
   static const IconData bike = LucideIcons.bike;
@@ -74,6 +75,7 @@ abstract final class TdIcons {
   static const IconData lock = LucideIcons.lock;
   static const IconData mapPin = LucideIcons.mapPin;
   static const IconData mapPinOff = LucideIcons.mapPinOff;
+  static const IconData maximize2 = LucideIcons.maximize2;
   static const IconData minus = LucideIcons.minus;
   static const IconData moon = LucideIcons.moon;
   static const IconData moonStar = LucideIcons.moonStar;
@@ -99,6 +101,7 @@ abstract final class TdIcons {
   static const IconData searchX = LucideIcons.searchX;
   static const IconData settings = LucideIcons.settings;
   static const IconData shapes = LucideIcons.shapes;
+  static const IconData smile = LucideIcons.smile;
   static const IconData share2 = LucideIcons.share2;
   static const IconData shieldAlert = LucideIcons.shieldAlert;
   static const IconData smartphone = LucideIcons.smartphone;

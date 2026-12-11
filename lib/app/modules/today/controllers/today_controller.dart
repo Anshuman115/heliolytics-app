@@ -8,15 +8,23 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/recovery_time.dart';
+import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/steps.dart';
+import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
+import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -24,13 +32,21 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
@@ -102,6 +118,63 @@ class TodayStressBar {
   bool get isEmpty => value == null;
 }
 
+/// The moment the Today hero draws (`today/moments`). [TodayController.moment]
+/// picks the first match in this declaration order.
+enum TodayMoment { during, after, workout, night, waking, midday, evening }
+
+/// The live workout the during moment draws. Ticket 091 feeds this from
+/// WorkoutRecorderService; until that service exists
+/// [TodayController.liveWorkout] stays null and the moment is never `during`.
+class TodayLiveWorkout {
+  const TodayLiveWorkout({
+    required this.sportName,
+    required this.elapsedSec,
+    this.distanceM,
+    this.calories,
+    this.avgHr,
+    this.steps,
+    this.paused = false,
+  });
+
+  final String sportName;
+  final int elapsedSec;
+  final double? distanceM;
+  final int? calories;
+  final int? avgHr;
+  final int? steps;
+  final bool paused;
+}
+
+/// The sport the user usually records, from the last 30 days of activities,
+/// and the clock time it usually starts.
+class TodayUsualWorkout {
+  const TodayUsualWorkout({
+    required this.name,
+    required this.startMin,
+    this.sport,
+    this.lastAt,
+  });
+
+  /// The sport's name as the server writes it.
+  final String name;
+
+  /// The median start time, minutes after local midnight.
+  final int startMin;
+
+  /// The catalog sport behind it, when the sport id is known.
+  final Sport? sport;
+
+  /// The most recent start instant for that sport.
+  final DateTime? lastAt;
+
+  /// `17:45`.
+  String get startClock {
+    final hour = (startMin ~/ 60).toString().padLeft(2, '0');
+    final minute = (startMin % 60).toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+}
+
 /// Today: the selected day's recovery, sleep, load, body, stress and
 /// activities, the phone's strap state for the top bar, and the Evening
 /// countdown from the sleep plan.
@@ -120,6 +193,13 @@ class TodayController extends GetxController {
     required ApiConfigStorage config,
     required ConnectivityState connectivity,
     required WindDownReminderStorage reminder,
+    required EnergyService energy,
+    required StepsService dailySteps,
+    required RecoveryTimeService recovery,
+    required WeekSummaryService week,
+    required HealthMetricsService health,
+    required LiveHrService liveHr,
+    required WorkoutRecorderService recorder,
     String? initialDayKey,
     DateTime Function()? now,
   }) : _metrics = metrics,
@@ -135,6 +215,13 @@ class TodayController extends GetxController {
        _config = config,
        _connectivity = connectivity,
        _reminder = reminder,
+       _energy = energy,
+       _dailySteps = dailySteps,
+       _recovery = recovery,
+       _week = week,
+       _health = health,
+       _liveHr = liveHr,
+       _recorder = recorder,
        _now = now ?? DateTime.now {
     final start = _validDayKey(initialDayKey) ?? todayDayKey(now: _now());
     selectedDayKey = start.obs;
@@ -153,6 +240,26 @@ class TodayController extends GetxController {
 
   /// The days the load bars cover, the selected day last.
   static const int loadDayCount = 7;
+
+  /// The workout moment opens this many minutes either side of the usual
+  /// start.
+  static const int workoutWindowMin = 30;
+
+  /// The after moment needs the heart rate this many bpm over resting.
+  static const int afterHrRise = 20;
+
+  /// The night moment starts at this local minute, or at midnight.
+  static const int nightStartMin = 21 * 60;
+
+  /// The night moment needs the planned asleep-by time this close, or nearer.
+  static const int nightPlanLeadMax = 60;
+
+  /// The waking moment runs from 05:00 to 12:00 local.
+  static const int wakingStartMin = 5 * 60;
+  static const int wakingEndMin = 12 * 60;
+
+  /// The midday moment runs to 17:00 local; the evening moment takes over.
+  static const int middayEndMin = 17 * 60;
 
   /// The readiness contributors the Recovery card explains; `3 signals`
   /// counts how many of them carry a value.
@@ -179,6 +286,13 @@ class TodayController extends GetxController {
   final ApiConfigStorage _config;
   final ConnectivityState _connectivity;
   final WindDownReminderStorage _reminder;
+  final EnergyService _energy;
+  final StepsService _dailySteps;
+  final RecoveryTimeService _recovery;
+  final WeekSummaryService _week;
+  final HealthMetricsService _health;
+  final LiveHrService _liveHr;
+  final WorkoutRecorderService _recorder;
   final DateTime Function() _now;
 
   /// The saved strap level at or below which the edges banner draws.
@@ -222,6 +336,50 @@ class TodayController extends GetxController {
   /// plan leaves the morning layout all day; the saved copy on the phone
   /// answers while offline.
   final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
+
+  /// The moment's energy battery for the loaded day.
+  final Rxn<EnergyDay> energyDay = Rxn<EnergyDay>();
+
+  /// The day's steps by hour, its goal and the usual count by now.
+  final Rxn<StepsDay> stepsDay = Rxn<StepsDay>();
+
+  /// The recovery the newest workout still needs.
+  final Rxn<RecoveryTime> recoveryTime = Rxn<RecoveryTime>();
+
+  /// The week the Your week row draws.
+  final Rxn<WeekSummary> weekSummary = Rxn<WeekSummary>();
+
+  /// The 30-night usual sleep onset and wake the night moment writes.
+  final Rxn<RegularityDay> regularity = Rxn<RegularityDay>();
+
+  /// The heart rate screen's day summary; its `value` is the latest reading.
+  final Rxn<MetricDaySummary> heartRateDay = Rxn<MetricDaySummary>();
+
+  /// The last 30 days of activities, read for the usual sport.
+  final RxList<ActivityMetric> recentActivities = <ActivityMetric>[].obs;
+
+  /// The newest workout's detail, for its zones and end heart rate.
+  final Rxn<ActivityDetail> lastWorkoutDetail = Rxn<ActivityDetail>();
+
+  /// The live workout the during moment draws. Ticket 091 feeds it from
+  /// WorkoutRecorderService; until that service exists it stays null.
+  /// The studio's current recording, as the During moment draws it.
+  TodayLiveWorkout? get liveWorkout {
+    final recording = _recorder.recording.value;
+    if (recording == null) return null;
+    final session = recording.session;
+    if (session.state == WorkoutSessionState.finished) return null;
+    final sport = sportById(session.sportId);
+    return TodayLiveWorkout(
+      sportName: sport?.name ?? session.sportId,
+      elapsedSec: session.elapsedSec ?? 0,
+      distanceM: session.distanceM?.toDouble(),
+      calories: recording.kcal,
+      avgHr: recording.avgBpm,
+      steps: session.steps,
+      paused: session.state == WorkoutSessionState.paused,
+    );
+  }
 
   /// The wall clock the Evening layout reads. The timer below moves it once a
   /// minute, so an Obx that draws the evening redraws on its own.
@@ -291,6 +449,14 @@ class TodayController extends GetxController {
     normal.value = null;
     dayNotes.value = null;
     stressDay.value = null;
+    energyDay.value = null;
+    stepsDay.value = null;
+    recoveryTime.value = null;
+    weekSummary.value = null;
+    regularity.value = null;
+    heartRateDay.value = null;
+    lastWorkoutDetail.value = null;
+    recentActivities.clear();
     // The plan is not cleared: the Evening layout stays up while the new
     // read runs, so a reload does not flash the morning layout.
     history.clear();
@@ -323,6 +489,9 @@ class TodayController extends GetxController {
         ? _fetchStress(target, generation)
         : Future<void>.value();
     final planRead = online ? _fetchPlan() : Future<SleepPlan?>.value();
+    final momentReads = online
+        ? _loadMoments(target, generation)
+        : Future<void>.value();
     _settleLater(bands);
     _settleLater(range);
     // The plan lands on its own so the Evening layout can draw while the day
@@ -357,6 +526,9 @@ class TodayController extends GetxController {
           ..sort((a, b) => a.startedAt.compareTo(b.startedAt)),
       );
     }
+    final detailRead = online
+        ? _loadWorkoutDetail(generation)
+        : Future<void>.value();
 
     try {
       final days = await range;
@@ -381,6 +553,8 @@ class TodayController extends GetxController {
     dayNotes.value = await notes;
     await stress;
     await planRead;
+    await momentReads;
+    await detailRead;
   }
 
   /// Loads only the body card again after its own failure.
@@ -523,6 +697,215 @@ class TodayController extends GetxController {
 
   /// The sleep debt for the coming night in minutes; null until served.
   int? get sleepDebtMin => day.value?.sleepDebtMin;
+
+  /// The moment the hero draws. The ticket's 2026-12-12 rule picks the first
+  /// match in this order: during, after, workout, night, waking, midday,
+  /// evening.
+  TodayMoment get moment {
+    if (liveWorkout != null) return TodayMoment.during;
+    if (isAfterWorkout) return TodayMoment.after;
+    if (isWorkoutWindow) return TodayMoment.workout;
+    if (isNightMoment) return TodayMoment.night;
+    final minutes = _wallMinutes;
+    if (minutes >= wakingStartMin && minutes < wakingEndMin) {
+      return TodayMoment.waking;
+    }
+    if (minutes >= wakingEndMin && minutes < middayEndMin) {
+      return TodayMoment.midday;
+    }
+    return TodayMoment.evening;
+  }
+
+  /// The hand note the moment hero carries, from its own notes slot.
+  String? get momentNote => dayNotes.value?.text('today.moments.${moment.name}');
+
+  /// The hand note the check-in card carries, shared by all its states.
+  String? get checkInNote => dayNotes.value?.text('today.check-in');
+
+  /// The strap's newest sample, whether fresh or stale.
+  int? get liveHrBpm => _liveHr.state.value.bpm;
+
+  /// The current heart rate: the live sample when the strap has one, else the
+  /// day's latest recorded minute.
+  int? get currentHr =>
+      _liveHr.state.value.bpm ?? heartRateDay.value?.value?.round();
+
+  /// The newest recorded workout of the loaded day.
+  ActivityMetric? get lastWorkout {
+    ActivityMetric? newest;
+    for (final activity in activities) {
+      if (activity.kind != ActivityKind.workout) continue;
+      if (newest == null || activity.endedAt.isAfter(newest.endedAt)) {
+        newest = activity;
+      }
+    }
+    return newest;
+  }
+
+  /// The end heart rate of the newest workout.
+  int? get lastWorkoutEndHr => lastWorkout?.maxHr;
+
+  /// True when the heart rate is at least [afterHrRise] over resting and
+  /// still under the workout's end value.
+  bool get isAfterWorkout {
+    final hr = currentHr;
+    final end = lastWorkoutEndHr;
+    final resting = day.value?.restingHr?.round();
+    if (hr == null || end == null || resting == null) return false;
+    return hr >= resting + afterHrRise && hr < end;
+  }
+
+  /// The sport recorded most often in the last 30 days, with its median start
+  /// time and the newest start instant.
+  TodayUsualWorkout? get usualWorkout {
+    final workouts = [
+      for (final activity in recentActivities)
+        if (activity.kind == ActivityKind.workout) activity,
+    ];
+    if (workouts.isEmpty) return null;
+
+    String keyOf(ActivityMetric activity) =>
+        activity.sportId ?? 'type:${activity.sportType}';
+    final counts = <String, int>{};
+    for (final workout in workouts) {
+      counts.update(keyOf(workout), (n) => n + 1, ifAbsent: () => 1);
+    }
+    var usualKey = keyOf(workouts.first);
+    var usualCount = 0;
+    for (final entry in counts.entries) {
+      if (entry.value > usualCount) {
+        usualKey = entry.key;
+        usualCount = entry.value;
+      }
+    }
+
+    final usual = [
+      for (final workout in workouts)
+        if (keyOf(workout) == usualKey) workout,
+    ];
+    final minutes = [
+      for (final workout in usual)
+        istWallClock(workout.startedAt).hour * 60 +
+            istWallClock(workout.startedAt).minute,
+    ]..sort();
+    usual.sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    final sport = usual.first.sport;
+    return TodayUsualWorkout(
+      name: usual.first.title,
+      startMin: minutes[minutes.length ~/ 2],
+      sport: sport,
+      lastAt: usual.last.startedAt,
+    );
+  }
+
+  /// True within [workoutWindowMin] of the usual start, with a Push or Train
+  /// verdict and the last workout recovered.
+  bool get isWorkoutWindow {
+    final usual = usualWorkout;
+    final verdict = day.value?.verdict;
+    if (usual == null || recoveryTime.value?.recovered != true) return false;
+    if (verdict != Verdict.push && verdict != Verdict.train) return false;
+    final gap = (_wallMinutes - usual.startMin).abs();
+    return gap <= workoutWindowMin ||
+        _dayMinutes - gap <= workoutWindowMin;
+  }
+
+  /// True from 21:00 with the plan's asleep-by 0 to 60 minutes away, and from
+  /// midnight to 05:00.
+  bool get isNightMoment {
+    final minutes = _wallMinutes;
+    if (minutes < wakingStartMin) return true;
+    final bedtime = plan.value?.bedtimeMin;
+    if (minutes < nightStartMin || bedtime == null) return false;
+    final away = (bedtime - minutes) % _dayMinutes;
+    return away <= nightPlanLeadMax;
+  }
+
+  /// The energy battery's current share.
+  int? get energyNow => energyDay.value?.now;
+
+  /// The parts the battery came back with and went out on.
+  int? get energyRecharged => energyDay.value?.recharged;
+  int? get energyDrained => energyDay.value?.drained;
+  int? get energySleepRecharge => energyDay.value?.rechargeSplit?.sleep;
+  int? get energyRunDrain => energyDay.value?.drainSplit?.movement;
+
+  /// The steps the day's last workout is expected to add.
+  int? get workoutProjectionSteps => energyDay.value?.workoutProjection?.steps;
+
+  /// The user's own steps goal and the usual count at this time of day.
+  int? get stepsGoal => stepsDay.value?.goal;
+  int? get usualStepsByNow => stepsDay.value?.usualByNow;
+
+  /// True when the day's steps reached the user's goal.
+  bool get stepGoalMet {
+    final goal = stepsGoal;
+    final total = steps;
+    return goal != null && total != null && total >= goal;
+  }
+
+  /// True when the day is ahead of the user's usual count by now.
+  bool get stepsAheadOfUsual {
+    final usual = usualStepsByNow;
+    final total = steps;
+    return usual != null && total != null && total > usual;
+  }
+
+  /// Whole minutes until the plan's lights out, wrapping past midnight.
+  int? get minutesToBedtime {
+    final bedtime = plan.value?.bedtimeMin;
+    if (bedtime == null) return null;
+    return (bedtime - _wallMinutes) % _dayMinutes;
+  }
+
+  /// The usual sleep onset and wake the regularity route serves.
+  String? get usualBed => regularity.value?.usual?.onset;
+  String? get usualWake => regularity.value?.usual?.wake;
+
+  /// The minutes from the plan's lights out to its wake time.
+  int? get plannedSleepMin {
+    final bed = plan.value?.bedtimeMin;
+    final wake = _clockMinutes(plan.value?.wakeWeekday);
+    if (bed == null || wake == null) return null;
+    return (wake - bed) % _dayMinutes;
+  }
+
+  /// The sports the loaded day recorded, each named once, in order.
+  List<String> get daySportNames {
+    final names = <String>[];
+    for (final activity in activities) {
+      final title = activity.title;
+      if (!names.contains(title)) names.add(title);
+    }
+    return names;
+  }
+
+  /// The zone the newest workout spent most of its time in, 1 to 5.
+  int? get lastWorkoutTopZone {
+    final zones = lastWorkoutDetail.value?.zones;
+    if (zones == null || zones.isEmpty) return null;
+    int? top;
+    var topSec = 0;
+    for (final zone in zones) {
+      if (zone.sec > topSec) {
+        topSec = zone.sec;
+        top = zone.zone;
+      }
+    }
+    return top;
+  }
+
+  /// Parses `HH:MM` into minutes after midnight.
+  int? _clockMinutes(String? text) {
+    if (text == null) return null;
+    final parts = text.split(':');
+    if (parts.length != 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    return hour * 60 + minute;
+  }
+
 
   /// The night's efficiency share, as the server computes it.
   int? get sleepEfficiency => day.value?.sleepEfficiencyPct;
@@ -968,6 +1351,83 @@ class TodayController extends GetxController {
   }
 
   Future<YourNormal?> _fetchNormal(String dayKey) => _normal.fetchDay(dayKey);
+
+  /// Reads the energy, steps, recovery time, week, regularity, heart rate and
+  /// recent activity data the moment hero draws. Each read lands on its own;
+  /// a failure leaves that value null and never fails the page.
+  Future<void> _loadMoments(String dayKey, int generation) async {
+    Future<void> read<T>(
+      Future<T> Function() fetch,
+      void Function(T value) apply,
+      String label,
+    ) async {
+      try {
+        final value = await fetch();
+        if (generation != _generation) return;
+        apply(value);
+      } catch (error) {
+        AppLogger.instance.log('Today $label failed', tag: 'today', error: error);
+      }
+    }
+
+    await Future.wait([
+      read(() => _energy.fetchDay(dayKey), (v) => energyDay.value = v, 'energy'),
+      read(
+        () => _dailySteps.fetchDay(dayKey),
+        (v) => stepsDay.value = v,
+        'steps',
+      ),
+      read(
+        () => _recovery.fetchDay(dayKey),
+        (v) => recoveryTime.value = v,
+        'recovery time',
+      ),
+      read(
+        () => _week.fetchWeek(_weekStartFor(dayKey)),
+        (v) => weekSummary.value = v,
+        'week',
+      ),
+      read(
+        () => _health.fetchRegularity(dayKey),
+        (v) => regularity.value = v,
+        'regularity',
+      ),
+      read(
+        () => _trends.heartRateDay(dayKey),
+        (v) => heartRateDay.value = v,
+        'heart rate',
+      ),
+      read(
+        () => _activities.fetchRange(shiftDayKey(dayKey, -29), dayKey),
+        (v) => recentActivities.assignAll(v),
+        'recent activities',
+      ),
+    ]);
+  }
+
+  /// Reads the newest workout's detail for its zones and split times.
+  Future<void> _loadWorkoutDetail(int generation) async {
+    final workout = lastWorkout;
+    final id = workout?.id;
+    if (id == null) return;
+    try {
+      final detail = await _activities.fetchDetail(id);
+      if (generation != _generation) return;
+      lastWorkoutDetail.value = detail;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Today workout detail failed',
+        tag: 'today',
+        error: error,
+      );
+    }
+  }
+
+  /// The Monday that starts [dayKey]'s week.
+  String _weekStartFor(String dayKey) {
+    final date = dayKeyToDate(dayKey);
+    return dayKeyFor(date.subtract(Duration(days: date.weekday - 1)));
+  }
 
   /// Reads the sleep plan. A failure logs and leaves the morning layout all
   /// day; the page keeps its own state.
