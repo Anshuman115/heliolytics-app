@@ -16,6 +16,7 @@ import 'package:heliolytics/app/modules/you/views/you_menu_card.dart';
 import 'package:heliolytics/app/modules/you/views/you_profile_hero.dart';
 import 'package:heliolytics/app/modules/you/views/you_records_card.dart';
 import 'package:heliolytics/app/modules/you/views/you_strap_card.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// You & settings › You: the profile, the 30-day baselines and records, the
 /// two entries, the strap row and the settings list.
@@ -49,6 +50,7 @@ class YouView extends GetView<YouController> {
                     status: YouCopy.batteryPercent(
                       controller.batteryPercent.value,
                     ),
+                    onSettings: () => Get.toNamed<void>(Routes.settings),
                   ),
                   if (banner != null) banner,
                   YouProfileHero(controller: controller),

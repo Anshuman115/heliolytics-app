@@ -35,6 +35,12 @@ import 'package:heliolytics/app/modules/cloud_api/bindings/cloud_api_binding.dar
 import 'package:heliolytics/app/modules/cloud_api/views/cloud_api_view.dart';
 import 'package:heliolytics/app/modules/auth_key/bindings/auth_key_binding.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_settings_view.dart';
+import 'package:heliolytics/app/modules/settings_hub/bindings/settings_hub_binding.dart';
+import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_view.dart';
+import 'package:heliolytics/app/modules/preferences/bindings/preferences_binding.dart';
+import 'package:heliolytics/app/modules/preferences/views/preferences_view.dart';
+import 'package:heliolytics/app/modules/appearance/bindings/appearance_binding.dart';
+import 'package:heliolytics/app/modules/appearance/views/appearance_view.dart';
 import 'package:heliolytics/app/modules/night/bindings/night_binding.dart';
 import 'package:heliolytics/app/modules/night/views/night_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
@@ -168,6 +174,21 @@ abstract final class AppPages {
       Routes.authKey,
       () => const AuthKeySettingsView(),
       binding: AuthKeyBinding(),
+    ),
+    _page(
+      Routes.settings,
+      () => const SettingsHubView(),
+      binding: SettingsHubBinding(),
+    ),
+    _page(
+      Routes.preferences,
+      () => const PreferencesView(),
+      binding: PreferencesBinding(),
+    ),
+    _page(
+      Routes.appearance,
+      () => const AppearanceView(),
+      binding: AppearanceBinding(),
     ),
     _page(Routes.settingsLogs, () => const AppLogsScreen()),
     _page(Routes.settingsBandAlerts, () => const BandAlertsSettingsScreen()),
