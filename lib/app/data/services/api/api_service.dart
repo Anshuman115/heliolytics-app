@@ -115,8 +115,10 @@ class ApiService extends GetxService {
   Future<SignedRequest> buildJsonPut(String path, Map<String, dynamic> body) =>
       buildWrite(path, method: 'PUT', body: body);
 
-  Future<SignedRequest> buildJsonPost(String path, Map<String, dynamic> body) =>
-      buildWrite(path, method: 'POST', body: body);
+  Future<SignedRequest> buildJsonPost(
+    String path,
+    Map<String, dynamic>? body,
+  ) => buildWrite(path, method: 'POST', body: body);
 
   Future<SignedRequest> buildMultipart(
     String path, {
@@ -224,7 +226,11 @@ class ApiService extends GetxService {
   }
 
   /// Reads a required JSON list under [key], or reports a malformed response.
-  List<dynamic> requireList(Map<String, dynamic> data, String key, String path) {
+  List<dynamic> requireList(
+    Map<String, dynamic> data,
+    String key,
+    String path,
+  ) {
     final value = data[key];
     if (value is List) return List<dynamic>.from(value);
     throw ApiException.malformed(
@@ -271,17 +277,14 @@ class ApiService extends GetxService {
   /// registered: a 404 without an error body returns the bundled [fixture].
   Future<Map<String, dynamic>> postJsonObjectOrFixture(
     String path, {
-    required Map<String, dynamic> body,
+    Map<String, dynamic>? body,
     required String fixture,
   }) => readOrFixture(
     path,
     fixture: fixture,
     read: () async {
       final request = await buildJsonPost(path, body);
-      return decodeJsonObject(
-        path,
-        await send(request, await requireApiKey()),
-      );
+      return decodeJsonObject(path, await send(request, await requireApiKey()));
     },
   );
 

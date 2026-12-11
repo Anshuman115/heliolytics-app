@@ -152,6 +152,61 @@ void main() {
         );
       },
     );
+
+    test('cancelling a job returns it stopped as cancelled', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onPost(
+        '$_baseUrl/api/exports/exp_09/cancel',
+        (server) => server.reply(200, {
+          ..._job,
+          'state': 'failed',
+          'error': 'cancelled',
+        }),
+        data: Matchers.any,
+      );
+
+      final job = await _service(dio).cancel('exp_09');
+
+      expect(job.jobId, 'exp_09');
+      expect(job.isFailed, isTrue);
+      expect(job.isRunning, isFalse);
+      expect(job.error, 'cancelled');
+    });
+
+    test('a 404 on cancel reads the cancelled fixture', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onPost(
+        '$_baseUrl/api/exports/exp_09/cancel',
+        (server) => server.reply(404, null),
+        data: Matchers.any,
+      );
+
+      final job = await _service(dio).cancel('exp_09');
+
+      expect(job.state, ExportState.failed);
+      expect(job.error, 'cancelled');
+      expect(job.percent, 62);
+    });
+
+    test('a server error on cancel is not replaced by the fixture', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onPost(
+        '$_baseUrl/api/exports/exp_09/cancel',
+        (server) => server.reply(500, null),
+        data: Matchers.any,
+      );
+
+      await expectLater(
+        _service(dio).cancel('exp_09'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
   });
 }
 
@@ -174,7 +229,10 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = ['assets/fixtures/routes/export-job.json'];
+const _assets = [
+  'assets/fixtures/routes/export-job.json',
+  'assets/fixtures/routes/export-job-cancelled.json',
+];
 
 class _MemoryBundle extends CachingAssetBundle {
   _MemoryBundle(this.values);

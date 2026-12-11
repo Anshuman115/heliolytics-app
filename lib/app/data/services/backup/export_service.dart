@@ -13,11 +13,14 @@ class ExportService extends ApiService {
 
   static const String path = '/api/exports';
   static const String fixture = 'export-job';
+  static const String cancelledFixture = 'export-job-cancelled';
 
   /// The body that starts the daily backup: every CSV table into one zip.
   static const Map<String, dynamic> dailyBody = {'tables': 'all'};
 
   static String statusPath(String jobId) => '$path/$jobId';
+
+  static String cancelPath(String jobId) => '$path/$jobId/cancel';
 
   /// Starts the daily backup and returns the job the server created.
   Future<ExportJob> startDaily() async {
@@ -33,6 +36,14 @@ class ExportService extends ApiService {
   Future<ExportJob> status(String jobId) async {
     final path = statusPath(jobId);
     final data = await getJsonObjectOrFixture(path, fixture: fixture);
+    return parseModel(path, () => ExportJob.fromJson(data));
+  }
+
+  /// Stops a running job. The server returns the job with state failed and
+  /// error cancelled; a job that already finished comes back unchanged.
+  Future<ExportJob> cancel(String jobId) async {
+    final path = cancelPath(jobId);
+    final data = await postJsonObjectOrFixture(path, fixture: cancelledFixture);
     return parseModel(path, () => ExportJob.fromJson(data));
   }
 }

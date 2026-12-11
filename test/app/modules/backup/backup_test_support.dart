@@ -27,10 +27,13 @@ class RecordingKeyStore implements AuthKeyStore {
   final Map<String, String> values = {};
   final List<String> log = [];
   bool failWrites = false;
+  final Set<String> failKeys = {};
 
   @override
   Future<void> write(String key, String value) async {
-    if (failWrites) throw StateError('store unavailable');
+    if (failWrites || failKeys.contains(key)) {
+      throw StateError('store unavailable');
+    }
     values[key] = value;
     log.add('write:$key');
   }
@@ -72,6 +75,7 @@ ExportJob backupJob({
   ExportState? state = ExportState.ready,
   bool? lastOk = true,
   String? lastErrorCode,
+  String? error,
   int percent = 100,
   List<ExportRun>? runs,
 }) => ExportJob(
@@ -79,6 +83,7 @@ ExportJob backupJob({
   state: state,
   percent: percent,
   url: 'https://example.invalid/export-$id.zip',
+  error: error,
   sizeBytes: 14200000,
   tableCount: 31,
   tables: const ['heart_rate', 'sleep_session', 'stress'],

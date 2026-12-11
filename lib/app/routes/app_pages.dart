@@ -43,6 +43,8 @@ import 'package:heliolytics/app/modules/preferences/bindings/preferences_binding
 import 'package:heliolytics/app/modules/preferences/views/preferences_view.dart';
 import 'package:heliolytics/app/modules/appearance/bindings/appearance_binding.dart';
 import 'package:heliolytics/app/modules/appearance/views/appearance_view.dart';
+import 'package:heliolytics/app/modules/backup/bindings/backup_binding.dart';
+import 'package:heliolytics/app/modules/backup/views/backup_view.dart';
 import 'package:heliolytics/app/modules/night/bindings/night_binding.dart';
 import 'package:heliolytics/app/modules/night/views/night_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
@@ -290,6 +292,7 @@ abstract final class AppPages {
       () => const AppearanceView(),
       binding: AppearanceBinding(),
     ),
+    _page(Routes.backup, () => const BackupView(), binding: BackupBinding()),
     _page(Routes.settingsLogs, () => const AppLogsScreen()),
     _page(Routes.settingsBandAlerts, () => const BandAlertsSettingsScreen()),
     _page(Routes.settingsDiagnostics, () => const DiagnosticsScreen()),

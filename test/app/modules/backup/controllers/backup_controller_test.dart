@@ -454,6 +454,122 @@ void main() {
     });
   });
 
+  group('cancel', () {
+    ExportJob cancelledJob() => backupJob(
+      id: 'exp_09',
+      state: ExportState.failed,
+      error: 'cancelled',
+      lastOk: false,
+      lastErrorCode: 'cancelled',
+      percent: 62,
+    );
+
+    test('cancels a running job and applies the stopped job', () async {
+      await settings.setDaily(true);
+      when(() => exports.startDaily()).thenAnswer(
+        (_) async => backupJob(id: 'exp_09', state: ExportState.running),
+      );
+      when(
+        () => exports.cancel('exp_09'),
+      ).thenAnswer((_) async => cancelledJob());
+      final controller = newController();
+      await controller.startBackup();
+
+      await controller.cancel();
+
+      expect(controller.currentJob?.isFailed, isTrue);
+      expect(controller.currentJob?.error, 'cancelled');
+      expect(controller.cancelling.value, isFalse);
+      expect(controller.isRunning, isFalse);
+      expect(controller.failed, isFalse);
+      expect(controller.pageState, BackupPageState.on);
+      verify(() => exports.cancel('exp_09')).called(1);
+      controller.onClose();
+    });
+
+    test('a second cancel while the first runs does nothing', () async {
+      await settings.setDaily(true);
+      when(() => exports.startDaily()).thenAnswer(
+        (_) async => backupJob(id: 'exp_09', state: ExportState.running),
+      );
+      final pending = Completer<ExportJob>();
+      when(() => exports.cancel('exp_09')).thenAnswer((_) => pending.future);
+      final controller = newController();
+      await controller.startBackup();
+
+      final first = controller.cancel();
+      await Future<void>.delayed(Duration.zero);
+      final second = controller.cancel();
+      pending.complete(cancelledJob());
+      await Future.wait([first, second]);
+
+      verify(() => exports.cancel('exp_09')).called(1);
+      expect(controller.cancelling.value, isFalse);
+      controller.onClose();
+    });
+
+    test('a failed cancel keeps the job and resumes polling', () {
+      fakeAsync((async) {
+        var reads = 0;
+        when(() => exports.startDaily()).thenAnswer(
+          (_) async => backupJob(id: 'exp_09', state: ExportState.running),
+        );
+        when(
+          () => exports.cancel('exp_09'),
+        ).thenAnswer((_) async => throw server);
+        when(() => exports.status('exp_09')).thenAnswer((_) async {
+          reads++;
+          return backupJob(id: 'exp_09', state: ExportState.running);
+        });
+        final controller = newController();
+        controller.startBackup();
+        async.flushMicrotasks();
+
+        controller.cancel();
+        async.flushMicrotasks();
+
+        expect(controller.cancelError, isNotNull);
+        expect(controller.cancelling.value, isFalse);
+        expect(controller.pageState, BackupPageState.running);
+        expect(reads, 0);
+
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+        expect(reads, 1);
+        controller.onClose();
+      });
+    });
+
+    test('a late status reply after a cancel is dropped', () {
+      fakeAsync((async) {
+        when(() => exports.startDaily()).thenAnswer(
+          (_) async => backupJob(id: 'exp_09', state: ExportState.running),
+        );
+        final pending = Completer<ExportJob>();
+        when(() => exports.status('exp_09')).thenAnswer((_) => pending.future);
+        when(
+          () => exports.cancel('exp_09'),
+        ).thenAnswer((_) async => cancelledJob());
+        final controller = newController();
+        controller.startBackup();
+        async.flushMicrotasks();
+
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+        controller.cancel();
+        async.flushMicrotasks();
+        expect(controller.currentJob?.error, 'cancelled');
+
+        pending.complete(backupJob(id: 'exp_09', state: ExportState.running));
+        async.flushMicrotasks();
+
+        expect(controller.currentJob?.error, 'cancelled');
+        expect(controller.isRunning, isFalse);
+        controller.onClose();
+      });
+    });
+  });
+
   group('polling', () {
     test('reads the job every two seconds and stops when ready', () {
       fakeAsync((async) {
@@ -691,51 +807,109 @@ void main() {
   });
 
   group('settings', () {
+    void logSchedule() {
+      when(
+        () => capabilities.scheduleDaily(enabled: any(named: 'enabled')),
+      ).thenAnswer((invocation) async {
+        final enabled = invocation.namedArguments[#enabled] as bool;
+        store.log.add('schedule:$enabled');
+        return const BackupScheduleStatus(scheduled: true);
+      });
+    }
+
+    test('turning the daily copy on schedules first, then writes', () async {
+      logSchedule();
+      final controller = newController();
+
+      await controller.setDaily(true);
+
+      expect(store.log, ['schedule:true', 'write:backup_daily']);
+      expect(controller.daily, isTrue);
+      expect(controller.scheduleError, isNull);
+      controller.onClose();
+    });
+
+    test('a schedule failure leaves the switch off', () async {
+      when(
+        () => capabilities.scheduleDaily(enabled: any(named: 'enabled')),
+      ).thenThrow(server);
+      final controller = newController();
+
+      await controller.setDaily(true);
+
+      expect(controller.daily, isFalse);
+      expect(controller.scheduleError, isNotNull);
+      expect(store.log, isEmpty);
+      controller.onClose();
+    });
+
     test(
-      'the daily switch writes the phone first, then the schedule',
+      'a failed write after scheduling cancels the schedule again',
       () async {
-        when(
-          () => capabilities.scheduleDaily(enabled: any(named: 'enabled')),
-        ).thenAnswer((_) async {
-          store.log.add('schedule');
-          return const BackupScheduleStatus(scheduled: true);
-        });
-        final controller = newController();
-
-        await controller.setDaily(true);
-
-        expect(store.log, ['write:backup_daily', 'schedule']);
-        expect(controller.daily, isTrue);
-        controller.onClose();
-      },
-    );
-
-    test(
-      'a failed switch write keeps the switch off and skips the schedule',
-      () async {
-        store.failWrites = true;
+        store.failKeys.add(BackupSettingsStorage.dailyKey);
+        logSchedule();
         final controller = newController();
 
         await controller.setDaily(true);
 
         expect(controller.daily, isFalse);
         expect(controller.switchError, isNotNull);
-        verifyNever(
-          () => capabilities.scheduleDaily(enabled: any(named: 'enabled')),
-        );
+        expect(store.log, ['schedule:true', 'schedule:false']);
         controller.onClose();
       },
     );
 
-    test('choosing a folder stores it, then refreshes the schedule', () async {
+    test(
+      'turning the daily copy off cancels the schedule, then writes',
+      () async {
+        await settings.setDaily(true);
+        store.log.clear();
+        logSchedule();
+        final controller = newController();
+
+        await controller.setDaily(false);
+
+        expect(store.log, ['schedule:false', 'write:backup_daily']);
+        expect(controller.daily, isFalse);
+        controller.onClose();
+      },
+    );
+
+    test('a failed schedule cancel leaves the switch on', () async {
       await settings.setDaily(true);
       store.log.clear();
       when(
         () => capabilities.scheduleDaily(enabled: any(named: 'enabled')),
-      ).thenAnswer((_) async {
-        store.log.add('schedule');
-        return const BackupScheduleStatus(scheduled: true);
-      });
+      ).thenThrow(server);
+      final controller = newController();
+
+      await controller.setDaily(false);
+
+      expect(controller.daily, isTrue);
+      expect(controller.scheduleError, isNotNull);
+      expect(store.log, isEmpty);
+      controller.onClose();
+    });
+
+    test('a failed off write puts the schedule back', () async {
+      await settings.setDaily(true);
+      store.log.clear();
+      store.failKeys.add(BackupSettingsStorage.dailyKey);
+      logSchedule();
+      final controller = newController();
+
+      await controller.setDaily(false);
+
+      expect(controller.daily, isTrue);
+      expect(controller.switchError, isNotNull);
+      expect(store.log, ['schedule:false', 'schedule:true']);
+      controller.onClose();
+    });
+
+    test('choosing a folder stores it, then refreshes the schedule', () async {
+      await settings.setDaily(true);
+      store.log.clear();
+      logSchedule();
       final controller = newController();
       controller.openFolderPicker();
 
@@ -744,7 +918,7 @@ void main() {
       expect(controller.folder, 'Documents/Heliolytics');
       expect(controller.hasFolder, isTrue);
       expect(controller.pickingFolder.value, isFalse);
-      expect(store.log, ['write:backup_folder', 'schedule']);
+      expect(store.log, ['write:backup_folder', 'schedule:true']);
       controller.onClose();
     });
 

@@ -117,6 +117,7 @@ class BackupController extends GetxController {
   final Rxn<ExportJob> job = Rxn<ExportJob>();
   final Rx<LoadStatus> jobStatus = LoadStatus.loading.obs;
   final RxBool starting = false.obs;
+  final RxBool cancelling = false.obs;
   final RxBool pickingFolder = false.obs;
   final RxBool restoreOpen = false.obs;
   final Rxn<RestoreTarget> pendingRestore = Rxn<RestoreTarget>();
@@ -128,6 +129,7 @@ class BackupController extends GetxController {
   final RxBool savedCopy = false.obs;
 
   final Rxn<Object> _startError = Rxn<Object>();
+  final Rxn<Object> _cancelError = Rxn<Object>();
   final Rxn<Object> _statusError = Rxn<Object>();
   final Rxn<Object> _uploadError = Rxn<Object>();
   final Rxn<Object> _saveCopyError = Rxn<Object>();
@@ -242,6 +244,38 @@ class BackupController extends GetxController {
     }
   }
 
+  /// Stops a running job. A second tap while the first cancel is in flight
+  /// does nothing. A failure keeps the running state, sets [cancelError] and
+  /// starts polling again.
+  Future<void> cancel() async {
+    final running = job.value;
+    if (running == null || !running.isRunning) return;
+    if (starting.value || cancelling.value) return;
+    final token = ++_loadToken;
+    final jobId = running.jobId;
+    _stopPolling();
+    _cancelError.value = null;
+    cancelling.value = true;
+    try {
+      final stopped = await _exports.cancel(jobId);
+      if (_closed || token != _loadToken) return;
+      if (_settings.jobId.value != jobId) return;
+      _apply(stopped);
+      _pollJobId = null;
+    } catch (error) {
+      if (token != _loadToken) return;
+      _cancelError.value = error;
+      if (job.value?.isRunning == true) _startPolling(jobId);
+      AppLogger.instance.log(
+        'Backup cancel failed',
+        tag: 'backup',
+        error: error,
+      );
+    } finally {
+      if (token == _loadToken) cancelling.value = false;
+    }
+  }
+
   /// The failed banner's Retry: a failed start sends the same POST again, a
   /// failed status read reads the stored job again.
   Future<void> retry() async {
@@ -258,13 +292,34 @@ class BackupController extends GetxController {
   Future<void> setDaily(bool value) async {
     if (daily == value) return;
     _switchError.value = null;
-    try {
-      await _settings.setDaily(value);
-    } catch (error) {
-      _switchError.value = error;
+    _scheduleError.value = null;
+    if (value) {
+      try {
+        await _capabilities.scheduleDaily(enabled: true);
+      } catch (error) {
+        _scheduleError.value = error;
+        return;
+      }
+      try {
+        await _settings.setDaily(true);
+      } catch (error) {
+        _switchError.value = error;
+        await _clearSchedule();
+      }
       return;
     }
-    unawaited(_schedule(value));
+    try {
+      await _capabilities.scheduleDaily(enabled: false);
+    } catch (error) {
+      _scheduleError.value = error;
+      return;
+    }
+    try {
+      await _settings.setDaily(false);
+    } catch (error) {
+      _switchError.value = error;
+      await _registerSchedule();
+    }
   }
 
   /// Opens the folder sheet. Pen draws it over the usual screen.
@@ -287,7 +342,7 @@ class BackupController extends GetxController {
       if (_closed) return;
       await _settings.setFolder(picked.path);
       pickingFolder.value = false;
-      if (daily) unawaited(_schedule(true));
+      if (daily) unawaited(_registerSchedule());
     } catch (error) {
       _folderError.value = error;
     }
@@ -476,10 +531,17 @@ class BackupController extends GetxController {
     _statusError.value = null;
   }
 
-  Future<void> _schedule(bool enabled) async {
-    _scheduleError.value = null;
+  Future<void> _registerSchedule() async {
     try {
-      await _capabilities.scheduleDaily(enabled: enabled);
+      await _capabilities.scheduleDaily(enabled: true);
+    } catch (error) {
+      _scheduleError.value = error;
+    }
+  }
+
+  Future<void> _clearSchedule() async {
+    try {
+      await _capabilities.scheduleDaily(enabled: false);
     } catch (error) {
       _scheduleError.value = error;
     }
@@ -534,7 +596,9 @@ class BackupController extends GetxController {
 
   bool get _runFailed {
     final current = job.value;
-    if (current?.isFailed == true) return true;
+    if (current?.isFailed == true && current?.error != cancelledCode) {
+      return true;
+    }
     final run = lastRun;
     return run != null && !run.ok && run.errorCode != cancelledCode;
   }
@@ -594,6 +658,9 @@ class BackupController extends GetxController {
 
   DateTime? get lastRunAt => lastRun?.at;
 
+  /// The clock the page reads, so the 30-day grid ends on today.
+  DateTime get now => _now();
+
   /// The next daily run on the phone's clock.
   DateTime get nextRunAt => BackupSchedule.nextRunAt(_now());
 
@@ -604,6 +671,8 @@ class BackupController extends GetxController {
   int get historyDays => BackupSchedule.historyDays;
 
   Object? get startError => _startError.value;
+
+  Object? get cancelError => _cancelError.value;
 
   Object? get statusError => _statusError.value;
 

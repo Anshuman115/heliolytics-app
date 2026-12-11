@@ -193,6 +193,10 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: ExportJob.fromJson,
     toJson: (model) => (model as ExportJob).toJson(),
   ),
+  'routes/export-job-cancelled': (
+    fromJson: ExportJob.fromJson,
+    toJson: (model) => (model as ExportJob).toJson(),
+  ),
   'routes/import-result': (
     fromJson: ImportResult.fromJson,
     toJson: (model) => (model as ImportResult).toJson(),

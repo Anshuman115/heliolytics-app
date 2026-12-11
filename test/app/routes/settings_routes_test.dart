@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/appearance/bindings/appearance_binding.dart';
+import 'package:heliolytics/app/modules/backup/bindings/backup_binding.dart';
 import 'package:heliolytics/app/modules/preferences/bindings/preferences_binding.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_view.dart';
 import 'package:heliolytics/app/modules/settings_hub/bindings/settings_hub_binding.dart';
@@ -28,6 +29,7 @@ void main() {
     expect(Routes.settings, '/you/settings');
     expect(Routes.preferences, '/you/settings/preferences');
     expect(Routes.appearance, '/you/settings/appearance');
+    expect(Routes.backup, '/you/settings/backup');
 
     GetPage<void> pageFor(String name) =>
         AppPages.pages.firstWhere((page) => page.name == name);
@@ -35,6 +37,7 @@ void main() {
     expect(pageFor(Routes.settings).binding, isA<SettingsHubBinding>());
     expect(pageFor(Routes.preferences).binding, isA<PreferencesBinding>());
     expect(pageFor(Routes.appearance).binding, isA<AppearanceBinding>());
+    expect(pageFor(Routes.backup).binding, isA<BackupBinding>());
   });
 
   testWidgets('the You gear opens the Settings hub', (tester) async {
@@ -115,5 +118,34 @@ void main() {
 
     expect(Get.currentRoute, Routes.appearance);
     expect(find.text('appearance page'), findsOneWidget);
+  });
+
+  testWidgets('the Data row reads the backup and opens it', (tester) async {
+    SettingsHubFixture.list().put();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: Routes.settings,
+        getPages: [
+          GetPage<void>(
+            name: Routes.settings,
+            page: () => const SettingsHubView(),
+          ),
+          GetPage<void>(
+            name: Routes.backup,
+            page: () => const Text('backup page'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Backed up'), findsOneWidget);
+
+    await tester.tap(find.text('Data'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.backup);
+    expect(find.text('backup page'), findsOneWidget);
   });
 }
