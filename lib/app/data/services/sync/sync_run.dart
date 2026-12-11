@@ -1,3 +1,4 @@
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 
 /// What the user can do after a run stops.
@@ -9,13 +10,39 @@ enum SyncPhase { idle, connecting, fetching, uploading }
 
 /// The current run's phase and, once it ends, its result.
 class SyncRunSnapshot {
-  const SyncRunSnapshot({this.phase = SyncPhase.idle, this.outcome});
+  const SyncRunSnapshot({
+    this.phase = SyncPhase.idle,
+    this.outcome,
+    this.progressPct = 0,
+    this.startedAt,
+  });
 
   final SyncPhase phase;
   final SyncRunOutcome? outcome;
 
+  /// How far the run has got, 0 to 100. Fetching is the first 80 points and
+  /// uploading the last 20.
+  final int progressPct;
+
+  /// When the current run started; null before one starts.
+  final DateTime? startedAt;
+
   bool get isRunning => phase != SyncPhase.idle;
   bool get isUploading => phase == SyncPhase.uploading;
+}
+
+/// How long the run still needs, rounded up to whole minutes, or null before
+/// the progress is usable (below 5 per cent).
+Duration? estimateSyncRemaining({
+  required Duration elapsed,
+  required int progressPct,
+}) {
+  if (progressPct < 5) return null;
+  if (progressPct >= 100) return Duration.zero;
+  final remainingMs =
+      elapsed.inMilliseconds * (100 - progressPct) / progressPct;
+  final minutes = (remainingMs / Duration.millisecondsPerMinute).ceil();
+  return Duration(minutes: minutes);
 }
 
 /// One finished run. A transport success alone is never [SyncAccepted].
@@ -77,6 +104,7 @@ class SyncFailed extends SyncRunOutcome {
     this.message, {
     this.hasPendingUpload = false,
     this.canRetryUpload = false,
+    this.failureType,
     SyncRecovery? recovery,
     super.missingTypes = const {},
   }) : _recovery = recovery;
@@ -89,6 +117,9 @@ class SyncFailed extends SyncRunOutcome {
 
   @override
   final bool canRetryUpload;
+
+  /// Why the upload was refused, when the server answered.
+  final ApiFailureType? failureType;
 
   final SyncRecovery? _recovery;
 

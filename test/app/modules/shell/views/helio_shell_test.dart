@@ -19,7 +19,6 @@ import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
@@ -29,7 +28,6 @@ import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_status_provider.dart';
 import 'package:heliolytics/app/modules/shell/controllers/helio_nav_provider.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
-import 'package:heliolytics/app/modules/strap/controllers/strap_health_config_provider.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
@@ -65,14 +63,6 @@ void _stubLifecycle<T extends GetLifeCycleBase>(T service) {
   when(
     () => service.onDelete,
   ).thenReturn(InternalFinalCallback<void>(callback: () {}));
-}
-
-class _FakeStrapHealthConfig extends StrapHealthConfigNotifier {
-  @override
-  StrapHealthConfigState build() => const StrapHealthConfigState();
-
-  @override
-  Future<void> load() async {}
 }
 
 void main() {
@@ -134,9 +124,6 @@ void main() {
           syncOrchestratorServiceProvider.overrideWith((ref) => sync),
           bandSessionServiceProvider.overrideWith((ref) => band),
           bandAlertsServiceProvider.overrideWith((ref) => alerts),
-          strapHealthConfigProvider.overrideWith(
-            () => _FakeStrapHealthConfig(),
-          ),
         ],
         child: MaterialApp(
           theme: tdTheme(TdMode.light, TdDayState.on),

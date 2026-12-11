@@ -33,10 +33,7 @@ void main() {
         home: themed(
           TdMode.light,
           TdDayState.on,
-          const TdHandNote(
-            'five off',
-            size: TdHandNoteSize.compact,
-          ),
+          const TdHandNote('five off', size: TdHandNoteSize.compact),
         ),
       ),
     );
@@ -45,5 +42,23 @@ void main() {
     expect(text.style?.fontFamily, TdFont.fontHand);
     expect(text.style?.fontSize, TdSize.fsValueLg);
     expect(text.style?.height, 26 / TdSize.fsValueLg);
+  });
+
+  testWidgets('heading uses the 26 px Pen note size', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          const TdHandNote('in range', size: TdHandNoteSize.h2),
+        ),
+      ),
+    );
+
+    final text = tester.widget<Text>(find.text('in range'));
+    expect(text.style?.fontFamily, TdFont.fontHand);
+    expect(text.style?.fontSize, TdSize.fsH2);
+    expect(text.style?.height, 33 / TdSize.fsH2);
   });
 }

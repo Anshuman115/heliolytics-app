@@ -218,6 +218,8 @@ class SyncOrchestratorService extends GetxService {
             deviceMac: await _auth.readMac(),
             plan: plan,
             strapConfig: strapConfig,
+            onProgress: (finished, total) =>
+                _setProgress(total == 0 ? 80 : (finished * 80 / total).round()),
           );
           await link.writeClock();
           return session;
@@ -359,11 +361,16 @@ class SyncOrchestratorService extends GetxService {
   Future<SyncRunOutcome> _uploadAll() async {
     var partial = false;
     final partialCodes = <String>{};
+    final totalParts = 1 + _queue.length;
+    var acceptedParts = 0;
+    _enter(SyncPhase.uploading);
     while (true) {
       final outcome = await _upload(_pending!);
       if (outcome is! SyncAccepted) return outcome;
       partial = partial || outcome.partial;
       partialCodes.addAll(outcome.partialCodes);
+      acceptedParts++;
+      _setProgress(80 + (acceptedParts * 20 / totalParts).round());
       if (_queue.isEmpty) {
         return SyncAccepted(
           partial: partial,
@@ -421,8 +428,9 @@ class SyncOrchestratorService extends GetxService {
         if (error is StaleUploadTarget || !identical(_pending, pending)) {
           _pending = null;
           _queue.clear();
-          return const SyncFailed(
+          return SyncFailed(
             _settingsChangedMessage,
+            failureType: _failureType(error),
             recovery: SyncRecovery.openSettings,
           );
         }
@@ -431,6 +439,7 @@ class SyncOrchestratorService extends GetxService {
           _queue.clear();
           return SyncFailed(
             _uploadMessage(error),
+            failureType: _failureType(error),
             recovery: needsSettings
                 ? SyncRecovery.openSettings
                 : SyncRecovery.syncAgain,
@@ -441,11 +450,15 @@ class SyncOrchestratorService extends GetxService {
           _uploadMessage(error),
           hasPendingUpload: true,
           canRetryUpload: true,
+          failureType: _failureType(error),
           recovery: SyncRecovery.retryUpload,
           missingTypes: pending.missingTypes,
         );
     }
   }
+
+  ApiFailureType? _failureType(Object error) =>
+      error is ApiException ? error.type : null;
 
   /// Refreshes the cached health data after an accepted upload. A failure
   /// stays a refresh error, never a reason to send the bytes again.
@@ -504,7 +517,32 @@ class SyncOrchestratorService extends GetxService {
     syncLog('• pending upload dropped: Cloud API settings changed');
   }
 
-  void _enter(SyncPhase phase) => run.value = SyncRunSnapshot(phase: phase);
+  /// Moves the run to [phase], keeping its start time and, within one phase,
+  /// its progress. Fetching starts at 0 and uploading at 80.
+  void _enter(SyncPhase phase) {
+    final current = run.value;
+    final progress = switch (phase) {
+      SyncPhase.fetching =>
+        current.phase == SyncPhase.fetching ? current.progressPct : 0,
+      SyncPhase.uploading =>
+        current.phase == SyncPhase.uploading ? current.progressPct : 80,
+      _ => current.progressPct,
+    };
+    run.value = SyncRunSnapshot(
+      phase: phase,
+      progressPct: progress,
+      startedAt: current.startedAt ?? _now(),
+    );
+  }
+
+  void _setProgress(int pct) {
+    final current = run.value;
+    run.value = SyncRunSnapshot(
+      phase: current.phase,
+      progressPct: pct.clamp(0, 100).toInt(),
+      startedAt: current.startedAt,
+    );
+  }
 
   SyncRunOutcome _finish(SyncRunOutcome outcome) {
     if (outcome is SyncFailed) {

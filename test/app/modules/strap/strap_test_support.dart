@@ -1,0 +1,196 @@
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
+import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
+
+class MockBand extends Mock implements BandSessionService {}
+
+class MockSync extends Mock implements SyncOrchestratorService {}
+
+class MockHealth extends Mock implements StrapHealthConfigService {}
+
+class MockAuth extends Mock implements AuthKeyStorage {}
+
+class MockNotes extends Mock implements NotesService {}
+
+class MockFind extends Mock implements FindDeviceService {}
+
+/// 14:30 IST on 11 December 2026, so the notes day is 2026-12-11.
+final DateTime strapNow = DateTime.utc(2026, 12, 11, 9);
+
+const String strapDayKey = '2026-12-11';
+
+const BandSessionSnapshot linked = BandSessionSnapshot(
+  linkState: BandLinkState.connected,
+);
+
+const BandSessionSnapshot unlinked = BandSessionSnapshot();
+
+StrapHealthConfigState healthReady({
+  required int? reported,
+  required int? choice,
+  bool? allDay = true,
+  StrapHealthConfigPhase phase = StrapHealthConfigPhase.ready,
+}) => StrapHealthConfigState(
+  phase: phase,
+  config: HealthConfigSnapshot(
+    version: 3,
+    spo2AllDay: allDay,
+    sleepBreathing: true,
+    spo2LowAlert: reported,
+  ),
+  desired: StrapHealthDesiredState(allDay: true, lowAlert: choice),
+);
+
+StrapHealthConfigState healthPhase(StrapHealthConfigPhase phase) =>
+    StrapHealthConfigState(
+      phase: phase,
+      desired: const StrapHealthDesiredState(allDay: true, lowAlert: 85),
+    );
+
+SyncRunSnapshot running({
+  int progress = 0,
+  DateTime? startedAt,
+  SyncPhase phase = SyncPhase.fetching,
+}) => SyncRunSnapshot(
+  phase: phase,
+  progressPct: progress,
+  startedAt: startedAt ?? strapNow,
+);
+
+SyncRunSnapshot stopped(SyncRunOutcome outcome) =>
+    SyncRunSnapshot(outcome: outcome);
+
+/// One Strap page fixture: mocked services, live state values and the
+/// controller under test.
+class StrapFixture {
+  StrapFixture({
+    BandSessionSnapshot bandState = linked,
+    SyncRunSnapshot runState = const SyncRunSnapshot(),
+    StrapHealthConfigState? healthState,
+    int? initialBattery = 84,
+    DateTime? initialLastSyncAt,
+    bool initialHasKey = true,
+    bool initialHasMac = true,
+    bool initialHasPendingUpload = false,
+    bool initialAutomaticConnectBlocked = false,
+    String? initialStrapName = 'HELIO',
+    String? initialStrapMac = 'AA:BB:CC:DD:A3:F2',
+    String? initialNote,
+    bool initialIdentityFails = false,
+    bool initialBatteryFails = false,
+    bool initialLastSyncFails = false,
+    bool initialNotesFail = false,
+    bool initialHealthLoadFails = false,
+  }) : bandRx = Rx<BandSessionSnapshot>(bandState),
+       runRx = Rx<SyncRunSnapshot>(runState),
+       healthRx = Rx<StrapHealthConfigState>(
+         healthState ?? healthPhase(StrapHealthConfigPhase.idle),
+       ),
+       battery = initialBattery,
+       lastSyncAt = initialLastSyncAt,
+       hasKey = initialHasKey,
+       hasMac = initialHasMac,
+       hasPendingUpload = initialHasPendingUpload,
+       automaticConnectBlocked = initialAutomaticConnectBlocked,
+       strapName = initialStrapName,
+       strapMac = initialStrapMac,
+       note = initialNote,
+       identityFails = initialIdentityFails,
+       batteryFails = initialBatteryFails,
+       lastSyncFails = initialLastSyncFails,
+       notesFail = initialNotesFail,
+       healthLoadFails = initialHealthLoadFails {
+    when(() => band.snapshot).thenReturn(bandRx);
+    when(
+      () => band.automaticConnectBlocked,
+    ).thenReturn(automaticConnectBlocked);
+    when(() => sync.run).thenReturn(runRx);
+    when(() => sync.hasPendingUpload).thenReturn(hasPendingUpload);
+    when(() => health.state).thenReturn(healthRx);
+    when(() => auth.hasKey()).thenAnswer((_) async => hasKey);
+    when(() => auth.hasMac()).thenAnswer((_) async => hasMac);
+    when(() => auth.readName()).thenAnswer((_) async => strapName);
+    when(() => auth.readMac()).thenAnswer(
+      (_) async => identityFails ? throw StateError('read') : strapMac,
+    );
+    when(() => auth.readBattery()).thenAnswer(
+      (_) async => batteryFails ? throw StateError('battery') : battery,
+    );
+    when(() => auth.readLastFetchAt()).thenAnswer(
+      (_) async => lastSyncFails ? throw StateError('last sync') : lastSyncAt,
+    );
+    when(() => notes.fetchDay(strapDayKey)).thenAnswer((_) async {
+      if (notesFail) throw StateError('notes');
+      return DayNotes(
+        dayKey: strapDayKey,
+        notes: note == null ? const {} : {StrapController.noteSlot: note!},
+      );
+    });
+    when(() => health.load()).thenAnswer((_) async {
+      if (healthLoadFails) throw StateError('health');
+    });
+    when(() => health.setAllDay(any())).thenAnswer((_) async {});
+    when(() => health.setLowAlert(any())).thenAnswer((_) async {});
+    when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(
+      () => sync.retryLastUpload(),
+    ).thenAnswer((_) async => const SyncNothingNew());
+  }
+
+  final MockBand band = MockBand();
+  final MockSync sync = MockSync();
+  final MockHealth health = MockHealth();
+  final MockAuth auth = MockAuth();
+  final MockNotes notes = MockNotes();
+  final MockFind find = MockFind();
+
+  final Rx<BandSessionSnapshot> bandRx;
+  final Rx<SyncRunSnapshot> runRx;
+  final Rx<StrapHealthConfigState> healthRx;
+
+  int? battery;
+  DateTime? lastSyncAt;
+  bool hasKey;
+  bool hasMac;
+  bool hasPendingUpload;
+  bool automaticConnectBlocked;
+  String? strapName;
+  String? strapMac;
+  String? note;
+  bool identityFails;
+  bool batteryFails;
+  bool lastSyncFails;
+  bool notesFail;
+  bool healthLoadFails;
+
+  StrapController put() {
+    final controller = StrapController(
+      band: band,
+      sync: sync,
+      health: health,
+      auth: auth,
+      notes: notes,
+      find: find,
+      now: () => strapNow,
+    );
+    Get.put(controller);
+    return controller;
+  }
+
+  Future<StrapController> putAndLoad() async {
+    final controller = put();
+    await controller.loaded;
+    return controller;
+  }
+}

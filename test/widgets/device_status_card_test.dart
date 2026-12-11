@@ -29,7 +29,11 @@ class _UploadingRun extends SyncRunNotifier {
   SyncRunSnapshot build() => const SyncRunSnapshot(phase: SyncPhase.uploading);
 }
 
-Future<void> _pump(WidgetTester tester, SyncRunNotifier run) async {
+Future<void> _pump(
+  WidgetTester tester,
+  SyncRunNotifier run, {
+  VoidCallback? onOpen,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -50,6 +54,7 @@ Future<void> _pump(WidgetTester tester, SyncRunNotifier run) async {
               onSync: () {},
               onUpload: () {},
               onScan: () {},
+              onOpen: onOpen ?? () {},
             ),
           ),
         ),
@@ -70,6 +75,16 @@ void main() {
     expect(find.text('UPLOADING'), findsOneWidget);
     expect(find.text('UPLOADING DATA…'), findsOneWidget);
     expect(find.text('SYNC'), findsNothing);
+  });
+
+  testWidgets('tapping the device block opens the strap page', (tester) async {
+    var opened = 0;
+    await _pump(tester, _IdleRun(), onOpen: () => opened++);
+
+    await tester.tap(find.text('Helio strap'));
+    await tester.pump();
+
+    expect(opened, 1);
   });
 
   testWidgets('an idle run shows SYNC and the ready state', (tester) async {

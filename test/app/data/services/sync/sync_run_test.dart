@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
@@ -75,6 +76,74 @@ void main() {
       expect(snapshot.isRunning, isFalse);
       expect(snapshot.isUploading, isFalse);
       expect(snapshot.outcome, same(outcome));
+    });
+
+    test('progress and the run start travel with the phase', () {
+      final startedAt = DateTime.utc(2026, 12, 11, 9);
+      final snapshot = SyncRunSnapshot(
+        phase: SyncPhase.fetching,
+        progressPct: 42,
+        startedAt: startedAt,
+      );
+
+      expect(snapshot.progressPct, 42);
+      expect(snapshot.startedAt, startedAt);
+      expect(const SyncRunSnapshot().progressPct, 0);
+      expect(const SyncRunSnapshot().startedAt, isNull);
+    });
+  });
+
+  group('remaining estimate', () {
+    test('is hidden below five per cent', () {
+      const elapsed = Duration(minutes: 4);
+
+      expect(estimateSyncRemaining(elapsed: elapsed, progressPct: 0), isNull);
+      expect(estimateSyncRemaining(elapsed: elapsed, progressPct: 4), isNull);
+    });
+
+    test('at five per cent it rounds up to whole minutes', () {
+      expect(
+        estimateSyncRemaining(
+          elapsed: const Duration(minutes: 4),
+          progressPct: 5,
+        ),
+        const Duration(minutes: 76),
+      );
+    });
+
+    test('halfway it matches the elapsed time', () {
+      expect(
+        estimateSyncRemaining(
+          elapsed: const Duration(minutes: 4),
+          progressPct: 50,
+        ),
+        const Duration(minutes: 4),
+      );
+    });
+
+    test('a finished run needs no more time', () {
+      expect(
+        estimateSyncRemaining(
+          elapsed: const Duration(minutes: 4),
+          progressPct: 100,
+        ),
+        Duration.zero,
+      );
+    });
+  });
+
+  group('failure type', () {
+    test('a server refusal carries its failure type', () {
+      const failed = SyncFailed(
+        'The server is busy.',
+        failureType: ApiFailureType.serverBusy,
+      );
+
+      expect(failed.failureType, ApiFailureType.serverBusy);
+    });
+
+    test('a local failure has no server type', () {
+      expect(const SyncFailed('Offline').failureType, isNull);
     });
   });
 }

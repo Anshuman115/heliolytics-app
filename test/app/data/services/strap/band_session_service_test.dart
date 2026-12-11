@@ -10,7 +10,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 
-import '../../../modules/strap/controllers/strap_health_config_provider_test.dart' show MemoryStore;
+import '../../../../support/memory_store.dart';
 import '../../../../support/fake_band_radio.dart';
 import '../../../../support/fake_band_scanner.dart';
 
@@ -33,6 +33,7 @@ class _FakeSession extends BandSession {
 
   BandFailure? failure;
   int connects = 0;
+  int? battery;
   Completer<void>? gate;
   _FakeLink? current;
 
@@ -51,7 +52,9 @@ class _FakeSession extends BandSession {
     await gate?.future;
     final f = failure;
     if (f != null) return BandConnectFailed(f);
-    return BandConnected(current = _FakeLink());
+    return BandConnected(
+      current = _FakeLink()..batteryPercent = battery,
+    );
   }
 
   @override
@@ -795,6 +798,25 @@ void main() {
       );
 
       expect(await service.savedBattery(), 84);
+    });
+
+    test('a connect read saves the battery level', () async {
+      final (service, session) = await _service();
+      session.battery = 64;
+
+      final lease = await service.open(BandSessionOp.sync);
+
+      expect(await service.savedBattery(), 64);
+      lease.release();
+    });
+
+    test('a connect with no battery level saves none', () async {
+      final (service, session) = await _service();
+
+      final lease = await service.open(BandSessionOp.sync);
+
+      expect(await service.savedBattery(), isNull);
+      lease.release();
     });
 
     test('the attempt phase is published on the service', () async {

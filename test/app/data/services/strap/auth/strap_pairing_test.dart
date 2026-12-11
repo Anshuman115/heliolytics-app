@@ -7,7 +7,7 @@ import 'package:heliolytics/app/data/services/strap/auth/strap_pairing.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 
-import '../../../../modules/strap/controllers/strap_health_config_provider_test.dart' show MemoryStore;
+import '../../../../../support/memory_store.dart';
 
 class _CountingSession extends BandSession {
   int disconnects = 0;

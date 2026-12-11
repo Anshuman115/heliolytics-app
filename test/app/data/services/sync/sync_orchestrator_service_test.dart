@@ -24,8 +24,7 @@ import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dar
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 
-import '../../../modules/strap/controllers/strap_health_config_provider_test.dart'
-    show MemoryStore;
+import '../../../../support/memory_store.dart';
 import '../../../../support/fake_band_radio.dart';
 import '../../../../support/fake_band_scanner.dart';
 
@@ -67,6 +66,7 @@ class _FetchLink extends BandLink {
   int clockWrites = 0;
   bool fetched = false;
   void Function()? onClockWrite;
+  void Function(int code)? onFetch;
   bool ready = true;
 
   @override
@@ -111,6 +111,7 @@ class _FetchLink extends BandLink {
     required Duration timeLeft,
   }) async {
     sinceByCode[code] = since;
+    onFetch?.call(code);
     if (throwOn.contains(code)) throw StateError('code $code failed');
     fetched = true;
     return results[code] ?? _result(const []);
@@ -334,6 +335,26 @@ void main() {
             .where((code) => code != 0x06),
       ),
     );
+  });
+
+  test('a run reports fetch progress then upload progress', () async {
+    final h = await _harness();
+    final fetchProgress = <int>[];
+    DateTime? startedAtFetch;
+    h.session.onLink = (link) => link.onFetch = (code) {
+      fetchProgress.add(h.service.run.value.progressPct);
+      startedAtFetch ??= h.service.run.value.startedAt;
+    };
+    int? uploadProgress;
+    h.repository.onSend = () =>
+        uploadProgress = h.service.run.value.progressPct;
+
+    await h.service.connect();
+
+    expect(fetchProgress, isNotEmpty);
+    expect(fetchProgress.every((pct) => pct >= 0 && pct < 80), isTrue);
+    expect(startedAtFetch, h.now);
+    expect(uploadProgress, 80);
   });
 
   test('a missing endpoint list asks every type', () async {
@@ -663,6 +684,7 @@ void main() {
       final failed = outcome as SyncFailed;
       expect(failed.canRetryUpload, isFalse);
       expect(failed.hasPendingUpload, isFalse);
+      expect(failed.failureType, ApiFailureType.conflict);
       expect(failed.recovery, SyncRecovery.syncAgain);
       expect(failed.message, contains('session'));
       expect(h.service.hasPendingUpload, isFalse);
@@ -676,6 +698,22 @@ void main() {
       expect(await h.service.connect(), isA<SyncAccepted>());
       expect(h.repository.requests, hasLength(2));
       expect(h.repository.requests[1].sessionId, isNot(firstSession));
+    });
+
+    test('a 503 refusal reads server busy and keeps the retry', () async {
+      final h = await _harness();
+      h.repository.error = const ApiException(
+        type: ApiFailureType.serverBusy,
+        path: '/api/ingest',
+        statusCode: 503,
+      );
+
+      final failed = await h.service.connect() as SyncFailed;
+
+      expect(failed.failureType, ApiFailureType.serverBusy);
+      expect(failed.message, contains('server is busy'));
+      expect(failed.canRetryUpload, isTrue);
+      expect(h.service.hasPendingUpload, isTrue);
     });
 
     test('a new sync retries the pending upload before fetching again', () async {

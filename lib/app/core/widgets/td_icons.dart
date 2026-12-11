@@ -33,6 +33,7 @@ abstract final class TdIcons {
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData dog = LucideIcons.dog;
   static const IconData download = LucideIcons.download;
+  static const IconData droplet = LucideIcons.droplet;
   static const IconData dumbbell = LucideIcons.dumbbell;
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
@@ -71,6 +72,7 @@ abstract final class TdIcons {
   static const IconData radio = LucideIcons.radio;
   static const IconData refreshCw = LucideIcons.refreshCw;
   static const IconData repeat = LucideIcons.repeat;
+  static const IconData rotateCw = LucideIcons.rotateCw;
   static const IconData scrollText = LucideIcons.scrollText;
   static const IconData search = LucideIcons.search;
   static const IconData searchX = LucideIcons.searchX;
@@ -87,6 +89,7 @@ abstract final class TdIcons {
   static const IconData triangleAlert = LucideIcons.triangleAlert;
   static const IconData trophy = LucideIcons.trophy;
   static const IconData unplug = LucideIcons.unplug;
+  static const IconData upload = LucideIcons.upload;
   static const IconData user = LucideIcons.user;
   static const IconData watch = LucideIcons.watch;
   static const IconData waves = LucideIcons.waves;

@@ -26,7 +26,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_provider.d
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 
-import '../../../modules/strap/controllers/strap_health_config_provider_test.dart' show MemoryStore;
+import '../../../../support/memory_store.dart';
 import '../../../../support/fake_band_radio.dart';
 import '../../../../support/fake_band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
