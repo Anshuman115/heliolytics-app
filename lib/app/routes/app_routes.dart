@@ -16,6 +16,9 @@ abstract final class Routes {
   static const intro = '/intro';
   static const profile = '/profile';
   static const profileView = '/profile/view';
+
+  /// You & settings › Profile edit, opened from the You profile row.
+  static const profileEdit = '/you/profile';
   static const strap = '/strap';
 
   static const settingsApi = '/settings/api';
