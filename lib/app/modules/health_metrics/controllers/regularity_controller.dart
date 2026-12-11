@@ -1,0 +1,304 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/regularity_day.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+
+/// The Regularity page states Pen draws (`health-metrics/regularity`). Pen
+/// calls the scored state `index`; `Enum.index` owns that name, so here it is
+/// [scored].
+enum RegularityPageState {
+  loading,
+  failed,
+  offline,
+  notEnoughNights,
+  irregular,
+  scored,
+}
+
+/// The three words the index and the 30-night dots share.
+enum RegularityBand {
+  regular,
+  fair,
+  irregular;
+
+  /// The lowest index in the regular band.
+  static const int regularFloor = 70;
+
+  /// The lowest index in the fair band.
+  static const int fairFloor = 50;
+
+  /// The band for a 0 to 100 score: 70 and above is regular, 50 to 69 fair,
+  /// below 50 irregular. A score the server does not send has no band.
+  static RegularityBand? fromScore(int? score) {
+    if (score == null) return null;
+    if (score >= regularFloor) return regular;
+    if (score >= fairFloor) return fair;
+    return irregular;
+  }
+}
+
+/// One row of the bed-and-wake chart: a night's place on the 19:30 to 09:30
+/// axis, in minutes from the axis start.
+class RegularityBar {
+  const RegularityBar({
+    required this.dayKey,
+    required this.weekday,
+    this.fromMinute,
+    this.toMinute,
+    required this.isLatest,
+  });
+
+  final String dayKey;
+
+  /// The day's weekday as `DateTime.monday` to `DateTime.sunday`, or null
+  /// when the day key cannot be read.
+  final int? weekday;
+
+  /// When the night's sleep starts, or null when the night has no onset.
+  final int? fromMinute;
+
+  /// When the night's sleep ends, or null when the night has no wake time.
+  final int? toMinute;
+
+  /// True for the newest night, which Pen draws dark.
+  final bool isLatest;
+
+  bool get hasSleep => fromMinute != null && toMinute != null;
+}
+
+/// Health metrics › Regularity: the Sleep Regularity Index, the seven nights
+/// the bed-and-wake chart draws and the 30-night score strip.
+class RegularityController extends GetxController {
+  RegularityController({
+    required String dayKey,
+    required HealthMetricsService healthMetrics,
+    required NotesService notes,
+    required ConnectivityState connectivity,
+  }) : dayKey = dayKey.obs,
+       _health = healthMetrics,
+       _notes = notes,
+       _connectivity = connectivity;
+
+  /// The hand note slot for this row.
+  static const String noteSlot = 'health-metrics.regularity';
+
+  /// The chart's first minute, 19:30.
+  static const int axisStartMinute = 19 * 60 + 30;
+
+  /// The chart's length, 19:30 to 09:30.
+  static const int axisLengthMinutes = 14 * 60;
+
+  static final DateFormat _clock = DateFormat('HH:mm');
+
+  final HealthMetricsService _health;
+  final NotesService _notes;
+  final ConnectivityState _connectivity;
+
+  /// The day this page shows; [setDay] moves it.
+  final RxString dayKey;
+
+  final Rx<LoadStatus> status = LoadStatus.loading.obs;
+  final Rxn<RegularityDay> regularity = Rxn<RegularityDay>();
+  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
+
+  /// The server's hand note for the loaded screen, or null when it has none.
+  String? get note => dayNotes.value?.text(noteSlot);
+
+  /// The page state Pen names, in a fixed priority order: the request first,
+  /// then the saved copy, then a day with too few nights, then the index
+  /// band.
+  RegularityPageState get pageState {
+    switch (status.value) {
+      case LoadStatus.loading:
+        return RegularityPageState.loading;
+      case LoadStatus.failed:
+      case LoadStatus.notConfigured:
+        return RegularityPageState.failed;
+      case LoadStatus.ready:
+        break;
+    }
+    if (regularity.value == null) return RegularityPageState.failed;
+    if (_connectivity.offline.value) return RegularityPageState.offline;
+    if (index == null || nightsUsed < minNights) {
+      return RegularityPageState.notEnoughNights;
+    }
+    if (band == RegularityBand.irregular) {
+      return RegularityPageState.irregular;
+    }
+    return RegularityPageState.scored;
+  }
+
+  int? get index => regularity.value?.index;
+
+  RegularityBand? get band => RegularityBand.fromScore(index);
+
+  int get nightsUsed => regularity.value?.nightsUsed ?? 0;
+
+  int get minNights => regularity.value?.minNights ?? 5;
+
+  bool get hasEnoughNights => index != null && nightsUsed >= minNights;
+
+  String? get usualOnset => regularity.value?.usual?.onset;
+
+  String? get usualWake => regularity.value?.usual?.wake;
+
+  List<RegularityNight> get nights =>
+      regularity.value?.nights ?? const <RegularityNight>[];
+
+  /// The seven rows of the bed-and-wake chart, oldest first. A row without a
+  /// night keeps its weekday label and draws no bar.
+  List<RegularityBar> get bars {
+    final byDay = <String, RegularityNight>{
+      for (final night in nights) night.dayKey: night,
+    };
+    final result = <RegularityBar>[];
+    for (var offset = 6; offset >= 0; offset--) {
+      final key = _shift(dayKey.value, -offset);
+      if (key == null) return const [];
+      result.add(_bar(key, byDay[key], latest: offset == 0));
+    }
+    return result;
+  }
+
+  /// The 30 cells of the score strip, oldest first. A night the server did
+  /// not score stays empty.
+  List<RegularityBand?> get dots {
+    final scores = <String, int?>{
+      for (final night
+          in regularity.value?.series30 ?? const <RegularityNightScore>[])
+        night.dayKey: night.score,
+    };
+    final result = <RegularityBand?>[];
+    for (var offset = 29; offset >= 0; offset--) {
+      final key = _shift(dayKey.value, -offset);
+      result.add(key == null ? null : RegularityBand.fromScore(scores[key]));
+    }
+    return result;
+  }
+
+  /// `09:40`, the saved copy's IST time while offline.
+  String? get savedCopyClock {
+    final saved = _connectivity.savedCopyAt.value;
+    return saved == null ? null : _clock.format(istWallClock(saved));
+  }
+
+  @override
+  void onInit() {
+    super.onInit();
+    if (dayKey.value.isEmpty) dayKey.value = todayDayKey();
+    unawaited(load());
+  }
+
+  /// Moves the page to [day] and reads it again.
+  Future<void> setDay(String day) async {
+    if (day == dayKey.value) return;
+    dayKey.value = day;
+    await load();
+  }
+
+  void retry() => unawaited(load());
+
+  /// Reads the day's index, its nights and the hand note in parallel. A note
+  /// failure leaves the note null.
+  Future<void> load() async {
+    status.value = LoadStatus.loading;
+    final key = dayKey.value;
+    final notes = _readNotes(key);
+    try {
+      final day = await _health.fetchRegularity(key);
+      if (key != dayKey.value) return;
+      regularity.value = day;
+      status.value = LoadStatus.ready;
+    } on ApiException catch (error) {
+      if (key != dayKey.value) return;
+      status.value = error.type == ApiFailureType.notConfigured
+          ? LoadStatus.notConfigured
+          : LoadStatus.failed;
+    } catch (_) {
+      if (key != dayKey.value) return;
+      status.value = LoadStatus.failed;
+    }
+    if (key != dayKey.value) return;
+    await notes;
+  }
+
+  RegularityBar _bar(
+    String key,
+    RegularityNight? night, {
+    required bool latest,
+  }) {
+    DateTime? date;
+    try {
+      date = dayKeyToDate(key);
+    } on FormatException {
+      date = null;
+    }
+    final from = _axisMinute(night?.onset, beforeStart: true);
+    final rawTo = _axisMinute(night?.wake, beforeStart: false);
+    final to = from == null || rawTo == null
+        ? null
+        : (rawTo < from ? from : rawTo);
+    return RegularityBar(
+      dayKey: key,
+      weekday: date?.weekday,
+      fromMinute: from,
+      toMinute: to,
+      isLatest: latest,
+    );
+  }
+
+  /// Where a clock time sits on the chart axis, clamped to its ends when the
+  /// time falls outside the 19:30 to 09:30 window.
+  int? _axisMinute(String? clock, {required bool beforeStart}) {
+    final minute = _clockMinutes(clock);
+    if (minute == null) return null;
+    final offset = (minute - axisStartMinute + 1440) % 1440;
+    if (offset > axisLengthMinutes) {
+      return beforeStart ? 0 : axisLengthMinutes;
+    }
+    return offset;
+  }
+
+  String? _shift(String key, int days) {
+    try {
+      return shiftDayKey(key, days);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  int? _clockMinutes(String? clock) {
+    if (clock == null) return null;
+    final parts = clock.split(':');
+    if (parts.length < 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+    return hour * 60 + minute;
+  }
+
+  Future<void> _readNotes(String key) async {
+    try {
+      final notes = await _notes.fetchDay(key);
+      if (key == dayKey.value) dayNotes.value = notes;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Regularity notes failed',
+        tag: 'health-metrics',
+        error: error,
+      );
+    }
+  }
+}
