@@ -135,10 +135,12 @@ class _StrapStatus extends StatelessWidget {
     final colors = context.td;
     final bpm = controller.bpm;
     final battery = controller.batteryPercent.value;
-    final label = [
-      if (bpm != null) '$bpm bpm' else ReadyCopy.noStrap,
-      if (battery != null) '$battery%',
-    ].join(ReadyCopy.separator);
+    final label = bpm == null
+        ? ReadyCopy.noStrap
+        : [
+            '$bpm bpm',
+            if (battery != null) '$battery%',
+          ].join(ReadyCopy.separator);
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: TdSize.sp6,

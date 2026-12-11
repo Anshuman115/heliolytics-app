@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -139,7 +140,10 @@ class ReadyHarness {
     this.activitiesGate,
     this.plansGate,
     this.saveGate,
-  }) : activities = activities ?? const [],
+    this.saveFail = false,
+    ConnectivityState? connectivity,
+  }) : connectivity = connectivity ?? ConnectivityState(),
+       activities = activities ?? const [],
        plans = plans ?? const [],
        notes = notes ?? const {} {
     when(() => readActivities.fetchRange(any(), any())).thenAnswer((_) async {
@@ -169,6 +173,12 @@ class ReadyHarness {
       final plan = invocation.positionalArguments.first as IntervalPlan;
       sentPlan = plan;
       if (gate != null) return gate.future;
+      if (saveFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/workout-plans',
+        );
+      }
       return IntervalPlan(
         id: 'pln_saved',
         name: plan.name,
@@ -224,11 +234,13 @@ class ReadyHarness {
   final bool notesFail;
   final int detailRounds;
   final bool detailFail;
+  final bool saveFail;
   final bool locationAllowed;
   final bool locationAfterRequest;
   final Completer<List<ActivityMetric>>? activitiesGate;
   final Completer<List<IntervalPlan>>? plansGate;
   final Completer<IntervalPlan>? saveGate;
+  final ConnectivityState connectivity;
 
   final readActivities = MockReadyActivities();
   final readPlans = MockReadyPlans();
@@ -249,6 +261,7 @@ class ReadyHarness {
       notes: readNotes,
       liveHr: liveHr,
       band: band,
+      connectivity: connectivity,
       now: () => now ?? readyNow(),
       locationAllowed: () async => locationAllowed,
       requestLocationPermission: () async => locationAfterRequest,

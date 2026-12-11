@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
 
 import 'support/ready_fixture.dart';
@@ -20,6 +24,16 @@ class ReadyScreenFixture {
     this.note,
     this.now,
     this.detailRounds = 0,
+    this.live,
+    this.activitiesFail = false,
+    this.plansFail = false,
+    this.saveFail = false,
+    this.locationAllowed = true,
+    this.activitiesGate,
+    this.plansGate,
+    this.saveGate,
+    this.connectivity,
+    this.prepare,
   });
 
   factory ReadyScreenFixture.distance() => ReadyScreenFixture._(
@@ -260,6 +274,120 @@ class ReadyScreenFixture {
     now: DateTime.utc(2026, 12, 11, 14),
   );
 
+  factory ReadyScreenFixture.strapNotConnected() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: WorkoutSetup.defaultsFor(sportById('run')!).copyWith(
+      goal: DistanceGoal.distance,
+      distanceM: 5000,
+      outdoor: true,
+      askToEnd: true,
+    ),
+    activities: _runLast(),
+    live: const LiveHrState(),
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+  );
+
+  factory ReadyScreenFixture.loading() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: WorkoutSetup.defaultsFor(sportById('run')!).copyWith(
+      goal: DistanceGoal.distance,
+      distanceM: 5000,
+      outdoor: true,
+      askToEnd: true,
+    ),
+    activitiesGate: Completer<List<ActivityMetric>>(),
+    plansGate: Completer<List<IntervalPlan>>(),
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+  );
+
+  factory ReadyScreenFixture.error() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: WorkoutSetup.defaultsFor(sportById('run')!).copyWith(
+      goal: DistanceGoal.distance,
+      distanceM: 5000,
+      outdoor: true,
+      askToEnd: true,
+    ),
+    activitiesFail: true,
+    plansFail: true,
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+  );
+
+  factory ReadyScreenFixture.locationOff() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: WorkoutSetup.defaultsFor(sportById('run')!).copyWith(
+      goal: DistanceGoal.distance,
+      distanceM: 5000,
+      outdoor: true,
+      askToEnd: true,
+    ),
+    activities: _runLast(),
+    locationAllowed: false,
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+  );
+
+  factory ReadyScreenFixture.offline() {
+    final connectivity = ConnectivityState()
+      ..markSavedCopy(DateTime.utc(2026, 12, 11, 5));
+    return ReadyScreenFixture._(
+      sport: sportById('run')!,
+      setup: WorkoutSetup.defaultsFor(sportById('run')!).copyWith(
+        goal: DistanceGoal.distance,
+        distanceM: 5000,
+        outdoor: true,
+        askToEnd: true,
+      ),
+      activities: _runLast(),
+      connectivity: connectivity,
+      now: DateTime.utc(2026, 12, 11, 12, 40),
+    );
+  }
+
+  factory ReadyScreenFixture.saveSheet() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: _intervalsSetup,
+    plans: _intervalPlans,
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+    prepare: (controller) async => controller.openSavePlan(name: 'Track 400s'),
+  );
+
+  factory ReadyScreenFixture.savingIntervals() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: _intervalsSetup,
+    plans: _intervalPlans,
+    saveGate: Completer<IntervalPlan>(),
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+    prepare: (controller) async {
+      controller.planName.value = 'Track 400s';
+      controller.saveStage.value = ReadySaveStage.saving;
+    },
+  );
+
+  factory ReadyScreenFixture.intervalsSaved() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: _intervalsSetup,
+    plans: [
+      readyPlan(id: 'pln_saved', name: 'Track 400s'),
+      ..._intervalPlans,
+    ],
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+    prepare: (controller) async {
+      controller.saveStage.value = ReadySaveStage.saved;
+    },
+  );
+
+  factory ReadyScreenFixture.saveFailed() => ReadyScreenFixture._(
+    sport: sportById('run')!,
+    setup: _intervalsSetup,
+    plans: _intervalPlans,
+    saveFail: true,
+    now: DateTime.utc(2026, 12, 11, 12, 40),
+    prepare: (controller) async {
+      controller.planName.value = 'Track 400s';
+      controller.saveStage.value = ReadySaveStage.failed;
+    },
+  );
+
   final Sport sport;
   final WorkoutSetup setup;
   final List<ActivityMetric> activities;
@@ -267,6 +395,16 @@ class ReadyScreenFixture {
   final String? note;
   final DateTime? now;
   final int detailRounds;
+  final LiveHrState? live;
+  final bool activitiesFail;
+  final bool plansFail;
+  final bool saveFail;
+  final bool locationAllowed;
+  final Completer<List<ActivityMetric>>? activitiesGate;
+  final Completer<List<IntervalPlan>>? plansGate;
+  final Completer<IntervalPlan>? saveGate;
+  final ConnectivityState? connectivity;
+  final Future<void> Function(ReadyController)? prepare;
 
   ReadyController put() {
     final harness = ReadyHarness(
@@ -274,13 +412,54 @@ class ReadyScreenFixture {
       activities: activities,
       plans: plans,
       detailRounds: detailRounds,
+      live: live,
+      activitiesFail: activitiesFail,
+      plansFail: plansFail,
+      saveFail: saveFail,
+      locationAllowed: locationAllowed,
+      activitiesGate: activitiesGate,
+      plansGate: plansGate,
+      saveGate: saveGate,
+      connectivity: connectivity,
       notes: {
         if (note != null) 'workouts.ready.00-distance-goal': note!,
         if (note != null) 'workouts.ready.01-time-goal': note!,
       },
     );
     final controller = harness.controller(sport: sport, now: now);
+    controller.setup.value = setup;
     Get.put(controller);
+    final run = prepare;
+    if (run != null) unawaited(run(controller));
     return controller;
   }
 }
+
+List<ActivityMetric> _runLast() => [
+  readyWorkout(
+    sportId: 'run',
+    startedAt: DateTime.utc(2026, 12, 7, 4, 12),
+    durationSec: 2538,
+    distanceM: 6900,
+    avgHr: 148,
+  ),
+];
+
+WorkoutSetup get _intervalsSetup =>
+    WorkoutSetup.defaultsFor(sportById('run')!).copyWith(
+      goal: DistanceGoal.intervals,
+      intervalReps: 6,
+      intervalRepDistanceM: 400,
+      intervalRestSec: 90,
+    );
+
+List<IntervalPlan> get _intervalPlans => [
+  readyPlan(id: 'pln_tue', name: 'Tue intervals'),
+  readyPlan(
+    id: 'pln_hill',
+    name: 'Hill reps',
+    reps: 8,
+    repDistanceM: 800,
+    restSec: 120,
+  ),
+];

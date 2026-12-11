@@ -9,8 +9,10 @@ import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
+import 'package:heliolytics/app/modules/workouts/views/ready_copy.dart';
 
 import '../support/ready_fixture.dart';
 
@@ -128,6 +130,15 @@ void main() {
       );
       seen.add(
         (await _loaded(
+          ReadyHarness(
+            storedSetup: _setupFor('run'),
+            connectivity: ConnectivityState()
+              ..markSavedCopy(DateTime.utc(2026, 12, 11, 5)),
+          ),
+        )).state,
+      );
+      seen.add(
+        (await _loaded(
           ReadyHarness(storedSetup: _setupFor('yoga')),
           sport: _sport('yoga'),
         )).state,
@@ -200,6 +211,30 @@ void main() {
 
       controller.openSavePlan(name: 'Track 400s');
       expect(controller.state, ReadyPageState.saveIntervalsSheet);
+    });
+
+    test('offline outranks location and the strap but not error', () async {
+      final connectivity = ConnectivityState()
+        ..markSavedCopy(DateTime.utc(2026, 12, 11, 5));
+      final offline = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('run'),
+          locationAllowed: false,
+          live: const LiveHrState(),
+          connectivity: connectivity,
+        ),
+      );
+      expect(offline.state, ReadyPageState.offline);
+
+      final error = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('run'),
+          plansFail: true,
+          activitiesFail: true,
+          connectivity: connectivity,
+        ),
+      );
+      expect(error.state, ReadyPageState.error);
     });
 
     test('error outranks location and the strap', () async {
@@ -292,7 +327,7 @@ void main() {
       expect(controller.lastPeakBpm, 176);
       expect(controller.lastLowBpm, 60);
       expect(controller.lastCalories, 412);
-      expect(controller.lastWeekday, 'Mon');
+      expect(ReadyCopy.weekday(controller.lastStartedAt!), 'Mon');
       expect(controller.lastPaceSecPerKm, 368);
     });
 
@@ -310,7 +345,7 @@ void main() {
         ),
       );
 
-      expect(controller.lastWeekday, 'Mon');
+      expect(ReadyCopy.weekday(controller.lastStartedAt!), 'Mon');
     });
 
     test('the 30 days include today and today minus 29', () async {

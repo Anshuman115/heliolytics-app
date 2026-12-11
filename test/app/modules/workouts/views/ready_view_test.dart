@@ -275,6 +275,143 @@ void main() {
       expect(find.text('Start HIIT'), findsOneWidget);
     });
 
+    testWidgets('a missing strap draws the connect strip', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.strapNotConnected(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.strapNotConnected);
+      expect(find.text('Strap not connected'), findsOneWidget);
+      expect(find.text('Heart rate fills in after sync'), findsOneWidget);
+      expect(find.text('Connect'), findsOneWidget);
+      expect(find.text('No strap'), findsOneWidget);
+      expect(find.text('Start anyway'), findsOneWidget);
+    });
+
+    testWidgets('loading plans draws the skeleton frame', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.loading(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.loadingSavedPlans);
+      expect(find.text('DISTANCE GOAL'), findsOneWidget);
+      expect(find.text('loading plans'), findsOneWidget);
+      expect(find.text('LAST TIME'), findsOneWidget);
+      expect(find.text('5.0'), findsNothing);
+    });
+
+    testWidgets('a failed load draws the error strip and no goal', (
+      tester,
+    ) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.error(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.error);
+      expect(find.text("Plans didn't load"), findsOneWidget);
+      expect(find.text('Start with no goal'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('NO GOAL'), findsOneWidget);
+      expect(find.text('Just run'), findsOneWidget);
+      expect(find.text('not loaded'), findsOneWidget);
+      expect(find.text('Start run'), findsOneWidget);
+    });
+
+    testWidgets('location off draws the turn on strip', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.locationOff(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.locationOff);
+      expect(find.text('Location is off'), findsNWidgets(2));
+      expect(find.text('No route or GPS distance'), findsOneWidget);
+      expect(find.text('Turn on'), findsOneWidget);
+      expect(find.text('Start run'), findsOneWidget);
+    });
+
+    testWidgets('an offline screen draws the saved copy strip', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.offline(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.offline);
+      expect(find.text("You're offline"), findsOneWidget);
+      expect(find.text('Plans saved on this phone'), findsOneWidget);
+      expect(find.text('DISTANCE GOAL'), findsOneWidget);
+      expect(find.text('Start run'), findsOneWidget);
+    });
+
+    testWidgets('the save sheet draws the plan summary and name', (
+      tester,
+    ) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.saveSheet(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.saveIntervalsSheet);
+      expect(find.text('Save intervals'), findsOneWidget);
+      expect(find.text('Name'), findsOneWidget);
+      expect(find.text('Track 400s'), findsOneWidget);
+      expect(find.text('6 \u00d7 400 m \u00b7 90 s rest'), findsOneWidget);
+      expect(find.text('Save'), findsNWidgets(2));
+    });
+
+    testWidgets('saving the plan draws the saving button', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.savingIntervals(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.savingIntervals);
+      expect(find.text('Saving'), findsOneWidget);
+      expect(find.text('Track 400s'), findsOneWidget);
+    });
+
+    testWidgets('a saved plan draws the toast', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.intervalsSaved(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.intervalsSaved);
+      expect(find.text('Intervals saved'), findsOneWidget);
+      expect(find.text('Track 400s'), findsOneWidget);
+      expect(find.text('3 of 10'), findsOneWidget);
+      expect(find.text('Start intervals'), findsOneWidget);
+    });
+
+    testWidgets('a failed save keeps the sheet open for a retry', (
+      tester,
+    ) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.saveFailed(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.saveFailed);
+      expect(
+        find.text('Not saved \u00b7 check your connection'),
+        findsOneWidget,
+      );
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Track 400s'), findsOneWidget);
+    });
+
     testWidgets('the goal tabs change the frame', (tester) async {
       final controller = await _pump(
         tester,

@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -25,6 +26,7 @@ class ReadyBinding extends Bindings {
         notes: Get.find<NotesService>(),
         liveHr: Get.find<LiveHrService>(),
         band: Get.find<BandSessionService>(),
+        connectivity: Get.find<ConnectivityState>(),
       ),
     );
   }

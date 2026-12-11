@@ -1,3 +1,6 @@
+import 'package:intl/intl.dart';
+
+import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
@@ -49,6 +52,12 @@ abstract final class ReadyCopy {
   static const String times = '\u00d7';
 
   static const String lastTime = 'LAST TIME';
+
+  static const List<String> missingFigures = [
+    timeFigure,
+    distanceFigure,
+    averageBpmFigure,
+  ];
   static const String saved = 'SAVED';
   static const String upToPlans = 'up to 10';
 
@@ -83,6 +92,28 @@ abstract final class ReadyCopy {
   static const String tabata = 'Tabata';
   static const String fortyTwenty = '40 / 20';
   static const String custom = 'Custom';
+  static const String strapNotConnected = 'Strap not connected';
+  static const String strapSyncSub = 'Heart rate fills in after sync';
+  static const String connect = 'Connect';
+  static const String startAnyway = 'Start anyway';
+  static const String plansFailed = "Plans didn't load";
+  static const String plansFailedSub = 'Start with no goal';
+  static const String retry = 'Retry';
+  static const String offline = "You're offline";
+  static const String offlineSub = 'Plans saved on this phone';
+  static const String locationOffTitle = 'Location is off';
+  static const String locationOffBannerSub = 'No route or GPS distance';
+  static const String turnOn = 'Turn on';
+  static const String locationOffSub = 'Location is off';
+  static const String loadingPlans = 'loading plans';
+  static const String notLoaded = 'not loaded';
+  static const String saveIntervals = 'Save intervals';
+  static const String name = 'Name';
+  static const String upToTenKept = 'Up to ten kept \u00b7 find them here';
+  static const String notSaved = 'Not saved \u00b7 check your connection';
+  static const String tryAgain = 'Try again';
+  static const String saving = 'Saving';
+  static const String intervalsSaved = 'Intervals saved';
   static const String phoneInBag = 'phone can stay in your bag';
   static const String treadmillToday = 'treadmill today';
   static const String breatheSlow = 'breathe slow';
@@ -105,6 +136,14 @@ abstract final class ReadyCopy {
     DistanceGoal.time => time,
     DistanceGoal.zone => zone,
     DistanceGoal.intervals => intervals,
+  };
+
+  static String goalCaption(DistanceGoal goal) => switch (goal) {
+    DistanceGoal.none => noGoal,
+    DistanceGoal.distance => distanceGoal,
+    DistanceGoal.time => timeGoal,
+    DistanceGoal.zone => zoneGoal,
+    DistanceGoal.intervals => intervalGoal,
   };
 
   static String strengthModeLabel(StrengthMode mode) => switch (mode) {
@@ -216,6 +255,11 @@ abstract final class ReadyCopy {
 
   static String newRoundEvery(String clock) => 'A new round every $clock';
 
+  static String savedOfLimit(int saved, int limit) => '$saved of $limit';
+
+  static String planSummary(int reps, int meters, int restSec) =>
+      '$reps $times $meters m$separator$restSec $seconds rest';
+
   static String gamePeriodsUnit(int periodMin) => '$times $periodMin $min';
 
   static String strapBuzzes(PeriodSplit split) => switch (split) {
@@ -224,9 +268,18 @@ abstract final class ReadyCopy {
     PeriodSplit.periods => 'Strap buzzes each period and break',
   };
 
-  static String beatWeekday(String? weekday) {
-    if (weekday == null || weekday.isEmpty) return empty;
-    return 'beat ${weekday.toLowerCase()}?';
+  static String weekday(DateTime startedAt) =>
+      DateFormat('EEE').format(istWallClock(startedAt));
+
+  static String fullWeekday(DateTime startedAt) =>
+      DateFormat('EEEE').format(istWallClock(startedAt));
+
+  static String dateLabel(DateTime startedAt) =>
+      DateFormat('EEE d MMM').format(istWallClock(startedAt));
+
+  static String beatWeekday(DateTime? startedAt) {
+    if (startedAt == null) return empty;
+    return 'beat ${fullWeekday(startedAt).toLowerCase()}?';
   }
 
   static String startLabel(

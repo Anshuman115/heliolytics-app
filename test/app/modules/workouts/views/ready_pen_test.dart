@@ -25,6 +25,17 @@ void main() {
     '06-game-periods': () => _screen(ReadyScreenFixture.game()),
     '07-indoor-outdoor-off': () => _screen(ReadyScreenFixture.indoor()),
     '08-last-time-figures': () => _screen(ReadyScreenFixture.noGoal()),
+    '09-strap-not-connected': () =>
+        _screen(ReadyScreenFixture.strapNotConnected()),
+    '10-loading-saved-plans': () => _screen(ReadyScreenFixture.loading()),
+    '11-error': () => _screen(ReadyScreenFixture.error()),
+    '12-location-off': () => _screen(ReadyScreenFixture.locationOff()),
+    '13-offline': () => _screen(ReadyScreenFixture.offline()),
+    '14-save-intervals-sheet': () => _screen(ReadyScreenFixture.saveSheet()),
+    '15-saving-intervals': () => _screen(ReadyScreenFixture.savingIntervals()),
+    '16-intervals-saved-toast': () =>
+        _screen(ReadyScreenFixture.intervalsSaved()),
+    '17-save-failed': () => _screen(ReadyScreenFixture.saveFailed()),
     '18-mind-and-body': () => _screen(ReadyScreenFixture.mind()),
     '19-hiit-every-minute': () => _screen(ReadyScreenFixture.hiitEveryMinute()),
   });

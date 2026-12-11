@@ -1,12 +1,10 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
-import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
@@ -14,6 +12,7 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -23,8 +22,6 @@ import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dar
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 
 /// The Ready screen states Pen draws, named after its rows.
-///
-/// State 13 (offline) belongs to ticket 135 and is not part of this enum.
 enum ReadyPageState {
   distanceGoal,
   timeGoal,
@@ -38,6 +35,7 @@ enum ReadyPageState {
   strapNotConnected,
   loadingSavedPlans,
   error,
+  offline,
   locationOff,
   saveIntervalsSheet,
   savingIntervals,
@@ -72,10 +70,11 @@ enum LastTimeFigure {
 /// 2. [ReadyPageState.loadingSavedPlans] while the plans and the last workout
 ///    are both still loading.
 /// 3. [ReadyPageState.error] when both of those loads failed.
-/// 4. [ReadyPageState.locationOff] when an outdoor sport has no location
+/// 4. [ReadyPageState.offline] while the screen shows a saved copy.
+/// 5. [ReadyPageState.locationOff] when an outdoor sport has no location
 ///    permission.
-/// 5. [ReadyPageState.strapNotConnected] when live heart rate is not running.
-/// 6. The sport family's own frame: mind and body, game periods, HIIT every
+/// 6. [ReadyPageState.strapNotConnected] when live heart rate is not running.
+/// 7. The sport family's own frame: mind and body, game periods, HIIT every
 ///    minute, HIIT timed, strength plan, run intervals, zone goal, time goal,
 ///    distance goal outdoors, distance goal with Outdoor off, and finally the
 ///    no-goal frame.
@@ -88,6 +87,7 @@ class ReadyController extends GetxController {
     required NotesService notes,
     required LiveHrService liveHr,
     required BandSessionService band,
+    required ConnectivityState connectivity,
     DateTime Function()? now,
     Future<bool> Function()? locationAllowed,
     Future<bool> Function()? requestLocationPermission,
@@ -97,6 +97,7 @@ class ReadyController extends GetxController {
        _notes = notes,
        _liveHr = liveHr,
        _band = band,
+       _connectivity = connectivity,
        _now = now ?? DateTime.now,
        _locationAllowed = locationAllowed ?? _defaultLocationAllowed,
        _requestLocationPermission =
@@ -159,10 +160,6 @@ class ReadyController extends GetxController {
   static const int zoneMin = 1;
   static const int zoneMax = 5;
 
-  static final DateFormat _weekdayFormat = DateFormat('EEE');
-  static final DateFormat _dateFormat = DateFormat('EEE d MMM');
-  static final DateFormat _weekdayLongFormat = DateFormat('EEEE');
-
   /// The sport this screen starts.
   final Sport sport;
 
@@ -172,6 +169,7 @@ class ReadyController extends GetxController {
   final NotesService _notes;
   final LiveHrService _liveHr;
   final BandSessionService _band;
+  final ConnectivityState _connectivity;
   final DateTime Function() _now;
   final Future<bool> Function() _locationAllowed;
   final Future<bool> Function() _requestLocationPermission;
@@ -288,8 +286,14 @@ class ReadyController extends GetxController {
     if (_stopError(plansStatus.value) && _stopError(lastTimeStatus.value)) {
       return ReadyPageState.error;
     }
+    if (_connectivity.offline.value) return ReadyPageState.offline;
     if (locationOff) return ReadyPageState.locationOff;
     if (!strapConnected) return ReadyPageState.strapNotConnected;
+    return frameState;
+  }
+
+  /// The sport family's frame, ignoring load errors and device problems.
+  ReadyPageState get frameState {
     final current = setup.value;
     switch (sport.family) {
       case SportFamily.mindBody:
@@ -407,27 +411,6 @@ class ReadyController extends GetxController {
   /// The strap's bpm while the newest sample is fresh.
   int? get bpm => live.value.isLive ? live.value.bpm : null;
 
-  /// The weekday of the newest same-sport workout in the last 30 days.
-  String? get lastWeekday {
-    final row = lastWorkout.value;
-    if (row == null) return null;
-    return _weekdayFormat.format(istWallClock(row.startedAt));
-  }
-
-  /// The newest workout's full weekday, for the no-goal note.
-  String? get lastWeekdayLong {
-    final row = lastWorkout.value;
-    if (row == null) return null;
-    return _weekdayLongFormat.format(istWallClock(row.startedAt));
-  }
-
-  /// The newest workout's weekday and date, for the no-goal LAST TIME card.
-  String? get lastDateLabel {
-    final row = lastWorkout.value;
-    if (row == null) return null;
-    return _dateFormat.format(istWallClock(row.startedAt));
-  }
-
   DateTime? get lastStartedAt => lastWorkout.value?.startedAt;
 
   int? get lastDurationSec => lastWorkout.value?.durationSec;
@@ -460,12 +443,16 @@ class ReadyController extends GetxController {
 
   /// The figures the LAST TIME card shows for the current state.
   List<LastTimeFigure> get lastTimeFigures {
-    return switch (state) {
+    final current = switch (state) {
+      ReadyPageState.strapNotConnected ||
+      ReadyPageState.offline ||
+      ReadyPageState.locationOff => frameState,
+      _ => state,
+    };
+    return switch (current) {
       ReadyPageState.distanceGoal ||
       ReadyPageState.heartRateZoneGoal ||
-      ReadyPageState.indoorOutdoorOff ||
-      ReadyPageState.strapNotConnected ||
-      ReadyPageState.locationOff => const [
+      ReadyPageState.indoorOutdoorOff => const [
         LastTimeFigure.time,
         LastTimeFigure.distance,
         LastTimeFigure.averageBpm,
@@ -498,6 +485,9 @@ class ReadyController extends GetxController {
         LastTimeFigure.peakBpm,
         LastTimeFigure.calories,
       ],
+      ReadyPageState.strapNotConnected ||
+      ReadyPageState.offline ||
+      ReadyPageState.locationOff ||
       ReadyPageState.runIntervals ||
       ReadyPageState.gamePeriods ||
       ReadyPageState.loadingSavedPlans ||

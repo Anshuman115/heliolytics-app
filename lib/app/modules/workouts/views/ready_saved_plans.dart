@@ -18,7 +18,10 @@ class ReadySavedPlans extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final plans = controller.plansForSport;
+    final saved = controller.state == ReadyPageState.intervalsSaved;
+    final plans = saved
+        ? controller.plansForSport.take(2)
+        : controller.plansForSport;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
@@ -44,7 +47,12 @@ class ReadySavedPlans extends StatelessWidget {
                 ),
               ),
               Text(
-                ReadyCopy.upToPlans,
+                saved
+                    ? ReadyCopy.savedOfLimit(
+                        controller.savedPlanCount,
+                        ReadyController.planLimit,
+                      )
+                    : ReadyCopy.upToPlans,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsCaption,
@@ -62,8 +70,12 @@ class ReadySavedPlans extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             for (final plan in plans)
-              _PlanChip(plan: plan, onTap: () => controller.applyPlan(plan)),
-            _SaveChip(onTap: controller.openSavePlan),
+              _PlanChip(
+                plan: plan,
+                selected: saved && plan.id == controller.selectedPlanId,
+                onTap: () => controller.applyPlan(plan),
+              ),
+            if (!saved) _SaveChip(onTap: controller.openSavePlan),
           ],
         ),
       ],
@@ -72,10 +84,15 @@ class ReadySavedPlans extends StatelessWidget {
 }
 
 class _PlanChip extends StatelessWidget {
-  const _PlanChip({required this.plan, required this.onTap});
+  const _PlanChip({
+    required this.plan,
+    required this.onTap,
+    this.selected = false,
+  });
 
   final IntervalPlan plan;
   final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -87,14 +104,18 @@ class _PlanChip extends StatelessWidget {
         height: 33,
         padding: const EdgeInsets.symmetric(horizontal: TdSize.sp12),
         decoration: BoxDecoration(
-          color: colors.card,
+          color: selected ? colors.ac : colors.card,
           borderRadius: BorderRadius.circular(TdSize.rPill),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: TdSize.sp6,
           children: [
-            Icon(TdIcons.repeat, size: 14, color: colors.acx),
+            Icon(
+              TdIcons.repeat,
+              size: 14,
+              color: selected ? colors.onac : colors.acx,
+            ),
             Text(
               plan.name,
               maxLines: 1,
@@ -103,7 +124,7 @@ class _PlanChip extends StatelessWidget {
                 fontFamily: TdFont.fontSans,
                 fontSize: TdSize.fsLabel,
                 fontWeight: TdWeight.fwBold,
-                color: colors.ink,
+                color: selected ? colors.onac : colors.ink,
                 height: 17 / TdSize.fsLabel,
               ),
             ),

@@ -65,6 +65,7 @@ abstract final class TdIcons {
   static const IconData lock = LucideIcons.lock;
   static const IconData mapPin = LucideIcons.mapPin;
   static const IconData minus = LucideIcons.minus;
+  static const IconData mapPinOff = LucideIcons.mapPinOff;
   static const IconData moon = LucideIcons.moon;
   static const IconData notebookPen = LucideIcons.notebookPen;
   static const IconData mountain = LucideIcons.mountain;

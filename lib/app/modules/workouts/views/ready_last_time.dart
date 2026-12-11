@@ -24,9 +24,12 @@ class ReadyLastTime extends StatelessWidget {
     final colors = context.td;
     final figures = controller.lastTimeFigures;
     if (figures.isEmpty) return const SizedBox.shrink();
-    final weekday = fullDate
-        ? controller.lastDateLabel
-        : controller.lastWeekday;
+    final startedAt = controller.lastStartedAt;
+    final weekday = startedAt == null
+        ? null
+        : fullDate
+        ? ReadyCopy.dateLabel(startedAt)
+        : ReadyCopy.weekday(startedAt);
     final rows = [
       for (var index = 0; index < figures.length; index += 3)
         figures.sublist(index, (index + 3).clamp(0, figures.length)),
