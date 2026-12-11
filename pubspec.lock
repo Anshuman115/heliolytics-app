@@ -225,6 +225,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.11.1"
+  dio_cache_interceptor:
+    dependency: "direct main"
+    description:
+      name: dio_cache_interceptor
+      sha256: "7582bfc18170401b031deaee65f60ab7d6719aee03c281e9a0a95696ffba9687"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.1.0"
   dio_web_adapter:
     dependency: transitive
     description:
@@ -464,6 +472,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.3"
+  hive_ce:
+    dependency: transitive
+    description:
+      name: hive_ce
+      sha256: "0fc3aa8bc379fb33352ff7cd839b68f7b0d775a041096040cac4490b9c1ad47f"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.25.0"
   hive_flutter:
     dependency: "direct main"
     description:
@@ -480,6 +496,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.0"
+  http_cache_core:
+    dependency: transitive
+    description:
+      name: http_cache_core
+      sha256: c5cc07bf83ea9447943961dac59d799e7382e3f6936207fa83a6425a8b67cb12
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.2.0"
+  http_cache_hive_store:
+    dependency: "direct main"
+    description:
+      name: http_cache_hive_store
+      sha256: "37d9f9ca8ec8bc867e50a08afab28f24ab41f86243477f058382d72c848dd3dc"
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.1.1"
   http_mock_adapter:
     dependency: "direct dev"
     description:
@@ -528,6 +560,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
+  isolate_channel:
+    dependency: transitive
+    description:
+      name: isolate_channel
+      sha256: c79d7ac344e6f7cd2e42b006b920be990136a59aa763f15c3c490350907710a4
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.6.3"
   jni:
     dependency: transitive
     description:
