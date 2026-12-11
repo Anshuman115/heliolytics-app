@@ -1,0 +1,14 @@
+{
+  "dayKey": "2026-12-06",
+  "points": 14,
+  "total7": 86,
+  "aim": 100,
+  "sources": [
+    { "kind": "workout", "label": "Outdoor run", "points": 11, "refId": "act_01J" },
+    { "kind": "walking", "label": "Walking", "points": 3 }
+  ],
+  "series30": [
+    { "dayKey": "2026-11-07", "total7": 74 },
+    { "dayKey": "2026-11-08", "total7": 79 }
+  ]
+}

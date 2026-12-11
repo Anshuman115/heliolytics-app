@@ -1,0 +1,339 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http_mock_adapter/http_mock_adapter.dart';
+
+import 'package:heliolytics/app/data/models/active_minutes_day.dart';
+import 'package:heliolytics/app/data/models/breathing_day.dart';
+import 'package:heliolytics/app/data/models/distance_day.dart';
+import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/regularity_day.dart';
+import 'package:heliolytics/app/data/models/vo2_max_day.dart';
+import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/api/request_signer.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
+import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+
+const _baseUrl = 'https://example.test';
+const _dayKey = '2026-12-06';
+const _apiKey =
+    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
+
+typedef _Fetch = Future<Object> Function(HealthMetricsService service);
+
+/// One route the All metrics list reads.
+class _RouteCase {
+  const _RouteCase({
+    required this.name,
+    required this.path,
+    required this.fixture,
+    required this.response,
+    required this.fetch,
+    required this.checkServed,
+    required this.checkFixture,
+  });
+
+  final String name;
+  final String path;
+  final String fixture;
+  final Map<String, dynamic> response;
+  final _Fetch fetch;
+  final void Function(Object value) checkServed;
+  final void Function(Object value) checkFixture;
+}
+
+final _cases = <_RouteCase>[
+  _RouteCase(
+    name: 'vo2 max',
+    path: HealthMetricsService.vo2MaxPath,
+    fixture: 'vo2max',
+    response: {
+      'dayKey': _dayKey,
+      'value': 46.0,
+      'unit': 'ml/kg/min',
+      'sourceWorkoutIds': ['act_01J'],
+      'band': {'label': 'Above average', 'low': 41, 'high': 49},
+      'reason': null,
+    },
+    fetch: (service) => service.fetchVo2Max(_dayKey),
+    checkServed: (value) {
+      final day = value as Vo2MaxDay;
+      expect(day.value, 46.0);
+      expect(day.band?.label, 'Above average');
+      expect(day.reason, isNull);
+      expect(day.sourceWorkoutIds, ['act_01J']);
+    },
+    checkFixture: (value) {
+      final day = value as Vo2MaxDay;
+      expect(day.value, 47.2);
+      expect(day.band?.low, 41);
+    },
+  ),
+  _RouteCase(
+    name: 'regularity',
+    path: HealthMetricsService.regularityPath,
+    fixture: 'regularity',
+    response: {
+      'dayKey': _dayKey,
+      'index': 82,
+      'nightsUsed': 28,
+      'minNights': 5,
+      'usual': {'onset': '23:10', 'wake': '06:40'},
+      'nights': [
+        {
+          'dayKey': '2026-12-05',
+          'onset': '23:02',
+          'wake': '06:31',
+          'score': 78,
+        },
+      ],
+    },
+    fetch: (service) => service.fetchRegularity(_dayKey),
+    checkServed: (value) {
+      final day = value as RegularityDay;
+      expect(day.index, 82);
+      expect(day.usual?.onset, '23:10');
+      expect(day.nights.single.score, 78);
+    },
+    checkFixture: (value) {
+      final day = value as RegularityDay;
+      expect(day.index, 72);
+      expect(day.nights, hasLength(2));
+    },
+  ),
+  _RouteCase(
+    name: 'breathing',
+    path: HealthMetricsService.breathingPath,
+    fixture: 'breathing',
+    response: {
+      'dayKey': _dayKey,
+      'events': 3,
+      'perHour': 3.0,
+      'band': {'low': 0.8, 'high': 2.4},
+      'nights7': [
+        {'dayKey': '2026-12-05', 'perHour': 1.9},
+      ],
+      'reason': null,
+    },
+    fetch: (service) => service.fetchBreathing(_dayKey),
+    checkServed: (value) {
+      final day = value as BreathingDay;
+      expect(day.events, 3);
+      expect(day.perHour, 3.0);
+      expect(day.nights7.single.perHour, 1.9);
+      expect(day.reason, isNull);
+    },
+    checkFixture: (value) {
+      final day = value as BreathingDay;
+      expect(day.perHour, 2.1);
+      expect(day.band?.high, 2.4);
+    },
+  ),
+  _RouteCase(
+    name: 'heart points',
+    path: HealthMetricsService.heartPointsPath,
+    fixture: 'heart-points',
+    response: {
+      'dayKey': _dayKey,
+      'points': 38,
+      'total7': 86,
+      'aim': 100,
+      'sources': [
+        {'kind': 'workout', 'label': 'Outdoor run', 'points': 11},
+      ],
+      'series30': [
+        {'dayKey': '2026-11-07', 'total7': 74},
+      ],
+    },
+    fetch: (service) => service.fetchHeartPoints(_dayKey),
+    checkServed: (value) {
+      final day = value as HeartPointsDay;
+      expect(day.points, 38);
+      expect(day.total7, 86);
+      expect(day.sources.single.points, 11);
+    },
+    checkFixture: (value) {
+      final day = value as HeartPointsDay;
+      expect(day.points, 14);
+      expect(day.aim, 100);
+    },
+  ),
+  _RouteCase(
+    name: 'active minutes',
+    path: HealthMetricsService.activeMinutesPath,
+    fixture: 'active-minutes',
+    response: {
+      'dayKey': _dayKey,
+      'moderate': 38,
+      'vigorous': 8,
+      'hourly': [
+        {'hour': 7, 'moderate': 14, 'vigorous': 0},
+      ],
+      'total7': 164,
+      'aim': 150,
+      'series30': [
+        {'dayKey': '2026-11-07', 'total7': 140},
+      ],
+    },
+    fetch: (service) => service.fetchActiveMinutes(_dayKey),
+    checkServed: (value) {
+      final day = value as ActiveMinutesDay;
+      expect(day.moderate, 38);
+      expect(day.vigorous, 8);
+      expect(day.total7, 164);
+      expect(day.hourly.single.hour, 7);
+    },
+    checkFixture: (value) {
+      final day = value as ActiveMinutesDay;
+      expect(day.moderate, 38);
+      expect(day.vigorous, 12);
+      expect(day.aim, 150);
+    },
+  ),
+  _RouteCase(
+    name: 'distance',
+    path: HealthMetricsService.distancePath,
+    fixture: 'distance',
+    response: {
+      'dayKey': _dayKey,
+      'totalM': 8400,
+      'hourly': [
+        {'hour': 17, 'routeM': 5120, 'stepM': 340},
+      ],
+      'strideM': 0.72,
+      'routeIds': ['act_01J'],
+      'totals30': [
+        {'dayKey': '2026-11-07', 'm': 6120},
+      ],
+    },
+    fetch: (service) => service.fetchDistance(_dayKey),
+    checkServed: (value) {
+      final day = value as DistanceDay;
+      expect(day.totalM, 8400);
+      expect(day.strideM, 0.72);
+      expect(day.hourly.single.routeM, 5120);
+      expect(day.routeIds, ['act_01J']);
+    },
+    checkFixture: (value) {
+      final day = value as DistanceDay;
+      expect(day.totalM, 7340);
+      expect(day.totals30, hasLength(2));
+    },
+  ),
+];
+
+void main() {
+  group('HealthMetricsService', () {
+    for (final route in _cases) {
+      group(route.name, () {
+        test('parses the served day', () async {
+          final dio = _dio();
+          DioAdapter(dio: dio).onGet(
+            '$_baseUrl${route.path}?date=$_dayKey',
+            (server) => server.reply(200, route.response),
+          );
+
+          final value = await route.fetch(_service(dio));
+
+          route.checkServed(value);
+        });
+
+        test('a 404 without a code reads the route fixture', () async {
+          final dio = _dio();
+          DioAdapter(dio: dio).onGet(
+            '$_baseUrl${route.path}?date=$_dayKey',
+            (server) => server.reply(404, null),
+          );
+
+          final value = await route.fetch(_service(dio, fixtures: _fixtures()));
+
+          route.checkFixture(value);
+        });
+
+        test('a server error is not replaced by the fixture', () async {
+          final dio = _dio();
+          DioAdapter(dio: dio).onGet(
+            '$_baseUrl${route.path}?date=$_dayKey',
+            (server) => server.reply(500, null),
+          );
+
+          await expectLater(
+            route.fetch(_service(dio, fixtures: _fixtures())),
+            throwsA(
+              isA<ApiException>().having(
+                (error) => error.type,
+                'type',
+                ApiFailureType.serverError,
+              ),
+            ),
+          );
+        });
+      });
+    }
+  });
+}
+
+Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
+
+HealthMetricsService _service(Dio dio, {FixtureStore? fixtures}) =>
+    HealthMetricsService(
+      ApiConfigStorage(
+        _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
+      ),
+      dio: dio,
+      signer: RequestSigner(
+        now: () => 1760000000,
+        nonce: () => '00112233445566778899aabbccddeeff',
+      ),
+    )..fixtures = fixtures ?? _fixtures();
+
+FixtureStore _fixtures() => FixtureStore(
+  bundle: _MemoryBundle({
+    for (final path in _assets) path: File(path).readAsStringSync(),
+  }),
+);
+
+const _assets = [
+  'assets/fixtures/routes/vo2max.json',
+  'assets/fixtures/routes/regularity.json',
+  'assets/fixtures/routes/breathing.json',
+  'assets/fixtures/routes/heart-points.json',
+  'assets/fixtures/routes/active-minutes.json',
+  'assets/fixtures/routes/distance.json',
+];
+
+class _MemoryBundle extends CachingAssetBundle {
+  _MemoryBundle(this.values);
+
+  final Map<String, String> values;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = values[key];
+    if (value == null) {
+      throw FlutterError('Unable to load asset: $key');
+    }
+    return ByteData.sublistView(utf8.encode(value));
+  }
+}
+
+class _MemoryStore implements AuthKeyStore {
+  _MemoryStore(this.values);
+
+  final Map<String, String> values;
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+}

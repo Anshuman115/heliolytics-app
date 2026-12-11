@@ -73,7 +73,7 @@ class StressError extends StatelessWidget {
           TdButton(
             label: StressCopy.cloudApiSettings,
             kind: ButtonKind.secondary,
-            onPressed: () => Get.toNamed<void>(Routes.settingsApi),
+            onPressed: () => Get.toNamed<void>(Routes.cloudApi),
           ),
         ],
       ),

@@ -5,13 +5,18 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
+import 'package:heliolytics/app/modules/you/views/you_copy.dart';
+import 'package:heliolytics/app/modules/you/views/you_menu_card.dart';
 import 'package:heliolytics/app/modules/you/views/you_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -264,5 +269,33 @@ void main() {
     expect(find.text('Anshu'), findsOneWidget);
     expect(find.text('Forwarding'), findsOneWidget);
     expect(find.text('Steps 271k'), findsOneWidget);
+  });
+
+  testWidgets('the auth key row opens the auth key page', (tester) async {
+    final controller = YouFixture.loaded().put();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: '/start',
+        getPages: [
+          GetPage<void>(
+            name: '/start',
+            page: () => Scaffold(
+              body: YouMenuCard(controller: controller),
+            ),
+          ),
+          GetPage<void>(
+            name: Routes.authKey,
+            page: () => const Text('auth key'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(YouCopy.authKey));
+    await tester.pumpAndSettle();
+
+    expect(find.text('auth key'), findsOneWidget);
   });
 }

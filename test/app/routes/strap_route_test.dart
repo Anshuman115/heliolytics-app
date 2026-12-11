@@ -97,7 +97,7 @@ void main() {
             page: () => const Text('pairing'),
           ),
           GetPage<void>(
-            name: Routes.settingsAuthKey,
+            name: Routes.authKey,
             page: () => const Text('auth key'),
           ),
         ],

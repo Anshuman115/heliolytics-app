@@ -1,0 +1,114 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/models/active_minutes_day.dart';
+import 'package:heliolytics/app/data/models/breathing_day.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/distance_day.dart';
+import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/recovery_time.dart';
+import 'package:heliolytics/app/data/models/regularity_day.dart';
+import 'package:heliolytics/app/data/models/vo2_max_day.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/all_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
+
+const _dayKey = '2026-12-06';
+
+class _MockDailyMetrics extends Mock implements DailyMetricsService {}
+
+class _MockEnergy extends Mock implements EnergyService {}
+
+class _MockRecoveryTime extends Mock implements RecoveryTimeService {}
+
+class _MockHealthMetrics extends Mock implements HealthMetricsService {}
+
+void main() {
+  late _MockDailyMetrics daily;
+  late _MockEnergy energy;
+  late _MockRecoveryTime recoveryTime;
+  late _MockHealthMetrics health;
+  late AllMetricsService service;
+
+  setUp(() {
+    daily = _MockDailyMetrics();
+    energy = _MockEnergy();
+    recoveryTime = _MockRecoveryTime();
+    health = _MockHealthMetrics();
+    service = AllMetricsService(
+      dailyMetrics: daily,
+      energy: energy,
+      recoveryTime: recoveryTime,
+      healthMetrics: health,
+    );
+
+    when(
+      () => daily.fetchDay(_dayKey),
+    ).thenAnswer((_) async => const DayMetric(dayKey: _dayKey, readiness: 78));
+    when(
+      () => energy.fetchDay(_dayKey),
+    ).thenAnswer((_) async => const EnergyDay(dayKey: _dayKey, now: 64));
+    when(
+      () => recoveryTime.fetchDay(_dayKey),
+    ).thenAnswer((_) async => const RecoveryTime(dayKey: _dayKey));
+    when(
+      () => health.fetchVo2Max(_dayKey),
+    ).thenAnswer((_) async => const Vo2MaxDay(dayKey: _dayKey));
+    when(
+      () => health.fetchRegularity(_dayKey),
+    ).thenAnswer((_) async => const RegularityDay(dayKey: _dayKey));
+    when(
+      () => health.fetchBreathing(_dayKey),
+    ).thenAnswer((_) async => const BreathingDay(dayKey: _dayKey));
+    when(
+      () => health.fetchHeartPoints(_dayKey),
+    ).thenAnswer((_) async => const HeartPointsDay(dayKey: _dayKey));
+    when(
+      () => health.fetchActiveMinutes(_dayKey),
+    ).thenAnswer((_) async => const ActiveMinutesDay(dayKey: _dayKey));
+    when(
+      () => health.fetchDistance(_dayKey),
+    ).thenAnswer((_) async => const DistanceDay(dayKey: _dayKey));
+  });
+
+  test('reads the summary and every metric detail for the day', () async {
+    final result = await service.fetchDay(_dayKey);
+
+    expect(result.dayKey, _dayKey);
+    expect(result.day?.readiness, 78);
+    expect(result.energy.now, 64);
+    verify(() => daily.fetchDay(_dayKey)).called(1);
+    verify(() => energy.fetchDay(_dayKey)).called(1);
+    verify(() => recoveryTime.fetchDay(_dayKey)).called(1);
+    verify(() => health.fetchVo2Max(_dayKey)).called(1);
+    verify(() => health.fetchRegularity(_dayKey)).called(1);
+    verify(() => health.fetchBreathing(_dayKey)).called(1);
+    verify(() => health.fetchHeartPoints(_dayKey)).called(1);
+    verify(() => health.fetchActiveMinutes(_dayKey)).called(1);
+    verify(() => health.fetchDistance(_dayKey)).called(1);
+  });
+
+  test('one failed detail fails the day instead of returning a gap', () async {
+    when(() => health.fetchBreathing(_dayKey)).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: HealthMetricsService.breathingPath,
+      ),
+    );
+
+    await expectLater(
+      service.fetchDay(_dayKey),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.type,
+          'type',
+          ApiFailureType.serverError,
+        ),
+      ),
+    );
+  });
+}

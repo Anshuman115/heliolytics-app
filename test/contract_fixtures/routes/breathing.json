@@ -1,0 +1,11 @@
+{
+  "dayKey": "2026-12-06",
+  "events": 14,
+  "perHour": 2.1,
+  "band": { "low": 0.8, "high": 2.4 },
+  "nights7": [
+    { "dayKey": "2026-12-05", "perHour": 1.9 },
+    { "dayKey": "2026-12-04", "perHour": 2.2 }
+  ],
+  "reason": null
+}

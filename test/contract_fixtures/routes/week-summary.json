@@ -1,0 +1,29 @@
+{
+  "weekStart": "2026-11-30",
+  "days": [
+    {
+      "dayKey": "2026-11-30",
+      "steps": 8120,
+      "goalMet": true,
+      "activeMin": 42,
+      "workouts": 1,
+      "asleepAfter": "23:05",
+      "recorded": true
+    },
+    {
+      "dayKey": "2026-12-01",
+      "steps": 6400,
+      "goalMet": false,
+      "activeMin": 18,
+      "workouts": 0,
+      "asleepAfter": "23:40",
+      "recorded": true
+    }
+  ],
+  "lastWeek": {
+    "steps": 60120,
+    "activeMin": 280,
+    "workouts": 4
+  },
+  "busiestDay": "2026-12-03"
+}
