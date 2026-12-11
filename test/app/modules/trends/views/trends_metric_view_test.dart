@@ -332,7 +332,7 @@ void main() {
     expect(find.text('USUAL HIGH'), findsOneWidget);
     expect(find.text('32'), findsOneWidget);
     expect(find.text('46'), findsOneWidget);
-    expect(find.text('Usual band · 32-46 ms'), findsNothing);
+    expect(find.text('Usual band · 32-46 ms'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
   });
 

@@ -13,10 +13,30 @@ import 'trends_recovery_fixtures.dart';
 
 const metricDayKey = recoveryDayKey;
 
-/// The Pen's hand note line for the Temp row's M frame.
-DayNotes tempNotes() => const DayNotes(
+/// The Pen's hand note line for every Trends metric row, one slot per period.
+DayNotes trendsNotes() => const DayNotes(
   dayKey: metricDayKey,
-  notes: {'trends.trends-temp.m': 'steady all month'},
+  notes: {
+    'trends.trends-hrv.day': 'steady at rest',
+    'trends.trends-hrv.w': 'above baseline',
+    'trends.trends-hrv.m': 'trending up',
+    'trends.trends-hrv.6m': 'slow rise',
+    'trends.trends-hrv-sdnn.w': 'in your range',
+    'trends.trends-hrv-sdnn.m': 'in your range',
+    'trends.trends-rhr.day': 'lower than usual',
+    'trends.trends-rhr.w': 'settled',
+    'trends.trends-rhr.m': 'two beats down',
+    'trends.trends-rhr.6m': 'drifting down',
+    'trends.trends-spo2.day': 'all night in range',
+    'trends.trends-spo2.w': 'all in range',
+    'trends.trends-spo2.m': 'steady oxygen',
+    'trends.trends-spo2.6m': 'no dips',
+    'trends.trends-breath.day': 'even all night',
+    'trends.trends-breath.w': 'steady nights',
+    'trends.trends-breath.m': 'even breathing',
+    'trends.trends-breath.6m': 'stable',
+    'trends.trends-temp.m': 'steady all month',
+  },
 );
 
 /// The Pen's hand note lines for the Load row: one on the day and one on the
@@ -199,7 +219,7 @@ TrendsController metricControllerSync({
 
   final controller = TrendsController(
     service,
-    notes: notesService(notes ?? tempNotes()),
+    notes: notesService(notes ?? trendsNotes()),
     today: () => metricDayKey,
     normal: _yourNormalService(),
   );
@@ -470,7 +490,11 @@ SdnnSummary sdnnFixture(TrendPeriod period, {bool noData = false}) =>
           TrendPoint(
             fromDayKey: metricDayKey,
             toDayKey: metricDayKey,
-            value: noData ? null : 38 + (index % 9).toDouble(),
+            value: noData
+                ? null
+                : (period == TrendPeriod.week
+                          ? _sdnnWeekLine
+                          : _sdnnMonthLine)[index],
           ),
       ],
     );
@@ -532,6 +556,16 @@ const _offsets = <double>[
   0,
   1,
   2,
+];
+
+/// The SDNN line the Pen 7-day frame draws, in ms.
+const _sdnnWeekLine = <double>[43, 40, 38, 42, 39, 36, 41];
+
+/// The SDNN line the Pen 30-day frame draws, in ms.
+const _sdnnMonthLine = <double>[
+  38, 41, 37, 44, 40, 35, 39, 42, 38, 45, //
+  43, 34, 38, 40, 41, 36, 40, 44, 42, 38, //
+  33, 38, 41, 43, 40, 38, 42, 39, 37, 41, //
 ];
 
 TempDaySummary tempDayFixture() => TempDaySummary(

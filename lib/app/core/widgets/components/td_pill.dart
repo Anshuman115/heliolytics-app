@@ -16,12 +16,16 @@ class TdPill extends StatelessWidget {
     this.icon,
     this.tone = PillTone.accent,
     this.onTap,
+    this.centered = false,
   });
 
   final String label;
   final IconData? icon;
   final PillTone tone;
   final VoidCallback? onTap;
+
+  /// Centres the label when the pill is stretched to a full-width segment.
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +48,10 @@ class TdPill extends StatelessWidget {
           borderRadius: BorderRadius.circular(TdSize.rPill),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: centered ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: centered
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
           children: [
             if (icon != null) ...[
               Icon(icon, size: TdSize.sp13, color: foreground),
