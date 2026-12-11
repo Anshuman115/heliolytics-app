@@ -272,7 +272,7 @@ class HabitAgeHabitRow extends StatelessWidget {
 
   static IconData _icon(String key) => switch (key) {
     'strength' => TdIcons.dumbbell,
-    'vo2' || 'vo2_max' => TdIcons.gauge,
+    'vo2max' => TdIcons.gauge,
     'steps' => TdIcons.footprints,
     'regularity' => TdIcons.moon,
     'rhr' || 'resting_hr' || 'resting_heart_rate' => TdIcons.heart,
@@ -773,10 +773,11 @@ class HabitAgeNeedsProfile extends StatelessWidget {
                   ],
                 ),
               ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TdHandNote(controller.note ?? HabitAgeCopy.quickAdds(2)),
-              ),
+              if (controller.note != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TdHandNote(controller.note!),
+                ),
             ],
           ),
         ),
@@ -792,17 +793,27 @@ class HabitAgeNeedsProfile extends StatelessWidget {
             spacing: TdSize.sp2,
             children: [
               const _CaptionRow(left: HabitAgeCopy.profileCaption),
-              _ProfileRow(
-                icon: TdIcons.calendar,
-                label: HabitAgeCopy.birthDateLabel,
-                onAdd: onOpenProfile,
-                first: true,
-              ),
-              _ProfileRow(
-                icon: TdIcons.user,
-                label: HabitAgeCopy.sexLabel,
-                onAdd: onOpenProfile,
-              ),
+              // A field the profile already has is not offered again; while
+              // the profile read has not answered, both rows stay as static
+              // context with no Add.
+              if (controller.profile.value?.birthDate == null)
+                _ProfileRow(
+                  icon: TdIcons.calendar,
+                  label: HabitAgeCopy.birthDateLabel,
+                  onAdd: controller.missingProfileFieldCount == null
+                      ? null
+                      : onOpenProfile,
+                  first: true,
+                ),
+              if (controller.profile.value?.sex == null)
+                _ProfileRow(
+                  icon: TdIcons.user,
+                  label: HabitAgeCopy.sexLabel,
+                  onAdd: controller.missingProfileFieldCount == null
+                      ? null
+                      : onOpenProfile,
+                  first: controller.profile.value?.birthDate != null,
+                ),
               Text(
                 HabitAgeCopy.profileAges,
                 style: TextStyle(
@@ -1171,7 +1182,9 @@ class _ProfileRow extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onAdd;
+
+  /// The Add action; null draws the row as static context.
+  final VoidCallback? onAdd;
   final bool first;
 
   @override
@@ -1200,7 +1213,8 @@ class _ProfileRow extends StatelessWidget {
               ),
             ),
           ),
-          TdPill(label: HabitAgeCopy.addLabel, onTap: onAdd),
+          if (onAdd != null)
+            TdPill(label: HabitAgeCopy.addLabel, onTap: onAdd),
         ],
       ),
     );

@@ -129,6 +129,57 @@ void main() {
       expect(find.text(Vo2MaxCopy.chartCaption), findsOneWidget);
     });
 
+    testWidgets('${mode.name}: the sources open over needs profile and close '
+        'back to it', (tester) async {
+      await _pump(tester, Vo2MaxFixture.needsProfile(), mode: mode);
+
+      expect(find.text(Vo2MaxCopy.addBirthDate), findsOneWidget);
+
+      await tester.tap(find.text(Vo2MaxCopy.chartCaption));
+      await tester.pumpAndSettle();
+
+      expect(find.text(Vo2MaxCopy.sourcesTitle), findsOneWidget);
+      expect(find.text('Run \u00b7 30 Nov'), findsOneWidget);
+
+      await tester.tap(find.text(Vo2MaxCopy.gotIt));
+      await tester.pumpAndSettle();
+
+      expect(find.text(Vo2MaxCopy.sourcesTitle), findsNothing);
+      expect(find.text(Vo2MaxCopy.addBirthDate), findsOneWidget);
+      expect(find.text(Vo2MaxCopy.addAge), findsOneWidget);
+    });
+
+    testWidgets('${mode.name}: ten sources fit the sheet and scroll', (
+      tester,
+    ) async {
+      await _pump(tester, Vo2MaxFixture.manySources(), mode: mode);
+
+      await tester.tap(find.text(Vo2MaxCopy.chartCaption));
+      await tester.pumpAndSettle();
+
+      expect(find.text(Vo2MaxCopy.sourcesTitle), findsOneWidget);
+      expect(find.text('Run \u00b7 30 Nov'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.dragUntilVisible(
+        find.text('Brisk walk \u00b7 3 Nov'),
+        find.byType(ListView).last,
+        const Offset(0, -80),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Brisk walk \u00b7 3 Nov'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('${mode.name}: no sources draws no sources action', (
+      tester,
+    ) async {
+      await _pump(tester, Vo2MaxFixture.noEstimate(), mode: mode);
+
+      expect(find.text(Vo2MaxCopy.chartCaption), findsNothing);
+    });
+
     testWidgets('${mode.name}: a failed read draws the banner and the retry '
         'box', (tester) async {
       await _pump(tester, Vo2MaxFixture.failed(), mode: mode);

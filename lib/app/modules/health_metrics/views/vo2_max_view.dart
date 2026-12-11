@@ -32,7 +32,7 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
             period: const MetricPeriodControl(selected: Vo2MaxCopy.periodMonth),
             content: _content(state),
           ),
-          if (state == Vo2MaxPageState.sourceSheet)
+          if (controller.sourceSheetOpen.value && controller.sources.isNotEmpty)
             Vo2MaxSourcesSheet(controller: controller),
         ],
       );
@@ -122,7 +122,7 @@ class Vo2MaxView extends GetView<Vo2MaxController> {
             ),
             _dots(state),
           ],
-          Vo2MaxPageState.value || Vo2MaxPageState.sourceSheet => [
+          Vo2MaxPageState.value => [
             _hero(state),
             Vo2MaxScaleCard(controller: controller),
             Vo2MaxChartCard(

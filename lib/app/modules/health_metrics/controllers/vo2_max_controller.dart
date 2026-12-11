@@ -23,7 +23,6 @@ enum Vo2MaxPageState {
   needsProfile,
   noEstimate,
   offline,
-  sourceSheet,
   value,
 }
 
@@ -81,7 +80,8 @@ class Vo2MaxController extends GetxController {
 
   /// The page state Pen names, in a fixed priority order: the request first,
   /// then a profile that cannot place the user, then a day with no estimate,
-  /// then the saved copy, then the source sheet, then the value.
+  /// then the saved copy, then the value. The source sheet draws over
+  /// whichever of these is showing.
   Vo2MaxPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
@@ -96,7 +96,6 @@ class Vo2MaxController extends GetxController {
     if (needsProfile) return Vo2MaxPageState.needsProfile;
     if (noEstimate) return Vo2MaxPageState.noEstimate;
     if (_connectivity.offline.value) return Vo2MaxPageState.offline;
-    if (sourceSheetOpen.value) return Vo2MaxPageState.sourceSheet;
     return Vo2MaxPageState.value;
   }
 
@@ -181,11 +180,22 @@ class Vo2MaxController extends GetxController {
 
   void retry() => unawaited(load());
 
-  void openSourceSheet() => sourceSheetOpen.value = true;
+  /// Opens the sources sheet; a day with no sources behind the estimate has
+  /// nothing to list, so the sheet stays closed.
+  void openSourceSheet() {
+    if (sources.isEmpty) return;
+    sourceSheetOpen.value = true;
+  }
 
   void closeSourceSheet() => sourceSheetOpen.value = false;
 
-  void toggleSourceSheet() => sourceSheetOpen.value = !sourceSheetOpen.value;
+  void toggleSourceSheet() {
+    if (sourceSheetOpen.value) {
+      sourceSheetOpen.value = false;
+      return;
+    }
+    openSourceSheet();
+  }
 
   /// Reads the day's estimate and the profile in parallel, and the hand note
   /// beside them. A profile or note failure leaves that value null and is

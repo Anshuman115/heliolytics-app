@@ -5,9 +5,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/recovery_contributors_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/recovery_contributors_view.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -145,6 +148,59 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('every detail hero prints the list text for its row', (
+      tester,
+    ) async {
+      await _pump(tester, RecoveryContributorsFixture.nine(), mode: mode);
+
+      for (final (row, number, unit, effect) in [
+        ("Last night's sleep", '7h 46m', '', 'Helping'),
+        ('Heart settled', '23:34', '', 'Helping'),
+        ('Blood oxygen', '97', '%', 'Your normal'),
+        ('Skin temp', '+0.1', '\u00b0', 'Your normal'),
+      ]) {
+        final listText = '$number$unit';
+        expect(find.text(listText), findsOneWidget, reason: row);
+        expect(find.text(effect), findsWidgets, reason: row);
+
+        await tester.tap(find.text(row));
+        await tester.pumpAndSettle();
+
+        expect(find.text(number), findsOneWidget, reason: row);
+        if (unit.isNotEmpty) {
+          expect(find.text(unit), findsOneWidget, reason: row);
+        }
+        expect(
+          find.text('$number$unit'),
+          unit.isEmpty ? findsOneWidget : findsNothing,
+          reason: row,
+        );
+        expect(find.text(effect), findsOneWidget, reason: row);
+        expect(tester.takeException(), isNull, reason: row);
+
+        Get.find<RecoveryContributorsController>().closeDetail();
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('an online server failure does not blame the connection', (
+      tester,
+    ) async {
+      await _pump(tester, RecoveryContributorsFixture.failed(), mode: mode);
+
+      expect(find.text(HealthMetricsCopy.cloudIsQuiet), findsOneWidget);
+      expect(find.text('check your connection'), findsNothing);
+    });
+
+    testWidgets('offline failure blames the connection', (tester) async {
+      final fixture = RecoveryContributorsFixture.failed();
+      fixture.connectivity.offline.value = true;
+      await _pump(tester, fixture, mode: mode);
+
+      expect(find.text('check your connection'), findsOneWidget);
+      expect(find.text(HealthMetricsCopy.cloudIsQuiet), findsNothing);
+    });
+
     testWidgets('loading draws the two skeletons', (tester) async {
       await _pump(tester, RecoveryContributorsFixture.loading(), mode: mode);
 
@@ -164,7 +220,7 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('RECOVERY'), findsOneWidget);
       expect(find.text('Nothing to show.'), findsOneWidget);
-      expect(find.text('check your connection'), findsOneWidget);
+      expect(find.text(HealthMetricsCopy.cloudIsQuiet), findsOneWidget);
       expect(find.byIcon(TdIcons.triangleAlert), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

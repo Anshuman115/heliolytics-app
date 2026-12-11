@@ -54,7 +54,11 @@ class NightVitalsView extends GetView<NightVitalsController> {
                 ),
                 const _FailedHero(),
                 const _StatusCard(),
-                const _NoteRow(NightVitalsCopy.checkConnection),
+                _NoteRow(
+                  controller.phoneOffline
+                      ? NightVitalsCopy.checkConnection
+                      : HealthMetricsCopy.cloudIsQuiet,
+                ),
               ],
               NightVitalsPageState.noNightHr => [
                 HealthMetricsBanner(

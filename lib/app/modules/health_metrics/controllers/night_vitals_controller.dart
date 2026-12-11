@@ -113,6 +113,10 @@ class NightVitalsController extends GetxController {
   /// `03:40`, when the lowest heart rate happened, in IST.
   String? get hrMinClock => _clockOf(hrMinAt);
 
+  /// True when the phone reports no network; the failed notice reads it to
+  /// pick its line.
+  bool get phoneOffline => _connectivity.offline.value;
+
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
@@ -150,6 +154,9 @@ class NightVitalsController extends GetxController {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
     final key = dayKey.value;
+    // The note describes one day; a note for another day is never shown
+    // beside this one's night.
+    if (dayNotes.value?.dayKey != key) dayNotes.value = null;
     final notes = _readNotes(key, generation);
     try {
       final vitals = await _sleep.fetchNightVitals(key);
