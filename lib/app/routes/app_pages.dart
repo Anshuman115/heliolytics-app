@@ -41,6 +41,10 @@ import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
 import 'package:heliolytics/app/modules/stress/bindings/stress_binding.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/trends/bindings/trends_binding.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
@@ -81,6 +85,16 @@ abstract final class AppPages {
       Routes.stressPattern,
       () => const StressView(),
       binding: StressBinding(),
+    ),
+    _page(
+      Routes.healthEnergy,
+      () => const EnergyView(),
+      binding: EnergyBinding(),
+    ),
+    _page(
+      Routes.healthSteps,
+      () => const StepsView(),
+      binding: StepsBinding(),
     ),
     _page(Routes.trends, () => const TrendsView(), binding: TrendsBinding()),
     _page(

@@ -1,0 +1,847 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:dotted_border/dotted_border.dart';
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
+
+/// The page both health metric rows share: the top bar, the metric switcher,
+/// the period control, the row's own content and the bottom nav.
+class HealthMetricsShell extends StatelessWidget {
+  const HealthMetricsShell({
+    super.key,
+    required this.status,
+    this.statusMuted = false,
+    required this.switcher,
+    required this.content,
+    this.onInfo,
+  });
+
+  final String status;
+
+  /// Draws the sync dot in `dim` for the states that have nothing to sync.
+  final bool statusMuted;
+
+  final List<String> switcher;
+  final Widget content;
+  final VoidCallback? onInfo;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(TdSize.rScreen),
+      child: ColoredBox(
+        color: context.td.bg,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            TdSize.sp16,
+            TdSize.sp18,
+            TdSize.sp16,
+            TdSize.sp16,
+          ),
+          child: Column(
+            spacing: TdSize.sp10,
+            children: [
+              TdTopBar(
+                kind: TopBarKind.trends,
+                title: HealthMetricsCopy.pageTitle,
+                status: status,
+                statusDotColor: statusMuted ? context.td.dim : null,
+                onInfo: onInfo,
+              ),
+              MetricSwitcher(labels: switcher),
+              const MetricPeriodControl(),
+              Expanded(child: content),
+              const TdNav(active: NavTab.trends),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The three metric chips Pen draws between two 28 px arrows. The neighbours
+/// belong to rows this ticket does not build, so both arrows stay inert.
+class MetricSwitcher extends StatelessWidget {
+  const MetricSwitcher({super.key, required this.labels});
+
+  final List<String> labels;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 31,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const _Arrow(icon: TdIcons.chevronLeft),
+          for (var index = 0; index < labels.length; index++)
+            _chip(
+              context,
+              labels[index],
+              index == HealthMetricsCopy.switcherSelected,
+            ),
+          const _Arrow(icon: TdIcons.chevronRight),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(BuildContext context, String label, bool selected) {
+    final td = context.td;
+    return Container(
+      height: 31,
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp7,
+        horizontal: TdSize.sp12,
+      ),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? td.navon : td.well,
+        borderRadius: BorderRadius.circular(TdSize.rPill),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyle(
+          fontFamily: TdFont.fontSans,
+          fontSize: TdSize.fsLabel,
+          fontWeight: selected ? TdWeight.fwBold : TdWeight.fwMedium,
+          color: selected ? td.ac : td.mut,
+        ),
+      ),
+    );
+  }
+}
+
+class _Arrow extends StatelessWidget {
+  const _Arrow({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      width: TdSize.sp28,
+      height: TdSize.sp28,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: td.well,
+        borderRadius: BorderRadius.circular(TdSize.rTile),
+      ),
+      child: Icon(icon, size: TdSize.sp14, color: td.mut),
+    );
+  }
+}
+
+/// The Day/W/M/6M/Y tiles. Both rows are day-only pages, so Day stays
+/// selected and the range tiles are drawn but do nothing.
+class MetricPeriodControl extends StatelessWidget {
+  const MetricPeriodControl({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      height: TdSize.sp40,
+      padding: const EdgeInsets.all(TdSize.sp4),
+      decoration: BoxDecoration(
+        color: td.well,
+        borderRadius: BorderRadius.circular(TdSize.rTile),
+      ),
+      child: Row(
+        spacing: TdSize.sp4,
+        children: [
+          for (var index = 0; index < HealthMetricsCopy.periods.length; index++)
+            Expanded(
+              child: _tile(context, HealthMetricsCopy.periods[index], index),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(BuildContext context, String label, int index) {
+    final td = context.td;
+    final selected = index == HealthMetricsCopy.periodSelected;
+    return Container(
+      height: TdSize.sp32,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? td.ink : null,
+        borderRadius: BorderRadius.circular(TdSize.rMd),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        style: TextStyle(
+          fontFamily: TdFont.fontSans,
+          fontSize: TdSize.fsBody,
+          fontWeight: TdWeight.fwBold,
+          color: selected ? td.card : td.mut,
+        ),
+      ),
+    );
+  }
+}
+
+/// The colour treatment of the chip beside a metric number.
+enum MetricChipTone { accent, well }
+
+/// The chip beside a metric number: its words, its icon and its tone.
+class MetricChipSpec {
+  const MetricChipSpec({
+    required this.label,
+    required this.icon,
+    required this.tone,
+  });
+
+  final String label;
+  final IconData icon;
+  final MetricChipTone tone;
+}
+
+/// The two lines above a row's body: the caption with its time, the day
+/// header, and the number with its unit or its first-night dashes.
+class HealthMetricsHero extends StatelessWidget {
+  const HealthMetricsHero({
+    super.key,
+    required this.caption,
+    required this.dayHeader,
+    this.value,
+    this.unit,
+    this.chip,
+    this.dashed = false,
+  });
+
+  final String caption;
+  final String dayHeader;
+
+  /// The number, or null when [dashed] stands in for it.
+  final String? value;
+
+  final String? unit;
+  final MetricChipSpec? chip;
+
+  /// Draws six dashes in place of a number the server does not have yet.
+  final bool dashed;
+
+  /// The two number sizes Pen picks: the display size while the number and
+  /// its pill fit the 328 px row, the smaller one when they would not.
+  static const double _bigValue = TdSize.fsDisplay;
+  static const double _smallValue = TdSize.fsNum68;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp2,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              caption,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsCaption,
+                fontWeight: TdWeight.fwMedium,
+                color: td.mut,
+              ),
+            ),
+            Text(
+              dayHeader,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsXs,
+                fontWeight: TdWeight.fwRegular,
+                color: td.mut,
+                letterSpacing: 1,
+              ),
+            ),
+          ],
+        ),
+        if (dashed)
+          SizedBox(
+            height: _bigValue,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const _DashedNumber(),
+                if (chip != null) MetricPill(chip: chip!),
+              ],
+            ),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final label = value ?? '';
+              final size = _fits(constraints.maxWidth, label, chip)
+                  ? _bigValue
+                  : _smallValue;
+              return SizedBox(
+                height: size,
+                width: constraints.maxWidth,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: TdSize.sp5,
+                      children: [
+                        // Pen hangs the digits just under the box top; the
+                        // font metrics here sit a little higher.
+                        Transform.translate(
+                          offset: Offset(0, size * _numberDrop),
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: size,
+                              fontWeight: TdWeight.fwBold,
+                              color: td.ink,
+                              height: 1,
+                              letterSpacing: _numberTracking,
+                            ),
+                          ),
+                        ),
+                        if (unit != null)
+                          Text(
+                            unit!,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsBody,
+                              fontWeight: TdWeight.fwSemibold,
+                              color: td.mut,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (chip != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: TdSize.sp5),
+                        child: MetricPill(chip: chip!),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+
+  /// Pen tracks the big number tight; the fit check measures that width.
+  static const double _numberTracking = -4;
+
+  /// How far the digits hang below the box top, as a share of the size.
+  static const double _numberDrop = 0.08;
+
+  /// Whether the number and the pill fit the row at the big size.
+  bool _fits(double width, String label, MetricChipSpec? chip) {
+    final valueWidth = _textWidth(
+      label,
+      _bigValue,
+      FontWeight.w700,
+      letterSpacing: _numberTracking,
+    );
+    final chipWidth = chip == null
+        ? 0.0
+        : TdSize.sp12 * 2 +
+              TdSize.sp13 +
+              TdSize.sp5 +
+              _textWidth(chip.label, TdSize.fsSm, FontWeight.w700);
+    return valueWidth + TdSize.sp12 + chipWidth <= width;
+  }
+
+  static double _textWidth(
+    String text,
+    double size,
+    FontWeight weight, {
+    double letterSpacing = 0,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontFamily: TdFont.fontSans,
+          fontSize: size,
+          fontWeight: weight,
+          letterSpacing: letterSpacing,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+}
+
+/// Six 20 x 6 dashes standing in for the number before the first night.
+class _DashedNumber extends StatelessWidget {
+  const _DashedNumber();
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Row(
+      spacing: TdSize.sp6,
+      children: [
+        for (var index = 0; index < 6; index++)
+          Container(
+            width: TdSize.sp20,
+            height: TdSize.sp6,
+            decoration: BoxDecoration(
+              color: td.dl,
+              borderRadius: BorderRadius.circular(TdSize.rBarLg),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The chip beside a metric number, in the Pen's 31 px height.
+class MetricPill extends StatelessWidget {
+  const MetricPill({super.key, required this.chip});
+
+  final MetricChipSpec chip;
+
+  @override
+  Widget build(BuildContext context) {
+    return TdPill(
+      label: chip.label,
+      icon: chip.icon,
+      size: PillSize.regular,
+      tone: switch (chip.tone) {
+        MetricChipTone.accent => PillTone.accent,
+        MetricChipTone.well => PillTone.well,
+      },
+    );
+  }
+}
+
+/// The 30 small dots under a row, ten to a line, with their legend.
+class MetricDotsCard extends StatelessWidget {
+  const MetricDotsCard({super.key, required this.legend, required this.dots});
+
+  /// The three keys above the grid: a 10 px dot and its word.
+  final List<({String label, DotKind kind})> legend;
+
+  final List<DotKind> dots;
+
+  static const int _perLine = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp14,
+        horizontal: TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: TdSize.sp10,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                HealthMetricsCopy.lastThirtyDays,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsCaption,
+                  fontWeight: TdWeight.fwMedium,
+                  color: td.mut,
+                  letterSpacing: 1,
+                ),
+              ),
+              const Spacer(),
+              for (var index = 0; index < legend.length; index++) ...[
+                if (index > 0) const SizedBox(width: TdSize.sp10),
+                TdDot(kind: legend[index].kind, size: TdSize.sp10),
+                const SizedBox(width: TdSize.sp5),
+                Text(
+                  legend[index].label,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsSm,
+                    fontWeight: TdWeight.fwRegular,
+                    color: td.mut,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          Column(
+            spacing: TdSize.sp8,
+            children: [
+              for (var start = 0; start < dots.length; start += _perLine)
+                Row(
+                  spacing: TdSize.sp8,
+                  children: [
+                    for (final kind in dots.skip(start).take(_perLine))
+                      TdDot(kind: kind),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The failure and saved-copy notices: an icon tile, two lines and a retry.
+class HealthMetricsBanner extends StatelessWidget {
+  const HealthMetricsBanner({
+    super.key,
+    required this.failed,
+    required this.title,
+    required this.subtitle,
+    required this.onRetry,
+  });
+
+  /// The accent notice of a failed request; false draws the saved-copy one.
+  final bool failed;
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      padding: const EdgeInsets.all(
+        TdSize.sp12,
+      ).copyWith(right: TdSize.sp14, left: TdSize.sp14),
+      decoration: BoxDecoration(
+        color: failed ? td.ac : td.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Row(
+        spacing: TdSize.sp12,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: failed ? td.onac : td.ac,
+              borderRadius: BorderRadius.circular(TdSize.rTile),
+            ),
+            child: Icon(
+              failed ? TdIcons.triangleAlert : TdIcons.wifiOff,
+              size: 22,
+              color: failed ? td.ac : td.onac,
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TdSize.sp2,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsTitleSm,
+                    fontWeight: TdWeight.fwBold,
+                    color: failed ? td.onac : td.ink,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsSm,
+                    fontWeight: TdWeight.fwRegular,
+                    color: failed ? td.onac : td.mut,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TdPill(
+            label: HealthMetricsCopy.retry,
+            tone: PillTone.ink,
+            size: PillSize.compact,
+            onTap: onRetry,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The open dashed box that stands in for a card with nothing to draw.
+class HealthMetricsDashedBox extends StatelessWidget {
+  const HealthMetricsDashedBox({
+    super.key,
+    required this.height,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final double height;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return SizedBox(
+      height: height,
+      child: DottedBorder(
+        options: RoundedRectDottedBorderOptions(
+          radius: const Radius.circular(TdSize.r22),
+          strokeWidth: 1.5,
+          color: td.dl,
+          dashPattern: const [3.0833, 3.0833],
+          padding: EdgeInsets.zero,
+        ),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: TdSize.sp8,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: TdSize.sp6,
+                children: [
+                  for (var index = 0; index < 9; index++)
+                    Container(
+                      width: 18,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: td.df,
+                        borderRadius: BorderRadius.circular(TdSize.rBar),
+                      ),
+                    ),
+                ],
+              ),
+              Text(
+                title,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsBodyLg,
+                  fontWeight: TdWeight.fwBold,
+                  color: td.ink,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsSm,
+                  fontWeight: TdWeight.fwRegular,
+                  color: td.mut,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The hand note under a row's cards, or nothing while the server has no
+/// line for the day.
+class HealthMetricsNote extends StatelessWidget {
+  const HealthMetricsNote({super.key, this.text});
+
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = text;
+    if (note == null || note.isEmpty) return const SizedBox.shrink();
+    return TdHandNote(note);
+  }
+}
+
+/// The 120 x 11 skeleton bar of a loading card's head.
+class SkeletonBar extends StatelessWidget {
+  const SkeletonBar({
+    super.key,
+    required this.width,
+    this.height = TdSize.sp11,
+  });
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: context.td.well,
+        borderRadius: BorderRadius.circular(TdSize.rPill),
+      ),
+    );
+  }
+}
+
+/// The hero's two placeholder blocks while the day loads.
+class HealthMetricsHeroSkeleton extends StatelessWidget {
+  const HealthMetricsHeroSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    Widget block(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: td.well,
+        borderRadius: BorderRadius.circular(TdSize.r8),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: TdSize.sp4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: TdSize.sp10,
+        children: [
+          const SkeletonBar(width: 120),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [block(150, 70), block(96, 32)],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The card skeleton with twelve bars and a track, used while loading.
+class HealthMetricsChartSkeleton extends StatelessWidget {
+  const HealthMetricsChartSkeleton({super.key});
+
+  static const List<double> _heights = [
+    40,
+    62,
+    30,
+    74,
+    55,
+    88,
+    46,
+    66,
+    38,
+    70,
+    58,
+    80,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp16,
+        horizontal: TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        spacing: TdSize.sp10,
+        children: [
+          SizedBox(
+            height: 100,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: TdSize.sp6,
+              children: [
+                for (final height in _heights)
+                  Expanded(
+                    child: Container(
+                      height: height,
+                      decoration: BoxDecoration(
+                        color: td.well,
+                        borderRadius: BorderRadius.circular(TdSize.rSm),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SkeletonBar(width: 288, height: TdSize.sp10),
+        ],
+      ),
+    );
+  }
+}
+
+/// The dots card with its head bar and thirty empty dots.
+class HealthMetricsDotsSkeleton extends StatelessWidget {
+  const HealthMetricsDotsSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp14,
+        horizontal: TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: TdSize.sp10,
+        children: [
+          const SkeletonBar(width: 110),
+          Column(
+            spacing: TdSize.sp8,
+            children: [
+              for (var row = 0; row < 3; row++)
+                Row(
+                  spacing: TdSize.sp8,
+                  children: [
+                    for (var column = 0; column < 10; column++)
+                      const TdDot(kind: DotKind.empty),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

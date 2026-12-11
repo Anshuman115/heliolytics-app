@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 abstract final class TdIcons {
   static const IconData activity = LucideIcons.activity;
   static const IconData alertCircle = LucideIcons.alertCircle;
+  static const IconData armchair = LucideIcons.armchair;
   static const IconData arrowDownRight = LucideIcons.arrowDownRight;
   static const IconData arrowLeft = LucideIcons.arrowLeft;
   static const IconData arrowRight = LucideIcons.arrowRight;
@@ -15,6 +16,7 @@ abstract final class TdIcons {
   static const IconData arrowUpRight = LucideIcons.arrowUpRight;
   static const IconData backpack = LucideIcons.backpack;
   static const IconData ban = LucideIcons.ban;
+  static const IconData batteryFull = LucideIcons.batteryFull;
   static const IconData batteryLow = LucideIcons.batteryLow;
   static const IconData bell = LucideIcons.bell;
   static const IconData bellOff = LucideIcons.bellOff;
@@ -95,6 +97,7 @@ abstract final class TdIcons {
   static const IconData thermometer = LucideIcons.thermometer;
   static const IconData timer = LucideIcons.timer;
   static const IconData trees = LucideIcons.trees;
+  static const IconData trendingDown = LucideIcons.trendingDown;
   static const IconData trendingUp = LucideIcons.trendingUp;
   static const IconData triangleAlert = LucideIcons.triangleAlert;
   static const IconData trophy = LucideIcons.trophy;

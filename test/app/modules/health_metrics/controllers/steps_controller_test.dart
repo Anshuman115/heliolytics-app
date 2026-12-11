@@ -1,0 +1,223 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/steps.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
+
+import '../../../../support/getx_test_helpers.dart';
+import '../health_metrics_test_support.dart';
+
+Future<StepsController> _load(StepsFixture fixture) async {
+  final controller = fixture.put();
+  await controller.load();
+  return controller;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  tearDown(resetGetx);
+
+  test('a day ahead of usual draws the bars and the ahead chip', () async {
+    final controller = await _load(StepsFixture.hourlyBars());
+
+    expect(controller.pageState, StepsPageState.hourlyBars);
+    expect(controller.status.value, LoadStatus.ready);
+    expect(controller.total, 7480);
+    expect(controller.chip, StepsChip.ahead);
+    expect(controller.asOfClock, '15:10');
+    expect(controller.percentOfGoal, 75);
+    expect(controller.usualFraction, closeTo(0.61, 0.0001));
+    expect(controller.note, 'ahead of usual');
+    expect(controller.dayLabel, 'MON 30 NOV');
+  });
+
+  test('the bars mark the peak, the current hour and the future', () async {
+    final controller = await _load(StepsFixture.hourlyBars());
+
+    final bars = controller.bars;
+    expect(bars.length, 24);
+    expect(bars[7].tone, StepsBarTone.peak);
+    expect(bars[7].height, StepsController.chartHeight);
+    expect(bars[8].tone, StepsBarTone.past);
+    expect(bars[8].height, closeTo(10, 0.5));
+    expect(bars[15].tone, StepsBarTone.current);
+    expect(bars[15].height, StepsController.zeroBarHeight);
+    expect(bars[16].tone, StepsBarTone.future);
+    expect(bars[16].height, StepsController.futureBarHeight);
+  });
+
+  test('a met goal wins over the usual count', () async {
+    final controller = await _load(StepsFixture.goalMet());
+
+    expect(controller.pageState, StepsPageState.goalMet);
+    expect(controller.chip, StepsChip.goalMet);
+    expect(controller.goalMetClock, '18:32');
+    expect(controller.bars[18].tone, StepsBarTone.peak);
+    expect(controller.bars[7].tone, StepsBarTone.peak);
+  });
+
+  test('a day behind usual marks no peak hour', () async {
+    final controller = await _load(StepsFixture.behindUsual());
+
+    expect(controller.pageState, StepsPageState.behindUsual);
+    expect(controller.chip, StepsChip.behindUsual);
+    expect(controller.bars[12].tone, StepsBarTone.past);
+    expect(controller.note, 'a short walk helps');
+  });
+
+  test('a total at the goal has met it, and at the usual is ahead', () async {
+    final controller = await _load(StepsFixture.hourlyBars());
+    controller.steps.value = const StepsDay(
+      dayKey: healthDayKey,
+      goal: 10000,
+      usualByNow: 6100,
+    );
+
+    controller.metric.value = const DayMetric(
+      dayKey: healthDayKey,
+      steps: 10000,
+    );
+    expect(controller.chip, StepsChip.goalMet);
+    expect(controller.pageState, StepsPageState.goalMet);
+
+    controller.metric.value = const DayMetric(
+      dayKey: healthDayKey,
+      steps: 6099,
+    );
+    expect(controller.chip, StepsChip.behindUsual);
+    expect(controller.pageState, StepsPageState.behindUsual);
+
+    controller.metric.value = const DayMetric(
+      dayKey: healthDayKey,
+      steps: 6100,
+    );
+    expect(controller.chip, StepsChip.ahead);
+    expect(controller.pageState, StepsPageState.hourlyBars);
+  });
+
+  test('a day with no steps or no total draws the empty page', () async {
+    final none = await _load(StepsFixture.noSteps());
+    expect(none.pageState, StepsPageState.noSteps);
+    expect(none.note, 'strap off today?');
+
+    final controller = await _load(StepsFixture.hourlyBars());
+    controller.metric.value = const DayMetric(dayKey: healthDayKey);
+    expect(controller.pageState, StepsPageState.noSteps);
+  });
+
+  test('a failed request draws the notice', () async {
+    final controller = await _load(StepsFixture.failed());
+
+    expect(controller.pageState, StepsPageState.failed);
+    expect(controller.status.value, LoadStatus.failed);
+  });
+
+  test('a pending request keeps the loading state', () async {
+    final controller = StepsFixture.loading().put();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.pageState, StepsPageState.loading);
+  });
+
+  test('a saved copy draws the offline state with its time', () async {
+    final controller = await _load(StepsFixture.offline());
+
+    expect(controller.pageState, StepsPageState.offline);
+    expect(controller.savedCopyClock, '09:40');
+  });
+
+  test('a failed note read leaves the note empty', () async {
+    final controller = await _load(StepsFixture.notesFail());
+
+    expect(controller.pageState, StepsPageState.hourlyBars);
+    expect(controller.note, isNull);
+  });
+
+  test('moving the day reads it again', () async {
+    final controller = await _load(StepsFixture.hourlyBars());
+
+    await controller.setDay('2026-11-29');
+
+    expect(controller.dayKey.value, '2026-11-29');
+    expect(controller.dayLabel, 'SUN 29 NOV');
+  });
+
+  test('a late reply for an old day never replaces the new day', () async {
+    final fixture = StepsFixture.hourlyBars();
+    final old = Completer<StepsDay>();
+    final fresh = Completer<StepsDay>();
+    when(
+      () => fixture.stepsService.fetchDay('2026-11-30'),
+    ).thenAnswer((_) => old.future);
+    when(
+      () => fixture.stepsService.fetchDay('2026-11-29'),
+    ).thenAnswer((_) => fresh.future);
+    when(() => fixture.metrics.fetchDay(any())).thenAnswer(
+      (_) async => const DayMetric(dayKey: healthDayKey, steps: 7480),
+    );
+    when(() => fixture.notes.fetchDay(any())).thenAnswer(
+      (_) async => healthNotes(null, slot: StepsController.noteSlot),
+    );
+    final controller = StepsController(
+      dayKey: '2026-11-30',
+      metrics: fixture.metrics,
+      steps: fixture.stepsService,
+      notes: fixture.notes,
+      connectivity: fixture.connectivity,
+    );
+
+    final staleLoad = controller.load();
+    final newLoad = controller.setDay('2026-11-29');
+    fresh.complete(const StepsDay(dayKey: '2026-11-29', goal: 10000));
+    await newLoad;
+    old.complete(const StepsDay(dayKey: '2026-11-30', goal: 12000));
+    await staleLoad;
+
+    expect(controller.dayKey.value, '2026-11-29');
+    expect(controller.steps.value?.goal, 10000);
+    expect(controller.status.value, LoadStatus.ready);
+  });
+
+  test('a late failure for an old day leaves the new day ready', () async {
+    final fixture = StepsFixture.hourlyBars();
+    final old = Completer<StepsDay>();
+    final fresh = Completer<StepsDay>();
+    when(
+      () => fixture.stepsService.fetchDay('2026-11-30'),
+    ).thenAnswer((_) => old.future);
+    when(
+      () => fixture.stepsService.fetchDay('2026-11-29'),
+    ).thenAnswer((_) => fresh.future);
+    when(() => fixture.metrics.fetchDay(any())).thenAnswer(
+      (_) async => const DayMetric(dayKey: healthDayKey, steps: 7480),
+    );
+    when(() => fixture.notes.fetchDay(any())).thenAnswer(
+      (_) async => healthNotes(null, slot: StepsController.noteSlot),
+    );
+    final controller = StepsController(
+      dayKey: '2026-11-30',
+      metrics: fixture.metrics,
+      steps: fixture.stepsService,
+      notes: fixture.notes,
+      connectivity: fixture.connectivity,
+    );
+
+    final staleLoad = controller.load();
+    final newLoad = controller.setDay('2026-11-29');
+    fresh.complete(const StepsDay(dayKey: '2026-11-29', goal: 10000));
+    await newLoad;
+    old.completeError(
+      const ApiException(type: ApiFailureType.serverError, path: '/api/steps'),
+    );
+    await staleLoad;
+
+    expect(controller.steps.value?.dayKey, '2026-11-29');
+    expect(controller.status.value, LoadStatus.ready);
+  });
+}

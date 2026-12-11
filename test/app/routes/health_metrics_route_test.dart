@@ -1,0 +1,221 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/theme/td_theme.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/steps.dart';
+import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/steps_service.dart';
+import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
+import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
+import 'package:heliolytics/app/routes/app_pages.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/profile/onboarding_provider.dart';
+
+import '../../support/getx_test_helpers.dart';
+
+/// The energy route as GetX sees it: a real service, with the read stubbed.
+class _StubEnergy extends EnergyService {
+  _StubEnergy() : super(ApiConfigStorage(_MemoryStore()));
+
+  final List<String> fetched = [];
+
+  @override
+  Future<EnergyDay> fetchDay(String dayKey) async {
+    fetched.add(dayKey);
+    return EnergyDay(dayKey: dayKey, now: 62);
+  }
+}
+
+class _StubSteps extends StepsService {
+  _StubSteps() : super(ApiConfigStorage(_MemoryStore()));
+
+  final List<String> fetched = [];
+
+  @override
+  Future<StepsDay> fetchDay(String dayKey) async {
+    fetched.add(dayKey);
+    return StepsDay(dayKey: dayKey, goal: 10000, usualByNow: 6100);
+  }
+}
+
+class _StubSleep extends SleepService {
+  _StubSleep() : super(ApiConfigStorage(_MemoryStore()));
+
+  @override
+  Future<SleepDay?> fetchDay(String dayKey) async => null;
+}
+
+class _StubNotes extends NotesService {
+  _StubNotes() : super(ApiConfigStorage(_MemoryStore()));
+
+  final List<String> fetched = [];
+
+  @override
+  Future<DayNotes> fetchDay(String dayKey) async {
+    fetched.add(dayKey);
+    return DayNotes(dayKey: dayKey);
+  }
+}
+
+class _StubMetrics extends DailyMetricsService {
+  _StubMetrics() : super(ApiConfigStorage(_MemoryStore()));
+
+  final List<String> fetched = [];
+
+  @override
+  Future<DayMetric?> fetchDay(String dayKey) async {
+    fetched.add(dayKey);
+    return DayMetric(dayKey: dayKey, steps: 7480);
+  }
+}
+
+class _MemoryStore implements AuthKeyStore {
+  final Map<String, String> values = {};
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+}
+
+class _Onboarded extends OnboardingNotifier {
+  @override
+  OnboardingState build() =>
+      const OnboardingState(onboardingComplete: true, profile: null);
+}
+
+Future<void> _loadAppFonts() async {
+  final manifest =
+      json.decode(await rootBundle.loadString('FontManifest.json'))
+          as List<dynamic>;
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final family = entry['family'] as String;
+    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
+      continue;
+    }
+    final loader = FontLoader(family);
+    for (final font
+        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(_loadAppFonts);
+
+  late ProviderContainer container;
+  late _StubEnergy energy;
+  late _StubSteps steps;
+  late _StubNotes notes;
+  late _StubMetrics metrics;
+
+  setUp(() {
+    container = ProviderContainer(
+      overrides: [
+        authKeyStatusProvider.overrideWith((ref) async => true),
+        onboardingProvider.overrideWith(_Onboarded.new),
+      ],
+    );
+    Get.put(SetupStateService(container), permanent: true);
+    Get.put(ConnectivityState());
+    energy = _StubEnergy();
+    Get.put<EnergyService>(energy);
+    steps = _StubSteps();
+    Get.put<StepsService>(steps);
+    Get.put<SleepService>(_StubSleep());
+    notes = _StubNotes();
+    Get.put<NotesService>(notes);
+    metrics = _StubMetrics();
+    Get.put<DailyMetricsService>(metrics);
+  });
+
+  tearDown(() {
+    resetGetx();
+    container.dispose();
+  });
+
+  Future<void> open(WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: '/start',
+        getPages: [
+          GetPage<void>(name: '/start', page: () => const Text('start')),
+          ...AppPages.pages.where(
+            (page) =>
+                page.name == Routes.healthEnergy ||
+                page.name == Routes.healthSteps,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the energy route opens the page for the day in the query', (
+    tester,
+  ) async {
+    await open(tester);
+
+    Get.toNamed<void>(Routes.energy('2026-11-30'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EnergyView), findsOneWidget);
+    final controller = Get.find<EnergyController>();
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.pageState, EnergyPageState.dayCurve);
+    expect(energy.fetched, ['2026-11-30']);
+    expect(notes.fetched, ['2026-11-30']);
+  });
+
+  testWidgets('the steps route opens the page for the day in the query', (
+    tester,
+  ) async {
+    await open(tester);
+
+    Get.toNamed<void>(Routes.steps('2026-11-30'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StepsView), findsOneWidget);
+    final controller = Get.find<StepsController>();
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.pageState, StepsPageState.hourlyBars);
+    expect(controller.total, 7480);
+    expect(steps.fetched, ['2026-11-30']);
+    expect(metrics.fetched, ['2026-11-30']);
+  });
+}
