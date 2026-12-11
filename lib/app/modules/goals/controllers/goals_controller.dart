@@ -1,0 +1,299 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/models/goals.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/goals_service.dart';
+
+/// The Goals sheet states Pen draws, in priority order.
+enum GoalsPageState {
+  loading,
+
+  /// Pen draws no frame: the sheet has no goals to edit.
+  failed,
+
+  /// A typed value sits outside its goal's range.
+  outOfRange,
+
+  /// A save is in flight.
+  saving,
+
+  /// A save did not land; the draft keeps the values to retry.
+  saveFailed,
+
+  /// A save just landed.
+  saved,
+
+  /// One goal's slider is open.
+  editing,
+
+  /// No goal is stored yet; every row shows its 30-day suggestion.
+  noneSet,
+
+  /// Every goal is stored.
+  set,
+}
+
+/// Goals: the five goals, their ranges and the 30-day suggestions, with the
+/// draft the sheet edits and the save it sends.
+///
+/// The page state priority is: loading, failed, out of range, saving, save
+/// failed, saved, editing, none set, set.
+class GoalsController extends GetxController {
+  GoalsController({required GoalsService goals}) : _goals = goals;
+
+  final GoalsService _goals;
+
+  final Rx<LoadStatus> status = LoadStatus.loading.obs;
+  final Rxn<Goals> goals = Rxn<Goals>();
+
+  /// The values changed since the read, by goal.
+  final RxMap<GoalKind, int> draft = <GoalKind, int>{}.obs;
+
+  /// The goal whose slider is open.
+  final Rx<GoalKind?> editing = Rxn<GoalKind>();
+
+  /// The goal whose typed value is outside its range.
+  final Rx<GoalKind?> outOfRange = Rxn<GoalKind>();
+
+  final RxBool saving = false.obs;
+  final RxBool saved = false.obs;
+  final RxBool saveFailed = false.obs;
+  final Rxn<ApiException> saveError = Rxn<ApiException>();
+
+  @override
+  void onInit() {
+    super.onInit();
+    unawaited(load());
+  }
+
+  /// Reads the goals; a failure keeps nothing and offers Try again.
+  Future<void> load() async {
+    status.value = LoadStatus.loading;
+    _clearSaveReport();
+    try {
+      goals.value = await _goals.fetch();
+      draft.clear();
+      outOfRange.value = null;
+      status.value = LoadStatus.ready;
+    } on ApiException catch (error) {
+      status.value = error.type == ApiFailureType.notConfigured
+          ? LoadStatus.notConfigured
+          : LoadStatus.failed;
+      AppLogger.instance.log('Goals failed', tag: 'goals', error: error);
+    } catch (error) {
+      status.value = LoadStatus.failed;
+      AppLogger.instance.log('Goals failed', tag: 'goals', error: error);
+    }
+  }
+
+  /// The sheet state Pen names.
+  GoalsPageState get pageState {
+    switch (status.value) {
+      case LoadStatus.loading:
+        return GoalsPageState.loading;
+      case LoadStatus.failed:
+      case LoadStatus.notConfigured:
+        return GoalsPageState.failed;
+      case LoadStatus.ready:
+        break;
+    }
+    if (outOfRange.value != null) return GoalsPageState.outOfRange;
+    if (saving.value) return GoalsPageState.saving;
+    if (saveFailed.value) return GoalsPageState.saveFailed;
+    if (saved.value) return GoalsPageState.saved;
+    if (editing.value != null) return GoalsPageState.editing;
+    if (!anySet) return GoalsPageState.noneSet;
+    return GoalsPageState.set;
+  }
+
+  /// The goal's range; null before the read lands.
+  GoalLimit? limit(GoalKind kind) => goals.value?.limit(kind);
+
+  /// The value the sheet shows: the draft when it holds one, else the stored
+  /// goal.
+  int? value(GoalKind kind) => draft[kind] ?? goals.value?.value(kind);
+
+  /// The 30-day suggestion for [kind], or null when there is none.
+  int? suggestion(GoalKind kind) => goals.value?.suggestion(kind);
+
+  /// True when a suggestion exists and differs from the value shown.
+  bool canUseSuggestion(GoalKind kind) {
+    final suggested = suggestion(kind);
+    return suggested != null && suggested != value(kind);
+  }
+
+  /// True when any row offers a suggestion to take.
+  bool get canUseSuggestions => GoalKind.values.any(canUseSuggestion);
+
+  /// True when at least one goal is stored.
+  bool get anySet => GoalKind.values.any((kind) => value(kind) != null);
+
+  /// True when every goal has a value.
+  bool get allSet => GoalKind.values.every((kind) => value(kind) != null);
+
+  /// True when every shown value sits inside its range.
+  bool get inRange => GoalKind.values.every((kind) {
+    final value = this.value(kind);
+    final limit = this.limit(kind);
+    return value == null || limit == null || limit.allows(value);
+  });
+
+  /// True when Save may send the draft.
+  bool get canSave =>
+      status.value == LoadStatus.ready && !saving.value && allSet && inRange;
+
+  /// The slider's step for [kind]; one before the read lands.
+  int stepOf(GoalKind kind) => limit(kind)?.step ?? 1;
+
+  int? minOf(GoalKind kind) => limit(kind)?.min;
+
+  int? maxOf(GoalKind kind) => limit(kind)?.max;
+
+  /// True when the value reported out of range is above its maximum.
+  bool get outOfRangeOverMax {
+    final kind = outOfRange.value;
+    if (kind == null) return false;
+    final limit = this.limit(kind);
+    final value = draft[kind];
+    return limit != null && value != null && value > limit.max;
+  }
+
+  /// Opens one goal's slider on its current value.
+  void openEditor(GoalKind kind) {
+    editing.value = kind;
+    outOfRange.value = null;
+    _clearSaveReport();
+  }
+
+  /// Closes the open slider. A row reporting an out of range value stays open
+  /// so the report keeps its place.
+  bool closeEditor() {
+    if (outOfRange.value != null) return false;
+    editing.value = null;
+    return true;
+  }
+
+  /// Takes a typed value and reports it when it sits outside the range.
+  void setValue(GoalKind kind, int value) {
+    draft[kind] = value;
+    final limit = this.limit(kind);
+    outOfRange.value = limit != null && !limit.allows(value) ? kind : null;
+    editing.value = kind;
+    _clearSaveReport();
+  }
+
+  /// Moves [kind] by [direction] steps, held inside its range.
+  void step(GoalKind kind, int direction) {
+    final limit = this.limit(kind);
+    if (limit == null) return;
+    final current = value(kind) ?? limit.min;
+    final next = (current + direction * limit.step).clamp(limit.min, limit.max);
+    draft[kind] = next;
+    outOfRange.value = null;
+    editing.value = kind;
+    _clearSaveReport();
+  }
+
+  /// Copies the suggestion for [kind] into the draft.
+  void useSuggestion(GoalKind kind) {
+    final suggested = suggestion(kind);
+    if (suggested == null) return;
+    draft[kind] = suggested;
+    outOfRange.value = null;
+    _clearSaveReport();
+  }
+
+  /// The none set sheet's action: fills every row from its suggestion and
+  /// stores them, so the person leaves the sheet with goals set.
+  Future<bool> useThese() async {
+    for (final kind in GoalKind.values) {
+      final suggested = suggestion(kind);
+      if (suggested != null) draft[kind] = suggested;
+    }
+    outOfRange.value = null;
+    _clearSaveReport();
+    if (!allSet) return false;
+    return save();
+  }
+
+  /// Sends every goal at once. A 4xx keeps the draft and the server's
+  /// message, so Save works as Try again.
+  Future<bool> save() async {
+    if (!canSave) return false;
+    final targets = _targets;
+    if (targets == null) return false;
+    saving.value = true;
+    saveFailed.value = false;
+    saveError.value = null;
+    try {
+      await _goals.save(targets);
+      _applySaved(targets);
+      saved.value = true;
+      return true;
+    } on ApiException catch (error) {
+      saveFailed.value = true;
+      saveError.value = error;
+      AppLogger.instance.log('Goals save failed', tag: 'goals', error: error);
+      return false;
+    } catch (error) {
+      saveFailed.value = true;
+      AppLogger.instance.log('Goals save failed', tag: 'goals', error: error);
+      return false;
+    } finally {
+      saving.value = false;
+    }
+  }
+
+  /// Sends the draft again after a failed save.
+  Future<bool> retrySave() => save();
+
+  GoalTargets? get _targets {
+    final steps = value(GoalKind.steps);
+    final sleepMin = value(GoalKind.sleepMin);
+    final activeHours = value(GoalKind.activeHours);
+    final workoutsPerWeek = value(GoalKind.workoutsPerWeek);
+    final activeKcal = value(GoalKind.activeKcal);
+    if (steps == null ||
+        sleepMin == null ||
+        activeHours == null ||
+        workoutsPerWeek == null ||
+        activeKcal == null) {
+      return null;
+    }
+    return GoalTargets(
+      steps: steps,
+      sleepMin: sleepMin,
+      activeHours: activeHours,
+      workoutsPerWeek: workoutsPerWeek,
+      activeKcal: activeKcal,
+    );
+  }
+
+  void _applySaved(GoalTargets targets) {
+    final current = goals.value;
+    draft.clear();
+    editing.value = null;
+    outOfRange.value = null;
+    if (current == null) return;
+    goals.value = Goals(
+      limits: current.limits,
+      suggested: current.suggested,
+      steps: targets.steps,
+      sleepMin: targets.sleepMin,
+      activeHours: targets.activeHours,
+      workoutsPerWeek: targets.workoutsPerWeek,
+      activeKcal: targets.activeKcal,
+    );
+  }
+
+  void _clearSaveReport() {
+    if (saving.value) return;
+    saved.value = false;
+    saveFailed.value = false;
+    saveError.value = null;
+  }
+}
