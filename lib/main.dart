@@ -82,6 +82,7 @@ Future<void> main() async {
   Get.put(container.read(userProfileStorageProvider), permanent: true);
   Get.put(container.read(sportHistoryStorageProvider), permanent: true);
   Get.put(container.read(authKeyStorageProvider), permanent: true);
+  Get.put(apiConfig, permanent: true);
   Get.put<SetupPermissions>(
     const PlatformSetupPermissions(),
     permanent: true,

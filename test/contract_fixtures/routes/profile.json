@@ -1,0 +1,15 @@
+{
+ "name": "Anshuman",
+ "birthDate": "1990-04-12",
+ "sex": "male",
+ "heightCm": 178,
+ "weightKg": 74,
+ "units": "metric",
+ "timeFormat": "24h",
+ "weekStart": "monday",
+ "activityLevel": "mid",
+ "onBetaBlockers": false,
+ "pregnant": false,
+ "sleepNeedMin": 480,
+ "sleepNeedSource": "profile"
+}

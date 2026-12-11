@@ -1,15 +1,27 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
-/// Full-replacement profile write. Throws on any non-204 outcome.
+/// Profile read and full-replacement write. The write throws on any non-204
+/// outcome.
 class ProfileService extends ApiService {
   ProfileService(super.config, {super.dio, super.policy, super.signer});
 
   static const String profilePath = '/api/profile';
+
+  /// The route fixture that stands in while `GET /api/profile` answers 404.
+  static const String fixture = 'profile';
+
+  /// The served profile and its settings fields. The route is not served yet,
+  /// so a 404 without an error body returns the bundled fixture.
+  Future<UserProfileDetails> fetchProfile() async {
+    final data = await getJsonObjectOrFixture(profilePath, fixture: fixture);
+    return parseModel(profilePath, () => UserProfileDetails.fromJson(data));
+  }
 
   Future<void> submitProfile(UserProfile profile) async {
     final request = await buildJsonPut(profilePath, profile.toWireJson());
