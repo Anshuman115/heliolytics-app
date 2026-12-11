@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -43,6 +45,22 @@ class _ActivityTabViewState extends State<ActivityTabView> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      ActivityPageBody(controller: _controller);
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(TdSize.rScreen),
+      child: ColoredBox(
+        color: colors.bg,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            TdSize.sp16,
+            TdSize.sp18,
+            TdSize.sp16,
+            TdSize.sp16,
+          ),
+          child: ActivityPageBody(controller: _controller),
+        ),
+      ),
+    );
+  }
 }

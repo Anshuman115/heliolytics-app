@@ -26,37 +26,24 @@ class DayView extends GetView<DayController> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(TdSize.rScreen),
-            child: ColoredBox(
-              color: colors.bg,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  TdSize.sp16,
-                  TdSize.sp18,
-                  TdSize.sp16,
-                  TdSize.sp16,
+          TdScreen(
+            child: Column(
+              spacing: TdSize.sp10,
+              children: [
+                TdTopBar(
+                  kind: TopBarKind.dayStart,
+                  title: controller.title,
+                  status: _statusText(controller),
+                  statusMuted: controller.statusKind == DayStatusKind.syncing,
+                  statusDotColor: switch (controller.pageState) {
+                    DayPageState.loading => colors.dim,
+                    DayPageState.error => colors.ac,
+                    _ => null,
+                  },
                 ),
-                child: Column(
-                  spacing: TdSize.sp10,
-                  children: [
-                    TdTopBar(
-                      kind: TopBarKind.dayStart,
-                      title: controller.title,
-                      status: _statusText(controller),
-                      statusMuted:
-                          controller.statusKind == DayStatusKind.syncing,
-                      statusDotColor: switch (controller.pageState) {
-                        DayPageState.loading => colors.dim,
-                        DayPageState.error => colors.ac,
-                        _ => null,
-                      },
-                    ),
-                    Expanded(child: _content(controller)),
-                    const TdNav(active: NavTab.today),
-                  ],
-                ),
-              ),
+                Expanded(child: _content(controller)),
+                const TdNav(active: NavTab.today),
+              ],
             ),
           ),
           if (open) ...[

@@ -27,26 +27,14 @@ class RecoveryView extends GetView<RecoveryController> {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
-    return ColoredBox(
-      color: td.bg,
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp16,
-            TdSize.sp18,
-            TdSize.sp16,
-            TdSize.sp16,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TdSize.sp10,
-            children: [
-              const _BackBar(title: _title),
-              ..._body(context, controller),
-            ],
-          ),
-        ),
+    return TdScreen(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          const _BackBar(title: _title),
+          ..._body(context, controller),
+        ],
       ),
     );
   }
