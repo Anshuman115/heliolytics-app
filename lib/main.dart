@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:http_cache_hive_store/http_cache_hive_store.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
@@ -18,6 +20,7 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/core/secure_store/secure_key_store.dart';
 import 'package:heliolytics/app/data/services/health/cache_box_bootstrap.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/core/build_config.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
@@ -44,6 +47,10 @@ Future<void> main() async {
   await Hive.initFlutter();
   await ensureDailyBundleCacheBox(
     log: (message) => AppLogger.instance.log(message, tag: 'cache'),
+  );
+  Get.put(
+    ConnectivityState(store: await _openSavedCopyStore()),
+    permanent: true,
   );
 
   final container = ProviderContainer(
@@ -93,6 +100,22 @@ Future<void> main() async {
       child: const HeliolyticsApp(),
     ),
   );
+}
+
+/// The Hive box that keeps the last good reply for every API GET. A box that
+/// cannot open leaves the cache empty, so reads go to the network as before.
+Future<HiveCacheStore> _openSavedCopyStore() async {
+  final documents = await getApplicationDocumentsDirectory();
+  final store = HiveCacheStore('${documents.path}/saved_copies');
+  try {
+    await store.openBox();
+  } catch (error) {
+    AppLogger.instance.log(
+      'Saved copies cache unavailable: $error',
+      tag: 'cache',
+    );
+  }
+  return store;
 }
 
 class HeliolyticsApp extends StatelessWidget {
