@@ -36,6 +36,20 @@ Goals _goals({
   suggested: suggested,
 );
 
+GoalTargets _targets({
+  int steps = 11000,
+  int sleepMin = 465,
+  int activeHours = 10,
+  int workoutsPerWeek = 4,
+  int activeKcal = 400,
+}) => GoalTargets(
+  steps: steps,
+  sleepMin: sleepMin,
+  activeHours: activeHours,
+  workoutsPerWeek: workoutsPerWeek,
+  activeKcal: activeKcal,
+);
+
 void main() {
   late MockGoalsService goals;
   late MockProfileService profile;
@@ -50,6 +64,7 @@ void main() {
         activeKcal: 100,
       ),
     );
+    registerFallbackValue(<GoalKind, int>{});
   });
 
   setUp(() {
@@ -134,43 +149,40 @@ void main() {
   test('a save reports the saving state until it lands', () async {
     final controller = await loaded(_goals());
     clearInteractions(goals);
-    final sent = Completer<void>();
-    when(() => goals.fetch()).thenAnswer((_) async => _goals());
-    when(() => goals.save(any())).thenAnswer((_) => sent.future);
+    final sent = Completer<GoalTargets>();
+    when(() => goals.update(any())).thenAnswer((_) => sent.future);
 
     final saving = controller.save();
 
     expect(controller.state, SleepGoalState.saving);
 
-    sent.complete();
+    sent.complete(_targets());
     expect(await saving, 465);
     expect(controller.state, SleepGoalState.saved);
   });
 
-  test('a save sends every target with the sleep goal changed', () async {
+  test('a save sends only the sleep goal as a change', () async {
     final controller = await loaded(_goals());
     clearInteractions(goals);
-    when(() => goals.fetch()).thenAnswer((_) async => _goals(steps: 12000));
-    when(() => goals.save(any())).thenAnswer((_) async {});
+    when(
+      () => goals.update(any()),
+    ).thenAnswer((_) async => _targets(steps: 12000));
 
     expect(await controller.save(), 465);
 
-    final targets =
-        verify(() => goals.save(captureAny())).captured.single as GoalTargets;
-    expect(targets.sleepMin, 465);
-    expect(targets.steps, 12000);
-    expect(targets.activeHours, 10);
-    expect(targets.workoutsPerWeek, 4);
-    expect(targets.activeKcal, 400);
+    final changes =
+        verify(() => goals.update(captureAny())).captured.single
+            as Map<GoalKind, int>;
+    expect(changes, {GoalKind.sleepMin: 465});
     expect(controller.goalMin, 465);
+    expect(controller.goals.value?.steps, 12000);
     expect(controller.state, SleepGoalState.saved);
   });
 
   test('a failed save keeps the draft for Retry', () async {
     final controller = await loaded(_goals());
     controller.setDraft(480);
-    when(() => goals.fetch()).thenAnswer((_) async => _goals());
-    when(() => goals.save(any())).thenThrow(
+    when(() => goals.update(any())).thenThrow(
       const ApiException(type: ApiFailureType.serverError, path: '/api/goals'),
     );
 
@@ -185,9 +197,8 @@ void main() {
   test('a second save while one is in flight is ignored', () async {
     final controller = await loaded(_goals());
     clearInteractions(goals);
-    final read = Completer<Goals>();
-    when(() => goals.fetch()).thenAnswer((_) => read.future);
-    when(() => goals.save(any())).thenAnswer((_) async {});
+    final read = Completer<GoalTargets>();
+    when(() => goals.update(any())).thenAnswer((_) => read.future);
 
     final first = controller.save();
     final second = await controller.save();
@@ -195,23 +206,24 @@ void main() {
     expect(second, isNull);
     expect(controller.state, SleepGoalState.saving);
 
-    read.complete(_goals());
+    read.complete(_targets());
     expect(await first, 465);
-    verify(() => goals.fetch()).called(1);
-    verify(() => goals.save(any())).called(1);
+    verify(() => goals.update(any())).called(1);
   });
 
   test('a save sets the goal when none is stored', () async {
     final controller = await loaded(_goals(sleepMin: null));
     clearInteractions(goals);
-    when(() => goals.fetch()).thenAnswer((_) async => _goals(sleepMin: null));
-    when(() => goals.save(any())).thenAnswer((_) async {});
+    when(
+      () => goals.update(any()),
+    ).thenAnswer((_) async => _targets(sleepMin: 480));
 
     expect(await controller.save(), 480);
 
-    final targets =
-        verify(() => goals.save(captureAny())).captured.single as GoalTargets;
-    expect(targets.sleepMin, 480);
+    final changes =
+        verify(() => goals.update(captureAny())).captured.single
+            as Map<GoalKind, int>;
+    expect(changes, {GoalKind.sleepMin: 480});
     expect(controller.goalMin, 480);
   });
 
@@ -222,7 +234,7 @@ void main() {
     expect(controller.canSave, isFalse);
     expect(await controller.save(), isNull);
     expect(controller.state, SleepGoalState.wheels);
-    verifyNever(() => goals.save(any()));
+    verifyNever(() => goals.update(any()));
   });
 
   test('a failed goals read blocks Save and shows the failed state', () async {
@@ -272,11 +284,10 @@ void main() {
     expect(controller.wheelMin, 465);
   });
 
-  test('Retry sends the draft again after a failed save', () async {
+  test('Retry sends the same sleep goal again after a failed save', () async {
     final controller = await loaded(_goals());
     var attempts = 0;
-    when(() => goals.fetch()).thenAnswer((_) async => _goals());
-    when(() => goals.save(any())).thenAnswer((_) async {
+    when(() => goals.update(any())).thenAnswer((_) async {
       attempts += 1;
       if (attempts == 1) {
         throw const ApiException(
@@ -284,11 +295,65 @@ void main() {
           path: '/api/goals',
         );
       }
+      return _targets();
     });
 
     expect(await controller.save(), isNull);
     expect(await controller.retry(), 465);
     expect(controller.state, SleepGoalState.saved);
+    final changes = verify(() => goals.update(captureAny())).captured;
+    expect(changes, [
+      {GoalKind.sleepMin: 465},
+      {GoalKind.sleepMin: 465},
+    ]);
+  });
+
+  test('an older load never replaces a newer one', () async {
+    final firstGoals = Completer<Goals>();
+    final secondGoals = Completer<Goals>();
+    var calls = 0;
+    when(
+      () => goals.fetch(),
+    ).thenAnswer((_) => (calls++ == 0 ? firstGoals : secondGoals).future);
+    final controller = newController();
+
+    final first = controller.load();
+    final second = controller.load();
+
+    secondGoals.complete(_goals(sleepMin: 500));
+    await second;
+    expect(controller.goalMin, 500);
+    expect(controller.draftMin.value, 500);
+
+    firstGoals.complete(_goals(sleepMin: 400));
+    await first;
+    expect(controller.goalMin, 500);
+    expect(controller.draftMin.value, 500);
+    expect(controller.status.value, LoadStatus.ready);
+  });
+
+  test('a stale failed read does not fail a newer load', () async {
+    final firstGoals = Completer<Goals>();
+    final secondGoals = Completer<Goals>();
+    var calls = 0;
+    when(
+      () => goals.fetch(),
+    ).thenAnswer((_) => (calls++ == 0 ? firstGoals : secondGoals).future);
+    final controller = newController();
+
+    final first = controller.load();
+    final second = controller.load();
+
+    secondGoals.complete(_goals());
+    await second;
+    expect(controller.status.value, LoadStatus.ready);
+
+    firstGoals.completeError(
+      const ApiException(type: ApiFailureType.serverError, path: '/api/goals'),
+    );
+    await first;
+    expect(controller.status.value, LoadStatus.ready);
+    expect(controller.goalMin, 465);
   });
 
   test('the age stays out without a birth date', () async {

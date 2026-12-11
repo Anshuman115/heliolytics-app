@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -50,6 +52,7 @@ void main() {
         activeKcal: 100,
       ),
     );
+    registerFallbackValue(<GoalKind, int>{});
   });
   tearDown(resetGetx);
 
@@ -171,7 +174,51 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await result, 480);
-    verify(() => fixture.goalsService.save(any())).called(1);
+    verify(() => fixture.goalsService.update(any())).called(1);
     expect(controller.state, SleepGoalState.saved);
+  });
+
+  testWidgets('Save blocks Cancel and system Back until it lands', (
+    tester,
+  ) async {
+    final fixture = SleepGoalFixture.wheels();
+    final controller = fixture.put();
+    final pending = Completer<GoalTargets>();
+    when(
+      () => fixture.goalsService.update(any()),
+    ).thenAnswer((_) => pending.future);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const Text('start'),
+        getPages: [
+          GetPage<void>(name: '/goal', page: () => const SleepGoalView()),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final result = Get.toNamed<int>('/goal');
+    await tester.pumpAndSettle();
+    expect(find.text('8h 00m'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(controller.state, SleepGoalState.saving);
+    expect(find.byType(SleepGoalView), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    expect(find.byType(SleepGoalView), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(SleepGoalView), findsOneWidget);
+
+    pending.complete(goalTargets());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SleepGoalView), findsNothing);
+    expect(await result, 480);
   });
 }

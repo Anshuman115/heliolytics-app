@@ -40,6 +40,7 @@ void main() {
         activeKcal: 100,
       ),
     );
+    registerFallbackValue(<GoalKind, int>{});
   });
   screenCaptureTests('sleep/sleep-goal', {
     '00-wheels': () => _sheet(SleepGoalFixture.wheels()),

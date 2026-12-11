@@ -130,6 +130,7 @@ class SleepPlanController extends GetxController {
 
   String _weekdayDraft = '';
   String _weekendDraft = '';
+  int _loadGeneration = 0;
 
   @override
   void onInit() {
@@ -151,20 +152,26 @@ class SleepPlanController extends GetxController {
   ///
   /// Only the plan read decides the page state; the profile and the daily
   /// metrics fill their own parts and log a failure without failing the page.
+  /// A newer read keeps the page, so an older reply cannot replace it.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     status.value = LoadStatus.loading;
-    final notesFuture = _readNotes();
-    final profileFuture = _readProfile();
-    final historyFuture = _readHistory();
-    final alarmFuture = _readWakeAlarm();
+    final notesFuture = _readNotes(generation);
+    final profileFuture = _readProfile(generation);
+    final historyFuture = _readHistory(generation);
+    final alarmFuture = _readWakeAlarm(generation);
     try {
-      plan.value = await _sleep.fetchPlan();
+      final fresh = await _sleep.fetchPlan();
+      if (generation != _loadGeneration) return;
+      plan.value = fresh;
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
+      if (generation != _loadGeneration) return;
       status.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
     } catch (error) {
+      if (generation != _loadGeneration) return;
       AppLogger.instance.log(
         'Sleep plan failed',
         tag: 'sleep_plan',
@@ -415,8 +422,9 @@ class SleepPlanController extends GetxController {
     if (!canSave) return false;
     return _send(() async {
       await _profile.submitSleepNeed(draftNeedMin.value);
+      final generation = _loadGeneration;
       final refreshed = _refreshPlan();
-      final profileRead = _readProfile();
+      final profileRead = _readProfile(generation);
       await profileRead;
       return refreshed;
     }, close: () => editNeedOpen.value = false);
@@ -482,9 +490,11 @@ class SleepPlanController extends GetxController {
     saveError.value = null;
   }
 
-  Future<void> _readNotes() async {
+  Future<void> _readNotes(int generation) async {
     try {
-      dayNotes.value = await _notes.fetchDay(todayKey);
+      final fresh = await _notes.fetchDay(todayKey);
+      if (generation != _loadGeneration) return;
+      dayNotes.value = fresh;
     } catch (error) {
       AppLogger.instance.log(
         'Sleep plan notes failed',
@@ -494,9 +504,11 @@ class SleepPlanController extends GetxController {
     }
   }
 
-  Future<void> _readProfile() async {
+  Future<void> _readProfile(int generation) async {
     try {
-      profile.value = await _profile.fetchProfile();
+      final fresh = await _profile.fetchProfile();
+      if (generation != _loadGeneration) return;
+      profile.value = fresh;
     } catch (error) {
       AppLogger.instance.log(
         'Sleep plan profile failed',
@@ -506,9 +518,10 @@ class SleepPlanController extends GetxController {
     }
   }
 
-  Future<void> _readWakeAlarm() async {
+  Future<void> _readWakeAlarm(int generation) async {
     try {
       final alarm = await _sleep.fetchWakeAlarm();
+      if (generation != _loadGeneration) return;
       wakeAlarmOn.value = alarm.enabled ?? true;
     } catch (error) {
       AppLogger.instance.log(
@@ -519,14 +532,14 @@ class SleepPlanController extends GetxController {
     }
   }
 
-  Future<void> _readHistory() async {
+  Future<void> _readHistory(int generation) async {
     try {
-      history.assignAll(
-        await _daily.fetchRange(
-          from: shiftDayKey(todayKey, -(learningWindowDays - 1)),
-          to: todayKey,
-        ),
+      final days = await _daily.fetchRange(
+        from: shiftDayKey(todayKey, -(learningWindowDays - 1)),
+        to: todayKey,
       );
+      if (generation != _loadGeneration) return;
+      history.assignAll(days);
     } catch (error) {
       AppLogger.instance.log(
         'Sleep plan history failed',

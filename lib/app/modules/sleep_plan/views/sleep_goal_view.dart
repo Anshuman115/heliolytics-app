@@ -21,25 +21,29 @@ class SleepGoalView extends GetView<SleepGoalController> {
     return Obx(() {
       final state = controller.state;
       final failed = state == SleepGoalState.saveFailed;
-      return DayTone(
-        state: failed ? TdDayState.off : TdDayState.on,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            _Scrim(onTap: _cancel),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: SafeArea(
-                top: false,
-                child: SleepGoalSheet(
-                  controller: controller,
-                  state: state,
-                  onCancel: _cancel,
-                  onSaved: _saved,
+      final saving = controller.saving.value;
+      return PopScope(
+        canPop: !saving,
+        child: DayTone(
+          state: failed ? TdDayState.off : TdDayState.on,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _Scrim(onTap: saving ? null : _cancel),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: SafeArea(
+                  top: false,
+                  child: SleepGoalSheet(
+                    controller: controller,
+                    state: state,
+                    onCancel: _cancel,
+                    onSaved: _saved,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     });
@@ -47,13 +51,16 @@ class SleepGoalView extends GetView<SleepGoalController> {
 
   void _saved(int minutes) => Get.back<int>(result: minutes);
 
-  void _cancel() => Get.back<void>();
+  void _cancel() {
+    if (controller.saving.value) return;
+    Get.back<void>();
+  }
 }
 
 class _Scrim extends StatelessWidget {
   const _Scrim({required this.onTap});
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

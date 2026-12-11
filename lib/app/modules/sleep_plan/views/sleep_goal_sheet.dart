@@ -187,7 +187,8 @@ class _WheelsView extends StatelessWidget {
               child: TdButton(
                 label: SleepGoalCopy.cancel,
                 kind: ButtonKind.secondary,
-                onPressed: onCancel,
+                disabled: controller.saving.value,
+                onPressed: controller.saving.value ? null : onCancel,
               ),
             ),
             Expanded(

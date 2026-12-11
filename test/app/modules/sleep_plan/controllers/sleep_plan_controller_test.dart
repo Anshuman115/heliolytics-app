@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -653,4 +654,60 @@ void main() {
 
     expect(controller.note, 'learning you');
   });
+
+  test(
+    'an older load never replaces the newer plan or its side reads',
+    () async {
+      final firstPlan = Completer<SleepPlan>();
+      final secondPlan = Completer<SleepPlan>();
+      final firstProfile = Completer<UserProfileDetails>();
+      final secondProfile = Completer<UserProfileDetails>();
+      final firstHistory = Completer<List<DayMetric>>();
+      final secondHistory = Completer<List<DayMetric>>();
+      var plans = 0;
+      var profiles = 0;
+      var histories = 0;
+      when(
+        () => sleep.fetchPlan(),
+      ).thenAnswer((_) => (plans++ == 0 ? firstPlan : secondPlan).future);
+      when(() => profile.fetchProfile()).thenAnswer(
+        (_) => (profiles++ == 0 ? firstProfile : secondProfile).future,
+      );
+      when(
+        () => daily.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      ).thenAnswer(
+        (_) => (histories++ == 0 ? firstHistory : secondHistory).future,
+      );
+      final controller = newController();
+
+      final first = controller.load();
+      final second = controller.load();
+
+      secondPlan.complete(planFixture(bedtime: '07:00'));
+      secondProfile.complete(profileFixture(sleepNeedMin: 500));
+      secondHistory.complete([
+        dayMetricFixture(sleepToday, sleepScore: 88, band: ReadinessBand.good),
+      ]);
+      await second;
+      expect(controller.bedtime, '07:00');
+
+      firstPlan.complete(planFixture(bedtime: '06:00'));
+      firstProfile.complete(profileFixture(sleepNeedMin: 450));
+      firstHistory.complete([
+        dayMetricFixture(
+          '2026-11-06',
+          sleepScore: 71,
+          band: ReadinessBand.fair,
+        ),
+      ]);
+      await first;
+
+      expect(controller.bedtime, '07:00');
+      expect(controller.profile.value?.sleepNeedMin, 500);
+      expect(controller.history.single.sleepScore, 88);
+    },
+  );
 }

@@ -28,6 +28,21 @@ Goals goalFixture({int? sleepMin = 480}) => Goals(
   activeKcal: 450,
 );
 
+/// The full target set the fixture's goals hold, with any change applied.
+GoalTargets goalTargets({
+  int steps = 11000,
+  int sleepMin = 480,
+  int activeHours = 10,
+  int workoutsPerWeek = 4,
+  int activeKcal = 450,
+}) => GoalTargets(
+  steps: steps,
+  sleepMin: sleepMin,
+  activeHours: activeHours,
+  workoutsPerWeek: workoutsPerWeek,
+  activeKcal: activeKcal,
+);
+
 /// The services behind one Sleep goal frame.
 class SleepGoalFixture {
   SleepGoalFixture._({
@@ -57,7 +72,17 @@ class SleepGoalFixture {
 
   SleepGoalController put() {
     when(() => goalsService.fetch()).thenAnswer((_) async => goalFixture());
-    when(() => goalsService.save(any())).thenAnswer((_) async {});
+    when(() => goalsService.update(any())).thenAnswer((invocation) async {
+      final changes =
+          invocation.positionalArguments.first as Map<GoalKind, int>;
+      return goalTargets(
+        steps: changes[GoalKind.steps] ?? 11000,
+        sleepMin: changes[GoalKind.sleepMin] ?? 480,
+        activeHours: changes[GoalKind.activeHours] ?? 10,
+        workoutsPerWeek: changes[GoalKind.workoutsPerWeek] ?? 4,
+        activeKcal: changes[GoalKind.activeKcal] ?? 450,
+      );
+    });
     when(() => profile.fetchProfile()).thenAnswer(
       (_) async => profileFixture(
         birthDate: DateTime.utc(1992, 4, 12),
