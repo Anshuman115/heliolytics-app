@@ -38,6 +38,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
+import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
@@ -108,6 +109,7 @@ Future<void> main() async {
   Get.put(YourNormalService(apiConfig), permanent: true);
   Get.put(EnergyService(apiConfig), permanent: true);
   Get.put(StepsService(apiConfig), permanent: true);
+  Get.put(WeekSummaryService(apiConfig), permanent: true);
   Get.put(NotesService(apiConfig), permanent: true);
   Get.put(CheckInsService(apiConfig), permanent: true);
   Get.put(RecoveryTimeService(apiConfig), permanent: true);

@@ -8,6 +8,7 @@ import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 
 /// Model factory for a bundled fixture: parses the fixture JSON into the app
@@ -40,6 +41,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/steps': (
     fromJson: StepsDay.fromJson,
     toJson: (model) => (model as StepsDay).toJson(),
+  ),
+  'routes/week-summary': (
+    fromJson: WeekSummary.fromJson,
+    toJson: (model) => (model as WeekSummary).toJson(),
   ),
   'routes/your-normal': (
     fromJson: YourNormal.fromJson,
