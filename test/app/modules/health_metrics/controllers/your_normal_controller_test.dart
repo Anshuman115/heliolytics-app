@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/your_normal_controller.dart';
@@ -341,5 +342,131 @@ void main() {
     expect(controller.expandedId.value, 'rhr');
     expect(controller.chartFromDayKey, '2026-11-02');
     expect(controller.trendStatus.value, LoadStatus.ready);
+  });
+
+  test('HRV to RHR to HRV keeps the newest HRV chart when an old failure lands last', () async {
+    final fixture = YourNormalFixture.ranges();
+    final firstHrv = Completer<MetricTrendSummary>();
+    final rhrReply = Completer<MetricTrendSummary>();
+    final lastHrv = Completer<MetricTrendSummary>();
+    var hrvCalls = 0;
+    when(
+      () => fixture.normal.fetchDay(any()),
+    ).thenAnswer((_) async => fixture.data!);
+    when(
+      () => fixture.trends.hrvTrend(
+        dayKey: any(named: 'dayKey'),
+        period: TrendPeriod.month,
+      ),
+    ).thenAnswer((_) {
+      hrvCalls++;
+      return hrvCalls == 1 ? firstHrv.future : lastHrv.future;
+    });
+    when(
+      () => fixture.trends.rhrTrend(
+        dayKey: any(named: 'dayKey'),
+        period: TrendPeriod.month,
+      ),
+    ).thenAnswer((_) => rhrReply.future);
+    final controller = YourNormalController(
+      dayKey: healthDayKey,
+      normal: fixture.normal,
+      trends: fixture.trends,
+      connectivity: fixture.connectivity,
+    );
+    await controller.load();
+
+    final firstLoad = controller.expand('hrv');
+    final rhrLoad = controller.expand('rhr');
+    rhrReply.complete(monthTrend(from: '2026-11-02'));
+    await rhrLoad;
+    expect(controller.expandedId.value, 'rhr');
+
+    final lastLoad = controller.expand('hrv');
+    lastHrv.complete(monthTrend(from: '2026-11-03'));
+    await lastLoad;
+    expect(controller.chartFromDayKey, '2026-11-03');
+    expect(controller.trendStatus.value, LoadStatus.ready);
+
+    firstHrv.completeError(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/daily-metrics',
+      ),
+    );
+    await firstLoad;
+
+    expect(controller.expandedId.value, 'hrv');
+    expect(controller.chartFromDayKey, '2026-11-03');
+    expect(controller.trendStatus.value, LoadStatus.ready);
+  });
+
+  test('repeated opening of the same signal keeps the newest chart', () async {
+    final fixture = YourNormalFixture.ranges();
+    final first = Completer<MetricTrendSummary>();
+    final second = Completer<MetricTrendSummary>();
+    var calls = 0;
+    when(
+      () => fixture.normal.fetchDay(any()),
+    ).thenAnswer((_) async => fixture.data!);
+    when(
+      () => fixture.trends.hrvTrend(
+        dayKey: any(named: 'dayKey'),
+        period: TrendPeriod.month,
+      ),
+    ).thenAnswer((_) {
+      calls++;
+      return calls == 1 ? first.future : second.future;
+    });
+    final controller = YourNormalController(
+      dayKey: healthDayKey,
+      normal: fixture.normal,
+      trends: fixture.trends,
+      connectivity: fixture.connectivity,
+    );
+    await controller.load();
+
+    final firstLoad = controller.expand('hrv');
+    final secondLoad = controller.expand('hrv');
+    second.complete(monthTrend(from: '2026-11-05'));
+    await secondLoad;
+    expect(controller.chartFromDayKey, '2026-11-05');
+
+    first.complete(monthTrend(from: '2026-10-01'));
+    await firstLoad;
+
+    expect(controller.expandedId.value, 'hrv');
+    expect(controller.chartFromDayKey, '2026-11-05');
+    expect(controller.trendStatus.value, LoadStatus.ready);
+  });
+
+  test('closing the chart drops its late reply', () async {
+    final fixture = YourNormalFixture.ranges();
+    final reply = Completer<MetricTrendSummary>();
+    when(
+      () => fixture.normal.fetchDay(any()),
+    ).thenAnswer((_) async => fixture.data!);
+    when(
+      () => fixture.trends.hrvTrend(
+        dayKey: any(named: 'dayKey'),
+        period: TrendPeriod.month,
+      ),
+    ).thenAnswer((_) => reply.future);
+    final controller = YourNormalController(
+      dayKey: healthDayKey,
+      normal: fixture.normal,
+      trends: fixture.trends,
+      connectivity: fixture.connectivity,
+    );
+    await controller.load();
+
+    final load = controller.expand('hrv');
+    controller.collapse();
+    reply.complete(monthTrend());
+    await load;
+
+    expect(controller.expandedId.value, isNull);
+    expect(controller.trend.value, isNull);
+    expect(controller.trendStatus.value, LoadStatus.loading);
   });
 }

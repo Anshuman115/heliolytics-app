@@ -120,7 +120,7 @@ class DistanceView extends GetView<DistanceController> {
         ? DistanceCopy.savedCaption(
             controller.savedCopyClock ?? HealthMetricsCopy.dash,
           )
-        : DistanceCopy.caption;
+        : DistanceCopy.captionFor(controller.isToday, controller.dayLabel);
     return HealthMetricsHero(
       caption: caption,
       dayHeader: '',

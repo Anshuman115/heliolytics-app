@@ -67,7 +67,7 @@ void main() {
       expect(find.text(RegularityCopy.indexCaption), findsOneWidget);
       expect(find.text('84'), findsOneWidget);
       expect(find.text(RegularityCopy.unit), findsOneWidget);
-      expect(find.text(RegularityCopy.chipRegular), findsWidgets);
+      expect(find.text(RegularityCopy.bandRegular), findsOneWidget);
       expect(find.text(RegularityCopy.chartCaption), findsOneWidget);
       expect(find.text(RegularityCopy.legendUsual), findsOneWidget);
       expect(find.text(RegularityCopy.asleepBy('23:05')), findsOneWidget);
@@ -82,14 +82,14 @@ void main() {
       expect(find.text(HealthMetricsCopy.statusThirtyDays), findsOneWidget);
     });
 
-    testWidgets('${mode.name}: an irregular week names the moved bedtime', (
+    testWidgets('${mode.name}: a low index draws no hero judgement', (
       tester,
     ) async {
       await _pump(tester, RegularityFixture.irregular(), mode: mode);
 
       expect(find.text('41'), findsOneWidget);
-      expect(find.text(RegularityCopy.chipIrregular), findsWidgets);
-      expect(find.byIcon(TdIcons.shuffle), findsOneWidget);
+      expect(find.text(RegularityCopy.bandIrregular), findsOneWidget);
+      expect(find.byIcon(TdIcons.shuffle), findsNothing);
       expect(find.text('bedtime moved 3h'), findsOneWidget);
     });
 

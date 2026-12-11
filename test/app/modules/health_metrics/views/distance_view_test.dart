@@ -66,7 +66,11 @@ void main() {
     ) async {
       await _pump(tester, DistanceFixture.dayTotal(), mode: mode);
 
-      expect(find.text(DistanceCopy.caption), findsOneWidget);
+      expect(
+        find.text(DistanceCopy.captionFor(false, 'MON 30 NOV')),
+        findsOneWidget,
+      );
+      expect(find.text(DistanceCopy.caption), findsNothing);
       expect(
         find.text(HealthMetricsCopy.dayHeader('MON 30 NOV')),
         findsOneWidget,
@@ -166,6 +170,25 @@ void main() {
       await _pump(tester, DistanceFixture.loading(), mode: mode);
 
       expect(find.text(HealthMetricsCopy.statusSyncing), findsOneWidget);
+      expect(find.text(DistanceCopy.caption), findsNothing);
+    });
+
+    testWidgets('${mode.name}: yesterday labels itself with its date', (
+      tester,
+    ) async {
+      final yesterday = shiftDayKey(todayDayKey(), -1);
+      await _pump(
+        tester,
+        DistanceFixture.dayTotal(dayKey: yesterday),
+        mode: mode,
+      );
+      final controller = Get.find<DistanceController>();
+
+      expect(controller.isToday, isFalse);
+      expect(
+        find.text(DistanceCopy.captionFor(false, controller.dayLabel)),
+        findsOneWidget,
+      );
       expect(find.text(DistanceCopy.caption), findsNothing);
     });
   }
