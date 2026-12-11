@@ -118,6 +118,7 @@ import 'package:heliolytics/app/modules/sleep_edit/bindings/delete_sleep_binding
 import 'package:heliolytics/app/modules/sleep_edit/views/adjust_sleep_view.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/delete_sleep_view.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/deleted_sleep_view.dart';
+import 'package:heliolytics/app/routes/middlewares/route_params_middleware.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -157,7 +158,10 @@ abstract final class AppPages {
       binding: DeleteSleepBinding(),
       opaque: false,
       transition: Transition.noTransition,
-      middlewares: [SetupGateMiddleware()],
+      middlewares: [
+        SetupGateMiddleware(),
+        RouteParamsMiddleware(Routes.sleepDelete),
+      ],
     ),
     _page(
       Routes.sleepDeleted,
@@ -187,7 +191,10 @@ abstract final class AppPages {
       binding: SleepGoalBinding(),
       opaque: false,
       transition: Transition.noTransition,
-      middlewares: [SetupGateMiddleware()],
+      middlewares: [
+        SetupGateMiddleware(),
+        RouteParamsMiddleware(Routes.sleepGoal),
+      ],
     ),
     _page(
       Routes.sleepScore,
@@ -420,6 +427,6 @@ abstract final class AppPages {
     binding: binding,
     opaque: opaque,
     transition: transition,
-    middlewares: [SetupGateMiddleware()],
+    middlewares: [SetupGateMiddleware(), RouteParamsMiddleware(name)],
   );
 }

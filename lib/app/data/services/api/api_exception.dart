@@ -84,7 +84,7 @@ class ApiException implements Exception {
   String toString() {
     final status = statusCode == null ? '' : ', status: $statusCode';
     final codePart = code == null ? '' : ', code: $code';
-    final causePart = cause == null ? '' : ', cause: $cause';
+    final causePart = cause == null ? '' : ', cause: ${cause.runtimeType}';
     return 'ApiException(${type.name}, path: $path$status$codePart$causePart)';
   }
 }

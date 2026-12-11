@@ -1,13 +1,14 @@
 import 'package:heliolytics/app/data/models/export_job.dart';
+import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// The daily backup job at `POST /api/exports` and
 /// `GET /api/exports/{jobId}`, also used by the Data page and the Data export
 /// screen.
 ///
-/// The route is not registered on the server yet, so a 404 without an error
-/// body returns the bundled `export-job` fixture. Every other failure is
-/// rethrown unchanged.
+/// The read route is not registered on the server yet, so a 404 without an
+/// error object returns the bundled `export-job` fixture. Writes never fall
+/// back to a fixture. Every other failure is rethrown unchanged.
 class ExportService extends ApiService {
   ExportService(super.config, {super.dio, super.policy, super.signer});
 
@@ -18,9 +19,11 @@ class ExportService extends ApiService {
   /// The body that starts the daily backup: every CSV table into one zip.
   static const Map<String, dynamic> dailyBody = {'tables': 'all'};
 
-  static String statusPath(String jobId) => '$path/$jobId';
+  static String statusPath(String jobId) =>
+      '$path/${ApiPath.segment(jobId)}';
 
-  static String cancelPath(String jobId) => '$path/$jobId/cancel';
+  static String cancelPath(String jobId) =>
+      '$path/${ApiPath.segment(jobId)}/cancel';
 
   /// Starts the daily backup and returns the job the server created.
   Future<ExportJob> startDaily() async {

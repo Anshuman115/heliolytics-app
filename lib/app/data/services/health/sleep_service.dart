@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// Sleep days from `GET /api/sleep`, the sleep plan from
@@ -48,8 +49,10 @@ class SleepService extends ApiService {
   /// The strap alarm switch, a capability the app does not have yet.
   static const String wakeAlarmCapability = 'strap-wake-alarm';
 
-  static String sessionPath(String id) => '/api/sleep/$id';
-  static String scorePath(String dayKey) => '/api/sleep/$dayKey/score';
+  static String sessionPath(String id) =>
+      '/api/sleep/${ApiPath.segment(id)}';
+  static String scorePath(String dayKey) =>
+      '/api/sleep/${ApiPath.day(dayKey)}/score';
 
   final StreamController<String> _changes = StreamController<String>.broadcast();
 
@@ -87,7 +90,7 @@ class SleepService extends ApiService {
   /// heart rate and breathing lines. The route is not served yet, so a 404
   /// without an error body returns the bundled fixture.
   Future<NightVitals> fetchNightVitals(String dayKey) async {
-    final path = '$nightVitalsPath/$dayKey/vitals';
+    final path = '$nightVitalsPath/${ApiPath.day(dayKey)}/vitals';
     final data = await getJsonObjectOrFixture(
       path,
       fixture: nightVitalsFixture,

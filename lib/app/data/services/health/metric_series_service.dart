@@ -6,6 +6,7 @@ import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/temp_sample.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// Continuous metrics from `/api/metrics/series`, `/hr` and `/temperature`,
@@ -38,7 +39,7 @@ class MetricSeriesService extends ApiService {
 
   /// The 52 weekly averages for one metric over the last 12 months.
   Future<YearTrend> fetchYearTrend(String metricId) async {
-    final path = '/api/metrics/$metricId/trend';
+    final path = '/api/metrics/${ApiPath.segment(metricId)}/trend';
     final data = await getJsonObjectOrFixture(
       path,
       query: {'range': 'year'},

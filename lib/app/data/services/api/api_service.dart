@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get/get.dart' hide Response;
 
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
@@ -258,10 +259,14 @@ class ApiService extends GetxService {
   /// replace this.
   bool demo = demoMode;
 
+  /// Route and capability fixtures exist only in debug builds and tests.
+  /// Tests set this to false to model a release or profile build.
+  bool fixturesAllowed = kDebugMode;
+
   /// Like [getJsonObject], but a route the server has not registered (404 with
-  /// no error body) returns the bundled [fixture] instead. Every other failure
-  /// is rethrown unchanged. In demo mode a route without demo data uses the
-  /// same [fixture].
+  /// no error object) returns the bundled [fixture] instead. Every other
+  /// failure is rethrown unchanged. In demo mode a route without demo data
+  /// uses the same [fixture].
   Future<Map<String, dynamic>> getJsonObjectOrFixture(
     String path, {
     Map<String, String>? query,
@@ -273,8 +278,9 @@ class ApiService extends GetxService {
     read: () => getJsonObject(path, query: query),
   );
 
-  /// The same fixture rule for a POST whose route the server has not
-  /// registered: a 404 without an error body returns the bundled [fixture].
+  /// The same demo rule for a POST, but a POST never falls back to the
+  /// bundled [fixture] outside demo mode: a write must not report a success
+  /// the server did not send.
   Future<Map<String, dynamic>> postJsonObjectOrFixture(
     String path, {
     Map<String, dynamic>? body,
@@ -282,6 +288,7 @@ class ApiService extends GetxService {
   }) => readOrFixture(
     path,
     fixture: fixture,
+    write: true,
     read: () async {
       final request = await buildJsonPost(path, body);
       return decodeJsonObject(path, await send(request, await requireApiKey()));
@@ -290,13 +297,16 @@ class ApiService extends GetxService {
 
   /// The fixture rule every route the server does not serve yet follows: in
   /// demo mode the demo file for [path] is read first, then a 404 without an
-  /// error body returns the bundled [fixture]. Every other failure is
-  /// rethrown unchanged.
+  /// error object returns the bundled [fixture]. Every other failure is
+  /// rethrown unchanged. Outside demo mode a fixture is only allowed for a
+  /// read in a build where [fixturesAllowed] is true, and only for a bare 404
+  /// with no structured error object; a [write] never falls back.
   Future<Map<String, dynamic>> readOrFixture(
     String path, {
     Map<String, String>? query,
     required String fixture,
     required Future<Map<String, dynamic>> Function() read,
+    bool write = false,
   }) async {
     if (demo) {
       try {
@@ -308,7 +318,11 @@ class ApiService extends GetxService {
     try {
       return await read();
     } on ApiException catch (error) {
-      if (error.type == ApiFailureType.notFound && error.code == null) {
+      if (error.type == ApiFailureType.notFound &&
+          error.code == null &&
+          error.message == null &&
+          fixturesAllowed &&
+          !write) {
         return fixtures.route(fixture);
       }
       rethrow;
@@ -355,5 +369,5 @@ class ApiService extends GetxService {
   }
 
   Future<Map<String, dynamic>> capabilityFixture(String name) =>
-      fixtures.capability(name);
+      gatedCapability(fixtures, name, allowed: fixturesAllowed);
 }

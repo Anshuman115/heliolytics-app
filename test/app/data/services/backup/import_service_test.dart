@@ -37,7 +37,7 @@ void main() {
       expect(result.nothingNew, isFalse);
     });
 
-    test('a 404 without a body reads the route fixture', () async {
+    test('a 404 without a body is not replaced by the fixture', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onPost(
         '$_baseUrl/api/imports',
@@ -45,11 +45,17 @@ void main() {
         data: Matchers.any,
       );
 
-      final result = await _service(dio).uploadZip(_zip());
-
-      expect(result.records, 120000);
-      expect(result.settings, 12);
-      expect(result.skipped, 0);
+      await expectLater(
+        _service(dio).uploadZip(_zip()),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+        reason: 'a write must never report a fixture as success',
+      );
     });
 
     test('a server error is not replaced by the fixture', () async {

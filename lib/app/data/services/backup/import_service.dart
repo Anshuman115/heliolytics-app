@@ -8,9 +8,8 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 /// The request body is the zip itself. The import is idempotent, so sending
 /// the same copy twice reports the second copy's records as skipped.
 ///
-/// The route is not registered on the server yet, so a 404 without an error
-/// body returns the bundled `import-result` fixture. Every other failure is
-/// rethrown unchanged.
+/// The upload never falls back to a fixture: a write must not report a
+/// restore that did not happen. Every failure is rethrown unchanged.
 class ImportService extends ApiService {
   ImportService(super.config, {super.dio, super.policy, super.signer});
 
@@ -23,6 +22,7 @@ class ImportService extends ApiService {
     final data = await readOrFixture(
       path,
       fixture: fixture,
+      write: true,
       read: () async {
         final request = await buildMultipart(
           path,
