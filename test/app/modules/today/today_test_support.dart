@@ -692,23 +692,8 @@ const List<double> _penStressOff = [
   41,
 ];
 
-/// The moderate day's hourly means: medium zone, proportional to Pen's bars.
-const List<double> _penStressModerate = [
-  44.2,
-  47.3,
-  41,
-  50.5,
-  60,
-  69.5,
-  56.8,
-  50.5,
-  63.2,
-  79,
-  66.3,
-  53.7,
-  47.3,
-  44.2,
-];
+/// The moderate day's hourly means: the low zone, matching Pen's bar heights.
+const List<double> _penStressModerate = [7, 8, 6, 9, 12, 15, 11, 9, 13, 18, 14, 10, 8, 7];
 
 TodayFixture penGoodMorning({
   int readiness = 84,
