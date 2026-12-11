@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/floors_day.dart';
+import 'package:heliolytics/app/data/models/habit_age_week.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
@@ -16,6 +17,7 @@ import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -27,9 +29,11 @@ import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/habit_age_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/heart_points_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/on_your_feet_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/regularity_controller.dart';
@@ -73,6 +77,8 @@ class MockNotesService extends Mock implements NotesService {}
 class MockDailyMetricsService extends Mock implements DailyMetricsService {}
 
 class MockYourNormalService extends Mock implements YourNormalService {}
+
+class MockProfileService extends Mock implements ProfileService {}
 
 class MockTrendsService extends Mock implements TrendsService {}
 
@@ -589,26 +595,25 @@ class OnYourFeetFixture {
   );
 
   /// The long sitting frame: 6h 05m on feet, longest sit 3h 40m from 13:00.
-  factory OnYourFeetFixture.longSittingDay({
-    String? note = 'move a little',
-  }) => OnYourFeetFixture._(
-    day: OnYourFeetDay(
-      dayKey: healthDayKey,
-      totals: OnYourFeetTotals(
-        walkMin: 80,
-        standMin: 285,
-        runMin: 0,
-        sitMin: 570,
-        onFeetMin: 365,
-        longestSitMin: 220,
-        longestSitStartedAt: healthIst(13, 0),
-        longSit: true,
-      ),
-      coverage: const OnYourFeetCoverage(recordedMin: 935),
-      hourly: _longSittingHours,
-    ),
-    note: note,
-  );
+  factory OnYourFeetFixture.longSittingDay({String? note = 'move a little'}) =>
+      OnYourFeetFixture._(
+        day: OnYourFeetDay(
+          dayKey: healthDayKey,
+          totals: OnYourFeetTotals(
+            walkMin: 80,
+            standMin: 285,
+            runMin: 0,
+            sitMin: 570,
+            onFeetMin: 365,
+            longestSitMin: 220,
+            longestSitStartedAt: healthIst(13, 0),
+            longSit: true,
+          ),
+          coverage: const OnYourFeetCoverage(recordedMin: 935),
+          hourly: _longSittingHours,
+        ),
+        note: note,
+      );
 
   /// The strap off frame: 8h 10m on feet and the 13:00 to 16:00 gap.
   factory OnYourFeetFixture.strapOff({String? note}) => OnYourFeetFixture._(
@@ -621,10 +626,7 @@ class OnYourFeetFixture {
         sitMin: 305,
         onFeetMin: 490,
       ),
-      coverage: const OnYourFeetCoverage(
-        recordedMin: 795,
-        offWristMin: 180,
-      ),
+      coverage: const OnYourFeetCoverage(recordedMin: 795, offWristMin: 180),
       offWrist: [
         OnYourFeetOffWrist(
           startedAt: healthIst(13, 0),
@@ -650,10 +652,8 @@ class OnYourFeetFixture {
   factory OnYourFeetFixture.loading() => OnYourFeetFixture._(pending: true);
 
   /// A failed note read on an otherwise loaded day.
-  factory OnYourFeetFixture.notesFail() => OnYourFeetFixture._(
-    day: OnYourFeetFixture.loaded().day,
-    notesFail: true,
-  );
+  factory OnYourFeetFixture.notesFail() =>
+      OnYourFeetFixture._(day: OnYourFeetFixture.loaded().day, notesFail: true);
 
   final OnYourFeetDay? day;
   final String? note;
@@ -686,9 +686,7 @@ class OnYourFeetFixture {
         ),
       );
     } else {
-      when(() => metrics.fetchOnYourFeet(any())).thenAnswer(
-        (_) async => day!,
-      );
+      when(() => metrics.fetchOnYourFeet(any())).thenAnswer((_) async => day!);
     }
     final controller = OnYourFeetController(
       dayKey: healthDayKey,
@@ -1288,6 +1286,7 @@ class FloorsFixture {
     return controller;
   }
 }
+
 /// The seven nights Pen's chart draws, newest last, ending on [healthDayKey]:
 /// 22:59 to 23:55 the evening before, up between 06:39 and 07:11.
 List<RegularityNight> _regularityNights({int count = 7}) {
@@ -1688,5 +1687,212 @@ class YourNormalFixture {
       );
     }
     return monthTrend();
+  }
+}
+
+/// The six habits Pen draws, summing to −2.9 years.
+const List<HabitAgeHabit> _habitAgeHabits = [
+  HabitAgeHabit(key: 'strength', label: 'Strength', effectYears: 0),
+  HabitAgeHabit(
+    key: 'vo2',
+    label: 'VO2 max',
+    effectYears: -1.0,
+    input: '46 ml/kg/min',
+  ),
+  HabitAgeHabit(
+    key: 'steps',
+    label: 'Steps',
+    effectYears: -0.8,
+    input: '11,240 a day',
+  ),
+  HabitAgeHabit(
+    key: 'regularity',
+    label: 'Regularity',
+    effectYears: -0.4,
+    input: 'Bedtimes steady',
+  ),
+  HabitAgeHabit(
+    key: 'rhr',
+    label: 'Resting HR',
+    effectYears: -0.7,
+    input: '54 bpm asleep',
+  ),
+  HabitAgeHabit(
+    key: 'sleep',
+    label: 'Time asleep',
+    effectYears: 0,
+    input: '7h 46m a night',
+  ),
+];
+
+/// The birth date that makes the frame's owner 34 on [healthDayKey].
+final UserProfileDetails _habitAgeProfile = UserProfileDetails(
+  birthDate: DateTime.utc(1992, 6, 15),
+  sex: 'male',
+);
+
+/// Builds the Habit Age data for one Pen state over mock services.
+class HabitAgeFixture {
+  HabitAgeFixture._({
+    this.week,
+    this.note,
+    this.profileDetails,
+    this.failing = false,
+    this.pending = false,
+    this.offlineAt,
+    this.notesFail = false,
+    this.profileFails = false,
+  });
+
+  /// 31 years, likely 30 to 33, aging at 0.8 years a year.
+  factory HabitAgeFixture.estimate({
+    String? note = 'an estimate, not a verdict',
+  }) => HabitAgeFixture._(
+    week: const HabitAgeWeek(
+      weekStart: healthDayKey,
+      age: 31,
+      low: 30,
+      high: 33,
+      pace: 0.8,
+      habits: _habitAgeHabits,
+      nextUpdate: '2026-12-06',
+      wornDays: HabitAgeCoverage(n: 30, of: 30),
+      fullDays: HabitAgeCoverage(n: 20, of: 20),
+      sleepNights: HabitAgeCoverage(n: 7, of: 7),
+    ),
+    note: note,
+    profileDetails: _habitAgeProfile,
+  );
+
+  /// 18 of 30 worn days: the first estimate is still building.
+  factory HabitAgeFixture.building({String? note = 'learning you'}) =>
+      HabitAgeFixture._(
+        week: const HabitAgeWeek(
+          weekStart: healthDayKey,
+          withheld: 'building',
+          nextUpdate: '2026-12-06',
+          wornDays: HabitAgeCoverage(n: 18, of: 30),
+        ),
+        note: note,
+        profileDetails: _habitAgeProfile,
+      );
+
+  /// 12 of 20 full days and 5 of 7 sleep nights.
+  factory HabitAgeFixture.notEnoughData({
+    String? note = 'give it a few days',
+  }) => HabitAgeFixture._(
+    week: const HabitAgeWeek(
+      weekStart: '2026-11-23',
+      withheld: 'not_enough_data',
+      habits: [
+        HabitAgeHabit(key: 'rhr', label: 'Resting HR', reason: 'More nights'),
+      ],
+      fullDays: HabitAgeCoverage(n: 12, of: 20),
+      sleepNights: HabitAgeCoverage(n: 5, of: 7),
+    ),
+    note: note,
+    profileDetails: _habitAgeProfile,
+  );
+
+  /// Birth date and sex both missing.
+  factory HabitAgeFixture.needsProfile({String? note = 'two quick adds'}) =>
+      HabitAgeFixture._(
+        week: const HabitAgeWeek(
+          weekStart: healthDayKey,
+          withheld: 'needs_profile',
+        ),
+        note: note,
+        profileDetails: const UserProfileDetails(),
+      );
+
+  factory HabitAgeFixture.failed() => HabitAgeFixture._(failing: true);
+
+  factory HabitAgeFixture.loading() => HabitAgeFixture._(pending: true);
+
+  /// The saved copy from 09:40, with the frame's 31.
+  factory HabitAgeFixture.offline() {
+    final fixture = HabitAgeFixture.estimate(note: null);
+    return HabitAgeFixture._(
+      week: fixture.week,
+      profileDetails: fixture.profileDetails,
+      offlineAt: healthIst(9, 2),
+    );
+  }
+
+  /// A failed note read on an otherwise loaded week.
+  factory HabitAgeFixture.notesFail() {
+    final fixture = HabitAgeFixture.estimate(note: null);
+    return HabitAgeFixture._(
+      week: fixture.week,
+      profileDetails: fixture.profileDetails,
+      notesFail: true,
+    );
+  }
+
+  /// A failed profile read on an otherwise loaded week.
+  factory HabitAgeFixture.profileFail() {
+    final fixture = HabitAgeFixture.estimate(note: null);
+    return HabitAgeFixture._(week: fixture.week, profileFails: true);
+  }
+
+  final HabitAgeWeek? week;
+  final String dayKey = healthDayKey;
+  final String? note;
+  final UserProfileDetails? profileDetails;
+  final bool failing;
+  final bool pending;
+  final DateTime? offlineAt;
+  final bool notesFail;
+  final bool profileFails;
+
+  final MockHealthMetricsService health = MockHealthMetricsService();
+  final MockProfileService profileService = MockProfileService();
+  final MockNotesService notes = MockNotesService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  HabitAgeController put() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: HabitAgeController.noteSlot);
+    });
+    when(() => profileService.fetchProfile()).thenAnswer((_) async {
+      if (profileFails) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: ProfileService.profilePath,
+        );
+      }
+      return profileDetails ?? _habitAgeProfile;
+    });
+    if (pending) {
+      when(
+        () => health.fetchHabitAge(any()),
+      ).thenAnswer((_) => Completer<HabitAgeWeek>().future);
+    } else if (failing) {
+      when(() => health.fetchHabitAge(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: HealthMetricsService.habitAgePath,
+        ),
+      );
+    } else {
+      when(() => health.fetchHabitAge(any())).thenAnswer((_) async => week!);
+    }
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final controller = HabitAgeController(
+      dayKey: dayKey,
+      healthMetrics: health,
+      profile: profileService,
+      notes: notes,
+      connectivity: connectivity,
+    );
+    Get.put(controller);
+    return controller;
   }
 }

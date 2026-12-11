@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/live_glance/views/live_glance_capsule.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
@@ -38,73 +39,87 @@ class TrendsUnknownMetric extends StatelessWidget {
             children: [
               _BackBar(controller: controller),
               Expanded(
-                child: Center(
-                  child: SizedBox(
-                    width: 328,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: TdSize.sp12,
-                      children: [
-                        Container(
-                          width: 64,
-                          height: 64,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: td.well,
-                            borderRadius: BorderRadius.circular(TdSize.rPill),
-                          ),
-                          child: Icon(
-                            TdIcons.grip,
-                            size: TdSize.sp26,
-                            color: td.dim,
+                // Short content still fills and centres; a taller one scrolls
+                // instead of overflowing above the tab bar.
+                child: CustomScrollView(
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: SizedBox(
+                          width: 328,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: TdSize.sp12,
+                            children: [
+                              Container(
+                                width: 64,
+                                height: 64,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: td.well,
+                                  borderRadius: BorderRadius.circular(
+                                    TdSize.rPill,
+                                  ),
+                                ),
+                                child: Icon(
+                                  TdIcons.grip,
+                                  size: TdSize.sp26,
+                                  color: td.dim,
+                                ),
+                              ),
+                              SizedBox(
+                                width: 288,
+                                child: Text(
+                                  TrendsCopy.unknownTitle,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: TdFont.fontSans,
+                                    fontSize: TdSize.fsNum44,
+                                    fontWeight: TdWeight.fwBold,
+                                    height: 1,
+                                    color: td.ink,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                TrendsCopy.unknownBody,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontFamily: TdFont.fontSans,
+                                  fontSize: TdSize.fsBody,
+                                  fontWeight: TdWeight.fwRegular,
+                                  height: 18 / TdSize.fsBody,
+                                  color: td.mut,
+                                ),
+                              ),
+                              TdPill(
+                                label: TrendsCopy.unknownPill(
+                                  controller.unknownLinkName.value ??
+                                      controller.initialMetric ??
+                                      TrendsCopy.unknownName,
+                                ),
+                                tone: PillTone.well,
+                              ),
+                              TdButton(
+                                label: TrendsCopy.unknownBack,
+                                icon: TdIcons.arrowLeft,
+                                onPressed: controller.backToTrends,
+                              ),
+                            ],
                           ),
                         ),
-                        SizedBox(
-                          width: 288,
-                          child: Text(
-                            TrendsCopy.unknownTitle,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: TdSize.fsNum44,
-                              fontWeight: TdWeight.fwBold,
-                              height: 1,
-                              color: td.ink,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          TrendsCopy.unknownBody,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: TdFont.fontSans,
-                            fontSize: TdSize.fsBody,
-                            fontWeight: TdWeight.fwRegular,
-                            height: 18 / TdSize.fsBody,
-                            color: td.mut,
-                          ),
-                        ),
-                        TdPill(
-                          label: TrendsCopy.unknownPill(
-                            controller.unknownLinkName.value ??
-                                controller.initialMetric ??
-                                TrendsCopy.unknownName,
-                          ),
-                          tone: PillTone.well,
-                        ),
-                        TdButton(
-                          label: TrendsCopy.unknownBack,
-                          icon: TdIcons.arrowLeft,
-                          onPressed: controller.backToTrends,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-              TdNav(
-                active: NavTab.trends,
-                onTap: (tab) => Get.find<ShellNavController>().open(tab),
+              TdTabBar(
+                nav: TdNav(
+                  active: NavTab.trends,
+                  onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                ),
+                capsule: const LiveGlanceCapsule(),
               ),
             ],
           ),

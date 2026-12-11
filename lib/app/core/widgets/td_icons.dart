@@ -24,6 +24,7 @@ abstract final class TdIcons {
   static const IconData batteryFull = LucideIcons.batteryFull;
   static const IconData batteryLow = LucideIcons.batteryLow;
   static const IconData batteryMedium = LucideIcons.batteryMedium;
+  static const IconData bed = LucideIcons.bed;
   static const IconData bell = LucideIcons.bell;
   static const IconData bellOff = LucideIcons.bellOff;
   static const IconData bike = LucideIcons.bike;

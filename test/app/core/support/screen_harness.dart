@@ -100,7 +100,13 @@ class _Capture {
 /// frames land. Files go to `build/pen_compare/screens/<pageRow>/` for
 /// `tool/pen_compare_screens.sh`. Tagged `pen`, so the normal suite skips
 /// them. The builder runs inside each test body, so it may `Get.put` fakes.
-void screenCaptureTests(String pageRow, Map<String, Widget Function()> states) {
+/// [beforeCapture] runs after the first frame, for a frame that Pen draws at a
+/// scrolled position; the stem lets it act on that state only.
+void screenCaptureTests(
+  String pageRow,
+  Map<String, Widget Function()> states, {
+  Future<void> Function(WidgetTester tester, String stem)? beforeCapture,
+}) {
   final exportsDir = _exportsDir();
   final captures = <_Capture>[];
   if (exportsDir != null) {
@@ -162,6 +168,10 @@ void screenCaptureTests(String pageRow, Map<String, Widget Function()> states) {
           ),
         );
         await tester.pumpAndSettle();
+        if (beforeCapture != null) {
+          await beforeCapture(tester, capture.stem);
+          await tester.pumpAndSettle();
+        }
 
         final boundary = tester.renderObject<RenderRepaintBoundary>(
           find.byKey(boundaryKey),
