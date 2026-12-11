@@ -894,6 +894,24 @@ void main() {
       expect(controller.state, TodayPageState.batteryLow);
     });
 
+    test('the base state leaves the phone banners out', () async {
+      final low = TodayFixture()..battery = 15;
+      final lowController = low.put();
+
+      await lowController.load();
+
+      expect(lowController.state, TodayPageState.batteryLow);
+      expect(lowController.baseState, TodayPageState.goodMorning);
+
+      final offlineFixture = TodayFixture()..offline = true;
+      final savedController = offlineFixture.put();
+
+      await savedController.load();
+
+      expect(savedController.state, TodayPageState.offline);
+      expect(savedController.baseState, TodayPageState.goodMorning);
+    });
+
     test('the evening reads the served sleep debt', () async {
       final fixture = TodayFixture()
         ..metric = (dayKey) => dayMetric(dayKey, sleepDebtMin: 115);

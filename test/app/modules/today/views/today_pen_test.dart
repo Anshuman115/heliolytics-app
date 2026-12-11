@@ -42,4 +42,12 @@ void main() {
     '16-body-section-loading': () => _screen(penBodyLoading()),
     '17-body-section-error': () => _screen(penBodyError()),
   });
+  screenCaptureTests('today/evening', {
+    '00-wind-down-in-35-min': () => _screen(penEveningWindDownSoon()),
+    '01-wind-down-now': () => _screen(penEveningWindDownNow()),
+  });
+  screenCaptureTests('today/today-edges', {
+    '00-battery-low': () => _screen(penBatteryLow()),
+    '01-offline': () => _screen(penOffline()),
+  });
 }

@@ -8,10 +8,10 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 /// One handwritten note line: the Pen `$font-hand` line for a page row, sent
 /// by the server as text.
 ///
-/// Pen draws notes at four sizes: `$fs-hand` on most rows, `$fs-h2` on the
-/// strap row, `$fs-h3` on the trends metric frames and the smaller
-/// `$fs-value-lg` on day-detail rows.
-enum TdHandNoteSize { regular, h2, h3, compact }
+/// Pen draws notes at five sizes: `$fs-hand` on most rows, `$fs-h2` on the
+/// strap row, `$fs-h3` on the trends metric frames, the smaller
+/// `$fs-value-lg` on day-detail rows and `$fs-title` on card feet.
+enum TdHandNoteSize { regular, h2, h3, compact, title }
 
 class TdHandNote extends StatelessWidget {
   const TdHandNote(
@@ -30,6 +30,7 @@ class TdHandNote extends StatelessWidget {
       TdHandNoteSize.h3 => (TdSize.fsH3, 28.0),
       TdHandNoteSize.compact => (TdSize.fsValueLg, 26.0),
       TdHandNoteSize.h2 => (TdSize.fsH2, 33.0),
+      TdHandNoteSize.title => (TdSize.fsTitle, 21.0),
     };
     return Text(
       text,

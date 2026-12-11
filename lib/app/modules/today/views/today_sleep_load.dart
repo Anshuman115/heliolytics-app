@@ -118,7 +118,7 @@ class _SleepCard extends StatelessWidget {
           ),
         ),
         if (night != null)
-          _StageStrip(session: night)
+          TodayStageStrip(session: night)
         else
           SizedBox(
             height: TdSize.sp7,
@@ -145,44 +145,6 @@ class _SleepCard extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// The four stage blocks of the night, in Pen's light, rem, deep, awake order.
-class _StageStrip extends StatelessWidget {
-  const _StageStrip({required this.session});
-
-  final SleepSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    final stages = [
-      (session.lightMins, td.dl, TdSize.sp6),
-      (session.remMins, td.df, TdSize.sp10),
-      (session.deepMins, td.dg, TdSize.sp16),
-      (session.wakeMins, td.ac, TdSize.sp16),
-    ];
-    return SizedBox(
-      height: TdSize.sp16,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        spacing: TdSize.sp2,
-        children: [
-          for (final (mins, color, height) in stages)
-            Expanded(
-              flex: mins <= 0 ? 1 : mins,
-              child: Container(
-                height: height,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(TdSize.rHair),
-                ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

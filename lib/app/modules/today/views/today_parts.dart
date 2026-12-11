@@ -4,7 +4,13 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 
 /// A sans line at one of Pen's sizes.
 TextStyle todaySans({
@@ -76,9 +82,12 @@ class TodayCard extends StatelessWidget {
 
 /// The small tracked caption above a card's value.
 class TodayCaption extends StatelessWidget {
-  const TodayCaption(this.text, {super.key});
+  const TodayCaption(this.text, {super.key, this.color});
 
   final String text;
+
+  /// Overrides the muted ink, e.g. the accent SLEEP DEBT caption.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Text(
@@ -87,7 +96,7 @@ class TodayCaption extends StatelessWidget {
       size: TdSize.fsXs,
       weight: TdWeight.fwMedium,
       letterSpacing: TdSize.lsCaps,
-      color: context.td.mut,
+      color: color ?? context.td.mut,
     ),
   );
 }
@@ -183,3 +192,158 @@ class TodayEmptyDots extends StatelessWidget {
     ],
   );
 }
+
+/// The stage blocks of a night, in Pen's light, rem, deep, awake order.
+class TodayStageStrip extends StatelessWidget {
+  const TodayStageStrip({super.key, required this.session, this.small = false});
+
+  final SleepSession session;
+
+  /// Draws the 12 px variant the sleep debt card uses.
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final stages = [
+      (session.lightMins, td.dl, small ? TdSize.sp4 : TdSize.sp6),
+      (session.remMins, td.df, small ? TdSize.sp7 : TdSize.sp10),
+      (session.deepMins, td.dg, small ? TdSize.sp12 : TdSize.sp16),
+      (session.wakeMins, td.ac, small ? TdSize.sp12 : TdSize.sp16),
+    ];
+    return SizedBox(
+      height: small ? TdSize.sp12 : TdSize.sp16,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        spacing: TdSize.sp2,
+        children: [
+          for (final (mins, color, height) in stages)
+            Expanded(
+              flex: mins <= 0 ? 1 : mins,
+              child: Container(
+                height: height,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(TdSize.rHair),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One activity row: sport, start and distance, then its length.
+class TodayActivityRow extends StatelessWidget {
+  const TodayActivityRow({super.key, required this.activity});
+
+  final ActivityMetric activity;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final distance = activity.distanceM;
+    return SizedBox(
+      height: TdSize.sp24 + TdSize.sp1,
+      child: Row(
+        spacing: TdSize.sp8,
+        children: [
+          Icon(_icon(activity.sportName), size: TdSize.sp14, color: td.acx),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  activity.sportName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: todaySans(
+                    size: TdSize.fsSm,
+                    weight: TdWeight.fwSemibold,
+                    color: td.ink,
+                    height: 1.05,
+                  ),
+                ),
+                Text(
+                  '${formatChartTime(activity.startedAt)}'
+                  '${distance == null ? '' : '${TodayCopy.separator}${TodayCopy.distance(distance)}'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: todaySans(
+                    size: TdSize.fsTiny,
+                    color: td.mut,
+                    height: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            TodayCopy.minutes(activity.durationSec),
+            style: todaySans(size: TdSize.fsXs, color: td.mut),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Pen draws footprints for runs and walks and a bike for rides.
+  static IconData _icon(String sportName) {
+    final name = sportName.toLowerCase();
+    const rides = ['ride', 'bike', 'cycl', 'spin'];
+    if (rides.any(name.contains)) return TdIcons.bike;
+    return TdIcons.footprints;
+  }
+}
+
+/// The day without a workout: what the strap is doing about it and the entry
+/// to add one by hand.
+class TodayEmptyActivities extends StatelessWidget {
+  const TodayEmptyActivities({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return SizedBox(
+      height: TdSize.sp40 + TdSize.sp10,
+      child: Row(
+        spacing: TdSize.sp8,
+        children: [
+          Icon(TdIcons.footprints, size: TdSize.sp16, color: td.dim),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TdSize.sp2,
+              children: [
+                Text(
+                  TodayCopy.noActivities,
+                  style: todaySans(
+                    size: TdSize.fsLabel,
+                    weight: TdWeight.fwSemibold,
+                    color: td.ink,
+                  ),
+                ),
+                Text(
+                  TodayCopy.autoDetectOn,
+                  style: todaySans(size: TdSize.fsXs, color: td.mut),
+                ),
+              ],
+            ),
+          ),
+          const TodayInkChip(label: TodayCopy.add),
+        ],
+      ),
+    );
+  }
+}
+
+/// The bar colour for an hourly stress value, shared by both stress cards.
+Color todayZoneBarColor(TdColors td, StressZone? zone) => switch (zone) {
+  StressZone.high => td.ac,
+  StressZone.medium => td.df,
+  StressZone.low => td.dl,
+  null => td.dl,
+};

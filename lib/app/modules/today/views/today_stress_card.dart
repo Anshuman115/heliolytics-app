@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
@@ -76,7 +75,7 @@ class TodayStressCard extends StatelessWidget {
                               ? 0
                               : bar.value! / peak * _barMax,
                           decoration: BoxDecoration(
-                            color: _barColor(td, bar.zone),
+                            color: todayZoneBarColor(td, bar.zone),
                             borderRadius: BorderRadius.circular(TdSize.rHair),
                           ),
                         ),
@@ -87,11 +86,4 @@ class TodayStressCard extends StatelessWidget {
       ],
     );
   }
-
-  static Color _barColor(TdColors td, StressZone? zone) => switch (zone) {
-    StressZone.high => td.ac,
-    StressZone.medium => td.df,
-    StressZone.low => td.dl,
-    null => td.dl,
-  };
 }

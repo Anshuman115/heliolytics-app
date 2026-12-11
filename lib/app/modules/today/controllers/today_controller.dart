@@ -396,7 +396,13 @@ class TodayController extends GetxController {
   /// staleness, then the low battery banner, then the past selection, then the
   /// clock's Evening layout, then the body card's own load, then the recovery,
   /// sleep, body and activity states, and last the verdict's morning variant.
-  TodayPageState get state {
+  TodayPageState get state => _state(edges: true);
+
+  /// The page under the phone banners: the same list without the offline and
+  /// low battery notices, so the view can draw what the banner sits over.
+  TodayPageState get baseState => _state(edges: false);
+
+  TodayPageState _state({required bool edges}) {
     if (status.value == LoadStatus.loading) return TodayPageState.loading;
     if (calendarOpen.value) return TodayPageState.calendarSheet;
     if (bluetoothPromptOpen.value) return TodayPageState.bluetoothOff;
@@ -406,9 +412,9 @@ class TodayController extends GetxController {
       return TodayPageState.failedToLoad;
     }
     if (!hasDayData) return TodayPageState.noDataForDay;
-    if (offline) return TodayPageState.offline;
+    if (edges && offline) return TodayPageState.offline;
     if (isStale) return TodayPageState.stale;
-    if (batteryLow) return TodayPageState.batteryLow;
+    if (edges && batteryLow) return TodayPageState.batteryLow;
     if (!isTodaySelected) return TodayPageState.pastDaySelected;
     final phase = eveningPhase;
     if (phase == TodayEveningPhase.windDownNow) {
@@ -502,6 +508,9 @@ class TodayController extends GetxController {
 
   /// The sleep debt for the coming night in minutes; null until served.
   int? get sleepDebtMin => day.value?.sleepDebtMin;
+
+  /// The night's efficiency share, as the server computes it.
+  int? get sleepEfficiency => day.value?.sleepEfficiencyPct;
 
   /// The times the shown night woke; null without a full stage timeline.
   int? get wakeCount => TrendsService.wakeEventsOf(mainSleep);

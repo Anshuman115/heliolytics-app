@@ -11,6 +11,7 @@ import 'package:heliolytics/app/modules/today/controllers/today_controller.dart'
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_day_card.dart';
+import 'package:heliolytics/app/modules/today/views/today_evening.dart';
 import 'package:heliolytics/app/modules/today/views/today_hero.dart';
 import 'package:heliolytics/app/modules/today/views/today_loading.dart';
 import 'package:heliolytics/app/modules/today/views/today_overlays.dart';
@@ -47,7 +48,25 @@ class TodayView extends GetView<TodayController> {
 
   /// The rounded screen: the day under its top bar and nav, with the sheet or
   /// the dialog over it when one is open.
-  Widget _page(BuildContext context, TodayPageState state) => ClipRRect(
+  Widget _page(BuildContext context, TodayPageState state) {
+    final edge = switch (state) {
+      TodayPageState.offline || TodayPageState.batteryLow => state,
+      _ => null,
+    };
+    final base = edge == null ? state : controller.baseState;
+    // The edge frames space the cards a little further apart under the
+    // notice than the morning page does.
+    final gap = edge == null ? TdSize.sp6 : TdSize.sp8;
+    return _screen(context, state, base, edge, gap);
+  }
+
+  Widget _screen(
+    BuildContext context,
+    TodayPageState state,
+    TodayPageState base,
+    TodayPageState? edge,
+    double gap,
+  ) => ClipRRect(
     borderRadius: BorderRadius.circular(TdSize.rScreen),
     child: ColoredBox(
       color: context.td.bg,
@@ -65,8 +84,9 @@ class TodayView extends GetView<TodayController> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TdSize.sp10,
               children: [
-                _topBar(context, state),
-                Expanded(child: _content(state)),
+                _topBar(context, base, edge: edge),
+                if (edge != null) _edgeBanner(edge),
+                Expanded(child: _content(base, gap: gap)),
                 const TdNav(active: NavTab.today),
               ],
             ),
@@ -97,8 +117,44 @@ class TodayView extends GetView<TodayController> {
     ),
   );
 
-  Widget _topBar(BuildContext context, TodayPageState state) {
+  /// The banner over the saved page: the strap's low level, or the phone with
+  /// no network and the way to try again.
+  Widget _edgeBanner(TodayPageState state) => switch (state) {
+    TodayPageState.batteryLow => TdBanner(
+      icon: TdIcons.batteryLow,
+      title: TodayCopy.batteryLow,
+      subtitle: TodayCopy.batteryLine(controller.batteryPercent.value),
+      actionLabel: TodayCopy.battery,
+      size: TdBannerSize.notice,
+      actionAccent: true,
+    ),
+    TodayPageState.offline => TdBanner(
+      icon: TdIcons.wifiOff,
+      title: TodayCopy.offline,
+      subtitle: TodayCopy.showingSavedDay,
+      actionLabel: TodayCopy.retryAction,
+      onAction: controller.load,
+      size: TdBannerSize.notice,
+      actionAccent: true,
+    ),
+    _ => const SizedBox.shrink(),
+  };
+
+  Widget _topBar(
+    BuildContext context,
+    TodayPageState state, {
+    TodayPageState? edge,
+  }) {
     final td = context.td;
+    if (edge == TodayPageState.offline) {
+      return TdTopBar(
+        kind: TopBarKind.todayBell,
+        title: controller.title,
+        status: TodayCopy.offline,
+        statusColor: td.acx,
+      );
+    }
+    final edgeColor = edge == TodayPageState.batteryLow ? td.acx : null;
     return switch (state) {
       TodayPageState.loading => TdTopBar(
         kind: TopBarKind.todayBellEdit,
@@ -131,6 +187,14 @@ class TodayView extends GetView<TodayController> {
         status: TodayCopy.daysAgo(controller.notSyncedDays ?? 0),
         statusDotColor: td.df,
       ),
+      // The Evening plan pill sits where the morning edit entry does.
+      TodayPageState.eveningWindDownSoon ||
+      TodayPageState.eveningWindDownNow => TdTopBar(
+        kind: TopBarKind.eveningPlan,
+        title: controller.title,
+        status: TodayCopy.percent(controller.batteryPercent.value),
+        statusColor: edgeColor,
+      ),
       // A saved copy on screen says so where the battery would sit.
       _ => TdTopBar(
         kind: TopBarKind.todayBell,
@@ -139,29 +203,50 @@ class TodayView extends GetView<TodayController> {
             ? TodayCopy.offline
             : TodayCopy.percent(controller.batteryPercent.value),
         statusDotColor: controller.offline ? td.df : null,
+        statusColor: edgeColor,
       ),
     };
   }
 
-  Widget _content(TodayPageState state) => switch (state) {
+  Widget _content(TodayPageState state, {required double gap}) => switch (state) {
     TodayPageState.loading => TodayLoading(controller: controller),
     TodayPageState.failedToLoad => _failed(),
     TodayPageState.cloudApiNotSet => _cloudMismatch(),
     TodayPageState.noDataForDay => _noData(),
     TodayPageState.calendarSheet || TodayPageState.bluetoothOff => _underOverlay(),
-    TodayPageState.stale => _stale(),
-    TodayPageState.pastDaySelected => _standard(TodayHeroMode.pastDay),
-    TodayPageState.baselineLearning => _standard(TodayHeroMode.learning),
-    TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore),
-    _ => _standard(TodayHeroMode.score),
+    TodayPageState.stale => _stale(gap),
+    TodayPageState.pastDaySelected => _standard(TodayHeroMode.pastDay, gap),
+    TodayPageState.eveningWindDownSoon => _evening(TodayEveningPhase.windDownSoon),
+    TodayPageState.eveningWindDownNow => _evening(TodayEveningPhase.windDownNow),
+    TodayPageState.baselineLearning => _standard(TodayHeroMode.learning, gap),
+    TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore, gap),
+    _ => _standard(TodayHeroMode.score, gap),
   };
+
+  /// The Evening: the wind down hero, the day's stress, its load, steps and
+  /// calories, then last night or the night's sleep debt.
+  Widget _evening(TodayEveningPhase phase) => SingleChildScrollView(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp12,
+      children: [
+        TodayWindDownCard(controller: controller, phase: phase),
+        TodayEveningStressCard(controller: controller),
+        TodayEveningDayCard(controller: controller),
+        if (phase == TodayEveningPhase.windDownSoon)
+          TodayLastNightCard(controller: controller)
+        else
+          TodaySleepDebtCard(controller: controller),
+      ],
+    ),
+  );
 
   /// The loaded day: hero, sleep and load, body, stress and the day's
   /// activities.
-  Widget _standard(TodayHeroMode hero) => SingleChildScrollView(
+  Widget _standard(TodayHeroMode hero, double gap) => SingleChildScrollView(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp6,
+      spacing: gap,
       children: [
         TodayHero(controller: controller, mode: hero),
         TodaySleepLoad(controller: controller),
@@ -174,10 +259,10 @@ class TodayView extends GetView<TodayController> {
 
   /// The stale day: a sync banner, the last saved day's cards in a quieter
   /// ink and no stress strip, which the day cannot support.
-  Widget _stale() => SingleChildScrollView(
+  Widget _stale(double gap) => SingleChildScrollView(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp6,
+      spacing: gap,
       children: [
         TodayNoticeStrip(
           icon: TdIcons.refreshCw,

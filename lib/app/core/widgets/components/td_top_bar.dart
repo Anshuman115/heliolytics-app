@@ -32,6 +32,7 @@ class TdTopBar extends StatelessWidget {
     required this.status,
     this.statusMuted = false,
     this.statusDotColor,
+    this.statusColor,
     this.onBell,
     this.onStart,
     this.onPlan,
@@ -54,6 +55,10 @@ class TdTopBar extends StatelessWidget {
   /// Overrides the sync dot's colour, e.g. `ac` for an error or `dim` for a
   /// loading screen. Null keeps the [statusMuted] behaviour.
   final Color? statusDotColor;
+
+  /// Overrides the status text's colour, e.g. `acx` for the offline and low
+  /// battery edges. Null keeps it `ink`.
+  final Color? statusColor;
 
   final VoidCallback? onBell;
   final VoidCallback? onStart;
@@ -252,7 +257,7 @@ class TdTopBar extends StatelessWidget {
       fontFamily: TdFont.fontSans,
       fontSize: TdSize.fsLabel,
       fontWeight: TdWeight.fwMedium,
-      color: colors.ink,
+      color: statusColor ?? colors.ink,
     ),
   );
 

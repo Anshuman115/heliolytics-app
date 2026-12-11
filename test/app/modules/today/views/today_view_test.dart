@@ -219,7 +219,7 @@ void main() {
   testWidgets('a saved copy shows Offline in the top bar', (tester) async {
     await _pump(tester, penGoodMorning()..offline = true);
 
-    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('Offline'), findsNWidgets(2));
     expect(find.text('84%'), findsNothing);
     expect(find.text('84'), findsOneWidget);
 
@@ -236,7 +236,74 @@ void main() {
               (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
         );
     final td = tester.element(find.byType(TodayView)).td;
-    expect((dot.decoration! as BoxDecoration).color, td.df);
+    expect((dot.decoration! as BoxDecoration).color, td.ink);
+    final status = tester.widget<Text>(
+      find.descendant(of: find.byType(TdTopBar), matching: find.text('Offline')),
+    );
+    expect(status.style?.color, td.acx);
+  });
+
+  testWidgets('the wind down counts down to lights out', (tester) async {
+    await _pump(tester, penEveningWindDownSoon());
+
+    expect(find.text('WIND DOWN'), findsOneWidget);
+    expect(find.text('35'), findsOneWidget);
+    expect(find.text('min'), findsOneWidget);
+    expect(find.text('to lights out'), findsOneWidget);
+    expect(find.text('Lights out 22:45'), findsOneWidget);
+    expect(find.text('wind down'), findsOneWidget);
+    expect(find.text('STRESS TODAY'), findsOneWidget);
+    expect(find.text('18 \u00b7 calm'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('2 activities'), findsOneWidget);
+    expect(find.text('LAST NIGHT'), findsOneWidget);
+    expect(find.text('95% efficient'), findsOneWidget);
+  });
+
+  testWidgets('lights out draws the wind down now and the debt', (
+    tester,
+  ) async {
+    await _pump(tester, penEveningWindDownNow());
+
+    expect(find.text('Wind down'), findsOneWidget);
+    expect(find.text('Now'), findsOneWidget);
+    expect(find.text('Lights out now'), findsOneWidget);
+    expect(find.text('debt pending'), findsOneWidget);
+    expect(find.text('SLEEP DEBT'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.text('1h 55m'), findsOneWidget);
+    expect(find.text('behind'), findsOneWidget);
+    expect(find.text('Sleep 6h 02m \u00b7 woke 4\u00d7'), findsOneWidget);
+    expect(find.text('00:48 \u2013 06:50'), findsOneWidget);
+    expect(find.text('catch up'), findsOneWidget);
+    expect(find.text('1 activity'), findsOneWidget);
+    expect(find.text('LAST NIGHT'), findsNothing);
+  });
+
+  testWidgets('a low strap draws the battery notice over the day', (
+    tester,
+  ) async {
+    await _pump(tester, penBatteryLow());
+
+    expect(find.text('Battery low'), findsOneWidget);
+    expect(find.text('15% on the strap.'), findsOneWidget);
+    expect(find.text('Battery'), findsOneWidget);
+    expect(find.text('15%'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsOneWidget);
+  });
+
+  testWidgets('the offline notice retries the load', (tester) async {
+    final fixture = penOffline();
+    await _pump(tester, fixture);
+
+    expect(find.text('Offline'), findsNWidgets(2));
+    expect(find.text('Showing your saved day.'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.metrics.fetchDay(any())).called(2);
   });
 
   testWidgets('an empty day draws the sync card and its preview', (

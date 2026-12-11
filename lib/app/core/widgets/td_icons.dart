@@ -15,6 +15,7 @@ abstract final class TdIcons {
   static const IconData arrowUpRight = LucideIcons.arrowUpRight;
   static const IconData backpack = LucideIcons.backpack;
   static const IconData ban = LucideIcons.ban;
+  static const IconData batteryLow = LucideIcons.batteryLow;
   static const IconData bell = LucideIcons.bell;
   static const IconData bellOff = LucideIcons.bellOff;
   static const IconData bike = LucideIcons.bike;
