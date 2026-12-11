@@ -225,11 +225,7 @@ class _CurvePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
     final last = _at(series.last, size);
-    canvas.drawCircle(
-      last,
-      6,
-      Paint()..color = pointFill,
-    );
+    canvas.drawCircle(last, 6, Paint()..color = pointFill);
     canvas.drawCircle(
       last,
       6,

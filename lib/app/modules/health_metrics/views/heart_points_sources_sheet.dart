@@ -163,7 +163,9 @@ class HeartPointsSourcesSheet extends StatelessWidget {
       height: 44,
       decoration: first
           ? null
-          : BoxDecoration(border: Border(top: BorderSide(color: td.line))),
+          : BoxDecoration(
+              border: Border(top: BorderSide(color: td.line)),
+            ),
       child: Row(
         spacing: TdSize.sp12,
         children: [

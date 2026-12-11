@@ -24,6 +24,7 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-12-06';
+const _weekStart = '2026-11-30';
 const _apiKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
@@ -443,6 +444,124 @@ void main() {
       expect(day.series30, isEmpty);
     });
   });
+
+  group('Habit Age', () {
+    test('parses the served week and its coverage', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl${HealthMetricsService.habitAgePath}?weekStart=$_weekStart',
+        (server) {
+          server.reply(200, {
+            'weekStart': _weekStart,
+            'age': 33.1,
+            'low': 31.4,
+            'high': 34.8,
+            'pace': 0.8,
+            'habits': [
+              {
+                'key': 'strength',
+                'label': 'Strength',
+                'reason': 'None recorded',
+              },
+              {
+                'key': 'sleep',
+                'label': 'Time asleep',
+                'effectYears': 0,
+                'input': '7h 46m a night',
+              },
+            ],
+            'withheld': null,
+            'nextUpdate': '2026-12-07',
+            'wornDays': {'n': 30, 'of': 30},
+            'fullDays': {'n': 20, 'of': 20},
+            'sleepNights': {'n': 7, 'of': 7},
+          });
+        },
+      );
+
+      final week = await _service(dio).fetchHabitAge(_weekStart);
+
+      expect(week.age, 33.1);
+      expect(week.pace, 0.8);
+      expect(week.hasEstimate, isTrue);
+      expect(week.habits, hasLength(2));
+      expect(week.habits.first.reason, 'None recorded');
+      expect(week.habits.first.effectYears, isNull);
+      expect(week.habits.last.effectYears, 0);
+      expect(week.habits.last.input, '7h 46m a night');
+      expect(week.wornDays?.isComplete, isTrue);
+      expect(week.withheld, isNull);
+    });
+
+    test('a withheld week keeps its coverage', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl${HealthMetricsService.habitAgePath}?weekStart=$_weekStart',
+        (server) {
+          server.reply(200, {
+            'weekStart': _weekStart,
+            'habits': [
+              {'key': 'resting_hr', 'label': 'Resting HR'},
+            ],
+            'withheld': 'not_enough_data',
+            'nextUpdate': '2026-12-07',
+            'fullDays': {'n': 12, 'of': 20},
+            'sleepNights': {'n': 5, 'of': 7},
+          });
+        },
+      );
+
+      final week = await _service(dio).fetchHabitAge(_weekStart);
+
+      expect(week.hasEstimate, isFalse);
+      expect(week.age, isNull);
+      expect(week.withheld, 'not_enough_data');
+      expect(week.fullDays?.n, 12);
+      expect(week.fullDays?.of, 20);
+      expect(week.sleepNights?.n, 5);
+      expect(week.wornDays, isNull);
+    });
+
+    test('a 404 without a code reads the route fixture', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl${HealthMetricsService.habitAgePath}?weekStart=$_weekStart',
+        (server) => server.reply(404, null),
+      );
+
+      final week = await _service(
+        dio,
+        fixtures: _fixtures(),
+      ).fetchHabitAge(_weekStart);
+
+      expect(week.weekStart, _weekStart);
+      expect(week.age, 34.2);
+      expect(week.low, 32.8);
+      expect(week.habits.single.label, 'Sleep');
+      expect(week.habits.single.effectYears, -1.4);
+      expect(week.wornDays?.n, 30);
+      expect(week.nextUpdate, '2026-12-07');
+    });
+
+    test('a server error is not replaced by the fixture', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl${HealthMetricsService.habitAgePath}?weekStart=$_weekStart',
+        (server) => server.reply(500, null),
+      );
+
+      await expectLater(
+        _service(dio, fixtures: _fixtures()).fetchHabitAge(_weekStart),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
+  });
 }
 
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
@@ -474,6 +593,7 @@ const _assets = [
   'assets/fixtures/routes/distance.json',
   'assets/fixtures/routes/floors.json',
   'assets/fixtures/routes/on-your-feet.json',
+  'assets/fixtures/routes/habit-age.json',
 ];
 
 class _MemoryBundle extends CachingAssetBundle {

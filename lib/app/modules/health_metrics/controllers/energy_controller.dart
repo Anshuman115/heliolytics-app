@@ -152,8 +152,7 @@ class EnergyController extends GetxController {
     final total = drainTotal;
     if (total == 0) return const [0, 0, 0];
     return [
-      for (final part in EnergyDrainPart.values)
-        (drainPart(part) ?? 0) / total,
+      for (final part in EnergyDrainPart.values) (drainPart(part) ?? 0) / total,
     ];
   }
 

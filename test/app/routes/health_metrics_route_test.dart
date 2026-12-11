@@ -18,13 +18,16 @@ import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
+import 'package:heliolytics/app/data/models/night_vitals.dart';
 import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
+import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -44,7 +47,9 @@ import 'package:heliolytics/app/modules/health_metrics/controllers/active_minute
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/heart_points_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/night_vitals_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/on_your_feet_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/recovery_contributors_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/regularity_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/distance_controller.dart';
@@ -54,7 +59,9 @@ import 'package:heliolytics/app/modules/health_metrics/views/active_minutes_view
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/heart_points_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/night_vitals_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/recovery_contributors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/regularity_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/distance_view.dart';
@@ -243,8 +250,31 @@ class _StubNormal extends YourNormalService {
 class _StubSleep extends SleepService {
   _StubSleep() : super(ApiConfigStorage(_MemoryStore()));
 
+  final List<String> nights = [];
+
   @override
   Future<SleepDay?> fetchDay(String dayKey) async => null;
+
+  @override
+  Future<NightVitals> fetchNightVitals(String dayKey) async {
+    nights.add(dayKey);
+    return NightVitals(
+      dayKey: dayKey,
+      sleepStart: DateTime.utc(2026, 11, 29, 17, 28),
+      sleepEnd: DateTime.utc(2026, 11, 30, 1, 14),
+      hrMin: 47,
+      hrMinAt: DateTime.utc(2026, 11, 29, 22, 10),
+      hrAvgAsleep: 54,
+      hrv: 52,
+      hrSeries: [
+        NightVitalsPoint(ts: DateTime.utc(2026, 11, 29, 18), value: 58),
+        NightVitalsPoint(ts: DateTime.utc(2026, 11, 30, 1), value: 47),
+      ],
+      breathSeries: [
+        NightVitalsPoint(ts: DateTime.utc(2026, 11, 29, 18), value: 14.2),
+      ],
+    );
+  }
 }
 
 class _StubNotes extends NotesService {
@@ -263,11 +293,42 @@ class _StubMetrics extends DailyMetricsService {
   _StubMetrics() : super(ApiConfigStorage(_MemoryStore()));
 
   final List<String> fetched = [];
+  final List<String> ranges = [];
 
   @override
   Future<DayMetric?> fetchDay(String dayKey) async {
     fetched.add(dayKey);
     return DayMetric(dayKey: dayKey, steps: 7480);
+  }
+
+  @override
+  Future<List<DayMetric>> fetchRange({
+    required String from,
+    required String to,
+  }) async {
+    ranges.add('$from..$to');
+    return [
+      DayMetric(
+        dayKey: to,
+        sleepMins: 466,
+        readiness: 78,
+        verdict: Verdict.push,
+        readinessComponents: const ReadinessComponents(
+          status: ReadinessStatus.scored,
+          baselineNights: 30,
+          flags: [],
+          contributors: [
+            ReadinessContributor(
+              name: 'hrv',
+              value: 52,
+              center: 52,
+              sd: 6,
+              effect: ContributorEffect.helping,
+            ),
+          ],
+        ),
+      ),
+    ];
   }
 }
 
@@ -377,7 +438,9 @@ void main() {
                 page.name == Routes.healthYourNormal ||
                 page.name == Routes.healthVo2Max ||
                 page.name == Routes.healthDistance ||
-                page.name == Routes.activityDayPattern,
+                page.name == Routes.activityDayPattern ||
+                page.name == Routes.healthRecoveryContributors ||
+                page.name == Routes.healthNightVitals,
           ),
         ],
       ),
@@ -499,6 +562,40 @@ void main() {
     expect(controller.dayKey.value, '2026-11-30');
     expect(controller.index, 84);
     expect(healthMetrics.regularities, ['2026-11-30']);
+    expect(notes.fetched, ['2026-11-30']);
+  });
+
+  testWidgets('the recovery contributors route opens the day in the query', (
+    tester,
+  ) async {
+    await open(tester);
+
+    Get.toNamed<void>(Routes.recoveryContributors('2026-11-30'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RecoveryContributorsView), findsOneWidget);
+    final controller = Get.find<RecoveryContributorsController>();
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.readiness, 78);
+    expect(controller.rows, hasLength(1));
+    expect(metrics.ranges, ['2026-11-24..2026-11-30']);
+    expect(notes.fetched, ['2026-11-30']);
+    expect(normal.fetched, ['2026-11-30']);
+  });
+
+  testWidgets('the night vitals route opens the day in the query', (
+    tester,
+  ) async {
+    await open(tester);
+
+    Get.toNamed<void>(Routes.nightVitals('2026-11-30'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NightVitalsView), findsOneWidget);
+    final controller = Get.find<NightVitalsController>();
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.hrMin, 47);
+    expect(controller.hasNightHr, isTrue);
     expect(notes.fetched, ['2026-11-30']);
   });
 

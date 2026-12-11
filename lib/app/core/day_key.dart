@@ -31,3 +31,9 @@ String shiftDayKey(String dayKey, int days) {
   final date = dayKeyToDate(dayKey);
   return dayKeyFor(date.add(Duration(days: days)));
 }
+
+/// The Monday that starts [dayKey]'s week.
+String weekStartKey(String dayKey) {
+  final date = dayKeyToDate(dayKey);
+  return dayKeyFor(date.subtract(Duration(days: date.weekday - 1)));
+}
