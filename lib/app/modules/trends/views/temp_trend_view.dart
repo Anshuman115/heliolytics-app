@@ -336,82 +336,37 @@ class TempTrendView extends StatelessWidget {
 
   Widget _monthHero(BuildContext context, MetricTrendSummary? trend) {
     final td = context.td;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: TdSize.sp8,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: TdSize.sp2,
-            children: [
-              const TrendCaption('SKIN TEMP · 30-DAY AVG'),
-              SizedBox(
-                height: TdSize.sp64,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: TdSize.sp6,
-                  children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.bottomLeft,
-                        child: Text(
-                          controller.tempRangeAverageText,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontFamily: TdFont.fontSans,
-                            fontSize: TdSize.fsDisplaySm,
-                            fontWeight: TdWeight.fwBold,
-                            color: td.ink,
-                            letterSpacing: -2.5,
-                            height: 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '°C',
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsValue,
-                        fontWeight: TdWeight.fwSemibold,
-                        color: td.mut,
-                      ),
-                    ),
-                  ],
-                ),
+    return TrendCardHero(
+      caption: 'SKIN TEMP · 30-DAY AVG',
+      value: controller.tempRangeAverageText,
+      unit: '°C',
+      trailing: trend == null
+          ? null
+          : Container(
+              padding: const EdgeInsets.symmetric(
+                vertical: TdSize.sp8,
+                horizontal: TdSize.sp13,
               ),
-            ],
-          ),
-        ),
-        if (trend != null)
-          Container(
-            padding: const EdgeInsets.symmetric(
-              vertical: TdSize.sp8,
-              horizontal: TdSize.sp13,
-            ),
-            decoration: BoxDecoration(
-              color: td.ac,
-              borderRadius: BorderRadius.circular(TdSize.rButton),
-            ),
-            child: Row(
-              spacing: TdSize.sp6,
-              children: [
-                Icon(TdIcons.arrowUpRight, size: TdSize.sp16, color: td.onac),
-                Text(
-                  controller.tempRangeTodayText,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontHand,
-                    fontSize: TdSize.fsHand,
-                    fontWeight: TdWeight.fwBold,
-                    color: td.onac,
+              decoration: BoxDecoration(
+                color: td.ac,
+                borderRadius: BorderRadius.circular(TdSize.rButton),
+              ),
+              child: Row(
+                spacing: TdSize.sp6,
+                children: [
+                  Icon(TdIcons.arrowUpRight, size: TdSize.sp16, color: td.onac),
+                  Text(
+                    controller.tempRangeTodayText,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontHand,
+                      fontSize: TdSize.fsHand,
+                      fontWeight: TdWeight.fwBold,
+                      color: td.onac,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-      ],
     );
   }
 

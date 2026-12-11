@@ -15,6 +15,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
 /// Pen chart geometry for the Stress ranges. The token set has no chart sizes.
 const double _weekChartHeight = 120;
@@ -460,68 +461,12 @@ class StressTrendView extends StatelessWidget {
     );
   }
 
-  Widget _rangeHero(BuildContext context, TrendPeriod period) {
-    final td = context.td;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp2,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            _caption(context, _averageCaption(period)),
-            Container(
-              height: TdSize.sp24 + TdSize.sp1,
-              padding: const EdgeInsets.symmetric(
-                vertical: TdSize.sp5,
-                horizontal: TdSize.sp9,
-              ),
-              decoration: BoxDecoration(
-                color: td.ink,
-                borderRadius: BorderRadius.circular(TdSize.rPill),
-              ),
-              child: Row(
-                spacing: TdSize.sp4,
-                children: [
-                  Text(
-                    'TODAY',
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsTiny,
-                      fontWeight: TdWeight.fwRegular,
-                      color: td.mut,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  Text(
-                    controller.stressTodayValueText,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsSm,
-                      fontWeight: TdWeight.fwBold,
-                      color: td.card,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        Text(
-          controller.stressAverageText,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsDisplay,
-            fontWeight: TdWeight.fwBold,
-            color: td.ink,
-            letterSpacing: -4,
-            height: 0.95,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _rangeHero(BuildContext context, TrendPeriod period) => TrendHero(
+    caption: _averageCaption(period),
+    value: controller.stressAverageText,
+    unit: '',
+    todayValue: controller.stressTodayValueText,
+  );
 
   Widget _chartCard(
     BuildContext context,

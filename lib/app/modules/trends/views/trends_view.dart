@@ -267,6 +267,13 @@ class _PeriodControl extends StatelessWidget {
       (controller.metric.value == TrendsMetric.avgHr ||
           controller.metric.value == TrendsMetric.efficiency);
 
+  /// Whether this frame draws every range but Day as locked: a minute-only
+  /// metric with a range tapped. Day stays the selected period and keeps its
+  /// tap, the range tiles carry a lock and do nothing.
+  bool get _lockedRanges =>
+      controller.period.value != TrendPeriod.day &&
+      controller.metric.value == TrendsMetric.heartRate;
+
   @override
   Widget build(BuildContext context) {
     final td = context.td;
@@ -291,13 +298,21 @@ class _PeriodControl extends StatelessWidget {
   Widget _tile(BuildContext context, TrendPeriod period, String label) {
     final td = context.td;
     final current = controller.period.value;
-    final selected = _offRanges ? period == TrendPeriod.day : current == period;
+    final locked = _lockedRanges && period != TrendPeriod.day;
+    final selected = locked
+        ? false
+        : _offRanges
+        ? period == TrendPeriod.day
+        : current == period;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       // A day-only metric draws Day as the selected period even when a range
-      // was tapped, since the range tiles are off. Day stays tappable so the
-      // frame can return to its own body.
-      onTap: current == period ? null : () => controller.selectPeriod(period),
+      // was tapped, since the range tiles are off. A minute-only metric draws
+      // the ranges locked instead. Day stays tappable so the frame can return
+      // to its own body.
+      onTap: locked || current == period
+          ? null
+          : () => controller.selectPeriod(period),
       child: Container(
         height: TdSize.sp32,
         alignment: Alignment.center,
@@ -305,15 +320,22 @@ class _PeriodControl extends StatelessWidget {
           color: selected ? td.ink : null,
           borderRadius: BorderRadius.circular(TdSize.rMd),
         ),
-        child: Text(
-          label,
-          maxLines: 1,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsBody,
-            fontWeight: TdWeight.fwBold,
-            color: selected ? td.card : (_offRanges ? td.dim : td.mut),
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: TdSize.sp2,
+          children: [
+            if (locked) Icon(TdIcons.lock, size: TdSize.sp12, color: td.dim),
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsBody,
+                fontWeight: TdWeight.fwBold,
+                color: selected ? td.card : (_offRanges ? td.dim : td.mut),
+              ),
+            ),
+          ],
         ),
       ),
     );
