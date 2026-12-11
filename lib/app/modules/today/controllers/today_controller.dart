@@ -15,6 +15,7 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
@@ -31,6 +32,7 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
@@ -120,6 +122,7 @@ class TodayController extends GetxController {
     required ApiConfigStorage config,
     required ConnectivityState connectivity,
     required WindDownReminderStorage reminder,
+    required TodayLayoutStorage layout,
     String? initialDayKey,
     DateTime Function()? now,
   }) : _metrics = metrics,
@@ -135,6 +138,7 @@ class TodayController extends GetxController {
        _config = config,
        _connectivity = connectivity,
        _reminder = reminder,
+       _layout = layout,
        _now = now ?? DateTime.now {
     final start = _validDayKey(initialDayKey) ?? todayDayKey(now: _now());
     selectedDayKey = start.obs;
@@ -179,6 +183,7 @@ class TodayController extends GetxController {
   final ApiConfigStorage _config;
   final ConnectivityState _connectivity;
   final WindDownReminderStorage _reminder;
+  final TodayLayoutStorage _layout;
   final DateTime Function() _now;
 
   /// The saved strap level at or below which the edges banner draws.
@@ -461,6 +466,25 @@ class TodayController extends GetxController {
   /// The hand note for this row on the loaded day, or null when the server
   /// has none. The state's own line is drawn from the state, not from here.
   String? get note => dayNotes.value?.text(noteSlot);
+
+  /// The hand note the Edit Today row reads from the same notes payload.
+  String? get editNote => dayNotes.value?.text('today.edit-today');
+
+  /// The cards below the recovery hero, pinned first in their saved order,
+  /// then the rest by time of day. Hidden cards are left out.
+  List<TodayCardId> get visibleCards {
+    final pinned = _layout.pinned;
+    final hidden = _layout.hidden;
+    return [
+      for (final id in pinned)
+        if (!hidden.contains(id)) id,
+      for (final id in TodayCardId.values)
+        if (!pinned.contains(id) && !hidden.contains(id)) id,
+    ];
+  }
+
+  /// Shows every card again while keeping the pins.
+  Future<void> showAllCards() => _layout.showAll();
 
   /// True when the selected day is the local today.
   bool get isTodaySelected => selectedDayKey.value == todayKey;

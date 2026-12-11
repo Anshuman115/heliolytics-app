@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
@@ -16,6 +17,7 @@ import 'package:heliolytics/app/modules/today/views/today_evening.dart';
 import 'package:heliolytics/app/modules/today/views/today_hero.dart';
 import 'package:heliolytics/app/modules/today/views/today_loading.dart';
 import 'package:heliolytics/app/modules/today/views/today_overlays.dart';
+import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 import 'package:heliolytics/app/modules/today/views/today_sleep_load.dart';
 import 'package:heliolytics/app/modules/today/views/today_state_cards.dart';
 import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
@@ -28,6 +30,10 @@ class TodayView extends GetView<TodayController> {
     this.tag,
     this.onOpenSettings,
     this.onOpenActivity,
+    this.onEdit,
+    this.onShowCards,
+    this.editing = false,
+    this.footer,
   });
 
   /// The shell's home tab keeps its controller under a tag; null finds the
@@ -41,6 +47,20 @@ class TodayView extends GetView<TodayController> {
 
   /// The shell's way into the activity tab, drawn on the empty day card.
   final VoidCallback? onOpenActivity;
+
+  /// Opens Today edit from the top bar and the day card.
+  final VoidCallback? onEdit;
+
+  /// The edit page opens its sheet instead of only clearing storage.
+  final VoidCallback? onShowCards;
+
+  /// Draws the page behind the edit sheet: the plain top bar and no Edit
+  /// entries of its own.
+  final bool editing;
+
+  /// Extra content after the cards, e.g. the edit sheet's standalone Edit
+  /// row.
+  final Widget? footer;
 
   /// The strap's battery page, opened from the low battery notice.
   void _openStrap() => Get.toNamed<void>(Routes.strap);
@@ -199,6 +219,19 @@ class TodayView extends GetView<TodayController> {
     TodayPageState? edge,
   }) {
     final td = context.td;
+    if (editing) {
+      return SizedBox(
+        height: TdSize.sp24,
+        child: TdTopBar(
+          kind: TopBarKind.tab,
+          title: controller.title,
+          status: controller.offline
+              ? TodayCopy.offline
+              : TodayCopy.percent(controller.batteryPercent.value),
+          statusDotColor: controller.offline ? td.df : null,
+        ),
+      );
+    }
     // The Evening edge pages draw the plain battery bar: no Edit entry, no
     // Plan pill and no Offline status.
     final eveningEdge =
@@ -229,18 +262,21 @@ class TodayView extends GetView<TodayController> {
         title: controller.title,
         status: TodayCopy.ellipsis,
         statusMuted: true,
+        onEdit: onEdit,
       ),
       TodayPageState.failedToLoad => TdTopBar(
         kind: TopBarKind.todayEdit,
         title: controller.title,
         status: TodayCopy.offline,
         statusDotColor: td.df,
+        onEdit: onEdit,
       ),
       TodayPageState.noDataForDay => TdTopBar(
         kind: TopBarKind.todayBellEdit,
         title: controller.title,
         status: controller.offline ? TodayCopy.offline : TodayCopy.dash,
         statusDotColor: controller.offline ? td.df : td.dim,
+        onEdit: onEdit,
       ),
       // The sheet and the dialog take the screen: the bell steps aside.
       TodayPageState.calendarSheet ||
@@ -396,17 +432,66 @@ class TodayView extends GetView<TodayController> {
           mode: hero,
           onTap: _openRecovery,
         ),
-        TodaySleepLoad(controller: controller),
-        _opens(TodayBodyCard(controller: controller), _openBody),
-        _opens(TodayStressCard(controller: controller), _openStress),
-        TodayDayCard(
-          controller: controller,
-          onAdd: onOpenActivity,
-          onActivityTap: _openActivityDay,
-        ),
+        ..._cards(),
+        if (footer case final footer?) footer,
       ],
     ),
   );
+
+  /// The layout's cards below the hero, pinned first. Sleep and load share a
+  /// row when both show; hiding one leaves the other full width.
+  List<Widget> _cards({
+    bool dimmed = false,
+    bool stale = false,
+    bool hideStress = false,
+  }) {
+    final cards = controller.visibleCards;
+    if (cards.isEmpty) {
+      return [
+        TodayAllHiddenCard(
+          onShowCards: onShowCards ?? controller.showAllCards,
+        ),
+      ];
+    }
+    final hasSleep = cards.contains(TodayCardId.sleep);
+    final hasLoad = cards.contains(TodayCardId.load);
+    return [
+      for (final id in cards)
+        if (id != TodayCardId.stress || (!stale && !hideStress))
+          if (id != TodayCardId.load || !hasSleep || !editing)
+          switch (id) {
+            TodayCardId.sleep => TodaySleepLoad(
+              controller: controller,
+              dimmed: dimmed,
+              showLoad: hasLoad,
+            ),
+            TodayCardId.load => hasSleep && !editing
+                ? const SizedBox.shrink()
+                : TodaySleepLoad(
+                    controller: controller,
+                    dimmed: dimmed,
+                    showSleep: false,
+                  ),
+            TodayCardId.body => _opens(
+              TodayBodyCard(controller: controller, stale: stale),
+              _openBody,
+            ),
+            TodayCardId.stress => _opens(
+              TodayStressCard(controller: controller),
+              _openStress,
+            ),
+            TodayCardId.day => TodayDayCard(
+              controller: controller,
+              stale: stale,
+              compact: editing,
+              showEdit: !editing,
+              onEdit: onEdit,
+              onAdd: onOpenActivity,
+              onActivityTap: _openActivityDay,
+            ),
+          },
+    ];
+  }
 
   /// The stale day: a sync banner, the last saved day's cards in a quieter
   /// ink and no stress strip, which the day cannot support.
@@ -427,14 +512,8 @@ class TodayView extends GetView<TodayController> {
           mode: TodayHeroMode.stale,
           onTap: _openRecovery,
         ),
-        TodaySleepLoad(controller: controller, dimmed: true),
-        _opens(TodayBodyCard(controller: controller, stale: true), _openBody),
-        TodayDayCard(
-          controller: controller,
-          stale: true,
-          onAdd: onOpenActivity,
-          onActivityTap: _openActivityDay,
-        ),
+        ..._cards(dimmed: true, stale: true),
+        if (footer case final footer?) footer,
       ],
     ),
   );
@@ -469,13 +548,8 @@ class TodayView extends GetView<TodayController> {
             children: [
               TodayCloudStrip(onSetUp: onOpenSettings),
               TodayHero(controller: controller, onTap: _openRecovery),
-              TodaySleepLoad(controller: controller),
-              _opens(TodayBodyCard(controller: controller), _openBody),
-              TodayDayCard(
-                controller: controller,
-                onAdd: onOpenActivity,
-                onActivityTap: _openActivityDay,
-              ),
+              ..._cards(hideStress: true),
+              if (footer case final footer?) footer,
             ],
           ),
         )

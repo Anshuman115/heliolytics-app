@@ -69,6 +69,25 @@ void main() {
     },
   );
 
+  test('showing a card never unpins it', () async {
+    final storage = await TodayLayoutStorage(store).init();
+    await storage.pin(TodayCardId.sleep);
+
+    await storage.setHidden(TodayCardId.sleep, hidden: false);
+
+    expect(storage.pinned, [TodayCardId.sleep]);
+    expect(storage.layout.isHidden(TodayCardId.sleep), isFalse);
+  });
+
+  test('pinning a pinned card keeps its place', () async {
+    final storage = await TodayLayoutStorage(store).init();
+    await storage.pin(TodayCardId.sleep);
+    await storage.pin(TodayCardId.body);
+
+    expect(await storage.pin(TodayCardId.sleep), isTrue);
+    expect(storage.pinned, [TodayCardId.sleep, TodayCardId.body]);
+  });
+
   test('show all restores every card and keeps the pins', () async {
     final storage = await TodayLayoutStorage(store).init();
     await storage.pin(TodayCardId.sleep);

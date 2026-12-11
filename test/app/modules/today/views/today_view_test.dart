@@ -12,6 +12,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_hero.dart';
@@ -720,5 +721,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.activityDay(todayKey));
+  });
+
+  testWidgets('pinned cards come first and hidden cards stay away', (
+    tester,
+  ) async {
+    final fixture = penGoodMorning()
+      ..initialLayout = const TodayLayout(
+        pinned: [TodayCardId.body],
+        hidden: [TodayCardId.stress],
+      );
+    await _pump(tester, fixture);
+
+    expect(find.text('All normal'), findsOneWidget);
+    expect(find.text('STRESS'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('BODY')).dy,
+      lessThan(tester.getTopLeft(find.text('SLEEP')).dy),
+    );
   });
 }

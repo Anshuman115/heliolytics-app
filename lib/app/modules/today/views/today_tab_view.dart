@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/modules/today/bindings/today_binding.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Today page as the shell's home tab shows it.
 ///
@@ -46,5 +47,9 @@ class _TodayTabViewState extends State<TodayTabView> {
     tag: _tag,
     onOpenSettings: widget.onOpenSettings,
     onOpenActivity: widget.onOpenActivity,
+    onEdit: () => Get.toNamed<void>(
+      Routes.editToday,
+      parameters: {Routes.dayKeyParam: _controller.displayedDayKey},
+    ),
   );
 }

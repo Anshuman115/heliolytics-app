@@ -41,6 +41,10 @@ import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
 import 'package:heliolytics/app/modules/stress/bindings/stress_binding.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
+import 'package:heliolytics/app/modules/all_metrics/bindings/all_metrics_binding.dart';
+import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_view.dart';
+import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
+import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
 import 'package:heliolytics/app/modules/trends/bindings/trends_binding.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
@@ -83,6 +87,16 @@ abstract final class AppPages {
       binding: StressBinding(),
     ),
     _page(Routes.trends, () => const TrendsView(), binding: TrendsBinding()),
+    _page(
+      Routes.editToday,
+      () => EditTodayView(onClose: () => Get.back<void>()),
+      binding: EditTodayBinding(),
+    ),
+    _page(
+      Routes.allMetrics,
+      () => const AllMetricsView(),
+      binding: AllMetricsBinding(),
+    ),
     _page(
       Routes.workoutSportChooser,
       () => const SportChooserView(),
