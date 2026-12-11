@@ -23,6 +23,9 @@ abstract final class Routes {
 
   static const settingsApi = '/settings/api';
   static const cloudApi = '/you/cloud-api';
+
+  /// You & settings › Auth key, opened from the You menu and the Strap page.
+  static const authKey = '/you/auth-key';
   static const settingsAuthKey = '/settings/auth-key';
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';

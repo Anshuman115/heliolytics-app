@@ -179,4 +179,28 @@ void main() {
     expect(find.text('Retry'), findsNothing);
     expect(find.text('Set up'), findsNothing);
   });
+
+  testWidgets('the problem card size draws the 66 px card', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const TdBanner(
+          icon: TdIcons.shieldAlert,
+          title: 'Key not saved',
+          subtitle: "Couldn't save. Try again.",
+          size: TdBannerSize.problemCard,
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(TdBanner)), const Size(328, 66));
+    final box = tester.widget<Container>(find.byType(Container).first);
+    final decoration = box.decoration! as BoxDecoration;
+    expect(decoration.borderRadius, BorderRadius.circular(TdSize.r22));
+    final title = tester.widget<Text>(find.text('Key not saved'));
+    expect(title.style?.fontSize, TdSize.fsBodyLg);
+    final subtitle = tester.widget<Text>(
+      find.text("Couldn't save. Try again."),
+    );
+    expect(subtitle.style?.fontSize, TdSize.fsSm);
+  });
 }

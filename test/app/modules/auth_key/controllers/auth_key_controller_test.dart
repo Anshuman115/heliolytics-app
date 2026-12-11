@@ -1,0 +1,321 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
+import 'package:heliolytics/app/modules/auth_key/controllers/auth_key_controller.dart';
+
+import '../../../../support/getx_test_helpers.dart';
+import '../auth_key_test_support.dart';
+
+void main() {
+  setUpAll(() => registerFallbackValue(''));
+  tearDown(resetGetx);
+
+  group('load', () {
+    test('reads the stored key and shows it masked', () async {
+      final controller = AuthKeyFixture.stored().put();
+
+      await controller.load();
+
+      expect(controller.state, AuthKeyPageState.keyShown);
+      expect(controller.savedKey.value, authKeyValue);
+      expect(controller.keyChars, 32);
+      expect(controller.canSave, isTrue);
+      expect(controller.canCommit, isTrue);
+      expect(controller.showsPlainKey, isFalse);
+      expect(controller.keyLines, [
+        '\u2022' * 8,
+        '\u2022' * 8,
+        '\u2022' * 8,
+        '\u2022' * 8,
+      ]);
+    });
+
+    test('an empty phone is the empty frame', () async {
+      final controller = AuthKeyFixture.empty().put();
+
+      await controller.load();
+
+      expect(controller.state, AuthKeyPageState.empty);
+      expect(controller.hasKey, isFalse);
+      expect(controller.keyLines, isEmpty);
+      expect(controller.canSave, isFalse);
+      expect(controller.canCommit, isFalse);
+    });
+
+    test('a refused read leaves the screen empty', () async {
+      final fixture = AuthKeyFixture.empty();
+      final controller = fixture.put();
+      when(
+        () => fixture.auth.read(),
+      ).thenAnswer((_) async => throw StateError('no'));
+
+      await controller.load();
+
+      expect(controller.state, AuthKeyPageState.empty);
+      expect(controller.savedKey.value, isNull);
+    });
+
+    test('the Zepp capability comes from its service', () async {
+      final ready = AuthKeyFixture.zeppReady().put();
+      await ready.load();
+      expect(ready.canSignInWithZepp, isTrue);
+
+      final empty = AuthKeyFixture.empty().put();
+      await empty.load();
+      expect(empty.canSignInWithZepp, isFalse);
+    });
+
+    test('a refused capability read reads as unavailable', () async {
+      final fixture = AuthKeyFixture.empty();
+      final controller = fixture.put();
+      when(() => fixture.zepp.availability()).thenAnswer(
+        (_) async => throw StateError('no fixture'),
+      );
+
+      await controller.load();
+
+      expect(controller.canSignInWithZepp, isFalse);
+    });
+  });
+
+  group('draft', () {
+    test('a short draft is the wrong length frame, drawn plainly', () async {
+      final controller = AuthKeyFixture.empty().put();
+      await controller.load();
+
+      controller.setDraft(authKeyShortValue);
+
+      expect(controller.issue, AuthKeyIssue.wrongLength);
+      expect(controller.state, AuthKeyPageState.wrongLength);
+      expect(controller.keyChars, 16);
+      expect(controller.canSave, isTrue);
+      expect(controller.canCommit, isFalse);
+      expect(controller.showsPlainKey, isTrue);
+      expect(controller.keyLines, ['a3f29c41', 'd77b02e8']);
+    });
+
+    test('a non hex character is the not hex frame', () async {
+      final controller = AuthKeyFixture.empty().put();
+      await controller.load();
+
+      controller.setDraft(authKeyNotHexValue);
+
+      expect(controller.issue, AuthKeyIssue.notHex);
+      expect(controller.state, AuthKeyPageState.notHex);
+      expect(controller.canSave, isTrue);
+      expect(controller.canCommit, isFalse);
+      expect(controller.showsPlainKey, isTrue);
+    });
+
+    test('a full draft is the key shown frame in four masked lines', () async {
+      final controller = AuthKeyFixture.empty().put();
+      await controller.load();
+
+      controller.setDraft(authKeyValue.toUpperCase());
+
+      expect(controller.draft.value, authKeyValue);
+      expect(controller.state, AuthKeyPageState.keyShown);
+      expect(controller.keyLines, hasLength(4));
+      expect(controller.keyLines.first, '\u2022' * 8);
+
+      controller.toggleMasked();
+
+      expect(controller.showsPlainKey, isTrue);
+      expect(controller.keyLines, [
+        'a3f29c41',
+        'd77b02e8',
+        '5b1ac6f0',
+        '8d334e72',
+      ]);
+    });
+
+    test('the eye flips the mask without touching the key', () async {
+      final controller = AuthKeyFixture.stored().put();
+      await controller.load();
+
+      controller.toggleMasked();
+      expect(controller.showsPlainKey, isTrue);
+      expect(controller.keyLines.first, authKeyValue.substring(0, 8));
+
+      controller.toggleMasked();
+      expect(controller.showsPlainKey, isFalse);
+      expect(controller.draft.value, isEmpty);
+    });
+  });
+
+  group('state priority', () {
+    test('saving outranks a draft problem', () async {
+      final controller = AuthKeyFixture.empty().put();
+      controller.setDraft(authKeyShortValue);
+      controller.saveStatus.value = AuthKeySaveStatus.saving;
+
+      expect(controller.state, AuthKeyPageState.saving);
+    });
+
+    test('a failed save outranks a draft problem', () async {
+      final controller = AuthKeyFixture.empty().put();
+      controller.setDraft(authKeyShortValue);
+      controller.saveStatus.value = AuthKeySaveStatus.failed;
+
+      expect(controller.state, AuthKeyPageState.saveFailed);
+    });
+
+    test('a finished save outranks a draft', () async {
+      final controller = AuthKeyFixture.empty().put();
+      controller.draft.value = authKeyShortValue;
+      controller.saveStatus.value = AuthKeySaveStatus.saved;
+
+      expect(controller.state, AuthKeyPageState.saved);
+    });
+
+    test('a draft problem outranks the empty field', () async {
+      final controller = AuthKeyFixture.empty().put();
+      controller.setDraft(authKeyNotHexValue);
+      expect(controller.state, AuthKeyPageState.notHex);
+    });
+  });
+
+  group('save', () {
+    test('a full key is stored, handed to the strap and scheduled', () async {
+      final fixture = AuthKeyFixture.empty();
+      final controller = fixture.put();
+      await controller.load();
+      controller.setDraft(authKeyValue.toUpperCase());
+
+      await controller.save();
+
+      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      verify(() => fixture.band.pairingChanged()).called(1);
+      verify(() => fixture.sync.scheduleAutoConnect()).called(1);
+      expect(controller.state, AuthKeyPageState.saved);
+      expect(controller.draft.value, isEmpty);
+      expect(controller.savedKey.value, authKeyValue);
+      expect(controller.masked.value, isTrue);
+      expect(controller.keyLines, hasLength(4));
+    });
+
+    test('the screen shows saving until the storage answers', () async {
+      final fixture = AuthKeyFixture.saving();
+      final controller = fixture.put();
+      controller.setDraft(authKeyValue);
+
+      unawaited(controller.save());
+
+      expect(controller.state, AuthKeyPageState.saving);
+      expect(controller.canSave, isFalse);
+      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      verifyNever(() => fixture.band.pairingChanged());
+    });
+
+    test('a second tap while saving is ignored', () async {
+      final fixture = AuthKeyFixture.saving();
+      final controller = fixture.put();
+      controller.setDraft(authKeyValue);
+
+      unawaited(controller.save());
+      unawaited(controller.save());
+
+      verify(() => fixture.auth.save(authKeyValue)).called(1);
+    });
+
+    test('a storage failure is the failed frame, and stops there', () async {
+      final fixture = AuthKeyFixture.saveFailed();
+      final controller = fixture.put();
+      controller.setDraft(authKeyValue);
+
+      await controller.save();
+
+      expect(controller.state, AuthKeyPageState.saveFailed);
+      expect(controller.draft.value, authKeyValue);
+      expect(controller.savedKey.value, isNull);
+      verifyNever(() => fixture.band.pairingChanged());
+      verifyNever(() => fixture.sync.scheduleAutoConnect());
+    });
+
+    test('a refused strap hand-off is the failed frame too', () async {
+      final fixture = AuthKeyFixture.pairingFailed();
+      final controller = fixture.put();
+      controller.setDraft(authKeyValue);
+
+      await controller.save();
+
+      expect(controller.state, AuthKeyPageState.saveFailed);
+      expect(controller.draft.value, authKeyValue);
+      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      verify(() => fixture.band.pairingChanged()).called(1);
+      verifyNever(() => fixture.sync.scheduleAutoConnect());
+    });
+
+    test('a refused auto connect still reports the save', () async {
+      final fixture = AuthKeyFixture.empty();
+      final controller = fixture.put();
+      controller.setDraft(authKeyValue);
+      when(
+        () => fixture.sync.scheduleAutoConnect(),
+      ).thenAnswer((_) async => throw StateError('no'));
+
+      await controller.save();
+
+      expect(controller.state, AuthKeyPageState.saved);
+      verify(() => fixture.sync.scheduleAutoConnect()).called(1);
+    });
+
+    test('a short draft writes nothing', () async {
+      final fixture = AuthKeyFixture.empty();
+      final controller = fixture.put();
+      controller.setDraft(authKeyShortValue);
+
+      await controller.save();
+
+      verifyNever(() => fixture.auth.save(any()));
+      expect(controller.state, AuthKeyPageState.wrongLength);
+    });
+
+    test('a non hex draft writes nothing', () async {
+      final fixture = AuthKeyFixture.empty();
+      final controller = fixture.put();
+      controller.setDraft(authKeyNotHexValue);
+
+      await controller.save();
+
+      verifyNever(() => fixture.auth.save(any()));
+      expect(controller.state, AuthKeyPageState.notHex);
+    });
+
+    test('an empty screen writes nothing', () async {
+      final fixture = AuthKeyFixture.empty();
+      final controller = fixture.put();
+
+      await controller.save();
+
+      verifyNever(() => fixture.auth.save(any()));
+      expect(controller.state, AuthKeyPageState.empty);
+    });
+
+    test('saving an unchanged stored key keeps it', () async {
+      final fixture = AuthKeyFixture.stored();
+      final controller = fixture.put();
+      await controller.load();
+
+      await controller.save();
+
+      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      expect(controller.state, AuthKeyPageState.saved);
+    });
+
+    test('typing after a save drops the saved frame', () async {
+      final fixture = AuthKeyFixture.empty();
+      final controller = fixture.put();
+      controller.setDraft(authKeyValue);
+      await controller.save();
+
+      controller.setDraft(authKeyShortValue);
+
+      expect(controller.saveStatus.value, AuthKeySaveStatus.idle);
+      expect(controller.state, AuthKeyPageState.wrongLength);
+    });
+  });
+}

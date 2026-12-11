@@ -88,6 +88,7 @@ abstract final class TdIcons {
   static const IconData settings = LucideIcons.settings;
   static const IconData shapes = LucideIcons.shapes;
   static const IconData share2 = LucideIcons.share2;
+  static const IconData shieldAlert = LucideIcons.shieldAlert;
   static const IconData sparkles = LucideIcons.sparkles;
   static const IconData stethoscope = LucideIcons.stethoscope;
   static const IconData tags = LucideIcons.tags;
