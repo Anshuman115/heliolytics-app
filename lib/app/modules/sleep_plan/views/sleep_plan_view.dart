@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_controller.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_copy.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_sheets.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Sleep › Sleep plan: the lights out time, the wake times, the need, the
 /// learning progress and the last seven nights.
@@ -368,6 +369,7 @@ class _PlanCard extends StatelessWidget {
             value: controller.wakeAlarmOn.value
                 ? SleepPlanCopy.on
                 : SleepPlanCopy.off,
+            onTap: () => Get.toNamed<void>(Routes.sleepWakeBuzz),
             last: true,
           ),
         ],
