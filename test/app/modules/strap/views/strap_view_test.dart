@@ -387,6 +387,126 @@ void main() {
       expect(find.text('no status'), findsOneWidget);
       expect(find.text(StrapCopy.reReads), findsNothing);
     });
+
+    testWidgets('spo2 loading draws the card skeleton', (tester) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          healthState: healthPhase(StrapHealthConfigPhase.loading),
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+        ),
+        mode: mode,
+      );
+
+      expect(find.text('reading settings'), findsOneWidget);
+      expect(find.text('All-day SpO2'), findsOneWidget);
+      expect(find.text('Low SpO2 alert'), findsOneWidget);
+      expect(find.text('85%'), findsOneWidget);
+      expect(find.byType(TdToggle), findsNothing);
+      expect(find.text('Off'), findsNothing);
+      expect(find.text('Strap agrees \u00b7 85%'), findsNothing);
+      expect(find.text('Sync now'), findsOneWidget);
+      expect(find.text(StrapCopy.reReads), findsOneWidget);
+    });
+
+    testWidgets('applying fades the chosen value and names the write', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          healthState: healthPhase(StrapHealthConfigPhase.applying),
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+        ),
+        mode: mode,
+      );
+
+      expect(find.text('Applying 85\u2026'), findsOneWidget);
+      expect(find.text('applying\u2026'), findsOneWidget);
+      expect(find.byIcon(TdIcons.loader), findsOneWidget);
+      expect(find.byType(TdToggle), findsOneWidget);
+      expect(find.text('Off'), findsOneWidget);
+      expect(find.text('85'), findsOneWidget);
+      expect(find.text(StrapCopy.reReads), findsOneWidget);
+    });
+
+    testWidgets('strap unknown says the strap reported nothing', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+          healthState: healthReady(reported: null, choice: 85),
+        ),
+        mode: mode,
+      );
+
+      expect(find.text('not set'), findsOneWidget);
+      expect(find.text('Strap reports nothing'), findsOneWidget);
+      expect(find.byIcon(TdIcons.info), findsOneWidget);
+      expect(find.text('strap says nothing'), findsOneWidget);
+      expect(find.text('85%'), findsNothing);
+      expect(find.text(StrapCopy.reReads), findsOneWidget);
+    });
+
+    testWidgets('mismatch puts both values in the caption', (tester) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+          healthState: healthReady(reported: 90, choice: 85),
+        ),
+        mode: mode,
+      );
+
+      expect(find.text('You 85 \u00b7 strap 90'), findsOneWidget);
+      expect(find.text('two truths'), findsOneWidget);
+      expect(find.byIcon(TdIcons.triangleAlert), findsOneWidget);
+      expect(find.text('85%'), findsOneWidget);
+      expect(find.text(StrapCopy.reReads), findsOneWidget);
+    });
+
+    testWidgets('spo2 error draws the dash and the failed read', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          healthState: healthPhase(StrapHealthConfigPhase.error),
+          initialLastSyncAt: strapNow.subtract(const Duration(hours: 3)),
+        ),
+        mode: mode,
+      );
+
+      expect(find.text('\u2014'), findsOneWidget);
+      expect(find.text('Could not read settings'), findsOneWidget);
+      expect(find.byIcon(TdIcons.triangleAlert), findsOneWidget);
+      expect(find.text('read failed'), findsOneWidget);
+      expect(find.text('85%'), findsNothing);
+      expect(find.text(StrapCopy.reReads), findsOneWidget);
+    });
+
+    testWidgets('battery unknown names the unread level', (tester) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          initialBattery: null,
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+          healthState: healthReady(reported: 85, choice: 85),
+        ),
+        mode: mode,
+        size: const Size(360, 760),
+      );
+
+      expect(find.text('Unknown'), findsOneWidget);
+      expect(find.text('84'), findsNothing);
+      expect(find.text('Connected'), findsOneWidget);
+      expect(find.text('Synced 12m ago'), findsOneWidget);
+      expect(find.text('battery not reported'), findsOneWidget);
+      expect(find.text('Sync now'), findsOneWidget);
+      expect(find.text(StrapCopy.reReads), findsOneWidget);
+    });
   }
 
   testWidgets('the all-day toggle saves the flipped choice', (tester) async {

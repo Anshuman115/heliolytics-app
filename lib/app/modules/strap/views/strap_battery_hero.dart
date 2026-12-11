@@ -10,8 +10,8 @@ import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart'
 import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
 
 /// How tall Pen draws the card: the full number, a shorter one under a
-/// banner, or the dash of an unknown level.
-enum _HeroShape { full, compact, dense }
+/// banner, the dash of a lost link, or the word for a level never read.
+enum _HeroShape { full, compact, dense, unknown }
 
 /// The dark battery card: strap name, level, battery glyph and link status.
 class StrapBatteryHero extends StatelessWidget {
@@ -27,22 +27,28 @@ class StrapBatteryHero extends StatelessWidget {
     final shape = switch (state) {
       StrapPageState.disconnected ||
       StrapPageState.statusUnavailable => _HeroShape.dense,
+      StrapPageState.batteryUnknown => _HeroShape.unknown,
       StrapPageState.syncError ||
       StrapPageState.keyRequired => _HeroShape.compact,
       _ => _HeroShape.full,
     };
-    final dense = shape == _HeroShape.dense;
-    final snug = shape != _HeroShape.full;
+    final snug = shape == _HeroShape.dense || shape == _HeroShape.compact;
     final syncing = state == StrapPageState.syncing;
     final numberSize = switch (shape) {
       _HeroShape.full => TdSize.fsDisplay,
       _HeroShape.compact => TdSize.fsNum76,
-      _HeroShape.dense => TdSize.fsNum36,
+      _HeroShape.dense || _HeroShape.unknown => TdSize.fsNum36,
     };
     final numberRow = switch (shape) {
       _HeroShape.full => 86.0,
       _HeroShape.compact => 76.0,
-      _HeroShape.dense => 36.0,
+      _HeroShape.dense || _HeroShape.unknown => 36.0,
+    };
+    final unknown = shape == _HeroShape.dense || shape == _HeroShape.unknown;
+    final levelText = switch (shape) {
+      _HeroShape.dense => StrapCopy.dash,
+      _HeroShape.unknown => StrapCopy.unknownLevel,
+      _ => level?.toString() ?? StrapCopy.unknownLevel,
     };
     final pct = controller.syncProgressPct;
     final eta = StrapCopy.eta(controller.syncEstimateMinutes);
@@ -77,7 +83,7 @@ class StrapBatteryHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  dense ? StrapCopy.dash : (level?.toString() ?? 'Unknown'),
+                  levelText,
                   maxLines: 1,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
@@ -87,7 +93,7 @@ class StrapBatteryHero extends StatelessWidget {
                     height: 1,
                   ),
                 ),
-                if (!dense && level != null) ...[
+                if (!unknown && level != null) ...[
                   const SizedBox(width: TdSize.sp2),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 1),
@@ -104,7 +110,7 @@ class StrapBatteryHero extends StatelessWidget {
                   ),
                 ],
                 const Spacer(),
-                _BatteryGlyph(level: dense ? null : level),
+                _BatteryGlyph(level: unknown ? null : level),
               ],
             ),
           ),

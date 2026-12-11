@@ -21,12 +21,16 @@ class StrapSpo2Card extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final state = controller.state;
+    final loading = state == StrapPageState.spo2Loading;
+    final applying = state == StrapPageState.applying;
+    final captionKind = controller.healthCaption;
     final caption = StrapCopy.healthCaption(
       state,
-      controller.healthCaption,
+      captionKind,
       controller.lowAlertChoice,
       controller.lowAlertReported,
     );
+    final icon = _captionIcon(state, captionKind);
     return Container(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
@@ -57,10 +61,13 @@ class StrapSpo2Card extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                TdToggle(
-                  value: controller.allDayChoice,
-                  onChanged: controller.setAllDay,
-                ),
+                if (loading)
+                  const _Skeleton(width: 42, height: 26, radius: TdSize.rToggle)
+                else
+                  TdToggle(
+                    value: controller.allDayChoice,
+                    onChanged: controller.setAllDay,
+                  ),
               ],
             ),
           ),
@@ -95,44 +102,93 @@ class StrapSpo2Card extends StatelessWidget {
               ],
             ),
           ),
-          _Segment(controller: controller),
-          SizedBox(
-            height: 14,
-            child: caption == null
-                ? const SizedBox.shrink()
-                : Row(
-                    spacing: TdSize.sp6,
-                    children: [
-                      if (state == StrapPageState.statusUnavailable ||
-                          controller.healthCaption ==
-                              StrapHealthCaption.neverRead)
-                        Icon(TdIcons.info, size: 13, color: colors.acx),
-                      Expanded(
-                        child: Text(
-                          caption,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontFamily: TdFont.fontSans,
-                            fontSize: TdSize.fsCaption,
-                            fontWeight: TdWeight.fwRegular,
-                            color: colors.mut,
-                            height: 14 / TdSize.fsCaption,
+          if (loading)
+            const _Skeleton(height: 36, radius: TdSize.rTile)
+          else
+            _Segment(controller: controller, dimmed: applying),
+          if (loading)
+            const SizedBox(
+              height: 9,
+              child: _Skeleton(height: 9, radius: TdSize.rPill),
+            )
+          else
+            SizedBox(
+              height: 14,
+              child: caption == null
+                  ? const SizedBox.shrink()
+                  : Row(
+                      spacing: TdSize.sp6,
+                      children: [
+                        if (icon != null)
+                          Icon(icon, size: 13, color: colors.acx),
+                        Expanded(
+                          child: Text(
+                            caption,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsCaption,
+                              fontWeight: TdWeight.fwRegular,
+                              color: colors.mut,
+                              height: 14 / TdSize.fsCaption,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-          ),
+                      ],
+                    ),
+            ),
         ],
+      ),
+    );
+  }
+
+  /// The glyph Pen puts before the caption, when the caption needs one.
+  static IconData? _captionIcon(
+    StrapPageState state,
+    StrapHealthCaption caption,
+  ) {
+    if (state == StrapPageState.statusUnavailable) {
+      return TdIcons.info;
+    }
+    return switch (caption) {
+      StrapHealthCaption.neverRead ||
+      StrapHealthCaption.strapUnknown => TdIcons.info,
+      StrapHealthCaption.mismatch ||
+      StrapHealthCaption.failed => TdIcons.triangleAlert,
+      StrapHealthCaption.applying => TdIcons.loader,
+      StrapHealthCaption.agrees || StrapHealthCaption.reading => null,
+    };
+  }
+}
+
+/// A block of the card Pen draws while the settings are still being read.
+class _Skeleton extends StatelessWidget {
+  const _Skeleton({this.width, required this.height, required this.radius});
+
+  final double? width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: context.td.well,
+        borderRadius: BorderRadius.circular(radius),
       ),
     );
   }
 }
 
 class _Segment extends StatelessWidget {
-  const _Segment({required this.controller});
+  const _Segment({required this.controller, required this.dimmed});
 
   final StrapController controller;
+
+  /// True while a write is in flight, when Pen fades the chosen value.
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
@@ -152,6 +208,7 @@ class _Segment extends StatelessWidget {
               child: _SegmentChoice(
                 label: StrapCopy.thresholdChoice(value),
                 selected: value == controller.lowAlertChoice,
+                dimmed: dimmed,
                 onTap: value == controller.lowAlertChoice
                     ? null
                     : () => controller.setLowAlert(value),
@@ -167,11 +224,13 @@ class _SegmentChoice extends StatelessWidget {
   const _SegmentChoice({
     required this.label,
     required this.selected,
+    required this.dimmed,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
+  final bool dimmed;
   final VoidCallback? onTap;
 
   @override
@@ -183,7 +242,7 @@ class _SegmentChoice extends StatelessWidget {
       child: Container(
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? colors.ink : null,
+          color: selected ? (dimmed ? colors.card : colors.ink) : null,
           borderRadius: BorderRadius.circular(TdSize.rMd),
         ),
         child: Text(
@@ -192,7 +251,7 @@ class _SegmentChoice extends StatelessWidget {
             fontFamily: TdFont.fontSans,
             fontSize: TdSize.fsLabel,
             fontWeight: TdWeight.fwBold,
-            color: selected ? colors.bg : colors.mut,
+            color: selected ? (dimmed ? colors.dim : colors.bg) : colors.mut,
             height: 17 / TdSize.fsLabel,
           ),
         ),

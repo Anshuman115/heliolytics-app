@@ -55,6 +55,7 @@ abstract final class StrapCopy {
   static const String serverBusy = 'server busy';
   static const String noStatus = 'No status';
 
+  static const String unknownLevel = 'Unknown';
   static const String neverSynced = 'Never synced';
   static const String syncedJustNow = 'Synced just now';
 

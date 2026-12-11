@@ -100,6 +100,43 @@ void main() {
         healthState: healthReady(reported: 85, choice: 85),
       ),
     ),
+    'applying': () => _screen(
+      StrapFixture(
+        healthState: healthPhase(StrapHealthConfigPhase.applying),
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+      ),
+    ),
+    'battery-unknown': () => _screen(
+      StrapFixture(
+        initialBattery: null,
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+        healthState: healthReady(reported: 85, choice: 85),
+      ),
+    ),
+    'mismatch': () => _screen(
+      StrapFixture(
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+        healthState: healthReady(reported: 90, choice: 85),
+      ),
+    ),
+    'spo2-error': () => _screen(
+      StrapFixture(
+        healthState: healthPhase(StrapHealthConfigPhase.error),
+        initialLastSyncAt: strapNow.subtract(const Duration(hours: 3)),
+      ),
+    ),
+    'spo2-loading': () => _screen(
+      StrapFixture(
+        healthState: healthPhase(StrapHealthConfigPhase.loading),
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+      ),
+    ),
+    'strap-unknown': () => _screen(
+      StrapFixture(
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+        healthState: healthReady(reported: null, choice: 85),
+      ),
+    ),
     'upload-failed': () => _screen(
       StrapFixture(
         runState: stopped(
