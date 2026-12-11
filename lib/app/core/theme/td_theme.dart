@@ -15,6 +15,13 @@ ThemeData tdTheme(TdMode mode, TdDayState state) {
     brightness: mode == TdMode.dark ? Brightness.dark : Brightness.light,
     scaffoldBackgroundColor: colors.bg,
     fontFamily: TdFont.fontSans,
+    // No Material type geometry: text without its own height uses the font's
+    // line metrics, as Pen draws it.
+    typography: Typography.material2021(
+      englishLike: _withoutHeight(Typography.englishLike2021),
+      dense: _withoutHeight(Typography.dense2021),
+      tall: _withoutHeight(Typography.tall2021),
+    ),
     extensions: <ThemeExtension<dynamic>>[colors],
     textTheme: const TextTheme(
       displayLarge: TextStyle(
@@ -78,5 +85,36 @@ ThemeData tdTheme(TdMode mode, TdDayState state) {
         fontWeight: TdWeight.fwMedium,
       ),
     ),
+  );
+}
+
+/// Material's type geometry minus line height and letter spacing: sizes and
+/// weights stay (text fields read them), and text without its own height or
+/// spacing draws with the font's metrics, as Pen does.
+TextTheme _withoutHeight(TextTheme theme) {
+  TextStyle? strip(TextStyle? style) => style == null
+      ? null
+      : TextStyle(
+          inherit: style.inherit,
+          fontSize: style.fontSize,
+          fontWeight: style.fontWeight,
+          textBaseline: style.textBaseline,
+        );
+  return TextTheme(
+    displayLarge: strip(theme.displayLarge),
+    displayMedium: strip(theme.displayMedium),
+    displaySmall: strip(theme.displaySmall),
+    headlineLarge: strip(theme.headlineLarge),
+    headlineMedium: strip(theme.headlineMedium),
+    headlineSmall: strip(theme.headlineSmall),
+    titleLarge: strip(theme.titleLarge),
+    titleMedium: strip(theme.titleMedium),
+    titleSmall: strip(theme.titleSmall),
+    bodyLarge: strip(theme.bodyLarge),
+    bodyMedium: strip(theme.bodyMedium),
+    bodySmall: strip(theme.bodySmall),
+    labelLarge: strip(theme.labelLarge),
+    labelMedium: strip(theme.labelMedium),
+    labelSmall: strip(theme.labelSmall),
   );
 }
