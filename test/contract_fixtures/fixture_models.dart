@@ -1,7 +1,13 @@
+import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/breathing_day.dart';
+import 'package:heliolytics/app/data/models/distance_day.dart';
+import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/regularity_day.dart';
+import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
@@ -76,5 +82,29 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/profile': (
     fromJson: UserProfileDetails.fromJson,
     toJson: (model) => (model as UserProfileDetails).toJson(),
+  ),
+  'routes/vo2max': (
+    fromJson: Vo2MaxDay.fromJson,
+    toJson: (model) => (model as Vo2MaxDay).toJson(),
+  ),
+  'routes/regularity': (
+    fromJson: RegularityDay.fromJson,
+    toJson: (model) => (model as RegularityDay).toJson(),
+  ),
+  'routes/breathing': (
+    fromJson: BreathingDay.fromJson,
+    toJson: (model) => (model as BreathingDay).toJson(),
+  ),
+  'routes/heart-points': (
+    fromJson: HeartPointsDay.fromJson,
+    toJson: (model) => (model as HeartPointsDay).toJson(),
+  ),
+  'routes/active-minutes': (
+    fromJson: ActiveMinutesDay.fromJson,
+    toJson: (model) => (model as ActiveMinutesDay).toJson(),
+  ),
+  'routes/distance': (
+    fromJson: DistanceDay.fromJson,
+    toJson: (model) => (model as DistanceDay).toJson(),
   ),
 };

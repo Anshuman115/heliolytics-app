@@ -1,0 +1,11 @@
+{
+  "dayKey": "2026-12-06",
+  "index": 72,
+  "nightsUsed": 28,
+  "minNights": 5,
+  "usual": { "onset": "23:10", "wake": "06:40" },
+  "nights": [
+    { "dayKey": "2026-12-05", "onset": "23:02", "wake": "06:31", "score": 78 },
+    { "dayKey": "2026-12-04", "onset": "23:20", "wake": "06:48", "score": 70 }
+  ]
+}

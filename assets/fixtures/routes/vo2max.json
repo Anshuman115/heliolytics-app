@@ -1,0 +1,8 @@
+{
+  "dayKey": "2026-12-06",
+  "value": 47.2,
+  "unit": "ml/kg/min",
+  "sourceWorkoutIds": ["act_01J"],
+  "band": { "label": "Above average", "low": 41, "high": 49 },
+  "reason": null
+}
