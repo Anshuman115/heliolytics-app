@@ -20,14 +20,6 @@ class SignedRequest {
       contentType = '',
       bodySha256Hex = sha256.convert(const <int>[]).toString();
 
-  SignedRequest.json(Uri uri, List<int> body)
-    : this(
-        method: 'PUT',
-        uri: uri,
-        body: Uint8List.fromList(body),
-        contentType: 'application/json',
-      );
-
   final String method;
   final Uri uri;
   final Uint8List body;

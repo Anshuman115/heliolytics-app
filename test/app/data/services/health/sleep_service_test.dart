@@ -331,10 +331,10 @@ void main() {
           'id': 'slp_01J',
           'dayKey': '2026-12-05',
           'nap': true,
-          'start': '2026-12-05T14:10:00Z',
-          'end': '2026-12-05T14:52:00Z',
-          'originalStart': '2026-12-05T14:08:00Z',
-          'originalEnd': '2026-12-05T14:55:00Z',
+          'start': '2026-12-05T08:40:00Z',
+          'end': '2026-12-05T09:22:00Z',
+          'originalStart': '2026-12-05T08:38:00Z',
+          'originalEnd': '2026-12-05T09:25:00Z',
           'edited': true,
           'score': 74,
           'efficiencyPct': 91,
@@ -348,9 +348,9 @@ void main() {
       expect(times.dayKey, '2026-12-05');
       expect(times.nap, isTrue);
       expect(times.edited, isTrue);
-      expect(times.start, DateTime.utc(2026, 12, 5, 14, 10));
+      expect(times.start, DateTime.utc(2026, 12, 5, 8, 40));
       expect(times.start!.isUtc, isTrue);
-      expect(times.originalEnd, DateTime.utc(2026, 12, 5, 14, 55));
+      expect(times.originalEnd, DateTime.utc(2026, 12, 5, 9, 25));
       expect(times.durationMin, 42);
       expect(times.stageMin!.rem, 9);
     });
@@ -365,7 +365,7 @@ void main() {
       expect(times.nap, isFalse);
       expect(times.edited, isFalse);
       expect(times.durationMin, 457);
-      expect(times.originalStart, DateTime.utc(2026, 12, 5, 22, 58));
+      expect(times.originalStart, DateTime.utc(2026, 12, 5, 17, 28));
       expect(times.stageMin!.deep, 92);
     });
 
@@ -393,10 +393,10 @@ void main() {
           'id': 'slp_01J',
           'dayKey': '2026-12-05',
           'nap': false,
-          'start': '2026-12-05T23:10:00Z',
-          'end': '2026-12-06T06:44:00Z',
-          'originalStart': '2026-12-05T22:58:00Z',
-          'originalEnd': '2026-12-06T06:44:00Z',
+          'start': '2026-12-05T17:40:00Z',
+          'end': '2026-12-06T01:14:00Z',
+          'originalStart': '2026-12-05T17:28:00Z',
+          'originalEnd': '2026-12-06T01:14:00Z',
           'edited': true,
           'score': 85,
           'efficiencyPct': 93,
@@ -407,8 +407,8 @@ void main() {
       final times = await _service(mocked.dio).saveTimes(
         'slp_01J',
         SleepTimesUpdate(
-          start: DateTime.utc(2026, 12, 5, 23, 10),
-          end: DateTime.utc(2026, 12, 6, 6, 44),
+          start: DateTime.utc(2026, 12, 5, 17, 40),
+          end: DateTime.utc(2026, 12, 6, 1, 14),
         ),
       );
 
@@ -419,8 +419,8 @@ void main() {
         utf8.decode(mocked.requests.single.data as List<int>),
       );
       expect(sent, {
-        'start': '2026-12-05T23:10:00.000Z',
-        'end': '2026-12-06T06:44:00.000Z',
+        'start': '2026-12-05T17:40:00.000Z',
+        'end': '2026-12-06T01:14:00.000Z',
       });
     });
 
@@ -551,8 +551,8 @@ void main() {
             {
               'id': 'slp_01J',
               'dayKey': '2026-11-30',
-              'start': '2026-11-30T22:58:00Z',
-              'end': '2026-12-01T06:44:00Z',
+              'start': '2026-11-30T17:28:00Z',
+              'end': '2026-12-01T01:14:00Z',
               'nap': false,
               'score': 86,
               'deletedAt': '2026-12-01T09:00:00Z',
@@ -561,8 +561,8 @@ void main() {
             {
               'id': 'slp_02K',
               'dayKey': '2026-11-27',
-              'start': '2026-11-27T14:10:00Z',
-              'end': '2026-11-27T14:52:00Z',
+              'start': '2026-11-27T08:40:00Z',
+              'end': '2026-11-27T09:22:00Z',
               'nap': true,
               'deletedAt': '2026-12-04T09:00:00Z',
               'restoreUntil': '2026-12-11T09:00:00Z',

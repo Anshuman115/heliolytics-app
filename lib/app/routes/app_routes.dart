@@ -2,6 +2,9 @@ abstract final class Routes {
   static const dayKeyParam = 'dayKey';
   static const sportParam = 'sport';
 
+  /// A route's record id, e.g. the sleep session the Sleep times page trims.
+  static const idParam = 'id';
+
   /// Optional query parameter of /trends naming the metric, e.g.
   /// /trends?metric=spo2. The Trends controller maps the old health page ids
   /// to a TrendsMetric and treats an unmapped id as unknown.
