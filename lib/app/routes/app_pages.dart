@@ -31,6 +31,8 @@ import 'package:heliolytics/app/modules/body/bindings/body_binding.dart';
 import 'package:heliolytics/app/modules/body/views/body_view.dart';
 import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_binding.dart';
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
+import 'package:heliolytics/app/modules/profile_extras/bindings/profile_extras_binding.dart';
+import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_view.dart';
 import 'package:heliolytics/app/modules/cloud_api/bindings/cloud_api_binding.dart';
 import 'package:heliolytics/app/modules/cloud_api/views/cloud_api_view.dart';
 import 'package:heliolytics/app/modules/auth_key/bindings/auth_key_binding.dart';
@@ -108,6 +110,11 @@ abstract final class AppPages {
       Routes.profileEdit,
       () => const ProfileEditView(),
       binding: ProfileEditBinding(),
+    ),
+    _page(
+      Routes.profileExtras,
+      () => const ProfileExtrasView(),
+      binding: ProfileExtrasBinding(),
     ),
     _page(Routes.strap, () => const StrapView(), binding: StrapBinding()),
     _page(

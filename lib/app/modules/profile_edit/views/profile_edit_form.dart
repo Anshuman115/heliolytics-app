@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -8,6 +9,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/modules/profile_edit/controllers/profile_edit_controller.dart';
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_copy.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The five profile fields: name, birth date, sex and the height/weight pair.
 class ProfileEditForm extends StatelessWidget {
@@ -88,33 +90,37 @@ class ProfileExtrasRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
-      height: _height,
-      padding: const EdgeInsets.symmetric(
-        horizontal: TdSize.sp10,
-        vertical: TdSize.sp8,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rTile),
-      ),
-      child: Row(
-        spacing: TdSize.sp8,
-        children: [
-          Icon(TdIcons.userRound, size: 16, color: colors.acx),
-          Text(
-            ProfileEditCopy.extras,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBody,
-              fontWeight: TdWeight.fwBold,
-              height: 18 / TdSize.fsBody,
-              color: colors.ink,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Get.toNamed<void>(Routes.profileExtras),
+      child: Container(
+        height: _height,
+        padding: const EdgeInsets.symmetric(
+          horizontal: TdSize.sp10,
+          vertical: TdSize.sp8,
+        ),
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: BorderRadius.circular(TdSize.rTile),
+        ),
+        child: Row(
+          spacing: TdSize.sp8,
+          children: [
+            Icon(TdIcons.userRound, size: 16, color: colors.acx),
+            Text(
+              ProfileEditCopy.extras,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsBody,
+                fontWeight: TdWeight.fwBold,
+                height: 18 / TdSize.fsBody,
+                color: colors.ink,
+              ),
             ),
-          ),
-          const Spacer(),
-          Icon(TdIcons.chevronRight, size: 14, color: colors.mut),
-        ],
+            const Spacer(),
+            Icon(TdIcons.chevronRight, size: 14, color: colors.mut),
+          ],
+        ),
       ),
     );
   }
