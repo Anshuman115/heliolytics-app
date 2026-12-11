@@ -67,15 +67,14 @@ dependencies:
   talker: 5.3.0
   talker_dio_logger: 5.3.0
   talker_flutter: 5.1.16
-  # One upload path for live workouts: requests run in call order.
+  # Serializes Goals writes and live workout uploads (call order, one app
+  # instance only).
   synchronized: 3.4.0
   hive: 2.2.3
   hive_flutter: 1.1.0
   json_annotation: 4.12.0
   lucide_icons_flutter: 4.0.5
   dotted_border: 3.1.0
-  # Orders writes from one service instance; another device is not covered.
-  synchronized: 3.4.0
 
   # Checksums (strap transfer CRC32 log)
   archive: 4.7.1
