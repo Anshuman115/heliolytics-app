@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -93,6 +95,82 @@ void main() {
       expect(harness.controller.kmGoal, isNull);
       expect(harness.controller.progress, isNull);
       expect(harness.controller.batteryPercent.value, 84);
+    });
+
+    test('a late read of the old workout cannot set the goal', () async {
+      final harness = LiveGlanceFixture.create(recording: glanceRecording());
+      final runRead = Completer<WorkoutSetup?>();
+      final walkRead = Completer<WorkoutSetup?>();
+      when(
+        () => harness.setupStorage.read('run'),
+      ).thenAnswer((_) => runRead.future);
+      when(
+        () => harness.setupStorage.read('walk'),
+      ).thenAnswer((_) => walkRead.future);
+
+      final firstLoad = harness.controller.load();
+      harness.recording.value = glanceRecording(
+        sportId: 'walk',
+        elapsedSec: 1400,
+      );
+      final secondLoad = harness.controller.load();
+
+      expect(harness.controller.kmGoal, isNull);
+
+      walkRead.complete(
+        const WorkoutSetup(goal: DistanceGoal.distance, distanceM: 8000),
+      );
+      await secondLoad;
+      expect(harness.controller.kmGoal, 8);
+
+      runRead.complete(
+        const WorkoutSetup(goal: DistanceGoal.distance, distanceM: 5000),
+      );
+      await firstLoad;
+
+      expect(harness.controller.kmGoal, 8);
+    });
+
+    test('a second run of the same sport reads its own goal', () async {
+      final harness = LiveGlanceFixture.create(recording: glanceRecording());
+      var reads = 0;
+      when(() => harness.setupStorage.read('run')).thenAnswer((_) async {
+        reads++;
+        return reads == 1
+            ? const WorkoutSetup(goal: DistanceGoal.distance, distanceM: 5000)
+            : const WorkoutSetup(goal: DistanceGoal.distance, distanceM: 8000);
+      });
+
+      await harness.controller.load();
+      expect(harness.controller.kmGoal, 5);
+
+      harness.recording.value = glanceRecording(elapsedSec: 1300);
+      await harness.controller.load();
+
+      expect(harness.controller.kmGoal, 8);
+      verify(() => harness.setupStorage.read('run')).called(2);
+    });
+
+    test('a failed read is retried on the next recording change', () async {
+      final harness = LiveGlanceFixture.create(recording: glanceRecording());
+      var fail = true;
+      when(() => harness.setupStorage.read('run')).thenAnswer((_) async {
+        if (fail) throw StateError('storage unavailable');
+        return const WorkoutSetup(goal: DistanceGoal.distance, distanceM: 8000);
+      });
+      harness.init();
+      addTearDown(harness.dispose);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(harness.controller.kmGoal, isNull);
+
+      fail = false;
+      harness.recording.value = glanceRecording(
+        state: WorkoutSessionState.paused,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(harness.controller.kmGoal, 8);
     });
 
     test('a missing battery is left out', () async {
@@ -289,6 +367,17 @@ void main() {
 
       verify(() => harness.recorder.dismissStill()).called(1);
       expect(harness.answers.dismissed, isTrue);
+    });
+
+    test('a failed end is retried by the capsule action', () async {
+      final harness = LiveGlanceFixture.create(recording: glanceRecording());
+      harness.answers.notSaved.value = true;
+
+      expect(harness.controller.notSaved, isTrue);
+
+      await harness.controller.retry();
+
+      verify(() => harness.recorder.retryUpload()).called(1);
     });
   });
 

@@ -8,11 +8,15 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_capsule.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_copy.dart';
 
 import '../../../../support/getx_test_helpers.dart';
+import '../../workouts/live_distance_test_support.dart' as live_support;
 import '../live_glance_test_support.dart';
 
 Future<LiveGlanceFixture> _pump(
@@ -42,6 +46,7 @@ Future<LiveGlanceFixture> _pump(
 void main() {
   setUpAll(() {
     registerFallbackValue(DateTime.utc(2026));
+    registerFallbackValue(live_support.liveFallbackSession());
   });
   tearDown(resetGetx);
 
@@ -142,6 +147,88 @@ void main() {
     expect(find.text('Strength \u00b7 24:36'), findsOneWidget);
     expect(find.text('152 bpm'), findsOneWidget);
     expect(find.byType(FractionallySizedBox), findsNothing);
+  });
+
+  testWidgets('a failed end shows the row and retries the same workout', (
+    tester,
+  ) async {
+    final uploader = live_support.MockWorkoutSessionService();
+    final triedIds = <String>[];
+    var fail = false;
+    when(() => uploader.upsert(any(), any())).thenAnswer((invocation) async {
+      triedIds.add(invocation.positionalArguments[0] as String);
+      if (fail) throw StateError('upload unavailable');
+      return invocation.positionalArguments[1] as WorkoutSession;
+    });
+    final now = DateTime.utc(2026, 12, 11, 9);
+    final recorder = WorkoutRecorderService(
+      uploader: uploader,
+      fixtures: FixtureStore(bundle: live_support.bundledCapability()),
+      now: () => now,
+    );
+    final liveHr = live_support.MockLiveHrService();
+    final setupStorage = live_support.MockWorkoutSetupStorage();
+    final band = live_support.MockBandSessionService();
+    when(() => liveHr.state).thenReturn(
+      Rx<LiveHrState>(
+        LiveHrState(phase: LiveHrPhase.fresh, bpm: 152, sampledAt: now),
+      ),
+    );
+    when(() => liveHr.startMonitoring()).thenAnswer((_) async {});
+    when(() => liveHr.stopMonitoring()).thenAnswer((_) async {});
+    when(() => band.savedBattery()).thenAnswer((_) async => 84);
+    when(() => setupStorage.read(any())).thenAnswer((_) async => null);
+
+    final started = await recorder.start('run');
+    final clientId = started.clientId;
+    await recorder.lap();
+    final controller = LiveGlanceController(
+      recorder: recorder,
+      liveHr: liveHr,
+      setupStorage: setupStorage,
+      band: band,
+      now: () => now,
+    );
+
+    Get.put<LiveGlanceController>(controller);
+    addTearDown(controller.onClose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const SizedBox(
+          width: 360,
+          height: 760,
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: LiveGlanceCapsule(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(controller.state, LiveGlanceState.stillQuestion);
+
+    fail = true;
+    await tester.tap(find.text(LiveGlanceCopy.end));
+    await tester.pump();
+    await tester.pump();
+
+    expect(recorder.session?.state, WorkoutSessionState.finished);
+    expect(recorder.notSaved.value, isTrue);
+    expect(triedIds.last, clientId);
+    expect(find.text(LiveGlanceCopy.notSaved), findsOneWidget);
+
+    fail = false;
+    await tester.tap(find.text(LiveGlanceCopy.retry));
+    await tester.pump();
+
+    expect(recorder.notSaved.value, isFalse);
+    expect(triedIds.last, clientId);
+    expect(find.text(LiveGlanceCopy.notSaved), findsNothing);
   });
 
   testWidgets('tapping the body opens the live page for the sport', (

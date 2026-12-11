@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
@@ -108,6 +109,40 @@ void main() {
       expect(controller.status.value, LoadStatus.failed);
       expect(controller.session, isNull);
       verifyNever(() => harness.uploader.upsert(any(), any()));
+    });
+
+    test('reopening the page attaches to the running workout', () async {
+      final harness = await _loaded();
+      final first = harness.controller;
+      harness.clock.advance(const Duration(seconds: 60));
+      await first.lap();
+      await first.pause();
+      final startedAt = first.session?.startedAt;
+      final clientId = first.clientId;
+
+      final reopened = LiveModesController(
+        sport: sportById('strength')!,
+        recorder: harness.recorder,
+        liveHr: harness.liveHr,
+        band: harness.band,
+        setupStorage: harness.setupStorage,
+        notes: harness.notes,
+        profile: harness.profile,
+        now: () => harness.clock.now,
+      );
+      await reopened.load();
+
+      expect(reopened.session?.startedAt, startedAt);
+      expect(reopened.clientId, clientId);
+      expect(reopened.sessionState, WorkoutSessionState.paused);
+      expect(reopened.session!.laps, hasLength(first.session!.laps.length));
+      expect(reopened.session!.pauses, hasLength(1));
+      expect(reopened.status.value, LoadStatus.ready);
+
+      final ids = verify(
+        () => harness.uploader.upsert(captureAny(), any()),
+      ).captured.whereType<String>();
+      expect(ids, everyElement(clientId));
     });
 
     test('a notes failure keeps the page ready with no note', () async {

@@ -107,12 +107,11 @@ class LiveModesFixture {
       (_) async => UserProfileDetails(birthDate: DateTime.utc(1992, 6, 15)),
     );
 
-    final recorder = recorderFor(time, fixture: fixture);
+    final recorder = recorderFor(time, uploader: uploader, fixture: fixture);
     final controller = LiveModesController(
       sport: sportById(sportId)!,
       recorder: recorder,
       liveHr: liveHr,
-      uploader: uploader,
       band: band,
       setupStorage: setupStorage,
       notes: notes,
