@@ -3,11 +3,23 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
 import 'trends_recovery_fixtures.dart';
+
+/// The Pen's hand note line for the Stress frames.
+const stressNotes = DayNotes(
+  dayKey: recoveryDayKey,
+  notes: {
+    'trends.trends-stress.day': 'calm day',
+    'trends.trends-stress.w': 'calm week',
+    'trends.trends-stress.m': 'mostly low',
+    'trends.trends-stress.6m': 'calmer lately',
+  },
+);
 
 /// Puts a Stress controller loaded with the Pen's sample data.
 TrendsController stressController({required TrendPeriod period}) {
@@ -26,7 +38,7 @@ TrendsController stressController({required TrendPeriod period}) {
   }
   final controller = TrendsController(
     service,
-    notes: notesService(),
+    notes: notesService(stressNotes),
     today: () => recoveryDayKey,
   );
   controller.metric.value = TrendsMetric.stress;

@@ -13,10 +13,30 @@ import 'trends_recovery_fixtures.dart';
 
 const metricDayKey = recoveryDayKey;
 
-/// The Pen's hand note line for the Temp row's M frame.
-DayNotes tempNotes() => const DayNotes(
+/// The Pen's hand note line for every Trends metric row, one slot per period.
+DayNotes trendsNotes() => const DayNotes(
   dayKey: metricDayKey,
-  notes: {'trends.trends-temp.m': 'steady all month'},
+  notes: {
+    'trends.trends-hrv.day': 'steady at rest',
+    'trends.trends-hrv.w': 'above baseline',
+    'trends.trends-hrv.m': 'trending up',
+    'trends.trends-hrv.6m': 'slow rise',
+    'trends.trends-hrv-sdnn.w': 'in your range',
+    'trends.trends-hrv-sdnn.m': 'in your range',
+    'trends.trends-rhr.day': 'lower than usual',
+    'trends.trends-rhr.w': 'settled',
+    'trends.trends-rhr.m': 'two beats down',
+    'trends.trends-rhr.6m': 'drifting down',
+    'trends.trends-spo2.day': 'all night in range',
+    'trends.trends-spo2.w': 'all in range',
+    'trends.trends-spo2.m': 'steady oxygen',
+    'trends.trends-spo2.6m': 'no dips',
+    'trends.trends-breath.day': 'even all night',
+    'trends.trends-breath.w': 'steady nights',
+    'trends.trends-breath.m': 'even breathing',
+    'trends.trends-breath.6m': 'stable',
+    'trends.trends-temp.m': 'steady all month',
+  },
 );
 
 class MockYourNormalService extends Mock implements YourNormalService {}
@@ -169,7 +189,7 @@ TrendsController metricControllerSync({
 
   final controller = TrendsController(
     service,
-    notes: notesService(notes ?? tempNotes()),
+    notes: notesService(notes ?? trendsNotes()),
     today: () => metricDayKey,
     normal: _yourNormalService(),
   );

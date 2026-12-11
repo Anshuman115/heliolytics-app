@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
@@ -19,6 +20,13 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 const double _weekChartHeight = 120;
 const double _monthChartHeight = 110;
 const double _sixMonthChartHeight = 130;
+
+/// The height the Pen gives a hand note line, kept when the server has no
+/// line so the chart below stays in place.
+const double _noteSpace = 28;
+
+/// The row id the Trends Stress notes use in their slots.
+const String _noteRow = 'trends-stress';
 
 /// The hourly trace's bar area and intensity split, read off the Pen.
 const double _traceHeight = 60;
@@ -44,14 +52,17 @@ class StressTrendView extends StatelessWidget {
   }
 
   Widget _day(BuildContext context, StressDaySummary day) {
-    final note = _dayNote(day);
+    final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
         _dayHero(context, day),
         _gauge(context, day),
-        if (note != null) _note(context, note),
+        if (note == null)
+          const SizedBox(height: _noteSpace)
+        else
+          TdHandNote(note, size: TdHandNoteSize.h3),
         _dayChart(context, day),
         _zoneSplit(context, day),
       ],
@@ -63,11 +74,16 @@ class StressTrendView extends StatelessWidget {
     StressTrendSummary trend,
     TrendPeriod period,
   ) {
+    final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
         _rangeHero(context, period),
+        if (note == null)
+          const SizedBox(height: _noteSpace)
+        else
+          TdHandNote(note, size: TdHandNoteSize.h3),
         _chartCard(context, trend, period),
         _rangeStats(context),
       ],
@@ -681,16 +697,6 @@ class StressTrendView extends StatelessWidget {
     );
   }
 
-  Widget _note(BuildContext context, String text) => Text(
-    text,
-    style: TextStyle(
-      fontFamily: TdFont.fontHand,
-      fontSize: TdSize.fsH3,
-      fontWeight: TdWeight.fwSemibold,
-      color: context.td.acx,
-    ),
-  );
-
   Widget _caption(BuildContext context, String text) => Text(
     text,
     style: TextStyle(
@@ -707,12 +713,6 @@ class StressTrendView extends StatelessWidget {
       'EEE d MMM',
     ).format(dayKeyToDate(controller.dayKey.value)).toUpperCase();
     return controller.isToday ? 'TODAY · $label' : label;
-  }
-
-  String? _dayNote(StressDaySummary day) {
-    final average = day.average;
-    if (average == null) return null;
-    return stressZoneOf(average) == StressZone.low ? 'calm day' : null;
   }
 
   String _sleepSplitText(StressZoneBreakdown split) {

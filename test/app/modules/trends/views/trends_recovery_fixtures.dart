@@ -12,6 +12,16 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 
 const recoveryDayKey = '2026-11-30';
 
+/// The Pen's hand note line for the Recovery range frames.
+const recoveryNotes = DayNotes(
+  dayKey: recoveryDayKey,
+  notes: {
+    'trends.trends-recovery.w': '3 days off normal',
+    'trends.trends-recovery.m': '15 good days',
+    'trends.trends-recovery.6m': 'a steady climb',
+  },
+);
+
 class MockTrendsService extends Mock implements TrendsService {}
 
 class MockNotesService extends Mock implements NotesService {}
@@ -42,7 +52,7 @@ TrendsController recoveryController(TrendPeriod period) {
   }
   final controller = TrendsController(
     service,
-    notes: notesService(),
+    notes: notesService(recoveryNotes),
     today: () => recoveryDayKey,
   );
   controller.period.value = period;
