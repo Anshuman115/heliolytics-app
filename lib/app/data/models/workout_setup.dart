@@ -152,6 +152,102 @@ class WorkoutSetup {
   /// Whether the session offers to end when the user stops moving.
   final bool askToEnd;
 
+  static const Object _unset = Object();
+
+  /// A copy with the given values replaced. Nullable fields keep their value
+  /// unless a null is passed explicitly through the matching argument.
+  WorkoutSetup copyWith({
+    DistanceGoal? goal,
+    Object? distanceM = _unset,
+    Object? timeSec = _unset,
+    Object? zoneLow = _unset,
+    Object? zoneHigh = _unset,
+    Object? intervalReps = _unset,
+    Object? intervalRepDistanceM = _unset,
+    Object? intervalRestSec = _unset,
+    StrengthMode? strengthMode,
+    Object? strengthSets = _unset,
+    Object? strengthRestSec = _unset,
+    bool? trackSets,
+    bool? logReps,
+    bool? endRestEarly,
+    HiitMode? hiitMode,
+    Object? hiitRounds = _unset,
+    Object? hiitWorkSec = _unset,
+    Object? hiitRestSec = _unset,
+    Object? hiitPreset = _unset,
+    bool? warmUp,
+    GameMode? gameMode,
+    Object? gameSplit = _unset,
+    Object? periodMin = _unset,
+    Object? breakMin = _unset,
+    MindBodyMode? mindMode,
+    Object? mindTimeSec = _unset,
+    bool? quietStrap,
+    bool? outdoor,
+    bool? askToEnd,
+  }) {
+    return WorkoutSetup(
+      goal: goal ?? this.goal,
+      distanceM: identical(distanceM, _unset)
+          ? this.distanceM
+          : distanceM as int?,
+      timeSec: identical(timeSec, _unset) ? this.timeSec : timeSec as int?,
+      zoneLow: identical(zoneLow, _unset) ? this.zoneLow : zoneLow as int?,
+      zoneHigh: identical(zoneHigh, _unset) ? this.zoneHigh : zoneHigh as int?,
+      intervalReps: identical(intervalReps, _unset)
+          ? this.intervalReps
+          : intervalReps as int?,
+      intervalRepDistanceM: identical(intervalRepDistanceM, _unset)
+          ? this.intervalRepDistanceM
+          : intervalRepDistanceM as int?,
+      intervalRestSec: identical(intervalRestSec, _unset)
+          ? this.intervalRestSec
+          : intervalRestSec as int?,
+      strengthMode: strengthMode ?? this.strengthMode,
+      strengthSets: identical(strengthSets, _unset)
+          ? this.strengthSets
+          : strengthSets as int?,
+      strengthRestSec: identical(strengthRestSec, _unset)
+          ? this.strengthRestSec
+          : strengthRestSec as int?,
+      trackSets: trackSets ?? this.trackSets,
+      logReps: logReps ?? this.logReps,
+      endRestEarly: endRestEarly ?? this.endRestEarly,
+      hiitMode: hiitMode ?? this.hiitMode,
+      hiitRounds: identical(hiitRounds, _unset)
+          ? this.hiitRounds
+          : hiitRounds as int?,
+      hiitWorkSec: identical(hiitWorkSec, _unset)
+          ? this.hiitWorkSec
+          : hiitWorkSec as int?,
+      hiitRestSec: identical(hiitRestSec, _unset)
+          ? this.hiitRestSec
+          : hiitRestSec as int?,
+      hiitPreset: identical(hiitPreset, _unset)
+          ? this.hiitPreset
+          : hiitPreset as HiitPreset?,
+      warmUp: warmUp ?? this.warmUp,
+      gameMode: gameMode ?? this.gameMode,
+      gameSplit: identical(gameSplit, _unset)
+          ? this.gameSplit
+          : gameSplit as PeriodSplit?,
+      periodMin: identical(periodMin, _unset)
+          ? this.periodMin
+          : periodMin as int?,
+      breakMin: identical(breakMin, _unset)
+          ? this.breakMin
+          : breakMin as int?,
+      mindMode: mindMode ?? this.mindMode,
+      mindTimeSec: identical(mindTimeSec, _unset)
+          ? this.mindTimeSec
+          : mindTimeSec as int?,
+      quietStrap: quietStrap ?? this.quietStrap,
+      outdoor: outdoor ?? this.outdoor,
+      askToEnd: askToEnd ?? this.askToEnd,
+    );
+  }
+
   /// The setup Pen draws for [sport]'s family, with this sport's own values
   /// where Pen draws different ones for it.
   factory WorkoutSetup.defaultsFor(Sport sport) {

@@ -1,0 +1,217 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/interval_plan.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/workout_setup.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
+
+class MockReadyActivities extends Mock implements ActivitiesService {}
+
+class MockReadyPlans extends Mock implements WorkoutPlansService {}
+
+class MockReadySetupStorage extends Mock implements WorkoutSetupStorage {}
+
+class MockReadyNotes extends Mock implements NotesService {}
+
+class MockReadyLiveHr extends Mock implements LiveHrService {}
+
+class MockReadyBand extends Mock implements BandSessionService {}
+
+/// 11 December 2026, 06:00 UTC, which is 11:30 IST.
+DateTime readyNow() => DateTime.utc(2026, 12, 11, 6);
+
+const String readyDayKey = '2026-12-11';
+
+void registerReadyFallbacks() {
+  registerFallbackValue(const WorkoutSetup());
+  registerFallbackValue(
+    const IntervalPlan(id: '', name: '', reps: 1, restSec: 0, sportId: 'run'),
+  );
+}
+
+ActivityMetric readyWorkout({
+  required String sportId,
+  required DateTime startedAt,
+  int durationSec = 2700,
+  double? distanceM,
+  int? sets,
+  int? calories,
+  int? avgHr,
+  int? maxHr,
+  int? minHr,
+  String? id,
+  String dayKey = '',
+}) {
+  final sport = sportById(sportId)!;
+  return ActivityMetric(
+    kind: ActivityKind.workout,
+    dayKey: dayKey.isEmpty
+        ? startedAt.toIso8601String().substring(0, 10)
+        : dayKey,
+    startedAt: startedAt,
+    endedAt: startedAt.add(Duration(seconds: durationSec)),
+    durationSec: durationSec,
+    sportType: sport.strapType ?? 0,
+    sportName: '',
+    hasDetail: true,
+    id: id,
+    distanceM: distanceM,
+    sets: sets,
+    calories: calories,
+    avgHr: avgHr,
+    maxHr: maxHr,
+    minHr: minHr,
+    sportId: sportId,
+  );
+}
+
+IntervalPlan readyPlan({
+  String id = 'pln_tue',
+  String name = 'Tue intervals',
+  int reps = 6,
+  int? repDistanceM = 400,
+  int? repSec,
+  int restSec = 90,
+  String sportId = 'run',
+}) => IntervalPlan(
+  id: id,
+  name: name,
+  reps: reps,
+  repDistanceM: repDistanceM,
+  repSec: repSec,
+  restSec: restSec,
+  sportId: sportId,
+);
+
+WorkoutSetup readySetup(Sport sport, {WorkoutSetup? withValues}) =>
+    withValues ?? WorkoutSetup.defaultsFor(sport);
+
+/// The services behind one Ready controller, with a stub per card.
+class ReadyHarness {
+  ReadyHarness({
+    this.storedSetup,
+    List<ActivityMetric>? activities,
+    List<IntervalPlan>? plans,
+    Map<String, String>? notes,
+    LiveHrState? live,
+    this.battery = 84,
+    this.activitiesFail = false,
+    this.plansFail = false,
+    this.notesFail = false,
+    this.locationAllowed = true,
+    this.locationAfterRequest = true,
+    this.activitiesGate,
+    this.plansGate,
+    this.saveGate,
+  }) : activities = activities ?? const [],
+       plans = plans ?? const [],
+       notes = notes ?? const {} {
+    when(() => readActivities.fetchRange(any(), any())).thenAnswer((_) async {
+      final gate = activitiesGate;
+      if (gate != null) return gate.future;
+      if (activitiesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/activities',
+        );
+      }
+      return this.activities;
+    });
+    when(() => readPlans.fetch()).thenAnswer((_) async {
+      final gate = plansGate;
+      if (gate != null) return gate.future;
+      if (plansFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/workout-plans',
+        );
+      }
+      return this.plans;
+    });
+    when(() => readPlans.save(any())).thenAnswer((invocation) async {
+      final gate = saveGate;
+      final plan = invocation.positionalArguments.first as IntervalPlan;
+      sentPlan = plan;
+      if (gate != null) return gate.future;
+      return IntervalPlan(
+        id: 'pln_saved',
+        name: plan.name,
+        reps: plan.reps,
+        repDistanceM: plan.repDistanceM,
+        repSec: plan.repSec,
+        restSec: plan.restSec,
+        sportId: plan.sportId,
+      );
+    });
+    when(() => storage.read(any())).thenAnswer((_) async => storedSetup);
+    when(() => storage.save(any(), any())).thenAnswer((invocation) async {
+      savedSetup = invocation.positionalArguments[1] as WorkoutSetup;
+    });
+    when(() => readNotes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/day-notes',
+        );
+      }
+      return DayNotes(dayKey: readyDayKey, notes: this.notes);
+    });
+    when(() => band.savedBattery()).thenAnswer((_) async => battery);
+    when(() => liveHr.state).thenReturn(
+      (live ?? const LiveHrState(phase: LiveHrPhase.fresh, bpm: 64)).obs,
+    );
+    when(() => liveHr.startMonitoring()).thenAnswer((_) async {});
+    when(() => liveHr.stopMonitoring()).thenAnswer((_) async {});
+  }
+
+  final WorkoutSetup? storedSetup;
+  final List<ActivityMetric> activities;
+  final List<IntervalPlan> plans;
+  final Map<String, String> notes;
+  final int? battery;
+  final bool activitiesFail;
+  final bool plansFail;
+  final bool notesFail;
+  final bool locationAllowed;
+  final bool locationAfterRequest;
+  final Completer<List<ActivityMetric>>? activitiesGate;
+  final Completer<List<IntervalPlan>>? plansGate;
+  final Completer<IntervalPlan>? saveGate;
+
+  final readActivities = MockReadyActivities();
+  final readPlans = MockReadyPlans();
+  final storage = MockReadySetupStorage();
+  final readNotes = MockReadyNotes();
+  final liveHr = MockReadyLiveHr();
+  final band = MockReadyBand();
+
+  WorkoutSetup? savedSetup;
+  IntervalPlan? sentPlan;
+
+  ReadyController controller({Sport? sport, DateTime? now}) {
+    return ReadyController(
+      sport: sport ?? sportById('run')!,
+      activities: readActivities,
+      plans: readPlans,
+      setupStorage: storage,
+      notes: readNotes,
+      liveHr: liveHr,
+      band: band,
+      now: () => now ?? readyNow(),
+      locationAllowed: () async => locationAllowed,
+      requestLocationPermission: () async => locationAfterRequest,
+    );
+  }
+}
