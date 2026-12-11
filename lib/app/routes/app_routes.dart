@@ -43,6 +43,12 @@ abstract final class Routes {
   /// Today › All metrics.
   static const allMetrics = '/today/metrics';
 
+  /// Goals & recaps › Goals, the goal sheet drawn over the current page.
+  static const goals = '/goals';
+
+  /// Goals & recaps › Goals and bests.
+  static const goalsBests = '/goals/bests';
+
   static const workoutSportChooser = '/workouts/sport';
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';

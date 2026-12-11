@@ -51,6 +51,10 @@ import 'package:heliolytics/app/modules/all_metrics/bindings/all_metrics_binding
 import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_view.dart';
 import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
+import 'package:heliolytics/app/modules/goals/bindings/goals_and_bests_binding.dart';
+import 'package:heliolytics/app/modules/goals/bindings/goals_binding.dart';
+import 'package:heliolytics/app/modules/goals/views/goals_and_bests_view.dart';
+import 'package:heliolytics/app/modules/goals/views/goals_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/floors_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/on_your_feet_binding.dart';
@@ -119,11 +123,7 @@ abstract final class AppPages {
       () => const EnergyView(),
       binding: EnergyBinding(),
     ),
-    _page(
-      Routes.healthSteps,
-      () => const StepsView(),
-      binding: StepsBinding(),
-    ),
+    _page(Routes.healthSteps, () => const StepsView(), binding: StepsBinding()),
     _page(
       Routes.healthFloors,
       () => const FloorsView(),
@@ -143,6 +143,18 @@ abstract final class AppPages {
       Routes.allMetrics,
       () => const AllMetricsView(),
       binding: AllMetricsBinding(),
+    ),
+    _page(
+      Routes.goals,
+      () => const GoalsView(),
+      binding: GoalsBinding(),
+      opaque: false,
+      transition: Transition.noTransition,
+    ),
+    _page(
+      Routes.goalsBests,
+      () => const GoalsAndBestsView(),
+      binding: GoalsAndBestsBinding(),
     ),
     _page(
       Routes.workoutSportChooser,
@@ -220,10 +232,14 @@ abstract final class AppPages {
     String name,
     Widget Function() page, {
     Bindings? binding,
+    bool opaque = true,
+    Transition? transition,
   }) => GetPage(
     name: name,
     page: page,
     binding: binding,
+    opaque: opaque,
+    transition: transition,
     middlewares: [SetupGateMiddleware()],
   );
 }
