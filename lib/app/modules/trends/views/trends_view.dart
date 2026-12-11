@@ -12,6 +12,7 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 import 'package:heliolytics/app/modules/trends/views/breath_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/heart_rate_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/hrv_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/calories_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/load_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/recovery_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/rhr_trend_view.dart';
@@ -110,7 +111,7 @@ class TrendsView extends GetView<TrendsController> {
           TrendsMetric.breath => BreathTrendView(controller: controller),
           TrendsMetric.temp => TempTrendView(controller: controller),
           TrendsMetric.load => LoadTrendView(controller: controller),
-          TrendsMetric.calories ||
+          TrendsMetric.calories => CaloriesTrendView(controller: controller),
           TrendsMetric.avgHr ||
           TrendsMetric.efficiency ||
           TrendsMetric.sleepHrs ||

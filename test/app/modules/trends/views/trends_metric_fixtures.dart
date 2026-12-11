@@ -29,6 +29,12 @@ DayNotes loadNotes() => const DayNotes(
   },
 );
 
+/// The Pen's hand note line under the Calories Day rows.
+DayNotes caloriesNotes() => const DayNotes(
+  dayKey: metricDayKey,
+  notes: {'trends.trends-calories.day': 'two sessions logged'},
+);
+
 class MockYourNormalService extends Mock implements YourNormalService {}
 
 /// The Pen's usual bands. HRV comes from the info sheet (38–48 ms). RHR is
@@ -157,6 +163,19 @@ TrendsController metricControllerSync({
         tempTrendFixture(invocation.namedArguments[#period] as TrendPeriod),
   );
   when(() => service.loadDay(any())).thenAnswer((_) async => loadDayFixture());
+  when(
+    () => service.caloriesDay(any()),
+  ).thenAnswer((_) async => caloriesDayFixture());
+  when(
+    () => service.caloriesTrend(
+      dayKey: any(named: 'dayKey'),
+      period: any(named: 'period'),
+    ),
+  ).thenAnswer(
+    (invocation) async => caloriesTrendFixture(
+      invocation.namedArguments[#period] as TrendPeriod,
+    ),
+  );
   when(
     () => service.loadTrend(
       dayKey: any(named: 'dayKey'),
@@ -805,4 +824,98 @@ List<double?> _loadBucket({
   ...List<double>.filled(fair, fairValue),
   ...List<double>.filled(low, 2.6),
   if (tail != null) tail,
+];
+
+CaloriesDaySummary caloriesDayFixture() => const CaloriesDaySummary(
+  metric: MetricDaySummary(
+    dayKey: metricDayKey,
+    value: 540,
+    average: 412,
+    delta: 128,
+  ),
+  workoutCount: 2,
+  dayTotalKcal: 2480,
+  workouts: [
+    WorkoutCalories(sportName: 'Running', kcal: 412),
+    WorkoutCalories(sportName: 'Yoga', kcal: 128),
+  ],
+);
+
+MetricTrendSummary caloriesTrendFixture(TrendPeriod period) => switch (period) {
+  TrendPeriod.day => throw ArgumentError('Day uses caloriesDayFixture'),
+  TrendPeriod.week => _bandedTrend(
+    from: '2026-11-24',
+    average: 442,
+    today: 578,
+    min: 286,
+    max: 578,
+    days: 7,
+    dailyValues: _weekCaloriesValues(),
+    line: const [286, 487, 402, 529, 450, 365, 578],
+  ),
+  TrendPeriod.month => _bandedTrend(
+    from: '2026-11-01',
+    average: 412,
+    today: 540,
+    min: 125,
+    max: 575,
+    days: 30,
+    dailyValues: _monthCaloriesValues(),
+    line: [for (final value in _monthCaloriesValues()) value ?? 0],
+  ),
+  TrendPeriod.sixMonths => _bandedTrend(
+    from: '2026-06-04',
+    average: 432,
+    today: 578,
+    min: 100,
+    max: 578,
+    days: 180,
+    dailyValues: _sixMonthCaloriesValues(),
+    line: const [
+      268, 463, 292, 480, 519, 451, 280, 470, 548, 390, 554, 532,
+    ],
+  ),
+};
+
+/// Seven days with 2 big days, 4 in band and 1 low, matching the Pen tiles.
+List<double?> _weekCaloriesValues() => const [286, 487, 402, 529, 450, 365, 578];
+
+/// Thirty days whose bands follow the Pen dot strip and whose bars keep the
+/// Pen heights: 13 big days, 15 in band and 2 low.
+List<double?> _monthCaloriesValues() => const [
+  125, 300, 300, 500, 159, 320, 500, 330, 300, 505,
+  320, 510, 310, 330, 500, 320, 505, 330, 510, 320,
+  300, 500, 505, 330, 315, 500, 560, 340, 505, 575,
+];
+
+/// 180 days whose twelve buckets read low, fair, low, fair, good, fair, low,
+/// fair, good, fair, good, good. The day counts stay 52 big, 78 in band and
+/// 50 low like the Pen tiles.
+List<double?> _sixMonthCaloriesValues() => [
+  ...List<double>.filled(15, 268),
+  ...List<double>.filled(14, 480),
+  225,
+  ...List<double>.filled(15, 292),
+  ...List<double>.filled(14, 498),
+  225,
+  ...List<double>.filled(13, 530),
+  450,
+  450,
+  ...List<double>.filled(14, 467),
+  225,
+  ...List<double>.filled(15, 280),
+  ...List<double>.filled(14, 487.5),
+  225,
+  ...List<double>.filled(13, 560),
+  470,
+  470,
+  ...List<double>.filled(14, 402),
+  225,
+  ...List<double>.filled(13, 578),
+  400,
+  400,
+  ...List<double>.filled(12, 540),
+  578,
+  460,
+  460,
 ];
