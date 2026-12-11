@@ -1,5 +1,6 @@
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// Activities from `GET /api/activities` and one workout's detail from
@@ -34,7 +35,7 @@ class ActivitiesService extends ApiService {
   /// One workout's detail. The route is not served yet, so its fixture stands
   /// in on a 404 without an error body.
   Future<ActivityDetail> fetchDetail(String id) async {
-    final path = '/api/activities/$id';
+    final path = '/api/activities/${ApiPath.segment(id)}';
     final data = await getJsonObjectOrFixture(path, fixture: detailFixture);
     return parseModel(path, () => ActivityDetail.fromJson(data));
   }

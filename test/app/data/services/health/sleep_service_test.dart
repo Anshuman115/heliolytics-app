@@ -374,6 +374,37 @@ void main() {
       expect(times.stageMin!.deep, 92);
     });
 
+    test('an id with reserved punctuation stays one path segment', () async {
+      final mocked = _mockDio();
+      const id = 'a/b?c#d%';
+      final encoded = Uri.encodeComponent(id);
+      mocked.adapter.onGet('$_baseUrl/api/sleep/$encoded', (server) {
+        server.reply(200, {
+          'id': id,
+          'dayKey': '2026-12-05',
+          'nap': false,
+          'start': '2026-12-05T17:28:00Z',
+          'end': '2026-12-06T01:14:00Z',
+          'originalStart': '2026-12-05T17:28:00Z',
+          'originalEnd': '2026-12-06T01:14:00Z',
+          'edited': false,
+          'score': 80,
+          'efficiencyPct': 91,
+          'stageMin': {'deep': 92, 'rem': 104, 'light': 243, 'wake': 18},
+        });
+      });
+
+      final times = await _service(mocked.dio).fetchTimes(id);
+
+      expect(mocked.requests.single.uri.path, '/api/sleep/$encoded');
+      expect(mocked.requests.single.uri.pathSegments, [
+        'api',
+        'sleep',
+        'a/b?c#d%',
+      ]);
+      expect(times.id, id);
+    });
+
     test('a session server error is not replaced by the fixture', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_sessionRoute, (server) => server.reply(500, null));

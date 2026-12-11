@@ -1,9 +1,32 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
+
+/// A capability fixture was requested by a build that must not serve fixtures.
+class CapabilityUnavailable implements Exception {
+  const CapabilityUnavailable(this.name);
+
+  final String name;
+
+  @override
+  String toString() => 'CapabilityUnavailable: $name';
+}
+
+/// The capability fixture [name] from [store], or [CapabilityUnavailable] when
+/// fixtures are not allowed in this build. Route and capability fixtures exist
+/// only in debug builds and tests.
+Future<Map<String, dynamic>> gatedCapability(
+  FixtureStore store,
+  String name, {
+  bool allowed = kDebugMode,
+}) async {
+  if (!allowed) throw CapabilityUnavailable(name);
+  return store.capability(name);
+}
 
 /// A fixture the app expected to be bundled could not be loaded.
 class FixtureMissingError extends Error {

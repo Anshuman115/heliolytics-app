@@ -83,28 +83,39 @@ class AppLogger {
     }
   }
 
+  /// The settings every HTTP log uses: bodies and headers are never logged,
+  /// in any build, so private write bodies and health values never enter the
+  /// Talker history that gets persisted to disk. Method, URL, status and
+  /// timing still log.
+  @visibleForTesting
+  static const TalkerDioLoggerSettings httpLogSettings =
+      TalkerDioLoggerSettings(
+        printRequestData: false,
+        printResponseData: false,
+        printErrorData: false,
+        printRequestHeaders: false,
+        printResponseHeaders: false,
+        printErrorHeaders: false,
+        printResponseMessage: true,
+        hiddenHeaders: _hiddenHeaders,
+      );
+
   /// Interceptor that logs HTTP calls into [talker]; attach it to a Dio.
-  ///
-  /// Response bodies carry parsed health metrics (PHI). Full bodies are shown
-  /// in the debug console for local development, but never enter the message
-  /// text that gets persisted to disk in release — printResponseData off means
-  /// TalkerDioLogger never formats body content into generateTextMessage() at
-  /// all, so there's nothing for _PersistingObserver to write. Status, URL,
-  /// timing, and headers (already redacted via hiddenHeaders for the ones that
-  /// matter) still log either way — only the metric values themselves drop in
-  /// release.
-  Interceptor get httpLogInterceptor => TalkerDioLogger(
-    talker: _talker,
-    settings: const TalkerDioLoggerSettings(
-      printRequestHeaders: true,
-      printResponseHeaders: false,
-      printResponseMessage: true,
-      printResponseData: !kReleaseMode,
-      printErrorHeaders: true,
-      hiddenHeaders: _hiddenHeaders,
-    ),
-  );
+  Interceptor get httpLogInterceptor =>
+      TalkerDioLogger(talker: _talker, settings: httpLogSettings);
 }
+
+/// The longest message [LogFileStore] receives. Longer events keep their first
+/// [persistedLogMessageMaxChars] characters and a marker.
+const int persistedLogMessageMaxChars = 2000;
+
+/// [message] as it is persisted: uncut when short, otherwise its first
+/// [persistedLogMessageMaxChars] characters plus ` [truncated]`.
+@visibleForTesting
+String persistedLogMessage(String message) => message.length <=
+        persistedLogMessageMaxChars
+    ? message
+    : '${message.substring(0, persistedLogMessageMaxChars)} [truncated]';
 
 /// Writes every Talker event to disk as one JSON-line, best-effort.
 /// Skips writes while [isReplaying] is true, so replaying persisted
@@ -121,7 +132,7 @@ class _PersistingObserver extends TalkerObserver {
       jsonEncode({
         'ts': log.time.toIso8601String(),
         'level': log.logLevel?.name ?? 'info',
-        'message': log.generateTextMessage(),
+        'message': persistedLogMessage(log.generateTextMessage()),
       }),
     );
   }

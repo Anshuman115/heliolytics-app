@@ -145,7 +145,7 @@ class WorkoutRecorderService extends GetxService {
   Future<void> load() async {
     if (_seed != null) return;
     _seed = WorkoutRecordingSeed.fromJson(
-      await _fixtures.capability(capability),
+      await gatedCapability(_fixtures, capability),
     );
   }
 

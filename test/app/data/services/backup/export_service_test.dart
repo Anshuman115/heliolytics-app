@@ -80,6 +80,20 @@ void main() {
       expect(job.lastCopy!.sizeBytes, 14200000);
     });
 
+    test('an id with reserved punctuation stays one path segment', () async {
+      final dio = _dio();
+      const id = 'a/b?c#d%';
+      final encoded = Uri.encodeComponent(id);
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/exports/$encoded',
+        (server) => server.reply(200, {..._job, 'jobId': id}),
+      );
+
+      final job = await _service(dio).status(id);
+
+      expect(job.jobId, id);
+    });
+
     test('a server error is not replaced by the fixture', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onGet(
@@ -115,7 +129,7 @@ void main() {
       expect(job.tables, ['heart_rate', 'sleep_session', 'stress']);
     });
 
-    test('a 404 on the start reads the route fixture', () async {
+    test('a 404 on the start is not replaced by the fixture', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onPost(
         '$_baseUrl/api/exports',
@@ -123,11 +137,17 @@ void main() {
         data: Matchers.any,
       );
 
-      final job = await _service(dio).startDaily();
-
-      expect(job.jobId, 'exp_01');
-      expect(job.state, ExportState.ready);
-      expect(job.runs30, hasLength(6));
+      await expectLater(
+        _service(dio).startDaily(),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+        reason: 'a write must never report a fixture as success',
+      );
     });
 
     test(
@@ -173,7 +193,7 @@ void main() {
       expect(job.error, 'cancelled');
     });
 
-    test('a 404 on cancel reads the cancelled fixture', () async {
+    test('a 404 on cancel is not replaced by the fixture', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onPost(
         '$_baseUrl/api/exports/exp_09/cancel',
@@ -181,11 +201,17 @@ void main() {
         data: Matchers.any,
       );
 
-      final job = await _service(dio).cancel('exp_09');
-
-      expect(job.state, ExportState.failed);
-      expect(job.error, 'cancelled');
-      expect(job.percent, 62);
+      await expectLater(
+        _service(dio).cancel('exp_09'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+        reason: 'a write must never report a fixture as success',
+      );
     });
 
     test('a server error on cancel is not replaced by the fixture', () async {
