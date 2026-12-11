@@ -20,27 +20,29 @@ import 'package:heliolytics/app/modules/today/controllers/today_controller.dart'
 class TodayBinding extends Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<TodayController>(
-      () => TodayController(
-        metrics: Get.find<DailyMetricsService>(),
-        sleep: Get.find<SleepService>(),
-        activities: Get.find<ActivitiesService>(),
-        normal: Get.find<YourNormalService>(),
-        notes: Get.find<NotesService>(),
-        trends: TrendsService(
-          dailyMetrics: Get.find<DailyMetricsService>(),
-          series: Get.find<MetricSeriesService>(),
-          sleep: Get.find<SleepService>(),
-          activities: Get.find<ActivitiesService>(),
-        ),
-        auth: Get.find<AuthKeyStorage>(),
-        band: Get.find<BandSessionService>(),
-        sync: Get.find<SyncOrchestratorService>(),
-        cache: Get.find<DailyBundleCacheStorage>(),
-        config: Get.find<ApiConfigStorage>(),
-        connectivity: Get.find<ConnectivityState>(),
-        reminder: Get.find<WindDownReminderStorage>(),
-      ),
-    );
+    Get.lazyPut<TodayController>(create);
   }
+
+  /// The controller over the services main.dart registers. The shell's home
+  /// tab builds its own tagged one from here.
+  static TodayController create() => TodayController(
+    metrics: Get.find<DailyMetricsService>(),
+    sleep: Get.find<SleepService>(),
+    activities: Get.find<ActivitiesService>(),
+    normal: Get.find<YourNormalService>(),
+    notes: Get.find<NotesService>(),
+    trends: TrendsService(
+      dailyMetrics: Get.find<DailyMetricsService>(),
+      series: Get.find<MetricSeriesService>(),
+      sleep: Get.find<SleepService>(),
+      activities: Get.find<ActivitiesService>(),
+    ),
+    auth: Get.find<AuthKeyStorage>(),
+    band: Get.find<BandSessionService>(),
+    sync: Get.find<SyncOrchestratorService>(),
+    cache: Get.find<DailyBundleCacheStorage>(),
+    config: Get.find<ApiConfigStorage>(),
+    connectivity: Get.find<ConnectivityState>(),
+    reminder: Get.find<WindDownReminderStorage>(),
+  );
 }

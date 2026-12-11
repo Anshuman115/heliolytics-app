@@ -249,15 +249,18 @@ class TodayStageStrip extends StatelessWidget {
 
 /// One activity row: sport, start and distance, then its length.
 class TodayActivityRow extends StatelessWidget {
-  const TodayActivityRow({super.key, required this.activity});
+  const TodayActivityRow({super.key, required this.activity, this.onTap});
 
   final ActivityMetric activity;
+
+  /// Opens the day's activity page; null keeps the row still.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     final distance = activity.distanceM;
-    return SizedBox(
+    final row = SizedBox(
       height: TdSize.sp24 + TdSize.sp1,
       child: Row(
         spacing: TdSize.sp8,
@@ -300,6 +303,13 @@ class TodayActivityRow extends StatelessWidget {
         ],
       ),
     );
+    final tap = onTap;
+    if (tap == null) return row;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: tap,
+      child: row,
+    );
   }
 
   /// Pen draws footprints for runs and walks and a bike for rides.
@@ -314,7 +324,10 @@ class TodayActivityRow extends StatelessWidget {
 /// The day without a workout: what the strap is doing about it and the entry
 /// to add one by hand.
 class TodayEmptyActivities extends StatelessWidget {
-  const TodayEmptyActivities({super.key});
+  const TodayEmptyActivities({super.key, this.onAdd});
+
+  /// The shell's way into the activity tab; null keeps the chip inert.
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -346,7 +359,7 @@ class TodayEmptyActivities extends StatelessWidget {
               ],
             ),
           ),
-          const TodayInkChip(label: TodayCopy.add),
+          TodayInkChip(label: TodayCopy.add, onTap: onAdd),
         ],
       ),
     );

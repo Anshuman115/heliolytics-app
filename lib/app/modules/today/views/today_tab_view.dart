@@ -1,0 +1,50 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/modules/today/bindings/today_binding.dart';
+import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
+import 'package:heliolytics/app/modules/today/views/today_view.dart';
+
+/// The Today page as the shell's home tab shows it.
+///
+/// The tab keeps its own tagged controller so a Today page opened later never
+/// picks it up.
+class TodayTabView extends StatefulWidget {
+  const TodayTabView({super.key, this.onOpenSettings, this.onOpenActivity});
+
+  /// The shell's way into Cloud API settings.
+  final VoidCallback? onOpenSettings;
+
+  /// The shell's way into the activity tab.
+  final VoidCallback? onOpenActivity;
+
+  @override
+  State<TodayTabView> createState() => _TodayTabViewState();
+}
+
+class _TodayTabViewState extends State<TodayTabView> {
+  static const String _tag = 'today-tab';
+
+  final TodayController _controller = TodayBinding.create();
+
+  @override
+  void initState() {
+    super.initState();
+    Get.put<TodayController>(_controller, tag: _tag);
+  }
+
+  @override
+  void dispose() {
+    Get.delete<TodayController>(tag: _tag, force: true);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TodayView(
+    tag: _tag,
+    onOpenSettings: widget.onOpenSettings,
+    onOpenActivity: widget.onOpenActivity,
+  );
+}

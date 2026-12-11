@@ -306,9 +306,20 @@ class TodayEveningStressCard extends StatelessWidget {
 
 /// The day so far: load, steps and calories, then the activities.
 class TodayEveningDayCard extends StatelessWidget {
-  const TodayEveningDayCard({super.key, required this.controller});
+  const TodayEveningDayCard({
+    super.key,
+    required this.controller,
+    this.onAdd,
+    this.onActivityTap,
+  });
 
   final TodayController controller;
+
+  /// The shell's way into the activity tab from the empty day card.
+  final VoidCallback? onAdd;
+
+  /// Opens the day's activity page from any row.
+  final VoidCallback? onActivityTap;
 
   @override
   Widget build(BuildContext context) {
@@ -371,10 +382,10 @@ class TodayEveningDayCard extends StatelessWidget {
           ],
         ),
         if (controller.activities.isEmpty)
-          const TodayEmptyActivities()
+          TodayEmptyActivities(onAdd: onAdd)
         else
           for (final activity in controller.activities)
-            TodayActivityRow(activity: activity),
+            TodayActivityRow(activity: activity, onTap: onActivityTap),
       ],
     );
   }

@@ -24,6 +24,7 @@ class TodayHero extends StatelessWidget {
     required this.controller,
     this.mode = TodayHeroMode.score,
     this.showTag = true,
+    this.onTap,
   });
 
   final TodayController controller;
@@ -32,6 +33,10 @@ class TodayHero extends StatelessWidget {
   /// Draws the `+ tag` entry in the foot. The sheet and dialog frames leave
   /// it out.
   final bool showTag;
+
+  /// Opens the recovery page. The foot stays outside the tap: its entries are
+  /// their own targets.
+  final VoidCallback? onTap;
 
   bool get _learning => mode == TodayHeroMode.learning;
 
@@ -47,12 +52,10 @@ class TodayHero extends StatelessWidget {
       TodayHeroMode.stale => TodayCopy.staleNote,
       TodayHeroMode.pastDay => controller.displayedShortDay,
     };
-    return TodayCard(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp12,
-        horizontal: TdSize.sp16,
-      ),
-      gap: _learning ? TdSize.sp7 : TdSize.sp6,
+    final gap = _learning ? TdSize.sp7 : TdSize.sp6;
+    final sections = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: gap,
       children: [
         SizedBox(
           height: TdSize.sp22,
@@ -84,6 +87,24 @@ class TodayHero extends StatelessWidget {
             _ => _dots(context),
           },
         ),
+      ],
+    );
+    final tap = onTap;
+    return TodayCard(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp12,
+        horizontal: TdSize.sp16,
+      ),
+      gap: gap,
+      children: [
+        if (tap == null)
+          sections
+        else
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: tap,
+            child: sections,
+          ),
         SizedBox(
           height: TdSize.sp20 + TdSize.sp10,
           child: Row(

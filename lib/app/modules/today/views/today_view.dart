@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
@@ -22,7 +23,50 @@ import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
 /// Today: the morning's readiness and vitals, last night's sleep, the week's
 /// load, the day's stress and activities, plus the strap's battery.
 class TodayView extends GetView<TodayController> {
-  const TodayView({super.key});
+  const TodayView({
+    super.key,
+    this.tag,
+    this.onOpenSettings,
+    this.onOpenActivity,
+  });
+
+  /// The shell's home tab keeps its controller under a tag; null finds the
+  /// untagged route controller.
+  @override
+  final String? tag;
+
+  /// The shell's way into Cloud API settings, drawn on the strip and the
+  /// failed card.
+  final VoidCallback? onOpenSettings;
+
+  /// The shell's way into the activity tab, drawn on the empty day card.
+  final VoidCallback? onOpenActivity;
+
+  /// The strap's battery page, opened from the low battery notice.
+  void _openStrap() => Get.toNamed<void>(Routes.strap);
+
+  /// The recovery page for the day on screen.
+  void _openRecovery() =>
+      Get.toNamed<void>(Routes.recovery(controller.displayedDayKey));
+
+  /// The body page for the day on screen.
+  void _openBody() =>
+      Get.toNamed<void>(Routes.body(controller.displayedDayKey));
+
+  /// The stress page for the day on screen.
+  void _openStress() =>
+      Get.toNamed<void>(Routes.stress(controller.displayedDayKey));
+
+  /// The activity page for the day on screen.
+  void _openActivityDay() =>
+      Get.toNamed<void>(Routes.activityDay(controller.displayedDayKey));
+
+  /// Wraps [child] so a tap opens its page.
+  Widget _opens(Widget child, VoidCallback onTap) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: child,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -133,6 +177,7 @@ class TodayView extends GetView<TodayController> {
       title: TodayCopy.batteryLow,
       subtitle: TodayCopy.batteryLine(controller.batteryPercent.value),
       actionLabel: TodayCopy.battery,
+      onAction: _openStrap,
       size: TdBannerSize.notice,
       actionAccent: true,
     ),
@@ -325,8 +370,12 @@ class TodayView extends GetView<TodayController> {
       spacing: TdSize.sp12,
       children: [
         TodayWindDownCard(controller: controller, phase: phase),
-        TodayEveningStressCard(controller: controller),
-        TodayEveningDayCard(controller: controller),
+        _opens(TodayEveningStressCard(controller: controller), _openStress),
+        TodayEveningDayCard(
+          controller: controller,
+          onAdd: onOpenActivity,
+          onActivityTap: _openActivityDay,
+        ),
         if (phase == TodayEveningPhase.windDownSoon)
           TodayLastNightCard(controller: controller)
         else
@@ -342,11 +391,19 @@ class TodayView extends GetView<TodayController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: gap,
       children: [
-        TodayHero(controller: controller, mode: hero),
+        TodayHero(
+          controller: controller,
+          mode: hero,
+          onTap: _openRecovery,
+        ),
         TodaySleepLoad(controller: controller),
-        TodayBodyCard(controller: controller),
-        TodayStressCard(controller: controller),
-        TodayDayCard(controller: controller),
+        _opens(TodayBodyCard(controller: controller), _openBody),
+        _opens(TodayStressCard(controller: controller), _openStress),
+        TodayDayCard(
+          controller: controller,
+          onAdd: onOpenActivity,
+          onActivityTap: _openActivityDay,
+        ),
       ],
     ),
   );
@@ -365,10 +422,19 @@ class TodayView extends GetView<TodayController> {
           action: TodayCopy.sync,
           onAction: controller.syncNow,
         ),
-        TodayHero(controller: controller, mode: TodayHeroMode.stale),
+        TodayHero(
+          controller: controller,
+          mode: TodayHeroMode.stale,
+          onTap: _openRecovery,
+        ),
         TodaySleepLoad(controller: controller, dimmed: true),
-        TodayBodyCard(controller: controller, stale: true),
-        TodayDayCard(controller: controller, stale: true),
+        _opens(TodayBodyCard(controller: controller, stale: true), _openBody),
+        TodayDayCard(
+          controller: controller,
+          stale: true,
+          onAdd: onOpenActivity,
+          onActivityTap: _openActivityDay,
+        ),
       ],
     ),
   );
@@ -383,7 +449,11 @@ class TodayView extends GetView<TodayController> {
         TodayHero(controller: controller, showTag: false),
         TodaySleepLoad(controller: controller),
         TodayBodyCard(controller: controller),
-        TodayDayCard(controller: controller, showEdit: false),
+        TodayDayCard(
+          controller: controller,
+          showEdit: false,
+          onAdd: onOpenActivity,
+        ),
       ],
     ),
   );
@@ -397,11 +467,15 @@ class TodayView extends GetView<TodayController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp6,
             children: [
-              const TodayCloudStrip(),
-              TodayHero(controller: controller),
+              TodayCloudStrip(onSetUp: onOpenSettings),
+              TodayHero(controller: controller, onTap: _openRecovery),
               TodaySleepLoad(controller: controller),
-              TodayBodyCard(controller: controller),
-              TodayDayCard(controller: controller),
+              _opens(TodayBodyCard(controller: controller), _openBody),
+              TodayDayCard(
+                controller: controller,
+                onAdd: onOpenActivity,
+                onActivityTap: _openActivityDay,
+              ),
             ],
           ),
         )
@@ -411,8 +485,12 @@ class TodayView extends GetView<TodayController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp6,
             children: [
-              const TodayCloudStrip(),
-              TodayHero(controller: controller, mode: TodayHeroMode.empty),
+              TodayCloudStrip(onSetUp: onOpenSettings),
+              TodayHero(
+                controller: controller,
+                mode: TodayHeroMode.empty,
+                onTap: _openRecovery,
+              ),
               TodaySyncCard(onSync: controller.syncNow),
               const TodayAfterSyncCard(),
             ],
@@ -426,7 +504,10 @@ class TodayView extends GetView<TodayController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp6,
       children: [
-        TodayErrorCard(onRetry: controller.load),
+        TodayErrorCard(
+          onRetry: controller.load,
+          onCloudSettings: onOpenSettings,
+        ),
         TodayWaitingCard(
           waitingDays: controller.notSyncedDays,
           lastGoodDay: controller.newestSavedShortDay,
@@ -443,7 +524,11 @@ class TodayView extends GetView<TodayController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp6,
       children: [
-        TodayHero(controller: controller, mode: TodayHeroMode.empty),
+        TodayHero(
+          controller: controller,
+          mode: TodayHeroMode.empty,
+          onTap: _openRecovery,
+        ),
         TodaySyncCard(onSync: controller.syncNow),
         const TodayAfterSyncCard(),
       ],
