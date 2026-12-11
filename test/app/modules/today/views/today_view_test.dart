@@ -55,6 +55,15 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
+Future<void> _systemBack(WidgetTester tester) async {
+  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+    'flutter/navigation',
+    const JSONMethodCodec().encodeMethodCall(const MethodCall('popRoute')),
+    (_) {},
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() {
     registerFallbackValue(const DayBundle());
@@ -240,5 +249,159 @@ void main() {
     expect(find.text('Good'), findsOneWidget);
     expect(find.text('Fair'), findsOneWidget);
     expect(find.text('Low'), findsOneWidget);
+  });
+
+  testWidgets('a night without a session says so on the sleep card', (
+    tester,
+  ) async {
+    await _pump(tester, penNoSleep());
+
+    expect(find.text('\u2014'), findsOneWidget);
+    expect(find.text('Not worn'), findsOneWidget);
+    expect(find.text('No session'), findsOneWidget);
+    expect(find.text('7h 46m'), findsNothing);
+    expect(find.text('22:58 \u2013 06:44'), findsNothing);
+    expect(find.text('no night'), findsOneWidget);
+  });
+
+  testWidgets('a day without a workout offers to add one', (tester) async {
+    await _pump(tester, penNoActivities());
+
+    expect(find.text('DAY'), findsOneWidget);
+    expect(find.text('No activities'), findsOneWidget);
+    expect(find.text('Auto-detect is on'), findsOneWidget);
+    expect(find.text('Add'), findsOneWidget);
+    expect(find.text('Running'), findsNothing);
+    expect(find.text('2,480 kcal'), findsOneWidget);
+  });
+
+  testWidgets('missing overnight readings are counted on the hero and body', (
+    tester,
+  ) async {
+    await _pump(tester, penPartialSignals());
+
+    expect(find.text('3 signals'), findsOneWidget);
+    expect(find.text('74'), findsOneWidget);
+    expect(find.text('Train'), findsOneWidget);
+    expect(find.text('2 missing'), findsOneWidget);
+    expect(find.text('HRV'), findsOneWidget);
+    expect(find.text('SpO2'), findsOneWidget);
+    expect(find.text('57'), findsOneWidget);
+    expect(find.text('14.8'), findsOneWidget);
+    expect(find.text('\u2014'), findsNWidgets(2));
+  });
+
+  testWidgets('a stale day says how old it is and drops the stress strip', (
+    tester,
+  ) async {
+    await _pump(tester, penStale());
+
+    expect(find.text('2d ago'), findsOneWidget);
+    expect(find.text('Not synced 2 days'), findsOneWidget);
+    expect(find.text('Showing Sat 28'), findsOneWidget);
+    expect(find.text('Sync'), findsOneWidget);
+    expect(find.text('Stale'), findsOneWidget);
+    expect(find.text('stale'), findsOneWidget);
+    expect(find.text('STRESS'), findsNothing);
+    expect(find.text('Low \u00b7 32'), findsNothing);
+    expect(find.text('HRV'), findsOneWidget);
+    expect(find.text('49'), findsOneWidget);
+    expect(find.text('Sat 28'), findsWidgets);
+  });
+
+  testWidgets('a past day offers a way back to today and says ACTIVITIES', (
+    tester,
+  ) async {
+    await _pump(tester, penPastDay());
+
+    expect(find.text('Sat 28 Nov'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('ACTIVITIES'), findsOneWidget);
+    expect(find.text('2,240 kcal'), findsOneWidget);
+    expect(find.text('07:40 \u00b7 6.0 km'), findsOneWidget);
+    expect(find.text('18:30'), findsOneWidget);
+    expect(find.textContaining('5.2 km'), findsNothing);
+
+    await tester.tap(find.text('Today'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mon 30 Nov'), findsOneWidget);
+  });
+
+  testWidgets('the calendar sheet closes with Done', (tester) async {
+    await _pump(tester, penCalendarSheet());
+
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('31'), findsOneWidget);
+    expect(find.text('Future days disabled'), findsOneWidget);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('December 2026'), findsNothing);
+    expect(find.text('Future days disabled'), findsNothing);
+    expect(find.text('+ tag'), findsOneWidget);
+  });
+
+  testWidgets('the Bluetooth dialog closes with Later', (tester) async {
+    await _pump(tester, penBluetoothOff());
+
+    expect(find.text('Bluetooth is off'), findsOneWidget);
+    expect(find.text('Turn on Bluetooth to sync.'), findsOneWidget);
+    expect(find.text('Turn on'), findsOneWidget);
+    expect(find.text('+ tag'), findsNothing);
+
+    await tester.tap(find.text('Later'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bluetooth is off'), findsNothing);
+    expect(find.text('+ tag'), findsOneWidget);
+  });
+
+  testWidgets('the system back closes the calendar sheet', (tester) async {
+    await _pump(tester, penCalendarSheet());
+
+    expect(find.text('December 2026'), findsOneWidget);
+
+    await _systemBack(tester);
+
+    expect(find.text('December 2026'), findsNothing);
+    expect(find.text('Future days disabled'), findsNothing);
+    expect(find.text('+ tag'), findsOneWidget);
+  });
+
+  testWidgets('the system back closes the Bluetooth dialog', (tester) async {
+    await _pump(tester, penBluetoothOff());
+
+    expect(find.text('Bluetooth is off'), findsOneWidget);
+
+    await _systemBack(tester);
+
+    expect(find.text('Bluetooth is off'), findsNothing);
+    expect(find.text('+ tag'), findsOneWidget);
+  });
+
+  testWidgets('the body card shows its own skeleton while it loads', (
+    tester,
+  ) async {
+    await _pump(tester, penBodyLoading());
+
+    expect(find.text('BODY'), findsOneWidget);
+    expect(find.text('Loading'), findsOneWidget);
+    expect(find.text('All normal'), findsNothing);
+    expect(find.text('HRV'), findsNothing);
+    expect(find.text('STRESS'), findsOneWidget);
+    expect(find.text('Running'), findsOneWidget);
+  });
+
+  testWidgets('a failed body section offers a retry', (tester) async {
+    await _pump(tester, penBodyError());
+
+    expect(find.text('BODY'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text("Couldn't load body"), findsOneWidget);
+    expect(find.text('All normal'), findsNothing);
+    expect(find.text('HRV'), findsNothing);
+    expect(find.text('STRESS'), findsOneWidget);
   });
 }

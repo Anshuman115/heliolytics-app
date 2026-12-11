@@ -9,11 +9,24 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 
-/// The Cloud API strip above the loaded page when no API is configured.
-class TodayCloudStrip extends StatelessWidget {
-  const TodayCloudStrip({super.key, this.onSetUp});
+/// The strip above the loaded page: a leading tile, two lines and an action.
+///
+/// The Cloud API setup banner and the stale day's sync banner share it.
+class TodayNoticeStrip extends StatelessWidget {
+  const TodayNoticeStrip({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.action,
+    this.onAction,
+  });
 
-  final VoidCallback? onSetUp;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +48,7 @@ class TodayCloudStrip extends StatelessWidget {
                 color: td.ac,
                 borderRadius: BorderRadius.circular(TdSize.rLg),
               ),
-              child: Icon(TdIcons.cloudOff, size: TdSize.sp18, color: td.onac),
+              child: Icon(icon, size: TdSize.sp18, color: td.onac),
             ),
             Expanded(
               child: Column(
@@ -43,7 +56,9 @@ class TodayCloudStrip extends StatelessWidget {
                 spacing: TdSize.sp1,
                 children: [
                   Text(
-                    TodayCopy.cloudApiNotSet,
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: todaySans(
                       size: TdSize.fsLabel,
                       weight: TdWeight.fwBold,
@@ -51,7 +66,9 @@ class TodayCloudStrip extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    TodayCopy.addUrlAndKey,
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: todaySans(size: TdSize.fsXs, color: td.mut),
                   ),
                 ],
@@ -59,7 +76,7 @@ class TodayCloudStrip extends StatelessWidget {
             ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: onSetUp,
+              onTap: onAction,
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   vertical: TdSize.sp7,
@@ -70,7 +87,7 @@ class TodayCloudStrip extends StatelessWidget {
                   borderRadius: BorderRadius.circular(TdSize.rPill),
                 ),
                 child: Text(
-                  TodayCopy.setUp,
+                  action,
                   style: todaySans(
                     size: TdSize.fsXs,
                     weight: TdWeight.fwBold,
@@ -84,6 +101,22 @@ class TodayCloudStrip extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The Cloud API strip above the loaded page when no API is configured.
+class TodayCloudStrip extends StatelessWidget {
+  const TodayCloudStrip({super.key, this.onSetUp});
+
+  final VoidCallback? onSetUp;
+
+  @override
+  Widget build(BuildContext context) => TodayNoticeStrip(
+    icon: TdIcons.cloudOff,
+    title: TodayCopy.cloudApiNotSet,
+    subtitle: TodayCopy.addUrlAndKey,
+    action: TodayCopy.setUp,
+    onAction: onSetUp,
+  );
 }
 
 /// The failed day's card: what happened and the two ways forward.

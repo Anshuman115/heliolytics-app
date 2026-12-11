@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
@@ -12,12 +13,28 @@ import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 /// The overnight vitals card: the five readings against the user's own usual
 /// band, plus the caption that counts the ones off or missing.
 class TodayBodyCard extends StatelessWidget {
-  const TodayBodyCard({super.key, required this.controller});
+  const TodayBodyCard({
+    super.key,
+    required this.controller,
+    this.stale = false,
+  });
 
   final TodayController controller;
 
+  /// Shows the day the readings belong to instead of the summary, and draws
+  /// the readings quieter.
+  final bool stale;
+
   @override
   Widget build(BuildContext context) {
+    return switch (controller.bodyStatus.value) {
+      TodayBodyStatus.loading => const TodayBodySkeleton(),
+      TodayBodyStatus.failed => _error(context),
+      TodayBodyStatus.ready => _readings(context),
+    };
+  }
+
+  Widget _readings(BuildContext context) {
     final td = context.td;
     return TodayCard(
       children: [
@@ -27,11 +44,11 @@ class TodayBodyCard extends StatelessWidget {
           children: [
             const TodayCaption(TodayCopy.body),
             Text(
-              _summary(),
+              stale ? controller.displayedShortDay : _summary(),
               style: todaySans(
                 size: TdSize.fsXs,
                 weight: TdWeight.fwBold,
-                color: td.acx,
+                color: stale ? td.mut : td.acx,
               ),
             ),
           ],
@@ -45,6 +62,8 @@ class TodayBodyCard extends StatelessWidget {
                   size: SignalSize.compact,
                   label: TodayCopy.vitalLabel(vital.vital.name),
                   value: _value(vital),
+                  faded: stale,
+                  outlineColor: td.dl,
                   tone: switch (vital.status) {
                     TodayVitalStatus.missing => SignalTone.missing,
                     TodayVitalStatus.low ||
@@ -54,6 +73,44 @@ class TodayBodyCard extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ],
+    );
+  }
+
+  /// The card when the vitals failed on their own: the same head with a retry
+  /// entry and one quiet line saying what happened.
+  Widget _error(BuildContext context) {
+    final td = context.td;
+    return TodayCard(
+      gap: TdSize.sp6,
+      children: [
+        SizedBox(
+          height: TdSize.sp18 + TdSize.sp1,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const TodayCaption(TodayCopy.body),
+              TodayInkChip(
+                label: TodayCopy.retryAction,
+                onTap: controller.retryBody,
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: TdSize.sp40 - TdSize.sp2,
+          child: Row(
+            spacing: TdSize.sp8,
+            children: [
+              Icon(TdIcons.cloudOff, size: TdSize.sp16, color: td.dim),
+              Text(
+                TodayCopy.couldNotLoadBody,
+                style: todaySans(size: TdSize.fsSm, color: td.mut),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -77,5 +134,82 @@ class TodayBodyCard extends StatelessWidget {
       TodayVitalStatus.within || TodayVitalStatus.missing => '',
     };
     return '$value$unit$arrow';
+  }
+}
+
+/// The vitals card while its own request is out: five empty tiles.
+class TodayBodySkeleton extends StatelessWidget {
+  const TodayBodySkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return TodayCard(
+      height: TdSize.sp40 + TdSize.sp40,
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp10,
+        horizontal: TdSize.sp14,
+      ),
+      children: [
+        SizedBox(
+          height: TdSize.sp13,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const TodayCaption(TodayCopy.body),
+              Text(
+                TodayCopy.loading,
+                style: todaySans(
+                  size: TdSize.fsXs,
+                  weight: TdWeight.fwBold,
+                  color: td.mut,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Row(
+          spacing: TdSize.sp6,
+          children: [
+            for (var i = 0; i < 5; i++) const Expanded(child: _TileSkeleton()),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _TileSkeleton extends StatelessWidget {
+  const _TileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: TdSize.sp40 + TdSize.sp2,
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp8,
+        TdSize.sp7,
+        TdSize.sp7,
+        TdSize.sp6,
+      ),
+      decoration: BoxDecoration(
+        color: context.td.well,
+        borderRadius: BorderRadius.circular(TdSize.rLg),
+      ),
+      child: const Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: TdSize.sp4,
+        children: [
+          TodaySkeletonBar(
+            width: TdSize.sp26,
+            height: TdSize.sp6,
+            radius: TdSize.rBarLg,
+          ),
+          TodaySkeletonBar(width: TdSize.sp32 + TdSize.sp2),
+        ],
+      ),
+    );
   }
 }

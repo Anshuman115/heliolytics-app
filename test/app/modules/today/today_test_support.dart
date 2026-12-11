@@ -225,6 +225,10 @@ class TodayFixture {
 
   String? newestSaved;
   DateTime? lastSyncedAt;
+  String initialDayKey = todayKey;
+  DateTime? now;
+  bool calendarOpen = false;
+  bool bluetoothPrompt = false;
   BandRadioState? bluetooth = BandRadioState.ready;
   DayBundle? cachedBundle;
   StreamController<BandRadioState>? radio;
@@ -243,7 +247,7 @@ class TodayFixture {
 
   TodayController? _controller;
 
-  DateTime get _now => fixedNow();
+  DateTime get _now => now ?? fixedNow();
 
   TodayController put() {
     when(
@@ -346,9 +350,11 @@ class TodayFixture {
       sync: sync,
       cache: cache,
       config: config,
-      initialDayKey: todayKey,
+      initialDayKey: initialDayKey,
       now: () => _now,
     );
+    if (calendarOpen) controller.openCalendar();
+    if (bluetoothPrompt) controller.bluetoothPromptOpen.value = true;
     _controller = controller;
     return controller;
   }
@@ -401,12 +407,12 @@ const List<ReadinessBand> _penBands = [
   ReadinessBand.good,
 ];
 
-int _penDaysAfterStart(String dayKey) => dayKeyToDate(
+int _penDaysAfterStart(String dayKey, {String end = todayKey}) => dayKeyToDate(
   dayKey,
-).difference(dayKeyToDate(shiftDayKey(todayKey, -29))).inDays;
+).difference(dayKeyToDate(shiftDayKey(end, -29))).inDays;
 
-ReadinessBand _penBandFor(String dayKey) {
-  final index = _penDaysAfterStart(dayKey) - 1;
+ReadinessBand _penBandFor(String dayKey, {String end = todayKey}) {
+  final index = _penDaysAfterStart(dayKey, end: end) - 1;
   if (index < 0 || index >= _penBands.length) return ReadinessBand.fair;
   return _penBands[index];
 }
@@ -417,6 +423,7 @@ List<double> _penLoads(List<double> heights) => [
 ];
 
 SleepDay _penSleep({
+  String dayKey = todayKey,
   required int startDay,
   required int startHour,
   required int startMinute,
@@ -429,7 +436,7 @@ SleepDay _penSleep({
   required int deep,
   required int wake,
 }) => SleepDay(
-  dayKey: todayKey,
+  dayKey: dayKey,
   main: SleepSession(
     startedAt: _ist(startDay, startHour, startMinute),
     endedAt: _ist(30, endHour, endMinute),
@@ -503,16 +510,17 @@ StressDaySummary _penStress(
 }
 
 TodayFixture _penFixture({
+  String dayKey = todayKey,
   required int? readiness,
   Verdict? verdict,
   ReadinessStatus status = ReadinessStatus.scored,
   int baselineNights = 30,
   List<double>? stressHours,
-  required double hrv,
+  required double? hrv,
   required double rhr,
   required double temp,
   required double breath,
-  required int spo2,
+  required int? spo2,
   required List<double> loadHeights,
   required double stress,
   required int kcal,
@@ -533,29 +541,29 @@ TodayFixture _penFixture({
     ..sleep = sleep
     ..activities = activities
     ..notes = DayNotes(
-      dayKey: todayKey,
+      dayKey: dayKey,
       notes: {TodayController.noteSlot: note},
     );
   if (normal != null) fixture.normal = normal;
   fixture.metric = (key) {
-    final offset = _penDaysAfterStart(key) - (29 - 6);
+    final offset = _penDaysAfterStart(key, end: dayKey) - (29 - 6);
     final load = offset >= 0 && offset < loads.length ? loads[offset] : 0.0;
     return dayMetric(
       key,
-      readiness: key == todayKey ? readiness : 70,
-      status: key == todayKey ? status : ReadinessStatus.scored,
-      baselineNights: key == todayKey ? baselineNights : 30,
-      band: _penBandFor(key),
-      verdict: key == todayKey ? verdict : null,
-      hrv: key == todayKey ? hrv : 52,
-      restingHr: key == todayKey ? rhr : 54,
-      temp: key == todayKey ? temp : 0.1,
-      breath: key == todayKey ? breath : 14.2,
-      spo2: (key == todayKey ? spo2 : 97).toDouble(),
-      trainingLoad: key == todayKey ? todayLoad ?? loads.last : load,
-      stressAvg: key == todayKey ? stress : 30,
-      steps: key == todayKey ? steps : 9000,
-      dayCaloriesKcal: key == todayKey ? kcal : 2000,
+      readiness: key == dayKey ? readiness : 70,
+      status: key == dayKey ? status : ReadinessStatus.scored,
+      baselineNights: key == dayKey ? baselineNights : 30,
+      band: _penBandFor(key, end: dayKey),
+      verdict: key == dayKey ? verdict : null,
+      hrv: key == dayKey ? hrv : 52,
+      restingHr: key == dayKey ? rhr : 54,
+      temp: key == dayKey ? temp : 0.1,
+      breath: key == dayKey ? breath : 14.2,
+      spo2: (key == dayKey ? spo2 : 97)?.toDouble(),
+      trainingLoad: key == dayKey ? todayLoad ?? loads.last : load,
+      stressAvg: key == dayKey ? stress : 30,
+      steps: key == dayKey ? steps : 9000,
+      dayCaloriesKcal: key == dayKey ? kcal : 2000,
     );
   };
   return fixture;
@@ -858,3 +866,220 @@ TodayFixture penNoReadiness() => _penFixture(
     ),
   ],
 );
+
+/// 09: the night has no session, so the sleep card says so.
+TodayFixture penNoSleep() => penGoodMorning()
+  ..sleep = null
+  ..notes = const DayNotes(
+    dayKey: todayKey,
+    notes: {TodayController.noteSlot: 'no night'},
+  );
+
+/// 10: the day has no workout at all.
+TodayFixture penNoActivities() => penGoodMorning()..activities = [];
+
+/// 11: two of the overnight readings are missing.
+TodayFixture penPartialSignals() => _penFixture(
+  readiness: 74,
+  verdict: Verdict.train,
+  hrv: null,
+  rhr: 57,
+  temp: 0.2,
+  breath: 14.8,
+  spo2: null,
+  loadHeights: const [7, 11, 4, 15, 10, 20, 13],
+  stress: 32,
+  stressHours: _penStressCalm,
+  kcal: 2480,
+  battery: 84,
+  steps: 11240,
+  todayLoad: 12.4,
+  note: 'you today',
+  sleep: _penSleep(
+    startDay: 29,
+    startHour: 22,
+    startMinute: 58,
+    endHour: 6,
+    endMinute: 44,
+    score: 86,
+    total: 466,
+    light: 231,
+    rem: 112,
+    deep: 97,
+    wake: 26,
+  ),
+  activities: [
+    _penActivity(
+      name: 'Running',
+      hour: 7,
+      minute: 10,
+      minutes: 42,
+      metres: 6100,
+    ),
+    _penActivity(
+      name: 'Walking',
+      hour: 18,
+      minute: 5,
+      minutes: 35,
+      metres: 1200,
+    ),
+  ],
+);
+
+/// 12: the newest saved day is Saturday's and the last sync is two days old.
+TodayFixture penStale() =>
+    _penFixture(
+        dayKey: savedKey,
+        readiness: 72,
+        verdict: Verdict.train,
+        hrv: 49,
+        rhr: 55,
+        temp: 0.2,
+        breath: 14.5,
+        spo2: 97,
+        loadHeights: const [11, 9, 4, 7, 6, 9, 7],
+        stress: 37,
+        stressHours: _penStressModerate,
+        kcal: 2240,
+        battery: 84,
+        steps: 9880,
+        todayLoad: 10.8,
+        note: 'stale',
+        sleep: _penSleep(
+          dayKey: savedKey,
+          startDay: 27,
+          startHour: 23,
+          startMinute: 10,
+          endHour: 6,
+          endMinute: 30,
+          score: 81,
+          total: 440,
+          light: 231,
+          rem: 112,
+          deep: 97,
+          wake: 26,
+        ),
+        activities: [
+          _penActivity(
+            name: 'Running',
+            hour: 7,
+            minute: 40,
+            minutes: 38,
+            metres: 5200,
+          ),
+        ],
+      )
+      ..newestSaved = savedKey
+      ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2));
+
+/// 13: the page is showing Saturday 28 November.
+TodayFixture penPastDay() =>
+    _penFixture(
+        dayKey: savedKey,
+        readiness: 82,
+        verdict: Verdict.push,
+        hrv: 52,
+        rhr: 54,
+        temp: 0.1,
+        breath: 14.2,
+        spo2: 97,
+        loadHeights: const [9, 13, 8, 15, 11, 19, 10],
+        stress: 29,
+        stressHours: _penStressCalm,
+        kcal: 2240,
+        battery: 84,
+        steps: 9880,
+        todayLoad: 10.8,
+        note: 'you today',
+        sleep: _penSleep(
+          dayKey: savedKey,
+          startDay: 27,
+          startHour: 23,
+          startMinute: 10,
+          endHour: 6,
+          endMinute: 30,
+          score: 81,
+          total: 440,
+          light: 231,
+          rem: 112,
+          deep: 97,
+          wake: 26,
+        ),
+        activities: [
+          _penActivity(
+            name: 'Running',
+            hour: 7,
+            minute: 40,
+            minutes: 39,
+            metres: 6000,
+          ),
+          _penActivity(name: 'Walking', hour: 18, minute: 30, minutes: 24),
+        ],
+      )
+      ..initialDayKey = savedKey;
+
+/// 14: the calendar sheet over the first of December.
+TodayFixture penCalendarSheet() {
+  const sheetDayKey = '2026-12-01';
+  return _penFixture(
+      dayKey: sheetDayKey,
+      readiness: 84,
+      verdict: Verdict.push,
+      hrv: 52,
+      rhr: 54,
+      temp: 0.1,
+      breath: 14.2,
+      spo2: 97,
+      loadHeights: const [7, 11, 4, 15, 10, 20, 13],
+      stress: 32,
+      stressHours: _penStressCalm,
+      kcal: 2480,
+      battery: 84,
+      steps: 11240,
+      todayLoad: 12.4,
+      note: 'you today',
+      sleep: _penSleep(
+        dayKey: sheetDayKey,
+        startDay: 30,
+        startHour: 22,
+        startMinute: 58,
+        endHour: 6,
+        endMinute: 44,
+        score: 86,
+        total: 466,
+        light: 231,
+        rem: 112,
+        deep: 97,
+        wake: 26,
+      ),
+      activities: [
+        _penActivity(
+          name: 'Running',
+          hour: 7,
+          minute: 10,
+          minutes: 42,
+          metres: 6100,
+        ),
+        _penActivity(
+          name: 'Walking',
+          hour: 18,
+          minute: 5,
+          minutes: 35,
+          metres: 1200,
+        ),
+      ],
+    )
+    ..now = DateTime.utc(2026, 12, 1, 4, 30)
+    ..initialDayKey = sheetDayKey
+    ..calendarOpen = true;
+}
+
+/// 15: the sync asked for Bluetooth and the phone's radio is off.
+TodayFixture penBluetoothOff() => penGoodMorning()..bluetoothPrompt = true;
+
+/// 16: the vitals card is still waiting on its own request.
+TodayFixture penBodyLoading() =>
+    penGoodMorning()..bodyCompleter = Completer<YourNormal>();
+
+/// 17: the vitals request failed on its own.
+TodayFixture penBodyError() => penGoodMorning()..bodyFail = true;

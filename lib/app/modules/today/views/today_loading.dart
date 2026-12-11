@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
-import 'package:heliolytics/app/modules/today/views/today_copy.dart';
+import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_hero.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 
@@ -32,7 +32,7 @@ class TodayLoading extends StatelessWidget {
               const Expanded(child: _PairSkeleton(height: _pairHeight)),
           ],
         ),
-        const _BodySkeleton(),
+        const TodayBodySkeleton(),
         const _StripSkeleton(),
         const _DaySkeleton(),
       ],
@@ -68,82 +68,6 @@ class _PairSkeleton extends StatelessWidget {
           radius: TdSize.rXs,
         ),
       ],
-    );
-  }
-}
-
-class _BodySkeleton extends StatelessWidget {
-  const _BodySkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return TodayCard(
-      height: TdSize.sp40 + TdSize.sp40,
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp10,
-        horizontal: TdSize.sp14,
-      ),
-      children: [
-        SizedBox(
-          height: TdSize.sp13,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const TodayCaption(TodayCopy.body),
-              Text(
-                TodayCopy.loading,
-                style: todaySans(
-                  size: TdSize.fsXs,
-                  weight: TdWeight.fwBold,
-                  color: td.mut,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Row(
-          spacing: TdSize.sp6,
-          children: [
-            for (var i = 0; i < 5; i++) const Expanded(child: _TileSkeleton()),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _TileSkeleton extends StatelessWidget {
-  const _TileSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: TdSize.sp40 + TdSize.sp2,
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp8,
-        TdSize.sp7,
-        TdSize.sp7,
-        TdSize.sp6,
-      ),
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rLg),
-      ),
-      child: const Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: TdSize.sp4,
-        children: [
-          TodaySkeletonBar(
-            width: TdSize.sp26,
-            height: TdSize.sp6,
-            radius: TdSize.rBarLg,
-          ),
-          TodaySkeletonBar(width: TdSize.sp32 + TdSize.sp2),
-        ],
-      ),
     );
   }
 }

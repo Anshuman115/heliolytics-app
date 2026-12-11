@@ -30,5 +30,14 @@ void main() {
     '06-no-data-for-day': () => _screen(penNoData()),
     '07-baseline-learning': () => _screen(penBaselineLearning()),
     '08-no-readiness-score': () => _screen(penNoReadiness()),
+    '09-no-sleep-session': () => _screen(penNoSleep()),
+    '10-no-activities': () => _screen(penNoActivities()),
+    '11-partial-signals': () => _screen(penPartialSignals()),
+    '12-stale': () => _screen(penStale()),
+    '13-past-day-selected': () => _screen(penPastDay()),
+    '14-calendar-sheet': () => _screen(penCalendarSheet()),
+    '15-bluetooth-off': () => _screen(penBluetoothOff()),
+    '16-body-section-loading': () => _screen(penBodyLoading()),
+    '17-body-section-error': () => _screen(penBodyError()),
   });
 }

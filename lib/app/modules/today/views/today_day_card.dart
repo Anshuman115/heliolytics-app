@@ -14,13 +14,25 @@ import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 
 /// The day card: the day's calories, the edit entry and one row per activity.
 class TodayDayCard extends StatelessWidget {
-  const TodayDayCard({super.key, required this.controller});
+  const TodayDayCard({
+    super.key,
+    required this.controller,
+    this.stale = false,
+    this.showEdit = true,
+  });
 
   final TodayController controller;
+
+  /// Names the day the rows belong to instead of counting its calories.
+  final bool stale;
+
+  /// Draws the Edit entry. The sheet and dialog frames leave it out.
+  final bool showEdit;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
+    final pastDay = !controller.isTodaySelected && !stale;
     return TodayCard(
       children: [
         SizedBox(
@@ -29,18 +41,68 @@ class TodayDayCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const TodayCaption(TodayCopy.day),
+              TodayCaption(
+                pastDay ? TodayCopy.activitiesCaption : TodayCopy.day,
+              ),
               Text(
-                TodayCopy.kcal(controller.dayCaloriesKcal),
+                stale
+                    ? controller.displayedShortDay
+                    : TodayCopy.kcal(controller.dayCaloriesKcal),
                 style: todaySans(size: TdSize.fsXs, color: td.mut),
               ),
-              const TdPill(label: TodayCopy.edit, tone: PillTone.well),
+              if (showEdit)
+                const TdPill(label: TodayCopy.edit, tone: PillTone.well),
             ],
           ),
         ),
-        for (final activity in controller.activities)
-          _ActivityRow(activity: activity),
+        if (controller.activities.isEmpty)
+          const _EmptyActivities()
+        else
+          for (final activity in controller.activities)
+            _ActivityRow(activity: activity),
       ],
+    );
+  }
+}
+
+/// The day without a workout: what the strap is doing about it and the entry
+/// to add one by hand.
+class _EmptyActivities extends StatelessWidget {
+  const _EmptyActivities();
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return SizedBox(
+      height: TdSize.sp40 + TdSize.sp10,
+      child: Row(
+        spacing: TdSize.sp8,
+        children: [
+          Icon(TdIcons.footprints, size: TdSize.sp16, color: td.dim),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TdSize.sp2,
+              children: [
+                Text(
+                  TodayCopy.noActivities,
+                  style: todaySans(
+                    size: TdSize.fsLabel,
+                    weight: TdWeight.fwSemibold,
+                    color: td.ink,
+                  ),
+                ),
+                Text(
+                  TodayCopy.autoDetectOn,
+                  style: todaySans(size: TdSize.fsXs, color: td.mut),
+                ),
+              ],
+            ),
+          ),
+          const TodayInkChip(label: TodayCopy.add),
+        ],
+      ),
     );
   }
 }

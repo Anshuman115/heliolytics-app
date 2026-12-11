@@ -13,6 +13,7 @@ abstract final class TodayCopy {
   static const String day = 'DAY';
 
   static const String today = 'Today';
+  static const String activitiesCaption = 'ACTIVITIES';
   static const String good = 'Good';
   static const String fair = 'Fair';
   static const String low = 'Low';
@@ -20,6 +21,22 @@ abstract final class TodayCopy {
 
   static const String tag = '+ tag';
   static const String edit = 'Edit';
+  static const String add = 'Add';
+  static const String retryAction = 'Retry';
+  static const String sync = 'Sync';
+  static const String done = 'Done';
+  static const String notWorn = 'Not worn';
+  static const String noSession = 'No session';
+  static const String noActivities = 'No activities';
+  static const String autoDetectOn = 'Auto-detect is on';
+  static const String stale = 'Stale';
+  static const String staleNote = 'stale';
+  static const String couldNotLoadBody = "Couldn't load body";
+  static const String futureDaysDisabled = 'Future days disabled';
+  static const String bluetoothOff = 'Bluetooth is off';
+  static const String turnOnBluetooth = 'Turn on Bluetooth to sync.';
+  static const String later = 'Later';
+  static const String turnOn = 'Turn on';
 
   static const String trimp = 'TRIMP';
   static const String kcalSuffix = ' kcal';
@@ -72,6 +89,30 @@ abstract final class TodayCopy {
   /// `2 days`.
   static String days(int count) => count == 1 ? '1 day' : '$count days';
 
+  /// `3 signals`: the readings behind the score that carried a value.
+  static String signals(int count) =>
+      count == 1 ? '1 signal' : '$count signals';
+
+  /// `Not synced 2 days`.
+  static String notSyncedDays(int count) => 'Not synced ${days(count)}';
+
+  /// `Showing Sat 28`.
+  static String showing(String day) => 'Showing $day';
+
+  /// `2d ago`: how old the last sync is.
+  static String daysAgo(int count) => '${count}d ago';
+
+  /// `December 2026` for the calendar sheet's head.
+  static String monthYear(DateTime month) =>
+      DateFormat('MMMM yyyy').format(month);
+
+  /// `M` for the calendar's weekday row.
+  static String weekdayInitial(DateTime day) =>
+      DateFormat('EEEEE').format(day);
+
+  /// `1` for a calendar cell.
+  static String dayNumber(DateTime day) => '${day.day}';
+
   /// `3 cards`.
   static String cards(int count) => count == 1 ? '1 card' : '$count cards';
 
@@ -92,10 +133,10 @@ abstract final class TodayCopy {
 
   static String loadValue(double? value) => formatLoad(value);
 
+  /// `6.0 km` under ten kilometres, `12 km` from there up.
   static String distance(double metres) {
     final km = metres / 1000;
-    final whole = (km - km.round()).abs() < 0.05;
-    return '${km.toStringAsFixed(whole ? 0 : 1)}$distanceSuffix';
+    return '${(km < 10 ? km : km.roundToDouble()).toStringAsFixed(km < 10 ? 1 : 0)}$distanceSuffix';
   }
 
   static String minutes(int seconds) => '${seconds ~/ 60}m';

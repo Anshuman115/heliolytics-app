@@ -92,6 +92,54 @@ class TodayCaption extends StatelessWidget {
   );
 }
 
+/// A small dark action chip: `ink` fill, `bg` label, `fs-xs` bold.
+class TodayInkChip extends StatelessWidget {
+  const TodayInkChip({
+    super.key,
+    required this.label,
+    this.onTap,
+    this.roomy = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+
+  /// The sheet's Done entry draws `fs-caption` in a taller chip.
+  final bool roomy;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: roomy
+            ? const EdgeInsets.symmetric(
+                vertical: TdSize.sp6,
+                horizontal: TdSize.sp14,
+              )
+            : const EdgeInsets.symmetric(
+                vertical: TdSize.sp3,
+                horizontal: TdSize.sp8,
+              ),
+        decoration: BoxDecoration(
+          color: td.ink,
+          borderRadius: BorderRadius.circular(TdSize.rPill),
+        ),
+        child: Text(
+          label,
+          style: todaySans(
+            size: roomy ? TdSize.fsCaption : TdSize.fsXs,
+            weight: TdWeight.fwBold,
+            color: td.bg,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One grey bar of a loading skeleton.
 class TodaySkeletonBar extends StatelessWidget {
   const TodaySkeletonBar({

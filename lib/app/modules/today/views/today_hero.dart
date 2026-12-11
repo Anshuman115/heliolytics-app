@@ -14,7 +14,7 @@ import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 
 /// The recovery card's variants: the scored hero, the baseline in progress,
 /// the withheld score, the empty day and the loading skeleton.
-enum TodayHeroMode { score, learning, noScore, empty, loading }
+enum TodayHeroMode { score, learning, noScore, empty, loading, stale, pastDay }
 
 /// The recovery hero: the score and its verdict, the day dots, the legend and
 /// the day's hand note.
@@ -23,10 +23,15 @@ class TodayHero extends StatelessWidget {
     super.key,
     required this.controller,
     this.mode = TodayHeroMode.score,
+    this.showTag = true,
   });
 
   final TodayController controller;
   final TodayHeroMode mode;
+
+  /// Draws the `+ tag` entry in the foot. The sheet and dialog frames leave
+  /// it out.
+  final bool showTag;
 
   bool get _learning => mode == TodayHeroMode.learning;
 
@@ -39,6 +44,8 @@ class TodayHero extends StatelessWidget {
       TodayHeroMode.noScore => TodayCopy.noScoreNote,
       TodayHeroMode.empty => TodayCopy.noDataNote,
       TodayHeroMode.loading => TodayCopy.syncing,
+      TodayHeroMode.stale => TodayCopy.staleNote,
+      TodayHeroMode.pastDay => controller.displayedShortDay,
     };
     return TodayCard(
       padding: const EdgeInsets.symmetric(
@@ -54,22 +61,7 @@ class TodayHero extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const TodayCaption(TodayCopy.recovery),
-              Text(
-                _learning
-                    ? TodayCopy.baselineOf(
-                        controller.calibrationNights,
-                        controller.calibrationTarget,
-                      )
-                    : controller.isTodaySelected
-                    ? TodayCopy.today
-                    : controller.displayedShortDay,
-                style: todaySans(
-                  size: TdSize.fsXs,
-                  weight: TdWeight.fwMedium,
-                  color: td.mut,
-                  letterSpacing: 1.2,
-                ),
-              ),
+              _headRight(context),
             ],
           ),
         ),
@@ -107,11 +99,85 @@ class TodayHero extends StatelessWidget {
                 const _Legend(),
               if (note != null)
                 Flexible(child: TdHandNote(note, size: TdHandNoteSize.compact)),
-              const TdPill(label: TodayCopy.tag, tone: PillTone.well),
+              if (showTag)
+                const TdPill(label: TodayCopy.tag, tone: PillTone.well),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  /// The right end of the head row: the baseline count, the way back to
+  /// today, the day the card shows or the number of signals behind the score.
+  Widget _headRight(BuildContext context) {
+    final td = context.td;
+    if (_learning) {
+      return Text(
+        TodayCopy.baselineOf(
+          controller.calibrationNights,
+          controller.calibrationTarget,
+        ),
+        style: todaySans(
+          size: TdSize.fsXs,
+          weight: TdWeight.fwMedium,
+          color: td.mut,
+        ),
+      );
+    }
+    if (mode == TodayHeroMode.pastDay) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: controller.goToToday,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            vertical: TdSize.sp3,
+            horizontal: TdSize.sp9,
+          ),
+          decoration: BoxDecoration(
+            color: td.well,
+            borderRadius: BorderRadius.circular(TdSize.rPill),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: TdSize.sp4,
+            children: [
+              Text(
+                TodayCopy.today,
+                style: todaySans(
+                  size: TdSize.fsXs,
+                  weight: TdWeight.fwBold,
+                  color: td.ink,
+                ),
+              ),
+              Icon(
+                TdIcons.arrowUpRight,
+                size: TdSize.sp11,
+                color: td.acx,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final String label;
+    if (mode == TodayHeroMode.stale) {
+      label = controller.displayedShortDay;
+    } else if (controller.isTodaySelected) {
+      label = controller.missingVitalCount > 0
+          ? TodayCopy.signals(controller.signalsCount)
+          : TodayCopy.today;
+    } else {
+      label = controller.displayedShortDay;
+    }
+    return Text(
+      label,
+      style: todaySans(
+        size: TdSize.fsXs,
+        weight: TdWeight.fwMedium,
+        color: td.mut,
+        letterSpacing: 1.2,
+      ),
     );
   }
 
@@ -138,6 +204,7 @@ class TodayHero extends StatelessWidget {
     }
     final score = controller.readiness;
     final verdict = controller.verdict;
+    final stale = mode == TodayHeroMode.stale;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -149,12 +216,14 @@ class TodayHero extends StatelessWidget {
           style: todaySans(
             size: TdSize.fsDisplaySm,
             weight: TdWeight.fwBold,
-            color: td.ink,
+            color: stale ? td.dim : td.ink,
             letterSpacing: -2.4,
             height: 0.9,
           ),
         ),
-        if (verdict != null)
+        if (stale)
+          _chip(context, TodayCopy.stale)
+        else if (verdict != null)
           TdVerdict(icon: _verdictIcon(verdict), label: verdict.label),
       ],
     );
@@ -232,7 +301,7 @@ class TodayHero extends StatelessWidget {
 
   static IconData _verdictIcon(Verdict verdict) => switch (verdict) {
     Verdict.push => TdIcons.arrowUpRight,
-    Verdict.train => TdIcons.dumbbell,
+    Verdict.train => TdIcons.arrowUpRight,
     Verdict.easy => TdIcons.arrowDownRight,
     Verdict.rest => TdIcons.moon,
   };
@@ -240,6 +309,7 @@ class TodayHero extends StatelessWidget {
   Widget _dots(BuildContext context) {
     final dots = controller.dots;
     final today = dots.length - 1;
+    final stale = mode == TodayHeroMode.stale;
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -250,14 +320,22 @@ class TodayHero extends StatelessWidget {
               for (var column = 0; column < 10; column++)
                 if (row * 10 + column < dots.length)
                   if (row * 10 + column == today)
-                    const TdDot(kind: DotKind.today)
+                    TdDot(kind: stale ? DotKind.pending : DotKind.today)
                   else
-                    TdDot(kind: _dotKind(dots[row * 10 + column])),
+                    TdDot(
+                      kind: stale
+                          ? _staleDotKind(dots[row * 10 + column])
+                          : _dotKind(dots[row * 10 + column]),
+                    ),
             ],
           ),
       ],
     );
   }
+
+  /// The stale grid keeps the day shapes but drains their colour.
+  static DotKind _staleDotKind(ReadinessBand? band) =>
+      band == null ? DotKind.empty : DotKind.low;
 
   static DotKind _dotKind(ReadinessBand? band) => switch (band) {
     ReadinessBand.good => DotKind.good,

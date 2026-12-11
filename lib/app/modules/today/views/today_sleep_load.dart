@@ -14,9 +14,17 @@ import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 /// The sleep and load cards side by side: the night's score, length and stage
 /// strip next to the week's load bars and today's steps.
 class TodaySleepLoad extends StatelessWidget {
-  const TodaySleepLoad({super.key, required this.controller});
+  const TodaySleepLoad({
+    super.key,
+    required this.controller,
+    this.dimmed = false,
+  });
 
   final TodayController controller;
+
+  /// Draws the pair for a day the page cannot vouch for: the numbers keep
+  /// their place and lose their ink.
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +36,7 @@ class TodaySleepLoad extends StatelessWidget {
           child: _SleepCard(
             session: controller.mainSleep,
             score: controller.sleepScore,
+            dimmed: dimmed,
           ),
         ),
         Expanded(
@@ -35,6 +44,7 @@ class TodaySleepLoad extends StatelessWidget {
             bars: controller.loadBars,
             value: controller.trainingLoad,
             steps: controller.steps,
+            dimmed: dimmed,
           ),
         ),
       ],
@@ -43,12 +53,17 @@ class TodaySleepLoad extends StatelessWidget {
 }
 
 class _SleepCard extends StatelessWidget {
-  const _SleepCard({required this.session, required this.score});
+  const _SleepCard({
+    required this.session,
+    required this.score,
+    required this.dimmed,
+  });
 
   static const double _height = TdSize.sp64 + TdSize.sp40 + TdSize.sp6;
 
   final SleepSession? session;
   final int? score;
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
@@ -69,46 +84,65 @@ class _SleepCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const TodayCaption(TodayCopy.sleep),
-              if (score != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: TdSize.sp3,
-                    horizontal: TdSize.sp8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: td.well,
-                    borderRadius: BorderRadius.circular(TdSize.rPill),
-                  ),
-                  child: Text(
-                    '$score',
-                    style: todaySans(
-                      size: TdSize.fsXs,
-                      weight: TdWeight.fwBold,
-                      color: td.ink,
-                    ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: TdSize.sp3,
+                  horizontal: TdSize.sp8,
+                ),
+                decoration: BoxDecoration(
+                  color: td.well,
+                  borderRadius: BorderRadius.circular(TdSize.rPill),
+                ),
+                child: Text(
+                  score == null ? TodayCopy.dash : '$score',
+                  style: todaySans(
+                    size: TdSize.fsXs,
+                    weight: TdWeight.fwBold,
+                    color: td.ink,
                   ),
                 ),
+              ),
             ],
           ),
         ),
         Text(
-          TodayCopy.sleepDuration(night?.totalMins),
+          night == null
+              ? TodayCopy.notWorn
+              : TodayCopy.sleepDuration(night.totalMins),
           style: todaySans(
             size: TdSize.fsH3,
             weight: TdWeight.fwBold,
-            color: td.ink,
+            color: dimmed ? td.dim : td.ink,
             letterSpacing: -0.6,
             height: 1,
           ),
         ),
-        if (night != null) _StageStrip(session: night),
+        if (night != null)
+          _StageStrip(session: night)
+        else
+          SizedBox(
+            height: TdSize.sp7,
+            child: Row(
+              spacing: TdSize.sp5,
+              children: [
+                for (var index = 0; index < 6; index++)
+                  const TodaySkeletonBar(
+                    width: TdSize.sp10,
+                    height: TdSize.sp7,
+                  ),
+              ],
+            ),
+          ),
         Text(
           night == null
-              ? TodayCopy.dash
+              ? TodayCopy.noSession
               : '${formatChartTime(night.startedAt)}'
                     '${TodayCopy.range}'
                     '${formatChartTime(night.endedAt)}',
-          style: todaySans(size: TdSize.fsTiny, color: td.mut),
+          style: todaySans(
+            size: TdSize.fsTiny,
+            color: night == null ? td.acx : td.mut,
+          ),
         ),
       ],
     );
@@ -158,6 +192,7 @@ class _LoadCard extends StatelessWidget {
     required this.bars,
     required this.value,
     required this.steps,
+    required this.dimmed,
   });
 
   static const double _height = TdSize.sp64 + TdSize.sp40 + TdSize.sp6;
@@ -165,6 +200,7 @@ class _LoadCard extends StatelessWidget {
   final List<double?> bars;
   final double? value;
   final int? steps;
+  final bool dimmed;
 
   /// Bar height per unit of training load, as Pen draws the 7-day strip: the
   /// tallest bar stops at 20 inside the 22 high track.
@@ -210,7 +246,7 @@ class _LoadCard extends StatelessWidget {
               style: todaySans(
                 size: TdSize.fsH3,
                 weight: TdWeight.fwBold,
-                color: td.ink,
+                color: dimmed ? td.dim : td.ink,
                 letterSpacing: -0.6,
                 height: 1,
               ),
@@ -236,7 +272,9 @@ class _LoadCard extends StatelessWidget {
                   child: Container(
                     height: heights[i],
                     decoration: BoxDecoration(
-                      color: i == highlighted && tallest >= TdSize.sp14
+                      color: !dimmed &&
+                              i == highlighted &&
+                              tallest >= TdSize.sp14
                           ? td.ac
                           : heights[i] >= TdSize.sp11
                           ? td.df
