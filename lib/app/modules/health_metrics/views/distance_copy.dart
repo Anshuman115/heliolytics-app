@@ -1,0 +1,71 @@
+import 'package:intl/intl.dart';
+
+/// Every word and number format on Health metrics › Distance. Pen's frames for
+/// `health-metrics/distance` carry the text; the controller carries the
+/// metres, the hours, the stride and the strip.
+abstract final class DistanceCopy {
+  // The metric switcher: this row between its two Pen neighbours.
+  static const List<String> switcher = ['VO2 max', 'Distance', 'Load'];
+
+  /// The period tile this row opens on: a single day.
+  static const int periodDay = 0;
+
+  // The hero.
+  static const String caption = 'DISTANCE \u00b7 TODAY';
+  static const String atLabel = 'AT';
+  static const String unit = 'km';
+
+  static String savedCaption(String clock) => 'DISTANCE \u00b7 $atLabel $clock';
+
+  static const String chipRouteSteps = 'Route + steps';
+  static const String chipEstimated = 'Estimated';
+
+  /// `≈7.9`, the estimated day's number.
+  static String estimatedValue(double km) => '\u2248${km.toStringAsFixed(1)}';
+
+  // The hourly card.
+  static const String chartCaption = 'BY THE HOUR';
+  static const String legendRoute = 'Route';
+  static const String legendSteps = 'From steps';
+  static const List<String> axisHours = ['00', '06', '12', '18', '24'];
+
+  // The three figures under the hours.
+  static const String figureRoute = 'ROUTE';
+  static const String figureSteps = 'FROM STEPS';
+  static const String figureTotal = 'STEPS';
+
+  static String km(double value) => '${value.toStringAsFixed(1)} km';
+
+  // The route row and the picked hour.
+  static String pickedTime(String start, String end) => '$start\u2013$end';
+
+  static String routeLine(double km) =>
+      '${km.toStringAsFixed(1)} km \u00b7 route';
+
+  static const String phoneGps = 'Phone GPS';
+
+  // The estimate rows.
+  static String fromSteps(int steps) => 'From ${count(steps)} steps';
+
+  static String strideFrom(num heightCm) =>
+      'Stride from your ${heightCm.round()} cm';
+
+  static const String carryPhone = 'Carry your phone for routes';
+
+  // The 30-day strip.
+  static const String dotsCaption = 'LAST 30 DAYS';
+  static const String legendLong = 'Long';
+  static const String legendUsual = 'Usual';
+  static const String legendShort = 'Short';
+
+  // The notices.
+  static const String unavailable = 'Distance unavailable';
+  static const String nothingToShow = 'Nothing to show';
+  static const String tryAgain = 'Try again in a moment.';
+  static const String cloudIsQuiet = 'cloud is quiet';
+
+  static final NumberFormat _grouped = NumberFormat.decimalPattern('en_US');
+
+  /// `11,240`, the step count Pen writes.
+  static String count(int value) => _grouped.format(value);
+}

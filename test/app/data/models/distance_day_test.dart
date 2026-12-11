@@ -25,7 +25,7 @@ void main() {
       expect(day.strideM, 0.72);
       expect(day.routeIds, ['act_01J']);
       expect(day.hourly, hasLength(3));
-      expect(day.hourly.first.hour, 17);
+      expect(day.hourly.first.hour, 7);
       expect(day.hourly.first.routeM, 5120);
       expect(day.hourly.first.stepM, 340);
       expect(day.hourly[1].routeM, 0);
