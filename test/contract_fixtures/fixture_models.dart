@@ -5,6 +5,7 @@ import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
+import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 
 /// Model factory for a bundled fixture: parses the fixture JSON into the app
 /// model and serialises that model back to JSON.
@@ -51,5 +52,9 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/profile': (
     fromJson: UserProfileDetails.fromJson,
     toJson: (model) => (model as UserProfileDetails).toJson(),
+  ),
+  'capabilities/zepp-sign-in': (
+    fromJson: ZeppSignInCapability.fromJson,
+    toJson: (model) => (model as ZeppSignInCapability).toJson(),
   ),
 };
