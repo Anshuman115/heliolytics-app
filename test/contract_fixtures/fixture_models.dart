@@ -13,8 +13,13 @@ import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
+import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/models/week_summary.dart';
+import 'package:heliolytics/app/data/models/workout_recording_seed.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
+import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 
 /// Model factory for a bundled fixture: parses the fixture JSON into the app
 /// model and serialises that model back to JSON.
@@ -27,6 +32,10 @@ typedef FixtureModel = ({
 /// fixture root without `.json` (for example `routes/daily-metrics`). Screen
 /// tickets register entries here as they add fixtures.
 final Map<String, FixtureModel> fixtureModels = {
+  'capabilities/strap-wake-alarm': (
+    fromJson: StrapWakeAlarm.fromJson,
+    toJson: (alarm) => (alarm as StrapWakeAlarm).toJson(),
+  ),
   'routes/activities-id': (
     fromJson: ActivityDetail.fromJson,
     toJson: (detail) => (detail as ActivityDetail).toJson(),
@@ -46,6 +55,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/steps': (
     fromJson: StepsDay.fromJson,
     toJson: (model) => (model as StepsDay).toJson(),
+  ),
+  'routes/week-summary': (
+    fromJson: WeekSummary.fromJson,
+    toJson: (model) => (model as WeekSummary).toJson(),
   ),
   'routes/your-normal': (
     fromJson: YourNormal.fromJson,
@@ -70,6 +83,14 @@ final Map<String, FixtureModel> fixtureModels = {
       ],
     },
   ),
+  'capabilities/workout-recording': (
+    fromJson: WorkoutRecordingSeed.fromJson,
+    toJson: (seed) => (seed as WorkoutRecordingSeed).toJson(),
+  ),
+  'routes/workout-session': (
+    fromJson: WorkoutSession.fromJson,
+    toJson: (session) => (session as WorkoutSession).toJson(),
+  ),
   'routes/sleep-plan': (
     fromJson: SleepPlan.fromJson,
     toJson: (plan) => (plan as SleepPlan).toJson(),
@@ -77,6 +98,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/profile': (
     fromJson: UserProfileDetails.fromJson,
     toJson: (model) => (model as UserProfileDetails).toJson(),
+  ),
+  'capabilities/zepp-sign-in': (
+    fromJson: ZeppSignInCapability.fromJson,
+    toJson: (model) => (model as ZeppSignInCapability).toJson(),
   ),
   'routes/vo2max': (
     fromJson: Vo2MaxDay.fromJson,

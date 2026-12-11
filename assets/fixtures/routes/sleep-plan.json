@@ -9,5 +9,13 @@
     "n": 9,
     "of": 14
   },
+  "nights": [
+    { "dayKey": "2026-11-29", "result": "hit" },
+    { "dayKey": "2026-11-30", "result": "hit" },
+    { "dayKey": "2026-12-01", "result": "near" },
+    { "dayKey": "2026-12-02", "result": "hit" },
+    { "dayKey": "2026-12-03", "result": "miss" },
+    { "dayKey": "2026-12-04", "result": "hit" }
+  ],
   "updatedAt": "2026-12-05T21:10:00Z"
 }

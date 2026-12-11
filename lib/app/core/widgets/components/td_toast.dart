@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
-/// The two toast densities: the 42 px master and the 35 px strap row.
-enum TdToastSize { regular, compact }
+/// The toast densities: the 42 px master, the 35 px strap row and the 40 px
+/// in-screen notice the live workout draws above its controls.
+enum TdToastSize { regular, compact, card }
 
 /// A dark pill above the nav with an icon and a label. Visual only.
 class TdToast extends StatelessWidget {
@@ -29,28 +30,42 @@ class TdToast extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final compact = size == TdToastSize.compact;
+    final card = size == TdToastSize.card;
+    final fontSize = compact
+        ? TdSize.fsSm
+        : (card ? TdSize.fsLabel : TdSize.fsBody);
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: compact ? TdSize.sp10 : TdSize.sp12,
-        horizontal: compact ? TdSize.sp15 : TdSize.sp18,
+        vertical: compact
+            ? TdSize.sp10
+            : (card ? TdSize.sp11 : TdSize.sp12),
+        horizontal: compact
+            ? TdSize.sp15
+            : (card ? TdSize.sp16 : TdSize.sp18),
       ),
       decoration: BoxDecoration(
         color: colors.ink,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
+        borderRadius: BorderRadius.circular(card ? TdSize.rXl : TdSize.rPill),
       ),
       child: Row(
         mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          Icon(icon, size: compact ? 15 : 16, color: iconColor ?? colors.ac),
+          Icon(
+            icon,
+            size: compact ? 15 : (card ? 18 : 16),
+            color: iconColor ?? colors.ac,
+          ),
           const SizedBox(width: TdSize.sp8),
           Text(
             label,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
-              fontSize: compact ? TdSize.fsSm : TdSize.fsBody,
+              fontSize: fontSize,
               fontWeight: TdWeight.fwBold,
               color: colors.bg,
-              height: compact ? 15 / TdSize.fsSm : 18 / TdSize.fsBody,
+              height: compact
+                  ? 15 / fontSize
+                  : (card ? 17 / fontSize : 18 / fontSize),
             ),
           ),
         ],

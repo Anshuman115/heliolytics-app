@@ -65,6 +65,9 @@ class TodayView extends GetView<TodayController> {
   /// The strap's battery page, opened from the low battery notice.
   void _openStrap() => Get.toNamed<void>(Routes.strap);
 
+  /// Tonight's plan and its wind-down reminder.
+  void _openSleepPlan() => Get.toNamed<void>(Routes.sleepPlan);
+
   /// The recovery page for the day on screen.
   void _openRecovery() =>
       Get.toNamed<void>(Routes.recovery(controller.displayedDayKey));
@@ -76,6 +79,10 @@ class TodayView extends GetView<TodayController> {
   /// The stress page for the day on screen.
   void _openStress() =>
       Get.toNamed<void>(Routes.stress(controller.displayedDayKey));
+
+  /// The night page for the day on screen.
+  void _openNight() =>
+      Get.toNamed<void>(Routes.night(controller.displayedDayKey));
 
   /// The activity page for the day on screen.
   void _openActivityDay() =>
@@ -298,6 +305,7 @@ class TodayView extends GetView<TodayController> {
         title: controller.title,
         status: TodayCopy.percent(controller.batteryPercent.value),
         statusColor: edgeColor,
+        onPlan: _openSleepPlan,
       ),
       // A saved copy on screen says so where the battery would sit.
       _ => TdTopBar(
@@ -350,11 +358,12 @@ class TodayView extends GetView<TodayController> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
         children: [
-          const TdBanner(
+          TdBanner(
             icon: TdIcons.wifiOff,
             title: TodayCopy.offline,
             subtitle: TodayCopy.lastPlanOnPhone,
             actionLabel: TodayCopy.plan,
+            onAction: _openSleepPlan,
             size: TdBannerSize.notice,
             actionAccent: true,
           ),
@@ -368,7 +377,7 @@ class TodayView extends GetView<TodayController> {
       );
     }
     return switch (state) {
-      TodayPageState.loading => const TodayEveningSkeleton(),
+      TodayPageState.loading => TodayEveningSkeleton(onPlan: _openSleepPlan),
       TodayPageState.failedToLoad => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
@@ -388,11 +397,12 @@ class TodayView extends GetView<TodayController> {
           ),
         ],
       ),
-      TodayPageState.noDataForDay => const TodayEveningEmpty(
+      TodayPageState.noDataForDay => TodayEveningEmpty(
         title: TodayCopy.quietTonight,
         line: TodayCopy.noDayDataYet,
         plan: true,
         planAccent: true,
+        onPlan: _openSleepPlan,
       ),
       _ => null,
     };
@@ -413,7 +423,7 @@ class TodayView extends GetView<TodayController> {
           onActivityTap: _openActivityDay,
         ),
         if (phase == TodayEveningPhase.windDownSoon)
-          TodayLastNightCard(controller: controller)
+          _opens(TodayLastNightCard(controller: controller), _openNight)
         else
           TodaySleepDebtCard(controller: controller),
       ],
@@ -460,10 +470,13 @@ class TodayView extends GetView<TodayController> {
         if (id != TodayCardId.stress || (!stale && !hideStress))
           if (id != TodayCardId.load || !hasSleep || !editing)
           switch (id) {
-            TodayCardId.sleep => TodaySleepLoad(
-              controller: controller,
-              dimmed: dimmed,
-              showLoad: hasLoad,
+            TodayCardId.sleep => _opens(
+              TodaySleepLoad(
+                controller: controller,
+                dimmed: dimmed,
+                showLoad: hasLoad,
+              ),
+              _openNight,
             ),
             TodayCardId.load => hasSleep && !editing
                 ? const SizedBox.shrink()
@@ -526,7 +539,7 @@ class TodayView extends GetView<TodayController> {
       spacing: TdSize.sp8,
       children: [
         TodayHero(controller: controller, showTag: false),
-        TodaySleepLoad(controller: controller),
+        _opens(TodaySleepLoad(controller: controller), _openNight),
         TodayBodyCard(controller: controller),
         TodayDayCard(
           controller: controller,

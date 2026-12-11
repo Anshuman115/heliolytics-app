@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
@@ -42,6 +43,7 @@ void main() {
                 'lightMins': 230,
                 'wakeMins': 30,
                 'stagesTruncated': false,
+                'wakes': 3,
                 'stages': [
                   {
                     'start': '2026-07-31T21:00:00Z',
@@ -77,7 +79,9 @@ void main() {
       expect(day.main!.stages.single.type, 5);
       expect(day.main!.startedAt, DateTime.utc(2026, 7, 31, 21));
       expect(day.main!.startedAt.isUtc, isTrue);
+      expect(day.main!.wakes, 3);
       expect(day.naps.single.score, isNull);
+      expect(day.naps.single.wakes, isNull);
     });
 
     test('a missing day returns null', () async {
@@ -138,6 +142,10 @@ void main() {
           'windDownLeadMin': 35,
           'bedtime': '22:45',
           'nightsWorn': {'n': 9, 'of': 14},
+          'nights': [
+            {'dayKey': '2026-12-02', 'result': 'hit'},
+            {'dayKey': '2026-12-03', 'result': 'miss'},
+          ],
           'updatedAt': '2026-12-05T21:10:00Z',
         });
       });
@@ -148,6 +156,10 @@ void main() {
       expect(plan.bedtime, '22:45');
       expect(plan.windDownTime, '22:10');
       expect(plan.nightsWorn!.isLearning, isTrue);
+      expect(
+        plan.nights!.map((night) => night.result),
+        ['hit', 'miss'],
+      );
       expect(plan.updatedAt, DateTime.utc(2026, 12, 5, 21, 10));
     });
 
@@ -181,6 +193,134 @@ void main() {
         ),
       );
     });
+
+    test('saves the wake times and returns the stored plan', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPut(
+        _planRoute,
+        (server) => server.reply(200, {
+          'sleepNeedMin': 480,
+          'wakeWeekday': '06:45',
+          'wakeWeekend': '08:00',
+          'daysMask': '1111100',
+          'windDownLeadMin': 45,
+          'bedtime': '23:00',
+          'updatedAt': '2026-12-05T21:10:00Z',
+        }),
+        data: {
+          'wakeWeekday': '06:45',
+          'wakeWeekend': '08:00',
+          'daysMask': '1111100',
+        },
+      );
+
+      final plan = await _service(mocked.dio).savePlan(
+        const SleepPlanUpdate(
+          wakeWeekday: '06:45',
+          wakeWeekend: '08:00',
+          daysMask: '1111100',
+        ),
+      );
+
+      expect(plan.bedtime, '23:00');
+      expect(plan.wakeWeekday, '06:45');
+    });
+
+    test('a plan write sends a changed wind down lead', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPut(
+        _planRoute,
+        (server) => server.reply(200, {
+          'wakeWeekday': '06:45',
+          'wakeWeekend': '08:00',
+          'daysMask': '1111100',
+          'windDownLeadMin': 30,
+          'bedtime': '23:00',
+        }),
+        data: {
+          'wakeWeekday': '06:45',
+          'wakeWeekend': '08:00',
+          'daysMask': '1111100',
+          'windDownLeadMin': 30,
+        },
+      );
+
+      final plan = await _service(mocked.dio).savePlan(
+        const SleepPlanUpdate(
+          wakeWeekday: '06:45',
+          wakeWeekend: '08:00',
+          daysMask: '1111100',
+          windDownLeadMin: 30,
+        ),
+      );
+
+      expect(plan.windDownTime, '22:30');
+    });
+
+    test('a plan validation failure throws the server code', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPut(
+        _planRoute,
+        (server) => server.reply(422, {
+          'error': {
+            'code': 'invalid_sleep_plan',
+            'message': 'Wake time must be a local clock time',
+          },
+        }),
+      );
+
+      await expectLater(
+        _service(mocked.dio).savePlan(
+          const SleepPlanUpdate(
+            wakeWeekday: '25:99',
+            wakeWeekend: '08:00',
+            daysMask: '1111100',
+          ),
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.type, 'type', ApiFailureType.clientError)
+              .having((e) => e.statusCode, 'statusCode', 422)
+              .having((e) => e.code, 'code', 'invalid_sleep_plan')
+              .having(
+                (e) => e.message,
+                'message',
+                'Wake time must be a local clock time',
+              ),
+        ),
+      );
+    });
+
+    test('a plan write 404 is not replaced by the fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPut(
+        _planRoute,
+        (server) => server.reply(404, null),
+      );
+
+      await expectLater(
+        _service(mocked.dio).savePlan(
+          const SleepPlanUpdate(
+            wakeWeekday: '06:45',
+            wakeWeekend: '08:00',
+            daysMask: '1111100',
+          ),
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
+    });
+
+    test('reads the wake alarm switch from its capability fixture', () async {
+      final alarm = await _service(_mockDio().dio).fetchWakeAlarm();
+
+      expect(alarm.enabled, isTrue);
+    });
   });
 }
 
@@ -212,7 +352,10 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = ['assets/fixtures/routes/sleep-plan.json'];
+const _assets = [
+  'assets/fixtures/routes/sleep-plan.json',
+  'assets/fixtures/capabilities/strap-wake-alarm.json',
+];
 
 class _MemoryBundle extends CachingAssetBundle {
   _MemoryBundle(this.values);

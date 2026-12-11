@@ -714,7 +714,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
             label: AllMetricsCopy.cloudApiSettings,
             icon: TdIcons.cloud,
             kind: ButtonKind.secondary,
-            onPressed: () => Get.toNamed<void>(Routes.settingsApi),
+            onPressed: () => Get.toNamed<void>(Routes.cloudApi),
           ),
         ],
       ),

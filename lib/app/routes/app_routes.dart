@@ -15,15 +15,24 @@ abstract final class Routes {
   static const auth = '/auth';
   static const intro = '/intro';
   static const profile = '/profile';
-  static const profileView = '/profile/view';
+
+  /// You & settings › You, opened from the shell orb and the More account tile.
+  static const you = '/you';
 
   /// You & settings › Profile edit, opened from the You profile row.
   static const profileEdit = '/you/profile';
   static const strap = '/strap';
 
-  static const settingsApi = '/settings/api';
+  /// Sleep plan: the need, the wake times, the week's mask and the learning
+  /// grid behind Tonight's lights-out line.
+  static const sleepPlan = '/sleep/plan';
+
+  /// Wind-down reminder: lead time, the buzz pattern and its test.
+  static const windDown = '/sleep/wind-down';
   static const cloudApi = '/you/cloud-api';
-  static const settingsAuthKey = '/settings/auth-key';
+
+  /// You & settings › Auth key, opened from the You menu and the Strap page.
+  static const authKey = '/you/auth-key';
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';
   static const settingsAbout = '/settings/about';
@@ -50,18 +59,32 @@ abstract final class Routes {
 
   static const workoutSportChooser = '/workouts/sport';
   static const workoutReady = '/workouts/ready';
+  static const workoutLive = '/workouts/live';
 
   static const dayPattern = '/day/:$dayKeyParam';
   static const activityDayPattern = '/activity-day/:$dayKeyParam';
   static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const bodyPattern = '/body/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
+  static const nightPattern = '/night/:$dayKeyParam';
+
+  /// Health metrics › Energy. The day rides in the query so the row can open
+  /// on any day: /health/energy?dayKey=2026-11-30.
+  static const healthEnergy = '/health/energy';
+
+  /// Health metrics › Steps, with the same day query.
+  static const healthSteps = '/health/steps';
 
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
   static String body(String dayKey) => '/body/$dayKey';
   static String stress(String dayKey) => '/stress/$dayKey';
+  static String energy(String dayKey) =>
+      '$healthEnergy?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String steps(String dayKey) =>
+      '$healthSteps?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String night(String dayKey) => '/night/$dayKey';
 
   /// A link to the Trends frame for [metricId] on [dayKey]. The old metric ids
   /// from the health pages are accepted and mapped by the Trends controller.

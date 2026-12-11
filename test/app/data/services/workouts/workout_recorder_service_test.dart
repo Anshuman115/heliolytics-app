@@ -1,0 +1,227 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
+
+import '../../../modules/workouts/live_distance_test_support.dart';
+
+WorkoutRecorderService _recorder(TestClock clock, {String? fixture}) =>
+    WorkoutRecorderService(
+      fixtures: FixtureStore(
+        bundle: fixture == null
+            ? bundledCapability()
+            : MemoryBundle({liveCapabilityAsset: fixture}),
+      ),
+      now: () => clock.now,
+    );
+
+void main() {
+  group('start', () {
+    test('seeds the workout from the capability fixture', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      final recording = await service.start('run');
+      final session = recording.session;
+
+      expect(session.sportId, 'run');
+      expect(session.state, WorkoutSessionState.recording);
+      expect(
+        session.startedAt,
+        clock.now.subtract(const Duration(seconds: 1476)),
+      );
+      expect(session.elapsedSec, 1476);
+      expect(session.distanceM, 4320);
+      expect(session.paceSecPerKm, 342);
+      expect(session.steps, 3020);
+      expect(recording.gpsAccuracyM, 4);
+      expect(recording.findingGps, isFalse);
+      expect(recording.avgPaceSecPerKm, 341);
+      expect(recording.avgBpm, 148);
+      expect(recording.kcal, 238);
+      expect(recording.estimateDistanceM, 4300);
+      expect(recording.estimatePaceSecPerKm, 350);
+      expect(recording.autoPauseAfter, const Duration(seconds: 480));
+      expect(
+        recording.stillSince,
+        clock.now.subtract(const Duration(seconds: 482)),
+      );
+    });
+
+    test('seeds the completed laps from their lengths', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      final session = (await service.start('run')).session;
+
+      expect(session.laps.map((lap) => lap.n), [1, 2, 3]);
+      expect(session.laps.map((lap) => lap.at), [
+        clock.now.subtract(const Duration(seconds: 994)),
+        clock.now.subtract(const Duration(seconds: 523)),
+        clock.now.subtract(const Duration(seconds: 60)),
+      ]);
+    });
+
+    test('seeds the route from the track points', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      final session = (await service.start('run')).session;
+
+      expect(session.gps, hasLength(6));
+      expect(session.gps.first.at, session.startedAt);
+      expect(session.gps.first.lat, 12.9710);
+      expect(session.gps.first.lng, 77.5940);
+      expect(session.gps.first.accM, 4);
+      expect(
+        session.gps.last.at,
+        session.startedAt.add(const Duration(seconds: 1470)),
+      );
+    });
+
+    test('finding a fix hides distance, steps and the route', () async {
+      final clock = TestClock();
+      final service = _recorder(
+        clock,
+        fixture: recordingFixture(finding: true),
+      );
+      final recording = await service.start('run');
+      final session = recording.session;
+
+      expect(recording.findingGps, isTrue);
+      expect(recording.gpsAccuracyM, isNull);
+      expect(recording.stillSince, isNull);
+      expect(recording.avgPaceSecPerKm, isNull);
+      expect(recording.avgBpm, 141);
+      expect(recording.kcal, isNull);
+      expect(session.elapsedSec, 42);
+      expect(
+        session.startedAt,
+        clock.now.subtract(const Duration(seconds: 42)),
+      );
+      expect(session.distanceM, isNull);
+      expect(session.paceSecPerKm, isNull);
+      expect(session.steps, isNull);
+      expect(session.laps, isEmpty);
+      expect(session.gps, isEmpty);
+    });
+
+    test('throws when the capability fixture is missing', () async {
+      final service = WorkoutRecorderService(
+        fixtures: FixtureStore(bundle: MemoryBundle({})),
+        now: () => DateTime.utc(2026, 12, 11, 9),
+      );
+
+      await expectLater(service.start('run'), throwsA(anything));
+    });
+  });
+
+  group('pause and resume', () {
+    test('pause freezes elapsed time until resume', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+
+      clock.advance(const Duration(seconds: 60));
+      final paused = await service.pause();
+      expect(paused?.session.state, WorkoutSessionState.paused);
+      expect(paused?.session.elapsedSec, 1536);
+      expect(paused?.session.pauses, hasLength(1));
+      expect(paused?.session.pauses.single.endedAt, isNull);
+
+      clock.advance(const Duration(seconds: 84));
+      final resumed = await service.resume();
+      expect(resumed?.session.state, WorkoutSessionState.recording);
+      expect(resumed?.session.elapsedSec, 1536);
+      expect(resumed?.session.pauses.single.endedAt, clock.now);
+
+      clock.advance(const Duration(seconds: 60));
+      final pausedAgain = await service.pause();
+      expect(pausedAgain?.session.elapsedSec, 1596);
+      expect(pausedAgain?.session.pauses, hasLength(2));
+    });
+
+    test('a pause is ignored when the workout is not running', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      clock.advance(const Duration(seconds: 60));
+      await service.pause();
+
+      clock.advance(const Duration(seconds: 10));
+      final paused = await service.pause();
+      expect(paused?.session.pauses, hasLength(1));
+    });
+  });
+
+  group('lap', () {
+    test('marks a lap at the current distance and time', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      clock.advance(const Duration(seconds: 120));
+
+      final marked = await service.lap();
+      final laps = marked!.session.laps;
+
+      expect(laps, hasLength(4));
+      expect(laps.last.n, 4);
+      expect(laps.last.at, clock.now);
+      expect(laps.last.distanceM, 4320);
+      expect(marked.session.elapsedSec, 1596);
+    });
+
+    test('a lap is ignored while paused', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      await service.pause();
+      clock.advance(const Duration(seconds: 10));
+
+      final lap = await service.lap();
+      expect(lap?.session.laps, hasLength(3));
+    });
+  });
+
+  group('stop', () {
+    test('ends the workout now', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      clock.advance(const Duration(seconds: 30));
+
+      final stopped = await service.stop();
+      expect(stopped?.session.state, WorkoutSessionState.finished);
+      expect(stopped?.session.endedAt, clock.now);
+      expect(stopped?.session.elapsedSec, 1506);
+
+      final again = await service.stop();
+      expect(again?.session.endedAt, clock.now);
+    });
+
+    test('ends at an explicit time', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      clock.advance(const Duration(seconds: 60));
+      final stillSince = service.current?.stillSince;
+
+      final stopped = await service.stop(at: stillSince);
+      expect(stopped?.session.endedAt, stillSince);
+      expect(stopped?.session.elapsedSec, 994);
+      expect(stopped?.session.state, WorkoutSessionState.finished);
+    });
+
+    test('ends now and closes the open pause', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      clock.advance(const Duration(seconds: 60));
+      await service.pause();
+      clock.advance(const Duration(seconds: 10));
+
+      final stopped = await service.stop();
+      expect(stopped?.session.endedAt, clock.now);
+      expect(stopped?.session.pauses.single.endedAt, clock.now);
+      expect(stopped?.session.elapsedSec, 1536);
+    });
+  });
+}

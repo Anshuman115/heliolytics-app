@@ -45,6 +45,26 @@ void main() {
     expect(tester.getSize(find.byType(TdToast)).height, 35);
   });
 
+  testWidgets('card toast is the 40 px live notice', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const Center(
+          child: SizedBox(
+            width: 328,
+            child: TdToast(
+              icon: TdIcons.flag,
+              label: 'Lap 3 marked',
+              size: TdToastSize.card,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(TdToast)).height, 40);
+  });
+
   testWidgets('the icon colour can be overridden', (tester) async {
     const ink = Color(0xFF556611);
     await tester.pumpWidget(

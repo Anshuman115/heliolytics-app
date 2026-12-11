@@ -45,7 +45,7 @@ class StrapPrimaryControl extends StatelessWidget {
       },
       height: 56,
       onPressed: state == StrapPageState.keyRequired
-          ? () => Get.toNamed<void>(Routes.settingsAuthKey)
+          ? () => Get.toNamed<void>(Routes.authKey)
           : controller.syncNow,
     );
   }
@@ -197,7 +197,7 @@ class StrapNotice {
       title: StrapCopy.authKeyRequired,
       subtitle: StrapCopy.keyUnlocksSync,
       actionLabel: StrapCopy.add,
-      onAction: () => Get.toNamed<void>(Routes.settingsAuthKey),
+      onAction: () => Get.toNamed<void>(Routes.authKey),
     ),
     _ => null,
   };

@@ -61,7 +61,7 @@ class _HelioShellState extends ConsumerState<HelioShell> {
               child: HelioBottomNav(
                 selected: tab,
                 onChanged: (next) => goToHelioTab(ref, next),
-                onOrbTap: () => Get.toNamed(Routes.profileView),
+                onOrbTap: () => Get.toNamed(Routes.you),
               ),
             ),
           ],

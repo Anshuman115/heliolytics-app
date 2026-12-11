@@ -1,0 +1,396 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
+
+/// The night the fixtures read: Monday 30 November 2026.
+const String nightDayKey = '2026-11-30';
+
+/// The night with no session: Tuesday 1 December 2026.
+const String notWornDayKey = '2026-12-01';
+
+/// The broken night: Thursday 3 December 2026.
+const String brokenDayKey = '2026-12-03';
+
+/// The note the server sends for the night slot on the broken night.
+DayNotes nightNotes(String? note) => DayNotes(
+  dayKey: brokenDayKey,
+  notes: note == null ? const {} : {NightController.noteSlot: note},
+);
+
+class _MockTrends extends Mock implements TrendsService {}
+
+class _MockNotes extends Mock implements NotesService {}
+
+/// The Pen good night's stage spans, as fractions of the drawn night.
+const List<(SleepStageKind, double, double)> _goodSpans = [
+  (SleepStageKind.awake, 0, 0.0104),
+  (SleepStageKind.light, 0.0104, 0.0486),
+  (SleepStageKind.deep, 0.0486, 0.1424),
+  (SleepStageKind.light, 0.1441, 0.1771),
+  (SleepStageKind.rem, 0.1788, 0.2031),
+  (SleepStageKind.light, 0.2031, 0.25),
+  (SleepStageKind.deep, 0.2517, 0.316),
+  (SleepStageKind.light, 0.316, 0.3455),
+  (SleepStageKind.rem, 0.3455, 0.3837),
+  (SleepStageKind.light, 0.3837, 0.4253),
+  (SleepStageKind.deep, 0.4271, 0.4774),
+  (SleepStageKind.light, 0.4792, 0.5347),
+  (SleepStageKind.rem, 0.5347, 0.5851),
+  (SleepStageKind.light, 0.5851, 0.625),
+  (SleepStageKind.light, 0.6267, 0.7135),
+  (SleepStageKind.rem, 0.7153, 0.7743),
+  (SleepStageKind.light, 0.7743, 0.8351),
+  (SleepStageKind.rem, 0.8368, 0.901),
+  (SleepStageKind.light, 0.901, 0.9566),
+  (SleepStageKind.awake, 0.9566, 0.9983),
+];
+
+/// The Pen cut timeline's stage spans, as fractions of the drawn night.
+const List<(SleepStageKind, double, double)> _cutSpans = [
+  (SleepStageKind.awake, 0, 0.0156),
+  (SleepStageKind.light, 0.0174, 0.0781),
+  (SleepStageKind.deep, 0.0781, 0.2274),
+  (SleepStageKind.light, 0.2292, 0.283),
+  (SleepStageKind.rem, 0.2847, 0.3247),
+  (SleepStageKind.light, 0.3247, 0.3993),
+  (SleepStageKind.deep, 0.401, 0.5035),
+  (SleepStageKind.light, 0.5035, 0.5503),
+  (SleepStageKind.rem, 0.5521, 0.6128),
+  (SleepStageKind.light, 0.6128, 0.6806),
+  (SleepStageKind.deep, 0.6823, 0.7639),
+  (SleepStageKind.light, 0.7639, 0.8524),
+  (SleepStageKind.rem, 0.8524, 0.934),
+  (SleepStageKind.light, 0.9358, 1),
+];
+
+/// The Pen broken night's stage spans, as fractions of the drawn night.
+const List<(SleepStageKind, double, double)> _brokenSpans = [
+  (SleepStageKind.awake, 0, 0.0104),
+  (SleepStageKind.light, 0.0104, 0.0712),
+  (SleepStageKind.deep, 0.0712, 0.1198),
+  (SleepStageKind.light, 0.1215, 0.1649),
+  (SleepStageKind.rem, 0.1649, 0.1927),
+  (SleepStageKind.awake, 0.1927, 0.2135),
+  (SleepStageKind.light, 0.2153, 0.2865),
+  (SleepStageKind.deep, 0.2865, 0.3299),
+  (SleepStageKind.light, 0.3316, 0.3802),
+  (SleepStageKind.awake, 0.3819, 0.4149),
+  (SleepStageKind.light, 0.4149, 0.4965),
+  (SleepStageKind.rem, 0.4965, 0.5347),
+  (SleepStageKind.light, 0.5365, 0.5903),
+  (SleepStageKind.deep, 0.592, 0.625),
+  (SleepStageKind.light, 0.625, 0.691),
+  (SleepStageKind.rem, 0.691, 0.7344),
+  (SleepStageKind.awake, 0.7344, 0.7778),
+  (SleepStageKind.light, 0.7795, 0.8403),
+  (SleepStageKind.rem, 0.8403, 0.8889),
+  (SleepStageKind.deep, 0.8889, 0.9045),
+  (SleepStageKind.light, 0.9063, 0.967),
+  (SleepStageKind.rem, 0.967, 1),
+];
+
+/// The Pen stage type codes.
+int _typeOf(SleepStageKind kind) => switch (kind) {
+  SleepStageKind.light => 4,
+  SleepStageKind.deep => 5,
+  SleepStageKind.awake => 7,
+  SleepStageKind.rem => 8,
+  SleepStageKind.unknown => 0,
+};
+
+/// Spans as stage points over a night that starts at [start] and lasts
+/// [mins] minutes.
+List<SleepStagePoint> _stagePoints(
+  List<(SleepStageKind, double, double)> spans,
+  DateTime start,
+  int mins,
+) {
+  final total = Duration(minutes: mins);
+  return [
+    for (final (kind, from, to) in spans)
+      SleepStagePoint(
+        start: start.add(total * from),
+        end: start.add(total * to),
+        type: _typeOf(kind),
+      ),
+  ];
+}
+
+/// Wall clock time on [day] December, IST.
+DateTime _ist(int day, int hour, int minute) =>
+    DateTime.utc(2026, 12, day, hour, minute).subtract(
+      const Duration(hours: 5, minutes: 30),
+    );
+
+/// Wall clock time on 30 November, IST.
+DateTime _nov(int hour, int minute) =>
+    DateTime.utc(2026, 11, 30, hour, minute).subtract(
+      const Duration(hours: 5, minutes: 30),
+    );
+
+StressZoneBreakdown _stress(int low, int medium, int high) {
+  final total = low + medium + high;
+  return StressZoneBreakdown(
+    minutes: {
+      StressZone.low: low,
+      StressZone.medium: medium,
+      StressZone.high: high,
+    },
+    percent: {
+      for (final (zone, value) in [
+        (StressZone.low, low),
+        (StressZone.medium, medium),
+        (StressZone.high, high),
+      ])
+        zone: total == 0 ? 0 : (value * 100 / total).round(),
+    },
+  );
+}
+
+/// The two naps of the Pen naps frame: 14:05 for 42 minutes, 16:20 for 35.
+List<SleepSession> _napSessions() => [
+  SleepSession(
+    startedAt: _nov(14, 5),
+    endedAt: _nov(14, 47),
+    score: null,
+    totalMins: 42,
+    deepMins: 8,
+    remMins: 12,
+    lightMins: 18,
+    wakeMins: 4,
+    stagesTruncated: false,
+  ),
+  SleepSession(
+    startedAt: _nov(16, 20),
+    endedAt: _nov(16, 55),
+    score: null,
+    totalMins: 35,
+    deepMins: 6,
+    remMins: 6,
+    lightMins: 20,
+    wakeMins: 3,
+    stagesTruncated: false,
+  ),
+];
+
+/// Builds the Night data for one Pen state over mock services.
+class NightFixture {
+  NightFixture._({
+    this.dayKey = nightDayKey,
+    this.summary,
+    this.note,
+    this.failing = false,
+    this.notConfigured = false,
+    this.pending = false,
+    this.notesFail = false,
+    this.timeout,
+  });
+
+  /// 86, 7h 46m, 95%, +9, two wakes, no naps, 400/66/0 sleep stress.
+  factory NightFixture.good() => NightFixture._(
+    summary: SleepDaySummary(
+      dayKey: nightDayKey,
+      score: 86,
+      totalMins: 466,
+      efficiencyPct: 95,
+      inBedMins: 491,
+      awakeMins: 25,
+      wakeEvents: 2,
+      deepMins: 98,
+      remMins: 112,
+      lightMins: 231,
+      startedAt: _nov(22, 58),
+      endedAt: _nov(22, 58).add(const Duration(minutes: 466)),
+      stages: _stagePoints(_goodSpans, _nov(22, 58), 466),
+      sleepStress: _stress(400, 66, 0),
+      vsPrior30Score: 9,
+    ),
+  );
+
+  /// 58, 6h 02m, 90%, minus 21, four wakes and the server's note.
+  factory NightFixture.broken({String? note = 'woke 4 times'}) =>
+      NightFixture._(
+        dayKey: brokenDayKey,
+        note: note,
+        summary: SleepDaySummary(
+          dayKey: brokenDayKey,
+          score: 58,
+          totalMins: 362,
+          efficiencyPct: 90,
+          inBedMins: 402,
+          awakeMins: 40,
+          wakeEvents: 4,
+          deepMins: 52,
+          remMins: 70,
+          lightMins: 200,
+          startedAt: _ist(3, 0, 48),
+          endedAt: _ist(3, 6, 50),
+          stages: _stagePoints(_brokenSpans, _ist(3, 0, 48), 362),
+          sleepStress: _stress(292, 64, 6),
+          vsPrior30Score: -21,
+        ),
+      );
+
+  /// The good night plus the two naps.
+  factory NightFixture.withNaps() {
+    final good = NightFixture.good().summary!;
+    return NightFixture._(
+      summary: SleepDaySummary(
+        dayKey: nightDayKey,
+        score: good.score,
+        totalMins: good.totalMins,
+        efficiencyPct: good.efficiencyPct,
+        inBedMins: good.inBedMins,
+        awakeMins: good.awakeMins,
+        wakeEvents: good.wakeEvents,
+        naps: 2,
+        napSessions: _napSessions(),
+        deepMins: good.deepMins,
+        remMins: good.remMins,
+        lightMins: good.lightMins,
+        startedAt: good.startedAt,
+        endedAt: good.endedAt,
+        stages: good.stages,
+        sleepStress: good.sleepStress,
+        vsPrior30Score: good.vsPrior30Score,
+      ),
+    );
+  }
+
+  /// A timeline the server cut short at 04:50.
+  factory NightFixture.cutTimeline() => NightFixture._(
+    summary: SleepDaySummary(
+      dayKey: nightDayKey,
+      score: 86,
+      totalMins: 466,
+      efficiencyPct: 95,
+      inBedMins: 491,
+      awakeMins: 25,
+      wakeEvents: 2,
+      deepMins: 98,
+      remMins: 112,
+      lightMins: 231,
+      startedAt: _nov(22, 58),
+      endedAt: _nov(22, 58).add(const Duration(minutes: 466)),
+      stagesTruncated: true,
+      stages: _stagePoints(_cutSpans, _nov(22, 58), 352),
+      sleepStress: _stress(400, 66, 0),
+      vsPrior30Score: 9,
+    ),
+  );
+
+  /// A night with stage minutes but no stage list.
+  factory NightFixture.noTimeline() => NightFixture._(
+    summary: SleepDaySummary(
+      dayKey: nightDayKey,
+      score: 86,
+      totalMins: 466,
+      efficiencyPct: 95,
+      inBedMins: 491,
+      wakeEvents: 2,
+      startedAt: _nov(22, 58),
+      endedAt: _nov(22, 58).add(const Duration(minutes: 466)),
+      sleepStress: _stress(400, 66, 0),
+      vsPrior30Score: 9,
+    ),
+  );
+
+  /// Tuesday 1 December, with no session for the night.
+  factory NightFixture.notWorn() => NightFixture._(
+    dayKey: notWornDayKey,
+    summary: const SleepDaySummary(dayKey: notWornDayKey),
+  );
+
+  /// The failed load.
+  factory NightFixture.failed() => NightFixture._(failing: true);
+
+  /// A Cloud API key that is not set.
+  factory NightFixture.notConfigured() =>
+      NightFixture._(notConfigured: true);
+
+  /// The load that never arrives.
+  factory NightFixture.loading() => NightFixture._(pending: true);
+
+  /// A load that stays pending past the controller's timeout.
+  factory NightFixture.timedOut() => NightFixture._(
+    pending: true,
+    timeout: const Duration(milliseconds: 1),
+  );
+
+  /// A good night whose notes request fails.
+  factory NightFixture.notesFail() {
+    final good = NightFixture.good();
+    return NightFixture._(
+      summary: good.summary,
+      notesFail: true,
+    );
+  }
+
+  final String dayKey;
+  final SleepDaySummary? summary;
+  final String? note;
+  final bool failing;
+  final bool notConfigured;
+  final bool pending;
+  final bool notesFail;
+
+  /// Overrides the controller's request timeout.
+  final Duration? timeout;
+
+  final _MockTrends _trends = _MockTrends();
+  final _MockNotes _notes = _MockNotes();
+
+  TrendsService get trends => _trends;
+
+  /// Registers the controller and returns it.
+  NightController put() {
+    if (notesFail) {
+      when(() => _notes.fetchDay(dayKey)).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/notes',
+        ),
+      );
+    } else {
+      when(() => _notes.fetchDay(dayKey)).thenAnswer(
+        (_) async => nightNotes(note),
+      );
+    }
+    if (pending) {
+      when(
+        () => _trends.sleepDay(dayKey),
+      ).thenAnswer((_) => Completer<SleepDaySummary>().future);
+    } else if (failing || notConfigured) {
+      when(() => _trends.sleepDay(dayKey)).thenAnswer(
+        (_) async => throw ApiException(
+          type: notConfigured
+              ? ApiFailureType.notConfigured
+              : ApiFailureType.serverError,
+          path: '/sleep-day',
+        ),
+      );
+    } else {
+      when(
+        () => _trends.sleepDay(dayKey),
+      ).thenAnswer((_) async => summary!);
+    }
+    final controller = NightController(
+      dayKey: dayKey,
+      trends: _trends,
+      notes: _notes,
+      timeout: timeout ?? const Duration(seconds: 15),
+    );
+    Get.put(controller);
+    return controller;
+  }
+}

@@ -19,7 +19,7 @@ class HelioCloudBanner extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: HelioSpacing.lg),
       child: HelioSurfaceCard(
-        onTap: () => Get.toNamed(Routes.settingsApi),
+        onTap: () => Get.toNamed(Routes.cloudApi),
         padding: const EdgeInsets.all(HelioSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

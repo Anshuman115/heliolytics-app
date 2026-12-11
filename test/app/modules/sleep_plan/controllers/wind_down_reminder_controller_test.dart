@@ -1,0 +1,301 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/vibration_pattern.dart';
+import 'package:heliolytics/app/data/models/wind_down_pattern.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
+import 'package:heliolytics/app/modules/sleep_plan/controllers/wind_down_reminder_controller.dart';
+
+import '../sleep_plan_test_support.dart';
+
+Future<void> _noBody(BandLink link) async {}
+
+void main() {
+  late MockSleepService sleep;
+  late MockNotesService notes;
+  late MockNotificationPermission notifications;
+  late MockBandSessionService band;
+  late MockVibrationPatternService patterns;
+  late Rx<BandSessionSnapshot> snapshot;
+  late WindDownReminderStorage settings;
+
+  setUpAll(() {
+    registerFallbackValue(BandSessionOp.none);
+    registerFallbackValue(_noBody);
+    registerFallbackValue(MockBandLink());
+    registerFallbackValue(VibrationSlot.appAlerts);
+    registerFallbackValue(
+      VibrationPattern.forBuzz(WindDownPattern.double.barMs)!,
+    );
+  });
+
+  setUp(() async {
+    sleep = MockSleepService();
+    notes = MockNotesService();
+    notifications = MockNotificationPermission();
+    band = MockBandSessionService();
+    patterns = MockVibrationPatternService();
+    snapshot = bandSnapshot();
+    settings = await reminderStorage();
+    when(() => sleep.fetchPlan()).thenAnswer((_) async => planFixture());
+    when(() => notes.fetchDay(any())).thenAnswer((_) async => notesFixture());
+    when(() => notifications.isGranted()).thenAnswer((_) async => true);
+    when(() => notifications.request()).thenAnswer((_) async {});
+    when(() => band.snapshot).thenAnswer((_) => snapshot);
+  });
+
+  Future<WindDownReminderController> loaded({
+    bool granted = true,
+    BandLinkState link = BandLinkState.connected,
+  }) async {
+    when(() => notifications.isGranted()).thenAnswer((_) async => granted);
+    snapshot.value = BandSessionSnapshot(linkState: link);
+    final controller = WindDownReminderController(
+      sleep: sleep,
+      notes: notes,
+      settings: settings,
+      notifications: notifications,
+      band: band,
+      patterns: patterns,
+      today: () => sleepToday,
+    );
+    await controller.load();
+    return controller;
+  }
+
+  test('the reminder starts off', () async {
+    final controller = await loaded();
+
+    expect(controller.pageState, WindDownPageState.off);
+    expect(controller.enabled.value, isFalse);
+    expect(controller.leadMin.value, 45);
+  });
+
+  test('a stored switch with both buzzes ready is on', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded();
+
+    expect(controller.pageState, WindDownPageState.on);
+    expect(controller.phoneBuzzOn, isTrue);
+    expect(controller.strapBuzzOn, isTrue);
+  });
+
+  test('blocked notifications win over the strap state', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded(
+      granted: false,
+      link: BandLinkState.disconnected,
+    );
+
+    expect(controller.pageState, WindDownPageState.notificationsBlocked);
+    expect(controller.phoneBuzzOn, isFalse);
+    expect(controller.strapBuzzOn, isFalse);
+  });
+
+  test('a disconnected strap is the strap state', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded(link: BandLinkState.disconnected);
+
+    expect(controller.pageState, WindDownPageState.strapDisconnected);
+    expect(controller.phoneBuzzOn, isTrue);
+    expect(controller.strapBuzzOn, isFalse);
+  });
+
+  test('notification trouble while off keeps the off frame', () async {
+    final controller = await loaded(granted: false);
+
+    expect(controller.pageState, WindDownPageState.off);
+  });
+
+  test('the pattern sheet is shown over the page and saves', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded();
+
+    controller.openPatternSheet();
+    expect(controller.pageState, WindDownPageState.patternChosen);
+    expect(controller.draftPattern.value, WindDownPattern.double);
+
+    controller.selectPattern(WindDownPattern.triple);
+    await controller.savePattern();
+
+    expect(controller.pageState, WindDownPageState.saved);
+    expect(controller.patternSheetOpen.value, isFalse);
+    expect(settings.pattern.value, WindDownPattern.triple);
+    expect(await settings.readPattern(), WindDownPattern.triple);
+  });
+
+  test('opening the sheet clears the saved report', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded();
+    controller.openPatternSheet();
+    await controller.savePattern();
+    expect(controller.pageState, WindDownPageState.saved);
+
+    controller.openPatternSheet();
+
+    expect(controller.pageState, WindDownPageState.patternChosen);
+  });
+
+  test('a settings change clears the saved report', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded();
+    controller.openPatternSheet();
+    await controller.savePattern();
+
+    await controller.setLeadMin(30);
+
+    expect(controller.pageState, WindDownPageState.on);
+  });
+
+  test('the buzz time is lights out minus the lead', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded();
+
+    expect(controller.lightsOut, '22:45');
+    expect(controller.buzzAtMin, 22 * 60);
+    expect(controller.buzzAt, '22:00');
+
+    await controller.setLeadMin(30);
+    expect(controller.buzzAt, '22:15');
+  });
+
+  test('the buzz time wraps past midnight', () async {
+    when(
+      () => sleep.fetchPlan(),
+    ).thenAnswer((_) async => planFixture(bedtime: '00:20'));
+    final controller = await loaded();
+
+    expect(controller.buzzAt, '23:35');
+  });
+
+  test('a missing plan leaves the buzz time blank', () async {
+    when(() => sleep.fetchPlan()).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: SleepService.planPath,
+      ),
+    );
+    final controller = await loaded();
+
+    expect(controller.planStatus.value, LoadStatus.failed);
+    expect(controller.buzzAt, isNull);
+    expect(controller.pageState, WindDownPageState.off);
+  });
+
+  test('the plan wake follows the day type', () async {
+    final controller = await loaded();
+    expect(controller.todayWake, '08:00');
+
+    final friday = WindDownReminderController(
+      sleep: sleep,
+      notes: notes,
+      settings: settings,
+      notifications: notifications,
+      band: band,
+      patterns: patterns,
+      today: () => sleepFriday,
+    );
+    await friday.load();
+    expect(friday.todayWake, '06:30');
+  });
+
+  test('the settings persist through the storage', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded();
+
+    await controller.setPhoneBuzz(false);
+    await controller.setStrapBuzz(false);
+    await controller.setLeadMin(15);
+
+    expect(settings.phoneBuzz.value, isFalse);
+    expect(settings.strapBuzz.value, isFalse);
+    expect(await settings.readLeadMin(), 15);
+    expect(await settings.readPhoneBuzz(), isFalse);
+    expect(await settings.readStrapBuzz(), isFalse);
+  });
+
+  test('asking for notifications re-reads the answer', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded(granted: false);
+    expect(controller.pageState, WindDownPageState.notificationsBlocked);
+
+    when(() => notifications.isGranted()).thenAnswer((_) async => true);
+    await controller.requestNotifications();
+
+    verify(() => notifications.request()).called(1);
+    expect(controller.notificationsGranted.value, isTrue);
+    expect(controller.pageState, WindDownPageState.on);
+  });
+
+  test('a notes failure leaves the hand note null', () async {
+    when(() => notes.fetchDay(any())).thenThrow(
+      const ApiException(type: ApiFailureType.serverError, path: '/api/notes'),
+    );
+    final controller = await loaded();
+
+    expect(controller.note, isNull);
+  });
+
+  test('the served hand note reads for the row slot', () async {
+    when(
+      () => notes.fetchDay(any()),
+    ).thenAnswer((_) async => notesFixture('45 min to unwind'));
+    final controller = await loaded();
+
+    expect(controller.note, '45 min to unwind');
+  });
+
+  test('the test buzz plays the chosen pattern on the strap', () async {
+    final link = MockBandLink();
+    when(() => patterns.buzz(any(), slot: any(named: 'slot'), pattern: any(named: 'pattern')))
+        .thenAnswer((_) async {});
+    when(() => band.withLink<void>(any(), any())).thenAnswer((invocation) async {
+      final body =
+          invocation.positionalArguments[1] as Future<void> Function(BandLink);
+      await body(link);
+    });
+    final controller = await loaded();
+    expect(controller.canTestBuzz, isTrue);
+
+    await controller.testBuzz();
+
+    verify(
+      () => band.withLink<void>(BandSessionOp.motorProof, any()),
+    ).called(1);
+    final played = verify(
+      () => patterns.buzz(
+        link,
+        slot: VibrationSlot.appAlerts,
+        pattern: captureAny(named: 'pattern'),
+      ),
+    ).captured.single as VibrationPattern;
+    expect(played.onOffMs, [300, 200, 300, 0]);
+    expect(controller.buzzSteps, [300, 200, 300, 0]);
+  });
+
+  test('the test buzz waits for a strap link', () async {
+    final controller = await loaded(link: BandLinkState.disconnected);
+
+    expect(controller.canTestBuzz, isFalse);
+    await controller.testBuzz();
+
+    verifyNever(() => band.withLink<void>(any(), any()));
+    verifyNever(
+      () => patterns.buzz(any(), slot: any(named: 'slot'), pattern: any(named: 'pattern')),
+    );
+  });
+
+  test('a trailing on step appends a 0 ms off', () {
+    expect(
+      VibrationPattern.forBuzz(const [1200])!.onOffMs,
+      [1200, 0],
+    );
+    expect(VibrationPattern.forBuzz(const []) , isNull);
+  });
+}

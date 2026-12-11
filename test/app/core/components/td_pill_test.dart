@@ -43,7 +43,9 @@ void main() {
     ),
   });
 
-  testWidgets('TdPill labelColor overrides the tone foreground', (tester) async {
+  testWidgets('TdPill labelColor overrides the tone foreground', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: themed(
@@ -137,6 +139,31 @@ void main() {
           widget.constraints?.maxHeight == 6,
     );
     expect(dot, findsOneWidget);
+  });
+
+  testWidgets('fillColor overrides the tone fill', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          Center(
+            child: TdPill(
+              label: 'Route only',
+              tone: PillTone.well,
+              fillColor: TdColors.lightOn.card,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final box = tester.widget<Container>(
+      find
+          .descendant(of: find.byType(TdPill), matching: find.byType(Container))
+          .first,
+    );
+    expect((box.decoration! as BoxDecoration).color, TdColors.lightOn.card);
   });
 
   testWidgets('TdPill tap calls onTap', (tester) async {

@@ -272,10 +272,13 @@ class TrendsService {
     );
   }
 
-  /// The awake stage count of a night, null when the stage timeline is
+  /// The night's wake count: the counted wakes the server sends when present,
+  /// otherwise the awake stages. The stage count is null when the timeline is
   /// missing or truncated, because a count from it would be wrong.
   static int? wakeEventsOf(SleepSession? session) {
     if (session == null) return null;
+    final served = session.wakes;
+    if (served != null) return served;
     final stages = session.stages;
     if (session.stagesTruncated || stages.isEmpty) return null;
     return stages.where((stage) => stage.kind == SleepStageKind.awake).length;
@@ -304,22 +307,27 @@ class TrendsService {
     final truncated = main?.stagesTruncated ?? false;
 
     final totalMins = day?.sleepMins ?? main?.totalMins;
+    final score = day?.sleepScore ?? main?.score;
+    final earlierDays = days.where((item) => item.dayKey.compareTo(dayKey) < 0);
     final priorAsleep = _mean(
-      days
-          .where((item) => item.dayKey.compareTo(dayKey) < 0)
-          .map((item) => item.sleepMins?.toDouble())
+      earlierDays.map((item) => item.sleepMins?.toDouble()).whereType<double>(),
+    );
+    final priorScore = _mean(
+      earlierDays
+          .map((item) => item.sleepScore?.toDouble())
           .whereType<double>(),
     );
 
     return SleepDaySummary(
       dayKey: dayKey,
-      score: day?.sleepScore ?? main?.score,
+      score: score,
       totalMins: totalMins,
       efficiencyPct: day?.sleepEfficiencyPct,
       inBedMins: day?.timeInBedMins,
       awakeMins: truncated ? null : day?.sleepWakeMins ?? main?.wakeMins,
       wakeEvents: wakeEventsOf(main),
       naps: sleepDay?.naps.length ?? 0,
+      napSessions: sleepDay?.naps ?? const <SleepSession>[],
       deepMins: day?.sleepDeepMins ?? main?.deepMins,
       remMins: day?.sleepRemMins ?? main?.remMins,
       lightMins: day?.sleepLightMins ?? main?.lightMins,
@@ -332,6 +340,9 @@ class TrendsService {
       ),
       vsPrior30AsleepMins: totalMins != null && priorAsleep != null
           ? (totalMins - priorAsleep).round()
+          : null,
+      vsPrior30Score: score != null && priorScore != null
+          ? (score - priorScore).round()
           : null,
     );
   }

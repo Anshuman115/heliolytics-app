@@ -22,7 +22,7 @@ class ErrorView extends StatelessWidget {
       secondaryActionLabel: friendly.needsSettings
           ? 'Cloud API settings'
           : null,
-      onSecondaryAction: () => Get.toNamed(Routes.settingsApi),
+      onSecondaryAction: () => Get.toNamed(Routes.cloudApi),
     );
   }
 }

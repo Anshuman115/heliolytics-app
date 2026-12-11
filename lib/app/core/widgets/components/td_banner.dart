@@ -13,9 +13,11 @@ enum TdBannerTone { card, accent }
 ///
 /// [problem] is the 68 px strip the Trends failed and offline frames draw:
 /// 44 px icon, 12/14 padding, 16 px title and a compact action pill.
+/// [problemCard] is the 66 px card the auth key failed save draws: 12 padding,
+/// a 42 px tile, a 15 px title and a 12 px subtitle, with no action.
 /// [notice] is the short edge strip the Today battery-low and offline banners
 /// sit under.
-enum TdBannerSize { regular, compact, problem, notice }
+enum TdBannerSize { regular, compact, problem, problemCard, notice }
 
 /// The problem strip at the top of a screen: an accent icon tile, a title over
 /// a caption, and an action pill.
@@ -56,6 +58,7 @@ class TdBanner extends StatelessWidget {
     final colors = context.td;
     final compact = size == TdBannerSize.compact;
     final problem = size == TdBannerSize.problem;
+    final problemCard = size == TdBannerSize.problemCard;
     final notice = size == TdBannerSize.notice;
     final accent = tone == TdBannerTone.accent;
     final background = accent ? colors.ac : colors.card;
@@ -69,23 +72,27 @@ class TdBanner extends StatelessWidget {
         (actionAccent ? colors.onac : (accent ? colors.card : colors.bg));
     final tile = notice ? 36.0 : (compact ? 34.0 : (problem ? 44.0 : 42.0));
     return Container(
-      padding: EdgeInsets.symmetric(
-        vertical: notice
-            ? TdSize.sp8
-            : (problem ? TdSize.sp12 : TdSize.sp10),
-        horizontal: notice
-            ? TdSize.sp9
-            : (compact
-                  ? TdSize.sp12
-                  : (problem ? TdSize.sp14 : TdSize.sp13)),
-      ),
+      padding: problemCard
+          ? const EdgeInsets.all(TdSize.sp12)
+          : EdgeInsets.symmetric(
+              vertical: notice
+                  ? TdSize.sp8
+                  : (problem ? TdSize.sp12 : TdSize.sp10),
+              horizontal: notice
+                  ? TdSize.sp9
+                  : (compact
+                        ? TdSize.sp12
+                        : (problem ? TdSize.sp14 : TdSize.sp13)),
+            ),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(
           radius ??
               (notice
                   ? TdSize.rButton
-                  : (compact || problem ? TdSize.r22 : TdSize.r24)),
+                  : (compact || problem || problemCard
+                        ? TdSize.r22
+                        : TdSize.r24)),
         ),
       ),
       child: Row(
@@ -99,7 +106,7 @@ class TdBanner extends StatelessWidget {
               borderRadius: BorderRadius.circular(
                 notice || compact
                     ? TdSize.rLg
-                    : (problem ? TdSize.rTile : TdSize.r15),
+                    : (problem || problemCard ? TdSize.rTile : TdSize.r15),
               ),
             ),
             child: Icon(
@@ -109,7 +116,9 @@ class TdBanner extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: notice ? TdSize.sp9 : (compact ? TdSize.sp10 : TdSize.sp12),
+            width: problemCard
+                ? TdSize.sp10
+                : (notice ? TdSize.sp9 : (compact ? TdSize.sp10 : TdSize.sp12)),
           ),
           Expanded(
             child: Column(
@@ -122,29 +131,43 @@ class TdBanner extends StatelessWidget {
                     fontFamily: TdFont.fontSans,
                     fontSize: compact || notice
                         ? TdSize.fsLabel
-                        : (problem ? TdSize.fsTitleSm : TdSize.fsBody),
+                        : (problem
+                              ? TdSize.fsTitleSm
+                              : (problemCard
+                                    ? TdSize.fsBodyLg
+                                    : TdSize.fsBody)),
                     fontWeight: TdWeight.fwBold,
                     color: titleColor,
                     height: compact || notice
                         ? 17 / TdSize.fsLabel
-                        : (problem ? 20 / TdSize.fsTitleSm : null),
+                        : (problem
+                              ? 20 / TdSize.fsTitleSm
+                              : (problemCard ? 19 / TdSize.fsBodyLg : null)),
                   ),
                 ),
-                SizedBox(height: problem || notice ? TdSize.sp2 : TdSize.sp1),
+                SizedBox(
+                  height: problem || problemCard || notice
+                      ? TdSize.sp2
+                      : TdSize.sp1,
+                ),
                 Text(
                   subtitle,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: compact
                         ? TdSize.fsXs
-                        : (problem ? TdSize.fsSm : TdSize.fsCaption),
+                        : (problem || problemCard
+                              ? TdSize.fsSm
+                              : TdSize.fsCaption),
                     fontWeight: TdWeight.fwRegular,
                     color: subtitleColor,
                     height: notice
                         ? 14 / TdSize.fsCaption
                         : (compact
                               ? 13 / TdSize.fsXs
-                              : (problem ? 15 / TdSize.fsSm : null)),
+                              : (problem || problemCard
+                                    ? 15 / TdSize.fsSm
+                                    : null)),
                   ),
                 ),
               ],

@@ -124,6 +124,65 @@ void main() {
     );
     expect(adapter.requests, hasLength(1));
   });
+
+  test('the sleep need write sends only that key', () async {
+    final adapter = _RecordingAdapter(
+      (options, body) => ResponseBody.fromString('', 204),
+    );
+    final client = _client(adapter);
+
+    await client.submitSleepNeed(480);
+
+    final request = adapter.requests.single;
+    expect(request.options.method, 'PUT');
+    expect(request.options.uri.path, '/api/profile');
+    final decoded =
+        jsonDecode(utf8.decode(request.body)) as Map<String, dynamic>;
+    expect(decoded, {'sleepNeedMin': 480});
+  });
+
+  test('the age default need writes a null need', () async {
+    final adapter = _RecordingAdapter(
+      (options, body) => ResponseBody.fromString('', 204),
+    );
+    final client = _client(adapter);
+
+    await client.submitSleepNeed(null);
+
+    final decoded =
+        jsonDecode(utf8.decode(adapter.requests.single.body))
+            as Map<String, dynamic>;
+    expect(decoded.containsKey('sleepNeedMin'), isTrue);
+    expect(decoded['sleepNeedMin'], isNull);
+  });
+
+  test('a rejected need keeps the server message', () async {
+    final adapter = _RecordingAdapter(
+      (options, body) => ResponseBody.fromString(
+        '{"error":{"code":"invalid_sleep_need","message":"Sleep need is '
+        'outside 7 to 9 hours"}}',
+        422,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      ),
+    );
+    final client = _client(adapter);
+
+    await expectLater(
+      client.submitSleepNeed(600),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.statusCode, 'statusCode', 422)
+            .having((e) => e.code, 'code', 'invalid_sleep_need')
+            .having(
+              (e) => e.message,
+              'message',
+              'Sleep need is outside 7 to 9 hours',
+            ),
+      ),
+    );
+  });
 }
 
 ProfileService _client(HttpClientAdapter adapter) {

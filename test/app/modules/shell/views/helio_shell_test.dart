@@ -13,6 +13,16 @@ import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
+import 'package:heliolytics/app/data/models/check_in.dart';
+import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
+import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
+import 'package:heliolytics/app/data/services/health/steps_service.dart';
+import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
+import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
+import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
@@ -48,6 +58,10 @@ class _MockProfileStorage extends Mock implements UserProfileStorage {}
 
 class _MockAlertsService extends Mock implements BandAlertsService {}
 
+class _MockCheckIns extends Mock implements CheckInsService {}
+
+class _MockPending extends Mock implements CheckInPendingStorage {}
+
 void _stubLifecycle<T extends GetLifeCycleBase>(T service) {
   when(
     () => service.onStart,
@@ -68,6 +82,16 @@ TodayFixture _putServices() {
     () => series.fetchSeriesForDay(any()),
   ).thenAnswer((_) async => const <HealthSample>[]);
 
+  final checkIns = _MockCheckIns();
+  final pending = _MockPending();
+  when(() => checkIns.fetchDay(any())).thenAnswer(
+    (_) async => const CheckIn(dayKey: '2026-11-30'),
+  );
+  when(() => checkIns.save(any(), any())).thenAnswer((_) async {});
+  when(() => pending.read()).thenAnswer((_) async => null);
+  when(() => pending.save(any(), any())).thenAnswer((_) async {});
+  when(() => pending.clear()).thenAnswer((_) async {});
+
   for (final service in <GetLifeCycleBase>[
     fixture.metrics,
     fixture.sleepService,
@@ -78,6 +102,15 @@ TodayFixture _putServices() {
     fixture.band,
     fixture.sync,
     fixture.reminder,
+    fixture.energyService,
+    fixture.stepsService,
+    fixture.recoveryService,
+    fixture.weekService,
+    fixture.healthService,
+    fixture.liveHr,
+    fixture.recorder,
+    checkIns,
+    pending,
   ]) {
     _stubLifecycle(service);
   }
@@ -95,6 +128,15 @@ TodayFixture _putServices() {
   Get.put<ApiConfigStorage>(fixture.config);
   Get.put<ConnectivityState>(fixture.connectivity);
   Get.put<WindDownReminderStorage>(fixture.reminder);
+  Get.put<EnergyService>(fixture.energyService);
+  Get.put<StepsService>(fixture.stepsService);
+  Get.put<RecoveryTimeService>(fixture.recoveryService);
+  Get.put<WeekSummaryService>(fixture.weekService);
+  Get.put<HealthMetricsService>(fixture.healthService);
+  Get.put<LiveHrService>(fixture.liveHr);
+  Get.put<WorkoutRecorderService>(fixture.recorder);
+  Get.put<CheckInsService>(checkIns);
+  Get.put<CheckInPendingStorage>(pending);
 
   when(() => fixture.auth.hasKey()).thenAnswer((_) async => false);
   when(() => fixture.auth.hasMac()).thenAnswer((_) async => false);

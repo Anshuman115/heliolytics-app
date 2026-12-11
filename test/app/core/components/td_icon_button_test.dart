@@ -57,4 +57,31 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the well kind draws the 34 px pill', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const TdIconButton(
+          icon: TdIcons.eye,
+          kind: IconButtonKind.well,
+          size: 34,
+        ),
+      ),
+    );
+
+    final box = tester.widget<Container>(
+      find.descendant(
+        of: find.byType(TdIconButton),
+        matching: find.byType(Container),
+      ),
+    );
+    final decoration = box.decoration! as BoxDecoration;
+    expect(tester.getSize(find.byType(TdIconButton)), const Size(34, 34));
+    expect(
+      decoration.color,
+      TdColors.of(TdMode.light, TdDayState.on).well,
+    );
+    expect(decoration.borderRadius, BorderRadius.circular(TdSize.rPill));
+    expect(tester.widget<Icon>(find.byIcon(TdIcons.eye)).size, 16);
+  });
 }

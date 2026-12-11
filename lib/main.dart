@@ -6,6 +6,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http_cache_hive_store/http_cache_hive_store.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
@@ -20,6 +21,7 @@ import 'package:heliolytics/ui/components/helio_backdrop.dart';
 import 'package:heliolytics/ui/theme/helio_theme.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/core/secure_store/secure_key_store.dart';
 import 'package:heliolytics/app/data/services/health/cache_box_bootstrap.dart';
@@ -41,12 +43,16 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
+import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
+import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 
 Future<void> main() async {
@@ -111,10 +117,12 @@ Future<void> main() async {
   Get.put(YourNormalService(apiConfig), permanent: true);
   Get.put(EnergyService(apiConfig), permanent: true);
   Get.put(StepsService(apiConfig), permanent: true);
+  Get.put(WeekSummaryService(apiConfig), permanent: true);
   Get.put(NotesService(apiConfig), permanent: true);
   Get.put(CheckInsService(apiConfig), permanent: true);
   Get.put(RecoveryTimeService(apiConfig), permanent: true);
   Get.put(WorkoutPlansService(apiConfig), permanent: true);
+  Get.put(ZeppSignInService(apiConfig), permanent: true);
   Get.put(HealthMetricsService(apiConfig), permanent: true);
   Get.put(
     AllMetricsService(
@@ -125,6 +133,8 @@ Future<void> main() async {
     ),
     permanent: true,
   );
+  Get.put(WorkoutSessionService(apiConfig), permanent: true);
+  Get.put(WorkoutRecorderService(), permanent: true);
   Get.put(container.read(profileServiceProvider), permanent: true);
   Get.put(container.read(userProfileStorageProvider), permanent: true);
   Get.put(container.read(sportHistoryStorageProvider), permanent: true);
@@ -144,10 +154,20 @@ Future<void> main() async {
     ).init(),
     permanent: true,
   );
+  Get.put(
+    await CheckInPendingStorage(
+      container.read(authKeyStoreProvider),
+    ).init(),
+    permanent: true,
+  );
   Get.put(container.read(authKeyStorageProvider), permanent: true);
   Get.put(apiConfig, permanent: true);
   Get.put<SetupPermissions>(
     const PlatformSetupPermissions(),
+    permanent: true,
+  );
+  Get.put<NotificationPermission>(
+    const PlatformNotificationPermission(),
     permanent: true,
   );
 

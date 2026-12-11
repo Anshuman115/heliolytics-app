@@ -205,6 +205,15 @@ void main() {
     expect(SleepSession.fromJson(json).toJson(), json);
   });
 
+  test('SleepSession carries the counted wakes only when served', () {
+    final json = _sessionJson()..['wakes'] = 4;
+    expect(SleepSession.fromJson(json).toJson(), json);
+    expect(
+      SleepSession.fromJson(_sessionJson()).toJson().containsKey('wakes'),
+      isFalse,
+    );
+  });
+
   test('SleepDay round trips main and naps', () {
     final json = _sleepJson();
     expect(SleepDay.fromJson(json).toJson(), json);
@@ -237,9 +246,40 @@ void main() {
       'windDownLeadMin': 45,
       'bedtime': '22:30',
       'nightsWorn': {'n': 9, 'of': 14},
+      'nights': [
+        {'dayKey': '2026-12-03', 'result': 'miss'},
+        {'dayKey': '2026-12-04', 'result': 'hit'},
+      ],
       'updatedAt': '2026-12-05T21:10:00.000Z',
     };
     expect(SleepPlan.fromJson(json).toJson(), json);
+  });
+
+  test('SleepPlan leaves the nights out when the server sends none', () {
+    final plan = SleepPlan.fromJson({'bedtime': '22:30'});
+
+    expect(plan.nights, isNull);
+    expect(plan.toJson().containsKey('nights'), isFalse);
+  });
+
+  test('SleepPlanUpdate round trips the plan fields it sends', () {
+    final json = <String, dynamic>{
+      'wakeWeekday': '06:45',
+      'wakeWeekend': '08:00',
+      'daysMask': '1111100',
+    };
+    expect(SleepPlanUpdate.fromJson(json).toJson(), json);
+
+    final withLead = {...json, 'windDownLeadMin': 30};
+    expect(SleepPlanUpdate.fromJson(withLead).toJson(), withLead);
+    expect(
+      const SleepPlanUpdate(
+        wakeWeekday: '06:45',
+        wakeWeekend: '08:00',
+        daysMask: '1111100',
+      ).toJson().containsKey('windDownLeadMin'),
+      isFalse,
+    );
   });
 
   test('SleepPlan counts the wind down back from lights out', () {

@@ -1,0 +1,167 @@
+import 'package:intl/intl.dart';
+
+/// Every word and number format on the Health metrics › Energy and Steps
+/// rows. Pen's frames for `health-metrics/energy` and `health-metrics/steps`
+/// carry the text; the controllers carry the numbers and the rules.
+abstract final class HealthMetricsCopy {
+  static const String pageTitle = 'Trends';
+
+  /// The dot the captions and the day header join their parts with.
+  static const String dot = ' \u00b7 ';
+
+  /// The thin angle quotes around the day in the header.
+  static const String dayOpen = '\u2039 ';
+  static const String dayClose = ' \u203A';
+
+  /// The battery fraction after the energy number.
+  static const String ofHundred = '/100';
+
+  // Top bar statuses.
+  static const String statusThirtyDays = '30 days';
+  static const String statusSyncing = 'syncing';
+  static const String statusSyncError = 'sync error';
+  static const String statusOffline = 'offline';
+  static const String statusLearning = 'learning';
+
+  // Metric switcher: this row plus the two neighbours Pen draws beside it.
+  static const List<String> energySwitcher = [
+    'Recovery',
+    'Energy',
+    'Sleep',
+  ];
+  static const List<String> stepsSwitcher = [
+    'Calories',
+    'Steps',
+    'Distance',
+  ];
+  static const int switcherSelected = 1;
+
+  static const List<String> periods = ['Day', 'W', 'M', '6M', 'Y'];
+  static const int periodSelected = 0;
+
+  // Hero captions.
+  static const String energyLabel = 'ENERGY';
+  static const String stepsLabel = 'STEPS';
+  static const String nowLabel = 'NOW';
+  static const String atLabel = 'AT';
+  static const String byLabel = 'BY';
+  static const String todayLabel = 'TODAY';
+
+  static String energyCaption(String? clock) =>
+      clock == null ? energyLabel : '$energyLabel$dot$nowLabel $clock';
+
+  static String energySavedCaption(String? clock) =>
+      clock == null ? energyLabel : '$energyLabel$dot$atLabel $clock';
+
+  static String stepsCaption(String? clock) =>
+      clock == null ? stepsLabel : '$stepsLabel$dot$byLabel $clock';
+
+  static String stepsSavedCaption(String? clock) =>
+      clock == null ? stepsLabel : '$stepsLabel$dot$atLabel $clock';
+
+  static String stepsTodayCaption() => '$stepsLabel$dot$todayLabel';
+
+  static String dayHeader(String dayLabel) => '$dayOpen$dayLabel$dayClose';
+
+  // Energy chips.
+  static const String chipGood = 'Good';
+  static const String chipRunningLow = 'Running low';
+  static const String chipLearning = 'Learning';
+
+  // Steps chips.
+  static const String chipGoalMet = 'Goal met';
+  static const String chipAhead = 'Ahead';
+  static const String chipBehindUsual = 'Behind usual';
+  static const String chipNoSteps = 'No steps';
+
+  // Energy chart.
+  static const String chartToday = 'TODAY';
+  static const String asleep = 'Asleep';
+  static const String energy = 'Energy';
+  static const List<String> axisHours = ['00', '06', '12', '18', '24'];
+
+  // The three signal tiles under the energy curve.
+  static const String recharged = 'Recharged';
+  static const String drained = 'Drained';
+  static const String atWaking = 'At waking';
+
+  // The 30-day strips.
+  static const String lastThirtyDays = 'LAST 30 DAYS';
+  static const String legendFull = 'Full';
+  static const String legendSome = 'Some';
+  static const String legendLow = 'Low';
+  static const String legendMet = 'Met';
+  static const String legendClose = 'Close';
+
+  // Energy first night.
+  static const String afterFirstNight = 'After your first night';
+  static const String sleepFillsIt = 'Sleep is what fills it.';
+  static const String learningYou = 'learning you';
+
+  // Breakdown sheet.
+  static const String whereItWent = 'Where it went';
+  static const String rechargedHead = 'RECHARGED';
+  static const String drainedHead = 'DRAINED';
+  static const String sleepPart = 'Sleep';
+  static const String calmRestPart = 'Calm rest';
+  static const String movementPart = 'Movement';
+  static const String stressPart = 'Stress';
+  static const String awakePart = 'Awake';
+  static const String mostlyPrefix = 'Mostly ';
+  static const String gotIt = 'Got it';
+
+  // Notices.
+  static const String energyUnavailable = 'Energy unavailable';
+  static const String stepsUnavailable = 'Steps unavailable';
+  static const String noAnswer = 'No answer from the cloud';
+  static const String retry = 'Retry';
+  static const String nothingToShow = 'Nothing to show';
+  static const String tryAgain = 'Try again in a moment.';
+  static const String cloudIsQuiet = 'cloud is quiet';
+  static const String offlineTitle = "You're offline";
+  static const String showingSyncPrefix = 'Showing the ';
+  static const String showingSyncSuffix = ' sync';
+  static const String lastSeenPrefix = 'last seen ';
+
+  // Steps body.
+  static const String noStepsRecorded = 'No steps recorded';
+  static const String wearStrap = 'Wear the strap to count them.';
+  static const String byTheHour = 'BY THE HOUR';
+  static const String usualByNowPrefix = 'Usual by now ';
+  static const String metAtPrefix = 'Met at ';
+  static const String ofGoalSuffix = '% of goal';
+
+  static String goalLabel(int goal) => 'Goal ${_thousands(goal)}';
+
+  static String usualByNowLabel(int steps) =>
+      '$usualByNowPrefix${_thousands(steps)}';
+
+  static String metAtLabel(String clock) => '$metAtPrefix$clock';
+
+  static String percentOfGoal(int percent) =>
+      '$percent$ofGoalSuffix';
+
+  static String showingSync(String clock) =>
+      '$showingSyncPrefix$clock$showingSyncSuffix';
+
+  static String lastSeen(String clock) => '$lastSeenPrefix$clock';
+
+  /// `7,480`: the thousands separator Pen writes on step counts.
+  static String stepsCount(int steps) => _thousands(steps);
+
+  /// `+54`, the plus sign Pen keeps on a recharge figure.
+  static String signed(int value) =>
+      value >= 0 ? '+$value' : '\u2212${value.abs()}';
+
+  /// `−26`, the minus sign Pen uses for a drain figure.
+  static String signedDown(int value) => '\u2212${value.abs()}';
+
+  /// The saved copy is drawn lighter than a live read.
+  static const double cachedFade = 0.5;
+
+  static String get dash => '\u2014';
+
+  static final NumberFormat _grouped = NumberFormat.decimalPattern('en_US');
+
+  static String _thousands(int value) => _grouped.format(value);
+}

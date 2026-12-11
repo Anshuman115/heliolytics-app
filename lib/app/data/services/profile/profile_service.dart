@@ -29,6 +29,18 @@ class ProfileService extends ApiService {
     if (response.statusCode == 204) return;
     throw ApiException.forResponse(path: profilePath, response: response);
   }
+
+  /// Stores the sleep need the plan reads, alone, so the other profile fields
+  /// are untouched. Null hands the need back to the age default. A 4xx throws
+  /// with the server code and message.
+  Future<void> submitSleepNeed(int? sleepNeedMin) async {
+    final request = await buildJsonPut(profilePath, {
+      'sleepNeedMin': sleepNeedMin,
+    });
+    final response = await send(request, await requireApiKey());
+    if (response.statusCode == 204) return;
+    throw ApiException.forResponse(path: profilePath, response: response);
+  }
 }
 
 final profileServiceProvider = Provider<ProfileService>((ref) {

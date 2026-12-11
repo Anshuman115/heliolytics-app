@@ -36,6 +36,7 @@ class TdPill extends StatelessWidget {
     this.onTap,
     this.centered = false,
     this.labelColor,
+    this.fillColor,
   });
 
   final String label;
@@ -54,6 +55,10 @@ class TdPill extends StatelessWidget {
   /// Overrides the tone's label colour, e.g. the muted `well` pill the shared
   /// Trends frames draw for a day with no reading.
   final Color? labelColor;
+
+  /// Overrides the tone's fill, e.g. the card chip the live map draws over
+  /// its well backdrop.
+  final Color? fillColor;
 
   static const double _dotSize = TdSize.sp6;
 
@@ -99,7 +104,7 @@ class TdPill extends StatelessWidget {
           horizontal: horizontal,
         ),
         decoration: BoxDecoration(
-          color: background,
+          color: fillColor ?? background,
           borderRadius: BorderRadius.circular(TdSize.rPill),
         ),
         child: Row(

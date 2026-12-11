@@ -1,0 +1,177 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
+
+import '../night_test_support.dart';
+
+void main() {
+  setUp(Get.reset);
+
+  group('page state', () {
+    test('reads loading before the night arrives', () {
+      final controller = NightFixture.loading().put();
+      expect(controller.pageState, NightPageState.loading);
+      expect(controller.onState, isTrue);
+    });
+
+    test('reads a good night with two wakes', () async {
+      final controller = NightFixture.good().put();
+      await controller.load();
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.pageState, NightPageState.goodNight);
+      expect(controller.score, 86);
+      expect(controller.sleptMins, 466);
+      expect(controller.efficiencyPct, 95);
+      expect(controller.inBedMins, 491);
+      expect(controller.scoreDelta, 9);
+      expect(controller.maxStageMins, 231);
+    });
+
+    test('reads a broken night at three wakes', () async {
+      final controller = NightFixture.broken().put();
+      await controller.load();
+      expect(controller.pageState, NightPageState.brokenNight);
+      expect(controller.onState, isFalse);
+      expect(controller.note, 'woke 4 times');
+      expect(controller.scoreDelta, -21);
+    });
+
+    test('lets a nap night outrank a broken night', () async {
+      final controller = NightFixture.withNaps().put();
+      await controller.load();
+      expect(controller.pageState, NightPageState.withNaps);
+      expect(controller.napSessions, hasLength(2));
+      expect(controller.onState, isTrue);
+    });
+
+    test('reads a cut timeline before a missing one', () async {
+      final controller = NightFixture.cutTimeline().put();
+      await controller.load();
+      expect(controller.pageState, NightPageState.cutTimeline);
+      expect(controller.bars, isNotEmpty);
+    });
+
+    test('reads a night without stages', () async {
+      final controller = NightFixture.noTimeline().put();
+      await controller.load();
+      expect(controller.pageState, NightPageState.noTimeline);
+      expect(controller.bars, isEmpty);
+      expect(controller.maxStageMins, isNull);
+    });
+
+    test('reads not worn with no start', () async {
+      final controller = NightFixture.notWorn().put();
+      await controller.load();
+      expect(controller.pageState, NightPageState.notWorn);
+      expect(controller.title, 'Tue 1 Dec');
+      expect(controller.bars, isEmpty);
+    });
+
+    test('reads a failed load as an off day', () async {
+      final controller = NightFixture.failed().put();
+      await controller.load();
+      expect(controller.status.value, LoadStatus.failed);
+      expect(controller.pageState, NightPageState.error);
+      expect(controller.onState, isFalse);
+    });
+
+    test('reads a missing key as a failed load', () async {
+      final controller = NightFixture.notConfigured().put();
+      await controller.load();
+      expect(controller.status.value, LoadStatus.notConfigured);
+      expect(controller.pageState, NightPageState.error);
+    });
+
+    test('reads a request past its timeout as a failed load', () async {
+      final controller = NightFixture.timedOut().put();
+      await controller.load();
+      expect(controller.status.value, LoadStatus.failed);
+      expect(controller.pageState, NightPageState.error);
+    });
+
+    test('keeps a null note when the notes request fails', () async {
+      final controller = NightFixture.notesFail().put();
+      await controller.load();
+      expect(controller.pageState, NightPageState.goodNight);
+      expect(controller.note, isNull);
+    });
+  });
+
+  group('timeline', () {
+    test('puts the four clock labels a third apart', () async {
+      final controller = NightFixture.good().put();
+      await controller.load();
+      final times = controller.clockTimes;
+      expect(times, hasLength(4));
+      expect(times.first, controller.startedAt);
+      expect(times.last, controller.endedAt);
+      expect(
+        times[1].difference(times[0]),
+        times[3].difference(times[2]),
+      );
+    });
+
+    test('ends the clocks at the last stage of a cut night', () async {
+      final controller = NightFixture.cutTimeline().put();
+      await controller.load();
+      expect(controller.clockTimes.last, controller.stages.last.end);
+      expect(controller.timelineEnd, isNot(controller.endedAt));
+    });
+
+    test('has no clocks with a zero span', () async {
+      final controller = NightFixture.good().put();
+      await controller.load();
+      controller.summary.value = SleepDaySummary(
+        dayKey: nightDayKey,
+        startedAt: controller.startedAt,
+        endedAt: controller.startedAt,
+      );
+      expect(controller.clockTimes, isEmpty);
+      expect(controller.bars, isEmpty);
+    });
+
+    test('clamps bars into the track and skips empty stages', () async {
+      final controller = NightFixture.good().put();
+      await controller.load();
+      final start = controller.startedAt!;
+      final end = controller.endedAt!;
+      controller.summary.value = SleepDaySummary(
+        dayKey: nightDayKey,
+        startedAt: start,
+        endedAt: end,
+        stages: [
+          SleepStagePoint(
+            start: start.subtract(const Duration(hours: 1)),
+            end: start.add(const Duration(hours: 1)),
+            type: 5,
+          ),
+          SleepStagePoint(start: end, end: end, type: 4),
+          SleepStagePoint(
+            start: end.subtract(const Duration(hours: 1)),
+            end: end.add(const Duration(hours: 1)),
+            type: 7,
+          ),
+        ],
+      );
+      final bars = controller.bars;
+      expect(bars, hasLength(2));
+      expect(bars.first.left, 0);
+      expect(bars.first.kind, SleepStageKind.deep);
+      expect(bars.last.left + bars.last.width, 1);
+      expect(bars.last.kind, SleepStageKind.awake);
+    });
+  });
+
+  group('wiring', () {
+    test('reads the day key it was built with', () async {
+      final controller = NightFixture.broken().put();
+      await controller.load();
+      expect(controller.dayKey, brokenDayKey);
+      expect(controller.title, 'Thu 3 Dec');
+    });
+  });
+}

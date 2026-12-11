@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -13,6 +14,7 @@ import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Evening hero: the countdown to the wind down, or the wind down itself
 /// with the way to lights out.
@@ -501,6 +503,7 @@ class TodaySleepDebtCard extends StatelessWidget {
                     : TodayCopy.switchOff,
                 tone: PillTone.accent,
                 size: PillSize.status,
+                onTap: () => Get.toNamed<void>(Routes.windDown),
               ),
             ],
           ),
@@ -564,7 +567,10 @@ class TodaySleepDebtCard extends StatelessWidget {
 /// The Evening page while the day loads: the EVENING caption, the line that
 /// says the evening is being prepared, the empty day grid and the plan entry.
 class TodayEveningSkeleton extends StatelessWidget {
-  const TodayEveningSkeleton({super.key});
+  const TodayEveningSkeleton({super.key, this.onPlan});
+
+  /// Opens the sleep plan from the plan entry.
+  final VoidCallback? onPlan;
 
   @override
   Widget build(BuildContext context) {
@@ -587,7 +593,7 @@ class TodayEveningSkeleton extends StatelessWidget {
           height: TdSize.sp64 + TdSize.sp12,
           child: TodayEmptyDots(),
         ),
-        const TdPill(label: TodayCopy.plan, tone: PillTone.well),
+        TdPill(label: TodayCopy.plan, tone: PillTone.well, onTap: onPlan),
       ],
     );
   }
@@ -602,6 +608,7 @@ class TodayEveningEmpty extends StatelessWidget {
     required this.title,
     this.line,
     this.plan = false,
+    this.onPlan,
     this.planAccent = false,
   });
 
@@ -612,6 +619,9 @@ class TodayEveningEmpty extends StatelessWidget {
 
   /// Draws the Plan entry inside the card.
   final bool plan;
+
+  /// Opens the sleep plan from the plan entry.
+  final VoidCallback? onPlan;
 
   /// Fills the Plan entry with the accent, as the no-day-data frame draws
   /// it; the loading skeleton uses the quiet fill.
@@ -647,6 +657,7 @@ class TodayEveningEmpty extends StatelessWidget {
           TdPill(
             label: TodayCopy.plan,
             tone: planAccent ? PillTone.accent : PillTone.well,
+            onTap: onPlan,
           ),
       ],
     );
