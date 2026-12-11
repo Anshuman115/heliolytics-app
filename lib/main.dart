@@ -157,7 +157,10 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(WorkoutSessionService(apiConfig), permanent: true);
-  Get.put(WorkoutRecorderService(), permanent: true);
+  Get.put(
+    WorkoutRecorderService(uploader: Get.find<WorkoutSessionService>()),
+    permanent: true,
+  );
   Get.put(container.read(profileServiceProvider), permanent: true);
   Get.put(container.read(userProfileStorageProvider), permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);

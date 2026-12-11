@@ -28,6 +28,7 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
   static const double _recordingHeight = 62;
   static const double _pausedHeight = 58;
   static const double _stillHeight = 56;
+  static const double _notSavedHeight = 58;
 
   static const double _pulseSize = TdSize.sp20;
   static const double _dotSize = TdSize.sp10;
@@ -44,7 +45,11 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
     }
     return Obx(() {
       final state = controller.state;
-      if (state == LiveGlanceState.none) return const SizedBox.shrink();
+      if (state == LiveGlanceState.none) {
+        return controller.notSaved
+            ? _notSavedRow(context)
+            : const SizedBox.shrink();
+      }
       final td = context.td;
       final height = switch (state) {
         LiveGlanceState.recording => _recordingHeight,
@@ -199,6 +204,47 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
             onTap: controller.keepGoing,
           ),
         ],
+      ),
+    );
+  }
+
+  /// The row shown when the finished workout did not reach the server.
+  ///
+  /// The retry keeps the workout's client id, so the server receives the one
+  /// session the phone recorded.
+  Widget _notSavedRow(BuildContext context) {
+    final td = context.td;
+    return Padding(
+      padding: EdgeInsets.only(bottom: gap),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(TdSize.r22),
+        child: ColoredBox(
+          color: td.ink,
+          child: SizedBox(
+            height: _notSavedHeight,
+            child: Padding(
+              padding: _rowPadding(LiveGlanceState.paused),
+              child: Row(
+                spacing: TdSize.sp10,
+                children: [
+                  _Pulse(color: td.dim),
+                  const Expanded(
+                    child: _Lines(
+                      title: LiveGlanceCopy.notSaved,
+                      subtitle: LiveGlanceCopy.notSavedCheck,
+                    ),
+                  ),
+                  _CapsuleButton(
+                    label: LiveGlanceCopy.retry,
+                    fill: td.ac,
+                    labelColor: td.onac,
+                    onTap: controller.retry,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

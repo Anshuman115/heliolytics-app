@@ -22,7 +22,7 @@ class LiveGlanceVisibility extends StatelessWidget {
     }
     return Obx(() {
       final controller = Get.find<LiveGlanceController>();
-      return builder(context, controller.state != LiveGlanceState.none);
+      return builder(context, controller.showing);
     });
   }
 }

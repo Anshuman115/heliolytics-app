@@ -67,6 +67,8 @@ dependencies:
   talker: 5.3.0
   talker_dio_logger: 5.3.0
   talker_flutter: 5.1.16
+  # One upload path for live workouts: requests run in call order.
+  synchronized: 3.4.0
   hive: 2.2.3
   hive_flutter: 1.1.0
   json_annotation: 4.12.0
