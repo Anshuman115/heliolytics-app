@@ -1,6 +1,9 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -41,9 +44,8 @@ class StrapPrimaryControl extends StatelessWidget {
         _ => TdIcons.refreshCw,
       },
       height: 56,
-      // Add key has no screen yet; routing arrives with the routes step.
       onPressed: state == StrapPageState.keyRequired
-          ? null
+          ? () => Get.toNamed<void>(Routes.settingsAuthKey)
           : controller.syncNow,
     );
   }
@@ -70,6 +72,7 @@ class StrapActionRow extends StatelessWidget {
             kind: ButtonKind.secondary,
             disabled: busy,
             height: 50,
+            onPressed: controller.retryUpload,
           ),
         ),
         Expanded(
@@ -79,6 +82,7 @@ class StrapActionRow extends StatelessWidget {
             kind: ButtonKind.secondary,
             disabled: busy,
             height: 50,
+            onPressed: () => Get.toNamed<void>(SetupWizard.first),
           ),
         ),
       ],
@@ -188,11 +192,12 @@ class StrapNotice {
       actionLabel: StrapCopy.retry,
       onAction: controller.retryStatus,
     ),
-    StrapPageState.keyRequired => const TdBanner(
+    StrapPageState.keyRequired => TdBanner(
       icon: TdIcons.keyRound,
       title: StrapCopy.authKeyRequired,
       subtitle: StrapCopy.keyUnlocksSync,
       actionLabel: StrapCopy.add,
+      onAction: () => Get.toNamed<void>(Routes.settingsAuthKey),
     ),
     _ => null,
   };

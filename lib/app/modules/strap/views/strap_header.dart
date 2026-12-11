@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
 
 /// The Strap page's back bar: back, the title and the Bluetooth action.
@@ -44,7 +45,10 @@ class StrapHeader extends StatelessWidget {
               ),
             ),
           ),
-          const TdIconButton(icon: TdIcons.bluetooth),
+          TdIconButton(
+            icon: TdIcons.bluetooth,
+            onPressed: () => Get.toNamed<void>(SetupWizard.first),
+          ),
         ],
       ),
     );

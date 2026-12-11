@@ -11,6 +11,7 @@ abstract final class Routes {
   static const intro = '/intro';
   static const profile = '/profile';
   static const profileView = '/profile/view';
+  static const strap = '/strap';
 
   static const settingsApi = '/settings/api';
   static const settingsAuthKey = '/settings/auth-key';

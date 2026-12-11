@@ -12,7 +12,6 @@ import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/app/data/services/sync/sync_status_provider.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/settings/settings_account_tile.dart';
-import 'package:heliolytics/app/modules/strap/views/strap_health_card.dart';
 import 'package:heliolytics/settings/device_status_card.dart';
 import 'package:heliolytics/settings/settings_menu_list.dart';
 
@@ -45,6 +44,7 @@ class SettingsHubScreen extends ConsumerWidget {
                 onSync: () => _sync(context, ref),
                 onUpload: () => _upload(ref, context),
                 onScan: () => Get.toNamed(SetupWizard.first),
+                onOpen: () => Get.toNamed(Routes.strap),
               ),
               if (statusAsync.hasError) ...[
                 const SizedBox(height: HelioSpacing.xs),
@@ -54,8 +54,6 @@ class SettingsHubScreen extends ConsumerWidget {
                   style: const TextStyle(color: HelioColors.tierCaution),
                 ),
               ],
-              const SizedBox(height: HelioSpacing.md),
-              const StrapHealthCard(),
               const SizedBox(height: HelioSpacing.md),
               SettingsAccountTile(
                 profile: profile,
@@ -84,8 +82,8 @@ class SettingsHubScreen extends ConsumerWidget {
         .read(syncOrchestratorProvider.notifier)
         .retryLastUpload();
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(outcome.message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(outcome.message)));
   }
 }

@@ -8,6 +8,7 @@ import 'package:heliolytics/ui/components/helio_surface_card.dart';
 import 'package:heliolytics/ui/components/settings_action_button.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
+import 'package:heliolytics/ui/tokens/helio_radii.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
 class DeviceStatusCard extends ConsumerWidget {
@@ -18,6 +19,7 @@ class DeviceStatusCard extends ConsumerWidget {
     required this.onSync,
     required this.onUpload,
     required this.onScan,
+    required this.onOpen,
   });
 
   final int? battery;
@@ -25,6 +27,7 @@ class DeviceStatusCard extends ConsumerWidget {
   final VoidCallback onSync;
   final VoidCallback onUpload;
   final VoidCallback onScan;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,80 +51,84 @@ class DeviceStatusCard extends ConsumerWidget {
       padding: EdgeInsets.zero,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              HelioSpacing.lg,
-              HelioSpacing.lg,
-              HelioSpacing.md,
-              HelioSpacing.md,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
+          InkWell(
+            onTap: onOpen,
+            borderRadius: BorderRadius.circular(HelioRadii.card),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HelioSpacing.lg,
+                HelioSpacing.lg,
+                HelioSpacing.md,
+                HelioSpacing.md,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                              ),
                             ),
+                            const SizedBox(width: HelioSpacing.xs),
+                            Text(
+                              label.toUpperCase(),
+                              style: HelioTypography.capsLabel.copyWith(
+                                color: color,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: HelioSpacing.sm),
+                        Text(
+                          'Helio strap',
+                          style: HelioTypography.body.copyWith(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
                           ),
-                          const SizedBox(width: HelioSpacing.xs),
+                        ),
+                        const SizedBox(height: HelioSpacing.xs),
+                        Text(
+                          lastSynced == null
+                              ? 'Ready to connect'
+                              : _syncAgo(lastSynced!),
+                          style: HelioTypography.bodyMuted,
+                        ),
+                        if (syncError != null) ...[
+                          const SizedBox(height: HelioSpacing.xs),
                           Text(
-                            label.toUpperCase(),
-                            style: HelioTypography.capsLabel.copyWith(
-                              color: color,
-                              fontWeight: FontWeight.w800,
+                            syncError,
+                            style: HelioTypography.bodyMuted.copyWith(
+                              color: HelioColors.error,
                             ),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: HelioSpacing.sm),
-                      Text(
-                        'Helio strap',
-                        style: HelioTypography.body.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: HelioSpacing.xs),
-                      Text(
-                        lastSynced == null
-                            ? 'Ready to connect'
-                            : _syncAgo(lastSynced!),
-                        style: HelioTypography.bodyMuted,
-                      ),
-                      if (syncError != null) ...[
-                        const SizedBox(height: HelioSpacing.xs),
-                        Text(
-                          syncError,
-                          style: HelioTypography.bodyMuted.copyWith(
-                            color: HelioColors.error,
-                          ),
-                        ),
+                        const SizedBox(height: HelioSpacing.md),
+                        _batteryChip(),
                       ],
-                      const SizedBox(height: HelioSpacing.md),
-                      _batteryChip(),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: HelioSpacing.sm),
-                SizedBox(
-                  width: 116,
-                  height: 116,
-                  child: Image.asset(
-                    'assets/images/helio_strap.png',
-                    fit: BoxFit.contain,
-                    semanticLabel: 'Helio strap',
+                  const SizedBox(width: HelioSpacing.sm),
+                  SizedBox(
+                    width: 116,
+                    height: 116,
+                    child: Image.asset(
+                      'assets/images/helio_strap.png',
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Helio strap',
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           Padding(
