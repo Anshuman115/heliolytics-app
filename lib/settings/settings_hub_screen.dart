@@ -57,7 +57,7 @@ class SettingsHubScreen extends ConsumerWidget {
               const SizedBox(height: HelioSpacing.md),
               SettingsAccountTile(
                 profile: profile,
-                onTap: () => Get.toNamed(Routes.profileView),
+                onTap: () => Get.toNamed(Routes.you),
               ),
               const SizedBox(height: HelioSpacing.xl),
               const SettingsMenuList(),

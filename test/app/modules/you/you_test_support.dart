@@ -29,6 +29,11 @@ const String youTodayKey = '2026-12-11';
 /// Days in the window with no value the records card shows.
 const Set<int> _quietDays = {2, 7, 13, 18, 24, 27};
 
+mixin _ServiceLifecycle {
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
 /// Service mocks the You controller takes.
 class YouMocks {
   final MockProfileService profile = MockProfileService();
@@ -41,21 +46,33 @@ class YouMocks {
   final MockBandSessionService band = MockBandSessionService();
 }
 
-class MockProfileService extends Mock implements ProfileService {}
+class MockProfileService extends Mock
+    with _ServiceLifecycle
+    implements ProfileService {}
 
-class MockDailyMetricsService extends Mock implements DailyMetricsService {}
+class MockDailyMetricsService extends Mock
+    with _ServiceLifecycle
+    implements DailyMetricsService {}
 
-class MockYourNormalService extends Mock implements YourNormalService {}
+class MockYourNormalService extends Mock
+    with _ServiceLifecycle
+    implements YourNormalService {}
 
-class MockNotesService extends Mock implements NotesService {}
+class MockNotesService extends Mock
+    with _ServiceLifecycle
+    implements NotesService {}
 
 class MockAuthKeyStorage extends Mock implements AuthKeyStorage {}
 
 class MockApiConfigStorage extends Mock implements ApiConfigStorage {}
 
-class MockBandAlertsService extends Mock implements BandAlertsService {}
+class MockBandAlertsService extends Mock
+    with _ServiceLifecycle
+    implements BandAlertsService {}
 
-class MockBandSessionService extends Mock implements BandSessionService {}
+class MockBandSessionService extends Mock
+    with _ServiceLifecycle
+    implements BandSessionService {}
 
 DayMetric youDay(
   String dayKey, {

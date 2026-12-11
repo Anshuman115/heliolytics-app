@@ -18,6 +18,7 @@ import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/models/workout_recording_seed.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
+import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 
 /// Model factory for a bundled fixture: parses the fixture JSON into the app
 /// model and serialises that model back to JSON.
@@ -92,6 +93,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/profile': (
     fromJson: UserProfileDetails.fromJson,
     toJson: (model) => (model as UserProfileDetails).toJson(),
+  ),
+  'capabilities/zepp-sign-in': (
+    fromJson: ZeppSignInCapability.fromJson,
+    toJson: (model) => (model as ZeppSignInCapability).toJson(),
   ),
   'routes/vo2max': (
     fromJson: Vo2MaxDay.fromJson,

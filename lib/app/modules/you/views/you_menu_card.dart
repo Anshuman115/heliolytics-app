@@ -63,6 +63,7 @@ class YouMenuCard extends StatelessWidget {
                     dotColor: colors.acx,
                   )
                 : null,
+            onTap: () => Get.toNamed<void>(Routes.authKey),
           ),
           const TdListRow(
             icon: TdIcons.stethoscope,

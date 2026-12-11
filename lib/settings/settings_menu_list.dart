@@ -37,7 +37,7 @@ class SettingsMenuList extends ConsumerWidget {
               orElse: () => 'Checking...',
             ),
             statusDot: apiReady.maybeWhen(data: (ok) => ok, orElse: () => null),
-            onTap: () => Get.toNamed(Routes.settingsApi),
+            onTap: () => Get.toNamed(Routes.cloudApi),
           ),
           SettingsTile(
             icon: Icons.key_outlined,
@@ -50,7 +50,7 @@ class SettingsMenuList extends ConsumerWidget {
               error: (_, __) => 'Status unavailable',
             ),
             statusDot: hasAuthKey.valueOrNull,
-            onTap: () => Get.toNamed(Routes.settingsAuthKey),
+            onTap: () => Get.toNamed(Routes.authKey),
           ),
           SettingsTile(
             icon: Icons.notifications_active_outlined,

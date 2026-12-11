@@ -73,7 +73,7 @@ class BodyError extends StatelessWidget {
           TdButton(
             label: BodyCopy.cloudApiSettings,
             kind: ButtonKind.secondary,
-            onPressed: () => Get.toNamed<void>(Routes.settingsApi),
+            onPressed: () => Get.toNamed<void>(Routes.cloudApi),
           ),
         ],
       ),
