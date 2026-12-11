@@ -1,12 +1,19 @@
 {
   "id": "act_01K",
   "sportId": "run",
+  "sportFamily": "distance",
   "state": "recording",
   "startedAt": "2026-12-06T17:31:00Z",
   "distanceM": 1240,
   "paceSecPerKm": 348,
   "elapsedSec": 432,
   "steps": 3020,
+  "plan": { "sets": 3, "reps": 10, "restSec": 90 },
+  "events": [
+    { "type": "set", "n": 1, "reps": 10, "kg": 40, "durationSec": 48, "at": "2026-12-06T18:02:00Z" }
+  ],
+  "peakHrByRound": [{ "round": 1, "bpm": 162 }],
+  "effort": 7,
   "laps": [{ "n": 1, "at": "2026-12-06T17:36:00Z", "distanceM": 1000 }],
   "pauses": [],
   "gps": [{ "ts": "2026-12-06T17:31:05Z", "lat": 12.9716, "lng": 77.5946, "accM": 6 }]

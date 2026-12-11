@@ -2,12 +2,13 @@ import 'dart:math' as math;
 
 import 'package:get/get.dart';
 
+import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_recording_seed.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 
-/// The phone values a live distance workout shows: the session the phone
-/// uploads plus the readings the screen draws around it.
+/// The phone values a live workout shows: the session the phone uploads plus
+/// the readings the screen draws around it.
 class WorkoutRecording {
   const WorkoutRecording({
     required this.session,
@@ -20,6 +21,10 @@ class WorkoutRecording {
     required this.avgPaceSecPerKm,
     required this.avgBpm,
     required this.kcal,
+    this.startBpm,
+    this.peakBpm,
+    this.zoneMinutes = const <int>[],
+    this.exercise,
   });
 
   final WorkoutSession session;
@@ -44,6 +49,18 @@ class WorkoutRecording {
   final int? avgBpm;
   final int? kcal;
 
+  /// The heart rate when the workout started, for the drop since then.
+  final int? startBpm;
+
+  /// The workout's peak heart rate so far.
+  final int? peakBpm;
+
+  /// Minutes spent in zones 1 to 5, in order.
+  final List<int> zoneMinutes;
+
+  /// The exercise the demo strength plan runs.
+  final String? exercise;
+
   WorkoutRecording copyWith({WorkoutSession? session}) => WorkoutRecording(
     session: session ?? this.session,
     gpsAccuracyM: gpsAccuracyM,
@@ -55,14 +72,18 @@ class WorkoutRecording {
     avgPaceSecPerKm: avgPaceSecPerKm,
     avgBpm: avgBpm,
     kcal: kcal,
+    startBpm: startBpm,
+    peakBpm: peakBpm,
+    zoneMinutes: zoneMinutes,
+    exercise: exercise,
   );
 }
 
-/// Runs the phone side of a live distance workout: start, pause, resume, lap
-/// and stop, and the readings they carry.
+/// Runs the phone side of a live workout: start, pause, resume, lap and stop,
+/// and the readings they carry.
 ///
-/// Ticket 136 replaces the source with real GPS, pedometer, timer and energy
-/// readings. Until then every live workout is seeded from
+/// Ticket 136 replaces the source with real GPS, pedometer, timer, energy and
+/// heart-rate readings. Until then every live workout is seeded from
 /// `assets/fixtures/capabilities/workout-recording.json`, so the screen shows
 /// the ability the app does not have yet.
 class WorkoutRecorderService extends GetxService {
@@ -104,12 +125,18 @@ class WorkoutRecorderService extends GetxService {
     final accuracy = finding ? null : seed.gps.accuracyM;
     final session = WorkoutSession(
       sportId: sportId,
+      sportFamily: WorkoutSportFamily.forSport(
+        sportById(sportId)?.family ?? SportFamily.other,
+      ),
       state: WorkoutSessionState.recording,
       startedAt: startedAt,
       distanceM: finding ? null : seed.distanceM,
       paceSecPerKm: finding ? null : seed.paceSecPerKm,
       elapsedSec: elapsed,
       steps: finding ? null : seed.steps,
+      events: _seedEvents(seed, startedAt, elapsed),
+      peakHrByRound: seed.peakHrByRound,
+      effort: seed.effort,
       laps: finding ? const <WorkoutLap>[] : _seedLaps(seed, startedAt),
       gps: finding ? const <WorkoutTrackPoint>[] : _seedTrack(seed, startedAt),
     );
@@ -126,6 +153,10 @@ class WorkoutRecorderService extends GetxService {
       avgPaceSecPerKm: finding ? null : seed.avgPaceSecPerKm,
       avgBpm: finding ? seed.findingAvgHr : seed.avgHr,
       kcal: finding ? null : seed.kcal,
+      startBpm: seed.startBpm,
+      peakBpm: seed.peakBpm,
+      zoneMinutes: seed.zoneMinutes,
+      exercise: seed.exercise,
     );
     recording.value = value;
     return value;
@@ -190,6 +221,45 @@ class WorkoutRecorderService extends GetxService {
     return _emit(value.copyWith(session: next));
   }
 
+  /// Sets the plan the running session follows, keeping every live value.
+  Future<WorkoutRecording?> setPlan(WorkoutSessionPlan? plan) async {
+    final value = recording.value;
+    if (value == null) return null;
+    return _emit(
+      value.copyWith(session: value.session.copyWith(plan: plan)),
+    );
+  }
+
+  /// Records one set, rep, round or period mark at [at], or now, and numbers
+  /// it after the marks of the same kind.
+  Future<WorkoutRecording?> mark(
+    WorkoutEventType type, {
+    int? reps,
+    int? kg,
+    int? durationSec,
+    DateTime? at,
+  }) async {
+    final value = recording.value;
+    if (value == null) return null;
+    final session = value.session;
+    if (session.state != WorkoutSessionState.recording) return value;
+    final now = at ?? _now();
+    final n = session.events.where((event) => event.type == type).length + 1;
+    final event = WorkoutSessionEvent(
+      type: type,
+      n: n,
+      at: now,
+      reps: reps,
+      kg: kg,
+      durationSec: durationSec,
+    );
+    final next = session.copyWith(
+      events: [...session.events, event],
+      elapsedSec: _elapsed(now, session),
+    );
+    return _emit(value.copyWith(session: next));
+  }
+
   /// Ends the workout at [at], or now, closing any open pause.
   Future<WorkoutRecording?> stop({DateTime? at}) async {
     final value = recording.value;
@@ -215,6 +285,23 @@ class WorkoutRecorderService extends GetxService {
     recording.value = value;
     return value;
   }
+
+  List<WorkoutSessionEvent> _seedEvents(
+    WorkoutRecordingSeed seed,
+    DateTime startedAt,
+    int elapsed,
+  ) => [
+    for (final event in seed.events)
+      if (event.atSec <= elapsed)
+        WorkoutSessionEvent(
+          type: event.type,
+          n: event.n,
+          at: startedAt.add(Duration(seconds: event.atSec)),
+          reps: event.reps,
+          kg: event.kg,
+          durationSec: event.durationSec,
+        ),
+  ];
 
   List<WorkoutLap> _seedLaps(WorkoutRecordingSeed seed, DateTime startedAt) {
     final laps = <WorkoutLap>[];

@@ -70,9 +70,11 @@ import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
+import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/sport_chooser_binding.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_distance_view.dart';
+import 'package:heliolytics/app/modules/workouts/views/live_modes_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
@@ -178,6 +180,11 @@ abstract final class AppPages {
       Routes.workoutLive,
       () => const LiveDistanceView(),
       binding: LiveDistanceBinding(),
+    ),
+    _page(
+      Routes.workoutLiveModes,
+      () => const LiveModesView(),
+      binding: LiveModesBinding(),
     ),
     _page(
       Routes.cloudApi,

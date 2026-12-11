@@ -112,6 +112,7 @@ abstract final class TdIcons {
   static const IconData smile = LucideIcons.smile;
   static const IconData share2 = LucideIcons.share2;
   static const IconData shieldAlert = LucideIcons.shieldAlert;
+  static const IconData skipForward = LucideIcons.skipForward;
   static const IconData slidersHorizontal = LucideIcons.slidersHorizontal;
   static const IconData smartphone = LucideIcons.smartphone;
   static const IconData sparkles = LucideIcons.sparkles;

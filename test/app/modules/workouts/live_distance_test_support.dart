@@ -58,16 +58,31 @@ String recordingFixture({
   int elapsedSec = 1476,
   int distanceM = 4320,
   int paceSecPerKm = 342,
+  int avgPaceSecPerKm = 341,
+  int kcal = 238,
+  int avgHr = 148,
+  int steps = 3020,
   List<int> lapSecs = const [482, 471, 463],
+  int? startBpm = 76,
+  int? peakBpm = 176,
+  List<int> zoneMinutes = const [1, 3, 12, 7, 2],
+  String? exercise = 'Bench press',
+  List<Map<String, Object?>> events = _modeEvents,
+  List<Map<String, Object?>> peakHrByRound = _roundPeaks,
+  int? effort = 3,
 }) => jsonEncode({
   'elapsedSec': elapsedSec,
   'distanceM': distanceM,
   'paceSecPerKm': paceSecPerKm,
-  'avgPaceSecPerKm': 341,
-  'steps': 3020,
-  'kcal': 238,
-  'avgHr': 148,
+  'avgPaceSecPerKm': avgPaceSecPerKm,
+  'steps': steps,
+  'kcal': kcal,
+  'avgHr': avgHr,
   'findingAvgHr': 141,
+  'startBpm': startBpm,
+  'peakBpm': peakBpm,
+  'zoneMinutes': zoneMinutes,
+  'exercise': exercise,
   'autoPauseAfterSec': 480,
   'stillSinceSec': stillSinceSec,
   'gps': {
@@ -87,7 +102,30 @@ String recordingFixture({
   'laps': [
     for (final sec in lapSecs) {'sec': sec},
   ],
+  'events': events,
+  'peakHrByRound': peakHrByRound,
+  'effort': effort,
 });
+
+/// The marks the bundled capability fixture has already recorded.
+const List<Map<String, Object?>> _modeEvents = [
+  {'type': 'rep', 'n': 1, 'atSec': 420},
+  {'type': 'rep', 'n': 2, 'atSec': 840},
+  {'type': 'set', 'n': 1, 'reps': 10, 'kg': 60, 'durationSec': 48, 'atSec': 48},
+  {'type': 'set', 'n': 2, 'reps': 9, 'kg': 60, 'durationSec': 52, 'atSec': 226},
+  {'type': 'round', 'n': 1, 'atSec': 300},
+  {'type': 'round', 'n': 2, 'atSec': 600},
+  {'type': 'round', 'n': 3, 'atSec': 900},
+  {'type': 'round', 'n': 4, 'atSec': 1200},
+  {'type': 'period', 'n': 1, 'atSec': 0},
+];
+
+const List<Map<String, Object?>> _roundPeaks = [
+  {'round': 1, 'bpm': 162},
+  {'round': 2, 'bpm': 168},
+  {'round': 3, 'bpm': 172},
+  {'round': 4, 'bpm': 176},
+];
 
 WorkoutRecorderService recorderFor(TestClock clock, {String? fixture}) {
   final source = fixture ?? recordingFixture();
