@@ -6,6 +6,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http_cache_hive_store/http_cache_hive_store.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
@@ -148,6 +149,12 @@ Future<void> main() async {
   );
   Get.put(
     await TodayLayoutStorage(
+      container.read(authKeyStoreProvider),
+    ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await CheckInPendingStorage(
       container.read(authKeyStoreProvider),
     ).init(),
     permanent: true,

@@ -17,9 +17,18 @@ class TodayBodyCard extends StatelessWidget {
     super.key,
     required this.controller,
     this.stale = false,
+    this.caption = TodayCopy.body,
+    this.height,
   });
 
   final TodayController controller;
+
+  /// The card's caption; the Moments frames write BODY THIS MORNING or
+  /// BODY TODAY.
+  final String caption;
+
+  /// The Moments frames draw the card 79 tall.
+  final double? height;
 
   /// Shows the day the readings belong to instead of the summary, and draws
   /// the readings quieter.
@@ -37,12 +46,13 @@ class TodayBodyCard extends StatelessWidget {
   Widget _readings(BuildContext context) {
     final td = context.td;
     return TodayCard(
+      height: height,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const TodayCaption(TodayCopy.body),
+            TodayCaption(caption),
             Text(
               stale ? controller.displayedShortDay : _summary(),
               style: todaySans(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/modules/today/bindings/today_binding.dart';
+import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 
@@ -33,6 +34,9 @@ class _TodayTabViewState extends State<TodayTabView> {
   void initState() {
     super.initState();
     Get.put<TodayController>(_controller, tag: _tag);
+    if (!Get.isRegistered<CheckInController>()) {
+      Get.put<CheckInController>(TodayBinding.createCheckIn());
+    }
   }
 
   @override
