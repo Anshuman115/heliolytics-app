@@ -129,14 +129,14 @@ void main() {
 
     await tester.pumpWidget(
       app(
-        TdListRow(
+        const TdListRow(
           icon: TdIcons.keyRound,
           label: 'Auth key',
           valueWidget: TdPill(
             label: 'Required',
             tone: PillTone.well,
             size: PillSize.status,
-            dotColor: const Color(0xFF5A7A0C),
+            dotColor: Color(0xFF5A7A0C),
           ),
         ),
       ),
