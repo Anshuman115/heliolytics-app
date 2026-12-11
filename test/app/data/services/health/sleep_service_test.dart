@@ -42,6 +42,7 @@ void main() {
                 'lightMins': 230,
                 'wakeMins': 30,
                 'stagesTruncated': false,
+                'wakes': 3,
                 'stages': [
                   {
                     'start': '2026-07-31T21:00:00Z',
@@ -77,7 +78,9 @@ void main() {
       expect(day.main!.stages.single.type, 5);
       expect(day.main!.startedAt, DateTime.utc(2026, 7, 31, 21));
       expect(day.main!.startedAt.isUtc, isTrue);
+      expect(day.main!.wakes, 3);
       expect(day.naps.single.score, isNull);
+      expect(day.naps.single.wakes, isNull);
     });
 
     test('a missing day returns null', () async {

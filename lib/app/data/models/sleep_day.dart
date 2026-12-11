@@ -41,6 +41,7 @@ class SleepSession {
     required this.lightMins,
     required this.wakeMins,
     required this.stagesTruncated,
+    this.wakes,
     this.stages = const [],
   });
 
@@ -58,6 +59,12 @@ class SleepSession {
   final int wakeMins;
   @JsonKey(defaultValue: false)
   final bool stagesTruncated;
+
+  /// How many times the strap counted a short sleep. The count survives a
+  /// missing or cut stage timeline, so the Night page shows it there too.
+  /// Null until the server sends `wakes`.
+  @JsonKey(includeIfNull: false)
+  final int? wakes;
   @JsonKey(required: true)
   final List<SleepStagePoint> stages;
 

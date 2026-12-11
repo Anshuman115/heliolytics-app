@@ -34,6 +34,7 @@ SleepSession _$SleepSessionFromJson(Map<String, dynamic> json) {
     lightMins: (json['lightMins'] as num).toInt(),
     wakeMins: (json['wakeMins'] as num).toInt(),
     stagesTruncated: json['stagesTruncated'] as bool? ?? false,
+    wakes: (json['wakes'] as num?)?.toInt(),
     stages:
         (json['stages'] as List<dynamic>?)
             ?.map((e) => SleepStagePoint.fromJson(e as Map<String, dynamic>))
@@ -53,6 +54,7 @@ Map<String, dynamic> _$SleepSessionToJson(SleepSession instance) =>
       'lightMins': instance.lightMins,
       'wakeMins': instance.wakeMins,
       'stagesTruncated': instance.stagesTruncated,
+      'wakes': ?instance.wakes,
       'stages': instance.stages.map((e) => e.toJson()).toList(),
     };
 

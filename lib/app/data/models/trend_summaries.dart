@@ -107,6 +107,7 @@ class SleepDaySummary {
     this.awakeMins,
     this.wakeEvents,
     this.naps = 0,
+    this.napSessions = const [],
     this.deepMins,
     this.remMins,
     this.lightMins,
@@ -116,6 +117,7 @@ class SleepDaySummary {
     this.stages = const [],
     this.sleepStress = const StressZoneBreakdown.empty(),
     this.vsPrior30AsleepMins,
+    this.vsPrior30Score,
   });
 
   final String dayKey;
@@ -127,9 +129,14 @@ class SleepDaySummary {
   /// Null when the stage timeline was cut short, so the total is unknown.
   final int? awakeMins;
 
-  /// Number of times the night woke. Null without a full stage timeline.
+  /// Number of times the night woke. The strap's counted wakes when the
+  /// server sends them, otherwise the awake stages; null without either.
   final int? wakeEvents;
   final int naps;
+
+  /// The night's naps, oldest first, so their times and lengths can be
+  /// listed under the night.
+  final List<SleepSession> napSessions;
   final int? deepMins;
   final int? remMins;
   final int? lightMins;
@@ -143,6 +150,9 @@ class SleepDaySummary {
 
   /// Today's asleep minutes minus the mean of the prior 30 days.
   final int? vsPrior30AsleepMins;
+
+  /// Today's sleep score minus the mean of the prior 30 days.
+  final int? vsPrior30Score;
 }
 
 /// One stress bar: the mean stress reading in that local hour.

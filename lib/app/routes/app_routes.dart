@@ -54,6 +54,7 @@ abstract final class Routes {
   static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const bodyPattern = '/body/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
+  static const nightPattern = '/night/:$dayKeyParam';
 
   /// Health metrics › Energy. The day rides in the query so the row can open
   /// on any day: /health/energy?dayKey=2026-11-30.
@@ -71,6 +72,7 @@ abstract final class Routes {
       '$healthEnergy?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String steps(String dayKey) =>
       '$healthSteps?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String night(String dayKey) => '/night/$dayKey';
 
   /// A link to the Trends frame for [metricId] on [dayKey]. The old metric ids
   /// from the health pages are accepted and mapped by the Trends controller.

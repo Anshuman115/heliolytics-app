@@ -57,6 +57,10 @@ class TodayView extends GetView<TodayController> {
   void _openStress() =>
       Get.toNamed<void>(Routes.stress(controller.displayedDayKey));
 
+  /// The night page for the day on screen.
+  void _openNight() =>
+      Get.toNamed<void>(Routes.night(controller.displayedDayKey));
+
   /// The activity page for the day on screen.
   void _openActivityDay() =>
       Get.toNamed<void>(Routes.activityDay(controller.displayedDayKey));
@@ -377,7 +381,7 @@ class TodayView extends GetView<TodayController> {
           onActivityTap: _openActivityDay,
         ),
         if (phase == TodayEveningPhase.windDownSoon)
-          TodayLastNightCard(controller: controller)
+          _opens(TodayLastNightCard(controller: controller), _openNight)
         else
           TodaySleepDebtCard(controller: controller),
       ],
@@ -396,7 +400,7 @@ class TodayView extends GetView<TodayController> {
           mode: hero,
           onTap: _openRecovery,
         ),
-        TodaySleepLoad(controller: controller),
+        _opens(TodaySleepLoad(controller: controller), _openNight),
         _opens(TodayBodyCard(controller: controller), _openBody),
         _opens(TodayStressCard(controller: controller), _openStress),
         TodayDayCard(
@@ -427,7 +431,10 @@ class TodayView extends GetView<TodayController> {
           mode: TodayHeroMode.stale,
           onTap: _openRecovery,
         ),
-        TodaySleepLoad(controller: controller, dimmed: true),
+        _opens(
+          TodaySleepLoad(controller: controller, dimmed: true),
+          _openNight,
+        ),
         _opens(TodayBodyCard(controller: controller, stale: true), _openBody),
         TodayDayCard(
           controller: controller,
@@ -447,7 +454,7 @@ class TodayView extends GetView<TodayController> {
       spacing: TdSize.sp8,
       children: [
         TodayHero(controller: controller, showTag: false),
-        TodaySleepLoad(controller: controller),
+        _opens(TodaySleepLoad(controller: controller), _openNight),
         TodayBodyCard(controller: controller),
         TodayDayCard(
           controller: controller,
@@ -469,7 +476,7 @@ class TodayView extends GetView<TodayController> {
             children: [
               TodayCloudStrip(onSetUp: onOpenSettings),
               TodayHero(controller: controller, onTap: _openRecovery),
-              TodaySleepLoad(controller: controller),
+              _opens(TodaySleepLoad(controller: controller), _openNight),
               _opens(TodayBodyCard(controller: controller), _openBody),
               TodayDayCard(
                 controller: controller,
