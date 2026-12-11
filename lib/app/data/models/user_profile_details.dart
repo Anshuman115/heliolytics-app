@@ -51,7 +51,7 @@ class UserProfileDetails {
   @JsonKey(includeIfNull: false)
   final String? timeFormat;
 
-  /// `monday` or `sunday`.
+  /// `monday`, `sunday` or `saturday`.
   @JsonKey(includeIfNull: false)
   final String? weekStart;
 
