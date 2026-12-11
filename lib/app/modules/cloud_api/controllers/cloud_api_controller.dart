@@ -51,7 +51,7 @@ enum CloudApiParseIssue { url, key }
 enum CloudApiTestStatus { notTested, testing, connected, failed }
 
 /// The last save's outcome.
-enum CloudApiSaveStatus { idle, saving, saved }
+enum CloudApiSaveStatus { idle, saving, saved, failed }
 
 /// You & settings › Cloud API: the stored origin and phone key, a test probe
 /// that uses the typed values only, and a save that keeps them.
@@ -75,6 +75,9 @@ class CloudApiController extends GetxController {
   final Rx<CloudApiTestStatus> testStatus = CloudApiTestStatus.notTested.obs;
   final Rxn<Duration> probeTime = Rxn<Duration>();
   final Rx<CloudApiSaveStatus> saveStatus = CloudApiSaveStatus.idle.obs;
+
+  /// Bumped by every edit, so an answer for older values is dropped.
+  int _probeRun = 0;
 
   @override
   void onInit() {
@@ -142,13 +145,15 @@ class CloudApiController extends GetxController {
   void setUrl(String value) {
     url.value = value;
     if (parseIssue.value == CloudApiParseIssue.url) parseIssue.value = null;
-    _endSavedMoment();
+    _resetTest();
+    _endToastMoment();
   }
 
   void setApiKey(String value) {
     apiKey.value = value;
     if (parseIssue.value == CloudApiParseIssue.key) parseIssue.value = null;
-    _endSavedMoment();
+    _resetTest();
+    _endToastMoment();
   }
 
   /// Probes the typed values without saving them. The last answer stays until
@@ -157,13 +162,17 @@ class CloudApiController extends GetxController {
     if (testStatus.value == CloudApiTestStatus.testing) return;
     final config = _parsed();
     if (config == null) return;
+    final run = ++_probeRun;
     testStatus.value = CloudApiTestStatus.testing;
     probeTime.value = null;
-    _endSavedMoment();
+    _endToastMoment();
     try {
-      probeTime.value = await _api.probe(config);
+      final elapsed = await _api.probe(config);
+      if (run != _probeRun) return;
+      probeTime.value = elapsed;
       testStatus.value = CloudApiTestStatus.connected;
     } catch (error) {
+      if (run != _probeRun) return;
       AppLogger.instance.log(
         'Cloud API test failed',
         tag: 'cloud-api',
@@ -196,7 +205,7 @@ class CloudApiController extends GetxController {
         tag: 'cloud-api',
         error: error,
       );
-      saveStatus.value = CloudApiSaveStatus.idle;
+      saveStatus.value = CloudApiSaveStatus.failed;
     }
   }
 
@@ -215,8 +224,17 @@ class CloudApiController extends GetxController {
     }
   }
 
-  void _endSavedMoment() {
-    if (saveStatus.value == CloudApiSaveStatus.saved) {
+  /// A shown test result belongs to the values on screen, so a change clears
+  /// it. Saving or saved values never change, so Connected survives those.
+  void _resetTest() {
+    _probeRun++;
+    testStatus.value = CloudApiTestStatus.notTested;
+    probeTime.value = null;
+  }
+
+  void _endToastMoment() {
+    if (saveStatus.value == CloudApiSaveStatus.saved ||
+        saveStatus.value == CloudApiSaveStatus.failed) {
       saveStatus.value = CloudApiSaveStatus.idle;
     }
   }

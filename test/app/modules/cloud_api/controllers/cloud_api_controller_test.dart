@@ -210,18 +210,100 @@ void main() {
     final controller = newController();
     await controller.load();
     await controller.test();
-    controller.setUrl(_newUrl);
+    final gate = Completer<String?>();
+    when(() => storage.read(apiBaseUrlStorageKey)).thenAnswer((_) async {
+      return gate.future;
+    });
 
     final saved = controller.save();
     expect(controller.state, CloudApiPageState.saving);
     expect(controller.testStatus.value, CloudApiTestStatus.connected);
     expect(controller.latencyMs, 128);
 
+    gate.complete(cloudApiStoredUrl);
     await saved;
 
     expect(controller.state, CloudApiPageState.saved);
     expect(controller.testStatus.value, CloudApiTestStatus.connected);
     expect(controller.latencyMs, 128);
+  });
+
+  test('editing the URL clears a shown test result', () async {
+    when(
+      () => api.probe(any()),
+    ).thenAnswer((_) async => const Duration(milliseconds: 128));
+    final controller = newController();
+    await controller.load();
+    await controller.test();
+    expect(controller.state, CloudApiPageState.testConnected);
+
+    controller.setUrl(_newUrl);
+
+    expect(controller.testStatus.value, CloudApiTestStatus.notTested);
+    expect(controller.latencyMs, isNull);
+    expect(controller.state, CloudApiPageState.filled);
+  });
+
+  test('editing the key clears a shown test result', () async {
+    when(
+      () => api.probe(any()),
+    ).thenAnswer((_) async => const Duration(milliseconds: 128));
+    final controller = newController();
+    await controller.load();
+    await controller.test();
+
+    controller.setApiKey('$cloudApiStoredKey ');
+
+    expect(controller.testStatus.value, CloudApiTestStatus.notTested);
+    expect(controller.latencyMs, isNull);
+    expect(controller.state, CloudApiPageState.filled);
+  });
+
+  test('a failed save shows failed and keeps the form', () async {
+    when(
+      () => refresh.replaceApiConfiguration(save: any(named: 'save')),
+    ).thenThrow(Exception('disk'));
+    final controller = newController();
+    await controller.load();
+    controller.setUrl(_newUrl);
+
+    await controller.save();
+
+    expect(controller.saveStatus.value, CloudApiSaveStatus.failed);
+    expect(controller.state, CloudApiPageState.filled);
+    expect(controller.url.value, _newUrl);
+  });
+
+  test('editing after a failed save ends the failure', () async {
+    when(
+      () => refresh.replaceApiConfiguration(save: any(named: 'save')),
+    ).thenThrow(Exception('disk'));
+    final controller = newController();
+    await controller.load();
+    controller.setUrl(_newUrl);
+    await controller.save();
+    expect(controller.saveStatus.value, CloudApiSaveStatus.failed);
+
+    controller.setApiKey(cloudApiStoredKey);
+
+    expect(controller.saveStatus.value, CloudApiSaveStatus.idle);
+  });
+
+  test('editing during a probe drops the old answer', () async {
+    final gate = Completer<Duration>();
+    when(() => api.probe(any())).thenAnswer((_) => gate.future);
+    final controller = newController();
+    await controller.load();
+    final probe = controller.test();
+    expect(controller.state, CloudApiPageState.testing);
+
+    controller.setApiKey('$cloudApiStoredKey ');
+    gate.complete(const Duration(milliseconds: 128));
+    await probe;
+
+    expect(controller.testStatus.value, CloudApiTestStatus.notTested);
+    expect(controller.latencyMs, isNull);
+    expect(controller.state, CloudApiPageState.filled);
   });
 
   test('a test after a save shows the probe frames', () async {
