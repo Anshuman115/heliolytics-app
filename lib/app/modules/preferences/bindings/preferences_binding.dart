@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
@@ -15,6 +16,7 @@ class PreferencesBinding extends Bindings {
       () => PreferencesController(
         profile: Get.find<ProfileService>(),
         metrics: Get.find<HealthMetricsService>(),
+        daily: Get.find<DailyMetricsService>(),
         sleep: Get.find<SleepService>(),
         numberStyle: Get.find<NumberStyleStorage>(),
         theme: Get.find<ThemeService>(),

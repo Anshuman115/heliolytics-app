@@ -7,11 +7,14 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/unit_formatters.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/number_style.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
@@ -45,6 +48,7 @@ class PreferencesController extends GetxController {
   PreferencesController({
     required ProfileService profile,
     required HealthMetricsService metrics,
+    required DailyMetricsService daily,
     required SleepService sleep,
     required NumberStyleStorage numberStyle,
     required ThemeService theme,
@@ -52,11 +56,15 @@ class PreferencesController extends GetxController {
     String Function()? today,
   }) : _profile = profile,
        _metrics = metrics,
+       _daily = daily,
        _sleep = sleep,
        _numberStyle = numberStyle,
        _theme = theme,
        _now = now ?? DateTime.now,
        _today = today ?? todayDayKey;
+
+  /// The days the WEEK STARTS strip draws, Pen's one-week window.
+  static const int weekLength = 7;
 
   /// The units the chips offer, in frame order.
   static const List<String> unitOptions = ['metric', 'imperial'];
@@ -69,6 +77,7 @@ class PreferencesController extends GetxController {
 
   final ProfileService _profile;
   final HealthMetricsService _metrics;
+  final DailyMetricsService _daily;
   final SleepService _sleep;
   final NumberStyleStorage _numberStyle;
   final ThemeService _theme;
@@ -89,6 +98,9 @@ class PreferencesController extends GetxController {
   final Rxn<DistanceDay> distance = Rxn<DistanceDay>();
   final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
 
+  /// The last week's daily summaries, read for the WEEK STARTS strip.
+  final RxList<DayMetric> weekHistory = <DayMetric>[].obs;
+
   @override
   void onInit() {
     super.onInit();
@@ -104,7 +116,12 @@ class PreferencesController extends GetxController {
   Future<void> load() async {
     loadStatus.value = LoadStatus.loading;
     saveStatus.value = PreferencesSaveStatus.idle;
-    await Future.wait([_readProfile(), _readDistance(), _readPlan()]);
+    await Future.wait([
+      _readProfile(),
+      _readDistance(),
+      _readPlan(),
+      _readWeek(),
+    ]);
   }
 
   Future<void> _readProfile() async {
@@ -159,6 +176,54 @@ class PreferencesController extends GetxController {
         error: error,
       );
     }
+  }
+
+  Future<void> _readWeek() async {
+    try {
+      weekHistory.assignAll(
+        await _daily.fetchRange(
+          from: shiftDayKey(_today(), -(weekLength - 1)),
+          to: _today(),
+        ),
+      );
+    } catch (error) {
+      AppLogger.instance.log(
+        'Preferences week failed',
+        tag: 'preferences',
+        error: error,
+      );
+    }
+  }
+
+  /// The seven day keys of the draft week that holds today, starting at the
+  /// draft week start. Future days are included with no summary.
+  List<String> get weekDayKeys {
+    final today = _today();
+    final int shift;
+    try {
+      shift = _daysSinceStart(dayKeyToDate(today).weekday);
+    } on FormatException {
+      return const [];
+    }
+    final keys = <String>[];
+    var key = shiftDayKey(today, -shift);
+    for (var i = 0; i < weekLength; i++) {
+      keys.add(key);
+      key = shiftDayKey(key, 1);
+    }
+    return keys;
+  }
+
+  /// Today's position in [weekDayKeys], or -1 when the key cannot be read.
+  int get weekTodayIndex => weekDayKeys.indexOf(_today());
+
+  /// The readiness band the strip fills for [dayKey], or null when the day is
+  /// in the future or has no reading.
+  ReadinessBand? bandFor(String dayKey) {
+    for (final day in weekHistory) {
+      if (day.dayKey == dayKey) return day.readinessBand;
+    }
+    return null;
   }
 
   /// The page state Pen names, in a fixed priority order: the save report
@@ -292,6 +357,13 @@ class PreferencesController extends GetxController {
       saveStatus.value = PreferencesSaveStatus.idle;
     }
   }
+
+  /// Days from the draft week start to [weekday].
+  int _daysSinceStart(int weekday) => switch (weekStart.value) {
+    'sunday' => weekday % 7,
+    'saturday' => (weekday + 1) % 7,
+    _ => weekday - 1,
+  };
 
   static String? _known(String? value, List<String> options) =>
       options.contains(value) ? value : null;

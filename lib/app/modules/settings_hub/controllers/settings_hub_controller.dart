@@ -94,6 +94,10 @@ class SettingsHubController extends GetxController {
   /// later tickets.
   int get fixCount => (preferencesFailed ? 1 : 0) + _additionalFixes;
 
+  /// The fixes the rows wired by later tickets report; the Data row draws
+  /// Pen's warning treatment while one is pending.
+  int get additionalFixes => _additionalFixes;
+
   /// The installed version the About row draws, such as `1.0.2`.
   String get version => _version.version.value;
 
