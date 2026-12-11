@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/compare_controller.dart';
 
@@ -149,12 +150,12 @@ void main() {
     },
   );
 
-  test('the picker sheet state is the open flag', () async {
+  test('the picker sheet is an overlay and never changes the page state', () async {
     final controller = await _load(CompareFixture.overlaid());
 
     controller.openPicker();
     expect(controller.pickerOpen.value, isTrue);
-    expect(controller.pageState, ComparePageState.pickingSecond);
+    expect(controller.pageState, ComparePageState.overlaid);
     expect(controller.note, 'often move together');
 
     controller.closePicker();
@@ -268,16 +269,174 @@ void main() {
     expect(controller.note, isNull);
   });
 
-  test('a failed day read hides only the day-metric rows', () async {
+  test('a failed day read leaves the day-metric previews empty', () async {
     final controller = await _load(CompareFixture.pickerDayFails());
 
     expect(controller.pageState, ComparePageState.overlaid);
+    expect(controller.pickerRows, [
+      'sleepScore',
+      'restingHr',
+      'stressAvg',
+      'steps',
+      'energy',
+      'regularity',
+    ]);
     expect(controller.pickerValue('sleepScore'), isNull);
     expect(controller.pickerValue('restingHr'), isNull);
     expect(controller.pickerValue('stressAvg'), isNull);
     expect(controller.pickerValue('steps'), isNull);
     expect(controller.pickerValue('energy'), 62);
     expect(controller.pickerValue('regularity'), 84);
+  });
+
+  test('a past day reads and labels today', () async {
+    final fixture = CompareFixture.overlaid(
+      now: () => healthIstOn('2026-12-11', 12, 0),
+    );
+    final controller = await _load(fixture);
+
+    expect(controller.dayKey.value, '2026-12-11');
+    expect(controller.axisDays, hasLength(30));
+    expect(controller.axisDays.first, '2026-11-12');
+    expect(controller.axisDays.last, '2026-12-11');
+    verify(() => fixture.notes.fetchDay('2026-12-11')).called(2);
+    verify(() => fixture.daily.fetchDay('2026-12-11')).called(2);
+    verify(() => fixture.energy.fetchDay('2026-12-11')).called(2);
+    verify(() => fixture.health.fetchRegularity('2026-12-11')).called(2);
+  });
+
+  test('an unknown first metric falls back to the default', () async {
+    final fixture = CompareFixture.overlaid(metricA: 'bogus');
+    final controller = await _load(fixture);
+
+    expect(controller.metricA.value, 'hrv');
+    expect(controller.metricB.value, 'sleepScore');
+    verify(
+      () => fixture.metricSeries.fetchCompare(
+        metricA: 'hrv',
+        metricB: 'sleepScore',
+        range: CompareRange.month,
+      ),
+    ).called(2);
+  });
+
+  test('a first metric equal to the default second takes the next one', () async {
+    final fixture = CompareFixture.overlaid(metricA: 'sleepScore');
+    final controller = await _load(fixture);
+
+    expect(controller.metricA.value, 'sleepScore');
+    expect(controller.metricB.value, 'restingHr');
+    verify(
+      () => fixture.metricSeries.fetchCompare(
+        metricA: 'sleepScore',
+        metricB: 'restingHr',
+        range: CompareRange.month,
+      ),
+    ).called(2);
+  });
+
+  test('a reply for another pair is a failed load', () async {
+    final fixture = CompareFixture.overlaid();
+    final controller = fixture.put();
+    when(
+      () => fixture.metricSeries.fetchCompare(
+        metricA: 'hrv',
+        metricB: 'sleepScore',
+        range: CompareRange.month,
+      ),
+    ).thenAnswer(
+      (_) async => const CompareSeries(
+        range: 'month',
+        metrics: ['hrv', 'stressAvg'],
+        sharedDays: 30,
+        movedTogetherDays: 20,
+      ),
+    );
+
+    await controller.load();
+
+    expect(controller.status.value, LoadStatus.failed);
+    expect(controller.pageState, ComparePageState.failed);
+  });
+
+  test('a reply for another range is a failed load', () async {
+    final fixture = CompareFixture.overlaid();
+    final controller = fixture.put();
+    when(
+      () => fixture.metricSeries.fetchCompare(
+        metricA: 'hrv',
+        metricB: 'sleepScore',
+        range: CompareRange.month,
+      ),
+    ).thenAnswer(
+      (_) async => const CompareSeries(
+        range: 'week',
+        metrics: ['hrv', 'sleepScore'],
+        sharedDays: 30,
+        movedTogetherDays: 20,
+      ),
+    );
+
+    await controller.load();
+
+    expect(controller.status.value, LoadStatus.failed);
+    expect(controller.pageState, ComparePageState.failed);
+  });
+
+  test('a matching echo renders the pair', () async {
+    final controller = await _load(CompareFixture.overlaid());
+
+    expect(controller.status.value, LoadStatus.ready);
+    expect(controller.compare.value?.metrics, ['hrv', 'sleepScore']);
+    expect(controller.compare.value?.range, 'month');
+    expect(controller.pageState, ComparePageState.overlaid);
+  });
+
+  test('a range change clears the previews until the new read answers', () async {
+    final fixture = CompareFixture.overlaid();
+    final controller = await _load(fixture);
+    expect(controller.pickerValue('sleepScore'), 78);
+
+    final slow = Completer<DayMetric>();
+    when(
+      () => fixture.daily.fetchDay(any()),
+    ).thenAnswer((_) => slow.future);
+    final load = controller.setRange(CompareRange.week);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.pickerValue('sleepScore'), isNull);
+    expect(controller.pickerValue('energy'), isNull);
+
+    slow.complete(comparePickerDay());
+    await load;
+
+    expect(controller.pickerValue('sleepScore'), 78);
+    expect(controller.pickerValue('energy'), 62);
+  });
+
+  test('a late picker read for an old range never replaces the new one', () async {
+    final fixture = CompareFixture.overlaid();
+    final controller = await _load(fixture);
+    final slow = Completer<DayMetric>();
+    final fresh = Completer<DayMetric>();
+    var calls = 0;
+    when(() => fixture.daily.fetchDay(any())).thenAnswer((_) {
+      calls++;
+      return calls == 1 ? slow.future : fresh.future;
+    });
+
+    final staleLoad = controller.setRange(CompareRange.week);
+    final freshLoad = controller.setRange(CompareRange.year);
+    fresh.complete(
+      const DayMetric(dayKey: healthDayKey, sleepScore: 91, steps: 9000),
+    );
+    await freshLoad;
+    slow.complete(comparePickerDay());
+    await staleLoad;
+
+    expect(controller.range.value, CompareRange.year);
+    expect(controller.pickerValue('sleepScore'), 91);
+    expect(controller.pickerValue('steps'), 9000);
   });
 
   test('retry after a failure reads the pair again', () async {

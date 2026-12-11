@@ -62,7 +62,7 @@ class CompareView extends GetView<CompareController> {
               ],
             ),
           ),
-          if (state == ComparePageState.pickingSecond)
+          if (controller.pickerOpen.value)
             ComparePickerSheet(controller: controller),
         ],
       );
@@ -73,7 +73,6 @@ class CompareView extends GetView<CompareController> {
   /// copy frames start at the first card.
   bool _showsPickers(ComparePageState state) => switch (state) {
     ComparePageState.overlaid ||
-    ComparePageState.pickingSecond ||
     ComparePageState.noOverlap => true,
     ComparePageState.loading ||
     ComparePageState.failed ||
@@ -151,7 +150,6 @@ class CompareView extends GetView<CompareController> {
           HealthMetricsNote(text: controller.note),
         ];
       case ComparePageState.overlaid:
-      case ComparePageState.pickingSecond:
         return [
           _hero(state),
           CompareChartCard(

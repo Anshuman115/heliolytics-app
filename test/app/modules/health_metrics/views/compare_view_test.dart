@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
+import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/compare_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/compare_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/compare_parts.dart';
@@ -188,6 +190,88 @@ void main() {
         range: CompareRange.sixMonths,
       ),
     ).called(1);
+  });
+
+  testWidgets('the picker opens with no overlap and picks a new second metric', (
+    tester,
+  ) async {
+    final fixture = CompareFixture.noOverlap();
+    final controller = await _pump(tester, fixture);
+
+    await tester.tap(find.text('HRV'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(CompareCopy.pickHeading), findsOneWidget);
+    expect(find.text(CompareCopy.pickerCaption('HRV')), findsOneWidget);
+
+    await tester.tap(find.text('Energy'));
+    await tester.pumpAndSettle();
+
+    expect(controller.metricB.value, 'energy');
+    expect(find.text(CompareCopy.pickHeading), findsNothing);
+    verify(
+      () => fixture.metricSeries.fetchCompare(
+        metricA: 'hrv',
+        metricB: 'energy',
+        range: CompareRange.month,
+      ),
+    ).called(1);
+  });
+
+  testWidgets(
+    'a row whose preview read failed stays selectable after a range change',
+    (tester) async {
+      final fixture = CompareFixture.pickerDayFails();
+      final controller = await _pump(tester, fixture);
+
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
+      expect(find.text(HealthMetricsCopy.dash), findsWidgets);
+
+      await controller.setRange(CompareRange.sixMonths);
+      await tester.pumpAndSettle();
+
+      expect(find.text(CompareCopy.pickHeading), findsOneWidget);
+      expect(find.text(HealthMetricsCopy.dash), findsWidgets);
+
+      await tester.tap(find.text('Steps'));
+      await tester.pumpAndSettle();
+
+      expect(controller.metricB.value, 'steps');
+      verify(
+        () => fixture.metricSeries.fetchCompare(
+          metricA: 'hrv',
+          metricB: 'steps',
+          range: CompareRange.sixMonths,
+        ),
+      ).called(1);
+    },
+  );
+
+  testWidgets('a delayed preview appears while the sheet stays open', (
+    tester,
+  ) async {
+    final fixture = CompareFixture.overlaid();
+    final controller = await _pump(tester, fixture);
+
+    await tester.tap(find.text('HRV'));
+    await tester.pumpAndSettle();
+
+    final energy = Completer<EnergyDay>();
+    when(() => fixture.energy.fetchDay(any())).thenAnswer((_) => energy.future);
+
+    final load = controller.setRange(CompareRange.week);
+    await tester.pump();
+
+    expect(find.text(CompareCopy.pickHeading), findsOneWidget);
+    expect(find.text('62'), findsNothing);
+
+    energy.complete(const EnergyDay(dayKey: healthDayKey, now: 62));
+    await load;
+    await tester.pump();
+
+    expect(find.text(CompareCopy.pickHeading), findsOneWidget);
+    expect(find.text('62'), findsOneWidget);
   });
 
   testWidgets('the Day tile is locked and keeps the month', (tester) async {
