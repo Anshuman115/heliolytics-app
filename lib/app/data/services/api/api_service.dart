@@ -95,29 +95,28 @@ class ApiService extends GetxService {
     return SignedRequest.get(_policy.resolve(origin, path, query: query));
   }
 
-  Future<SignedRequest> buildJsonPut(
-    String path,
-    Map<String, dynamic> body,
-  ) async {
+  /// A signed write with [method] and its JSON [body], or with no body at all
+  /// when [body] is null. PUT, POST and PATCH send their edit as JSON; DELETE
+  /// sends none.
+  Future<SignedRequest> buildWrite(
+    String path, {
+    required String method,
+    Map<String, dynamic>? body,
+  }) async {
     final origin = await requireOrigin();
-    return SignedRequest.json(
-      _policy.resolve(origin, path),
-      utf8.encode(jsonEncode(body)),
+    return SignedRequest(
+      method: method,
+      uri: _policy.resolve(origin, path),
+      body: body == null ? Uint8List(0) : utf8.encode(jsonEncode(body)),
+      contentType: body == null ? '' : 'application/json',
     );
   }
 
-  Future<SignedRequest> buildJsonPost(
-    String path,
-    Map<String, dynamic> body,
-  ) async {
-    final origin = await requireOrigin();
-    return SignedRequest(
-      method: 'POST',
-      uri: _policy.resolve(origin, path),
-      body: utf8.encode(jsonEncode(body)),
-      contentType: 'application/json',
-    );
-  }
+  Future<SignedRequest> buildJsonPut(String path, Map<String, dynamic> body) =>
+      buildWrite(path, method: 'PUT', body: body);
+
+  Future<SignedRequest> buildJsonPost(String path, Map<String, dynamic> body) =>
+      buildWrite(path, method: 'POST', body: body);
 
   Future<SignedRequest> buildMultipart(
     String path, {

@@ -1,6 +1,7 @@
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
+import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
@@ -12,6 +13,7 @@ import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
@@ -94,6 +96,14 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/sleep-plan': (
     fromJson: SleepPlan.fromJson,
     toJson: (plan) => (plan as SleepPlan).toJson(),
+  ),
+  'routes/sleep-id': (
+    fromJson: SleepTimes.fromJson,
+    toJson: (model) => (model as SleepTimes).toJson(),
+  ),
+  'routes/sleep-deleted': (
+    fromJson: DeletedSleepList.fromJson,
+    toJson: (model) => (model as DeletedSleepList).toJson(),
   ),
   'routes/profile': (
     fromJson: UserProfileDetails.fromJson,

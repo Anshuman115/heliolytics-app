@@ -1,21 +1,38 @@
+import 'package:dio/dio.dart';
+
+import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
-/// Sleep days from `GET /api/sleep` and the sleep plan from
-/// `GET /api/sleep-plan`, which the wake time sheet writes back.
+/// Sleep days from `GET /api/sleep`, the sleep plan from
+/// `GET /api/sleep-plan`, which the wake time sheet writes back, and the
+/// trimmed times and soft deletes of the Sleep times and Deleted sleep
+/// screens.
 ///
-/// The plan route is not registered on the server yet, so a 404 without an
-/// error body returns the bundled `sleep-plan` fixture.
+/// The plan, session, delete and deleted list routes are not registered on the
+/// server yet, so a 404 without an error body returns their bundled fixture.
+/// Writes never fall back to a fixture.
 class SleepService extends ApiService {
   SleepService(super.config, {super.dio, super.policy, super.signer});
 
   static const String planPath = '/api/sleep-plan';
   static const String planFixture = 'sleep-plan';
 
+  /// One session's times, from `GET /api/sleep/{id}`.
+  static const String sessionFixture = 'sleep-id';
+
+  /// The soft deleted sessions, from `GET /api/sleep/deleted`.
+  static const String deletedPath = '/api/sleep/deleted';
+  static const String deletedFixture = 'sleep-deleted';
+
   /// The strap alarm switch, a capability the app does not have yet.
   static const String wakeAlarmCapability = 'strap-wake-alarm';
+
+  static String sessionPath(String id) => '/api/sleep/$id';
 
   Future<SleepDay?> fetchDay(String dayKey) async {
     const path = '/api/sleep';
@@ -55,5 +72,60 @@ class SleepService extends ApiService {
     final response = await send(request, await requireApiKey());
     final data = decodeJsonObject(planPath, response);
     return parseModel(planPath, () => SleepPlan.fromJson(data));
+  }
+
+  /// One session's times and its recomputed figures. The route is not served
+  /// yet, so its fixture stands in on a 404 without an error body.
+  Future<SleepTimes> fetchTimes(String id) async {
+    final path = sessionPath(id);
+    final data = await getJsonObjectOrFixture(path, fixture: sessionFixture);
+    return parseModel(path, () => SleepTimes.fromJson(data));
+  }
+
+  /// Stores the trimmed times and returns the session the server recomputed.
+  /// Invalid times throw their [ApiException] with the server code and
+  /// message, and never fall back to the fixture.
+  Future<SleepTimes> saveTimes(String id, SleepTimesUpdate update) async {
+    final path = sessionPath(id);
+    final request = await buildWrite(
+      path,
+      method: 'PATCH',
+      body: update.toJson(),
+    );
+    final response = await send(request, await requireApiKey());
+    final data = decodeJsonObject(path, response);
+    return parseModel(path, () => SleepTimes.fromJson(data));
+  }
+
+  /// Soft deletes one session. It leaves totals and scores, keeps its heart
+  /// rate, and can be restored for seven days.
+  Future<void> deleteSession(String id) async {
+    final path = sessionPath(id);
+    final request = await buildWrite(path, method: 'DELETE');
+    _requireAccepted(path, await send(request, await requireApiKey()));
+  }
+
+  /// Puts a soft deleted session back into totals and scores.
+  Future<void> restoreSession(String id) async {
+    final path = '${sessionPath(id)}/restore';
+    final request = await buildWrite(path, method: 'POST');
+    _requireAccepted(path, await send(request, await requireApiKey()));
+  }
+
+  /// The sessions waiting to be restored. The route is not served yet, so its
+  /// fixture stands in on a 404 without an error body.
+  Future<DeletedSleepList> fetchDeleted() async {
+    final data = await getJsonObjectOrFixture(
+      deletedPath,
+      fixture: deletedFixture,
+    );
+    return parseModel(deletedPath, () => DeletedSleepList.fromJson(data));
+  }
+
+  /// A write that answers no body succeeds on any 2xx status.
+  void _requireAccepted(String path, Response<dynamic> response) {
+    final status = response.statusCode;
+    if (status != null && status >= 200 && status < 300) return;
+    throw ApiException.forResponse(path: path, response: response);
   }
 }
