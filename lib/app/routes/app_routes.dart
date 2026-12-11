@@ -9,6 +9,9 @@ abstract final class Routes {
 
   /// You & settings › Profile edit, opened from the You profile row.
   static const profileEdit = '/you/profile';
+
+  /// You & settings › Profile extras, opened from the Profile edit extras row.
+  static const profileExtras = '/profile/extras';
   static const strap = '/strap';
 
   /// Sleep plan: the need, the wake times, the week's mask and the learning

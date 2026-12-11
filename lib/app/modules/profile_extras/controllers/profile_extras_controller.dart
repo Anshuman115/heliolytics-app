@@ -134,14 +134,21 @@ class ProfileExtrasController extends GetxController {
   /// Whether the sleep need follows the age default.
   bool get needIsDefault => sleepNeedMin.value == null;
 
-  /// Whether the draft differs from the loaded profile.
+  /// Where the need sits on the 7 h to 9 h track, from 0 to 1.
+  double get needFraction =>
+      ((needMin - needMinMinutes) / (needMaxMinutes - needMinMinutes)).clamp(
+        0.0,
+        1.0,
+      );
+
+  /// Whether the draft differs from the loaded profile. Before a profile
+  /// loads, an empty profile is the baseline.
   bool get isDirty {
     final details = _loaded.value;
-    if (details == null) return false;
-    return activityLevel.value != _level(details.activityLevel) ||
-        onBetaBlockers.value != (details.onBetaBlockers ?? false) ||
-        pregnant.value != (details.pregnant ?? false) ||
-        sleepNeedMin.value != details.sleepNeedMin;
+    return activityLevel.value != _level(details?.activityLevel) ||
+        onBetaBlockers.value != (details?.onBetaBlockers ?? false) ||
+        pregnant.value != (details?.pregnant ?? false) ||
+        sleepNeedMin.value != details?.sleepNeedMin;
   }
 
   bool get saving => saveStatus.value == ProfileExtrasSaveStatus.saving;
