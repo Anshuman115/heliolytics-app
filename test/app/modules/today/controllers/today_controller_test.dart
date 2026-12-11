@@ -1,0 +1,600 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/verdict.dart';
+import 'package:heliolytics/app/data/models/your_normal.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
+
+import '../today_test_support.dart';
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(const DayBundle());
+  });
+
+  group('page states', () {
+    test('loading before the first fetch', () {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+
+      expect(controller.status.value, LoadStatus.loading);
+      expect(controller.state, TodayPageState.loading);
+    });
+
+    test('a scored Push day is goodMorning', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.goodMorning);
+      expect(controller.readiness, 84);
+      expect(controller.verdict, Verdict.push);
+      expect(controller.title, 'Mon 30 Nov');
+      expect(controller.batteryPercent.value, 84);
+    });
+
+    test('a Rest day is offMorning', () async {
+      final fixture = TodayFixture()
+        ..metric = (dayKey) => dayMetric(dayKey, verdict: Verdict.rest);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.offMorning);
+    });
+
+    test('a Train day is moderate', () async {
+      final fixture = TodayFixture()
+        ..metric = (dayKey) => dayMetric(dayKey, verdict: Verdict.train);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.moderate);
+    });
+
+    test(
+      'a failed request is failedToLoad and keeps the last good day',
+      () async {
+        final fixture = TodayFixture()
+          ..failing = true
+          ..newestSaved = savedKey;
+        final controller = fixture.put();
+
+        await controller.load();
+
+        expect(controller.status.value, LoadStatus.failed);
+        expect(controller.state, TodayPageState.failedToLoad);
+        expect(controller.newestSavedShortDay, 'Sat 28');
+        expect(controller.day.value, isNull);
+      },
+    );
+
+    test('an unconfigured Cloud API is cloudApiNotSet', () async {
+      final fixture = TodayFixture()..apiMissing = true;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.apiMissing.value, isTrue);
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.state, TodayPageState.cloudApiNotSet);
+    });
+
+    test('a not-configured error is failedToLoad', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      when(() => fixture.metrics.fetchDay(any())).thenThrow(
+        const ApiException(
+          type: ApiFailureType.notConfigured,
+          path: '/api/daily-metrics',
+        ),
+      );
+
+      await controller.load();
+
+      expect(controller.status.value, LoadStatus.notConfigured);
+      expect(controller.state, TodayPageState.failedToLoad);
+    });
+
+    test('nothing served for the day is noDataForDay', () async {
+      final fixture = TodayFixture()
+        ..sleep = null
+        ..activities = []
+        ..metric = (dayKey) => DayMetric(dayKey: dayKey);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.hasDayData, isFalse);
+      expect(controller.state, TodayPageState.noDataForDay);
+    });
+
+    test('a calibrating baseline is baselineLearning', () async {
+      final fixture = TodayFixture()
+        ..metric = (dayKey) => dayMetric(
+          dayKey,
+          readiness: null,
+          status: ReadinessStatus.calibrating,
+          baselineNights: 3,
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.baselineLearning);
+      expect(controller.readinessStatus, ReadinessStatus.calibrating);
+      expect(controller.calibrationNights, 3);
+      expect(controller.calibrationTarget, 14);
+    });
+
+    test('a withheld score is noReadinessScore', () async {
+      final fixture = TodayFixture()
+        ..metric = (dayKey) => dayMetric(
+          dayKey,
+          readiness: null,
+          status: ReadinessStatus.noBaseline,
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.noReadinessScore);
+    });
+
+    test('no night is noSleepSession', () async {
+      final fixture = TodayFixture()..sleep = null;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.noSleepSession);
+      expect(controller.sleepScore, isNull);
+      expect(controller.mainSleep, isNull);
+    });
+
+    test('no activities is noActivities', () async {
+      final fixture = TodayFixture()..activities = [];
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.noActivities);
+    });
+
+    test('a missing vital is partialSignals', () async {
+      final fixture = TodayFixture()
+        ..metric = (dayKey) =>
+            dayMetric(dayKey, hrv: null, spo2: null, spo2Samples: 0);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.partialSignals);
+      expect(controller.missingVitalCount, 2);
+      expect(controller.signalsCount, 3);
+    });
+
+    test('an old sync shows the newest saved day as stale', () async {
+      final fixture = TodayFixture()
+        ..newestSaved = savedKey
+        ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2))
+        ..cachedBundle = DayBundle(
+          day: dayMetric(savedKey),
+          sleep: defaultSleep(),
+          activities: defaultActivities(),
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.stale);
+      expect(controller.day.value?.dayKey, savedKey);
+      expect(controller.displayedDayKey, savedKey);
+      expect(controller.title, 'Mon 30 Nov');
+      expect(controller.displayedShortDay, 'Sat 28');
+      expect(controller.notSyncedDays, 2);
+      verify(() => fixture.cache.read(savedKey)).called(1);
+      verify(() => fixture.notesService.fetchDay(savedKey)).called(1);
+    });
+
+    test('stale needs a whole day since the last sync', () async {
+      final fixture = TodayFixture()
+        ..newestSaved = savedKey
+        ..lastSyncedAt = fixedNow().subtract(const Duration(hours: 23));
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.isStale, isFalse);
+      expect(controller.notSyncedDays, 0);
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('stale needs a saved day older than today', () async {
+      final fixture = TodayFixture()
+        ..newestSaved = todayKey
+        ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2));
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.isStale, isFalse);
+      expect(controller.dataDayKey, todayKey);
+    });
+
+    test('a past day selected is pastDaySelected and not stale', () async {
+      final fixture = TodayFixture()
+        ..newestSaved = savedKey
+        ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2))
+        ..cachedBundle = DayBundle(
+          day: dayMetric(savedKey),
+          sleep: defaultSleep(),
+          activities: defaultActivities(),
+        );
+      final controller = fixture.put();
+      await controller.load();
+      expect(controller.state, TodayPageState.stale);
+
+      await controller.selectDay(yesterdayKey);
+
+      expect(controller.isTodaySelected, isFalse);
+      expect(controller.isStale, isFalse);
+      expect(controller.state, TodayPageState.pastDaySelected);
+      expect(controller.title, 'Sun 29 Nov');
+    });
+
+    test('the calendar sheet is calendarSheet with a movable month', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+
+      controller.openCalendar();
+
+      expect(controller.state, TodayPageState.calendarSheet);
+      expect(controller.calendarMonth.value, DateTime.utc(2026, 11));
+      expect(controller.canShowNextMonth, isFalse);
+
+      controller.showPreviousMonth();
+      expect(controller.calendarMonth.value, DateTime.utc(2026, 10));
+      expect(controller.canShowNextMonth, isTrue);
+
+      controller.showNextMonth();
+      expect(controller.calendarMonth.value, DateTime.utc(2026, 11));
+      controller.showNextMonth();
+      expect(controller.calendarMonth.value, DateTime.utc(2026, 11));
+
+      controller.closeCalendar();
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('Bluetooth off opens bluetoothOff and does not sync', () async {
+      final fixture = TodayFixture()..bluetooth = BandRadioState.off;
+      final controller = fixture.put();
+      await controller.load();
+
+      await controller.syncNow();
+
+      expect(controller.state, TodayPageState.bluetoothOff);
+      expect(controller.bluetoothPromptOpen.value, isTrue);
+      verifyNever(() => fixture.sync.connect());
+
+      controller.dismissBluetoothPrompt();
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('the body card loading is bodySectionLoading', () async {
+      final fixture = TodayFixture()..bodyCompleter = Completer<YourNormal>();
+      final controller = fixture.put();
+
+      final pending = controller.load();
+      await pumpEventQueue();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.bodyStatus.value, TodayBodyStatus.loading);
+      expect(controller.state, TodayPageState.bodySectionLoading);
+
+      fixture.bodyCompleter!.complete(defaultNormal());
+      await pending;
+
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('a failed body card is bodySectionError and retries alone', () async {
+      final fixture = TodayFixture()..bodyFail = true;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.bodyStatus.value, TodayBodyStatus.failed);
+      expect(controller.state, TodayPageState.bodySectionError);
+      expect(controller.day.value?.readiness, 84);
+
+      fixture.bodyFail = false;
+      await controller.retryBody();
+
+      expect(controller.bodyStatus.value, TodayBodyStatus.ready);
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+  });
+
+  group('controller rules', () {
+    test('signals counts readiness contributors with a value', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+
+      expect(controller.signalsCount, 4);
+      expect(controller.signalTotal, 4);
+
+      final missingFixture = TodayFixture()
+        ..metric = (dayKey) => dayMetric(
+          dayKey,
+          contributors: const [
+            ReadinessContributor(name: 'hrv'),
+            ReadinessContributor(name: 'sleeping_hr', value: 54),
+            ReadinessContributor(name: 'resp_rate', value: 14.2),
+            ReadinessContributor(name: 'sleep', value: 86),
+          ],
+        );
+      final missing = missingFixture.put();
+      await missing.load();
+
+      expect(missing.signalsCount, 3);
+    });
+
+    test('the body caption is all normal, N off, or N missing', () async {
+      final normalFixture = TodayFixture();
+      final normal = normalFixture.put();
+      await normal.load();
+      expect(normal.bodySummary, TodayBodySummary.allNormal);
+      expect(normal.offVitalCount, 0);
+      expect(normal.missingVitalCount, 0);
+
+      final offFixture = TodayFixture()
+        ..metric = (dayKey) => dayMetric(dayKey, hrv: 31, restingHr: 62);
+      final off = offFixture.put();
+      await off.load();
+      expect(off.offVitalCount, 2);
+      expect(off.bodySummary, TodayBodySummary.off);
+
+      final missingFixture = TodayFixture()
+        ..metric = (dayKey) => dayMetric(dayKey, hrv: null, restingHr: 62);
+      final missing = missingFixture.put();
+      await missing.load();
+      expect(missing.missingVitalCount, 1);
+      expect(missing.offVitalCount, 1);
+      expect(missing.bodySummary, TodayBodySummary.missing);
+    });
+
+    test('the vitals are formatted in Pen order', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+
+      expect(
+        controller.vitals.map((vital) => vital.vital).toList(),
+        TodayVital.values,
+      );
+      expect(controller.vitals.map((vital) => vital.value).toList(), [
+        '52',
+        '54',
+        '+0.1',
+        '14.2',
+        '97',
+      ]);
+      expect(
+        controller.vitals.every(
+          (vital) => vital.status == TodayVitalStatus.within,
+        ),
+        isTrue,
+      );
+    });
+
+    test('30 dots end on the shown day and keep missing days null', () async {
+      final fixture = TodayFixture()
+        ..metric = (dayKey) => dayKey == todayKey
+            ? defaultDayMetric(dayKey)
+            : DayMetric(dayKey: dayKey);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.dots, hasLength(TodayController.dotCount));
+      expect(controller.dots.first, isNull);
+      expect(controller.dots.last, bandFor(todayKey));
+    });
+
+    test('7 load bars end on the shown day', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.loadBars, hasLength(TodayController.loadDayCount));
+      expect(controller.loadBars.last, 12.4);
+    });
+
+    test('not synced days count whole days', () async {
+      final fixture = TodayFixture()
+        ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2, hours: 5));
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.notSyncedDays, 2);
+    });
+
+    test('day calories never fall back to workout calories', () async {
+      final fixture = TodayFixture()
+        ..metric = (dayKey) =>
+            dayMetric(dayKey, dayCaloriesKcal: null, workoutCalories: 900);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.dayCaloriesKcal, isNull);
+    });
+
+    test('stress reads its served zone', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      expect(controller.stressZone, StressZone.low);
+
+      final highFixture = TodayFixture()
+        ..metric = (dayKey) => dayMetric(dayKey, stressAvg: 90);
+      final high = highFixture.put();
+      await high.load();
+      expect(high.stressZone, StressZone.high);
+    });
+
+    test('activities are oldest first', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.activities.first.sportName, 'Running');
+      expect(controller.activities.last.sportName, 'Walking');
+    });
+
+    test('the hand note reads the row slot', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.note, 'you today');
+      verify(() => fixture.notesService.fetchDay(todayKey)).called(1);
+    });
+
+    test(
+      'a failed notes fetch leaves the note null and the page loaded',
+      () async {
+        final fixture = TodayFixture()..notesFail = true;
+        final controller = fixture.put();
+
+        await controller.load();
+
+        expect(controller.note, isNull);
+        expect(controller.status.value, LoadStatus.ready);
+        expect(controller.state, TodayPageState.goodMorning);
+      },
+    );
+
+    test('a failed history read keeps the loaded page', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      when(
+        () => fixture.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      ).thenAnswer((_) async {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/daily-metrics',
+        );
+      });
+
+      await controller.load();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.history, isEmpty);
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('a failed sleep request fails the page', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      when(() => fixture.sleepService.fetchDay(any())).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/sleep',
+        ),
+      );
+
+      await controller.load();
+
+      expect(controller.status.value, LoadStatus.failed);
+      expect(controller.state, TodayPageState.failedToLoad);
+    });
+
+    test('a future day cannot be selected', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      clearInteractions(fixture.metrics);
+
+      await controller.selectDay(shiftDayKey(todayKey, 1));
+
+      expect(controller.selectedDayKey.value, todayKey);
+      verifyNever(
+        () => fixture.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      );
+    });
+
+    test('goToToday returns from a past day', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      await controller.selectDay(yesterdayKey);
+      expect(controller.isTodaySelected, isFalse);
+
+      await controller.goToToday();
+
+      expect(controller.selectedDayKey.value, todayKey);
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('Bluetooth on syncs and reloads', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      clearInteractions(fixture.sync);
+      clearInteractions(fixture.metrics);
+
+      await controller.syncNow();
+
+      verify(() => fixture.sync.connect()).called(1);
+      verify(
+        () => fixture.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      ).called(1);
+    });
+
+    test('Turn on Bluetooth syncs when the radio reports ready', () async {
+      final fixture = TodayFixture()
+        ..radio = StreamController<BandRadioState>();
+      final controller = fixture.put();
+      await controller.load();
+      clearInteractions(fixture.sync);
+
+      await controller.turnBluetoothOn();
+      fixture.radio!.add(BandRadioState.ready);
+      await pumpEventQueue();
+
+      expect(controller.bluetoothPromptOpen.value, isFalse);
+      verify(() => fixture.sync.connect()).called(1);
+
+      await fixture.radio!.close();
+    });
+  });
+}
