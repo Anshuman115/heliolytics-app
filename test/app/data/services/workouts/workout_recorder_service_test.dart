@@ -25,6 +25,7 @@ void main() {
       final session = recording.session;
 
       expect(session.sportId, 'run');
+      expect(session.sportFamily, WorkoutSportFamily.distance);
       expect(session.state, WorkoutSessionState.recording);
       expect(
         session.startedAt,
@@ -102,6 +103,56 @@ void main() {
       expect(session.steps, isNull);
       expect(session.laps, isEmpty);
       expect(session.gps, isEmpty);
+    });
+
+    test('seeds the mode values from the capability fixture', () async {
+      final clock = TestClock();
+      final recording = await _recorder(clock).start('strength');
+      final session = recording.session;
+      final startedAt = clock.now.subtract(const Duration(seconds: 1476));
+
+      expect(session.sportFamily, WorkoutSportFamily.strength);
+      expect(recording.startBpm, 76);
+      expect(recording.peakBpm, 176);
+      expect(recording.zoneMinutes, [1, 3, 12, 7, 2]);
+      expect(recording.exercise, 'Bench press');
+      expect(session.effort, 3);
+      expect(session.peakHrByRound.map((peak) => peak.bpm), [
+        162,
+        168,
+        172,
+        176,
+      ]);
+      expect(session.events.map((event) => event.type), [
+        WorkoutEventType.rep,
+        WorkoutEventType.rep,
+        WorkoutEventType.set,
+        WorkoutEventType.set,
+        WorkoutEventType.round,
+        WorkoutEventType.round,
+        WorkoutEventType.round,
+        WorkoutEventType.round,
+        WorkoutEventType.period,
+      ]);
+
+      final set = session.events[2];
+      expect(set.n, 1);
+      expect(set.reps, 10);
+      expect(set.kg, 60);
+      expect(set.durationSec, 48);
+      expect(set.at, startedAt.add(const Duration(seconds: 48)));
+    });
+
+    test('leaves out a mark the session has not reached yet', () async {
+      final clock = TestClock();
+      final recording = await _recorder(
+        clock,
+        fixture: recordingFixture(finding: true),
+      ).start('run');
+
+      expect(recording.session.events.map((event) => event.type), [
+        WorkoutEventType.period,
+      ]);
     });
 
     test('throws when the capability fixture is missing', () async {
