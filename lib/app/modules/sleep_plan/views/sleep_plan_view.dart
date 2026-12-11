@@ -26,20 +26,14 @@ class SleepPlanView extends GetView<SleepPlanController> {
           state == SleepPlanPageState.failed;
       return DayTone(
         state: warning ? TdDayState.off : TdDayState.on,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(TdSize.rScreen),
-          child: ColoredBox(
-            color: context.td.bg,
-            child: Stack(
-              children: [
-                _page(context, state),
-                if (state == SleepPlanPageState.editWake)
-                  SleepPlanWakeSheet(controller: controller),
-                if (state == SleepPlanPageState.editNeed)
-                  SleepPlanNeedSheet(controller: controller),
-              ],
-            ),
-          ),
+        child: Stack(
+          children: [
+            TdScreen(child: _page(context, state)),
+            if (state == SleepPlanPageState.editWake)
+              SleepPlanWakeSheet(controller: controller),
+            if (state == SleepPlanPageState.editNeed)
+              SleepPlanNeedSheet(controller: controller),
+          ],
         ),
       );
     });
@@ -57,35 +51,27 @@ class SleepPlanView extends GetView<SleepPlanController> {
       SleepPlanPageState.editWake ||
       SleepPlanPageState.editNeed => _SetPage(controller: controller),
     };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp16,
-        TdSize.sp18,
-        TdSize.sp16,
-        TdSize.sp16,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          const _Header(),
-          Expanded(child: body),
-          if (state == SleepPlanPageState.notSet)
-            _PrimaryButton(
-              label: SleepPlanCopy.setAPlan,
-              icon: TdIcons.plus,
-              onTap: controller.openEditWake,
-            ),
-          if (state == SleepPlanPageState.learning)
-            _PrimaryButton(
-              label: SleepPlanCopy.editPlan,
-              icon: TdIcons.pencil,
-              fill: context.td.well,
-              color: context.td.ink,
-              onTap: controller.openEditWake,
-            ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp10,
+      children: [
+        const _Header(),
+        Expanded(child: body),
+        if (state == SleepPlanPageState.notSet)
+          _PrimaryButton(
+            label: SleepPlanCopy.setAPlan,
+            icon: TdIcons.plus,
+            onTap: controller.openEditWake,
+          ),
+        if (state == SleepPlanPageState.learning)
+          _PrimaryButton(
+            label: SleepPlanCopy.editPlan,
+            icon: TdIcons.pencil,
+            fill: context.td.well,
+            color: context.td.ink,
+            onTap: controller.openEditWake,
+          ),
+      ],
     );
   }
 }
@@ -223,8 +209,7 @@ class _SetPage extends StatelessWidget {
   }
 }
 
-/// The scrolling body every page draws: a 6 px top inset, then the blocks 10
-/// px apart.
+/// The body every page draws: a 6 px top inset, then the blocks 10 px apart.
 class _PageBody extends StatelessWidget {
   const _PageBody({required this.children});
 
@@ -232,14 +217,12 @@ class _PageBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.only(top: TdSize.sp6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TdSize.sp10,
-          children: children,
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(top: TdSize.sp6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: children,
       ),
     );
   }

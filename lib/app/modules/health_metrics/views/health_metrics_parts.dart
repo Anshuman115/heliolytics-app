@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 
 /// The page both health metric rows share: the top bar, the metric switcher,
@@ -36,34 +37,22 @@ class HealthMetricsShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(TdSize.rScreen),
-      child: ColoredBox(
-        color: context.td.bg,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp16,
-            TdSize.sp18,
-            TdSize.sp16,
-            TdSize.sp16,
+    return TdScreen(
+      bottom: const TdNav(active: NavTab.trends),
+      child: Column(
+        spacing: TdSize.sp10,
+        children: [
+          TdTopBar(
+            kind: TopBarKind.trends,
+            title: HealthMetricsCopy.pageTitle,
+            status: status,
+            statusDotColor: statusMuted ? context.td.dim : null,
+            onInfo: onInfo,
           ),
-          child: Column(
-            spacing: TdSize.sp10,
-            children: [
-              TdTopBar(
-                kind: TopBarKind.trends,
-                title: HealthMetricsCopy.pageTitle,
-                status: status,
-                statusDotColor: statusMuted ? context.td.dim : null,
-                onInfo: onInfo,
-              ),
-              MetricSwitcher(labels: switcher),
-              const MetricPeriodControl(),
-              Expanded(child: content),
-              const TdNav(active: NavTab.trends),
-            ],
-          ),
-        ),
+          MetricSwitcher(labels: switcher),
+          const MetricPeriodControl(),
+          content,
+        ],
       ),
     );
   }
@@ -289,62 +278,10 @@ class HealthMetricsHero extends StatelessWidget {
             ),
           )
         else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final label = value ?? '';
-              final size = _fits(constraints.maxWidth, label, chip)
-                  ? _bigValue
-                  : _smallValue;
-              return SizedBox(
-                height: size,
-                width: constraints.maxWidth,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: TdSize.sp5,
-                      children: [
-                        // Pen hangs the digits just under the box top; the
-                        // font metrics here sit a little higher.
-                        Transform.translate(
-                          offset: Offset(0, size * _numberDrop),
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: size,
-                              fontWeight: TdWeight.fwBold,
-                              color: td.ink,
-                              height: 1,
-                              letterSpacing: _numberTracking,
-                            ),
-                          ),
-                        ),
-                        if (unit != null)
-                          Text(
-                            unit!,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: TdSize.fsBody,
-                              fontWeight: TdWeight.fwSemibold,
-                              color: td.mut,
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (chip != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: TdSize.sp5),
-                        child: MetricPill(chip: chip!),
-                      ),
-                  ],
-                ),
-              );
-            },
+          _NumberRow(
+            value: value ?? '',
+            unit: unit,
+            chip: chip,
           ),
       ],
     );
@@ -357,7 +294,7 @@ class HealthMetricsHero extends StatelessWidget {
   static const double _numberDrop = 0.08;
 
   /// Whether the number and the pill fit the row at the big size.
-  bool _fits(double width, String label, MetricChipSpec? chip) {
+  static bool _fits(double width, String label, MetricChipSpec? chip) {
     final valueWidth = _textWidth(
       label,
       _bigValue,
@@ -395,6 +332,79 @@ class HealthMetricsHero extends StatelessWidget {
     final width = painter.width;
     painter.dispose();
     return width;
+  }
+}
+
+/// The number, its unit and its pill on one row, at the size that fits the
+/// page width inside [TdScreen]'s padding.
+class _NumberRow extends StatelessWidget {
+  const _NumberRow({
+    required this.value,
+    required this.unit,
+    required this.chip,
+  });
+
+  final String value;
+  final String? unit;
+  final MetricChipSpec? chip;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final width =
+        MediaQuery.sizeOf(context).width - TdScreen.screenPadding.horizontal;
+    final size = HealthMetricsHero._fits(width, value, chip)
+        ? HealthMetricsHero._bigValue
+        : HealthMetricsHero._smallValue;
+    return SizedBox(
+      height: size,
+      width: width,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: TdSize.sp5,
+            children: [
+              // Pen hangs the digits just under the box top; the
+              // font metrics here sit a little higher.
+              Transform.translate(
+                offset: Offset(0, size * HealthMetricsHero._numberDrop),
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: size,
+                    fontWeight: TdWeight.fwBold,
+                    color: td.ink,
+                    height: 1,
+                    letterSpacing: HealthMetricsHero._numberTracking,
+                  ),
+                ),
+              ),
+              if (unit != null)
+                Text(
+                  unit!,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsBody,
+                    fontWeight: TdWeight.fwSemibold,
+                    color: td.mut,
+                  ),
+                ),
+            ],
+          ),
+          if (chip != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: TdSize.sp5),
+              child: MetricPill(chip: chip!),
+            ),
+        ],
+      ),
+    );
   }
 }
 
