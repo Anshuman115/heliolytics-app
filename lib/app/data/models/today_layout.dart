@@ -7,8 +7,8 @@ enum TodayCardId {
   sleep,
   load,
   body,
-  day,
-  stress;
+  stress,
+  day;
 
   static TodayCardId? fromWire(String value) {
     for (final id in values) {
