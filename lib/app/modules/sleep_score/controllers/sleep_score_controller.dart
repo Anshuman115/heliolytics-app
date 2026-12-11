@@ -58,10 +58,22 @@ class SleepScoreController extends GetxController {
   /// Counts loads so a slower read cannot overwrite a newer one.
   int _generation = 0;
 
+  StreamSubscription<String>? _changes;
+
   @override
   void onInit() {
     super.onInit();
+    _changes = _sleep.changes.listen((changed) {
+      if (changed != dayKey) return;
+      unawaited(load());
+    });
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    unawaited(_changes?.cancel());
+    super.onClose();
   }
 
   /// The page state Pen names.
@@ -138,7 +150,7 @@ class SleepScoreController extends GetxController {
     score.value = null;
     day.value = null;
     detailKey.value = null;
-    final notesFuture = _readNotes();
+    final notesFuture = _readNotes(generation);
     await Future.wait([_readScore(generation), _readDay(generation)]);
     await notesFuture;
   }
@@ -188,9 +200,11 @@ class SleepScoreController extends GetxController {
     }
   }
 
-  Future<void> _readNotes() async {
+  Future<void> _readNotes(int generation) async {
     try {
-      dayNotes.value = await _notes.fetchDay(dayKey);
+      final notes = await _notes.fetchDay(dayKey);
+      if (generation != _generation) return;
+      dayNotes.value = notes;
     } catch (error) {
       AppLogger.instance.log(
         'Sleep score notes failed',

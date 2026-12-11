@@ -263,6 +263,76 @@ void main() {
     expect(controller.restored.value, isFalse);
     expect(controller.selected.value, same(item));
     expect(controller.pageState, DeleteSleepState.restoreConfirm);
+    verifyNever(() => sleep.markChanged(any()));
+  });
+
+  test('retrying a failed restore sends the same session', () async {
+    final controller = await loadedList();
+    final item = controller.items.first;
+    controller.openRestore(item);
+    var calls = 0;
+    when(() => sleep.restoreSession(sleepEditId)).thenAnswer((_) async {
+      calls++;
+      if (calls == 1) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/sleep/slp_01J/restore',
+        );
+      }
+    });
+
+    expect(await controller.restore(), isFalse);
+    expect(controller.restoreFailed.value, isTrue);
+    expect(controller.selected.value, same(item));
+
+    expect(await controller.restore(), isTrue);
+    expect(calls, 2);
+    verify(() => sleep.restoreSession(sleepEditId)).called(2);
+  });
+
+  test('cancel and another selection leave a restoring session alone',
+      () async {
+    final controller = await loadedList();
+    final item = controller.items.first;
+    final pending = Completer<void>();
+    when(
+      () => sleep.restoreSession(sleepEditId),
+    ).thenAnswer((_) => pending.future);
+    controller.openRestore(item);
+
+    final restoring = controller.restore();
+    expect(controller.restoring.value, isTrue);
+
+    controller.closeRestore();
+    expect(controller.selected.value, same(item));
+    controller.openRestore(controller.items.last);
+    expect(controller.selected.value, same(item));
+
+    pending.complete();
+    expect(await restoring, isTrue);
+  });
+
+  test('a list restore drops the row before a failed reread', () async {
+    final controller = await loadedList();
+    final item = controller.items.first;
+    controller.openRestore(item);
+    when(() => sleep.restoreSession(item.id)).thenAnswer((_) async {});
+    when(() => sleep.fetchDeleted()).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/sleep/deleted',
+      ),
+    );
+
+    expect(await controller.restore(), isTrue);
+
+    expect(controller.items.map((row) => row.id), [deletedNap().id]);
+    expect(controller.count, 1);
+    expect(controller.pageState, DeleteSleepState.restored);
+    expect(controller.restored.value, isTrue);
+    // The event carries the restored session's own day, not the list route's
+    // null day key.
+    verify(() => sleep.markChanged(sleepEditDayKey)).called(1);
   });
 
   test('closing the restore sheet clears the selection', () async {

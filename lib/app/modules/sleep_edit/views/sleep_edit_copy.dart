@@ -60,6 +60,8 @@ abstract final class SleepEditCopy {
   static const String waitsHere = 'Deleted sleep waits here 7 days.';
   static const String restore = 'Restore';
   static const String restored = 'Sleep restored';
+  static const String couldNotRestore = "Couldn't restore";
+  static const String nothingChanged = 'Nothing changed.';
   static const String restoreSleep = 'RESTORE SLEEP';
   static const String restoreTitle = 'Restore this sleep?';
   static const String countsInTotals = 'Counts in totals again';

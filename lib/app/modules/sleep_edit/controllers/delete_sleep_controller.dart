@@ -264,7 +264,7 @@ class DeleteSleepController extends GetxController {
   Future<bool> undo() async {
     final id = sleepId;
     if (id == null || restoring.value) return false;
-    final ok = await _restoreSession(id);
+    final ok = await _restoreSession(id, changedDay: dayKey);
     if (!ok) return false;
     nightDeleted.value = false;
     restored.value = false;
@@ -272,38 +272,60 @@ class DeleteSleepController extends GetxController {
     return true;
   }
 
-  /// Opens the restore sheet on [item].
+  /// Opens the restore sheet on [item]. A restore in flight keeps its own
+  /// target, so another selection cannot replace it.
   void openRestore(DeletedSleep item) {
+    if (restoring.value) return;
     selected.value = item;
     restored.value = false;
     restoreFailed.value = false;
   }
 
-  void closeRestore() => selected.value = null;
+  /// Closes the restore sheet; a restore in flight keeps it open.
+  void closeRestore() {
+    if (restoring.value) return;
+    selected.value = null;
+  }
 
   /// Puts the selected session back and reads the list again.
   Future<bool> restore() async {
     final item = selected.value;
     if (item == null || restoring.value) return false;
-    final ok = await _restoreSession(item.id);
+    final ok = await _restoreSession(item.id, changedDay: item.dayKey);
     if (!ok) return false;
     selected.value = null;
     lastRestored.value = item;
     restored.value = true;
+    _dropFromList(item);
     await _readList(keepOnFailure: true);
     return true;
   }
 
-  /// Sends one restore and reports whether it landed.
-  Future<bool> _restoreSession(String id) async {
+  /// Takes a restored session out of the list right away, so a failed reread
+  /// cannot show it as still deleted.
+  void _dropFromList(DeletedSleep item) {
+    final list = deleted.value;
+    if (list == null) return;
+    deleted.value = DeletedSleepList(
+      count: list.count > 0 ? list.count - 1 : 0,
+      items: [
+        for (final row in list.items)
+          if (row.id != item.id) row,
+      ],
+    );
+  }
+
+  /// Sends one restore of [id] and reports whether it landed. The change
+  /// signal carries the restored session's own day.
+  Future<bool> _restoreSession(String id, {String? changedDay}) async {
     final seq = ++_restoreSeq;
     restoring.value = true;
     restoreFailed.value = false;
     try {
       await _sleep.restoreSession(id);
-      final changed = dayKey;
-      if (changed != null) _sleep.markChanged(changed);
-      return seq == _restoreSeq;
+      if (seq != _restoreSeq) return false;
+      if (changedDay != null) _sleep.markChanged(changedDay);
+      return true;
     } on ApiException catch (error) {
       if (seq != _restoreSeq) return false;
       restoreFailed.value = true;
