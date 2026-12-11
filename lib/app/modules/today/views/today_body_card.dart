@@ -100,7 +100,7 @@ class TodayBodyCard extends StatelessWidget {
           ),
         ),
         SizedBox(
-          height: TdSize.sp40 - TdSize.sp2,
+          height: TdSize.sp40 - TdSize.sp6,
           child: Row(
             spacing: TdSize.sp8,
             children: [

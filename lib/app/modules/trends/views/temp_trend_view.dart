@@ -359,7 +359,7 @@ class TempTrendView extends StatelessWidget {
                   Text(
                     controller.tempRangeTodayText,
                     style: TextStyle(
-                      fontFamily: TdFont.fontHand,
+                      fontFamily: TdFont.fontSans,
                       fontSize: TdSize.fsHand,
                       fontWeight: TdWeight.fwBold,
                       color: td.onac,
