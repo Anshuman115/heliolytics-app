@@ -65,6 +65,7 @@ abstract final class TdIcons {
   static const IconData heart = LucideIcons.heart;
   static const IconData heartOff = LucideIcons.heartOff;
   static const IconData heartPulse = LucideIcons.heartPulse;
+  static const IconData history = LucideIcons.history;
   static const IconData hourglass = LucideIcons.hourglass;
   static const IconData house = LucideIcons.house;
   static const IconData info = LucideIcons.info;
@@ -113,6 +114,7 @@ abstract final class TdIcons {
   static const IconData smile = LucideIcons.smile;
   static const IconData share2 = LucideIcons.share2;
   static const IconData shieldAlert = LucideIcons.shieldAlert;
+  static const IconData shuffle = LucideIcons.shuffle;
   static const IconData skipForward = LucideIcons.skipForward;
   static const IconData slidersHorizontal = LucideIcons.slidersHorizontal;
   static const IconData smartphone = LucideIcons.smartphone;

@@ -156,10 +156,10 @@ class MetricPeriodControl extends StatelessWidget {
     this.onChanged,
   });
 
-  /// The tile index drawn in the ink pill.
+  /// The selected tile's index in [HealthMetricsCopy.periods].
   final int selected;
 
-  /// Draws Pen's small lock beside Day on a week-only row.
+  /// Draws the 10 px lock on the Day tile for a row that only reads one day.
   final bool dayLocked;
 
   /// Handles a tile tap; null leaves every tile inert.
@@ -234,12 +234,15 @@ enum MetricChipTone { accent, well }
 class MetricChipSpec {
   const MetricChipSpec({
     required this.label,
-    required this.icon,
+    this.icon,
     required this.tone,
   });
 
   final String label;
-  final IconData icon;
+
+  /// The 13 px icon before the label; null for a chip of words alone.
+  final IconData? icon;
+
   final MetricChipTone tone;
 }
 
@@ -497,12 +500,20 @@ class MetricPill extends StatelessWidget {
 
 /// The 30 small dots under a row, ten to a line, with their legend.
 class MetricDotsCard extends StatelessWidget {
-  const MetricDotsCard({super.key, required this.legend, required this.dots});
+  const MetricDotsCard({
+    super.key,
+    required this.legend,
+    required this.dots,
+    this.caption = HealthMetricsCopy.lastThirtyDays,
+  });
 
   /// The three keys above the grid: a 10 px dot and its word.
   final List<({String label, DotKind kind})> legend;
 
   final List<DotKind> dots;
+
+  /// The card's head, e.g. `LAST 30 NIGHTS`.
+  final String caption;
 
   static const int _perLine = 10;
 
@@ -526,13 +537,14 @@ class MetricDotsCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
-                HealthMetricsCopy.lastThirtyDays,
+                caption,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsCaption,
                   fontWeight: TdWeight.fwMedium,
                   color: td.mut,
                   letterSpacing: 1,
+                  height: 14 / TdSize.fsCaption,
                 ),
               ),
               const Spacer(),
@@ -547,6 +559,7 @@ class MetricDotsCard extends StatelessWidget {
                     fontSize: TdSize.fsSm,
                     fontWeight: TdWeight.fwRegular,
                     color: td.mut,
+                    height: 15 / TdSize.fsSm,
                   ),
                 ),
               ],
