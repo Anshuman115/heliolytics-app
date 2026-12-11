@@ -1,0 +1,548 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/steps.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/steps_service.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
+
+/// The day every fixture draws: Monday 30 November 2026 in Pen.
+const String healthDayKey = '2026-11-30';
+
+/// A wall clock minute on [healthDayKey], IST.
+DateTime healthIst(int hour, int minute) => DateTime.utc(
+  2026,
+  11,
+  30,
+  hour,
+  minute,
+).subtract(const Duration(hours: 5, minutes: 30));
+
+/// A wall clock minute on [dayKey], IST.
+DateTime healthIstOn(String dayKey, int hour, int minute) {
+  final parts = dayKey.split("-").map(int.parse).toList();
+  return DateTime.utc(parts[0], parts[1], parts[2], hour, minute)
+      .subtract(const Duration(hours: 5, minutes: 30));
+}
+
+class MockEnergyService extends Mock implements EnergyService {}
+
+class MockStepsService extends Mock implements StepsService {}
+
+class MockSleepService extends Mock implements SleepService {}
+
+class MockNotesService extends Mock implements NotesService {}
+
+class MockDailyMetricsService extends Mock implements DailyMetricsService {}
+
+DayNotes healthNotes(String? note, {String slot = EnergyController.noteSlot}) =>
+    DayNotes(
+      dayKey: healthDayKey,
+      notes: note == null ? const {} : {slot: note},
+    );
+
+/// The night Pen draws: 23:30 the evening before to 06:45, clipped to 00:00.
+SleepSession healthSleep() => SleepSession(
+  startedAt: healthIst(0, 0).subtract(const Duration(minutes: 30)),
+  endedAt: healthIst(6, 45),
+  score: 78,
+  totalMins: 405,
+  deepMins: 80,
+  remMins: 100,
+  lightMins: 225,
+  wakeMins: 0,
+  stagesTruncated: false,
+);
+
+/// The 30 morning weights Pen's dot grid draws, oldest first.
+const List<EnergyWakingBand?> _penBands = [
+  null,
+  EnergyWakingBand.full,
+  null,
+  EnergyWakingBand.full,
+  EnergyWakingBand.full,
+  null,
+  null,
+  null,
+  EnergyWakingBand.full,
+  EnergyWakingBand.full,
+  null,
+  EnergyWakingBand.low,
+  null,
+  EnergyWakingBand.full,
+  EnergyWakingBand.full,
+  EnergyWakingBand.full,
+  null,
+  null,
+  EnergyWakingBand.full,
+  null,
+  null,
+  EnergyWakingBand.full,
+  EnergyWakingBand.full,
+  EnergyWakingBand.full,
+  null,
+  null,
+  EnergyWakingBand.full,
+  EnergyWakingBand.full,
+  null,
+  EnergyWakingBand.full,
+];
+
+const List<StepsDayBand?> _penStepBands = [
+  null,
+  StepsDayBand.met,
+  null,
+  StepsDayBand.met,
+  StepsDayBand.met,
+  null,
+  null,
+  null,
+  StepsDayBand.met,
+  StepsDayBand.met,
+  null,
+  StepsDayBand.low,
+  null,
+  StepsDayBand.met,
+  StepsDayBand.met,
+  StepsDayBand.met,
+  null,
+  null,
+  StepsDayBand.met,
+  null,
+  null,
+  StepsDayBand.met,
+  StepsDayBand.met,
+  StepsDayBand.met,
+  null,
+  null,
+  StepsDayBand.met,
+  StepsDayBand.met,
+  null,
+  StepsDayBand.met,
+];
+
+List<EnergyWakingDay> _waking30(int todayValue) => [
+  for (var index = 0; index < _penBands.length; index++)
+    EnergyWakingDay(
+      dayKey: _dayKeyAt(index),
+      value: index == _penBands.length - 1 ? todayValue : 60 + index % 30,
+      classification: _penBands[index],
+    ),
+];
+
+List<StepsDayTotal> _totals30(int todaySteps) => [
+  for (var index = 0; index < _penStepBands.length; index++)
+    StepsDayTotal(
+      dayKey: _dayKeyAt(index),
+      steps: index == _penStepBands.length - 1 ? todaySteps : 8000 + index,
+      classification: _penStepBands[index],
+    ),
+];
+
+/// The [index]th day of the 30 ending on [healthDayKey].
+String _dayKeyAt(int index) {
+  final start = DateTime.utc(2026, 11, 1);
+  final day = start.add(Duration(days: index));
+  return '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
+}
+
+/// The curve Pen draws: a rise through the night to the waking value, then a
+/// straight fall to the value now.
+List<EnergyPoint> _curve({
+  required int waking,
+  required int now,
+  required int start,
+  String dayKey = healthDayKey,
+  String? endsAt = "18:20",
+}) {
+  final end = endsAt == null ? 24 * 60 : _minutes(endsAt);
+  const wake = 6 * 60 + 45;
+  final points = <EnergyPoint>[];
+  for (var minute = 0; minute <= end; minute += 5) {
+    final value = minute <= wake
+        ? start + (waking - start) * minute / wake
+        : waking + (now - waking) * (minute - wake) / (end - wake);
+    points.add(
+      EnergyPoint(
+        ts: healthIstOn(dayKey, minute ~/ 60, minute % 60),
+        value: value.round(),
+      ),
+    );
+  }
+  return points;
+}
+
+int _minutes(String clock) {
+  final parts = clock.split(':');
+  return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+}
+
+/// Builds the Energy data for one Pen state over mock services.
+class EnergyFixture {
+  EnergyFixture._({
+    this.day,
+    this.dayKey = healthDayKey,
+    this.note,
+    this.sleep,
+    this.failing = false,
+    this.pending = false,
+    this.breakdown = false,
+    this.offlineAt,
+    this.notesFail = false,
+    this.sleepFails = false,
+  });
+
+  /// 62 now, +54 refilled, −26 spent, woke at 88, curve to 18:20.
+  factory EnergyFixture.dayCurve({
+    String? note = "a good charge",
+    int now = 62,
+  }) =>
+      EnergyFixture._(
+        day: EnergyDay(
+          dayKey: healthDayKey,
+          now: now,
+          recharged: 54,
+          drained: 26,
+          series: _curve(waking: 88, now: now, start: 46),
+          drainSplit: const EnergyDrainSplit(
+            movement: 14,
+            stress: 7,
+            awake: 5,
+          ),
+          rechargeSplit: const EnergyRechargeSplit(sleep: 48, calmRest: 6),
+          waking30: _waking30(88),
+        ),
+        note: note,
+        sleep: healthSleep(),
+      );
+
+  /// 18 now, the low chip and the rest-early note.
+  factory EnergyFixture.low({String? note = "rest early tonight"}) =>
+      EnergyFixture._(
+        dayKey: "2026-12-03",
+        day: EnergyDay(
+          dayKey: "2026-12-03",
+          now: 18,
+          recharged: 21,
+          drained: 21,
+          series: _curve(
+            waking: 39,
+            now: 18,
+            start: 30,
+            dayKey: "2026-12-03",
+            endsAt: "18:00",
+          ),
+          drainSplit: const EnergyDrainSplit(
+            movement: 8,
+            stress: 9,
+            awake: 4,
+          ),
+          rechargeSplit: const EnergyRechargeSplit(sleep: 18, calmRest: 3),
+          waking30: _waking30(39),
+        ),
+        note: note,
+        sleep: healthSleep(),
+      );
+
+  /// The day curve with the where-it-went sheet open.
+  factory EnergyFixture.breakdown() {
+    final fixture = EnergyFixture.dayCurve(note: null);
+    return EnergyFixture._(
+      day: fixture.day,
+      sleep: fixture.sleep,
+      breakdown: true,
+    );
+  }
+
+  /// The first night: no number, no curve and no morning weights.
+  factory EnergyFixture.firstNight() => EnergyFixture._(
+    day: const EnergyDay(dayKey: healthDayKey, firstNight: true),
+    note: null,
+  );
+
+  factory EnergyFixture.failed() => EnergyFixture._(failing: true);
+
+  factory EnergyFixture.loading() => EnergyFixture._(pending: true);
+
+  /// The saved copy from 09:40, with the frame's cached numbers.
+  factory EnergyFixture.offline() {
+    final fixture = EnergyFixture.dayCurve(note: null, now: 71);
+    return EnergyFixture._(
+      day: fixture.day,
+      sleep: fixture.sleep,
+      offlineAt: healthIst(9, 40),
+    );
+  }
+
+  /// A failed note read on an otherwise loaded day.
+  factory EnergyFixture.notesFail() {
+    final fixture = EnergyFixture.dayCurve(note: null);
+    return EnergyFixture._(
+      day: fixture.day,
+      sleep: fixture.sleep,
+      notesFail: true,
+    );
+  }
+
+  /// A failed sleep read on an otherwise loaded day.
+  factory EnergyFixture.sleepFails() {
+    final fixture = EnergyFixture.dayCurve();
+    return EnergyFixture._(
+      day: fixture.day,
+      note: fixture.note,
+      sleepFails: true,
+    );
+  }
+
+  final EnergyDay? day;
+  final String dayKey;
+  final String? note;
+  final SleepSession? sleep;
+  final bool failing;
+  final bool pending;
+  final bool breakdown;
+  final DateTime? offlineAt;
+  final bool notesFail;
+  final bool sleepFails;
+
+  final MockEnergyService energy = MockEnergyService();
+  final MockSleepService sleepService = MockSleepService();
+  final MockNotesService notes = MockNotesService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  EnergyController put() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note);
+    });
+    when(() => sleepService.fetchDay(any())).thenAnswer((_) async {
+      if (sleepFails) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/sleep',
+        );
+      }
+      return SleepDay(dayKey: dayKey, main: sleep);
+    });
+    if (pending) {
+      when(
+        () => energy.fetchDay(healthDayKey),
+      ).thenAnswer((_) => Completer<EnergyDay>().future);
+    } else if (failing) {
+      when(() => energy.fetchDay(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/energy',
+        ),
+      );
+    } else {
+      when(() => energy.fetchDay(any())).thenAnswer((_) async => day!);
+    }
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final controller = EnergyController(
+      dayKey: dayKey,
+      energy: energy,
+      sleep: sleepService,
+      notes: notes,
+      connectivity: connectivity,
+    );
+    Get.put(controller);
+    if (breakdown) controller.openBreakdown();
+    return controller;
+  }
+}
+
+/// Builds the Steps data for one Pen state over mock services.
+class StepsFixture {
+  StepsFixture._({
+    this.day,
+    this.dayKey = healthDayKey,
+    this.steps,
+    this.note,
+    this.failing = false,
+    this.pending = false,
+    this.offlineAt,
+    this.notesFail = false,
+  });
+
+  /// 7,480 by 15:10, ahead of the 6,100 usual and under the 10,000 goal.
+  factory StepsFixture.hourlyBars({
+    String? note = "ahead of usual",
+    int steps = 7480,
+  }) =>
+      StepsFixture._(
+        day: StepsDay(
+          dayKey: healthDayKey,
+          hourly: _hours({7: 6000, 8: 700, 12: 500}),
+          goal: 10000,
+          usualByNow: 6100,
+          totals30: _totals30(steps),
+          asOfAt: healthIst(15, 10),
+        ),
+        steps: steps,
+        note: note,
+      );
+
+  /// 11,240 against the goal met at 18:32.
+  factory StepsFixture.goalMet({String? note = 'an easy win'}) => StepsFixture._(
+    day: StepsDay(
+      dayKey: healthDayKey,
+      hourly: _hours({
+        7: 6000,
+        8: 700,
+        12: 500,
+        16: 280,
+        17: 350,
+        18: 2400,
+        19: 700,
+        20: 420,
+        21: 280,
+      }),
+      goal: 10000,
+      goalMetAt: healthIst(18, 32),
+      usualByNow: 6100,
+      totals30: _totals30(11240),
+      asOfAt: healthIst(21, 30),
+    ),
+    steps: 11240,
+    note: note,
+  );
+
+  /// 2,860 against the 6,100 usual by 15:10.
+  factory StepsFixture.behindUsual({
+    String? note = "a short walk helps",
+  }) =>
+      StepsFixture._(
+        dayKey: "2026-12-03",
+        day: StepsDay(
+          dayKey: "2026-12-03",
+          hourly: _hours({
+            8: 244,
+            9: 314,
+            10: 419,
+            11: 384,
+            12: 605,
+            13: 291,
+            14: 326,
+            15: 277,
+          }),
+          goal: 10000,
+          usualByNow: 6100,
+          totals30: _totals30(2860),
+          asOfAt: healthIstOn("2026-12-03", 15, 10),
+        ),
+        steps: 2860,
+        note: note,
+      );
+
+  /// A day with no steps recorded.
+  factory StepsFixture.noSteps({String? note = 'strap off today?'}) =>
+      StepsFixture._(
+        day: const StepsDay(dayKey: healthDayKey),
+        steps: 0,
+        note: note,
+      );
+
+  factory StepsFixture.failed() => StepsFixture._(failing: true);
+
+  factory StepsFixture.loading() => StepsFixture._(pending: true);
+
+  /// The saved copy from 09:40, with the frame's cached numbers.
+  factory StepsFixture.offline() {
+    final fixture = StepsFixture.hourlyBars(note: null, steps: 6130);
+    return StepsFixture._(
+      day: fixture.day,
+      steps: fixture.steps,
+      offlineAt: healthIst(9, 40),
+    );
+  }
+
+  /// A failed note read on an otherwise loaded day.
+  factory StepsFixture.notesFail() {
+    final fixture = StepsFixture.hourlyBars(note: null);
+    return StepsFixture._(
+      day: fixture.day,
+      steps: fixture.steps,
+      notesFail: true,
+    );
+  }
+
+  final StepsDay? day;
+  final String dayKey;
+  final int? steps;
+  final String? note;
+  final bool failing;
+  final bool pending;
+  final DateTime? offlineAt;
+  final bool notesFail;
+
+  final MockDailyMetricsService metrics = MockDailyMetricsService();
+  final MockStepsService stepsService = MockStepsService();
+  final MockNotesService notes = MockNotesService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  StepsController put() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: StepsController.noteSlot);
+    });
+    when(() => metrics.fetchDay(any())).thenAnswer(
+      (_) async => DayMetric(dayKey: dayKey, steps: steps),
+    );
+    if (pending) {
+      when(
+        () => stepsService.fetchDay(dayKey),
+      ).thenAnswer((_) => Completer<StepsDay>().future);
+    } else if (failing) {
+      when(() => stepsService.fetchDay(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/steps',
+        ),
+      );
+    } else {
+      when(() => stepsService.fetchDay(any())).thenAnswer(
+        (_) async => day!,
+      );
+    }
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final controller = StepsController(
+      dayKey: dayKey,
+      metrics: metrics,
+      steps: stepsService,
+      notes: notes,
+      connectivity: connectivity,
+    );
+    Get.put(controller);
+    return controller;
+  }
+}
+
+List<int> _hours(Map<int, int> values) => [
+  for (var hour = 0; hour < 24; hour++) values[hour] ?? 0,
+];

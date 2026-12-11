@@ -9,40 +9,45 @@ enum DotKind { good, fair, low, empty, today, pending }
 
 /// The 30-day grid motif: a filled, ringed, haloed or hollow day dot.
 class TdDot extends StatelessWidget {
-  const TdDot({super.key, required this.kind});
+  const TdDot({super.key, required this.kind, this.size = 20});
 
   final DotKind kind;
 
-  static const double _size = 20;
-  static const double _haloSize = 28;
-  static const double _haloInset = -4;
+  /// The dot's diameter; the legend draws 10 px keys of the same shapes.
+  final double size;
+
+  static const double _haloGap = 8;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     if (kind == DotKind.today) {
       return SizedBox(
-        width: _size,
-        height: _size,
+        width: size,
+        height: size,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             Positioned(
-              left: _haloInset,
-              top: _haloInset,
-              child: _circle(size: _haloSize, border: td.ac, strokeWidth: 2),
+              left: -_haloGap / 2,
+              top: -_haloGap / 2,
+              child: _circle(
+                size: size + _haloGap,
+                border: td.ac,
+                strokeWidth: 2,
+              ),
             ),
-            _circle(size: _size, color: td.ac),
+            _circle(size: size, color: td.ac),
           ],
         ),
       );
     }
     return switch (kind) {
-      DotKind.good => _circle(size: _size, color: td.dg),
-      DotKind.fair => _circle(size: _size, border: td.df, strokeWidth: 2),
-      DotKind.low => _circle(size: _size, color: td.dl),
-      DotKind.empty => _circle(size: _size, border: td.dl, strokeWidth: 1.5),
-      DotKind.pending => _circle(size: _size, border: td.acx, strokeWidth: 2),
+      DotKind.good => _circle(size: size, color: td.dg),
+      DotKind.fair => _circle(size: size, border: td.df, strokeWidth: 2),
+      DotKind.low => _circle(size: size, color: td.dl),
+      DotKind.empty => _circle(size: size, border: td.dl, strokeWidth: 1.5),
+      DotKind.pending => _circle(size: size, border: td.acx, strokeWidth: 2),
       DotKind.today => throw StateError('handled above'),
     };
   }
