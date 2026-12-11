@@ -32,6 +32,7 @@ class DayMetric {
     this.sleepWakeMins,
     this.timeInBedMins,
     this.sleepEfficiencyPct,
+    this.sleepDebtMin,
     this.workoutCount = 0,
     this.autoActivityCount = 0,
     this.workoutCalories,
@@ -70,6 +71,11 @@ class DayMetric {
   final int? sleepWakeMins;
   final int? timeInBedMins;
   final int? sleepEfficiencyPct;
+
+  /// The sleep debt for the coming night, in minutes. Null until the server
+  /// sends `sleepDebtMin`.
+  @JsonKey(includeIfNull: false)
+  final int? sleepDebtMin;
   @JsonKey(defaultValue: 0)
   final int workoutCount;
   @JsonKey(defaultValue: 0)

@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/recovery_baseline.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/strap_readiness.dart';
 
 Map<String, dynamic> _dayJson() => {
@@ -214,6 +215,54 @@ void main() {
       () => SleepDay.fromJson(json),
       throwsA(isA<MissingRequiredKeysException>()),
     );
+  });
+
+  test('DayMetric carries the sleep debt only when served', () {
+    final withDebt = DayMetric.fromJson({..._dayJson(), 'sleepDebtMin': 115});
+    expect(withDebt.sleepDebtMin, 115);
+    expect(withDebt.toJson()['sleepDebtMin'], 115);
+    expect(
+      DayMetric.fromJson(_dayJson()).toJson().containsKey('sleepDebtMin'),
+      isFalse,
+    );
+  });
+
+  test('SleepPlan round trips a served plan', () {
+    final json = <String, dynamic>{
+      'sleepNeedMin': 480,
+      'wakeWeekday': '06:30',
+      'wakeWeekend': '07:30',
+      'daysMask': '1111111',
+      'windDownLeadMin': 45,
+      'bedtime': '22:30',
+      'nightsWorn': {'n': 9, 'of': 14},
+      'updatedAt': '2026-12-05T21:10:00.000Z',
+    };
+    expect(SleepPlan.fromJson(json).toJson(), json);
+  });
+
+  test('SleepPlan counts the wind down back from lights out', () {
+    final plan = SleepPlan.fromJson({
+      'windDownLeadMin': 35,
+      'bedtime': '22:45',
+    });
+    expect(plan.isSet, isTrue);
+    expect(plan.bedtimeMin, 22 * 60 + 45);
+    expect(plan.windDownTime, '22:10');
+
+    final pastMidnight = SleepPlan.fromJson({
+      'windDownLeadMin': 45,
+      'bedtime': '00:20',
+    });
+    expect(pastMidnight.windDownTime, '23:35');
+
+    expect(SleepPlan.fromJson({'windDownLeadMin': 35}).isSet, isFalse);
+    expect(SleepPlan.fromJson(const {}).windDownTime, isNull);
+  });
+
+  test('SleepPlanNights is learning until every night is worn', () {
+    expect(const SleepPlanNights(n: 9, of: 14).isLearning, isTrue);
+    expect(const SleepPlanNights(n: 14, of: 14).isLearning, isFalse);
   });
 
   test('ActivityMetric round trips a nullable auto activity', () {

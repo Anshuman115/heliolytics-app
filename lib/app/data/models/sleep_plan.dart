@@ -1,0 +1,102 @@
+import 'package:json_annotation/json_annotation.dart';
+
+import 'package:heliolytics/app/data/models/json_converters.dart';
+
+part 'sleep_plan.g.dart';
+
+/// How many nights of the plan have been worn, out of how many settle it.
+@JsonSerializable()
+class SleepPlanNights {
+  const SleepPlanNights({required this.n, required this.of});
+
+  final int n;
+  final int of;
+
+  /// True while the plan still learns from the nights so far.
+  bool get isLearning => of > 0 && n < of;
+
+  factory SleepPlanNights.fromJson(Map<String, dynamic> json) =>
+      _$SleepPlanNightsFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SleepPlanNightsToJson(this);
+}
+
+/// `GET /api/sleep-plan`: the plan the server computes from the profile's
+/// sleep need and the chosen wake times. Every field is null while the plan
+/// is not set; times are local `HH:MM` strings.
+@JsonSerializable()
+class SleepPlan {
+  const SleepPlan({
+    this.sleepNeedMin,
+    this.wakeWeekday,
+    this.wakeWeekend,
+    this.daysMask,
+    this.windDownLeadMin,
+    this.bedtime,
+    this.nightsWorn,
+    this.updatedAt,
+  });
+
+  /// The sleep need read from the profile. The plan keeps no second copy.
+  @JsonKey(includeIfNull: false)
+  final int? sleepNeedMin;
+  @JsonKey(includeIfNull: false)
+  final String? wakeWeekday;
+  @JsonKey(includeIfNull: false)
+  final String? wakeWeekend;
+
+  /// Seven flags, Monday first, for the nights the plan runs.
+  @JsonKey(includeIfNull: false)
+  final String? daysMask;
+
+  /// How long before lights out the wind down starts.
+  @JsonKey(includeIfNull: false)
+  final int? windDownLeadMin;
+
+  /// The lights-out time the server computes from the wake times, the sleep
+  /// need and the days mask.
+  @JsonKey(includeIfNull: false)
+  final String? bedtime;
+  @JsonKey(includeIfNull: false)
+  final SleepPlanNights? nightsWorn;
+  @UtcDateTimeConverter()
+  @JsonKey(includeIfNull: false)
+  final DateTime? updatedAt;
+
+  /// True when the plan carries the lights-out time to count down to.
+  bool get isSet => bedtimeMin != null;
+
+  /// [bedtime] in minutes after local midnight; null when absent or unparsable.
+  int? get bedtimeMin => _minutesAfterMidnight(bedtime);
+
+  /// The clock time the wind down starts: [bedtime] minus the plan's lead.
+  String? get windDownTime {
+    final bed = bedtimeMin;
+    final lead = windDownLeadMin;
+    if (bed == null || lead == null) return null;
+    return _clock(bed - lead);
+  }
+
+  static int? _minutesAfterMidnight(String? value) {
+    if (value == null) return null;
+    final parts = value.split(':');
+    if (parts.length != 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+    return hour * 60 + minute;
+  }
+
+  static String _clock(int minutes) {
+    final ofDay = minutes % (24 * 60);
+    final hour = (ofDay ~/ 60).toString().padLeft(2, '0');
+    final minute = (ofDay % 60).toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
+  factory SleepPlan.fromJson(Map<String, dynamic> json) =>
+      _$SleepPlanFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SleepPlanToJson(this);
+}
