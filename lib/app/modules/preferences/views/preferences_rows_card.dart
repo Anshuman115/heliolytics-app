@@ -53,6 +53,9 @@ class PreferencesRowsCard extends StatelessWidget {
             value: PreferencesCopy.profileExtrasValue,
             loading: loading,
             skeletonWidth: 150,
+            onTap: loading
+                ? null
+                : () => Get.toNamed<void>(Routes.profileExtras),
           ),
         ],
       ),
