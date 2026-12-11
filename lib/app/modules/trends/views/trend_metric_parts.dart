@@ -442,6 +442,78 @@ class TrendLineChart extends StatelessWidget {
   }
 }
 
+/// One bar per day or bucket, coloured by band and with today in accent.
+///
+/// The tallest value sets the domain with headroom, as the Pen frames draw it.
+/// A null Temp, Sleep hrs or In bed value draws no bar; a null Load or
+/// Calories value is a zero-height bar, since a day without a workout is 0.
+class TrendBarChart extends StatelessWidget {
+  const TrendBarChart({super.key, required this.values, required this.metric});
+
+  final List<double?> values;
+  final BandedMetric metric;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    final measured = [
+      for (final value in values)
+        if (value != null) value,
+    ];
+    if (measured.isEmpty) return const SizedBox.shrink();
+    final maxValue = measured.reduce((a, b) => a > b ? a : b);
+    final maxY = maxValue <= 0 ? 1.0 : maxValue * 1.18;
+    final count = values.length;
+    final gap = count > 12 ? TdSize.sp3 : TdSize.sp6;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final barWidth = count > 12
+            ? TdSize.sp6 + 0.5
+            : (constraints.maxWidth - gap * (count - 1)) / count;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (var index = 0; index < count; index++)
+              _bar(
+                td: td,
+                height: (values[index] ?? 0) / maxY * constraints.maxHeight,
+                width: barWidth,
+                band: trendBand(metric, values[index]),
+                today: index == count - 1,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _bar({
+    required TdColors td,
+    required double height,
+    required double width,
+    required TrendBand? band,
+    required bool today,
+  }) {
+    final color = today
+        ? td.ac
+        : switch (band) {
+            TrendBand.good || TrendBand.fair => td.dg,
+            TrendBand.low => td.dl,
+            null => null,
+          };
+    if (color == null) return SizedBox(width: width);
+    return Container(
+      width: width,
+      height: height.clamp(0, double.infinity),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(TdSize.rBarLg),
+      ),
+    );
+  }
+}
+
 /// The pale skeleton bars of the empty and unavailable cards.
 class TrendSkeletonBars extends StatelessWidget {
   const TrendSkeletonBars({
@@ -480,15 +552,18 @@ class TrendSkeletonBars extends StatelessWidget {
 
 /// A small caps label, as the frames draw above values and rows.
 class TrendCaption extends StatelessWidget {
-  const TrendCaption(this.text, {super.key});
+  const TrendCaption(this.text, {super.key, this.maxLines = 1});
 
   final String text;
+
+  /// The 6M Calories caption wraps to two lines; every other caption is one.
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
     return Text(
       text,
-      maxLines: 1,
+      maxLines: maxLines,
       style: TextStyle(
         fontFamily: TdFont.fontSans,
         fontSize: TdSize.fsCaption,
@@ -524,6 +599,7 @@ class TrendDotsCard extends StatelessWidget {
     required this.chipWord,
     required this.chipBand,
     required this.dots,
+    this.perRow,
   });
 
   final String title;
@@ -536,12 +612,15 @@ class TrendDotsCard extends StatelessWidget {
 
   final List<TrendBand?> dots;
 
+  /// Dots per row, for a row that wraps twelve dots into ten and two.
+  final int? perRow;
+
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     final counted = dots.where((band) => band == chipBand).length;
-    final perRow = dots.length > 12 ? 10 : dots.length;
-    final rowGap = dots.length == 12 ? TdSize.sp4 : TdSize.sp8;
+    final perRow = this.perRow ?? (dots.length > 12 ? 10 : dots.length);
+    final rowGap = dots.length <= perRow ? TdSize.sp4 : TdSize.sp8;
     return Container(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
@@ -619,13 +698,25 @@ class TrendDotsCard extends StatelessWidget {
 
 /// The card of labelled rows a Day frame draws below its chart.
 class TrendRowsCard extends StatelessWidget {
-  const TrendRowsCard({super.key, required this.rows});
+  const TrendRowsCard({
+    super.key,
+    required this.rows,
+    this.caption,
+    this.dividers = false,
+  });
 
   final List<(String, String)> rows;
+
+  /// A small caps head above the rows, e.g. TODAY.
+  final String? caption;
+
+  /// Draws the Pen hairline above every row after the first.
+  final bool dividers;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
+    final head = caption;
     return Container(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp8,
@@ -638,9 +729,22 @@ class TrendRowsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (label, value) in rows)
-            SizedBox(
+          if (head != null)
+            Padding(
+              padding: const EdgeInsets.only(
+                top: TdSize.sp8,
+                bottom: TdSize.sp2,
+              ),
+              child: TrendCaption(head),
+            ),
+          for (final (index, (label, value)) in rows.indexed)
+            Container(
               height: TdSize.sp40 + TdSize.sp1,
+              decoration: dividers && index > 0
+                  ? BoxDecoration(
+                      border: Border(top: BorderSide(color: td.line)),
+                    )
+                  : null,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: TdSize.sp11),
                 child: Row(
