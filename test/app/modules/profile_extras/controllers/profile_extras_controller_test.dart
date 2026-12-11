@@ -1,0 +1,439 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/utils/sleep_thresholds.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/modules/profile_extras/controllers/profile_extras_controller.dart';
+
+class _MockProfile extends Mock implements ProfileService {}
+
+const UserProfileDetails _served = UserProfileDetails(
+  activityLevel: 'mid',
+  onBetaBlockers: false,
+  pregnant: false,
+  sleepNeedMin: 450,
+  sleepNeedSource: 'profile',
+);
+
+const UserProfileDetails _unset = UserProfileDetails(sleepNeedSource: 'age');
+
+void main() {
+  late _MockProfile profile;
+
+  setUp(() {
+    profile = _MockProfile();
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _served);
+    when(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    ).thenAnswer((_) async {});
+  });
+
+  ProfileExtrasController newController() =>
+      ProfileExtrasController(profile: profile);
+
+  test('starts in loading while the profile is read', () async {
+    final pending = Completer<UserProfileDetails>();
+    when(() => profile.fetchProfile()).thenAnswer((_) => pending.future);
+    final controller = newController();
+
+    final load = controller.load();
+
+    expect(controller.state, ProfileExtrasState.loading);
+    expect(controller.canSave, isFalse);
+
+    pending.complete(_served);
+    await load;
+    expect(controller.state, ProfileExtrasState.view);
+  });
+
+  test('a failed read draws the failed state with no draft', () async {
+    when(() => profile.fetchProfile()).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/profile',
+      ),
+    );
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.loadStatus.value, LoadStatus.failed);
+    expect(controller.state, ProfileExtrasState.failed);
+    expect(controller.isDirty, isFalse);
+    expect(controller.canSave, isFalse);
+  });
+
+  test('an unconfigured client counts as a failed read', () async {
+    when(() => profile.fetchProfile()).thenThrow(
+      const ApiException(
+        type: ApiFailureType.notConfigured,
+        path: '/api/profile',
+      ),
+    );
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.loadStatus.value, LoadStatus.notConfigured);
+    expect(controller.state, ProfileExtrasState.failed);
+  });
+
+  test('a served profile draws the clean view', () async {
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.state, ProfileExtrasState.view);
+    expect(controller.activityLevel.value, 'mid');
+    expect(controller.onBetaBlockers.value, isFalse);
+    expect(controller.pregnant.value, isFalse);
+    expect(controller.needMin, 450);
+    expect(controller.needIsDefault, isFalse);
+    expect(controller.hero, ProfileExtrasHero.level);
+    expect(controller.isDirty, isFalse);
+    expect(controller.canSave, isFalse);
+  });
+
+  test('an unset profile draws the not set hero and the age default', () async {
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _unset);
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.hero, ProfileExtrasHero.notSet);
+    expect(controller.activityLevel.value, isNull);
+    expect(controller.needMin, sleepNeedMinutes);
+    expect(controller.needIsDefault, isTrue);
+    expect(controller.isDirty, isFalse);
+    expect(controller.canSave, isFalse);
+  });
+
+  test('a served level outside the five choices reads as no choice', () async {
+    when(() => profile.fetchProfile()).thenAnswer(
+      (_) async => const UserProfileDetails(activityLevel: 'extreme'),
+    );
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.activityLevel.value, isNull);
+    expect(controller.isDirty, isFalse);
+  });
+
+  test('choosing a level makes the draft dirty', () async {
+    final controller = newController();
+    await controller.load();
+
+    controller.selectActivityLevel('high');
+
+    expect(controller.state, ProfileExtrasState.view);
+    expect(controller.isDirty, isTrue);
+    expect(controller.canSave, isTrue);
+  });
+
+  test('an unknown level changes nothing', () async {
+    final controller = newController();
+    await controller.load();
+
+    controller.selectActivityLevel('extreme');
+
+    expect(controller.activityLevel.value, 'mid');
+    expect(controller.isDirty, isFalse);
+  });
+
+  test(
+    'either switch makes the draft dirty and reverting it cleans it',
+    () async {
+      final controller = newController();
+      await controller.load();
+
+      controller.setBetaBlockers(true);
+      expect(controller.isDirty, isTrue);
+      controller.setBetaBlockers(false);
+      expect(controller.isDirty, isFalse);
+
+      controller.setPregnant(true);
+      expect(controller.isDirty, isTrue);
+      controller.setPregnant(false);
+      expect(controller.isDirty, isFalse);
+    },
+  );
+
+  test('reverting an edited level cleans the draft', () async {
+    final controller = newController();
+    await controller.load();
+
+    controller.selectActivityLevel('low');
+    expect(controller.isDirty, isTrue);
+
+    controller.selectActivityLevel('mid');
+
+    expect(controller.isDirty, isFalse);
+    expect(controller.canSave, isFalse);
+  });
+
+  test('pregnant wins the hero over a chosen level', () async {
+    final controller = newController();
+    await controller.load();
+
+    controller.setPregnant(true);
+
+    expect(controller.hero, ProfileExtrasHero.paused);
+  });
+
+  test('without a level and pregnancy the hero stays unset', () async {
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _unset);
+    final controller = newController();
+    await controller.load();
+
+    controller.setPregnant(true);
+    expect(controller.hero, ProfileExtrasHero.paused);
+
+    controller.setPregnant(false);
+    expect(controller.hero, ProfileExtrasHero.notSet);
+  });
+
+  test('the need steps 30 minutes from the shown value', () async {
+    final controller = newController();
+    await controller.load();
+
+    controller.increaseNeed();
+    expect(controller.sleepNeedMin.value, 480);
+
+    controller.decreaseNeed();
+    expect(controller.sleepNeedMin.value, 450);
+    expect(controller.isDirty, isFalse);
+
+    controller.decreaseNeed();
+    expect(controller.sleepNeedMin.value, 420);
+    expect(controller.isDirty, isTrue);
+  });
+
+  test('the need clamps at the 7 hour and 9 hour ends', () async {
+    final controller = newController();
+    await controller.load();
+
+    for (var i = 0; i < 4; i++) {
+      controller.decreaseNeed();
+    }
+    expect(controller.sleepNeedMin.value, 420);
+    expect(controller.needMin, 420);
+
+    for (var i = 0; i < 8; i++) {
+      controller.increaseNeed();
+    }
+    expect(controller.sleepNeedMin.value, 540);
+    expect(controller.needMin, 540);
+  });
+
+  test('a need left at the default steps from the default', () async {
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _unset);
+    final controller = newController();
+    await controller.load();
+
+    controller.decreaseNeed();
+
+    expect(controller.sleepNeedMin.value, 450);
+    expect(controller.needIsDefault, isFalse);
+    expect(controller.isDirty, isTrue);
+  });
+
+  test('useDefault hands the need back to the age default', () async {
+    final controller = newController();
+    await controller.load();
+
+    controller.useDefault();
+
+    expect(controller.sleepNeedMin.value, isNull);
+    expect(controller.needIsDefault, isTrue);
+    expect(controller.needMin, sleepNeedMinutes);
+    expect(controller.isDirty, isTrue);
+    expect(controller.canSave, isTrue);
+  });
+
+  test('a save sends the four draft fields and reports saved', () async {
+    final controller = newController();
+    await controller.load();
+    controller.selectActivityLevel('high');
+    controller.setBetaBlockers(true);
+    controller.setPregnant(true);
+    controller.increaseNeed();
+
+    await controller.save();
+
+    verify(
+      () => profile.submitProfileExtras(
+        activityLevel: 'high',
+        onBetaBlockers: true,
+        pregnant: true,
+        sleepNeedMin: 480,
+      ),
+    ).called(1);
+    expect(controller.state, ProfileExtrasState.saved);
+    expect(controller.isDirty, isFalse);
+    expect(controller.canSave, isFalse);
+  });
+
+  test('the saved draft becomes the baseline for the next edit', () async {
+    final controller = newController();
+    await controller.load();
+    controller.selectActivityLevel('high');
+    await controller.save();
+
+    expect(controller.state, ProfileExtrasState.saved);
+
+    controller.selectActivityLevel('mid');
+
+    expect(controller.state, ProfileExtrasState.view);
+    expect(controller.isDirty, isTrue);
+  });
+
+  test('a save in flight draws saving and blocks a second save', () async {
+    final pending = Completer<void>();
+    when(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    ).thenAnswer((_) => pending.future);
+    final controller = newController();
+    await controller.load();
+    controller.selectActivityLevel('high');
+
+    final save = controller.save();
+
+    expect(controller.state, ProfileExtrasState.saving);
+    expect(controller.saving, isTrue);
+    expect(controller.canSave, isFalse);
+    await controller.save();
+    verify(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    ).called(1);
+
+    pending.complete();
+    await save;
+    expect(controller.state, ProfileExtrasState.saved);
+  });
+
+  test('a clean draft never reaches the server', () async {
+    final controller = newController();
+    await controller.load();
+
+    await controller.save();
+
+    verifyNever(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    );
+  });
+
+  test('a failed save keeps the draft and Retry sends it again', () async {
+    var attempts = 0;
+    when(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    ).thenAnswer((_) async {
+      attempts++;
+      if (attempts == 1) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/profile',
+        );
+      }
+    });
+    final controller = newController();
+    await controller.load();
+    controller.selectActivityLevel('low');
+
+    await controller.save();
+
+    expect(controller.state, ProfileExtrasState.saveFailed);
+    expect(controller.activityLevel.value, 'low');
+    expect(controller.isDirty, isTrue);
+    expect(controller.canSave, isTrue);
+
+    await controller.retry();
+
+    expect(controller.state, ProfileExtrasState.saved);
+    expect(attempts, 2);
+  });
+
+  test('Retry outside the failed state sends nothing', () async {
+    final controller = newController();
+    await controller.load();
+    controller.selectActivityLevel('low');
+
+    await controller.retry();
+
+    verifyNever(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    );
+    expect(controller.state, ProfileExtrasState.view);
+  });
+
+  test('an edit after a failed save clears the report', () async {
+    when(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    ).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/profile',
+      ),
+    );
+    final controller = newController();
+    await controller.load();
+    controller.selectActivityLevel('low');
+    await controller.save();
+    expect(controller.state, ProfileExtrasState.saveFailed);
+
+    controller.setBetaBlockers(true);
+
+    expect(controller.state, ProfileExtrasState.view);
+  });
+
+  test('a reload discards an unsaved draft', () async {
+    final controller = newController();
+    await controller.load();
+    controller.selectActivityLevel('high');
+
+    await controller.load();
+
+    expect(controller.activityLevel.value, 'mid');
+    expect(controller.isDirty, isFalse);
+  });
+}
