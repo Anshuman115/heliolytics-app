@@ -3006,27 +3006,37 @@ const List<CompareDayState> _penCompareOfflineStates = [
   CompareDayState.together,
 ];
 
+/// Noon on [healthDayKey] in IST, the clock the Compare tests run on.
+DateTime healthCompareNow() => healthIst(12, 0);
+
 /// Builds the Compare data for one Pen state over mock services.
 class CompareFixture {
   CompareFixture._({
     this.series,
     this.note,
     this.noteSlot,
+    this.metricA = CompareController.defaultMetricA,
     this.metricB = CompareController.defaultMetricB,
     this.failing = false,
     this.pending = false,
     this.offlineAt,
     this.notesFail = false,
     this.dailyFails = false,
+    this.now = healthCompareNow,
   });
 
   /// The chart with 23 of 30 days moved together.
-  factory CompareFixture.overlaid({String? note = 'often move together'}) =>
-      CompareFixture._(
-        series: penCompareSeries(),
-        note: note,
-        noteSlot: CompareController.overlaidSlot,
-      );
+  factory CompareFixture.overlaid({
+    String? note = 'often move together',
+    String metricA = CompareController.defaultMetricA,
+    DateTime Function()? now,
+  }) => CompareFixture._(
+    series: penCompareSeries(),
+    metricA: metricA,
+    note: note,
+    noteSlot: CompareController.overlaidSlot,
+    now: now ?? healthCompareNow,
+  );
 
   /// HRV against VO2 max with no shared day.
   factory CompareFixture.noOverlap({String? note = 'VO2 needs a workout'}) =>
@@ -3058,12 +3068,14 @@ class CompareFixture {
   final CompareSeries? series;
   final String? note;
   final String? noteSlot;
+  final String metricA;
   final String metricB;
   final bool failing;
   final bool pending;
   final DateTime? offlineAt;
   final bool notesFail;
   final bool dailyFails;
+  final DateTime Function() now;
 
   final MockMetricSeriesService metricSeries = MockMetricSeriesService();
   final MockDailyMetricsService daily = MockDailyMetricsService();
@@ -3102,7 +3114,20 @@ class CompareFixture {
         ),
       );
     } else {
-      pair.thenAnswer((_) async => series!);
+      pair.thenAnswer((invocation) async {
+        final base = series!;
+        final first = invocation.namedArguments[#metricA] as String;
+        final second = invocation.namedArguments[#metricB] as String;
+        final period = invocation.namedArguments[#range] as CompareRange;
+        return CompareSeries(
+          range: period.wire,
+          metrics: [first, second],
+          sharedDays: base.sharedDays,
+          movedTogetherDays: base.movedTogetherDays,
+          link: base.link,
+          series: base.series,
+        );
+      });
     }
     when(() => daily.fetchDay(any())).thenAnswer((_) async {
       if (dailyFails) {
@@ -3122,15 +3147,15 @@ class CompareFixture {
     final saved = offlineAt;
     if (saved != null) connectivity.markSavedCopy(saved);
     final controller = CompareController(
-      metricA: CompareController.defaultMetricA,
+      metricA: metricA,
       metricB: metricB,
-      dayKey: healthDayKey,
       metricSeries: metricSeries,
       daily: daily,
       energy: energy,
       healthMetrics: health,
       notes: notes,
       connectivity: connectivity,
+      now: now,
     );
     Get.put(controller);
     return controller;

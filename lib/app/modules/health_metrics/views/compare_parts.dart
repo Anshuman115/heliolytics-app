@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -10,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/compare_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/compare_copy.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 
 /// The two metric pills and the word between them; a tap opens the picker.
 class ComparePickers extends StatelessWidget {
@@ -360,9 +362,8 @@ class _ComparePickerSheetState extends State<ComparePickerSheet> {
     final query = _query.text.trim().toLowerCase();
     final rows = [
       for (final id in controller.pickerRows)
-        if (controller.pickerValue(id) != null &&
-            (query.isEmpty ||
-                CompareCopy.metricName(id).toLowerCase().contains(query)))
+        if (query.isEmpty ||
+            CompareCopy.metricName(id).toLowerCase().contains(query))
           id,
     ];
     return Stack(
@@ -578,15 +579,20 @@ class _PickerRow extends StatelessWidget {
             if (picked)
               Icon(TdIcons.check, size: 18, color: td.acx)
             else
-              Text(
-                CompareCopy.pickerValue(id, controller.pickerValue(id)!),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsBody,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.mut,
-                ),
-              ),
+              Obx(() {
+                final value = controller.pickerValue(id);
+                return Text(
+                  value == null
+                      ? HealthMetricsCopy.dash
+                      : CompareCopy.pickerValue(id, value),
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsBody,
+                    fontWeight: TdWeight.fwRegular,
+                    color: td.mut,
+                  ),
+                );
+              }),
           ],
         ),
       ),
