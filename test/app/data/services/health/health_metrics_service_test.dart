@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
@@ -226,6 +227,51 @@ final _cases = <_RouteCase>[
       expect(day.totals30, hasLength(2));
     },
   ),
+  _RouteCase(
+    name: 'on your feet',
+    path: HealthMetricsService.onYourFeetPath,
+    fixture: 'on-your-feet',
+    response: {
+      'dayKey': _dayKey,
+      'totals': {
+        'walkMin': 140,
+        'standMin': 420,
+        'runMin': 10,
+        'sitMin': 330,
+        'onFeetMin': 570,
+        'longestSitMin': 95,
+        'longestSitStartedAt': '2026-12-06T09:15:00Z',
+        'longSit': true,
+      },
+      'coverage': {'recordedMin': 900, 'offWristMin': 60},
+      'offWrist': [
+        {
+          'startedAt': '2026-12-06T07:00:00Z',
+          'endedAt': '2026-12-06T08:00:00Z',
+        },
+      ],
+      'hourly': [
+        {'hour': 7, 'runMin': 0, 'walkMin': 15, 'standMin': 30, 'sitMin': 0},
+      ],
+    },
+    fetch: (service) => service.fetchOnYourFeet(_dayKey),
+    checkServed: (value) {
+      final day = value as OnYourFeetDay;
+      expect(day.totals?.onFeetMin, 570);
+      expect(day.totals?.longestSitMin, 95);
+      expect(day.totals?.longSit, isTrue);
+      expect(day.coverage?.recordedMin, 900);
+      expect(day.offWrist.single.endedAt, DateTime.utc(2026, 12, 6, 8));
+      expect(day.hourly.single.standMin, 30);
+    },
+    checkFixture: (value) {
+      final day = value as OnYourFeetDay;
+      expect(day.totals?.walkMin, 130);
+      expect(day.totals?.longSit, isFalse);
+      expect(day.hourly, hasLength(24));
+      expect(day.offWrist.single.startedAt, DateTime.utc(2026, 11, 30, 7, 30));
+    },
+  ),
 ];
 
 void main() {
@@ -306,6 +352,7 @@ const _assets = [
   'assets/fixtures/routes/heart-points.json',
   'assets/fixtures/routes/active-minutes.json',
   'assets/fixtures/routes/distance.json',
+  'assets/fixtures/routes/on-your-feet.json',
 ];
 
 class _MemoryBundle extends CachingAssetBundle {

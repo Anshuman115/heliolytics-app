@@ -2,13 +2,14 @@ import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// The metric detail routes the All metrics list reads that no other service
 /// owns: VO2 max, regularity, breathing disturbances, heart points, active
-/// minutes and distance.
+/// minutes, distance and on your feet.
 ///
 /// None of these routes is registered on the server yet, so a 404 without an
 /// error body returns that metric's bundled fixture. Every other failure is
@@ -23,6 +24,7 @@ class HealthMetricsService extends ApiService {
   static const String heartPointsPath = '/api/heart-points';
   static const String activeMinutesPath = '/api/active-minutes';
   static const String distancePath = '/api/distance';
+  static const String onYourFeetPath = '/api/on-your-feet';
 
   Future<Vo2MaxDay> fetchVo2Max(String dayKey) => _fetchDay(
     path: vo2MaxPath,
@@ -64,6 +66,13 @@ class HealthMetricsService extends ApiService {
     fixture: 'distance',
     dayKey: dayKey,
     parse: DistanceDay.fromJson,
+  );
+
+  Future<OnYourFeetDay> fetchOnYourFeet(String dayKey) => _fetchDay(
+    path: onYourFeetPath,
+    fixture: 'on-your-feet',
+    dayKey: dayKey,
+    parse: OnYourFeetDay.fromJson,
   );
 
   Future<T> _fetchDay<T>({
