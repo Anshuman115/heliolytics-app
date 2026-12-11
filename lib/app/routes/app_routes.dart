@@ -33,6 +33,15 @@ abstract final class Routes {
 
   /// You & settings › Auth key, opened from the You menu and the Strap page.
   static const authKey = '/you/auth-key';
+
+  /// You & settings › Settings hub, opened from the You menu.
+  static const settings = '/you/settings';
+
+  /// You & settings › Preferences, opened from the Settings hub.
+  static const preferences = '/you/settings/preferences';
+
+  /// You & settings › Appearance, opened from Preferences.
+  static const appearance = '/you/settings/appearance';
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';
   static const settingsAbout = '/settings/about';
