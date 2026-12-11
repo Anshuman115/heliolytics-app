@@ -1,8 +1,10 @@
 import 'package:heliolytics/app/data/models/activity_detail.dart';
+import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
+import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
@@ -22,6 +24,14 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/activities-id': (
     fromJson: ActivityDetail.fromJson,
     toJson: (detail) => (detail as ActivityDetail).toJson(),
+  ),
+  'routes/check-ins': (
+    fromJson: CheckIn.fromJson,
+    toJson: (model) => (model as CheckIn).toJson(),
+  ),
+  'routes/recovery-time': (
+    fromJson: RecoveryTime.fromJson,
+    toJson: (model) => (model as RecoveryTime).toJson(),
   ),
   'routes/energy': (
     fromJson: EnergyDay.fromJson,
