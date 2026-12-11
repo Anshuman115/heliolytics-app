@@ -1,0 +1,630 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/today_layout.dart';
+import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
+import 'package:heliolytics/app/modules/edit_today/controllers/edit_today_controller.dart';
+import 'package:heliolytics/app/modules/edit_today/views/edit_today_copy.dart';
+import 'package:heliolytics/app/modules/today/views/today_overlays.dart';
+import 'package:heliolytics/app/modules/today/views/today_parts.dart';
+import 'package:heliolytics/app/modules/today/views/today_view.dart';
+
+/// Today › Edit Today: the Today page behind the edit sheet, its states and
+/// the hold menu.
+class EditTodayView extends GetView<EditTodayController> {
+  const EditTodayView({super.key, this.todayTag, this.onClose});
+
+  /// The Today controller tag this page drew behind the sheet.
+  final String? todayTag;
+
+  /// Closes the route after Cancel.
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final state = controller.pageState;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          TodayView(
+            tag: todayTag ?? EditTodayBinding.todayTag,
+            editing: true,
+            footer: _footer(context, state),
+          onShowCards: controller.showCards,
+            onEdit: controller.startEdit,
+          ),
+          if (controller.sheetOpen.value) ...[
+            const TodayScrim(),
+            _sheet(context, state),
+          ],
+          if (state == EditTodayPageState.longPressMenu) ...[
+            const TodayScrim(),
+            _holdMenu(context),
+          ],
+          if (state == EditTodayPageState.savedToast)
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: TdSize.sp64 + TdSize.sp16,
+              child: Center(
+                child: TdToast(
+                  icon: TdIcons.check,
+                  label: EditTodayCopy.todaySaved,
+                  size: TdToastSize.compact,
+                ),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+
+  Widget? _footer(BuildContext context, EditTodayPageState state) {
+    if (controller.sheetOpen.value) return null;
+    if (state == EditTodayPageState.allHidden) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: TdSize.sp10),
+          const TdHandNote(
+            EditTodayCopy.justTheNumber,
+            size: TdHandNoteSize.compact,
+          ),
+          const SizedBox(height: TdSize.sp64 + TdSize.sp40 + TdSize.sp6),
+          _editRow(context),
+        ],
+      );
+    }
+    if (state == EditTodayPageState.savedToast) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: TdSize.sp22),
+          _editRow(context),
+        ],
+      );
+    }
+    return null;
+  }
+
+  Widget _editRow(BuildContext context) => Align(
+    alignment: Alignment.center,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: controller.startEdit,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          vertical: TdSize.sp8,
+          horizontal: TdSize.sp16,
+        ),
+        decoration: BoxDecoration(
+          color: context.td.card,
+          borderRadius: BorderRadius.circular(TdSize.rPill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: TdSize.sp6,
+          children: [
+            Icon(TdIcons.pencil, size: 14, color: context.td.ink),
+            Text(
+              EditTodayCopy.edit,
+              style: _sans(
+                TdSize.fsLabel,
+                TdWeight.fwBold,
+                context.td.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _sheet(BuildContext context, EditTodayPageState state) {
+    final td = context.td;
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: state == EditTodayPageState.saveFailed
+          ? TdSize.sp64 * 2 + TdSize.sp22
+          : TdSize.sp64 * 2 + TdSize.sp40 + TdSize.sp2,
+      bottom: 0,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp18,
+          TdSize.sp10,
+          TdSize.sp18,
+          TdSize.sp16,
+        ),
+        decoration: BoxDecoration(
+          color: td.card,
+          borderRadius: BorderRadius.circular(TdSize.rCard),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp8,
+          children: [
+            const Center(child: TdGrabHandle()),
+            SizedBox(
+              height: TdSize.sp32 - TdSize.sp2,
+              child: _sheetHead(context, state),
+            ),
+            Expanded(
+              child: Opacity(
+                opacity: state == EditTodayPageState.saving ? 0.4 : 1,
+                child: IgnorePointer(
+                  ignoring: state == EditTodayPageState.saving,
+                  child: _sheetBody(context, state),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sheetBody(BuildContext context, EditTodayPageState state) {
+    final td = context.td;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp8,
+      children: [
+        Text(
+          EditTodayCopy.subtitle,
+          style: _sans(TdSize.fsSm, TdWeight.fwRegular, td.mut),
+        ),
+        const TodayCaption(EditTodayCopy.topCard),
+        _recoveryRow(context),
+        _pinnedHead(context),
+        _pinnedRows(context),
+        SizedBox(
+          height: TdSize.sp13,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TodayCaption(EditTodayCopy.rest, color: td.mut),
+              Text(
+                EditTodayCopy.pinShow,
+                style: _sans(TdSize.fsXs, TdWeight.fwBold, td.mut),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp6,
+              children: [
+                for (final id in controller.restCards) _restRow(context, id),
+                if (state == EditTodayPageState.thirdPinRefused) ...[
+                  const Center(
+                    child: TdToast(
+                      icon: TdIcons.pin,
+                      label: EditTodayCopy.twoPinned,
+                      size: TdToastSize.compact,
+                    ),
+                  ),
+                ],
+                if (state == EditTodayPageState.saveFailed) ...[
+                  const SizedBox(height: TdSize.sp8),
+                  TdBanner(
+                    icon: TdIcons.cloudOff,
+                    title: EditTodayCopy.couldNotSave,
+                    subtitle: EditTodayCopy.keptOnThisPhone,
+                    actionLabel: EditTodayCopy.retry,
+                    onAction: controller.retry,
+                    size: TdBannerSize.problem,
+                    radius: TdSize.r22,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _sheetHead(BuildContext context, EditTodayPageState state) {
+    final td = context.td;
+    final saving = state == EditTodayPageState.saving;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            EditTodayCopy.sheetTitle,
+            style: _sans(TdSize.fsTitle, TdWeight.fwBold, td.ink),
+          ),
+        ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            controller.cancel();
+            onClose?.call();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
+            child: Text(
+              EditTodayCopy.cancel,
+              style: _sans(TdSize.fsLabel, TdWeight.fwRegular, td.mut),
+            ),
+          ),
+        ),
+        if (saving)
+          const TdPill(
+            label: EditTodayCopy.saving,
+            icon: TdIcons.loader,
+            tone: PillTone.ink,
+            size: PillSize.action,
+          )
+        else
+          TdPill(
+            label: EditTodayCopy.done,
+            tone: PillTone.ink,
+            size: PillSize.action,
+            onTap: controller.done,
+          ),
+      ],
+    );
+  }
+
+  Widget _recoveryRow(BuildContext context) {
+    final td = context.td;
+    return Container(
+      height: TdSize.sp40 + TdSize.sp4,
+      padding: const EdgeInsets.only(left: TdSize.sp10, right: TdSize.sp6),
+      decoration: BoxDecoration(
+        color: td.well,
+        borderRadius: BorderRadius.circular(TdSize.rXl),
+      ),
+      child: Row(
+        spacing: TdSize.sp10,
+        children: [
+          Icon(TdIcons.lock, size: 16, color: td.dim),
+          Icon(TdIcons.sun, size: 18, color: td.acx),
+          Expanded(
+            child: Text(
+              EditTodayCopy.recovery,
+              style: _sans(TdSize.fsBodyLg, TdWeight.fwBold, td.ink),
+            ),
+          ),
+          _sheetChip(
+            context,
+            label: EditTodayCopy.alwaysFirst,
+            color: td.mut,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pinnedHead(BuildContext context) {
+    final td = context.td;
+    return SizedBox(
+      height: TdSize.sp13,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          TodayCaption(EditTodayCopy.pinned, color: td.mut),
+          Text(
+            EditTodayCopy.pinnedCount(controller.pinnedCards.length),
+            style: _sans(TdSize.fsXs, TdWeight.fwBold, td.mut),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pinnedRows(BuildContext context) {
+    final td = context.td;
+    final pinned = controller.pinnedCards;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp6,
+      children: [
+        if (pinned.isNotEmpty)
+          ReorderableListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            itemCount: pinned.length,
+            onReorder: controller.movePinned,
+            itemBuilder: (context, index) {
+              final id = pinned[index];
+              return Padding(
+                key: ValueKey(id),
+                padding: EdgeInsets.only(
+                  bottom: index == pinned.length - 1 ? 0 : TdSize.sp6,
+                ),
+                child: _pinnedRow(context, id, index, td),
+              );
+            },
+          ),
+        if (controller.emptySlots > 0) _emptySlot(td),
+      ],
+    );
+  }
+
+  Widget _pinnedRow(
+    BuildContext context,
+    TodayCardId id,
+    int index,
+    TdColors td,
+  ) => Container(
+    height: TdSize.sp40 + TdSize.sp4,
+    padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
+    decoration: BoxDecoration(
+      color: td.well,
+      borderRadius: BorderRadius.circular(TdSize.rXl),
+    ),
+    child: Row(
+      spacing: TdSize.sp10,
+      children: [
+        ReorderableDragStartListener(
+          index: index,
+          child: Icon(TdIcons.gripVertical, size: 18, color: td.mut),
+        ),
+        Icon(_cardIcon(id), size: 18, color: td.acx),
+        Expanded(
+          child: Text(
+            EditTodayCopy.cardLabel(id),
+            style: _sans(TdSize.fsBodyLg, TdWeight.fwBold, td.ink),
+          ),
+        ),
+        TdPill(
+          label: EditTodayCopy.pinnedChip,
+          icon: TdIcons.pin,
+          tone: PillTone.accent,
+          size: PillSize.regular,
+          onTap: () => controller.unpin(id),
+        ),
+      ],
+    ),
+  );
+
+  Widget _emptySlot(TdColors td) => CustomPaint(
+    painter: _DashedBorderPainter(color: td.line),
+    child: SizedBox(
+      height: TdSize.sp40 + TdSize.sp4,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
+        child: Row(
+          spacing: TdSize.sp10,
+          children: [
+            Icon(TdIcons.pin, size: 16, color: td.dim),
+            Text(
+              EditTodayCopy.pinCardHere,
+              style: _sans(TdSize.fsLabel, TdWeight.fwRegular, td.mut),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _restRow(BuildContext context, TodayCardId id) {
+    final td = context.td;
+    final pinned = controller.isPinned(id);
+    final full = controller.isFull(id);
+    final showGrip = controller.pinnedCards.length >= TodayLayout.maxPinned;
+    return Container(
+      height: TdSize.sp40 + TdSize.sp4,
+      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
+      decoration: BoxDecoration(
+        color: td.well,
+        borderRadius: BorderRadius.circular(TdSize.rXl),
+      ),
+      child: Row(
+        spacing: TdSize.sp10,
+        children: [
+          SizedBox(
+            width: 18,
+            child: showGrip
+                ? Icon(TdIcons.gripVertical, size: 18, color: td.mut)
+                : null,
+          ),
+          Icon(_cardIcon(id), size: 18, color: td.acx),
+          Expanded(
+            child: Text(
+              EditTodayCopy.cardLabel(id),
+              style: _sans(TdSize.fsBodyLg, TdWeight.fwBold, td.ink),
+            ),
+          ),
+          if (pinned)
+            TdPill(
+              label: EditTodayCopy.pinnedChip,
+              icon: TdIcons.pin,
+              tone: PillTone.accent,
+              size: PillSize.regular,
+              onTap: () => controller.unpin(id),
+            )
+          else if (full)
+            Text(
+              EditTodayCopy.full,
+              style: _sans(TdSize.fsSm, TdWeight.fwBold, td.mut),
+            )
+          else
+            _sheetChip(
+              context,
+              label: EditTodayCopy.pin,
+              icon: TdIcons.pin,
+              color: td.ink,
+              onTap: () => controller.pin(id),
+            ),
+          TdToggle(
+            value: !controller.isHidden(id),
+            onChanged: (shown) =>
+                controller.setHidden(id, hidden: !shown),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sheetChip(
+    BuildContext context, {
+    required String label,
+    IconData? icon,
+    required Color color,
+    VoidCallback? onTap,
+  }) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp6,
+        horizontal: TdSize.sp10,
+      ),
+      decoration: BoxDecoration(
+        color: context.td.card,
+        borderRadius: BorderRadius.circular(TdSize.rPill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: TdSize.sp4,
+        children: [
+          if (icon != null) Icon(icon, size: 12, color: color),
+          Text(
+            label,
+            style: _sans(TdSize.fsSm, TdWeight.fwBold, color),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _holdMenu(BuildContext context) {
+    final td = context.td;
+    return Positioned(
+      left: TdSize.sp16,
+      top: TdSize.sp64 * 6 + TdSize.sp32 + TdSize.sp2,
+      width: TdSize.sp64 * 3 + TdSize.sp40 + TdSize.sp4,
+      child: Container(
+        padding: const EdgeInsets.all(TdSize.sp6),
+        decoration: BoxDecoration(
+          color: td.card,
+          borderRadius: BorderRadius.circular(TdSize.r22),
+        ),
+        child: Column(
+          spacing: TdSize.sp6,
+          children: [
+            _menuItem(
+              context,
+              icon: TdIcons.pin,
+              label: EditTodayCopy.menuPin,
+              onTap: controller.menuPin,
+            ),
+            _menuItem(
+              context,
+              icon: TdIcons.eyeOff,
+              label: EditTodayCopy.menuHide,
+              onTap: controller.menuHide,
+            ),
+            _menuItem(
+              context,
+              icon: TdIcons.pencil,
+              label: EditTodayCopy.menuEdit,
+              onTap: controller.menuEdit,
+              fill: td.well,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _menuItem(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    Color? fill,
+  }) {
+    final td = context.td;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: TdSize.sp40 + TdSize.sp4,
+        padding: const EdgeInsets.symmetric(horizontal: TdSize.sp12),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(TdSize.rXl),
+        ),
+        child: Row(
+          spacing: TdSize.sp12,
+          children: [
+            Icon(icon, size: 18, color: td.acx),
+            Text(
+              label,
+              style: _sans(TdSize.fsBodyLg, TdWeight.fwSemibold, td.ink),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+IconData _cardIcon(TodayCardId id) => switch (id) {
+  TodayCardId.sleep => TdIcons.moon,
+  TodayCardId.load => TdIcons.trendingUp,
+  TodayCardId.body => TdIcons.heartPulse,
+  TodayCardId.day => TdIcons.footprints,
+  TodayCardId.stress => TdIcons.activity,
+};
+
+TextStyle _sans(double size, FontWeight weight, Color color) => TextStyle(
+  fontFamily: TdFont.fontSans,
+  fontSize: size,
+  fontWeight: weight,
+  color: color,
+);
+
+
+/// The dashed outline of the empty pinned place.
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          const Radius.circular(TdSize.rXl),
+        ),
+      );
+    const dash = 5.0;
+    const gap = 4.0;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        canvas.drawPath(
+          metric.extractPath(distance, distance + dash),
+          paint,
+        );
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
+      oldDelegate.color != color;
+}

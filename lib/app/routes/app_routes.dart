@@ -37,6 +37,12 @@ abstract final class Routes {
   static const setupConnect = '/setup/connect';
   static const setupFirstSync = '/setup/first-sync';
 
+  /// Today › Edit Today, opened from the Today Edit entries.
+  static const editToday = '/today/edit';
+
+  /// Today › All metrics.
+  static const allMetrics = '/today/metrics';
+
   static const workoutSportChooser = '/workouts/sport';
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';

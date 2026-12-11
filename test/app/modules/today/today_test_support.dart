@@ -16,6 +16,7 @@ import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
@@ -38,6 +39,7 @@ import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -46,6 +48,8 @@ import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
+
+import '../../../support/memory_store.dart';
 
 const String todayKey = '2026-11-30';
 const String yesterdayKey = '2026-11-29';
@@ -423,6 +427,9 @@ class TodayFixture {
   final MockLiveHr liveHr = MockLiveHr();
   final MockRecorder recorder = MockRecorder();
   final ConnectivityState connectivity = ConnectivityState();
+  final MemoryStore layoutStore = MemoryStore();
+  late final TodayLayoutStorage layout = TodayLayoutStorage(layoutStore);
+  TodayLayout initialLayout = const TodayLayout();
 
   TodayController? _controller;
 
@@ -612,6 +619,8 @@ class TodayFixture {
       ).obs,
     );
     connectivity.offline.value = offline;
+    layout.pinned.assignAll(initialLayout.pinned);
+    layout.hidden.assignAll(initialLayout.hidden);
     final controller = TodayController(
       metrics: metrics,
       sleep: sleepService,
@@ -626,6 +635,7 @@ class TodayFixture {
       config: config,
       connectivity: connectivity,
       reminder: reminder,
+      layout: layout,
       energy: energyService,
       dailySteps: stepsService,
       recovery: recoveryService,

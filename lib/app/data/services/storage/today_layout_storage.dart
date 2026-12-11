@@ -47,10 +47,8 @@ class TodayLayoutStorage extends GetxService {
   /// pinned and [id] is a third; the frame says to unpin one first.
   Future<bool> pin(TodayCardId id) async {
     final current = layout;
-    if (!current.isPinned(id) &&
-        current.pinned.length >= TodayLayout.maxPinned) {
-      return false;
-    }
+    if (current.isPinned(id)) return true;
+    if (current.pinned.length >= TodayLayout.maxPinned) return false;
     await write(
       TodayLayout(
         pinned: [...current.pinned.where((card) => card != id), id],
@@ -70,12 +68,15 @@ class TodayLayoutStorage extends GetxService {
     );
   }
 
-  /// Shows or hides one card. Hiding a pinned card unpins it first.
+  /// Shows or hides one card. Hiding a pinned card unpins it; showing a card
+  /// leaves the pins as they are.
   Future<void> setHidden(TodayCardId id, {required bool hidden}) async {
     final current = layout;
     await write(
       TodayLayout(
-        pinned: current.pinned.where((card) => card != id).toList(),
+        pinned: hidden
+            ? current.pinned.where((card) => card != id).toList()
+            : current.pinned,
         hidden: hidden
             ? [...current.hidden.where((card) => card != id), id]
             : current.hidden.where((card) => card != id).toList(),

@@ -47,6 +47,10 @@ import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wind_down_reminder_view.dart';
 import 'package:heliolytics/app/modules/stress/bindings/stress_binding.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
+import 'package:heliolytics/app/modules/all_metrics/bindings/all_metrics_binding.dart';
+import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_view.dart';
+import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
+import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
@@ -115,6 +119,16 @@ abstract final class AppPages {
       Routes.healthSteps,
       () => const StepsView(),
       binding: StepsBinding(),
+    ),
+    _page(
+      Routes.editToday,
+      () => EditTodayView(onClose: () => Get.back<void>()),
+      binding: EditTodayBinding(),
+    ),
+    _page(
+      Routes.allMetrics,
+      () => const AllMetricsView(),
+      binding: AllMetricsBinding(),
     ),
     _page(
       Routes.workoutSportChooser,

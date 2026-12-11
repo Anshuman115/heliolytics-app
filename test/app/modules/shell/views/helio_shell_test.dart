@@ -31,6 +31,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -136,6 +137,7 @@ TodayFixture _putServices() {
   Get.put<HealthMetricsService>(fixture.healthService);
   Get.put<LiveHrService>(fixture.liveHr);
   Get.put<WorkoutRecorderService>(fixture.recorder);
+  Get.put<TodayLayoutStorage>(fixture.layout);
   Get.put<CheckInsService>(checkIns);
   Get.put<CheckInPendingStorage>(pending);
 

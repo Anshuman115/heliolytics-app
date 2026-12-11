@@ -10,6 +10,7 @@ abstract final class TdIcons {
   static const IconData alarmClock = LucideIcons.alarmClock;
   static const IconData alertCircle = LucideIcons.alertCircle;
   static const IconData armchair = LucideIcons.armchair;
+  static const IconData arrowBigUp = LucideIcons.arrowBigUp;
   static const IconData arrowDownRight = LucideIcons.arrowDownRight;
   static const IconData arrowLeft = LucideIcons.arrowLeft;
   static const IconData arrowRight = LucideIcons.arrowRight;
@@ -42,6 +43,7 @@ abstract final class TdIcons {
   static const IconData cloud = LucideIcons.cloud;
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData compass = LucideIcons.compass;
+  static const IconData delete = LucideIcons.delete;
   static const IconData dog = LucideIcons.dog;
   static const IconData download = LucideIcons.download;
   static const IconData droplet = LucideIcons.droplet;
@@ -54,7 +56,9 @@ abstract final class TdIcons {
   static const IconData flower2 = LucideIcons.flower2;
   static const IconData footprints = LucideIcons.footprints;
   static const IconData gauge = LucideIcons.gauge;
+  static const IconData gitCompare = LucideIcons.gitCompare;
   static const IconData grip = LucideIcons.grip;
+  static const IconData gripVertical = LucideIcons.gripVertical;
   static const IconData hand = LucideIcons.hand;
   static const IconData heart = LucideIcons.heart;
   static const IconData heartOff = LucideIcons.heartOff;
@@ -86,6 +90,7 @@ abstract final class TdIcons {
   static const IconData pause = LucideIcons.pause;
   static const IconData pencil = LucideIcons.pencil;
   static const IconData personStanding = LucideIcons.personStanding;
+  static const IconData pin = LucideIcons.pin;
   static const IconData play = LucideIcons.play;
   static const IconData plus = LucideIcons.plus;
   static const IconData radar = LucideIcons.radar;
@@ -108,6 +113,7 @@ abstract final class TdIcons {
   static const IconData sparkles = LucideIcons.sparkles;
   static const IconData square = LucideIcons.square;
   static const IconData stethoscope = LucideIcons.stethoscope;
+  static const IconData sun = LucideIcons.sun;
   static const IconData sunset = LucideIcons.sunset;
   static const IconData tags = LucideIcons.tags;
   static const IconData target = LucideIcons.target;
