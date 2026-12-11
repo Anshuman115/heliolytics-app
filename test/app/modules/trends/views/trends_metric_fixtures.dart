@@ -436,7 +436,11 @@ SdnnSummary sdnnFixture(TrendPeriod period, {bool noData = false}) =>
           TrendPoint(
             fromDayKey: metricDayKey,
             toDayKey: metricDayKey,
-            value: noData ? null : 38 + (index % 9).toDouble(),
+            value: noData
+                ? null
+                : (period == TrendPeriod.week
+                          ? _sdnnWeekLine
+                          : _sdnnMonthLine)[index],
           ),
       ],
     );
@@ -478,6 +482,16 @@ List<double> _breathWave(int days, double base) => [
 ];
 
 const _offsets = <double>[0, 2, 1, 3, 0, -1, 1, 2, 0, -2, 1, 2, 3, 1, 0, -1, -2, 0, 1, 2];
+
+/// The SDNN line the Pen 7-day frame draws, in ms.
+const _sdnnWeekLine = <double>[43, 40, 38, 42, 39, 36, 41];
+
+/// The SDNN line the Pen 30-day frame draws, in ms.
+const _sdnnMonthLine = <double>[
+  38, 41, 37, 44, 40, 35, 39, 42, 38, 45, //
+  43, 34, 38, 40, 41, 36, 40, 44, 42, 38, //
+  33, 38, 41, 43, 40, 38, 42, 39, 37, 41, //
+];
 
 TempDaySummary tempDayFixture() => TempDaySummary(
   minute: MetricDaySummary(

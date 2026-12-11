@@ -216,12 +216,12 @@ class HrvTrendView extends StatelessWidget {
             minY: 18,
             maxY: 69,
           ),
-          chartHeight: 126,
+          chartHeight: week ? 130 : 126,
           gap: TdSize.sp10,
           periodLabel: data == null
               ? ''
               : _rangeLabel(data.fromDayKey, data.toDayKey),
-          bandLabel: week ? bandLabel : null,
+          bandLabel: bandLabel,
         ),
         TrendStats(
           tiles: isSdnn
@@ -261,6 +261,7 @@ class HrvTrendView extends StatelessWidget {
         Expanded(
           child: TdPill(
             label: 'RMSSD',
+            centered: true,
             tone: measure == HrvMeasure.rmssd ? PillTone.ink : PillTone.well,
             onTap: measure == HrvMeasure.rmssd
                 ? null
@@ -270,6 +271,7 @@ class HrvTrendView extends StatelessWidget {
         Expanded(
           child: TdPill(
             label: 'SDNN',
+            centered: true,
             tone: measure == HrvMeasure.sdnn ? PillTone.ink : PillTone.well,
             onTap: measure == HrvMeasure.sdnn
                 ? null
