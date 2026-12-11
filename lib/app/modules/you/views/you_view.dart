@@ -56,7 +56,9 @@ class YouView extends GetView<YouController> {
                   YouProfileHero(controller: controller),
                   YouBaselinesCard(controller: controller),
                   YouRecordsCard(controller: controller),
-                  const YouEntryPills(),
+                  YouEntryPills(
+                    onGoals: () => Get.toNamed<void>(Routes.goals),
+                  ),
                   YouStrapCard(controller: controller),
                   YouMenuCard(controller: controller),
                   TdNav(

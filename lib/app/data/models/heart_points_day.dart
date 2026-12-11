@@ -28,6 +28,20 @@ class HeartPointsSource {
   Map<String, dynamic> toJson() => _$HeartPointsSourceToJson(this);
 }
 
+/// One day's heart points in the seven-day bar row.
+@JsonSerializable()
+class HeartPointsPerDay {
+  const HeartPointsPerDay({required this.dayKey, this.points});
+
+  final String dayKey;
+  final int? points;
+
+  factory HeartPointsPerDay.fromJson(Map<String, dynamic> json) =>
+      _$HeartPointsPerDayFromJson(json);
+
+  Map<String, dynamic> toJson() => _$HeartPointsPerDayToJson(this);
+}
+
 /// One day of the rolling seven-day total.
 @JsonSerializable()
 class HeartPointsDayTotal {
@@ -52,6 +66,7 @@ class HeartPointsDay {
     this.total7,
     this.aim = 100,
     this.sources = const [],
+    this.days7 = const [],
     this.series30 = const [],
   });
 
@@ -62,6 +77,10 @@ class HeartPointsDay {
   final int aim;
   @JsonKey(defaultValue: <HeartPointsSource>[])
   final List<HeartPointsSource> sources;
+
+  /// The points of each of the last seven days, oldest first.
+  @JsonKey(defaultValue: <HeartPointsPerDay>[])
+  final List<HeartPointsPerDay> days7;
   @JsonKey(defaultValue: <HeartPointsDayTotal>[])
   final List<HeartPointsDayTotal> series30;
 
