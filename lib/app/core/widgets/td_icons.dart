@@ -66,10 +66,12 @@ abstract final class TdIcons {
   static const IconData pencil = LucideIcons.pencil;
   static const IconData personStanding = LucideIcons.personStanding;
   static const IconData play = LucideIcons.play;
+  static const IconData plus = LucideIcons.plus;
   static const IconData radar = LucideIcons.radar;
   static const IconData radio = LucideIcons.radio;
   static const IconData refreshCw = LucideIcons.refreshCw;
   static const IconData repeat = LucideIcons.repeat;
+  static const IconData scrollText = LucideIcons.scrollText;
   static const IconData search = LucideIcons.search;
   static const IconData searchX = LucideIcons.searchX;
   static const IconData settings = LucideIcons.settings;

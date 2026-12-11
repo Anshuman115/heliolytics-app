@@ -1,0 +1,199 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
+import 'package:heliolytics/app/modules/you/views/you_view.dart';
+
+import '../../../../app/core/support/component_harness.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../you_test_support.dart';
+
+Future<void> _loadAppFonts() async {
+  final manifest =
+      json.decode(await rootBundle.loadString('FontManifest.json'))
+          as List<dynamic>;
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final family = entry['family'] as String;
+    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
+      continue;
+    }
+    final loader = FontLoader(family);
+    for (final font
+        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+/// The score values fall back to a bar when today has no score.
+final Finder _scoreBars = find.byWidgetPredicate(
+  (widget) =>
+      widget is Container &&
+      widget.constraints?.maxWidth == 26 &&
+      widget.constraints?.maxHeight == 7,
+);
+
+Future<YouController> _pump(
+  WidgetTester tester,
+  YouFixture fixture, {
+  TdMode mode = TdMode.light,
+}) async {
+  final controller = fixture.put();
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 760);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: SizedBox.fromSize(
+        size: const Size(360, 760),
+        child: themed(mode, TdDayState.on, const YouView()),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return controller;
+}
+
+void main() {
+  setUpAll(_loadAppFonts);
+  tearDown(resetGetx);
+
+  testWidgets('loaded draws every card and today\'s scores', (tester) async {
+    final controller = await _pump(tester, YouFixture.loaded());
+
+    expect(controller.pageState, YouPageState.bandForwarding);
+    expect(find.text('You'), findsOneWidget);
+    expect(find.text('Anshu'), findsOneWidget);
+    expect(find.text('34 \u00b7 178 cm \u00b7 72 kg'), findsOneWidget);
+    expect(find.text('78'), findsOneWidget);
+    expect(find.text('86'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsNWidgets(2));
+    expect(find.text('SLEEP'), findsOneWidget);
+    expect(_scoreBars, findsNothing);
+    expect(find.text('38\u201348'), findsOneWidget);
+    expect(find.text('53\u201358'), findsOneWidget);
+    expect(find.text('13.6\u201315'), findsOneWidget);
+    expect(find.text('\u00b10.3'), findsOneWidget);
+    expect(find.text('8h 52m'), findsOneWidget);
+    expect(find.text('86%'), findsOneWidget);
+    expect(find.text('91'), findsOneWidget);
+    expect(find.text('Peak \u00b7 28 Nov'), findsOneWidget);
+    expect(find.text('18.6'), findsOneWidget);
+    expect(find.text('21 Nov'), findsOneWidget);
+    expect(find.text('Active 24/30'), findsOneWidget);
+    expect(find.text('Steps 271k'), findsOneWidget);
+    expect(find.text('Goals'), findsOneWidget);
+    expect(find.text('Habit Age'), findsOneWidget);
+    expect(find.text('Helio strap ..A3F2'), findsOneWidget);
+    expect(find.text('Forwarding'), findsOneWidget);
+    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('84%'), findsNWidgets(2));
+    expect(find.text('battery'), findsOneWidget);
+    expect(find.text('Diagnostics'), findsOneWidget);
+    expect(find.text('Logs'), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
+  });
+
+  testWidgets('profile empty draws the add entry and no scores', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, YouFixture.profileEmpty());
+
+    expect(controller.pageState, YouPageState.profileEmpty);
+    expect(find.text('Your profile'), findsOneWidget);
+    expect(find.text('Add details to start'), findsOneWidget);
+    expect(find.text('Add'), findsOneWidget);
+    expect(find.text('Anshu'), findsNothing);
+    expect(find.text('78'), findsNothing);
+    expect(find.text('SLEEP'), findsNothing);
+    expect(find.text('RECOVERY'), findsOneWidget);
+  });
+
+  testWidgets('scores missing draws a bar in place of each score', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, YouFixture.scoresMissing());
+
+    expect(controller.pageState, YouPageState.scoresMissing);
+    expect(find.text('Anshu'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsNWidgets(2));
+    expect(find.text('SLEEP'), findsOneWidget);
+    expect(find.text('78'), findsNothing);
+    expect(_scoreBars, findsNWidgets(2));
+    expect(find.text('8h 52m'), findsOneWidget);
+  });
+
+  testWidgets('no records draws the empty card in place of the tiles', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, YouFixture.noRecords());
+
+    expect(controller.pageState, YouPageState.noRecords);
+    expect(find.text('No records yet'), findsOneWidget);
+    expect(find.text('Keep wearing the strap'), findsOneWidget);
+    expect(find.text('BEST SLEEP'), findsNothing);
+    expect(find.text('Steps 271k'), findsNothing);
+    expect(find.text('Anshu'), findsOneWidget);
+  });
+
+  testWidgets('records loading draws the skeleton card and its line', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, YouFixture.recordsLoading());
+
+    expect(controller.pageState, YouPageState.recordsLoading);
+    expect(find.text('Loading records'), findsOneWidget);
+    expect(find.text('BEST SLEEP'), findsNothing);
+    expect(find.text('No records yet'), findsNothing);
+    expect(find.text('Anshu'), findsOneWidget);
+  });
+
+  testWidgets('records error draws the retry entry and reads again', (
+    tester,
+  ) async {
+    final fixture = YouFixture.recordsError();
+    final controller = await _pump(tester, fixture);
+
+    expect(controller.pageState, YouPageState.recordsError);
+    expect(find.text('Records unavailable'), findsOneWidget);
+    expect(find.text('Cloud did not answer'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+
+    verify(
+      () => fixture.mocks.metrics.fetchRange(
+        from: shiftDayKey(youTodayKey, -(YouController.recordDays - 1)),
+        to: youTodayKey,
+      ),
+    ).called(1);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, YouPageState.recordsError);
+    // mocktail counts each call once, so the retry is the one new call.
+    verify(
+      () => fixture.mocks.metrics.fetchRange(
+        from: shiftDayKey(youTodayKey, -(YouController.recordDays - 1)),
+        to: youTodayKey,
+      ),
+    ).called(1);
+  });
+
+  testWidgets('dark theme draws the loaded page', (tester) async {
+    await _pump(tester, YouFixture.loaded(), mode: TdMode.dark);
+
+    expect(find.text('Anshu'), findsOneWidget);
+    expect(find.text('Forwarding'), findsOneWidget);
+    expect(find.text('Steps 271k'), findsOneWidget);
+  });
+}

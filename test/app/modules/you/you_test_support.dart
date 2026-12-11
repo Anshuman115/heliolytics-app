@@ -201,6 +201,7 @@ class YouFixture {
     this.authKeySaved = true,
     this.recordsFailure,
     this.recordsPending = false,
+    this.syncedAgo,
     this.profileFails = false,
     this.normalFails = false,
     this.notesFails = false,
@@ -210,25 +211,30 @@ class YouFixture {
        normal = normal ?? youNormalDetails();
 
   /// The full page Pen draws with everything present.
-  factory YouFixture.loaded() => YouFixture();
+  factory YouFixture.loaded({Duration? syncedAgo}) =>
+      YouFixture(syncedAgo: syncedAgo);
 
   /// Fewer than [YouController.recordMinDays] days carry a card value.
-  factory YouFixture.noRecords() => YouFixture(days: youTwoRecordDays());
+  factory YouFixture.noRecords({Duration? syncedAgo}) =>
+      YouFixture(days: youTwoRecordDays(), syncedAgo: syncedAgo);
 
   /// The profile has no name yet.
-  factory YouFixture.profileEmpty() =>
-      YouFixture(profile: const UserProfileDetails());
+  factory YouFixture.profileEmpty({Duration? syncedAgo}) =>
+      YouFixture(profile: const UserProfileDetails(), syncedAgo: syncedAgo);
 
   /// Today has neither a readiness nor a sleep score.
-  factory YouFixture.scoresMissing() =>
-      YouFixture(days: youDaysWithoutTodayScores());
+  factory YouFixture.scoresMissing({Duration? syncedAgo}) =>
+      YouFixture(days: youDaysWithoutTodayScores(), syncedAgo: syncedAgo);
 
   /// The records run failed.
-  factory YouFixture.recordsError() =>
-      YouFixture(recordsFailure: ApiFailureType.serverError);
+  factory YouFixture.recordsError({Duration? syncedAgo}) => YouFixture(
+    recordsFailure: ApiFailureType.serverError,
+    syncedAgo: syncedAgo,
+  );
 
   /// The records run never answers.
-  factory YouFixture.recordsLoading() => YouFixture(recordsPending: true);
+  factory YouFixture.recordsLoading({Duration? syncedAgo}) =>
+      YouFixture(recordsPending: true, syncedAgo: syncedAgo);
 
   /// Alerts off and every gate open.
   factory YouFixture.bandOff() => YouFixture(band: youAlertsOffState);
@@ -258,6 +264,10 @@ class YouFixture {
   final bool authKeySaved;
   final ApiFailureType? recordsFailure;
   final bool recordsPending;
+
+  /// Ages the last sync by this much from the clock, so a capture draws the
+  /// relative line Pen draws, e.g. `Synced 12m ago`.
+  final Duration? syncedAgo;
   final bool profileFails;
   final bool normalFails;
   final bool notesFails;
@@ -336,7 +346,10 @@ class YouFixture {
     });
     when(() => mocks.auth.readLastFetchAt()).thenAnswer((_) async {
       _failDevice();
-      return DateTime.utc(2026, 12, 11, 5, 49);
+      final ago = syncedAgo;
+      return ago == null
+          ? DateTime.utc(2026, 12, 11, 5, 49)
+          : DateTime.now().subtract(ago);
     });
     when(() => mocks.auth.readBattery()).thenAnswer((_) async {
       _failDevice();

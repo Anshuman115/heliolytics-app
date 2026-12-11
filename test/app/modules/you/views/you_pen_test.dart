@@ -1,0 +1,31 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/app/modules/you/views/you_view.dart';
+
+import '../../../core/support/screen_harness.dart';
+import '../you_test_support.dart';
+
+Widget _screen(YouFixture fixture) {
+  fixture.put();
+  return const YouView();
+}
+
+void main() {
+  screenCaptureTests('you-settings/you', {
+    'loaded': () =>
+        _screen(YouFixture.loaded(syncedAgo: const Duration(minutes: 12))),
+    'profile-empty': () => _screen(
+      YouFixture.profileEmpty(syncedAgo: const Duration(minutes: 12)),
+    ),
+    'scores-missing': () =>
+        _screen(YouFixture.scoresMissing(syncedAgo: Duration.zero)),
+    'no-records': () =>
+        _screen(YouFixture.noRecords(syncedAgo: const Duration(days: 2))),
+    'records-loading': () =>
+        _screen(YouFixture.recordsLoading(syncedAgo: Duration.zero)),
+    'records-error': () =>
+        _screen(YouFixture.recordsError(syncedAgo: const Duration(hours: 3))),
+  });
+}

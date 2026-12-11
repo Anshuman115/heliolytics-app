@@ -16,15 +16,21 @@ class TdListRow extends StatelessWidget {
     required this.icon,
     required this.label,
     this.value,
+    this.valueDotColor,
     this.first = false,
     this.onTap,
   });
 
   static const double _dividerWidth = 1;
+  static const double _valueDotSize = 7;
 
   final IconData icon;
   final String label;
   final String? value;
+
+  /// Draws a small filled dot before the value, e.g. a band's status colour.
+  final Color? valueDotColor;
+
   final bool first;
   final VoidCallback? onTap;
 
@@ -58,6 +64,17 @@ class TdListRow extends StatelessWidget {
                   const Spacer(),
                   const SizedBox(width: TdSize.sp10),
                   if (value != null) ...[
+                    if (valueDotColor != null) ...[
+                      Container(
+                        width: _valueDotSize,
+                        height: _valueDotSize,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: valueDotColor,
+                        ),
+                      ),
+                      const SizedBox(width: TdSize.sp5),
+                    ],
                     Text(
                       value!,
                       style: TextStyle(

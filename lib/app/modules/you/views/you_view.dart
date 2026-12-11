@@ -1,0 +1,65 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
+import 'package:heliolytics/app/modules/you/views/you_baselines_card.dart';
+import 'package:heliolytics/app/modules/you/views/you_copy.dart';
+import 'package:heliolytics/app/modules/you/views/you_entry_pills.dart';
+import 'package:heliolytics/app/modules/you/views/you_menu_card.dart';
+import 'package:heliolytics/app/modules/you/views/you_profile_hero.dart';
+import 'package:heliolytics/app/modules/you/views/you_records_card.dart';
+import 'package:heliolytics/app/modules/you/views/you_strap_card.dart';
+
+/// You & settings › You: the profile, the 30-day baselines and records, the
+/// two entries, the strap row and the settings list.
+class YouView extends GetView<YouController> {
+  const YouView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Obx(
+      () => ClipRRect(
+        borderRadius: BorderRadius.circular(TdSize.rScreen),
+        child: ColoredBox(
+          color: colors.bg,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              TdSize.sp16,
+              TdSize.sp18,
+              TdSize.sp16,
+              TdSize.sp16,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp8,
+                children: [
+                  TdTopBar(
+                    kind: TopBarKind.youSettings,
+                    title: YouCopy.title,
+                    status: YouCopy.batteryPercent(
+                      controller.batteryPercent.value,
+                    ),
+                  ),
+                  YouProfileHero(controller: controller),
+                  YouBaselinesCard(controller: controller),
+                  YouRecordsCard(controller: controller),
+                  const YouEntryPills(),
+                  YouStrapCard(controller: controller),
+                  YouMenuCard(controller: controller),
+                  const TdNav(active: NavTab.you),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
