@@ -38,6 +38,7 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
+import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
@@ -121,6 +122,10 @@ Future<void> main() async {
   Get.put(apiConfig, permanent: true);
   Get.put<SetupPermissions>(
     const PlatformSetupPermissions(),
+    permanent: true,
+  );
+  Get.put<NotificationPermission>(
+    const PlatformNotificationPermission(),
     permanent: true,
   );
 

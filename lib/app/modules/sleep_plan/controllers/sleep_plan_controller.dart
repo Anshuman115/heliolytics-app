@@ -1,0 +1,488 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+
+/// The sleep plan states Pen draws, in priority order.
+enum SleepPlanPageState {
+  loading,
+
+  /// No plan and no saved copy. Pen draws no frame for it.
+  failed,
+
+  /// The plan came from the phone's saved copy, so edits wait.
+  offline,
+
+  /// The sleep need sheet is open over the page.
+  editNeed,
+
+  /// The wake time sheet is open over the page.
+  editWake,
+
+  /// A save just landed.
+  saved,
+
+  /// No wake time set yet.
+  notSet,
+
+  /// The plan is still learning the need from the nights worn.
+  learning,
+
+  /// A plan with a lights-out time.
+  set,
+}
+
+/// Which wake time the edit sheet's wheels change.
+enum WakeTarget { weekdays, weekend, everyDay }
+
+/// Sleep › Sleep plan: the plan, its wake times and need, the learning
+/// progress and the week's plan results.
+///
+/// The page state priority is: loading, failed, offline (before the sheets
+/// because the offline frame blocks edits), edit need, edit wake, saved (the
+/// transient report of a save), not set, learning, set.
+class SleepPlanController extends GetxController {
+  SleepPlanController({
+    required SleepService sleep,
+    required ProfileService profile,
+    required DailyMetricsService daily,
+    required NotesService notes,
+    required ConnectivityState connectivity,
+    String Function()? today,
+  }) : _sleep = sleep,
+       _profile = profile,
+       _daily = daily,
+       _notes = notes,
+       _connectivity = connectivity,
+       _today = today ?? todayDayKey;
+
+  /// The row's hand note slot.
+  static const String noteSlot = 'sleep.sleep-plan';
+
+  /// The nights the page's week dots draw.
+  static const int weekNightsWindow = 7;
+
+  /// The days the learning card's dot grid draws, three rows of ten.
+  static const int learningWindowDays = 30;
+
+  /// The sleep needs the need sheet offers, 7h, 8h and 9h.
+  static const List<int> needOptionsMin = [420, 480, 540];
+
+  final SleepService _sleep;
+  final ProfileService _profile;
+  final DailyMetricsService _daily;
+  final NotesService _notes;
+  final ConnectivityState _connectivity;
+  final String Function() _today;
+
+  final Rx<LoadStatus> status = LoadStatus.loading.obs;
+  final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
+  final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
+
+  /// The 30 days of daily metrics ending today; empty when the read failed.
+  final RxList<DayMetric> history = RxList<DayMetric>();
+  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
+
+  final RxBool editWakeOpen = false.obs;
+  final RxBool editNeedOpen = false.obs;
+
+  /// The wake target the sheet's tiles select.
+  final Rx<WakeTarget> wakeTarget = WakeTarget.weekdays.obs;
+
+  /// The wheel's value while the wake sheet is open.
+  final RxString draftWake = ''.obs;
+
+  /// The nights the plan runs, Monday first, while the wake sheet is open.
+  final RxString draftDaysMask = ''.obs;
+
+  /// The need while the need sheet is open; null means the age default.
+  final RxnInt draftNeedMin = RxnInt();
+
+  final RxBool saving = false.obs;
+  final RxBool saveFailed = false.obs;
+  final Rxn<ApiException> saveError = Rxn<ApiException>();
+
+  /// True after a save landed, until the next edit.
+  final RxBool saved = false.obs;
+
+  String _weekdayDraft = '';
+  String _weekendDraft = '';
+
+  @override
+  void onInit() {
+    super.onInit();
+    unawaited(load());
+  }
+
+  /// Reads the plan, the profile, the 30 days of sleep scores and the note.
+  ///
+  /// Only the plan read decides the page state; the profile and the daily
+  /// metrics fill their own parts and log a failure without failing the page.
+  Future<void> load() async {
+    status.value = LoadStatus.loading;
+    final notesFuture = _readNotes();
+    final profileFuture = _readProfile();
+    final historyFuture = _readHistory();
+    try {
+      plan.value = await _sleep.fetchPlan();
+      status.value = LoadStatus.ready;
+    } on ApiException catch (error) {
+      status.value = error.type == ApiFailureType.notConfigured
+          ? LoadStatus.notConfigured
+          : LoadStatus.failed;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Sleep plan failed',
+        tag: 'sleep_plan',
+        error: error,
+      );
+      status.value = LoadStatus.failed;
+    }
+    await Future.wait([notesFuture, profileFuture, historyFuture]);
+  }
+
+  /// The page state Pen names.
+  SleepPlanPageState get pageState {
+    switch (status.value) {
+      case LoadStatus.loading:
+        return SleepPlanPageState.loading;
+      case LoadStatus.failed:
+      case LoadStatus.notConfigured:
+        return SleepPlanPageState.failed;
+      case LoadStatus.ready:
+        break;
+    }
+    if (offline) return SleepPlanPageState.offline;
+    if (editNeedOpen.value) return SleepPlanPageState.editNeed;
+    if (editWakeOpen.value) return SleepPlanPageState.editWake;
+    if (saved.value) return SleepPlanPageState.saved;
+    if (!(plan.value?.isSet ?? false)) return SleepPlanPageState.notSet;
+    if (learning) return SleepPlanPageState.learning;
+    return SleepPlanPageState.set;
+  }
+
+  /// The phone is showing a saved copy of the plan, so edits wait.
+  bool get offline => _connectivity.offline.value;
+
+  bool get canSave =>
+      status.value == LoadStatus.ready && !saving.value && !offline;
+
+  /// The stored plan's lights out time.
+  String? get bedtime => plan.value?.bedtime;
+
+  /// The clock time the wind down starts, lights out minus the plan lead.
+  String? get windDownTime => plan.value?.windDownTime;
+
+  /// The need the plan uses: its own copy, else the profile's.
+  int? get needMin => plan.value?.sleepNeedMin ?? profile.value?.sleepNeedMin;
+
+  /// Where the profile says the need came from, such as `age`.
+  String? get needSource => profile.value?.sleepNeedSource;
+
+  /// The age the profile's birth date gives on the shown day.
+  int? get ageYears {
+    final birth = profile.value?.birthDate;
+    if (birth == null) return null;
+    final today = dayKeyToDate(todayKey);
+    var age = today.year - birth.year;
+    final beforeBirthday =
+        today.month < birth.month ||
+        (today.month == birth.month && today.day < birth.day);
+    if (beforeBirthday) age -= 1;
+    return age < 0 ? null : age;
+  }
+
+  String get todayKey => _today();
+
+  /// The plan's wake time for today's day type.
+  String? get todayWake {
+    final value = plan.value;
+    if (value == null) return null;
+    return _isWeekend ? value.wakeWeekend : value.wakeWeekday;
+  }
+
+  /// Whether today is a night the plan runs.
+  bool get todayOnPlan {
+    final mask = plan.value?.daysMask;
+    if (mask == null || mask.length != weekNightsWindow) return false;
+    return mask[_isWeekend ? 6 : dayKeyToDate(todayKey).weekday - 1] == '1';
+  }
+
+  /// The nights the plan runs, Monday first.
+  List<bool> get planDays {
+    final mask = plan.value?.daysMask;
+    return [
+      for (var index = 0; index < weekNightsWindow; index++)
+        mask != null && mask.length == weekNightsWindow
+            ? mask[index] == '1'
+            : false,
+    ];
+  }
+
+  int? get wornNights => plan.value?.nightsWorn?.n;
+
+  /// How many nights settle the plan's need.
+  int? get learningNights => plan.value?.nightsWorn?.of;
+
+  /// The plan still learns the need from the nights worn.
+  bool get learning => plan.value?.nightsWorn?.isLearning ?? false;
+
+  /// The finished nights of the last seven, newest last; today is null.
+  List<SleepPlanNight?> get weekNights {
+    final byKey = {
+      for (final night in plan.value?.nights ?? const <SleepPlanNight>[])
+        night.dayKey: night,
+    };
+    return [
+      for (var index = weekNightsWindow - 1; index >= 0; index--)
+        byKey[shiftDayKey(todayKey, -index)],
+    ];
+  }
+
+  /// The nights of the last seven that hit the plan or came near it.
+  int get weekOnPlan => weekNights
+      .whereType<SleepPlanNight>()
+      .where((night) => night.result != 'miss')
+      .length;
+
+  /// The 30 days of daily metrics ending today; a day without one is null.
+  List<DayMetric?> get learningDays {
+    final byKey = {for (final day in history) day.dayKey: day};
+    return [
+      for (var index = learningWindowDays - 1; index >= 0; index--)
+        byKey[shiftDayKey(todayKey, -index)],
+    ];
+  }
+
+  /// One sleep score per learning day, null when the night has none.
+  List<int?> get learningScores => [
+    for (final day in learningDays) day?.sleepScore,
+  ];
+
+  /// The served night bands the learning grid draws, null for a night
+  /// without data.
+  List<ReadinessBand?> get learningDots => [
+    for (final day in learningDays) day?.readinessBand,
+  ];
+
+  /// The server's hand note for the plan row, or null.
+  String? get note => dayNotes.value?.text(noteSlot);
+
+  /// The mask the wake sheet shows, Monday first.
+  List<bool> get draftDays {
+    final mask = draftDaysMask.value;
+    return [
+      for (var index = 0; index < weekNightsWindow; index++)
+        mask.length == weekNightsWindow ? mask[index] == '1' : false,
+    ];
+  }
+
+  /// Opens the wake sheet on the plan's current wake times.
+  void openEditWake() {
+    final current = plan.value;
+    _weekdayDraft = current?.wakeWeekday ?? '';
+    _weekendDraft = current?.wakeWeekend ?? '';
+    wakeTarget.value = WakeTarget.weekdays;
+    draftWake.value = _weekdayDraft;
+    draftDaysMask.value = current?.daysMask ?? '';
+    editWakeOpen.value = true;
+    _clearSaveReport();
+  }
+
+  void closeEditWake() => editWakeOpen.value = false;
+
+  /// Switches the tiles' target and shows that target's value on the wheel.
+  void selectWakeTarget(WakeTarget target) {
+    wakeTarget.value = target;
+    draftWake.value = target == WakeTarget.weekend
+        ? _weekendDraft
+        : _weekdayDraft;
+  }
+
+  /// The wheel's value; every day writes both wake times.
+  void setDraftWake(String value) {
+    draftWake.value = value;
+    switch (wakeTarget.value) {
+      case WakeTarget.weekdays:
+        _weekdayDraft = value;
+      case WakeTarget.weekend:
+        _weekendDraft = value;
+      case WakeTarget.everyDay:
+        _weekdayDraft = value;
+        _weekendDraft = value;
+    }
+    _clearSaveReport();
+  }
+
+  /// Flips one of the seven nights the plan runs, Monday first.
+  void toggleDraftDay(int index) {
+    final mask = [...draftDays];
+    if (index < 0 || index >= mask.length) return;
+    mask[index] = !mask[index];
+    draftDaysMask.value = mask.map((on) => on ? '1' : '0').join();
+    _clearSaveReport();
+  }
+
+  /// Opens the need sheet on the need the plan uses.
+  void openEditNeed() {
+    draftNeedMin.value = needMin;
+    editNeedOpen.value = true;
+    _clearSaveReport();
+  }
+
+  void closeEditNeed() => editNeedOpen.value = false;
+
+  void selectNeed(int minutes) {
+    draftNeedMin.value = minutes;
+    _clearSaveReport();
+  }
+
+  /// Hands the need back to the age default.
+  void useAgeDefault() {
+    draftNeedMin.value = null;
+    _clearSaveReport();
+  }
+
+  /// Stores the wake times and the nights the plan runs.
+  Future<bool> saveWake() async {
+    if (!canSave) return false;
+    return _send(
+      () => _sleep.savePlan(
+        SleepPlanUpdate(
+          wakeWeekday: _weekdayDraft,
+          wakeWeekend: _weekendDraft,
+          daysMask: draftDaysMask.value,
+        ),
+      ),
+      close: () => editWakeOpen.value = false,
+    );
+  }
+
+  /// Stores the need on the profile, then reads the recomputed plan again.
+  Future<bool> saveNeed() async {
+    if (!canSave) return false;
+    return _send(() async {
+      await _profile.submitSleepNeed(draftNeedMin.value);
+      return _refreshPlan();
+    }, close: () => editNeedOpen.value = false);
+  }
+
+  /// Runs one write. A 4xx keeps the server's message; offline and loading
+  /// never reach the services.
+  Future<bool> _send(
+    Future<SleepPlan> Function() write, {
+    required void Function() close,
+  }) async {
+    saving.value = true;
+    saveFailed.value = false;
+    saveError.value = null;
+    try {
+      plan.value = await write();
+      close();
+      saved.value = true;
+      return true;
+    } on ApiException catch (error) {
+      saveFailed.value = true;
+      saveError.value = error;
+      AppLogger.instance.log(
+        'Sleep plan save failed',
+        tag: 'sleep_plan',
+        error: error,
+      );
+      return false;
+    } catch (error) {
+      saveFailed.value = true;
+      AppLogger.instance.log(
+        'Sleep plan save failed',
+        tag: 'sleep_plan',
+        error: error,
+      );
+      return false;
+    } finally {
+      saving.value = false;
+    }
+  }
+
+  /// Reads the plan again after a need write; a failure keeps the plan shown.
+  Future<SleepPlan> _refreshPlan() async {
+    final current = plan.value;
+    try {
+      return await _sleep.fetchPlan();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Sleep plan refresh failed',
+        tag: 'sleep_plan',
+        error: error,
+      );
+      if (current != null) return current;
+      rethrow;
+    }
+  }
+
+  void _clearSaveReport() {
+    if (saving.value) return;
+    saved.value = false;
+    saveFailed.value = false;
+    saveError.value = null;
+  }
+
+  Future<void> _readNotes() async {
+    try {
+      dayNotes.value = await _notes.fetchDay(todayKey);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Sleep plan notes failed',
+        tag: 'sleep_plan',
+        error: error,
+      );
+    }
+  }
+
+  Future<void> _readProfile() async {
+    try {
+      profile.value = await _profile.fetchProfile();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Sleep plan profile failed',
+        tag: 'sleep_plan',
+        error: error,
+      );
+    }
+  }
+
+  Future<void> _readHistory() async {
+    try {
+      history.assignAll(
+        await _daily.fetchRange(
+          from: shiftDayKey(todayKey, -(learningWindowDays - 1)),
+          to: todayKey,
+        ),
+      );
+    } catch (error) {
+      AppLogger.instance.log(
+        'Sleep plan history failed',
+        tag: 'sleep_plan',
+        error: error,
+      );
+    }
+  }
+
+  bool get _isWeekend {
+    final weekday = dayKeyToDate(todayKey).weekday;
+    return weekday == DateTime.saturday || weekday == DateTime.sunday;
+  }
+}

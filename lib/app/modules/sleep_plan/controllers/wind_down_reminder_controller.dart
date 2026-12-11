@@ -1,0 +1,271 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/wind_down_pattern.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
+
+/// The wind down reminder states Pen draws, in priority order.
+enum WindDownPageState {
+  /// A buzzer setting just landed.
+  saved,
+
+  /// The pattern sheet is open over the page.
+  patternChosen,
+
+  /// The reminder is off.
+  off,
+
+  /// The reminder is on, but the phone cannot show its notification.
+  notificationsBlocked,
+
+  /// The reminder is on, but the strap is not connected.
+  strapDisconnected,
+
+  /// The reminder is on and both buzzes can fire.
+  on,
+}
+
+/// Sleep › Wind down reminder: the switch, the lead before lights out, the
+/// phone and strap buzz and the strap pattern.
+///
+/// The page state priority is: saved (the transient report of the pattern
+/// save), the pattern sheet, off, notifications blocked, strap disconnected,
+/// on. Blocked and disconnected only apply while the reminder is on, because
+/// the off frame draws no banner.
+class WindDownReminderController extends GetxController {
+  WindDownReminderController({
+    required SleepService sleep,
+    required NotesService notes,
+    required WindDownReminderStorage settings,
+    required NotificationPermission notifications,
+    required BandSessionService band,
+    String Function()? today,
+  }) : _sleep = sleep,
+       _notes = notes,
+       _settings = settings,
+       _notifications = notifications,
+       _band = band,
+       _today = today ?? todayDayKey;
+
+  /// The row's hand note slot.
+  static const String noteSlot = 'sleep.wind-down-reminder';
+
+  final SleepService _sleep;
+  final NotesService _notes;
+  final WindDownReminderStorage _settings;
+  final NotificationPermission _notifications;
+  final BandSessionService _band;
+  final String Function() _today;
+
+  /// The plan the reminder counts back from.
+  final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
+
+  /// The plan read's own state; the page draws no frame for it.
+  final Rx<LoadStatus> planStatus = LoadStatus.loading.obs;
+
+  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
+
+  /// The phone's notification switch, true until the read says otherwise.
+  final RxBool notificationsGranted = true.obs;
+
+  final RxBool patternSheetOpen = false.obs;
+  final Rx<WindDownPattern> draftPattern = WindDownPattern.double.obs;
+
+  /// True after the pattern save landed, until the next change.
+  final RxBool saved = false.obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    unawaited(load());
+  }
+
+  /// Reads the plan, the note and the notification switch.
+  ///
+  /// The plan read only fills the times; a failure leaves them blank and logs.
+  Future<void> load() async {
+    planStatus.value = LoadStatus.loading;
+    final notesFuture = _readNotes();
+    final permissionFuture = _readPermission();
+    try {
+      plan.value = await _sleep.fetchPlan();
+      planStatus.value = LoadStatus.ready;
+    } on ApiException catch (error) {
+      planStatus.value = error.type == ApiFailureType.notConfigured
+          ? LoadStatus.notConfigured
+          : LoadStatus.failed;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Wind down plan failed',
+        tag: 'wind_down',
+        error: error,
+      );
+      planStatus.value = LoadStatus.failed;
+    }
+    await Future.wait([notesFuture, permissionFuture]);
+  }
+
+  /// The page state Pen names.
+  WindDownPageState get pageState {
+    if (saved.value) return WindDownPageState.saved;
+    if (patternSheetOpen.value) return WindDownPageState.patternChosen;
+    if (!enabled.value) return WindDownPageState.off;
+    if (!notificationsGranted.value) {
+      return WindDownPageState.notificationsBlocked;
+    }
+    if (!strapConnected) return WindDownPageState.strapDisconnected;
+    return WindDownPageState.on;
+  }
+
+  RxBool get enabled => _settings.enabled;
+
+  /// The reminder's lead before lights out, in minutes.
+  RxInt get leadMin => _settings.leadMin;
+
+  /// The leads the segmented control draws.
+  List<int> get leadOptionsMin => WindDownReminderStorage.leadOptionsMin;
+
+  RxBool get phoneBuzz => _settings.phoneBuzz;
+
+  RxBool get strapBuzz => _settings.strapBuzz;
+
+  /// The pattern the collapsed row draws.
+  Rx<WindDownPattern> get pattern => _settings.pattern;
+
+  /// The phone buzz that can actually fire: on and allowed.
+  bool get phoneBuzzOn => phoneBuzz.value && notificationsGranted.value;
+
+  /// The strap buzz that can actually fire: on and connected.
+  bool get strapBuzzOn => strapBuzz.value && strapConnected;
+
+  bool get strapConnected => _band.snapshot.value.isConnected;
+
+  /// The plan's lights out time.
+  String? get lightsOut => plan.value?.bedtime;
+
+  /// The plan's wake time for today's day type.
+  String? get todayWake {
+    final value = plan.value;
+    if (value == null) return null;
+    final weekday = dayKeyToDate(_today()).weekday;
+    final weekend = weekday == DateTime.saturday || weekday == DateTime.sunday;
+    return weekend ? value.wakeWeekend : value.wakeWeekday;
+  }
+
+  /// The clock time the reminder fires: lights out minus the lead.
+  int? get buzzAtMin {
+    final bed = plan.value?.bedtimeMin;
+    if (bed == null) return null;
+    return (bed - leadMin.value) % (24 * 60);
+  }
+
+  String? get buzzAt {
+    final minutes = buzzAtMin;
+    if (minutes == null) return null;
+    final hour = (minutes ~/ 60).toString().padLeft(2, '0');
+    final minute = (minutes % 60).toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
+  /// The server's hand note for the reminder row, or null.
+  String? get note => dayNotes.value?.text(noteSlot);
+
+  Future<void> setEnabled(bool value) async {
+    _clearSaved();
+    await _settings.setEnabled(value);
+  }
+
+  Future<void> setLeadMin(int minutes) async {
+    _clearSaved();
+    await _settings.setLeadMin(minutes);
+  }
+
+  Future<void> setPhoneBuzz(bool value) async {
+    _clearSaved();
+    await _settings.setPhoneBuzz(value);
+  }
+
+  Future<void> setStrapBuzz(bool value) async {
+    _clearSaved();
+    await _settings.setStrapBuzz(value);
+  }
+
+  /// Opens the pattern sheet on the stored pattern.
+  void openPatternSheet() {
+    draftPattern.value = pattern.value;
+    patternSheetOpen.value = true;
+    _clearSaved();
+  }
+
+  void closePatternSheet() => patternSheetOpen.value = false;
+
+  void selectPattern(WindDownPattern value) {
+    draftPattern.value = value;
+    _clearSaved();
+  }
+
+  /// Stores the sheet's pattern and reports the save.
+  Future<void> savePattern() async {
+    await _settings.setPattern(draftPattern.value);
+    patternSheetOpen.value = false;
+    saved.value = true;
+  }
+
+  /// Asks the phone for notification permission and reads the answer again.
+  Future<void> requestNotifications() async {
+    try {
+      await _notifications.request();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Notification permission request failed',
+        tag: 'wind_down',
+        error: error,
+      );
+    }
+    notificationsGranted.value = await _readPermissionGranted();
+  }
+
+  void _clearSaved() {
+    saved.value = false;
+  }
+
+  Future<void> _readPermission() async {
+    notificationsGranted.value = await _readPermissionGranted();
+  }
+
+  Future<bool> _readPermissionGranted() async {
+    try {
+      return await _notifications.isGranted();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Notification permission read failed',
+        tag: 'wind_down',
+        error: error,
+      );
+      return false;
+    }
+  }
+
+  Future<void> _readNotes() async {
+    try {
+      dayNotes.value = await _notes.fetchDay(_today());
+    } catch (error) {
+      AppLogger.instance.log(
+        'Wind down notes failed',
+        tag: 'wind_down',
+        error: error,
+      );
+    }
+  }
+}

@@ -1,0 +1,115 @@
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
+
+/// The day both controllers run on: a Saturday, so today's night has no
+/// result yet and the weekday and weekend wakes differ.
+const String sleepToday = '2026-12-05';
+
+/// The Friday before [sleepToday].
+const String sleepFriday = '2026-12-04';
+
+class MockSleepService extends Mock implements SleepService {}
+
+class MockProfileService extends Mock implements ProfileService {}
+
+class MockDailyMetricsService extends Mock implements DailyMetricsService {}
+
+class MockNotesService extends Mock implements NotesService {}
+
+class MockNotificationPermission extends Mock
+    implements NotificationPermission {}
+
+class MockBandSessionService extends Mock implements BandSessionService {}
+
+class MemoryKeyStore implements AuthKeyStore {
+  final values = <String, String>{};
+
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+}
+
+/// A plan as the server serves it; [set] false leaves the lights out time
+/// empty, the not set state.
+SleepPlan planFixture({
+  bool set = true,
+  int? sleepNeedMin = 480,
+  String? wakeWeekday = '06:30',
+  String? wakeWeekend = '08:00',
+  String? daysMask = '1111100',
+  int? windDownLeadMin = 45,
+  SleepPlanNights? nightsWorn,
+  List<SleepPlanNight>? nights,
+  String? bedtime = '22:45',
+}) => SleepPlan(
+  sleepNeedMin: sleepNeedMin,
+  wakeWeekday: wakeWeekday,
+  wakeWeekend: wakeWeekend,
+  daysMask: daysMask,
+  windDownLeadMin: windDownLeadMin,
+  bedtime: set ? bedtime : null,
+  nightsWorn: nightsWorn,
+  nights: nights,
+);
+
+/// The six finished nights Pen's set frame draws, ending on 2026-12-04.
+List<SleepPlanNight> planNights() => const [
+  SleepPlanNight(dayKey: '2026-11-29', result: 'hit'),
+  SleepPlanNight(dayKey: '2026-11-30', result: 'hit'),
+  SleepPlanNight(dayKey: '2026-12-01', result: 'near'),
+  SleepPlanNight(dayKey: '2026-12-02', result: 'hit'),
+  SleepPlanNight(dayKey: '2026-12-03', result: 'miss'),
+  SleepPlanNight(dayKey: '2026-12-04', result: 'hit'),
+];
+
+UserProfileDetails profileFixture({
+  DateTime? birthDate,
+  int? sleepNeedMin = 480,
+  String? sleepNeedSource = 'age',
+}) => UserProfileDetails(
+  birthDate: birthDate ?? DateTime.utc(1990, 4, 12),
+  sleepNeedMin: sleepNeedMin,
+  sleepNeedSource: sleepNeedSource,
+);
+
+DayNotes notesFixture([String? line]) => DayNotes(
+  dayKey: sleepToday,
+  notes: line == null
+      ? const {}
+      : {'sleep.sleep-plan': line, 'sleep.wind-down-reminder': line},
+);
+
+DayMetric dayMetricFixture(
+  String dayKey, {
+  int? sleepScore,
+  ReadinessBand? band,
+}) => DayMetric(dayKey: dayKey, sleepScore: sleepScore, readinessBand: band);
+
+/// A reminder storage over an in-memory key store.
+Future<WindDownReminderStorage> reminderStorage([MemoryKeyStore? store]) =>
+    WindDownReminderStorage(store ?? MemoryKeyStore()).init();
+
+/// The band session state a mock reports; tests set its value.
+Rx<BandSessionSnapshot> bandSnapshot({
+  BandLinkState link = BandLinkState.connected,
+}) => Rx(BandSessionSnapshot(linkState: link));
