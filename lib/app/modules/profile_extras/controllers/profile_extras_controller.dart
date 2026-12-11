@@ -18,6 +18,15 @@ enum ProfileExtrasSaveStatus { idle, saving, saved, failed }
 /// Which word the hero draws.
 enum ProfileExtrasHero { paused, level, notSet }
 
+/// The four fields one write sends, copied before the request so later edits
+/// cannot change what it stores.
+typedef _ExtrasDraft = ({
+  String? activityLevel,
+  bool onBetaBlockers,
+  bool pregnant,
+  int? sleepNeedMin,
+});
+
 /// You & settings › Profile extras: the usual activity, the beta blocker and
 /// pregnant flags, the sleep need and the save back to the profile.
 ///
@@ -60,21 +69,42 @@ class ProfileExtrasController extends GetxController {
   final RxBool pregnant = false.obs;
   final RxnInt sleepNeedMin = RxnInt();
 
+  /// The need the server serves, whatever its source, for the screen to show
+  /// while the draft leaves the override unset.
+  int? _effectiveNeedMin;
+
+  /// The saved override the draft compares against.
+  int? _savedNeedMin;
+
+  /// The write that failed, so Retry sends the same values again.
+  _ExtrasDraft? _failedDraft;
+
+  int _loadGeneration = 0;
+
+  /// `profile` is the contract's explicit source; `age` and `default` are
+  /// derived needs.
+  static const Set<String> _explicitNeedSources = {'profile'};
+
   @override
   void onInit() {
     super.onInit();
     unawaited(load());
   }
 
-  /// Reads the profile into the draft.
+  /// Reads the profile into the draft. A newer read keeps the draft, so an
+  /// older reply cannot replace it.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     loadStatus.value = LoadStatus.loading;
     saveStatus.value = ProfileExtrasSaveStatus.idle;
+    _failedDraft = null;
     try {
       final details = await _profile.fetchProfile();
+      if (generation != _loadGeneration) return;
       _accept(details);
       loadStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
+      if (generation != _loadGeneration) return;
       loadStatus.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
@@ -84,6 +114,7 @@ class ProfileExtrasController extends GetxController {
         error: error,
       );
     } catch (error) {
+      if (generation != _loadGeneration) return;
       loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Profile extras load failed',
@@ -127,9 +158,10 @@ class ProfileExtrasController extends GetxController {
         : ProfileExtrasHero.level;
   }
 
-  /// The sleep need the screen shows, in minutes: the draft, or the age
-  /// default while the draft leaves it unset.
-  int get needMin => sleepNeedMin.value ?? sleepNeedMinutes;
+  /// The sleep need the screen shows, in minutes: the draft override, else
+  /// the need the server serves, else the app's fallback.
+  int get needMin =>
+      sleepNeedMin.value ?? _effectiveNeedMin ?? sleepNeedMinutes;
 
   /// Whether the sleep need follows the age default.
   bool get needIsDefault => sleepNeedMin.value == null;
@@ -141,14 +173,14 @@ class ProfileExtrasController extends GetxController {
         1.0,
       );
 
-  /// Whether the draft differs from the loaded profile. Before a profile
+  /// Whether the draft differs from the last saved values. Before a profile
   /// loads, an empty profile is the baseline.
   bool get isDirty {
     final details = _loaded.value;
     return activityLevel.value != _level(details?.activityLevel) ||
         onBetaBlockers.value != (details?.onBetaBlockers ?? false) ||
         pregnant.value != (details?.pregnant ?? false) ||
-        sleepNeedMin.value != details?.sleepNeedMin;
+        sleepNeedMin.value != _savedNeedMin;
   }
 
   bool get saving => saveStatus.value == ProfileExtrasSaveStatus.saving;
@@ -187,21 +219,38 @@ class ProfileExtrasController extends GetxController {
     _clearSaveStatus();
   }
 
-  /// Sends the draft. A success makes the draft the loaded profile; a failure
-  /// keeps the draft for [retry].
+  /// Sends the values in the draft now. A success makes those values the
+  /// baseline, so a field edited during the request stays dirty. A failure
+  /// keeps the draft and the sent values for [retry].
   Future<void> save() async {
     if (!canSave) return;
+    await _send(_draft);
+  }
+
+  /// Re-sends the values the failed write sent.
+  Future<void> retry() async {
+    if (saveStatus.value != ProfileExtrasSaveStatus.failed) return;
+    final draft = _failedDraft;
+    if (draft == null) return;
+    await _send(draft);
+  }
+
+  Future<void> _send(_ExtrasDraft draft) async {
     saveStatus.value = ProfileExtrasSaveStatus.saving;
+    _failedDraft = null;
     try {
       await _profile.submitProfileExtras(
-        activityLevel: activityLevel.value,
-        onBetaBlockers: onBetaBlockers.value,
-        pregnant: pregnant.value,
-        sleepNeedMin: sleepNeedMin.value,
+        activityLevel: draft.activityLevel,
+        onBetaBlockers: draft.onBetaBlockers,
+        pregnant: draft.pregnant,
+        sleepNeedMin: draft.sleepNeedMin,
       );
-      _acceptDraft();
-      saveStatus.value = ProfileExtrasSaveStatus.saved;
+      _acceptDraft(draft);
+      saveStatus.value = isDirty
+          ? ProfileExtrasSaveStatus.idle
+          : ProfileExtrasSaveStatus.saved;
     } catch (error) {
+      _failedDraft = draft;
       AppLogger.instance.log(
         'Profile extras save failed',
         tag: 'profile',
@@ -211,11 +260,12 @@ class ProfileExtrasController extends GetxController {
     }
   }
 
-  /// Re-sends the kept draft after a failed save.
-  Future<void> retry() async {
-    if (saveStatus.value != ProfileExtrasSaveStatus.failed) return;
-    await save();
-  }
+  _ExtrasDraft get _draft => (
+    activityLevel: activityLevel.value,
+    onBetaBlockers: onBetaBlockers.value,
+    pregnant: pregnant.value,
+    sleepNeedMin: sleepNeedMin.value,
+  );
 
   void _stepNeed(int delta) {
     final target = needMin + delta;
@@ -228,18 +278,24 @@ class ProfileExtrasController extends GetxController {
     _clearSaveStatus();
   }
 
-  /// Copies the served extras into the draft.
+  /// Copies the served extras into the draft. Only a `profile` need is
+  /// an override; an age or default need stays the server's value and sends
+  /// null until the person edits it.
   void _accept(UserProfileDetails details) {
+    final explicit = _explicitNeedSources.contains(details.sleepNeedSource);
+    final override = explicit ? details.sleepNeedMin : null;
+    _effectiveNeedMin = explicit ? null : details.sleepNeedMin;
+    _savedNeedMin = override;
     _loaded.value = details;
     activityLevel.value = _level(details.activityLevel);
     onBetaBlockers.value = details.onBetaBlockers ?? false;
     pregnant.value = details.pregnant ?? false;
-    sleepNeedMin.value = details.sleepNeedMin;
+    sleepNeedMin.value = override;
   }
 
-  /// Makes the saved draft the new baseline, so the next edit alone asks for
-  /// another save.
-  void _acceptDraft() {
+  /// Makes [draft] the new baseline, so a field edited during the request
+  /// alone asks for another save.
+  void _acceptDraft(_ExtrasDraft draft) {
     final current = _loaded.value;
     _loaded.value = UserProfileDetails(
       name: current?.name,
@@ -250,12 +306,13 @@ class ProfileExtrasController extends GetxController {
       units: current?.units,
       timeFormat: current?.timeFormat,
       weekStart: current?.weekStart,
-      activityLevel: activityLevel.value,
-      onBetaBlockers: onBetaBlockers.value,
-      pregnant: pregnant.value,
-      sleepNeedMin: sleepNeedMin.value,
+      activityLevel: draft.activityLevel,
+      onBetaBlockers: draft.onBetaBlockers,
+      pregnant: draft.pregnant,
+      sleepNeedMin: draft.sleepNeedMin,
       sleepNeedSource: current?.sleepNeedSource,
     );
+    _savedNeedMin = draft.sleepNeedMin;
   }
 
   void _clearSaveStatus() {

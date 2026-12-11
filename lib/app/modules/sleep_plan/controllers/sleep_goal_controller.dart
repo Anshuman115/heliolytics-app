@@ -56,6 +56,7 @@ class SleepGoalController extends GetxController {
   final Rxn<ApiException> saveError = Rxn<ApiException>();
 
   bool _goalsFailed = false;
+  int _loadGeneration = 0;
 
   @override
   void onInit() {
@@ -158,12 +159,16 @@ class SleepGoalController extends GetxController {
 
   /// Reads the goals and the profile in parallel. The goals read decides the
   /// sheet; a profile failure leaves the need out and keeps the sheet usable.
+  /// A newer read that starts first keeps the sheet, so an older reply cannot
+  /// replace it.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     status.value = LoadStatus.loading;
     needFromAgeOpen.value = false;
     _clearSaveReport();
     _goalsFailed = false;
-    await Future.wait([_readGoals(), _readProfile()]);
+    await Future.wait([_readGoals(generation), _readProfile(generation)]);
+    if (generation != _loadGeneration) return;
     if (_goalsFailed) {
       status.value = LoadStatus.failed;
       return;
@@ -197,12 +202,12 @@ class SleepGoalController extends GetxController {
 
   void closeNeedFromAge() => needFromAgeOpen.value = false;
 
-  /// Stores the goal. It reads the goals again, sends every target with
-  /// [GoalKind.sleepMin] changed by the draft, and answers the saved minutes
-  /// so the plan page can reload and report them.
+  /// Stores the goal by changing only [GoalKind.sleepMin] on the goals as they
+  /// are stored now, and answers the saved minutes so the plan page can reload
+  /// and report them.
   ///
   /// A second save while one is in flight is ignored. A failure keeps the
-  /// draft, so Save works as Try again.
+  /// draft, so Save works as Try again with the same intended minutes.
   Future<int?> save() async {
     if (saving.value) return null;
     final draft = draftMin.value;
@@ -215,39 +220,19 @@ class SleepGoalController extends GetxController {
     saveFailed.value = false;
     saveError.value = null;
     try {
-      final fresh = await _goals.fetch();
-      final steps = fresh.steps;
-      final activeHours = fresh.activeHours;
-      final workoutsPerWeek = fresh.workoutsPerWeek;
-      final activeKcal = fresh.activeKcal;
-      if (steps == null ||
-          activeHours == null ||
-          workoutsPerWeek == null ||
-          activeKcal == null) {
-        saveFailed.value = true;
-        AppLogger.instance.log(
-          'Sleep goal needs the other goals stored',
-          tag: 'sleep_plan',
+      final targets = await _goals.update({goalKind: draft});
+      final current = goals.value;
+      if (current != null) {
+        goals.value = Goals(
+          limits: current.limits,
+          suggested: current.suggested,
+          steps: targets.steps,
+          sleepMin: targets.sleepMin,
+          activeHours: targets.activeHours,
+          workoutsPerWeek: targets.workoutsPerWeek,
+          activeKcal: targets.activeKcal,
         );
-        return null;
       }
-      final targets = GoalTargets(
-        steps: steps,
-        sleepMin: draft,
-        activeHours: activeHours,
-        workoutsPerWeek: workoutsPerWeek,
-        activeKcal: activeKcal,
-      );
-      await _goals.save(targets);
-      goals.value = Goals(
-        limits: fresh.limits,
-        suggested: fresh.suggested,
-        steps: targets.steps,
-        sleepMin: targets.sleepMin,
-        activeHours: targets.activeHours,
-        workoutsPerWeek: targets.workoutsPerWeek,
-        activeKcal: targets.activeKcal,
-      );
       draftMin.value = draft;
       saved.value = true;
       return draft;
@@ -297,10 +282,13 @@ class SleepGoalController extends GetxController {
     saveError.value = null;
   }
 
-  Future<void> _readGoals() async {
+  Future<void> _readGoals(int generation) async {
     try {
-      goals.value = await _goals.fetch();
+      final fresh = await _goals.fetch();
+      if (generation != _loadGeneration) return;
+      goals.value = fresh;
     } on ApiException catch (error) {
+      if (generation != _loadGeneration) return;
       _goalsFailed = true;
       AppLogger.instance.log(
         'Sleep goal read failed',
@@ -308,6 +296,7 @@ class SleepGoalController extends GetxController {
         error: error,
       );
     } catch (error) {
+      if (generation != _loadGeneration) return;
       _goalsFailed = true;
       AppLogger.instance.log(
         'Sleep goal read failed',
@@ -317,9 +306,11 @@ class SleepGoalController extends GetxController {
     }
   }
 
-  Future<void> _readProfile() async {
+  Future<void> _readProfile(int generation) async {
     try {
-      profile.value = await _profile.fetchProfile();
+      final fresh = await _profile.fetchProfile();
+      if (generation != _loadGeneration) return;
+      profile.value = fresh;
     } catch (error) {
       AppLogger.instance.log(
         'Sleep goal profile failed',
