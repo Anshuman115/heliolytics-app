@@ -212,6 +212,76 @@ void main() {
     });
   });
 
+  group('TrendsService recovery year', () {
+    test('the weekly trend arrives with today readiness', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/readiness/trend?range=year',
+        (server) => server.reply(200, {
+          'metricId': 'readiness',
+          'range': 'year',
+          'from': '2025-12-01',
+          'to': '2026-11-30',
+          'label': 'Last 12 months',
+          'points': [
+            {'weekStart': '2026-11-24', 'avg': 66, 'daysWithData': 7},
+            {'weekStart': '2026-11-17', 'avg': 60, 'daysWithData': 5},
+          ],
+          'counts': {'good': 28, 'fair': 19, 'low': 5},
+        }),
+      );
+      mocked.adapter.onGet(
+        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {
+          'days': [_dailyDay(_dayKey, readiness: 78, band: 'good')],
+        }),
+      );
+
+      final summary = await _service(
+        mocked.dio,
+      ).recoveryYear(now: DateTime.utc(2026, 11, 30, 12));
+
+      expect(summary.today, 78);
+      expect(summary.trend.fromDayKey, '2025-12-01');
+      expect(summary.trend.toDayKey, '2026-11-30');
+      expect(summary.trend.weeksWithData, 2);
+      expect(summary.trend.average, 63);
+      expect(summary.trend.minAverage, 60);
+      expect(summary.trend.maxAverage, 66);
+      expect(summary.trend.counts.good, 28);
+      expect(summary.trend.counts.low, 5);
+    });
+
+    test('an unscored today stays null beside the trend', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/readiness/trend?range=year',
+        (server) => server.reply(200, {
+          'metricId': 'readiness',
+          'range': 'year',
+          'from': '2025-12-01',
+          'to': '2026-11-30',
+          'points': <dynamic>[],
+          'counts': {'good': 0, 'fair': 0, 'low': 0},
+        }),
+      );
+      mocked.adapter.onGet(
+        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {
+          'days': [_dailyDay(_dayKey)],
+        }),
+      );
+
+      final summary = await _service(
+        mocked.dio,
+      ).recoveryYear(now: DateTime.utc(2026, 11, 30, 12));
+
+      expect(summary.today, isNull);
+      expect(summary.trend.totalWeeks, 0);
+      expect(summary.trend.average, isNull);
+    });
+  });
+
   group('TrendsService recovery day', () {
     test('reads the served baseline and contributor deltas', () async {
       final mocked = _mockDio();

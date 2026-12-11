@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -145,6 +146,21 @@ class TrendsService {
         byKey: byKey,
         valueOf: (day) => day?.readiness?.toDouble(),
       ),
+    );
+  }
+
+  /// The Recovery year frame.
+  ///
+  /// The weekly averages and band counts come from the year trend route; the
+  /// TODAY chip reads today's readiness from daily metrics. [now] fixes today
+  /// for tests.
+  Future<RecoveryYearSummary> recoveryYear({DateTime? now}) async {
+    final todayKey = todayDayKey(now: now);
+    final trendFuture = _series.fetchYearTrend('readiness');
+    final todayDay = await _dailyMetrics.fetchDay(todayKey);
+    return RecoveryYearSummary(
+      trend: await trendFuture,
+      today: todayDay?.readiness,
     );
   }
 
