@@ -1,5 +1,6 @@
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 
 /// Model factory for a bundled fixture: parses the fixture JSON into the app
@@ -24,5 +25,9 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/notes': (
     fromJson: DayNotes.fromJson,
     toJson: (model) => (model as DayNotes).toJson(),
+  ),
+  'routes/profile': (
+    fromJson: UserProfileDetails.fromJson,
+    toJson: (model) => (model as UserProfileDetails).toJson(),
   ),
 };
