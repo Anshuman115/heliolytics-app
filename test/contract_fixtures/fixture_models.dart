@@ -3,6 +3,7 @@ import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
@@ -11,6 +12,7 @@ import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
+import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
@@ -126,5 +128,13 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/distance': (
     fromJson: DistanceDay.fromJson,
     toJson: (model) => (model as DistanceDay).toJson(),
+  ),
+  'routes/goals': (
+    fromJson: Goals.fromJson,
+    toJson: (model) => (model as Goals).toJson(),
+  ),
+  'routes/rewards': (
+    fromJson: Rewards.fromJson,
+    toJson: (model) => (model as Rewards).toJson(),
   ),
 };
