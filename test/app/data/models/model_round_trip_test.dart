@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:json_annotation/json_annotation.dart';
 
+import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/recovery_baseline.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
@@ -395,5 +397,75 @@ void main() {
     expect(trend.average, isNull);
     expect(trend.minAverage, isNull);
     expect(trend.maxAverage, isNull);
+  });
+
+  test('HeartPointsDay round trips the seven day bars', () {
+    final json = <String, dynamic>{
+      'dayKey': '2026-12-06',
+      'points': 14,
+      'total7': 86,
+      'aim': 100,
+      'sources': [
+        {
+          'kind': 'workout',
+          'label': 'Outdoor run',
+          'points': 11,
+          'refId': 'act_01J',
+        },
+      ],
+      'days7': [
+        {'dayKey': '2026-11-30', 'points': 9},
+        {'dayKey': '2026-12-06', 'points': 14},
+      ],
+      'series30': [
+        {'dayKey': '2026-11-07', 'total7': 74},
+      ],
+    };
+
+    final day = HeartPointsDay.fromJson(json);
+
+    expect(day.days7.first.points, 9);
+    expect(day.days7.last.dayKey, '2026-12-06');
+    expect(day.toJson(), json);
+  });
+
+  test('ActiveMinutesDay round trips the day bars and the aim day', () {
+    final json = <String, dynamic>{
+      'dayKey': '2026-12-06',
+      'moderate': 38,
+      'vigorous': 12,
+      'hourly': [
+        {'hour': 7, 'moderate': 14, 'vigorous': 0},
+      ],
+      'total7': 164,
+      'aim': 150,
+      'fromHrMin': 12,
+      'aimMetOn': '2026-12-05',
+      'days7': [
+        {'dayKey': '2026-11-30', 'moderate': 14, 'vigorous': 0},
+        {'dayKey': '2026-12-06', 'moderate': 38, 'vigorous': 12},
+      ],
+      'series30': [
+        {'dayKey': '2026-11-07', 'total7': 140},
+      ],
+    };
+
+    final day = ActiveMinutesDay.fromJson(json);
+
+    expect(day.fromHrMin, 12);
+    expect(day.aimMetOn, '2026-12-05');
+    expect(day.days7.last.vigorous, 12);
+    expect(day.toJson(), json);
+  });
+
+  test('ActiveMinutesDay leaves an unset aim day out of its JSON', () {
+    final day = ActiveMinutesDay.fromJson(<String, dynamic>{
+      'dayKey': '2026-12-06',
+    });
+
+    expect(day.fromHrMin, isNull);
+    expect(day.aimMetOn, isNull);
+    expect(day.toJson(), isNot(contains('fromHrMin')));
+    expect(day.toJson(), isNot(contains('aimMetOn')));
   });
 }

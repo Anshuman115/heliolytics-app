@@ -8,6 +8,17 @@
   ],
   "total7": 164,
   "aim": 150,
+  "fromHrMin": 12,
+  "aimMetOn": "2026-12-05",
+  "days7": [
+    { "dayKey": "2026-11-30", "moderate": 14, "vigorous": 0 },
+    { "dayKey": "2026-12-01", "moderate": 18, "vigorous": 2 },
+    { "dayKey": "2026-12-02", "moderate": 10, "vigorous": 0 },
+    { "dayKey": "2026-12-03", "moderate": 20, "vigorous": 4 },
+    { "dayKey": "2026-12-04", "moderate": 6, "vigorous": 1 },
+    { "dayKey": "2026-12-05", "moderate": 16, "vigorous": 2 },
+    { "dayKey": "2026-12-06", "moderate": 38, "vigorous": 12 }
+  ],
   "series30": [
     { "dayKey": "2026-11-07", "total7": 140 },
     { "dayKey": "2026-11-08", "total7": 146 }

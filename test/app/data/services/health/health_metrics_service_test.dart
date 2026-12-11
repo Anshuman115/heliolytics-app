@@ -147,6 +147,10 @@ final _cases = <_RouteCase>[
       'sources': [
         {'kind': 'workout', 'label': 'Outdoor run', 'points': 11},
       ],
+      'days7': [
+        {'dayKey': '2026-11-30', 'points': 12},
+        {'dayKey': _dayKey, 'points': 38},
+      ],
       'series30': [
         {'dayKey': '2026-11-07', 'total7': 74},
       ],
@@ -157,11 +161,16 @@ final _cases = <_RouteCase>[
       expect(day.points, 38);
       expect(day.total7, 86);
       expect(day.sources.single.points, 11);
+      expect(day.days7, hasLength(2));
+      expect(day.days7.last.dayKey, _dayKey);
+      expect(day.days7.last.points, 38);
     },
     checkFixture: (value) {
       final day = value as HeartPointsDay;
       expect(day.points, 14);
       expect(day.aim, 100);
+      expect(day.days7, hasLength(7));
+      expect(day.days7.last.points, 14);
     },
   ),
   _RouteCase(
@@ -177,6 +186,12 @@ final _cases = <_RouteCase>[
       ],
       'total7': 164,
       'aim': 150,
+      'fromHrMin': 9,
+      'aimMetOn': _dayKey,
+      'days7': [
+        {'dayKey': '2026-11-30', 'moderate': 20, 'vigorous': 4},
+        {'dayKey': _dayKey, 'moderate': 38, 'vigorous': 8},
+      ],
       'series30': [
         {'dayKey': '2026-11-07', 'total7': 140},
       ],
@@ -188,12 +203,18 @@ final _cases = <_RouteCase>[
       expect(day.vigorous, 8);
       expect(day.total7, 164);
       expect(day.hourly.single.hour, 7);
+      expect(day.fromHrMin, 9);
+      expect(day.aimMetOn, _dayKey);
+      expect(day.days7.last.vigorous, 8);
     },
     checkFixture: (value) {
       final day = value as ActiveMinutesDay;
       expect(day.moderate, 38);
       expect(day.vigorous, 12);
       expect(day.aim, 150);
+      expect(day.fromHrMin, 12);
+      expect(day.aimMetOn, '2026-12-05');
+      expect(day.days7, hasLength(7));
     },
   ),
   _RouteCase(
