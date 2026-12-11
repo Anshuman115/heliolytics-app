@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
@@ -57,7 +59,8 @@ class SettingsHubScreen extends ConsumerWidget {
               const SizedBox(height: HelioSpacing.md),
               SettingsAccountTile(
                 profile: profile,
-                onTap: () => Get.toNamed(Routes.you),
+                onTap: () =>
+                    Get.find<ShellNavController>().open(NavTab.you),
               ),
               const SizedBox(height: HelioSpacing.xl),
               const SettingsMenuList(),

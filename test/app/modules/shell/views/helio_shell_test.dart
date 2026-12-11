@@ -40,7 +40,8 @@ import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_status_provider.dart';
-import 'package:heliolytics/app/modules/shell/controllers/helio_nav_provider.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
@@ -163,14 +164,15 @@ _MockAlertsService _alerts() {
 }
 
 Widget _shellApp({
-  required HelioTab tab,
+  required NavTab tab,
   required TodayFixture fixture,
   required _MockProfileStorage profile,
   required _MockAlertsService alerts,
 }) {
+  Get.put<ShellNavController>(ShellNavController());
+  Get.find<ShellNavController>().tab.value = tab;
   return ProviderScope(
     overrides: [
-      helioNavProvider.overrideWith((ref) => tab),
       selectedDayKeyProvider.overrideWith((ref) => '2026-11-30'),
       dayBundleProvider.overrideWith((ref, dayKey) async => const DayBundle()),
       apiConfiguredProvider.overrideWith((ref) async => true),
@@ -191,7 +193,7 @@ Widget _shellApp({
 void main() {
   tearDown(Get.reset);
 
-  testWidgets('the Health tab shows the tagged Trends page', (tester) async {
+  testWidgets('the Trends tab shows the tagged Trends page', (tester) async {
     final fixture = _putServices();
     final profile = _profile();
     final alerts = _alerts();
@@ -202,7 +204,7 @@ void main() {
 
     await tester.pumpWidget(
       _shellApp(
-        tab: HelioTab.health,
+        tab: NavTab.trends,
         fixture: fixture,
         profile: profile,
         alerts: alerts,
@@ -227,7 +229,7 @@ void main() {
 
     await tester.pumpWidget(
       _shellApp(
-        tab: HelioTab.home,
+        tab: NavTab.today,
         fixture: fixture,
         profile: profile,
         alerts: alerts,

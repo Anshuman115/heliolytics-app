@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:heliolytics/app/modules/shell/controllers/helio_nav_provider.dart';
+
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/ui/components/helio_orb_bar.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 
 class HelioBottomNav extends StatelessWidget {
-  final HelioTab selected;
-  final ValueChanged<HelioTab> onChanged;
+  final NavTab selected;
+  final ValueChanged<NavTab> onChanged;
   final VoidCallback onOrbTap;
 
   const HelioBottomNav({
@@ -16,6 +18,18 @@ class HelioBottomNav extends StatelessWidget {
     required this.onChanged,
     required this.onOrbTap,
   });
+
+  static IconData _iconFor(NavTab tab) => switch (tab) {
+    NavTab.today => TdIcons.house,
+    NavTab.trends => TdIcons.grip,
+    NavTab.you => TdIcons.user,
+  };
+
+  static String _labelFor(NavTab tab) => switch (tab) {
+    NavTab.today => 'Today',
+    NavTab.trends => 'Trends',
+    NavTab.you => 'You',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +48,7 @@ class HelioBottomNav extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  for (final tab in HelioTab.values)
+                  for (final tab in NavTab.values)
                     Expanded(child: _tab(tab)),
                 ],
               ),
@@ -47,7 +61,7 @@ class HelioBottomNav extends StatelessWidget {
     );
   }
 
-  Widget _tab(HelioTab tab) {
+  Widget _tab(NavTab tab) {
     final isSelected = tab == selected;
     final color = isSelected ? HelioColors.textPrimary : HelioColors.textMuted;
     return InkWell(
@@ -55,10 +69,10 @@ class HelioBottomNav extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(tab.icon, size: 23, color: color),
+          Icon(_iconFor(tab), size: 23, color: color),
           const SizedBox(height: HelioSpacing.xs),
           Text(
-            tab.label,
+            _labelFor(tab),
             style: HelioTypography.navLabel.copyWith(
               color: color,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,

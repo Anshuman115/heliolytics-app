@@ -84,7 +84,9 @@ class TrendsUnknownMetric extends StatelessWidget {
                         ),
                         TdPill(
                           label: TrendsCopy.unknownPill(
-                            controller.initialMetric ?? TrendsCopy.unknownName,
+                            controller.unknownLinkName.value ??
+                                controller.initialMetric ??
+                                TrendsCopy.unknownName,
                           ),
                           tone: PillTone.well,
                         ),

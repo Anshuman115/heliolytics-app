@@ -200,6 +200,112 @@ void main() {
     );
   });
 
+  group('TrendsController open link', () {
+    test('a link sets the metric and the day in one read', () async {
+      final service = _MockTrendsService();
+      when(
+        () => service.hrvDay(any()),
+      ).thenAnswer(
+        (_) async => const MetricDaySummary(dayKey: _dayKey, value: 52),
+      );
+      when(
+        () => service.stressDay(any()),
+      ).thenAnswer((_) async => _stressDay());
+
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+        initialMetric: 'hrv',
+      );
+      controller.onInit();
+      clearInteractions(service);
+
+      await controller.openLink(metricId: 'stress', dayKey: '2026-11-20');
+
+      expect(controller.metric.value, TrendsMetric.stress);
+      expect(controller.dayKey.value, '2026-11-20');
+      expect(controller.period.value, TrendPeriod.day);
+      verify(() => service.stressDay('2026-11-20')).called(1);
+    });
+
+    test('a link with no metric moves only the day', () async {
+      final service = _MockTrendsService();
+      when(() => service.hrvDay(any())).thenAnswer(
+        (invocation) async => MetricDaySummary(
+          dayKey: invocation.positionalArguments.first as String,
+          value: 52,
+        ),
+      );
+
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+        initialMetric: 'hrv',
+      );
+      controller.onInit();
+      clearInteractions(service);
+
+      await controller.openLink(dayKey: '2026-11-20');
+
+      expect(controller.metric.value, TrendsMetric.hrv);
+      expect(controller.dayKey.value, '2026-11-20');
+      verify(() => service.hrvDay('2026-11-20')).called(1);
+    });
+
+    test('an unknown id opens the unknown frame and reads nothing', () async {
+      final service = _MockTrendsService();
+      when(
+        () => service.hrvDay(any()),
+      ).thenAnswer(
+        (_) async => const MetricDaySummary(dayKey: _dayKey, value: 52),
+      );
+
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+        initialMetric: 'hrv',
+      );
+      controller.onInit();
+      clearInteractions(service);
+
+      await controller.openLink(metricId: 'skin_temp_v2', dayKey: '2026-11-20');
+
+      expect(controller.unknownMetric.value, isTrue);
+      expect(controller.unknownLinkName.value, 'skin_temp_v2');
+      expect(controller.dayKey.value, '2026-11-20');
+      expect(controller.screenState, TrendsScreenState.unknownMetric);
+      verifyNever(() => service.hrvDay('2026-11-20'));
+    });
+
+    test('a known link leaves the unknown frame and reads it', () async {
+      final service = _MockTrendsService();
+      when(
+        () => service.hrvDay(any()),
+      ).thenAnswer(
+        (_) async => const MetricDaySummary(dayKey: _dayKey, value: 52),
+      );
+
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+        initialMetric: 'nonsense',
+      );
+      controller.onInit();
+      expect(controller.unknownMetric.value, isTrue);
+
+      await controller.openLink(metricId: 'hrv', dayKey: _dayKey);
+
+      expect(controller.unknownMetric.value, isFalse);
+      expect(controller.unknownLinkName.value, isNull);
+      expect(controller.metric.value, TrendsMetric.hrv);
+      verify(() => service.hrvDay(_dayKey)).called(1);
+    });
+  });
+
   group('TrendsController recovery', () {
     test('reports the day state with every Pen value', () async {
       final service = _MockTrendsService();
