@@ -29,6 +29,10 @@ import 'package:heliolytics/app/data/services/health/cache_box_bootstrap.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/backup/backup_capabilities_service.dart';
+import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
+import 'package:heliolytics/app/data/services/backup/export_service.dart';
+import 'package:heliolytics/app/data/services/backup/import_service.dart';
 import 'package:heliolytics/app/core/build_config.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
@@ -137,6 +141,9 @@ Future<void> main() async {
   );
   Get.put(GoalsService(apiConfig), permanent: true);
   Get.put(RewardsService(apiConfig), permanent: true);
+  Get.put(ExportService(apiConfig), permanent: true);
+  Get.put(ImportService(apiConfig), permanent: true);
+  Get.put(BackupCapabilitiesService(apiConfig), permanent: true);
   Get.put(WorkoutPlansService(apiConfig), permanent: true);
   Get.put(ZeppSignInService(apiConfig), permanent: true);
   Get.put(HealthMetricsService(apiConfig), permanent: true);
@@ -161,6 +168,12 @@ Future<void> main() async {
   );
   Get.put(
     await WindDownReminderStorage(
+      container.read(authKeyStoreProvider),
+    ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await BackupSettingsStorage(
       container.read(authKeyStoreProvider),
     ).init(),
     permanent: true,

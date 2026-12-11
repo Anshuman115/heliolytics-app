@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/morning_summary.dart';
+import 'package:heliolytics/app/data/models/night_vitals.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
@@ -27,6 +28,10 @@ class SleepService extends ApiService {
 
   static const String morningSummaryPath = '/api/morning-summary';
   static const String morningSummaryFixture = 'morning-summary';
+
+  /// The night's vitals, from `GET /api/nights/{date}/vitals`.
+  static const String nightVitalsPath = '/api/nights';
+  static const String nightVitalsFixture = 'night-vitals';
 
   /// One session's times, from `GET /api/sleep/{id}`.
   static const String sessionFixture = 'sleep-id';
@@ -70,6 +75,18 @@ class SleepService extends ApiService {
       if (days.isEmpty) return null;
       return SleepDay.fromJson(Map<String, dynamic>.from(days.first as Map));
     });
+  }
+
+  /// The night's lowest and average asleep heart rate, its HRV and the
+  /// heart rate and breathing lines. The route is not served yet, so a 404
+  /// without an error body returns the bundled fixture.
+  Future<NightVitals> fetchNightVitals(String dayKey) async {
+    final path = '$nightVitalsPath/$dayKey/vitals';
+    final data = await getJsonObjectOrFixture(
+      path,
+      fixture: nightVitalsFixture,
+    );
+    return parseModel(path, () => NightVitals.fromJson(data));
   }
 
   /// The plan the Evening row counts down to.

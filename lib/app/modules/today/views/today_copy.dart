@@ -42,6 +42,19 @@ abstract final class TodayCopy {
   static const String later = 'Later';
   static const String turnOn = 'Turn on';
 
+  // The pull, swipe and sync lines.
+  static const String releaseToSync = 'Release to sync';
+  static const String swipeHeader = 'Swipe header to change day';
+  static const String syncFailed = 'Sync failed';
+  static const String strapOutOfRange =
+      'Strap out of range. Pull down to try again.';
+  static const String syncDidNotFinish =
+      'Sync did not finish. Pull down to try again.';
+
+  /// `Syncing strap · 61%`.
+  static String syncingStrap(int percent) =>
+      'Syncing strap$separator$percent$percentSuffix';
+
   static const String trimp = 'TRIMP';
   static const String kcalSuffix = ' kcal';
   static const String stepsSuffix = ' steps';

@@ -588,6 +588,8 @@ class HealthMetricsBanner extends StatelessWidget {
     required this.subtitle,
     required this.onRetry,
     this.icon,
+    this.actionLabel,
+    this.prominent = false,
   });
 
   /// The accent notice of a failed request; false draws the saved-copy one.
@@ -597,8 +599,15 @@ class HealthMetricsBanner extends StatelessWidget {
   final String subtitle;
   final VoidCallback onRetry;
 
-  /// Overrides the notice icon a failed and a saved-copy banner draw.
+  /// Overrides the notice icon; null keeps the failure or wifi icon.
   final IconData? icon;
+
+  /// Overrides the action's word. Null keeps `Retry`.
+  final String? actionLabel;
+
+  /// Draws the larger notice the metric detail frames use: a 24 px icon, a
+  /// body-size title and a 37 px action.
+  final bool prominent;
 
   @override
   Widget build(BuildContext context) {
@@ -624,7 +633,7 @@ class HealthMetricsBanner extends StatelessWidget {
             ),
             child: Icon(
               icon ?? (failed ? TdIcons.triangleAlert : TdIcons.wifiOff),
-              size: 22,
+              size: prominent ? TdSize.sp24 : 22,
               color: failed ? td.ac : td.onac,
             ),
           ),
@@ -638,7 +647,7 @@ class HealthMetricsBanner extends StatelessWidget {
                   maxLines: 1,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsTitleSm,
+                    fontSize: prominent ? TdSize.fsBody : TdSize.fsTitleSm,
                     fontWeight: TdWeight.fwBold,
                     color: failed ? td.onac : td.ink,
                   ),
@@ -656,12 +665,37 @@ class HealthMetricsBanner extends StatelessWidget {
               ],
             ),
           ),
-          TdPill(
-            label: HealthMetricsCopy.retry,
-            tone: PillTone.ink,
-            size: PillSize.compact,
-            onTap: onRetry,
-          ),
+          if (prominent)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onRetry,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: TdSize.sp10,
+                  horizontal: TdSize.sp16,
+                ),
+                decoration: BoxDecoration(
+                  color: td.ink,
+                  borderRadius: BorderRadius.circular(TdSize.rPill),
+                ),
+                child: Text(
+                  actionLabel ?? HealthMetricsCopy.retry,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsLabel,
+                    fontWeight: TdWeight.fwBold,
+                    color: td.bg,
+                  ),
+                ),
+              ),
+            )
+          else
+            TdPill(
+              label: actionLabel ?? HealthMetricsCopy.retry,
+              tone: PillTone.ink,
+              size: PillSize.compact,
+              onTap: onRetry,
+            ),
         ],
       ),
     );

@@ -60,7 +60,10 @@ class YouView extends GetView<YouController> {
     YouProfileHero(controller: controller),
     YouBaselinesCard(controller: controller),
     YouRecordsCard(controller: controller),
-    YouEntryPills(onGoals: () => Get.toNamed<void>(Routes.goals)),
+    YouEntryPills(
+      onGoals: () => Get.toNamed<void>(Routes.goals),
+      onHabitAge: () => Get.toNamed<void>(Routes.habitAge(controller.todayKey)),
+    ),
     YouStrapCard(controller: controller),
     YouMenuCard(controller: controller),
   ];

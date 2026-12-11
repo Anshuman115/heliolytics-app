@@ -19,8 +19,19 @@ void main() {
     );
   });
 
+  test('the VO2 max and distance rows open their health pages', () {
+    expect(allMetricsDayRoute(AllMetricId.vo2Max, day), Routes.vo2Max(day));
+    expect(allMetricsDayRoute(AllMetricId.distance, day), Routes.distance(day));
+  });
+
+  test('recovery opens Recovery and recovery time opens Time to recover', () {
+    expect(allMetricsDayRoute(AllMetricId.recovery, day), Routes.recovery(day));
+    expect(
+      allMetricsDayRoute(AllMetricId.recoveryTime, day),
+      Routes.timeToRecover(day),
+    );
+  });
   test('the rows with no detail page open nothing', () {
-    expect(allMetricsDayRoute(AllMetricId.vo2Max, day), isNull);
-    expect(allMetricsDayRoute(AllMetricId.distance, day), isNull);
+    expect(allMetricsDayRoute(AllMetricId.calories, day), isNull);
   });
 }

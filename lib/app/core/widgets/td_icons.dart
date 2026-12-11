@@ -9,8 +9,10 @@ abstract final class TdIcons {
   static const IconData activity = LucideIcons.activity;
   static const IconData alarmClock = LucideIcons.alarmClock;
   static const IconData alertCircle = LucideIcons.alertCircle;
+  static const IconData archive = LucideIcons.archive;
   static const IconData armchair = LucideIcons.armchair;
   static const IconData arrowBigUp = LucideIcons.arrowBigUp;
+  static const IconData arrowDown = LucideIcons.arrowDown;
   static const IconData arrowDownRight = LucideIcons.arrowDownRight;
   static const IconData arrowLeft = LucideIcons.arrowLeft;
   static const IconData arrowLeftRight = LucideIcons.arrowLeftRight;
@@ -25,6 +27,7 @@ abstract final class TdIcons {
   static const IconData batteryFull = LucideIcons.batteryFull;
   static const IconData batteryLow = LucideIcons.batteryLow;
   static const IconData batteryMedium = LucideIcons.batteryMedium;
+  static const IconData bed = LucideIcons.bed;
   static const IconData bell = LucideIcons.bell;
   static const IconData bellOff = LucideIcons.bellOff;
   static const IconData bike = LucideIcons.bike;
@@ -47,6 +50,7 @@ abstract final class TdIcons {
   static const IconData cloud = LucideIcons.cloud;
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData compass = LucideIcons.compass;
+  static const IconData copy = LucideIcons.copy;
   static const IconData database = LucideIcons.database;
   static const IconData delete = LucideIcons.delete;
   static const IconData dog = LucideIcons.dog;
@@ -55,10 +59,15 @@ abstract final class TdIcons {
   static const IconData dumbbell = LucideIcons.dumbbell;
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
+  static const IconData fileArchive = LucideIcons.fileArchive;
   static const IconData fileX = LucideIcons.fileX;
   static const IconData flag = LucideIcons.flag;
   static const IconData flame = LucideIcons.flame;
   static const IconData flower2 = LucideIcons.flower2;
+  static const IconData folder = LucideIcons.folder;
+  static const IconData folderCheck = LucideIcons.folderCheck;
+  static const IconData folderOpen = LucideIcons.folderOpen;
+  static const IconData folderPlus = LucideIcons.folderPlus;
   static const IconData footprints = LucideIcons.footprints;
   static const IconData gauge = LucideIcons.gauge;
   static const IconData gitCompare = LucideIcons.gitCompare;
@@ -90,6 +99,7 @@ abstract final class TdIcons {
   static const IconData minus = LucideIcons.minus;
   static const IconData moon = LucideIcons.moon;
   static const IconData moonStar = LucideIcons.moonStar;
+  static const IconData moveHorizontal = LucideIcons.moveHorizontal;
   static const IconData mountain = LucideIcons.mountain;
   static const IconData mountainSnow = LucideIcons.mountainSnow;
   static const IconData music = LucideIcons.music;
@@ -101,6 +111,7 @@ abstract final class TdIcons {
   static const IconData pin = LucideIcons.pin;
   static const IconData play = LucideIcons.play;
   static const IconData plus = LucideIcons.plus;
+  static const IconData power = LucideIcons.power;
   static const IconData radar = LucideIcons.radar;
   static const IconData radio = LucideIcons.radio;
   static const IconData refreshCw = LucideIcons.refreshCw;
@@ -108,6 +119,7 @@ abstract final class TdIcons {
   static const IconData rotateCcw = LucideIcons.rotateCcw;
   static const IconData rotateCw = LucideIcons.rotateCw;
   static const IconData route = LucideIcons.route;
+  static const IconData ruler = LucideIcons.ruler;
   static const IconData satellite = LucideIcons.satellite;
   static const IconData scrollText = LucideIcons.scrollText;
   static const IconData search = LucideIcons.search;

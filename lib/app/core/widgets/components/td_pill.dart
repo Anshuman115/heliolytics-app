@@ -83,7 +83,10 @@ class TdPill extends StatelessWidget {
       PillSize.compact => TdSize.sp11,
       PillSize.status => TdSize.sp8,
     };
-    final iconSize = size == PillSize.action ? TdSize.sp14 : TdSize.sp13;
+    final iconSize = switch (size) {
+      PillSize.action => TdSize.sp14,
+      _ => TdSize.sp13,
+    };
     final gap = size == PillSize.action ? TdSize.sp4 : TdSize.sp5;
     final fontSize = switch (size) {
       PillSize.regular || PillSize.action => TdSize.fsSm,

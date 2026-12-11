@@ -1,21 +1,29 @@
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
+import 'package:heliolytics/app/data/models/backup_folder.dart';
+import 'package:heliolytics/app/data/models/backup_save_status.dart';
+import 'package:heliolytics/app/data/models/backup_schedule_status.dart';
+import 'package:heliolytics/app/data/models/backup_zip.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/floors_day.dart';
+import 'package:heliolytics/app/data/models/habit_age_week.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
+import 'package:heliolytics/app/data/models/import_result.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/morning_summary.dart';
+import 'package:heliolytics/app/data/models/night_vitals.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
@@ -43,6 +51,22 @@ final Map<String, FixtureModel> fixtureModels = {
   'capabilities/strap-wake-alarm': (
     fromJson: StrapWakeAlarm.fromJson,
     toJson: (alarm) => (alarm as StrapWakeAlarm).toJson(),
+  ),
+  'capabilities/backup-folder': (
+    fromJson: BackupFolder.fromJson,
+    toJson: (model) => (model as BackupFolder).toJson(),
+  ),
+  'capabilities/backup-schedule': (
+    fromJson: BackupScheduleStatus.fromJson,
+    toJson: (model) => (model as BackupScheduleStatus).toJson(),
+  ),
+  'capabilities/backup-zip': (
+    fromJson: BackupZip.fromJson,
+    toJson: (model) => (model as BackupZip).toJson(),
+  ),
+  'capabilities/backup-save': (
+    fromJson: BackupSaveStatus.fromJson,
+    toJson: (model) => (model as BackupSaveStatus).toJson(),
   ),
   'routes/activities-id': (
     fromJson: ActivityDetail.fromJson,
@@ -119,6 +143,10 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: MorningSummary.fromJson,
     toJson: (model) => (model as MorningSummary).toJson(),
   ),
+  'routes/night-vitals': (
+    fromJson: NightVitals.fromJson,
+    toJson: (model) => (model as NightVitals).toJson(),
+  ),
   'routes/profile': (
     fromJson: UserProfileDetails.fromJson,
     toJson: (model) => (model as UserProfileDetails).toJson(),
@@ -134,6 +162,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/regularity': (
     fromJson: RegularityDay.fromJson,
     toJson: (model) => (model as RegularityDay).toJson(),
+  ),
+  'routes/habit-age': (
+    fromJson: HabitAgeWeek.fromJson,
+    toJson: (model) => (model as HabitAgeWeek).toJson(),
   ),
   'routes/breathing': (
     fromJson: BreathingDay.fromJson,
@@ -166,5 +198,17 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/on-your-feet': (
     fromJson: OnYourFeetDay.fromJson,
     toJson: (model) => (model as OnYourFeetDay).toJson(),
+  ),
+  'routes/export-job': (
+    fromJson: ExportJob.fromJson,
+    toJson: (model) => (model as ExportJob).toJson(),
+  ),
+  'routes/export-job-cancelled': (
+    fromJson: ExportJob.fromJson,
+    toJson: (model) => (model as ExportJob).toJson(),
+  ),
+  'routes/import-result': (
+    fromJson: ImportResult.fromJson,
+    toJson: (model) => (model as ImportResult).toJson(),
   ),
 };

@@ -1,3 +1,5 @@
+import 'package:heliolytics/app/core/utils/relative_time.dart';
+
 /// The words the Settings hub draws.
 abstract final class SettingsHubCopy {
   static const String title = 'Settings';
@@ -25,7 +27,29 @@ abstract final class SettingsHubCopy {
   // Rows.
   static const String preferences = 'Preferences';
   static const String data = 'Data';
-  static const String dataValue = 'Backups';
+  static const String dataBackedUp = 'Backed up';
+  static const String dataFailed = 'Backup failed';
+  static const String dataSaved = 'saved';
+
+  /// The Data row's summary, read from the shared backup status.
+  ///
+  /// A failed row names the last run's age after a separator; a good row
+  /// follows its word with the age. The offline page adds `saved` because the
+  /// labels come from the stored copy.
+  static String dataValue({
+    required bool failed,
+    DateTime? at,
+    DateTime? now,
+    bool saved = false,
+  }) {
+    final when = at == null ? null : timeAgo(at, now ?? DateTime.now());
+    if (failed) {
+      return when == null ? dataFailed : '$dataFailed$separator$when';
+    }
+    final line = when == null ? dataBackedUp : '$dataBackedUp $when';
+    return saved ? '$line$separator$dataSaved' : line;
+  }
+
   static const String help = 'Help';
   static const String helpValue = 'Read the dots · FAQ';
   static const String about = 'About';

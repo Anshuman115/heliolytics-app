@@ -31,7 +31,7 @@ class SettingsHubCard extends StatelessWidget {
     final preferencesFailed =
         state == SettingsHubPageState.warning && controller.preferencesFailed;
     final dataWarning =
-        state == SettingsHubPageState.warning && controller.additionalFixes > 0;
+        state == SettingsHubPageState.warning && controller.dataNeedsFix;
     return Container(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp6,
@@ -63,11 +63,18 @@ class SettingsHubCard extends StatelessWidget {
           TdAreaRow(
             icon: TdIcons.database,
             label: SettingsHubCopy.data,
-            value: SettingsHubCopy.dataValue,
+            value: loading
+                ? null
+                : SettingsHubCopy.dataValue(
+                    failed: controller.dataFailed,
+                    at: controller.backupLastRunAt,
+                    saved: offline,
+                  ),
             valueColor: dataWarning ? colors.acx : valueColor,
             warning: dataWarning,
             loading: loading,
             skeletonWidth: 100,
+            onTap: loading ? null : () => Get.toNamed<void>(Routes.backup),
           ),
           TdAreaRow(
             icon: TdIcons.lifeBuoy,
