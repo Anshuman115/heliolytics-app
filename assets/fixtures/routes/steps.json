@@ -1,0 +1,185 @@
+{
+ "dayKey": "2026-12-06",
+ "hourly": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  640,
+  880,
+  410,
+  220,
+  760,
+  910,
+  640,
+  320,
+  280,
+  180,
+  540,
+  1200,
+  880,
+  410,
+  160,
+  40,
+  0
+ ],
+ "goal": 10000,
+ "goalMetAt": null,
+ "usualByNow": 6100,
+ "totals30": [
+  {
+   "dayKey": "2026-11-07",
+   "steps": 9600,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-08",
+   "steps": 11200,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-11-09",
+   "steps": 8900,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-10",
+   "steps": 10400,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-11-11",
+   "steps": 12100,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-11-12",
+   "steps": 8200,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-13",
+   "steps": 7600,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-14",
+   "steps": 9100,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-15",
+   "steps": 10800,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-11-16",
+   "steps": 11600,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-11-17",
+   "steps": 8700,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-18",
+   "steps": 6400,
+   "classification": "low"
+  },
+  {
+   "dayKey": "2026-11-19",
+   "steps": 8800,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-20",
+   "steps": 10900,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-11-21",
+   "steps": 11240,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-11-22",
+   "steps": 9300,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-23",
+   "steps": 8100,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-24",
+   "steps": 7800,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-25",
+   "steps": 10200,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-11-26",
+   "steps": 8600,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-27",
+   "steps": 9400,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-11-28",
+   "steps": 10600,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-11-29",
+   "steps": 11800,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-11-30",
+   "steps": 9200,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-12-01",
+   "steps": 8000,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-12-02",
+   "steps": 8600,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-12-03",
+   "steps": 10300,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-12-04",
+   "steps": 11000,
+   "classification": "met"
+  },
+  {
+   "dayKey": "2026-12-05",
+   "steps": 8800,
+   "classification": "close"
+  },
+  {
+   "dayKey": "2026-12-06",
+   "steps": 7480,
+   "classification": "close"
+  }
+ ],
+ "asOfAt": "2026-12-06T09:40:00Z"
+}
