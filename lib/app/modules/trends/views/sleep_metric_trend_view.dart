@@ -59,6 +59,7 @@ class SleepMetricTrendView extends StatelessWidget {
       TrendPeriod.week ||
       TrendPeriod.month ||
       TrendPeriod.sixMonths => _range(context),
+      TrendPeriod.year => _range(context),
     };
   }
 

@@ -50,7 +50,8 @@ class TempTrendView extends StatelessWidget {
     return switch (controller.period.value) {
       TrendPeriod.day => _day(context),
       TrendPeriod.month => _month(context),
-      TrendPeriod.week || TrendPeriod.sixMonths => _range(context),
+      TrendPeriod.week || TrendPeriod.sixMonths || TrendPeriod.year =>
+        _range(context),
     };
   }
 

@@ -327,7 +327,7 @@ MetricTrendSummary hrvTrendFixture(TrendPeriod period) => switch (period) {
     days: 30,
     line: _wave(30, 47),
   ),
-  TrendPeriod.sixMonths => _trend(
+  TrendPeriod.sixMonths || TrendPeriod.year => _trend(
     from: '2026-06-04',
     average: 46.4,
     today: 52,
@@ -365,7 +365,7 @@ MetricTrendSummary rhrTrendFixture(TrendPeriod period) => switch (period) {
     days: 30,
     line: _wave(30, 56),
   ),
-  TrendPeriod.sixMonths => _trend(
+  TrendPeriod.sixMonths || TrendPeriod.year => _trend(
     from: '2026-06-04',
     average: 56.6,
     today: 54,
@@ -429,7 +429,7 @@ MetricTrendSummary spo2TrendFixture(TrendPeriod period) => switch (period) {
     days: 30,
     line: _wave(30, 96),
   ),
-  TrendPeriod.sixMonths => _trend(
+  TrendPeriod.sixMonths || TrendPeriod.year => _trend(
     from: '2026-06-04',
     average: 96.2,
     today: 97,
@@ -489,7 +489,7 @@ MetricTrendSummary breathTrendFixture(TrendPeriod period) => switch (period) {
     days: 30,
     line: _breathWave(30, 14.7),
   ),
-  TrendPeriod.sixMonths => _trend(
+  TrendPeriod.sixMonths || TrendPeriod.year => _trend(
     from: '2026-06-04',
     average: 14.8,
     today: 14.2,
@@ -670,7 +670,7 @@ MetricTrendSummary tempTrendFixture(TrendPeriod period) => switch (period) {
     dailyValues: _monthTempValues(),
     line: [for (final value in _monthTempValues()) value ?? 0],
   ),
-  TrendPeriod.sixMonths => _bandedTrend(
+  TrendPeriod.sixMonths || TrendPeriod.year => _bandedTrend(
     from: '2026-06-04',
     average: 0.1,
     today: 0.2,
@@ -766,7 +766,7 @@ MetricTrendSummary sleepHrsTrendFixture(TrendPeriod period) => switch (period) {
     dailyValues: _monthSleepValues(),
     line: _monthSleepLine,
   ),
-  TrendPeriod.sixMonths => _bandedTrend(
+  TrendPeriod.sixMonths || TrendPeriod.year => _bandedTrend(
     from: '2026-06-04',
     average: 444,
     today: 468,
@@ -933,7 +933,7 @@ MetricTrendSummary inBedTrendFixture(TrendPeriod period) => switch (period) {
     dailyValues: _monthInBedValues(),
     line: _monthInBedLine,
   ),
-  TrendPeriod.sixMonths => _bandedTrend(
+  TrendPeriod.sixMonths || TrendPeriod.year => _bandedTrend(
     from: '2026-06-04',
     average: 486,
     today: 492,
@@ -1176,7 +1176,7 @@ MetricTrendSummary loadTrendFixture(TrendPeriod period) => switch (period) {
       12.4,
     ],
   ),
-  TrendPeriod.sixMonths => _loadTrend(
+  TrendPeriod.sixMonths || TrendPeriod.year => _loadTrend(
     from: '2026-06-04',
     average: 9.1,
     dailyValues: _sixMonthLoadValues(),
@@ -1289,7 +1289,7 @@ MetricTrendSummary caloriesTrendFixture(TrendPeriod period) => switch (period) {
     dailyValues: _monthCaloriesValues(),
     line: [for (final value in _monthCaloriesValues()) value ?? 0],
   ),
-  TrendPeriod.sixMonths => _bandedTrend(
+  TrendPeriod.sixMonths || TrendPeriod.year => _bandedTrend(
     from: '2026-06-04',
     average: 432,
     today: 578,

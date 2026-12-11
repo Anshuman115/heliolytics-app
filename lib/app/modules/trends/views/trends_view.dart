@@ -102,9 +102,15 @@ class TrendsView extends GetView<TrendsController> {
     );
   }
 
-  Widget _body() => controller.unknownMetric.value
-      ? TrendsUnknownMetric(controller: controller)
-      : switch (controller.metric.value) {
+  /// The selected row's body. The metric and the range are both read here so
+  /// the page rebuilds when either one changes, and the body remounts on a
+  /// range change so its chart starts fresh.
+  Widget _body() {
+    final metric = controller.metric.value;
+    final period = controller.period.value;
+    final body = controller.unknownMetric.value
+        ? TrendsUnknownMetric(controller: controller)
+        : switch (metric) {
           TrendsMetric.recovery => RecoveryTrendView(controller: controller),
           TrendsMetric.sleep => SleepTrendView(controller: controller),
           TrendsMetric.stress => StressTrendView(controller: controller),
@@ -123,6 +129,8 @@ class TrendsView extends GetView<TrendsController> {
           TrendsMetric.sleepHrs => SleepHrsTrendView(controller: controller),
           TrendsMetric.inBed => InBedTrendView(controller: controller),
         };
+    return KeyedSubtree(key: ValueKey((metric, period)), child: body);
+  }
 }
 
 class _MetricSwitcher extends StatelessWidget {
@@ -341,22 +349,35 @@ class _PeriodControl extends StatelessWidget {
     );
   }
 
+  /// The Y tile. Only the Recovery row has a year frame, so the tile selects
+  /// it there and stays a plain range tile everywhere else: off for the
+  /// day-only rows and in its usual colour for the rest.
   Widget _yearTile(BuildContext context) {
     final td = context.td;
-    return Container(
-      height: TdSize.sp32,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: _offRanges ? td.bg : td.well,
-        borderRadius: BorderRadius.circular(TdSize.rMd),
-      ),
-      child: Text(
-        'Y',
-        style: TextStyle(
-          fontFamily: TdFont.fontSans,
-          fontSize: TdSize.fsBody,
-          fontWeight: TdWeight.fwBold,
-          color: _offRanges ? td.dim : td.ink,
+    final selected =
+        controller.period.value == TrendPeriod.year &&
+        controller.metric.value == TrendsMetric.recovery;
+    final canSelect = controller.metric.value == TrendsMetric.recovery;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: canSelect && !selected
+          ? () => controller.selectPeriod(TrendPeriod.year)
+          : null,
+      child: Container(
+        height: TdSize.sp32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? td.ink : (_offRanges ? td.bg : td.well),
+          borderRadius: BorderRadius.circular(TdSize.rMd),
+        ),
+        child: Text(
+          'Y',
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsBody,
+            fontWeight: TdWeight.fwBold,
+            color: selected ? td.card : (_offRanges ? td.dim : td.ink),
+          ),
         ),
       ),
     );

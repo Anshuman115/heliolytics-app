@@ -130,6 +130,7 @@ class BreathTrendView extends StatelessWidget {
     TrendPeriod.week => 'AVERAGE · 7 DAYS',
     TrendPeriod.month => 'AVERAGE · 30 DAYS',
     TrendPeriod.sixMonths => 'AVERAGE · 6 MONTHS',
+    TrendPeriod.year => 'AVERAGE · 6 MONTHS',
   };
 
   String _rangeLabel(String fromDayKey, String toDayKey) {

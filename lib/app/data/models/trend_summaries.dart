@@ -5,14 +5,17 @@ import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 
-/// Periods the Trends screen can show for the Recovery, Sleep and Stress rows.
+/// Periods the Trends screen can show.
 ///
-/// The year period is a separate route (ticket 047), so it is not here.
+/// [year] is only offered by the Recovery row: it draws 52 weekly averages
+/// from the year trend route, not a daily series. The other rows keep their
+/// four periods and draw the Y tile as a locked range.
 enum TrendPeriod {
   day(1),
   week(7),
   month(30),
-  sixMonths(180);
+  sixMonths(180),
+  year(365);
 
   const TrendPeriod(this.days);
 
