@@ -2,6 +2,7 @@ import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
@@ -67,6 +68,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/notes': (
     fromJson: DayNotes.fromJson,
     toJson: (model) => (model as DayNotes).toJson(),
+  ),
+  'routes/nudges': (
+    fromJson: Nudges.fromJson,
+    toJson: (model) => (model as Nudges).toJson(),
   ),
   'routes/metrics-year-trend': (
     fromJson: YearTrend.fromJson,
