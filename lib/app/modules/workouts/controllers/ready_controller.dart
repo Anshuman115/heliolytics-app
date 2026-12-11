@@ -544,19 +544,7 @@ class ReadyController extends GetxController {
   int get maxHr => _maxHr ?? defaultMaxHrFallback;
 
   /// The six zone lower bounds from the app's rest plus five zone model.
-  ///
-  /// The Pen bands are continuous whole-bpm ranges: Z1 starts at 50 % of max
-  /// HR, and each later zone starts one bpm above the previous band's end.
-  List<int> get zoneLowerBounds {
-    final bounds = <int>[0, (maxHr * hrZoneLowerFractions[1]).round()];
-    for (var zone = 1; zone <= 4; zone++) {
-      final end = zone == 1
-          ? (maxHr * hrZoneLowerFractions[2]).round() - 1
-          : (maxHr * hrZoneLowerFractions[zone + 1]).round();
-      bounds.add(end + 1);
-    }
-    return bounds;
-  }
+  List<int> get zoneLowerBounds => hrZoneLowerBounds(maxHr);
 
   /// The bpm range of [zone], 1 to 5. The top zone is open ended.
   ({int low, int high}) zoneRange(int zone) {
@@ -1139,13 +1127,7 @@ class ReadyController extends GetxController {
       final profile = await _profile.fetchProfile();
       final birthDate = profile.birthDate;
       if (birthDate == null) return;
-      final today = _now();
-      var age = today.year - birthDate.year;
-      if (today.month < birthDate.month ||
-          (today.month == birthDate.month && today.day < birthDate.day)) {
-        age -= 1;
-      }
-      if (age > 0) _maxHr = 220 - age;
+      _maxHr = maxHrFromBirthDate(birthDate, today: _now());
     } catch (error) {
       AppLogger.instance.log(
         'Ready profile read failed',

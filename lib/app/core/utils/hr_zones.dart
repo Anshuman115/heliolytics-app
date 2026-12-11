@@ -76,3 +76,35 @@ int _zoneFor(int bpm, List<int> bounds) {
   }
   return z;
 }
+
+/// The six zone lower bounds of the app's rest plus five zone model for
+/// [maxHr].
+///
+/// The Pen bands are continuous whole-bpm ranges: Z1 starts at 50 % of max
+/// HR, and each later zone starts one bpm above the previous band's end.
+List<int> hrZoneLowerBounds(int maxHr) {
+  final ref = maxHr <= 0 ? defaultMaxHrFallback : maxHr;
+  final bounds = <int>[0, (ref * hrZoneLowerFractions[1]).round()];
+  for (var zone = 1; zone <= 4; zone++) {
+    final end = zone == 1
+        ? (ref * hrZoneLowerFractions[2]).round() - 1
+        : (ref * hrZoneLowerFractions[zone + 1]).round();
+    bounds.add(end + 1);
+  }
+  return bounds;
+}
+
+/// The zone ordinal of [bpm] among [lowerBounds], from 0 (rest) to 5.
+int hrZoneFor(int bpm, List<int> lowerBounds) => _zoneFor(bpm, lowerBounds);
+
+/// The estimated maximum heart rate from [birthDate] on [today], or null when
+/// the date gives no usable age.
+int? maxHrFromBirthDate(DateTime birthDate, {required DateTime today}) {
+  var age = today.year - birthDate.year;
+  if (today.month < birthDate.month ||
+      (today.month == birthDate.month && today.day < birthDate.day)) {
+    age -= 1;
+  }
+  if (age <= 0) return null;
+  return 220 - age;
+}

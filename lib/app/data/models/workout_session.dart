@@ -172,6 +172,34 @@ class WorkoutSession {
   @JsonKey(defaultValue: <WorkoutTrackPoint>[])
   final List<WorkoutTrackPoint> gps;
 
+  /// A copy with the live fields the phone changes as the workout runs.
+  WorkoutSession copyWith({
+    WorkoutSessionState? state,
+    DateTime? endedAt,
+    int? distanceM,
+    int? paceSecPerKm,
+    int? elapsedSec,
+    int? steps,
+    List<WorkoutLap>? laps,
+    List<WorkoutPause>? pauses,
+    List<WorkoutTrackPoint>? gps,
+  }) {
+    return WorkoutSession(
+      id: id,
+      sportId: sportId,
+      state: state ?? this.state,
+      startedAt: startedAt,
+      endedAt: endedAt ?? this.endedAt,
+      distanceM: distanceM ?? this.distanceM,
+      paceSecPerKm: paceSecPerKm ?? this.paceSecPerKm,
+      elapsedSec: elapsedSec ?? this.elapsedSec,
+      steps: steps ?? this.steps,
+      laps: laps ?? this.laps,
+      pauses: pauses ?? this.pauses,
+      gps: gps ?? this.gps,
+    );
+  }
+
   /// The body the phone sends to `PUT /api/workouts/{clientId}`.
   ///
   /// The request names the track points `samples` and carries the `clientId`

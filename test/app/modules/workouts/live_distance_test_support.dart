@@ -1,0 +1,239 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show FlutterError;
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/data/models/workout_setup.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/app/modules/workouts/controllers/live_distance_controller.dart';
+
+/// A clock the tests move by hand.
+class TestClock {
+  TestClock([DateTime? start]) : now = start ?? DateTime.utc(2026, 12, 11, 9);
+
+  DateTime now;
+
+  void advance(Duration duration) => now = now.add(duration);
+}
+
+class MockLiveHrService extends Mock implements LiveHrService {}
+
+class MockWorkoutSessionService extends Mock implements WorkoutSessionService {}
+
+class MockBandSessionService extends Mock implements BandSessionService {}
+
+class MockWorkoutSetupStorage extends Mock implements WorkoutSetupStorage {}
+
+class MockConnectivityState extends Mock implements ConnectivityState {}
+
+class MockNotesService extends Mock implements NotesService {}
+
+class MockProfileService extends Mock implements ProfileService {}
+
+const String liveCapabilityAsset =
+    'assets/fixtures/capabilities/workout-recording.json';
+const String liveRouteAsset = 'assets/fixtures/routes/workout-session.json';
+
+/// The capability fixture the recorder runs on, with the values a test needs
+/// changed.
+String recordingFixture({
+  int accuracyM = 4,
+  bool finding = false,
+  int stillSinceSec = 482,
+  int elapsedSec = 1476,
+  int distanceM = 4320,
+  int paceSecPerKm = 342,
+}) => jsonEncode({
+  'elapsedSec': elapsedSec,
+  'distanceM': distanceM,
+  'paceSecPerKm': paceSecPerKm,
+  'avgPaceSecPerKm': 341,
+  'steps': 3020,
+  'kcal': 238,
+  'avgHr': 148,
+  'findingAvgHr': 141,
+  'autoPauseAfterSec': 480,
+  'stillSinceSec': stillSinceSec,
+  'gps': {
+    'accuracyM': accuracyM,
+    'finding': finding,
+    'findingElapsedSec': 42,
+    'track': [
+      {'atSec': 0, 'lat': 12.9710, 'lng': 77.5940},
+      {'atSec': 300, 'lat': 12.9722, 'lng': 77.5951},
+    ],
+  },
+  'stepsEstimate': {'distanceM': 4300, 'paceSecPerKm': 350},
+  'laps': [
+    {'sec': 482},
+    {'sec': 471},
+    {'sec': 463},
+  ],
+});
+
+WorkoutRecorderService recorderFor(TestClock clock, {String? fixture}) {
+  final source = fixture ?? recordingFixture();
+  return WorkoutRecorderService(
+    fixtures: FixtureStore(bundle: MemoryBundle({liveCapabilityAsset: source})),
+    now: () => clock.now,
+  );
+}
+
+/// A controller wired to mocks and a real recorder over a memory fixture.
+class LiveDistanceFixture {
+  LiveDistanceFixture._({
+    required this.clock,
+    required this.live,
+    required this.offline,
+    required this.liveHr,
+    required this.uploader,
+    required this.band,
+    required this.setupStorage,
+    required this.connectivity,
+    required this.notes,
+    required this.profile,
+    required this.recorder,
+    required this.controller,
+  });
+
+  final TestClock clock;
+  final Rx<LiveHrState> live;
+  final RxBool offline;
+  final MockLiveHrService liveHr;
+  final MockWorkoutSessionService uploader;
+  final MockBandSessionService band;
+  final MockWorkoutSetupStorage setupStorage;
+  final MockConnectivityState connectivity;
+  final MockNotesService notes;
+  final MockProfileService profile;
+  final WorkoutRecorderService recorder;
+  final LiveDistanceController controller;
+
+  static LiveDistanceFixture create({
+    String? fixture,
+    int bpm = 152,
+    bool offline = false,
+    bool locationAllowed = true,
+    TestClock? clock,
+    WorkoutSetup? setup,
+    DayNotes? dayNotes,
+  }) {
+    final liveHr = MockLiveHrService();
+    final uploader = MockWorkoutSessionService();
+    final band = MockBandSessionService();
+    final setupStorage = MockWorkoutSetupStorage();
+    final connectivity = MockConnectivityState();
+    final notes = MockNotesService();
+    final profile = MockProfileService();
+    final time = clock ?? TestClock();
+    final live = Rx<LiveHrState>(
+      LiveHrState(phase: LiveHrPhase.fresh, bpm: bpm, sampledAt: time.now),
+    );
+    final offlineState = RxBool(offline);
+
+    when(() => liveHr.state).thenReturn(live);
+    when(() => liveHr.startMonitoring()).thenAnswer((_) async {});
+    when(() => liveHr.stopMonitoring()).thenAnswer((_) async {});
+    when(() => uploader.upsert(any(), any())).thenAnswer(
+      (invocation) async => invocation.positionalArguments[1] as WorkoutSession,
+    );
+    when(() => band.savedBattery()).thenAnswer((_) async => 84);
+    when(() => setupStorage.read(any())).thenAnswer(
+      (_) async =>
+          setup ??
+          const WorkoutSetup(
+            goal: DistanceGoal.distance,
+            distanceM: 8000,
+            outdoor: true,
+          ),
+    );
+    when(() => connectivity.offline).thenReturn(offlineState);
+    when(
+      () => notes.fetchDay(any()),
+    ).thenAnswer((_) async => dayNotes ?? livedistanceNotes());
+    when(() => profile.fetchProfile()).thenAnswer(
+      (_) async => UserProfileDetails(birthDate: DateTime.utc(1992, 6, 15)),
+    );
+
+    final recorder = recorderFor(time, fixture: fixture);
+    final controller = LiveDistanceController(
+      sport: sportById('run')!,
+      recorder: recorder,
+      liveHr: liveHr,
+      uploader: uploader,
+      band: band,
+      setupStorage: setupStorage,
+      connectivity: connectivity,
+      notes: notes,
+      profile: profile,
+      now: () => time.now,
+      locationAllowed: () async => locationAllowed,
+      requestLocationPermission: () async => true,
+    );
+
+    return LiveDistanceFixture._(
+      clock: time,
+      live: live,
+      offline: offlineState,
+      liveHr: liveHr,
+      uploader: uploader,
+      band: band,
+      setupStorage: setupStorage,
+      connectivity: connectivity,
+      notes: notes,
+      profile: profile,
+      recorder: recorder,
+      controller: controller,
+    );
+  }
+}
+
+/// Every hand-note slot the row draws, with a distinct line.
+DayNotes livedistanceNotes() => const DayNotes(
+  dayKey: '2026-12-11',
+  notes: {
+    'workouts.live-distance.00-recording': 'smooth',
+    'workouts.live-distance.01-paused': 'breathe',
+    'workouts.live-distance.03-hold-to-stop': 'smooth',
+    'workouts.live-distance.04-gps-weak': 'weak GPS',
+    'workouts.live-distance.05-looks-like-you-stopped':
+        'near resting heart rate',
+    'workouts.live-distance.07-finding-gps': 'almost there',
+    'workouts.live-distance.10-location-off': "phone can't see you",
+  },
+);
+
+class MemoryBundle extends CachingAssetBundle {
+  MemoryBundle(this.values);
+
+  final Map<String, String> values;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = values[key];
+    if (value == null) {
+      throw FlutterError('Unable to load asset: $key');
+    }
+    return ByteData.sublistView(utf8.encode(value));
+  }
+}
+
+/// The bundled capability fixture as a bundle, for the recorder's own tests.
+MemoryBundle bundledCapability() => MemoryBundle({
+  liveCapabilityAsset: File(liveCapabilityAsset).readAsStringSync(),
+});

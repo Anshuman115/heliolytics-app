@@ -1,0 +1,30 @@
+{
+  "elapsedSec": 1476,
+  "distanceM": 4320,
+  "paceSecPerKm": 342,
+  "avgPaceSecPerKm": 341,
+  "steps": 3020,
+  "kcal": 238,
+  "avgHr": 148,
+  "findingAvgHr": 141,
+  "autoPauseAfterSec": 480,
+  "stillSinceSec": 482,
+  "gps": {
+    "accuracyM": 4,
+    "finding": false,
+    "findingElapsedSec": 42,
+    "track": [
+      { "atSec": 0, "lat": 12.9710, "lng": 77.5940 },
+      { "atSec": 300, "lat": 12.9722, "lng": 77.5951 },
+      { "atSec": 600, "lat": 12.9731, "lng": 77.5964 },
+      { "atSec": 900, "lat": 12.9724, "lng": 77.5978 },
+      { "atSec": 1200, "lat": 12.9712, "lng": 77.5971 },
+      { "atSec": 1470, "lat": 12.9706, "lng": 77.5958 }
+    ]
+  },
+  "stepsEstimate": {
+    "distanceM": 4300,
+    "paceSecPerKm": 350
+  },
+  "laps": [{ "sec": 482 }, { "sec": 471 }, { "sec": 463 }]
+}
