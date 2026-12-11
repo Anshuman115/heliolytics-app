@@ -43,6 +43,38 @@ class NightBar {
   final double width;
 }
 
+/// One load's request and its timeout. The timer belongs to the load that
+/// started it, so a reply or a timeout from an older load never cancels a
+/// newer load's timer.
+class _NightRead {
+  _NightRead(Duration timeout) {
+    _timer = Timer(timeout, () {
+      if (!_waiting.isCompleted) {
+        _waiting.completeError(TimeoutException('night load timed out'));
+      }
+    });
+  }
+
+  final Completer<SleepDaySummary> _waiting = Completer<SleepDaySummary>();
+  late final Timer _timer;
+
+  Future<SleepDaySummary> get future => _waiting.future;
+
+  /// Settles this load with [night], cancelling only its own timer.
+  void complete(SleepDaySummary night) {
+    _timer.cancel();
+    if (!_waiting.isCompleted) _waiting.complete(night);
+  }
+
+  /// Settles this load with [error], cancelling only its own timer.
+  void fail(Object error, StackTrace stack) {
+    _timer.cancel();
+    if (!_waiting.isCompleted) _waiting.completeError(error, stack);
+  }
+
+  void cancel() => _timer.cancel();
+}
+
 /// Day details › Night: the night's score, its stage timeline, the stage
 /// minutes, the night's signals, sleep stress and any naps.
 class NightController extends GetxController {
@@ -78,7 +110,7 @@ class NightController extends GetxController {
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
 
-  Timer? _guard;
+  _NightRead? _read;
   final Rxn<SleepDaySummary> summary = Rxn<SleepDaySummary>();
 
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
@@ -112,17 +144,22 @@ class NightController extends GetxController {
   Future<void> load() async {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
-    final notes = _readNotes();
+    final notes = _readNotes(generation);
+    final read = _NightRead(timeout);
+    _read = read;
     try {
-      final read = await _guarded();
+      unawaited(
+        _trends.sleepDay(dayKey).then(read.complete, onError: read.fail),
+      );
+      final night = await read.future;
       if (generation != _generation) return;
-      if (read.mainSession == null) {
+      if (night.mainSession == null) {
         await _readDeleted(generation);
         if (generation != _generation) return;
       } else {
         deletedSleep.value = null;
       }
-      summary.value = read;
+      summary.value = night;
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _generation) return;
@@ -133,6 +170,7 @@ class NightController extends GetxController {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;
     } finally {
+      read.cancel();
       await notes;
     }
   }
@@ -161,35 +199,11 @@ class NightController extends GetxController {
     }
   }
 
-  /// Reads the night, giving up after [timeout]. The wait timer is cancelled
-  /// when the night arrives and when the controller closes, so a page that
-  /// leaves mid request leaves no timer behind.
-  Future<SleepDaySummary> _guarded() {
-    final waiting = Completer<SleepDaySummary>();
-    _guard?.cancel();
-    _guard = Timer(timeout, () {
-      if (!waiting.isCompleted) {
-        waiting.completeError(TimeoutException('night load timed out'));
-      }
-    });
-    _trends
-        .sleepDay(dayKey)
-        .then(
-          (night) {
-            _guard?.cancel();
-            if (!waiting.isCompleted) waiting.complete(night);
-          },
-          onError: (Object error, StackTrace stack) {
-            _guard?.cancel();
-            if (!waiting.isCompleted) waiting.completeError(error, stack);
-          },
-        );
-    return waiting.future;
-  }
-
   @override
   void onClose() {
-    _guard?.cancel();
+    // A read that lands after the page closes writes nothing.
+    _generation++;
+    _read?.cancel();
     unawaited(_changes?.cancel());
     super.onClose();
   }
@@ -329,9 +343,11 @@ class NightController extends GetxController {
   /// Opens the Night vitals row for this night's day.
   void openVitals() => Get.toNamed<void>(Routes.nightVitals(dayKey));
 
-  Future<void> _readNotes() async {
+  Future<void> _readNotes(int generation) async {
     try {
-      dayNotes.value = await _notes.fetchDay(dayKey);
+      final notes = await _notes.fetchDay(dayKey);
+      if (generation != _generation) return;
+      dayNotes.value = notes;
     } catch (error) {
       AppLogger.instance.log('Night notes failed', tag: 'night', error: error);
     }

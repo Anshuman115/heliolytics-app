@@ -342,6 +342,10 @@ class DeleteSleepFixture {
   final MockNotesService _notes = MockNotesService();
   final MockTrendsService _trends = MockTrendsService();
 
+  /// The sleep service the fixture answers with, for a test that changes one
+  /// reply.
+  MockSleepService get sleep => _sleep;
+
   /// The night page behind the sheet. Once the night is deleted it draws the
   /// deleted state, so it gets its own services rather than the sheet's.
   NightController nightPage() {

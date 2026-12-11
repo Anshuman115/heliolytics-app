@@ -156,6 +156,9 @@ class SleepScoreFixture {
       () => sleep.fetchDay(any()),
     ).thenAnswer((_) async => night ?? (throw StateError('no day')));
     when(() => notes.fetchDay(any())).thenAnswer((_) async => _notes());
+    when(
+      () => sleep.changes,
+    ).thenAnswer((_) => const Stream<String>.empty());
     final controller = SleepScoreController(
       dayKey: dayKey,
       sleep: sleep,

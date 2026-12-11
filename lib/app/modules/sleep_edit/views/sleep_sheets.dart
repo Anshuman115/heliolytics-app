@@ -174,12 +174,20 @@ class SleepSheetButtons extends StatelessWidget {
     required this.confirmIcon,
     required this.onCancel,
     required this.onConfirm,
+    this.cancelDisabled = false,
+    this.confirmDisabled = false,
   });
 
   final String confirmLabel;
   final IconData confirmIcon;
   final VoidCallback onCancel;
   final VoidCallback onConfirm;
+
+  /// Draws the cancel button disabled, for a write that must not be left.
+  final bool cancelDisabled;
+
+  /// Draws the confirm button disabled while its write runs.
+  final bool confirmDisabled;
 
   @override
   Widget build(BuildContext context) {
@@ -190,6 +198,7 @@ class SleepSheetButtons extends StatelessWidget {
           child: TdButton(
             label: SleepEditCopy.cancel,
             kind: ButtonKind.secondary,
+            disabled: cancelDisabled,
             onPressed: onCancel,
           ),
         ),
@@ -197,6 +206,7 @@ class SleepSheetButtons extends StatelessWidget {
           child: TdButton(
             label: confirmLabel,
             icon: confirmIcon,
+            disabled: confirmDisabled,
             onPressed: onConfirm,
           ),
         ),
@@ -283,10 +293,18 @@ class RestoreSleepSheet extends StatelessWidget {
   final DeleteSleepController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _sheet(context));
+
+  /// The sheet's content. The reads here rebuild it while a restore runs and
+  /// when one fails.
+  Widget _sheet(BuildContext context) {
+    final colors = context.td;
     final item = controller.selected.value;
     if (item == null) return const SizedBox.shrink();
     final day = SleepEditCopy.rowDay(item.dayKey, item.nap);
+    final score = item.score;
+    final failed = controller.restoreFailed.value;
+    final restoring = controller.restoring.value;
     return SleepSheet(
       children: [
         const SleepSheetTitle(
@@ -296,25 +314,43 @@ class RestoreSleepSheet extends StatelessWidget {
         SleepSheetLine(
           label: SleepEditCopy.sheetLine(day, item.start, item.end),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: TdSize.sp6,
-          children: [
-            const SleepSheetEffect(
-              icon: TdIcons.check,
-              label: SleepEditCopy.countsInTotals,
-            ),
-            SleepSheetEffect(
-              icon: TdIcons.gauge,
-              label: SleepEditCopy.scoreBack(item.score ?? 0),
-            ),
-          ],
-        ),
+        if (failed)
+          TdBanner(
+            icon: TdIcons.cloudOff,
+            title: SleepEditCopy.couldNotRestore,
+            subtitle: SleepEditCopy.nothingChanged,
+            actionLabel: SleepEditCopy.retry,
+            onAction: controller.restore,
+            size: TdBannerSize.problem,
+            tone: TdBannerTone.accent,
+            radius: TdSize.r22,
+            actionColor: colors.ac,
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: TdSize.sp6,
+            children: [
+              const SleepSheetEffect(
+                icon: TdIcons.check,
+                label: SleepEditCopy.countsInTotals,
+              ),
+              // The server sends no score for a nap, so the sheet leaves the
+              // score effect out rather than showing a made up number.
+              if (score != null)
+                SleepSheetEffect(
+                  icon: TdIcons.gauge,
+                  label: SleepEditCopy.scoreBack(score),
+                ),
+            ],
+          ),
         SleepSheetButtons(
           confirmLabel: SleepEditCopy.restore,
           confirmIcon: TdIcons.rotateCcw,
           onCancel: controller.closeRestore,
           onConfirm: controller.restore,
+          cancelDisabled: restoring,
+          confirmDisabled: restoring,
         ),
       ],
     );

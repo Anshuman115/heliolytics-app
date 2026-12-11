@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -110,7 +111,12 @@ void main() {
     notes = _MockNotesService();
     when(() => sleep.fetchDay(_dayKey)).thenAnswer((_) async => _day());
     when(() => notes.fetchDay(_dayKey)).thenAnswer((_) async => _notes());
+    when(
+      () => sleep.changes,
+    ).thenAnswer((_) => const Stream<String>.empty());
   });
+
+  tearDown(Get.reset);
 
   SleepScoreController newController() =>
       SleepScoreController(dayKey: _dayKey, sleep: sleep, notes: notes);
@@ -227,6 +233,102 @@ void main() {
 
     expect(controller.pageState, SleepScorePageState.rated);
     expect(controller.note, isNull);
+  });
+
+  group('the change stream', () {
+    test('reloads the score for its own day', () async {
+      final feed = StreamController<String>.broadcast();
+      addTearDown(feed.close);
+      when(() => sleep.changes).thenAnswer((_) => feed.stream);
+      var scores = 0;
+      when(() => sleep.fetchScore(_dayKey)).thenAnswer(
+        (_) async => _score(score: scores++ == 0 ? 86 : 74),
+      );
+      final controller = newController();
+      Get.put(controller);
+      await pumpEventQueue();
+      expect(controller.score.value?.score, 86);
+
+      feed.add(_dayKey);
+      await pumpEventQueue();
+
+      expect(controller.score.value?.score, 74);
+      expect(controller.pageState, SleepScorePageState.rated);
+    });
+
+    test('leaves the score alone for another day', () async {
+      final feed = StreamController<String>.broadcast();
+      addTearDown(feed.close);
+      when(() => sleep.changes).thenAnswer((_) => feed.stream);
+      var reads = 0;
+      when(() => sleep.fetchScore(_dayKey)).thenAnswer((_) async {
+        reads++;
+        return _score();
+      });
+      final controller = newController();
+      Get.put(controller);
+      await pumpEventQueue();
+      expect(reads, 1);
+
+      feed.add('2026-12-02');
+      await pumpEventQueue();
+
+      expect(reads, 1);
+      expect(controller.score.value?.score, 86);
+    });
+
+    test('reloads to the no-score state when the night loses its score',
+        () async {
+      final feed = StreamController<String>.broadcast();
+      addTearDown(feed.close);
+      when(() => sleep.changes).thenAnswer((_) => feed.stream);
+      var scores = 0;
+      when(() => sleep.fetchScore(_dayKey)).thenAnswer(
+        (_) async => _score(score: scores++ == 0 ? 86 : null),
+      );
+      final controller = newController();
+      Get.put(controller);
+      await pumpEventQueue();
+      expect(controller.pageState, SleepScorePageState.rated);
+
+      feed.add(_dayKey);
+      await pumpEventQueue();
+
+      expect(controller.pageState, SleepScorePageState.noScore);
+      expect(controller.score.value?.score, isNull);
+      expect(controller.note, 'wear it tonight');
+    });
+  });
+
+  test('an older note reply cannot replace the newer note', () async {
+    when(() => sleep.fetchScore(_dayKey)).thenAnswer((_) async => _score());
+    final older = Completer<DayNotes>();
+    final newer = Completer<DayNotes>();
+    var reads = 0;
+    when(() => notes.fetchDay(_dayKey)).thenAnswer((_) {
+      reads++;
+      return reads == 1 ? older.future : newer.future;
+    });
+    final controller = newController();
+
+    final first = controller.load();
+    final second = controller.load();
+    newer.complete(
+      const DayNotes(
+        dayKey: _dayKey,
+        notes: {SleepScoreController.ratedNoteSlot: 'newer'},
+      ),
+    );
+    await second;
+    older.complete(
+      const DayNotes(
+        dayKey: _dayKey,
+        notes: {SleepScoreController.ratedNoteSlot: 'older'},
+      ),
+    );
+    await first;
+
+    expect(controller.note, 'newer');
   });
 
   test('a slower day read cannot replace a newer one', () async {
