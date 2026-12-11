@@ -1,4 +1,5 @@
 import 'package:heliolytics/app/data/models/hrv_sdnn.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 
@@ -25,6 +26,9 @@ class MetricDaySummary {
     this.baseline,
     this.delta,
     this.latestAt,
+    this.hasDay = true,
+    this.band,
+    this.seriesFailed = false,
   });
 
   final String dayKey;
@@ -47,6 +51,19 @@ class MetricDaySummary {
 
   /// Heart rate only: the instant of the latest reading.
   final DateTime? latestAt;
+
+  /// Whether the daily-metrics route has a row for this day. False means no
+  /// metrics were stored, so a null [value] is no day data and not a missing
+  /// reading.
+  final bool hasDay;
+
+  /// The day's served readiness band for the day chip. Null when the day is
+  /// not scored.
+  final ReadinessBand? band;
+
+  /// Whether the minute series request failed. The daily summary stays in
+  /// [value] so the screen can draw it alone.
+  final bool seriesFailed;
 }
 
 /// A metric's range frame (W, M and 6M): the served daily values summarised

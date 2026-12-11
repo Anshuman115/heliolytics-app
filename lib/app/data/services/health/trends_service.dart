@@ -346,12 +346,28 @@ class TrendsService {
   }
 
   /// The HRV day frame: the served RMSSD and the per-minute hrv samples.
+  ///
+  /// A failed minute series keeps the daily summary and sets
+  /// [MetricDaySummary.seriesFailed].
   Future<MetricDaySummary> hrvDay(String dayKey) async {
     final dayFuture = _dailyMetrics.fetchDay(dayKey);
     final seriesFuture = _series.fetchSeriesForDay(dayKey);
     final day = await dayFuture;
-    final samples = _ofSeries(await seriesFuture, HealthSeries.hrv);
-    return _daySummary(dayKey: dayKey, value: day?.hrvRmssd, samples: samples);
+    var seriesFailed = false;
+    var samples = const <HealthSample>[];
+    try {
+      samples = _ofSeries(await seriesFuture, HealthSeries.hrv);
+    } catch (_) {
+      seriesFailed = true;
+    }
+    return _daySummary(
+      dayKey: dayKey,
+      value: day?.hrvRmssd,
+      samples: samples,
+      hasDay: day != null,
+      band: day?.readinessBand,
+      seriesFailed: seriesFailed,
+    );
   }
 
   /// The HRV W, M and 6M frames, from the served daily RMSSD.
@@ -422,7 +438,13 @@ class TrendsService {
     final seriesFuture = _series.fetchSeriesForDay(dayKey);
     final day = await dayFuture;
     final samples = _ofSeries(await seriesFuture, HealthSeries.spo2);
-    return _daySummary(dayKey: dayKey, value: day?.spo2Avg, samples: samples);
+    return _daySummary(
+      dayKey: dayKey,
+      value: day?.spo2Avg,
+      samples: samples,
+      hasDay: day != null,
+      band: day?.readinessBand,
+    );
   }
 
   /// The SpO2 W, M and 6M frames.
@@ -441,7 +463,13 @@ class TrendsService {
     final seriesFuture = _series.fetchSeriesForDay(dayKey);
     final day = await dayFuture;
     final samples = _ofSeries(await seriesFuture, HealthSeries.resp);
-    return _daySummary(dayKey: dayKey, value: day?.respRate, samples: samples);
+    return _daySummary(
+      dayKey: dayKey,
+      value: day?.respRate,
+      samples: samples,
+      hasDay: day != null,
+      band: day?.readinessBand,
+    );
   }
 
   /// The Breath W, M and 6M frames.
@@ -489,6 +517,8 @@ class TrendsService {
         value: day?.skinTempDeviationC,
         samples: samples,
         baseline: baseline,
+        hasDay: day != null,
+        band: day?.readinessBand,
       ),
       nightsInRange: nights == 0 ? null : nightsInRange,
     );
@@ -830,6 +860,9 @@ class TrendsService {
     required List<HealthSample> samples,
     double? baseline,
     double? delta,
+    bool hasDay = true,
+    ReadinessBand? band,
+    bool seriesFailed = false,
   }) {
     final values = [for (final sample in samples) sample.value];
     return MetricDaySummary(
@@ -848,6 +881,9 @@ class TrendsService {
       ],
       baseline: baseline,
       delta: delta,
+      hasDay: hasDay,
+      band: band,
+      seriesFailed: seriesFailed,
     );
   }
 

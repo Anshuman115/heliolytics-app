@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
@@ -67,9 +67,9 @@ void main() {
       expect(trend.points.last.value, 46);
     });
 
-    test('a series failure is reported and never filled in', () async {
+    test('a series failure keeps the daily summary and flags it', () async {
       final mocked = _mockDio();
-      _mockDaily(mocked, [_dailyDay(_dayKey, hrv: 52)]);
+      _mockDaily(mocked, [_dailyDay(_dayKey, hrv: 52, band: 'good')]);
       mocked.adapter.onGet(
         '$_baseUrl/api/metrics/series?from=$_dayKey&to=$_dayKey',
         (server) => server.reply(500, {
@@ -77,16 +77,44 @@ void main() {
         }),
       );
 
-      await expectLater(
-        _service(mocked.dio).hrvDay(_dayKey),
-        throwsA(
-          isA<ApiException>().having(
-            (error) => error.type,
-            'type',
-            ApiFailureType.serverError,
-          ),
-        ),
+      final day = await _service(mocked.dio).hrvDay(_dayKey);
+
+      expect(day.value, 52);
+      expect(day.seriesFailed, isTrue);
+      expect(day.average, isNull);
+      expect(day.points, 0);
+      expect(day.chart, isEmpty);
+      expect(day.hasDay, isTrue);
+      expect(day.band, ReadinessBand.good);
+    });
+
+    test('a day without a daily row is no day data, not a missing reading',
+        () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {'days': const []}),
       );
+      _mockSeries(mocked, _dayKey, _dayKey, const []);
+
+      final day = await _service(mocked.dio).hrvDay(_dayKey);
+
+      expect(day.value, isNull);
+      expect(day.hasDay, isFalse);
+      expect(day.band, isNull);
+      expect(day.seriesFailed, isFalse);
+    });
+
+    test('a stored day without an HRV reading keeps hasDay true', () async {
+      final mocked = _mockDio();
+      _mockDaily(mocked, [_dailyDay(_dayKey)]);
+      _mockSeries(mocked, _dayKey, _dayKey, const []);
+
+      final day = await _service(mocked.dio).hrvDay(_dayKey);
+
+      expect(day.value, isNull);
+      expect(day.hasDay, isTrue);
+      expect(day.points, 0);
     });
   });
 
@@ -344,6 +372,7 @@ Map<String, dynamic> _dailyDay(
   double? spo2,
   double? resp,
   Map<String, dynamic>? sdnn,
+  String? band,
 }) => {
   'dayKey': dayKey,
   'hrvRmssd': hrv,
@@ -351,6 +380,7 @@ Map<String, dynamic> _dailyDay(
   'restingHr': restingHr,
   'spo2Avg': spo2,
   'respRate': resp,
+  'readinessBand': band,
 };
 
 Map<String, dynamic> _series(
