@@ -6,16 +6,19 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
 
 /// The day every fixture draws: Monday 30 November 2026 in Pen.
@@ -33,13 +36,20 @@ DateTime healthIst(int hour, int minute) => DateTime.utc(
 /// A wall clock minute on [dayKey], IST.
 DateTime healthIstOn(String dayKey, int hour, int minute) {
   final parts = dayKey.split("-").map(int.parse).toList();
-  return DateTime.utc(parts[0], parts[1], parts[2], hour, minute)
-      .subtract(const Duration(hours: 5, minutes: 30));
+  return DateTime.utc(
+    parts[0],
+    parts[1],
+    parts[2],
+    hour,
+    minute,
+  ).subtract(const Duration(hours: 5, minutes: 30));
 }
 
 class MockEnergyService extends Mock implements EnergyService {}
 
 class MockStepsService extends Mock implements StepsService {}
+
+class MockHealthMetricsService extends Mock implements HealthMetricsService {}
 
 class MockSleepService extends Mock implements SleepService {}
 
@@ -209,25 +219,20 @@ class EnergyFixture {
   factory EnergyFixture.dayCurve({
     String? note = "a good charge",
     int now = 62,
-  }) =>
-      EnergyFixture._(
-        day: EnergyDay(
-          dayKey: healthDayKey,
-          now: now,
-          recharged: 54,
-          drained: 26,
-          series: _curve(waking: 88, now: now, start: 46),
-          drainSplit: const EnergyDrainSplit(
-            movement: 14,
-            stress: 7,
-            awake: 5,
-          ),
-          rechargeSplit: const EnergyRechargeSplit(sleep: 48, calmRest: 6),
-          waking30: _waking30(88),
-        ),
-        note: note,
-        sleep: healthSleep(),
-      );
+  }) => EnergyFixture._(
+    day: EnergyDay(
+      dayKey: healthDayKey,
+      now: now,
+      recharged: 54,
+      drained: 26,
+      series: _curve(waking: 88, now: now, start: 46),
+      drainSplit: const EnergyDrainSplit(movement: 14, stress: 7, awake: 5),
+      rechargeSplit: const EnergyRechargeSplit(sleep: 48, calmRest: 6),
+      waking30: _waking30(88),
+    ),
+    note: note,
+    sleep: healthSleep(),
+  );
 
   /// 18 now, the low chip and the rest-early note.
   factory EnergyFixture.low({String? note = "rest early tonight"}) =>
@@ -245,11 +250,7 @@ class EnergyFixture {
             dayKey: "2026-12-03",
             endsAt: "18:00",
           ),
-          drainSplit: const EnergyDrainSplit(
-            movement: 8,
-            stress: 9,
-            awake: 4,
-          ),
+          drainSplit: const EnergyDrainSplit(movement: 8, stress: 9, awake: 4),
           rechargeSplit: const EnergyRechargeSplit(sleep: 18, calmRest: 3),
           waking30: _waking30(39),
         ),
@@ -388,49 +389,47 @@ class StepsFixture {
   factory StepsFixture.hourlyBars({
     String? note = "ahead of usual",
     int steps = 7480,
-  }) =>
-      StepsFixture._(
-        day: StepsDay(
-          dayKey: healthDayKey,
-          hourly: _hours({7: 6000, 8: 700, 12: 500}),
-          goal: 10000,
-          usualByNow: 6100,
-          totals30: _totals30(steps),
-          asOfAt: healthIst(15, 10),
-        ),
-        steps: steps,
-        note: note,
-      );
-
-  /// 11,240 against the goal met at 18:32.
-  factory StepsFixture.goalMet({String? note = 'an easy win'}) => StepsFixture._(
+  }) => StepsFixture._(
     day: StepsDay(
       dayKey: healthDayKey,
-      hourly: _hours({
-        7: 6000,
-        8: 700,
-        12: 500,
-        16: 280,
-        17: 350,
-        18: 2400,
-        19: 700,
-        20: 420,
-        21: 280,
-      }),
+      hourly: _hours({7: 6000, 8: 700, 12: 500}),
       goal: 10000,
-      goalMetAt: healthIst(18, 32),
       usualByNow: 6100,
-      totals30: _totals30(11240),
-      asOfAt: healthIst(21, 30),
+      totals30: _totals30(steps),
+      asOfAt: healthIst(15, 10),
     ),
-    steps: 11240,
+    steps: steps,
     note: note,
   );
 
+  /// 11,240 against the goal met at 18:32.
+  factory StepsFixture.goalMet({String? note = 'an easy win'}) =>
+      StepsFixture._(
+        day: StepsDay(
+          dayKey: healthDayKey,
+          hourly: _hours({
+            7: 6000,
+            8: 700,
+            12: 500,
+            16: 280,
+            17: 350,
+            18: 2400,
+            19: 700,
+            20: 420,
+            21: 280,
+          }),
+          goal: 10000,
+          goalMetAt: healthIst(18, 32),
+          usualByNow: 6100,
+          totals30: _totals30(11240),
+          asOfAt: healthIst(21, 30),
+        ),
+        steps: 11240,
+        note: note,
+      );
+
   /// 2,860 against the 6,100 usual by 15:10.
-  factory StepsFixture.behindUsual({
-    String? note = "a short walk helps",
-  }) =>
+  factory StepsFixture.behindUsual({String? note = "a short walk helps"}) =>
       StepsFixture._(
         dayKey: "2026-12-03",
         day: StepsDay(
@@ -510,9 +509,9 @@ class StepsFixture {
       }
       return healthNotes(note, slot: StepsController.noteSlot);
     });
-    when(() => metrics.fetchDay(any())).thenAnswer(
-      (_) async => DayMetric(dayKey: dayKey, steps: steps),
-    );
+    when(
+      () => metrics.fetchDay(any()),
+    ).thenAnswer((_) async => DayMetric(dayKey: dayKey, steps: steps));
     if (pending) {
       when(
         () => stepsService.fetchDay(dayKey),
@@ -525,9 +524,7 @@ class StepsFixture {
         ),
       );
     } else {
-      when(() => stepsService.fetchDay(any())).thenAnswer(
-        (_) async => day!,
-      );
+      when(() => stepsService.fetchDay(any())).thenAnswer((_) async => day!);
     }
     final saved = offlineAt;
     if (saved != null) connectivity.markSavedCopy(saved);
@@ -546,3 +543,151 @@ class StepsFixture {
 List<int> _hours(Map<int, int> values) => [
   for (var hour = 0; hour < 24; hour++) values[hour] ?? 0,
 ];
+
+/// The 30 day classes Pen's Floors strip draws, oldest first.
+const List<String> _penFloorBands = [
+  'close',
+  'met',
+  'close',
+  'met',
+  'met',
+  'close',
+  'close',
+  'close',
+  'met',
+  'met',
+  'close',
+  'low',
+  'close',
+  'met',
+  'met',
+  'met',
+  'close',
+  'close',
+  'met',
+  'close',
+  'close',
+  'met',
+  'met',
+  'met',
+  'close',
+  'close',
+  'met',
+  'met',
+  'close',
+  'met',
+];
+
+List<FloorsDayTotal> _floorTotals30(int todayFloors, {String? todayBand}) => [
+  for (var index = 0; index < _penFloorBands.length; index++)
+    FloorsDayTotal(
+      dayKey: _dayKeyAt(index),
+      floors: index == _penFloorBands.length - 1 ? todayFloors : 2 + index % 9,
+      classification: index == _penFloorBands.length - 1
+          ? todayBand ?? _penFloorBands[index]
+          : _penFloorBands[index],
+    ),
+];
+
+List<FloorsHour> _floorHours(Map<int, int> values) => [
+  for (var hour = 0; hour < 24; hour++)
+    FloorsHour(hour: hour, floors: values[hour] ?? 0),
+];
+
+/// Builds the Floors data for one Pen state over mock services.
+class FloorsFixture {
+  FloorsFixture._({
+    this.day,
+    this.note,
+    this.failing = false,
+    this.pending = false,
+    this.notesFail = false,
+  });
+
+  /// 12 against the goal of 10, met at 09:42 and recorded to 15:10.
+  factory FloorsFixture.loaded({String? note}) => FloorsFixture._(
+    day: FloorsDay(
+      dayKey: healthDayKey,
+      total: 12,
+      goal: 10,
+      goalMetAt: healthIst(9, 42),
+      asOfAt: healthIst(15, 10),
+      hourly: _floorHours({6: 1, 7: 3, 8: 2, 9: 1, 12: 1, 17: 2, 18: 1, 19: 1}),
+      totals30: _floorTotals30(12),
+    ),
+    note: note,
+  );
+
+  /// A recorded day with no floors.
+  factory FloorsFixture.flatDay({String? note = 'flat day'}) => FloorsFixture._(
+    day: FloorsDay(
+      dayKey: healthDayKey,
+      total: 0,
+      goal: 10,
+      asOfAt: healthIst(15, 10),
+      hourly: _floorHours({}),
+      totals30: _floorTotals30(0, todayBand: 'low'),
+    ),
+    note: note,
+  );
+
+  /// The strap has never supplied floors.
+  factory FloorsFixture.neverCounted() =>
+      FloorsFixture._(day: const FloorsDay(dayKey: healthDayKey));
+
+  factory FloorsFixture.failed({String? note = 'cloud is quiet'}) =>
+      FloorsFixture._(failing: true, note: note);
+
+  factory FloorsFixture.loading() => FloorsFixture._(pending: true);
+
+  /// A failed note read on an otherwise loaded day.
+  factory FloorsFixture.notesFail() {
+    final fixture = FloorsFixture.loaded();
+    return FloorsFixture._(day: fixture.day, notesFail: true);
+  }
+
+  final FloorsDay? day;
+  final String? note;
+  final bool failing;
+  final bool pending;
+  final bool notesFail;
+
+  /// The day every Floors frame draws.
+  String get dayKey => healthDayKey;
+
+  final MockHealthMetricsService health = MockHealthMetricsService();
+  final MockNotesService notes = MockNotesService();
+
+  FloorsController put() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: FloorsController.noteSlot);
+    });
+    if (pending) {
+      when(
+        () => health.fetchFloors(dayKey),
+      ).thenAnswer((_) => Completer<FloorsDay>().future);
+    } else if (failing) {
+      when(() => health.fetchFloors(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/floors',
+        ),
+      );
+    } else {
+      when(() => health.fetchFloors(any())).thenAnswer((_) async => day!);
+    }
+    final controller = FloorsController(
+      dayKey: dayKey,
+      health: health,
+      notes: notes,
+    );
+    Get.put(controller);
+    return controller;
+  }
+}

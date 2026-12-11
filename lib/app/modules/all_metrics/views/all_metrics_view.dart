@@ -321,7 +321,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
         controller.query.value.trim().isNotEmpty &&
         controller.visibleGroups.length == 1 &&
         controller.visibleGroups.first.rows.length == 1;
-    final route = _dayRoute(id);
+    final route = allMetricsDayRoute(id, controller.selectedDayKey);
     final trend = _trendId(id);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -726,14 +726,6 @@ class AllMetricsView extends GetView<AllMetricsController> {
   Widget _keyboard(BuildContext context) =>
       _AllMetricsKeyboard(controller: controller);
 
-  /// The day pages the row opens, or null when the row is a Trends link.
-  String? _dayRoute(AllMetricId id) => switch (id) {
-    AllMetricId.recovery ||
-    AllMetricId.recoveryTime => Routes.recovery(controller.selectedDayKey),
-    AllMetricId.stress => Routes.stress(controller.selectedDayKey),
-    _ => null,
-  };
-
   /// The Trends link id the old metric page used for the row.
   String? _trendId(AllMetricId id) => switch (id) {
     AllMetricId.sleep => 'sleep',
@@ -749,7 +741,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
   };
 
   void _open(AllMetricId id) {
-    final route = _dayRoute(id);
+    final route = allMetricsDayRoute(id, controller.selectedDayKey);
     if (route != null) {
       Get.toNamed<void>(route);
       return;
@@ -763,6 +755,16 @@ class AllMetricsView extends GetView<AllMetricsController> {
     );
   }
 }
+
+/// The day page a row opens for [dayKey], or null when the row is a Trends
+/// link or has no detail page yet.
+String? allMetricsDayRoute(AllMetricId id, String dayKey) => switch (id) {
+  AllMetricId.recovery || AllMetricId.recoveryTime => Routes.recovery(dayKey),
+  AllMetricId.energy => Routes.energy(dayKey),
+  AllMetricId.steps => Routes.steps(dayKey),
+  AllMetricId.stress => Routes.stress(dayKey),
+  _ => null,
+};
 
 TextStyle _sans(
   double size,

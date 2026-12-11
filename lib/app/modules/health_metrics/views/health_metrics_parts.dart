@@ -228,6 +228,7 @@ class HealthMetricsHero extends StatelessWidget {
     this.unit,
     this.chip,
     this.dashed = false,
+    this.measure = true,
   });
 
   final String caption;
@@ -241,6 +242,11 @@ class HealthMetricsHero extends StatelessWidget {
 
   /// Draws six dashes in place of a number the server does not have yet.
   final bool dashed;
+
+  /// Whether the number and the chip are measured to pick the text size. A
+  /// row whose number is always short can skip it, which keeps its page free
+  /// of layout callbacks for the screen's intrinsic measurement.
+  final bool measure;
 
   /// The two number sizes Pen picks: the display size while the number and
   /// its pill fit the 328 px row, the smaller one when they would not.
@@ -293,67 +299,69 @@ class HealthMetricsHero extends StatelessWidget {
               ],
             ),
           )
+        else if (!measure)
+          _valueRow(td, _bigValue)
         else
           LayoutBuilder(
             builder: (context, constraints) {
-              final label = value ?? '';
-              final size = _fits(constraints.maxWidth, label, chip)
+              final size = _fits(constraints.maxWidth, value ?? '', chip)
                   ? _bigValue
                   : _smallValue;
-              return SizedBox(
-                height: size,
-                width: constraints.maxWidth,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: TdSize.sp5,
-                      children: [
-                        // Pen hangs the digits just under the box top; the
-                        // font metrics here sit a little higher.
-                        Transform.translate(
-                          offset: Offset(0, size * _numberDrop),
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: size,
-                              fontWeight: TdWeight.fwBold,
-                              color: td.ink,
-                              height: 1,
-                              letterSpacing: _numberTracking,
-                            ),
-                          ),
-                        ),
-                        if (unit != null)
-                          Text(
-                            unit!,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: TdSize.fsBody,
-                              fontWeight: TdWeight.fwSemibold,
-                              color: td.mut,
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (chip != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: TdSize.sp5),
-                        child: MetricPill(chip: chip!),
-                      ),
-                  ],
-                ),
-              );
+              return _valueRow(td, size);
             },
           ),
       ],
     );
   }
+
+  Widget _valueRow(TdColors td, double size) => SizedBox(
+    height: size,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: TdSize.sp5,
+          children: [
+            // Pen hangs the digits just under the box top; the font metrics
+            // here sit a little higher.
+            Transform.translate(
+              offset: Offset(0, size * _numberDrop),
+              child: Text(
+                value ?? '',
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: size,
+                  fontWeight: TdWeight.fwBold,
+                  color: td.ink,
+                  height: 1,
+                  letterSpacing: _numberTracking,
+                ),
+              ),
+            ),
+            if (unit != null)
+              Text(
+                unit!,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsBody,
+                  fontWeight: TdWeight.fwSemibold,
+                  color: td.mut,
+                ),
+              ),
+          ],
+        ),
+        if (chip != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: TdSize.sp5),
+            child: MetricPill(chip: chip!),
+          ),
+      ],
+    ),
+  );
 
   /// Pen tracks the big number tight; the fit check measures that width.
   static const double _numberTracking = -4;
@@ -614,12 +622,14 @@ class HealthMetricsDashedBox extends StatelessWidget {
     super.key,
     required this.height,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
   });
 
   final double height;
   final String title;
-  final String subtitle;
+
+  /// The second line, or null when Pen draws only the title.
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -663,15 +673,16 @@ class HealthMetricsDashedBox extends StatelessWidget {
                   color: td.ink,
                 ),
               ),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsSm,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.mut,
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsSm,
+                    fontWeight: TdWeight.fwRegular,
+                    color: td.mut,
+                  ),
                 ),
-              ),
             ],
           ),
         ),

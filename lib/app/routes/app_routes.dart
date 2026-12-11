@@ -61,6 +61,9 @@ abstract final class Routes {
   /// Health metrics › Steps, with the same day query.
   static const healthSteps = '/health/steps';
 
+  /// Health metrics › Floors, with the same day query.
+  static const healthFloors = '/health/floors';
+
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
@@ -70,6 +73,8 @@ abstract final class Routes {
       '$healthEnergy?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String steps(String dayKey) =>
       '$healthSteps?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String floors(String dayKey) =>
+      '$healthFloors?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
 }
 

@@ -52,8 +52,10 @@ import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_view.dart'
 import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/floors_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
@@ -119,6 +121,11 @@ abstract final class AppPages {
       Routes.healthSteps,
       () => const StepsView(),
       binding: StepsBinding(),
+    ),
+    _page(
+      Routes.healthFloors,
+      () => const FloorsView(),
+      binding: FloorsBinding(),
     ),
     _page(
       Routes.editToday,
