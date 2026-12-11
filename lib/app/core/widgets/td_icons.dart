@@ -40,6 +40,7 @@ abstract final class TdIcons {
   static const IconData circle = LucideIcons.circle;
   static const IconData circleAlert = LucideIcons.circleAlert;
   static const IconData clock = LucideIcons.clock;
+  static const IconData clockAlert = LucideIcons.clockAlert;
   static const IconData cloud = LucideIcons.cloud;
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData compass = LucideIcons.compass;
@@ -64,6 +65,7 @@ abstract final class TdIcons {
   static const IconData heart = LucideIcons.heart;
   static const IconData heartOff = LucideIcons.heartOff;
   static const IconData heartPulse = LucideIcons.heartPulse;
+  static const IconData history = LucideIcons.history;
   static const IconData hourglass = LucideIcons.hourglass;
   static const IconData house = LucideIcons.house;
   static const IconData info = LucideIcons.info;

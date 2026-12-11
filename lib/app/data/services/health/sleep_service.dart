@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
@@ -37,6 +39,25 @@ class SleepService extends ApiService {
   static const String wakeAlarmCapability = 'strap-wake-alarm';
 
   static String sessionPath(String id) => '/api/sleep/$id';
+
+  final StreamController<String> _changes = StreamController<String>.broadcast();
+
+  /// The days whose sleep changed: one event per day after a save, a delete,
+  /// an undo or a restore lands, so open pages can read that day again.
+  Stream<String> get changes => _changes.stream;
+
+  /// Reports a change on [dayKey] for writes that do not answer with it.
+  void markChanged(String dayKey) {
+    if (_changes.isClosed) return;
+    _changes.add(dayKey);
+  }
+
+  @override
+  void onClose() {
+    unawaited(_changes.close());
+    super.onClose();
+  }
+
 
   Future<SleepDay?> fetchDay(String dayKey) async {
     const path = '/api/sleep';
@@ -109,7 +130,10 @@ class SleepService extends ApiService {
     );
     final response = await send(request, await requireApiKey());
     final data = decodeJsonObject(path, response);
-    return parseModel(path, () => SleepTimes.fromJson(data));
+    final saved = parseModel(path, () => SleepTimes.fromJson(data));
+    final key = saved.dayKey;
+    if (key != null) markChanged(key);
+    return saved;
   }
 
   /// Soft deletes one session. It leaves totals and scores, keeps its heart

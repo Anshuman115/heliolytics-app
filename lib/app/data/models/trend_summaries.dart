@@ -108,6 +108,7 @@ class SleepDaySummary {
     this.wakeEvents,
     this.naps = 0,
     this.napSessions = const [],
+    this.mainSession,
     this.deepMins,
     this.remMins,
     this.lightMins,
@@ -121,6 +122,10 @@ class SleepDaySummary {
   });
 
   final String dayKey;
+
+  /// The night's own session, as the sleep routes name it.
+  final SleepSession? mainSession;
+
   final int? score;
   final int? totalMins;
   final int? efficiencyPct;

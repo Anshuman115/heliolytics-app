@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
@@ -10,6 +13,49 @@ import '../night_test_support.dart';
 
 void main() {
   setUp(Get.reset);
+
+  group('the change stream', () {
+    test('reloads only for its own day', () async {
+      final feed = StreamController<String>.broadcast();
+      addTearDown(feed.close);
+      final fixture = NightFixture.good(changeFeed: feed);
+      fixture.put();
+      await pumpEventQueue();
+      final base = fixture.loadCount;
+
+      feed.add('2026-12-02');
+      await pumpEventQueue();
+      expect(fixture.loadCount, base);
+
+      feed.add(nightDayKey);
+      await pumpEventQueue();
+      expect(fixture.loadCount, base + 1);
+    });
+
+    test('an older reload that answers last does not replace the newer night',
+        () async {
+      final fixture = NightFixture.good();
+      final controller = fixture.put();
+      await pumpEventQueue();
+      final older = Completer<SleepDaySummary>();
+      final newer = Completer<SleepDaySummary>();
+      final answers = [older.future, newer.future];
+      when(
+        () => fixture.trends.sleepDay(nightDayKey),
+      ).thenAnswer((_) => answers.removeAt(0));
+      const newerNight = SleepDaySummary(dayKey: nightDayKey);
+
+      final first = controller.load();
+      final second = controller.load();
+      newer.complete(newerNight);
+      await second;
+      older.complete(NightFixture.good().summary!);
+      await first;
+
+      expect(controller.summary.value, same(newerNight));
+      expect(controller.status.value, LoadStatus.ready);
+    });
+  });
 
   group('page state', () {
     test('reads loading before the night arrives', () {

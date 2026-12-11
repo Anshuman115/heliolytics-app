@@ -283,9 +283,14 @@ class AdjustSleepController extends GetxController {
     return startDraftMin.value != start || endDraftMin.value != end;
   }
 
-  /// Save is offered only for a valid pair that differs from the strap's.
+  /// Save is offered only for a valid pair that differs from the strap's and
+  /// has not just been saved.
   bool get canSave =>
-      status.value == LoadStatus.ready && edited && !invalid && !saving.value;
+      status.value == LoadStatus.ready &&
+      edited &&
+      !invalid &&
+      !saving.value &&
+      !saved.value;
 
   /// Moves the bed handle, clamped to the axis.
   void setStart(int minutes) {

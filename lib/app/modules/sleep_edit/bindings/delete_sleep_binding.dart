@@ -10,14 +10,16 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Registers the Delete sleep controller over the services from main.dart.
 ///
-/// The night route carries the night's day key and the session id; the deleted
-/// sleep route carries neither.
+/// The delete route carries the night's day key and the session id; the
+/// deleted sleep route carries neither. The delete sheet draws over the Night
+/// page it was opened from, so it registers no controller of its own for it.
 class DeleteSleepBinding extends Bindings {
   @override
   void dependencies() {
+    final dayKey = Get.parameters[Routes.dayKeyParam];
     Get.lazyPut<DeleteSleepController>(
       () => DeleteSleepController(
-        dayKey: Get.parameters[Routes.dayKeyParam],
+        dayKey: dayKey,
         sleepId: Get.parameters[Routes.idParam],
         sleep: Get.find<SleepService>(),
         trends: TrendsService(

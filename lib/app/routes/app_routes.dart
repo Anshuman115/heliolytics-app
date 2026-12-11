@@ -27,6 +27,15 @@ abstract final class Routes {
   /// grid behind Tonight's lights-out line.
   static const sleepPlan = '/sleep/plan';
 
+  /// Sleep › Sleep times (Adjust sleep), with the session id and its day.
+  static const sleepAdjust = '/sleep/adjust';
+
+  /// Sleep › Delete sleep: the confirm sheet over the Night page.
+  static const sleepDelete = '/sleep/delete';
+
+  /// Sleep › Deleted sleep: the sessions inside their seven day hold.
+  static const sleepDeleted = '/sleep/deleted';
+
   /// Wind-down reminder: lead time, the buzz pattern and its test.
   static const windDown = '/sleep/wind-down';
 
@@ -113,6 +122,17 @@ abstract final class Routes {
   static String onYourFeet(String dayKey) =>
       '$healthOnYourFeet?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
+
+  /// A link to Sleep times for one session, e.g.
+  /// /sleep/adjust?id=sleep_01&dayKey=2026-11-30.
+  static String adjustSleep(String id, String dayKey) =>
+      '$sleepAdjust?$idParam=${Uri.encodeQueryComponent(id)}'
+      '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+
+  /// A link to the delete sheet of one session, with the same query.
+  static String deleteSleep(String id, String dayKey) =>
+      '$sleepDelete?$idParam=${Uri.encodeQueryComponent(id)}'
+      '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
 }
 
 /// The first-run strap setup flow, in order. The last entry is where setup ends.

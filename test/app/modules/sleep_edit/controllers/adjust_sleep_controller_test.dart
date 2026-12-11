@@ -158,6 +158,8 @@ void main() {
     expect(adjust.saved.value, isTrue);
     expect(adjust.savedScore.value, 85);
     expect(adjust.score, 85);
+    expect(adjust.canSave, isFalse);
+    adjust.setStart(23 * 60 + 15);
     expect(adjust.canSave, isTrue);
   });
 

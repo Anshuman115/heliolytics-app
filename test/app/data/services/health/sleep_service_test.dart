@@ -425,6 +425,73 @@ void main() {
       });
     });
 
+    test('a save reports the day it changed', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPatch(
+        _sessionRoute,
+        (server) => server.reply(200, {
+          'id': 'slp_01J',
+          'dayKey': '2026-12-05',
+          'nap': false,
+          'start': '2026-12-05T17:40:00Z',
+          'end': '2026-12-06T01:14:00Z',
+          'originalStart': '2026-12-05T17:28:00Z',
+          'originalEnd': '2026-12-06T01:14:00Z',
+          'edited': true,
+          'score': 85,
+          'efficiencyPct': 93,
+          'stageMin': {'deep': 88, 'rem': 104, 'light': 244, 'wake': 18},
+        }),
+      );
+      final service = _service(mocked.dio);
+      final first = service.changes.first;
+
+      await service.saveTimes(
+        'slp_01J',
+        SleepTimesUpdate(
+          start: DateTime.utc(2026, 12, 5, 17, 40),
+          end: DateTime.utc(2026, 12, 6, 1, 14),
+        ),
+      );
+
+      expect(await first, '2026-12-05');
+    });
+
+    test('a failed save reports no change', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPatch(
+        _sessionRoute,
+        (server) => server.reply(422, {'code': 'invalid_sleep_times'}),
+      );
+      final service = _service(mocked.dio);
+      final events = <String>[];
+      final subscription = service.changes.listen(events.add);
+      addTearDown(subscription.cancel);
+
+      await expectLater(
+        service.saveTimes(
+          'slp_01J',
+          SleepTimesUpdate(
+            start: DateTime.utc(2026, 12, 6, 4, 15),
+            end: DateTime.utc(2026, 12, 6, 1, 40),
+          ),
+        ),
+        throwsA(isA<ApiException>()),
+      );
+      await Future<void>.value();
+
+      expect(events, isEmpty);
+    });
+
+    test('a marked day reaches the change stream', () async {
+      final service = _service(_mockDio().dio);
+      final first = service.changes.first;
+
+      service.markChanged('2026-11-30');
+
+      expect(await first, '2026-11-30');
+    });
+
     test('invalid times throw the server message', () async {
       final mocked = _mockDio();
       mocked.adapter.onPatch(_sessionRoute, (server) {
@@ -613,7 +680,6 @@ void main() {
       );
     });
 
-    test('parses one night against its plan with UTC alarm times', () async {
     test('parses one night against its plan with UTC alarm times', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_summaryRoute, (server) {

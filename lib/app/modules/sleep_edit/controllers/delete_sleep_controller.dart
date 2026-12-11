@@ -103,6 +103,9 @@ class DeleteSleepController extends GetxController {
   /// The deleted session whose restore sheet is open.
   final Rxn<DeletedSleep> selected = Rxn<DeletedSleep>();
 
+  /// The session the last restore put back, so the toast can name its day.
+  final Rxn<DeletedSleep> lastRestored = Rxn<DeletedSleep>();
+
   int _nightSeq = 0;
   int _listSeq = 0;
   int _deleteSeq = 0;
@@ -223,6 +226,8 @@ class DeleteSleepController extends GetxController {
     try {
       await _sleep.deleteSession(id);
       if (seq != _deleteSeq) return false;
+      final changed = dayKey;
+      if (changed != null) _sleep.markChanged(changed);
 
       // The night leaves totals and scores, so a read in flight must not put
       // the old card back.
@@ -283,6 +288,7 @@ class DeleteSleepController extends GetxController {
     final ok = await _restoreSession(item.id);
     if (!ok) return false;
     selected.value = null;
+    lastRestored.value = item;
     restored.value = true;
     await _readList(keepOnFailure: true);
     return true;
@@ -295,6 +301,8 @@ class DeleteSleepController extends GetxController {
     restoreFailed.value = false;
     try {
       await _sleep.restoreSession(id);
+      final changed = dayKey;
+      if (changed != null) _sleep.markChanged(changed);
       return seq == _restoreSeq;
     } on ApiException catch (error) {
       if (seq != _restoreSeq) return false;

@@ -32,6 +32,7 @@ class SleepStagePoint {
 @JsonSerializable()
 class SleepSession {
   const SleepSession({
+    this.id,
     required this.startedAt,
     required this.endedAt,
     required this.score,
@@ -44,6 +45,11 @@ class SleepSession {
     this.wakes,
     this.stages = const [],
   });
+
+  /// The session's own id, as the adjust and delete routes name it. Null
+  /// until the server sends it.
+  @JsonKey(includeIfNull: false)
+  final String? id;
 
   @UtcDateTimeConverter()
   final DateTime startedAt;
