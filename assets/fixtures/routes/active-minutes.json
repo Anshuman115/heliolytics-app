@@ -1,0 +1,15 @@
+{
+  "dayKey": "2026-12-06",
+  "moderate": 38,
+  "vigorous": 12,
+  "hourly": [
+    { "hour": 7, "moderate": 14, "vigorous": 0 },
+    { "hour": 17, "moderate": 12, "vigorous": 8 }
+  ],
+  "total7": 164,
+  "aim": 150,
+  "series30": [
+    { "dayKey": "2026-11-07", "total7": 140 },
+    { "dayKey": "2026-11-08", "total7": 146 }
+  ]
+}

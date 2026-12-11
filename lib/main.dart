@@ -7,6 +7,7 @@ import 'package:http_cache_hive_store/http_cache_hive_store.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
@@ -29,10 +30,12 @@ import 'package:heliolytics/app/core/build_config.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
+import 'package:heliolytics/app/data/services/health/all_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/health_data_refresh_coordinator.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
@@ -112,6 +115,16 @@ Future<void> main() async {
   Get.put(CheckInsService(apiConfig), permanent: true);
   Get.put(RecoveryTimeService(apiConfig), permanent: true);
   Get.put(WorkoutPlansService(apiConfig), permanent: true);
+  Get.put(HealthMetricsService(apiConfig), permanent: true);
+  Get.put(
+    AllMetricsService(
+      dailyMetrics: Get.find<DailyMetricsService>(),
+      energy: Get.find<EnergyService>(),
+      recoveryTime: Get.find<RecoveryTimeService>(),
+      healthMetrics: Get.find<HealthMetricsService>(),
+    ),
+    permanent: true,
+  );
   Get.put(container.read(profileServiceProvider), permanent: true);
   Get.put(container.read(userProfileStorageProvider), permanent: true);
   Get.put(container.read(sportHistoryStorageProvider), permanent: true);
@@ -121,6 +134,12 @@ Future<void> main() async {
   );
   Get.put(
     await WindDownReminderStorage(
+      container.read(authKeyStoreProvider),
+    ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await TodayLayoutStorage(
       container.read(authKeyStoreProvider),
     ).init(),
     permanent: true,

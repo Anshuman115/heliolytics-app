@@ -1,0 +1,14 @@
+{
+  "dayKey": "2026-12-06",
+  "totalM": 7340,
+  "hourly": [
+    { "hour": 17, "routeM": 5120, "stepM": 340 },
+    { "hour": 18, "routeM": 0, "stepM": 620 }
+  ],
+  "strideM": 0.72,
+  "routeIds": ["act_01J"],
+  "totals30": [
+    { "dayKey": "2026-11-07", "m": 6120 },
+    { "dayKey": "2026-11-08", "m": 5480 }
+  ]
+}
