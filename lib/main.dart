@@ -89,6 +89,7 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(container.read(authKeyStorageProvider), permanent: true);
+  Get.put(apiConfig, permanent: true);
   Get.put<SetupPermissions>(
     const PlatformSetupPermissions(),
     permanent: true,

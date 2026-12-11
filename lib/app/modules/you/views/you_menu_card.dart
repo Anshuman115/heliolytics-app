@@ -1,0 +1,121 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
+import 'package:heliolytics/app/modules/you/views/you_copy.dart';
+
+/// The settings list: band alerts, the cloud, the auth key and the three
+/// read-only screens.
+class YouMenuCard extends StatelessWidget {
+  const YouMenuCard({super.key, required this.controller});
+
+  final YouController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final band = _bandStatus(colors);
+    final keyMissing = controller.authKeySaved.value == false;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TdSize.sp16,
+        vertical: TdSize.sp2,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        children: [
+          TdListRow(
+            icon: TdIcons.bell,
+            label: YouCopy.bandAlerts,
+            value: band.text,
+            valueDotColor: band.dot,
+            valueDotOutlined: band.outlined,
+            first: true,
+          ),
+          TdListRow(
+            icon: TdIcons.cloud,
+            label: YouCopy.cloudApi,
+            value: _cloudText,
+            valueColor: controller.cloudConfigured.value == false
+                ? colors.acx
+                : null,
+          ),
+          TdListRow(
+            icon: TdIcons.keyRound,
+            label: YouCopy.authKey,
+            value: keyMissing ? null : _keyText,
+            valueWidget: keyMissing
+                ? TdPill(
+                    label: YouCopy.required,
+                    tone: PillTone.well,
+                    size: PillSize.status,
+                    dotColor: colors.acx,
+                  )
+                : null,
+          ),
+          const TdListRow(
+            icon: TdIcons.stethoscope,
+            label: YouCopy.diagnostics,
+          ),
+          const TdListRow(icon: TdIcons.scrollText, label: YouCopy.logs),
+          const TdListRow(icon: TdIcons.info, label: YouCopy.about),
+        ],
+      ),
+    );
+  }
+
+  String get _cloudText => switch (controller.cloudConfigured.value) {
+    true => YouCopy.connected,
+    false => YouCopy.required,
+    null => YouCopy.empty,
+  };
+
+  String get _keyText => switch (controller.authKeySaved.value) {
+    true => YouCopy.saved,
+    false => YouCopy.required,
+    null => YouCopy.empty,
+  };
+
+  ({String text, Color? dot, bool outlined}) _bandStatus(TdColors colors) {
+    return switch (controller.bandAlertsStatus) {
+      YouBandAlertsStatus.forwarding => (
+        text: YouCopy.forwarding,
+        dot: colors.dg,
+        outlined: false,
+      ),
+      YouBandAlertsStatus.connecting => (
+        text: YouCopy.connecting,
+        dot: colors.ac,
+        outlined: false,
+      ),
+      YouBandAlertsStatus.setupRequired => (
+        text: YouCopy.setupRequired,
+        dot: colors.acx,
+        outlined: false,
+      ),
+      YouBandAlertsStatus.off => (
+        text: YouCopy.off,
+        dot: colors.dl,
+        outlined: false,
+      ),
+      YouBandAlertsStatus.disconnected => (
+        text: YouCopy.disconnected,
+        dot: colors.df,
+        outlined: true,
+      ),
+      YouBandAlertsStatus.unknown => (
+        text: YouCopy.empty,
+        dot: null,
+        outlined: false,
+      ),
+    };
+  }
+}

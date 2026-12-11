@@ -25,18 +25,95 @@ void main() {
       width: 71,
       child: TdPill(label: 'Push', icon: TdIcons.check),
     ),
-    'tone-well-icon-no': () =>
-        const SizedBox(width: 53, child: TdPill(label: 'Push', tone: PillTone.well)),
+    'tone-well-icon-no': () => const SizedBox(
+      width: 53,
+      child: TdPill(label: 'Push', tone: PillTone.well),
+    ),
     'tone-well-icon-yes': () => const SizedBox(
       width: 71,
       child: TdPill(label: 'Push', icon: TdIcons.check, tone: PillTone.well),
     ),
-    'tone-ink-icon-no': () =>
-        const SizedBox(width: 53, child: TdPill(label: 'Push', tone: PillTone.ink)),
+    'tone-ink-icon-no': () => const SizedBox(
+      width: 53,
+      child: TdPill(label: 'Push', tone: PillTone.ink),
+    ),
     'tone-ink-icon-yes': () => const SizedBox(
       width: 71,
       child: TdPill(label: 'Push', icon: TdIcons.check, tone: PillTone.ink),
     ),
+  });
+
+  testWidgets('TdPill sizes match Pen heights', (tester) async {
+    Future<Size> measure(Widget pill) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: themed(
+            TdMode.light,
+            TdDayState.on,
+            Center(
+              child: SizedBox(width: 328, child: Align(child: pill)),
+            ),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(TdPill));
+    }
+
+    expect((await measure(const TdPill(label: 'Push'))).height, 27);
+    expect(
+      (await measure(
+        const TdPill(label: 'Add', icon: TdIcons.plus, size: PillSize.action),
+      )).height,
+      31,
+    );
+    expect(
+      (await measure(
+        const TdPill(
+          label: 'Retry',
+          tone: PillTone.ink,
+          size: PillSize.compact,
+        ),
+      )).height,
+      28,
+    );
+    expect(
+      (await measure(
+        const TdPill(
+          label: 'Required',
+          tone: PillTone.well,
+          size: PillSize.status,
+          dotColor: Color(0xFF5A7A0C),
+        ),
+      )).height,
+      19,
+    );
+  });
+
+  testWidgets('TdPill status draws its 6 px dot', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          const Center(
+            child: TdPill(
+              label: 'Required',
+              tone: PillTone.well,
+              size: PillSize.status,
+              dotColor: Color(0xFF5A7A0C),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final dot = find.byWidgetPredicate(
+      (widget) =>
+          widget is Container &&
+          widget.constraints?.maxWidth == 6 &&
+          widget.constraints?.maxHeight == 6,
+    );
+    expect(dot, findsOneWidget);
   });
 
   testWidgets('TdPill tap calls onTap', (tester) async {
