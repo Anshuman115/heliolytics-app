@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_baselines_card.dart';
 import 'package:heliolytics/app/modules/you/views/you_copy.dart';
@@ -56,7 +57,10 @@ class YouView extends GetView<YouController> {
                   const YouEntryPills(),
                   YouStrapCard(controller: controller),
                   YouMenuCard(controller: controller),
-                  const TdNav(active: NavTab.you),
+                  TdNav(
+                    active: NavTab.you,
+                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                  ),
                 ],
               ),
             ),

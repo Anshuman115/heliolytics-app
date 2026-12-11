@@ -199,6 +199,10 @@ class TrendsController extends GetxController {
   /// Whether the link named a metric the app does not have.
   final unknownMetric = false.obs;
 
+  /// The raw id a link named when the app has no such metric, drawn on the
+  /// unknown-metric frame's pill.
+  final unknownLinkName = RxnString();
+
   final recoveryDay = Rxn<RecoveryDaySummary>();
   final recoveryTrend = Rxn<RecoveryTrendSummary>();
 
@@ -274,9 +278,43 @@ class TrendsController extends GetxController {
   /// Leaves the unknown-metric state for the default Day frame.
   Future<void> backToTrends() async {
     unknownMetric.value = false;
+    unknownLinkName.value = null;
     metric.value = TrendsMetric.recovery;
     period.value = TrendPeriod.day;
     await load();
+  }
+
+  /// Applies a link from another screen: the day, the metric, or both, read in
+  /// one request.
+  ///
+  /// An id the app does not know opens the unknown-metric frame on that day,
+  /// the same way [initialMetric] does at start-up. A link with no metric only
+  /// moves the day.
+  Future<void> openLink({String? metricId, String? dayKey}) async {
+    var dayChanged = false;
+    if (dayKey != null && dayKey.isNotEmpty && dayKey != this.dayKey.value) {
+      this.dayKey.value = dayKey;
+      dayChanged = true;
+    }
+    if (metricId == null || metricId.isEmpty) {
+      if (dayChanged) await load();
+      return;
+    }
+    final resolved = TrendsMetric.fromLinkId(metricId);
+    if (resolved == null) {
+      unknownLinkName.value = metricId;
+      unknownMetric.value = true;
+      return;
+    }
+    unknownLinkName.value = null;
+    final metricChanged = unknownMetric.value || metric.value != resolved;
+    unknownMetric.value = false;
+    if (metricChanged) {
+      metric.value = resolved;
+      infoSheet.value = false;
+      if (period.value == TrendPeriod.year) period.value = TrendPeriod.day;
+    }
+    if (metricChanged || dayChanged) await load();
   }
 
   Future<void> load() async {

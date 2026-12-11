@@ -12,6 +12,7 @@ import 'package:heliolytics/app/modules/day/views/day_error_content.dart';
 import 'package:heliolytics/app/modules/day/views/day_loaded_content.dart';
 import 'package:heliolytics/app/modules/day/views/day_loading_content.dart';
 import 'package:heliolytics/app/modules/day/views/day_strain_sheet.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 /// Day details › Day: the load hero, the day's signals and activities, the
 /// weekly load, and the strain sheet over the loaded page.
@@ -53,7 +54,11 @@ class DayView extends GetView<DayController> {
                       },
                     ),
                     Expanded(child: _content(controller)),
-                    const TdNav(active: NavTab.today),
+                    TdNav(
+                      active: NavTab.today,
+                      onTap: (tab) =>
+                          Get.find<ShellNavController>().open(tab),
+                    ),
                   ],
                 ),
               ),
