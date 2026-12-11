@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
@@ -131,5 +132,9 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/floors': (
     fromJson: FloorsDay.fromJson,
     toJson: (model) => (model as FloorsDay).toJson(),
+  ),
+  'routes/on-your-feet': (
+    fromJson: OnYourFeetDay.fromJson,
+    toJson: (model) => (model as OnYourFeetDay).toJson(),
   ),
 };

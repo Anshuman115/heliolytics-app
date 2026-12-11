@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/floors_day.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
@@ -29,9 +30,11 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/on_your_feet_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -65,8 +68,8 @@ class _StubSteps extends StepsService {
   }
 }
 
-class _StubFloors extends HealthMetricsService {
-  _StubFloors() : super(ApiConfigStorage(_MemoryStore()));
+class _StubHealthMetrics extends HealthMetricsService {
+  _StubHealthMetrics() : super(ApiConfigStorage(_MemoryStore()));
 
   final List<String> fetched = [];
 
@@ -78,6 +81,23 @@ class _StubFloors extends HealthMetricsService {
       total: 12,
       goal: 10,
       asOfAt: DateTime.utc(2026, 11, 30, 9, 40),
+    );
+  }
+
+  @override
+  Future<OnYourFeetDay> fetchOnYourFeet(String dayKey) async {
+    fetched.add(dayKey);
+    return OnYourFeetDay(
+      dayKey: dayKey,
+      totals: const OnYourFeetTotals(
+        walkMin: 130,
+        standMin: 438,
+        runMin: 12,
+        sitMin: 365,
+        onFeetMin: 580,
+      ),
+      coverage: const OnYourFeetCoverage(recordedMin: 945),
+      hourly: const [OnYourFeetHour(hour: 9, walkMin: 6, standMin: 36)],
     );
   }
 }
@@ -157,8 +177,8 @@ void main() {
 
   late ProviderContainer container;
   late _StubEnergy energy;
+  late _StubHealthMetrics healthMetrics;
   late _StubSteps steps;
-  late _StubFloors floors;
   late _StubNotes notes;
   late _StubMetrics metrics;
 
@@ -175,8 +195,8 @@ void main() {
     Get.put<EnergyService>(energy);
     steps = _StubSteps();
     Get.put<StepsService>(steps);
-    floors = _StubFloors();
-    Get.put<HealthMetricsService>(floors);
+    healthMetrics = _StubHealthMetrics();
+    Get.put<HealthMetricsService>(healthMetrics);
     Get.put<SleepService>(_StubSleep());
     notes = _StubNotes();
     Get.put<NotesService>(notes);
@@ -203,7 +223,8 @@ void main() {
             (page) =>
                 page.name == Routes.healthEnergy ||
                 page.name == Routes.healthSteps ||
-                page.name == Routes.healthFloors,
+                page.name == Routes.healthFloors ||
+                page.name == Routes.healthOnYourFeet,
           ),
         ],
       ),
@@ -257,6 +278,24 @@ void main() {
     expect(controller.dayKey.value, '2026-11-30');
     expect(controller.pageState, FloorsPageState.loaded);
     expect(controller.total, 12);
-    expect(floors.fetched, ['2026-11-30']);
+    expect(healthMetrics.fetched, ['2026-11-30']);
   });
+
+  testWidgets(
+    'the on your feet route opens the page for the day in the query',
+    (tester) async {
+      await open(tester);
+
+      Get.toNamed<void>(Routes.onYourFeet('2026-11-30'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OnYourFeetView), findsOneWidget);
+      final controller = Get.find<OnYourFeetController>();
+      expect(controller.dayKey.value, '2026-11-30');
+      expect(controller.pageState, OnYourFeetPageState.loaded);
+      expect(controller.onFeetMin, 580);
+      expect(healthMetrics.fetched, ['2026-11-30']);
+      expect(notes.fetched, ['2026-11-30']);
+    },
+  );
 }
