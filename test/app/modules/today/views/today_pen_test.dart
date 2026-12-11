@@ -50,4 +50,10 @@ void main() {
     '00-battery-low': () => _screen(penBatteryLow()),
     '01-offline': () => _screen(penOffline()),
   });
+  screenCaptureTests('today/evening-edges', {
+    '00-loading': () => _screen(penEveningLoading()),
+    '01-failed-to-load': () => _screen(penEveningFailedToLoad()),
+    '02-no-day-data': () => _screen(penEveningNoData()),
+    '03-offline': () => _screen(penEveningOffline()),
+  });
 }

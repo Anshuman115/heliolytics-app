@@ -549,3 +549,104 @@ class TodaySleepDebtCard extends StatelessWidget {
     );
   }
 }
+
+/// The Evening page while the day loads: the EVENING caption, the line that
+/// says the evening is being prepared, the empty day grid and the plan entry.
+class TodayEveningSkeleton extends StatelessWidget {
+  const TodayEveningSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return TodayCard(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp18,
+        horizontal: TdSize.sp20,
+      ),
+      gap: TdSize.sp10,
+      stretch: false,
+      children: [
+        const TodayCaption(
+          TodayCopy.eveningCaption,
+          size: TdSize.fsCaption,
+          height: 14 / TdSize.fsCaption,
+        ),
+        Text(TodayCopy.gettingTonightReady, style: _eveningBig(td.ink)),
+        const SizedBox(
+          height: TdSize.sp64 + TdSize.sp12,
+          child: TodayEmptyDots(),
+        ),
+        const TdPill(label: TodayCopy.plan, tone: PillTone.well),
+      ],
+    );
+  }
+}
+
+/// The Evening page with nothing to draw: the failed, no-day-data and offline
+/// frames share the caption and their big line, then the body line and plan
+/// entry each frame adds.
+class TodayEveningEmpty extends StatelessWidget {
+  const TodayEveningEmpty({
+    super.key,
+    required this.title,
+    this.line,
+    this.plan = false,
+    this.planAccent = false,
+  });
+
+  final String title;
+
+  /// The body line under the big line; null when the frame has none.
+  final String? line;
+
+  /// Draws the Plan entry inside the card.
+  final bool plan;
+
+  /// Fills the Plan entry with the accent, as the no-day-data frame draws
+  /// it; the loading skeleton uses the quiet fill.
+  final bool planAccent;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return TodayCard(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp18,
+        horizontal: TdSize.sp20,
+      ),
+      gap: TdSize.sp10,
+      stretch: false,
+      children: [
+        const TodayCaption(
+          TodayCopy.eveningCaption,
+          size: TdSize.fsCaption,
+          height: 14 / TdSize.fsCaption,
+        ),
+        Text(title, style: _eveningBig(td.ink)),
+        if (line != null)
+          Text(
+            line!,
+            style: todaySans(
+              size: TdSize.fsBody,
+              color: td.mut,
+              height: 18 / TdSize.fsBody,
+            ),
+          ),
+        if (plan)
+          TdPill(
+            label: TodayCopy.plan,
+            tone: planAccent ? PillTone.accent : PillTone.well,
+          ),
+      ],
+    );
+  }
+}
+
+/// Pen's 34 px bold line with its 43 px line box.
+TextStyle _eveningBig(Color color) => todaySans(
+  size: TdSize.fsNum34,
+  weight: TdWeight.fwBold,
+  color: color,
+  letterSpacing: -1,
+  height: 43 / TdSize.fsNum34,
+);

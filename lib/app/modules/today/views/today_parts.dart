@@ -82,21 +82,34 @@ class TodayCard extends StatelessWidget {
 
 /// The small tracked caption above a card's value.
 class TodayCaption extends StatelessWidget {
-  const TodayCaption(this.text, {super.key, this.color});
+  const TodayCaption(
+    this.text, {
+    super.key,
+    this.color,
+    this.size = TdSize.fsXs,
+    this.height,
+  });
 
   final String text;
 
   /// Overrides the muted ink, e.g. the accent SLEEP DEBT caption.
   final Color? color;
 
+  /// Overrides the 10 px size, e.g. the 11 px EVENING caption.
+  final double size;
+
+  /// Overrides the font's own line height, e.g. the Evening edges' 14 px box.
+  final double? height;
+
   @override
   Widget build(BuildContext context) => Text(
     text,
     style: todaySans(
-      size: TdSize.fsXs,
+      size: size,
       weight: TdWeight.fwMedium,
       letterSpacing: TdSize.lsCaps,
       color: color ?? context.td.mut,
+      height: height,
     ),
   );
 }

@@ -280,6 +280,59 @@ void main() {
     expect(find.text('LAST NIGHT'), findsNothing);
   });
 
+  testWidgets('the evening loading frame draws its skeleton and plan entry', (
+    tester,
+  ) async {
+    await _pump(tester, penEveningLoading());
+
+    expect(find.text('EVENING'), findsOneWidget);
+    expect(find.text('Getting tonight ready'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('84%'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('\u2026'), findsNothing);
+  });
+
+  testWidgets('the evening failed frame notices and retries', (tester) async {
+    final fixture = penEveningFailedToLoad();
+    await _pump(tester, fixture);
+
+    expect(find.text('Evening unavailable'), findsOneWidget);
+    expect(find.text('Could not load your day.'), findsOneWidget);
+    expect(find.text('No evening data'), findsOneWidget);
+    expect(find.text('Try loading your day again.'), findsOneWidget);
+    expect(find.text("Couldn't load today"), findsNothing);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.metrics.fetchDay(any())).called(2);
+  });
+
+  testWidgets('the evening no-data frame offers the plan', (tester) async {
+    await _pump(tester, penEveningNoData());
+
+    expect(find.text('EVENING'), findsOneWidget);
+    expect(find.text('Quiet tonight'), findsOneWidget);
+    expect(find.text('No day data yet.'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('No data yet'), findsNothing);
+    expect(find.text('Sync now'), findsNothing);
+  });
+
+  testWidgets('the evening offline frame shows the saved plan', (tester) async {
+    await _pump(tester, penEveningOffline());
+
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('Last plan on this phone.'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('Saved plan'), findsOneWidget);
+    expect(find.text('Lights out \u00b7 22:45'), findsOneWidget);
+    expect(find.text('Showing your saved day.'), findsNothing);
+    expect(find.text('84%'), findsOneWidget);
+  });
+
   testWidgets('a low strap draws the battery notice over the day', (
     tester,
   ) async {

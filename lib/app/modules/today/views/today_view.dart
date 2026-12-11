@@ -66,56 +66,64 @@ class TodayView extends GetView<TodayController> {
     TodayPageState base,
     TodayPageState? edge,
     double gap,
-  ) => ClipRRect(
-    borderRadius: BorderRadius.circular(TdSize.rScreen),
-    child: ColoredBox(
-      color: context.td.bg,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp16,
-              TdSize.sp18,
-              TdSize.sp16,
-              TdSize.sp16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                _topBar(context, base, edge: edge),
-                if (edge != null) _edgeBanner(edge),
-                Expanded(child: _content(base, gap: gap)),
-                const TdNav(active: NavTab.today),
-              ],
-            ),
-          ),
-          if (state == TodayPageState.calendarSheet) ...[
-            const TodayScrim(),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: TodayCalendarSheet(controller: controller),
-            ),
-          ],
-          if (state == TodayPageState.bluetoothOff) ...[
-            const TodayScrim(),
-            // Pen draws the dialog a little below the screen's centre.
+  ) {
+    // The Evening offline frame draws its notice inside the content, over the
+    // saved plan, rather than above the content the way the morning does.
+    final eveningOffline =
+        edge == TodayPageState.offline && controller.isEvening;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(TdSize.rScreen),
+      child: ColoredBox(
+        color: context.td.bg,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
             Padding(
-              padding: const EdgeInsets.only(
-                top: TdSize.sp26 + TdSize.sp1,
+              padding: const EdgeInsets.fromLTRB(
+                TdSize.sp16,
+                TdSize.sp18,
+                TdSize.sp16,
+                TdSize.sp16,
               ),
-              child: Center(
-                child: TodayBluetoothDialog(controller: controller),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  _topBar(context, base, edge: edge),
+                  if (edge != null && !eveningOffline) _edgeBanner(edge),
+                  Expanded(
+                    child: _content(base, gap: gap, edge: edge),
+                  ),
+                  const TdNav(active: NavTab.today),
+                ],
               ),
             ),
+            if (state == TodayPageState.calendarSheet) ...[
+              const TodayScrim(),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: TodayCalendarSheet(controller: controller),
+              ),
+            ],
+            if (state == TodayPageState.bluetoothOff) ...[
+              const TodayScrim(),
+              // Pen draws the dialog a little below the screen's centre.
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: TdSize.sp26 + TdSize.sp1,
+                ),
+                child: Center(
+                  child: TodayBluetoothDialog(controller: controller),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   /// The banner over the saved page: the strap's low level, or the phone with
   /// no network and the way to try again.
@@ -146,6 +154,21 @@ class TodayView extends GetView<TodayController> {
     TodayPageState? edge,
   }) {
     final td = context.td;
+    // The Evening edge pages draw the plain battery bar: no Edit entry, no
+    // Plan pill and no Offline status.
+    final eveningEdge =
+        controller.isEvening &&
+        (edge == TodayPageState.offline ||
+            state == TodayPageState.loading ||
+            state == TodayPageState.failedToLoad ||
+            state == TodayPageState.noDataForDay);
+    if (eveningEdge) {
+      return TdTopBar(
+        kind: TopBarKind.todayBell,
+        title: controller.title,
+        status: TodayCopy.percent(controller.batteryPercent.value),
+      );
+    }
     if (edge == TodayPageState.offline) {
       return TdTopBar(
         kind: TopBarKind.todayBell,
@@ -208,20 +231,91 @@ class TodayView extends GetView<TodayController> {
     };
   }
 
-  Widget _content(TodayPageState state, {required double gap}) => switch (state) {
-    TodayPageState.loading => TodayLoading(controller: controller),
-    TodayPageState.failedToLoad => _failed(),
-    TodayPageState.cloudApiNotSet => _cloudMismatch(),
-    TodayPageState.noDataForDay => _noData(),
-    TodayPageState.calendarSheet || TodayPageState.bluetoothOff => _underOverlay(),
-    TodayPageState.stale => _stale(gap),
-    TodayPageState.pastDaySelected => _standard(TodayHeroMode.pastDay, gap),
-    TodayPageState.eveningWindDownSoon => _evening(TodayEveningPhase.windDownSoon),
-    TodayPageState.eveningWindDownNow => _evening(TodayEveningPhase.windDownNow),
-    TodayPageState.baselineLearning => _standard(TodayHeroMode.learning, gap),
-    TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore, gap),
-    _ => _standard(TodayHeroMode.score, gap),
-  };
+  Widget _content(
+    TodayPageState state, {
+    required double gap,
+    TodayPageState? edge,
+  }) {
+    final evening = controller.isEvening ? _eveningEdge(state, edge) : null;
+    if (evening != null) return evening;
+    return switch (state) {
+      TodayPageState.loading => TodayLoading(controller: controller),
+      TodayPageState.failedToLoad => _failed(),
+      TodayPageState.cloudApiNotSet => _cloudMismatch(),
+      TodayPageState.noDataForDay => _noData(),
+      TodayPageState.calendarSheet || TodayPageState.bluetoothOff =>
+        _underOverlay(),
+      TodayPageState.stale => _stale(gap),
+      TodayPageState.pastDaySelected => _standard(TodayHeroMode.pastDay, gap),
+      TodayPageState.eveningWindDownSoon => _evening(
+        TodayEveningPhase.windDownSoon,
+      ),
+      TodayPageState.eveningWindDownNow => _evening(TodayEveningPhase.windDownNow),
+      TodayPageState.baselineLearning => _standard(TodayHeroMode.learning, gap),
+      TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore, gap),
+      _ => _standard(TodayHeroMode.score, gap),
+    };
+  }
+
+  /// The four Evening edges Pen draws, null for the rest of the page.
+  ///
+  /// The day's own load, failure, emptiness and the phone with no network each
+  /// swap the Evening hero for the line Pen draws: the evening is being
+  /// prepared, could not be loaded, has no day data yet, or holds the saved
+  /// plan. The top bar and nav stay the page's own.
+  Widget? _eveningEdge(TodayPageState state, TodayPageState? edge) {
+    if (edge == TodayPageState.offline) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp12,
+        children: [
+          const TdBanner(
+            icon: TdIcons.wifiOff,
+            title: TodayCopy.offline,
+            subtitle: TodayCopy.lastPlanOnPhone,
+            actionLabel: TodayCopy.plan,
+            size: TdBannerSize.notice,
+            actionAccent: true,
+          ),
+          TodayEveningEmpty(
+            title: TodayCopy.savedPlan,
+            line: TodayCopy.lightsOutSaved(
+              controller.bedtime ?? TodayCopy.dash,
+            ),
+          ),
+        ],
+      );
+    }
+    return switch (state) {
+      TodayPageState.loading => const TodayEveningSkeleton(),
+      TodayPageState.failedToLoad => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp12,
+        children: [
+          TdBanner(
+            icon: TdIcons.cloudOff,
+            title: TodayCopy.eveningUnavailable,
+            subtitle: TodayCopy.couldNotLoadDay,
+            actionLabel: TodayCopy.retryAction,
+            onAction: controller.load,
+            size: TdBannerSize.notice,
+            actionAccent: true,
+          ),
+          const TodayEveningEmpty(
+            title: TodayCopy.noEveningData,
+            line: TodayCopy.tryLoadingAgain,
+          ),
+        ],
+      ),
+      TodayPageState.noDataForDay => const TodayEveningEmpty(
+        title: TodayCopy.quietTonight,
+        line: TodayCopy.noDayDataYet,
+        plan: true,
+        planAccent: true,
+      ),
+      _ => null,
+    };
+  }
 
   /// The Evening: the wind down hero, the day's stress, its load, steps and
   /// calories, then last night or the night's sleep debt.
