@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
 /// The resting-heart-rate bar's domain, read from the Pen scale labels.
@@ -43,7 +44,7 @@ class RhrTrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         TrendHero(
-          caption: 'TODAY · RESTING',
+          caption: '${TrendsCopy.dayName(controller)} · RESTING',
           value: controller.rhrValueText,
           unit: 'bpm',
         ),
@@ -106,7 +107,9 @@ class RhrTrendView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(
-                  today == null ? 'Today —' : 'Today ${controller.rhrValueText}',
+                  today == null
+                      ? 'Today —'
+                      : 'Today ${controller.rhrValueText}',
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsTitle,

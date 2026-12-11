@@ -43,6 +43,29 @@ void main() {
     ),
   });
 
+  testWidgets('TdPill labelColor overrides the tone foreground', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          Center(
+            child: TdPill(
+              label: 'no reading',
+              tone: PillTone.well,
+              labelColor: TdColors.lightOn.mut,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester.widget<Text>(find.text('no reading')).style!.color,
+      TdColors.lightOn.mut,
+    );
+  });
+
   testWidgets('TdPill sizes match Pen heights', (tester) async {
     Future<Size> measure(Widget pill) async {
       await tester.pumpWidget(

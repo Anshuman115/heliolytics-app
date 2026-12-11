@@ -24,6 +24,8 @@ import 'package:heliolytics/app/modules/trends/views/sleep_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/spo2_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/stress_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/temp_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_shared_states.dart';
 import 'package:heliolytics/app/modules/trends/views/unknown_metric_view.dart';
 
 /// Every metric of the switcher, in Pen order. A null metric belongs to a row
@@ -56,32 +58,46 @@ class TrendsView extends GetView<TrendsController> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(TdSize.rScreen),
-          child: ColoredBox(
-            color: context.td.bg,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                TdSize.sp16,
-                TdSize.sp18,
-                TdSize.sp16,
-                TdSize.sp16,
-              ),
-              child: Obx(
-                () => Column(
+    return Obx(() {
+      if (controller.unknownMetric.value) {
+        return TrendsUnknownMetric(controller: controller);
+      }
+      final state = controller.screenState;
+      final loading = state == TrendsScreenState.loading;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(TdSize.rScreen),
+            child: ColoredBox(
+              color: context.td.bg,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  TdSize.sp16,
+                  TdSize.sp18,
+                  TdSize.sp16,
+                  TdSize.sp16,
+                ),
+                child: Column(
                   spacing: TdSize.sp10,
                   children: [
                     TdTopBar(
                       kind: TopBarKind.trendsEntries,
-                      title: 'Trends',
-                      status: '30 days',
+                      title: TrendsCopy.pageTitle,
+                      status: _status(state),
+                      statusDotColor: _statusMuted(state)
+                          ? context.td.dim
+                          : null,
                       onInfo: controller.showInfoSheet,
                     ),
-                    _MetricSwitcher(controller: controller),
-                    _PeriodControl(controller: controller),
+                    if (loading)
+                      const TrendsMetricSwitcherSkeleton()
+                    else
+                      _MetricSwitcher(controller: controller),
+                    if (loading)
+                      const TrendsPeriodSkeleton()
+                    else
+                      _PeriodControl(controller: controller),
                     Expanded(child: _body()),
                     const TdNav(active: NavTab.trends),
                   ],
@@ -89,18 +105,28 @@ class TrendsView extends GetView<TrendsController> {
               ),
             ),
           ),
-        ),
-        Obx(
-          () => controller.screenState == TrendsScreenState.hrvInfoSheet
-              ? HrvInfoSheet(
-                  rangeText: controller.hrvRangeText,
-                  onClose: controller.hideInfoSheet,
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
-    );
+          if (state == TrendsScreenState.hrvInfoSheet)
+            TrendsMetricInfoSheet(controller: controller),
+        ],
+      );
+    });
   }
+
+  String _status(TrendsScreenState state) => switch (state) {
+    TrendsScreenState.loading => TrendsCopy.loadingStatus,
+    TrendsScreenState.failed ||
+    TrendsScreenState.notConfigured ||
+    TrendsScreenState.trendError => TrendsCopy.offlineStatus,
+    _ => TrendsCopy.thirtyDaysStatus,
+  };
+
+  bool _statusMuted(TrendsScreenState state) => switch (state) {
+    TrendsScreenState.loading ||
+    TrendsScreenState.failed ||
+    TrendsScreenState.notConfigured ||
+    TrendsScreenState.trendError => true,
+    _ => false,
+  };
 
   /// The selected row's body. The metric and the range are both read here so
   /// the page rebuilds when either one changes, and the body remounts on a
@@ -108,27 +134,30 @@ class TrendsView extends GetView<TrendsController> {
   Widget _body() {
     final metric = controller.metric.value;
     final period = controller.period.value;
-    final body = controller.unknownMetric.value
-        ? TrendsUnknownMetric(controller: controller)
-        : switch (metric) {
-          TrendsMetric.recovery => RecoveryTrendView(controller: controller),
-          TrendsMetric.sleep => SleepTrendView(controller: controller),
-          TrendsMetric.stress => StressTrendView(controller: controller),
-          TrendsMetric.hrv => HrvTrendView(controller: controller),
-          TrendsMetric.rhr => RhrTrendView(controller: controller),
-          TrendsMetric.heartRate => HeartRateTrendView(controller: controller),
-          TrendsMetric.spo2 => Spo2TrendView(controller: controller),
-          TrendsMetric.breath => BreathTrendView(controller: controller),
-          TrendsMetric.temp => TempTrendView(controller: controller),
-          TrendsMetric.load => LoadTrendView(controller: controller),
-          TrendsMetric.calories => CaloriesTrendView(controller: controller),
-          TrendsMetric.avgHr => AvgHrTrendView(controller: controller),
-          TrendsMetric.efficiency => EfficiencyTrendView(
-            controller: controller,
-          ),
-          TrendsMetric.sleepHrs => SleepHrsTrendView(controller: controller),
-          TrendsMetric.inBed => InBedTrendView(controller: controller),
-        };
+    final state = controller.screenState;
+    if (TrendsSharedStateBody.handles(state)) {
+      return KeyedSubtree(
+        key: ValueKey(state),
+        child: TrendsSharedStateBody(controller: controller),
+      );
+    }
+    final body = switch (metric) {
+      TrendsMetric.recovery => RecoveryTrendView(controller: controller),
+      TrendsMetric.sleep => SleepTrendView(controller: controller),
+      TrendsMetric.stress => StressTrendView(controller: controller),
+      TrendsMetric.hrv => HrvTrendView(controller: controller),
+      TrendsMetric.rhr => RhrTrendView(controller: controller),
+      TrendsMetric.heartRate => HeartRateTrendView(controller: controller),
+      TrendsMetric.spo2 => Spo2TrendView(controller: controller),
+      TrendsMetric.breath => BreathTrendView(controller: controller),
+      TrendsMetric.temp => TempTrendView(controller: controller),
+      TrendsMetric.load => LoadTrendView(controller: controller),
+      TrendsMetric.calories => CaloriesTrendView(controller: controller),
+      TrendsMetric.avgHr => AvgHrTrendView(controller: controller),
+      TrendsMetric.efficiency => EfficiencyTrendView(controller: controller),
+      TrendsMetric.sleepHrs => SleepHrsTrendView(controller: controller),
+      TrendsMetric.inBed => InBedTrendView(controller: controller),
+    };
     return KeyedSubtree(key: ValueKey((metric, period)), child: body);
   }
 }
@@ -155,15 +184,9 @@ class _MetricSwitcher extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _Arrow(
-            icon: TdIcons.chevronLeft,
-            onTap: () => _step(-1),
-          ),
+          _Arrow(icon: TdIcons.chevronLeft, onTap: () => _step(-1)),
           for (final (metric, label) in chips) _chip(context, metric, label),
-          _Arrow(
-            icon: TdIcons.chevronRight,
-            onTap: () => _step(1),
-          ),
+          _Arrow(icon: TdIcons.chevronRight, onTap: () => _step(1)),
         ],
       ),
     );
@@ -186,10 +209,7 @@ class _MetricSwitcher extends StatelessWidget {
 
   Widget _chip(BuildContext context, TrendsMetric? metric, String label) {
     final td = context.td;
-    final selected =
-        !controller.unknownMetric.value &&
-        metric != null &&
-        controller.metric.value == metric;
+    final selected = metric != null && controller.metric.value == metric;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: metric == null

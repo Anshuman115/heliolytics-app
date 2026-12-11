@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
 /// The row id the Trends Avg HR notes use in their slots.
@@ -74,7 +75,7 @@ class AvgHrTrendView extends StatelessWidget {
   }
 
   Widget _heroCard(AvgHrDaySummary? day) => TrendDayValueCard(
-    caption: 'AVG HR · TODAY',
+    caption: 'AVG HR · ${TrendsCopy.dayName(controller)}',
     value: controller.avgHrValueText,
     unit: 'bpm',
     dateText: _dayLabel(controller.dayKey.value),

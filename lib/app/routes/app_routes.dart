@@ -1,11 +1,15 @@
 abstract final class Routes {
   static const dayKeyParam = 'dayKey';
-  static const metricIdParam = 'metricId';
   static const sportParam = 'sport';
 
-  /// Optional query parameter of /trends naming a TrendsMetric, e.g.
-  /// /trends?metric=spo2.
+  /// Optional query parameter of /trends naming the metric, e.g.
+  /// /trends?metric=spo2. The Trends controller maps the old health page ids
+  /// to a TrendsMetric and treats an unmapped id as unknown.
   static const trendsMetricParam = 'metric';
+
+  /// Optional query parameter of /trends naming the day the frame ends on,
+  /// e.g. /trends?metric=hrv&day=2026-11-30.
+  static const trendsDayParam = 'day';
 
   static const home = '/';
   static const auth = '/auth';
@@ -42,15 +46,18 @@ abstract final class Routes {
   static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const bodyPattern = '/body/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
-  static const metricPattern = '/metric/:$dayKeyParam/:$metricIdParam';
 
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
   static String body(String dayKey) => '/body/$dayKey';
   static String stress(String dayKey) => '/stress/$dayKey';
+
+  /// A link to the Trends frame for [metricId] on [dayKey]. The old metric ids
+  /// from the health pages are accepted and mapped by the Trends controller.
   static String metric(String dayKey, String metricId) =>
-      '/metric/$dayKey/$metricId';
+      '$trends?$trendsMetricParam=${Uri.encodeQueryComponent(metricId)}'
+      '&$trendsDayParam=${Uri.encodeQueryComponent(dayKey)}';
 }
 
 /// The first-run strap setup flow, in order. The last entry is where setup ends.

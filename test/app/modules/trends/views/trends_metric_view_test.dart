@@ -38,44 +38,50 @@ void main() {
     expect(find.byType(LineChart), findsOneWidget);
   });
 
-  testWidgets('HRV No minutes shows the summary-only card', (tester) async {
+  testWidgets('a past HRV Day captions the day instead of TODAY', (
+    tester,
+  ) async {
     await _pump(
       tester,
       TrendsMetric.hrv,
       TrendPeriod.day,
-      noMinutes: true,
+      dayKey: '2026-11-27',
     );
 
-    expect(find.text('TODAY · AVERAGE'), findsOneWidget);
-    expect(find.text('Daily summary only'), findsOneWidget);
-    expect(
-      find.text('Minute samples were not recorded for this day.'),
-      findsOneWidget,
-    );
+    expect(find.text('FRI 27 NOV · AVERAGE'), findsOneWidget);
+    expect(find.text('TODAY · AVERAGE'), findsNothing);
+  });
+
+  testWidgets('HRV No minutes shows the summary-only card', (tester) async {
+    await _pump(tester, TrendsMetric.hrv, TrendPeriod.day, noMinutes: true);
+
+    expect(find.text('HRV · TODAY'), findsOneWidget);
+    expect(find.text('MINUTE SERIES'), findsOneWidget);
+    expect(find.text('Summary only'), findsOneWidget);
+    expect(find.text('Minute samples were not recorded.'), findsOneWidget);
+    expect(find.text('0 pts'), findsOneWidget);
+    expect(find.text('nightly summary'), findsOneWidget);
+    expect(find.text('summary is enough'), findsOneWidget);
     expect(find.byType(LineChart), findsNothing);
   });
 
   testWidgets('HRV Info sheet draws the scrim and the sheet', (tester) async {
-    await _pump(
-      tester,
-      TrendsMetric.hrv,
-      TrendPeriod.day,
-      infoSheet: true,
-    );
+    await _pump(tester, TrendsMetric.hrv, TrendPeriod.day, infoSheet: true);
 
     expect(find.text('HRV'), findsWidgets);
+    expect(find.text('METRIC INFO'), findsOneWidget);
     expect(
-      find.text('Measured during sleep and rest. Compare to yourself, not others.'),
+      find.text(
+        'Measured during sleep and rest. Compare with yourself, not others.',
+      ),
       findsOneWidget,
     );
-    expect(find.text('YOUR RANGE'), findsOneWidget);
+    expect(find.text('personal baseline'), findsOneWidget);
     expect(find.text('38–48 ms'), findsOneWidget);
     expect(find.text('Got it'), findsOneWidget);
   });
 
-  testWidgets('HRV W shows the week average, today and stats', (
-    tester,
-  ) async {
+  testWidgets('HRV W shows the week average, today and stats', (tester) async {
     await _pump(tester, TrendsMetric.hrv, TrendPeriod.week);
 
     expect(find.text('AVERAGE · 7 DAYS'), findsOneWidget);
@@ -187,7 +193,9 @@ void main() {
 
     expect(find.text('Day only'), findsOneWidget);
     expect(
-      find.text('Heart rate is minute-only. No weekly, monthly or six-month trend.'),
+      find.text(
+        'Heart rate is minute-only. No weekly, monthly or six-month trend.',
+      ),
       findsOneWidget,
     );
     expect(find.text('TODAY · LATEST 14:32'), findsOneWidget);
@@ -292,12 +300,7 @@ void main() {
   testWidgets('SDNN RMSSD selected shows the pills and the RMSSD stats', (
     tester,
   ) async {
-    await _pump(
-      tester,
-      TrendsMetric.hrv,
-      TrendPeriod.month,
-      measures: true,
-    );
+    await _pump(tester, TrendsMetric.hrv, TrendPeriod.month, measures: true);
 
     expect(find.text('RMSSD'), findsOneWidget);
     expect(find.text('SDNN'), findsOneWidget);
@@ -380,13 +383,14 @@ Future<void> _pump(
   bool noMinutes = false,
   bool sdnnNoData = false,
   bool infoSheet = false,
+  String? dayKey,
   TdMode mode = TdMode.light,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 900);
   addTearDown(tester.view.reset);
 
-  await metricController(
+  final controller = await metricController(
     metric: metric,
     period: period,
     measures: measures,
@@ -395,6 +399,10 @@ Future<void> _pump(
     sdnnNoData: sdnnNoData,
     infoSheet: infoSheet,
   );
+  if (dayKey != null) {
+    controller.dayKey.value = dayKey;
+    await controller.load();
+  }
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,

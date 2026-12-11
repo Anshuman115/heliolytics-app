@@ -24,6 +24,7 @@ class TrendsBinding extends Bindings {
           activities: Get.find<ActivitiesService>(),
         ),
         initialMetric: Get.parameters[Routes.trendsMetricParam],
+        initialDay: Get.parameters[Routes.trendsDayParam],
         normal: Get.find<YourNormalService>(),
         notes: Get.find<NotesService>(),
         connectivity: Get.find<ConnectivityState>(),

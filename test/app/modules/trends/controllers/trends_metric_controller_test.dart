@@ -72,7 +72,7 @@ void main() {
         TrendPeriod.day,
       );
 
-      expect(controller.screenState, TrendsScreenState.hrvNoMinutes);
+      expect(controller.screenState, TrendsScreenState.daySummaryOnly);
       expect(controller.hrvTodayText, '52');
     });
 

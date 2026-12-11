@@ -362,12 +362,27 @@ class TrendsService {
   }
 
   /// The HRV day frame: the served RMSSD and the per-minute hrv samples.
+  ///
+  /// A failed minute series keeps the daily summary and sets
+  /// [MetricDaySummary.seriesFailed].
   Future<MetricDaySummary> hrvDay(String dayKey) async {
     final dayFuture = _dailyMetrics.fetchDay(dayKey);
     final seriesFuture = _series.fetchSeriesForDay(dayKey);
     final day = await dayFuture;
-    final samples = _ofSeries(await seriesFuture, HealthSeries.hrv);
-    return _daySummary(dayKey: dayKey, value: day?.hrvRmssd, samples: samples);
+    var seriesFailed = false;
+    var samples = const <HealthSample>[];
+    try {
+      samples = _ofSeries(await seriesFuture, HealthSeries.hrv);
+    } catch (_) {
+      seriesFailed = true;
+    }
+    return _daySummary(
+      dayKey: dayKey,
+      value: day?.hrvRmssd,
+      samples: samples,
+      hasDay: day != null,
+      seriesFailed: seriesFailed,
+    );
   }
 
   /// The HRV W, M and 6M frames, from the served daily RMSSD.
@@ -385,7 +400,8 @@ class TrendsService {
   Future<MetricDaySummary> rhrDay(String dayKey) async {
     final from = shiftDayKey(dayKey, 1 - priorDays);
     final days = await _dailyMetrics.fetchRange(from: from, to: dayKey);
-    final value = _findDay(days, dayKey)?.restingHr;
+    final day = _findDay(days, dayKey);
+    final value = day?.restingHr;
     final baseline = _mean(
       days.map((day) => day.restingHr).whereType<double>(),
     );
@@ -394,6 +410,7 @@ class TrendsService {
       value: value,
       baseline: baseline,
       delta: value == null || baseline == null ? null : value - baseline,
+      hasDay: day != null,
     );
   }
 
@@ -438,7 +455,12 @@ class TrendsService {
     final seriesFuture = _series.fetchSeriesForDay(dayKey);
     final day = await dayFuture;
     final samples = _ofSeries(await seriesFuture, HealthSeries.spo2);
-    return _daySummary(dayKey: dayKey, value: day?.spo2Avg, samples: samples);
+    return _daySummary(
+      dayKey: dayKey,
+      value: day?.spo2Avg,
+      samples: samples,
+      hasDay: day != null,
+    );
   }
 
   /// The SpO2 W, M and 6M frames.
@@ -457,7 +479,12 @@ class TrendsService {
     final seriesFuture = _series.fetchSeriesForDay(dayKey);
     final day = await dayFuture;
     final samples = _ofSeries(await seriesFuture, HealthSeries.resp);
-    return _daySummary(dayKey: dayKey, value: day?.respRate, samples: samples);
+    return _daySummary(
+      dayKey: dayKey,
+      value: day?.respRate,
+      samples: samples,
+      hasDay: day != null,
+    );
   }
 
   /// The Breath W, M and 6M frames.
@@ -505,6 +532,7 @@ class TrendsService {
         value: day?.skinTempDeviationC,
         samples: samples,
         baseline: baseline,
+        hasDay: day != null,
       ),
       nightsInRange: nights == 0 ? null : nightsInRange,
     );
@@ -643,6 +671,7 @@ class TrendsService {
               value: sample.bpm.toDouble(),
             ),
         ],
+        hasDay: day != null,
       ),
       chip: avgHrChip(day?.avgHr, mean),
       mean: mean,
@@ -714,6 +743,7 @@ class TrendsService {
         value: value,
         baseline: baseline,
         delta: value == null || baseline == null ? null : value - baseline,
+        hasDay: day != null,
       ),
       night: SleepNightRows(
         score: day?.sleepScore ?? main?.score,
@@ -846,6 +876,8 @@ class TrendsService {
     required List<HealthSample> samples,
     double? baseline,
     double? delta,
+    bool hasDay = true,
+    bool seriesFailed = false,
   }) {
     final values = [for (final sample in samples) sample.value];
     return MetricDaySummary(
@@ -864,6 +896,8 @@ class TrendsService {
       ],
       baseline: baseline,
       delta: delta,
+      hasDay: hasDay,
+      seriesFailed: seriesFailed,
     );
   }
 

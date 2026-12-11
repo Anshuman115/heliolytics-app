@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
 /// The Trends · Heart rate body: the Day frame and the Day-only card that
@@ -25,7 +26,8 @@ class HeartRateTrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         TrendHero(
-          caption: 'TODAY · LATEST ${controller.hrLatestTimeText}',
+          caption:
+              '${TrendsCopy.dayName(controller)} · LATEST ${controller.hrLatestTimeText}',
           value: controller.hrValueText,
           unit: 'bpm',
         ),

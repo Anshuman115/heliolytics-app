@@ -25,6 +25,8 @@ class MetricDaySummary {
     this.baseline,
     this.delta,
     this.latestAt,
+    this.hasDay = true,
+    this.seriesFailed = false,
   });
 
   final String dayKey;
@@ -47,6 +49,15 @@ class MetricDaySummary {
 
   /// Heart rate only: the instant of the latest reading.
   final DateTime? latestAt;
+
+  /// Whether the daily-metrics route has a row for this day. False means no
+  /// metrics were stored, so a null [value] is no day data and not a missing
+  /// reading.
+  final bool hasDay;
+
+  /// Whether the minute series request failed. The daily summary stays in
+  /// [value] so the screen can draw it alone.
+  final bool seriesFailed;
 }
 
 /// A metric's range frame (W, M and 6M): the served daily values summarised

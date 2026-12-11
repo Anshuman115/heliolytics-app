@@ -5,7 +5,6 @@ import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_apps_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_call_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_settings_screen.dart';
-import 'package:heliolytics/health/detail/metric_detail_screen.dart';
 import 'package:heliolytics/app/modules/setup/bindings/connect_binding.dart';
 import 'package:heliolytics/app/modules/setup/bindings/find_strap_binding.dart';
 import 'package:heliolytics/app/modules/setup/bindings/first_sync_binding.dart';
@@ -85,13 +84,6 @@ abstract final class AppPages {
       () => const ReadyView(),
       binding: ReadyBinding(),
     ),
-    _page(
-      Routes.metricPattern,
-      () => MetricDetailScreen(
-        dayKey: _param(Routes.dayKeyParam),
-        metricId: _param(Routes.metricIdParam),
-      ),
-    ),
     _page(Routes.settingsApi, () => const ApiSettingsScreen()),
     _page(Routes.settingsAuthKey, () => const SettingsAuthKeyScreen()),
     _page(Routes.settingsLogs, () => const AppLogsScreen()),
@@ -151,6 +143,4 @@ abstract final class AppPages {
     binding: binding,
     middlewares: [SetupGateMiddleware()],
   );
-
-  static String _param(String name) => Get.parameters[name]!;
 }

@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
 /// The height the Pen gives a hand note line, kept when the server has no
@@ -43,82 +44,31 @@ class HrvTrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         TrendHero(
-          caption: 'TODAY · AVERAGE',
+          caption: '${TrendsCopy.dayName(controller)} · AVERAGE',
           value: controller.hrvTodayText,
           unit: 'ms',
         ),
-        if (controller.screenState != TrendsScreenState.hrvNoMinutes)
-          TrendStats(
-            tiles: [
-              ('AVG', controller.hrvDayAverageText),
-              ('MIN', controller.hrvDayMinText),
-              ('MAX', controller.hrvDayMaxText),
-              ('PTS', controller.hrvDayPointsText),
-            ],
+        TrendStats(
+          tiles: [
+            ('AVG', controller.hrvDayAverageText),
+            ('MIN', controller.hrvDayMinText),
+            ('MAX', controller.hrvDayMaxText),
+            ('PTS', controller.hrvDayPointsText),
+          ],
+        ),
+        TrendChartCard(
+          chart: TrendLineChart(
+            points: day?.chart ?? const [],
+            bandLow: controller.hrvBandLow,
+            bandHigh: controller.hrvBandHigh,
+            minY: 18,
+            maxY: 69,
           ),
-        if (controller.screenState == TrendsScreenState.hrvNoMinutes) ...[
-          _summaryOnly(context),
-          const TdHandNote('summary only', size: TdHandNoteSize.h3),
-        ] else ...[
-          TrendChartCard(
-            chart: TrendLineChart(
-              points: day?.chart ?? const [],
-              bandLow: controller.hrvBandLow,
-              bandHigh: controller.hrvBandHigh,
-              minY: 18,
-              maxY: 69,
-            ),
-            chartHeight: 150,
-            caption: 'Per minute · gaps stay unmeasured',
-          ),
-          if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
-        ],
+          chartHeight: 150,
+          caption: 'Per minute · gaps stay unmeasured',
+        ),
+        if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
       ],
-    );
-  }
-
-  Widget _summaryOnly(BuildContext context) {
-    final td = context.td;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp16,
-        horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          const SizedBox(
-            height: 90,
-            child: TrendSkeletonBars(
-              heights: trendNoMinutesBars,
-              barWidth: 8,
-            ),
-          ),
-          Text(
-            'Daily summary only',
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBodyLg,
-              fontWeight: TdWeight.fwBold,
-              color: td.ink,
-            ),
-          ),
-          Text(
-            'Minute samples were not recorded for this day.',
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwRegular,
-              color: td.mut,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -415,93 +365,3 @@ class HrvTrendView extends StatelessWidget {
 }
 
 /// The HRV info sheet, drawn over the day frame with a scrim.
-class HrvInfoSheet extends StatelessWidget {
-  const HrvInfoSheet({
-    super.key,
-    required this.rangeText,
-    required this.onClose,
-  });
-
-  final String rangeText;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onClose,
-            child: ColoredBox(color: td.ink.withValues(alpha: 0.45)),
-          ),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            width: double.infinity,
-            height: 240,
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp20,
-              TdSize.sp10,
-              TdSize.sp20,
-              TdSize.sp20,
-            ),
-            decoration: BoxDecoration(
-              color: td.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                const SizedBox(
-                  height: TdSize.sp8,
-                  child: Center(child: TdGrabHandle()),
-                ),
-                Text(
-                  'HRV',
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsH3,
-                    fontWeight: TdWeight.fwBold,
-                    color: td.ink,
-                  ),
-                ),
-                Text(
-                  'Measured during sleep and rest. '
-                  'Compare to yourself, not others.',
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsLabel,
-                    fontWeight: TdWeight.fwRegular,
-                    color: td.mut,
-                    height: 1.4,
-                  ),
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const TrendCaption('YOUR RANGE'),
-                    Text(
-                      rangeText,
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsLabel,
-                        fontWeight: TdWeight.fwBold,
-                        color: td.ink,
-                      ),
-                    ),
-                  ],
-                ),
-                TdButton(label: 'Got it', onPressed: onClose),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}

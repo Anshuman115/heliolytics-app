@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
 /// The bar chart height the Load W, M and 6M frames draw.
@@ -56,14 +57,14 @@ class LoadTrendView extends StatelessWidget {
         _card(
           context,
           TrendCardHero(
-            caption: 'TRAINING LOAD · TODAY',
+            caption: 'TRAINING LOAD · ${TrendsCopy.dayName(controller)}',
             value: controller.loadValueText,
             trailing: _verdict(context, band),
           ),
         ),
         _compare(context, day?.metric.delta),
         TrendRowsCard(
-          caption: 'TODAY',
+          caption: TrendsCopy.dayName(controller),
           divided: true,
           rows: [
             ('TRIMP', controller.loadValueText),
@@ -321,7 +322,7 @@ class LoadTrendView extends StatelessWidget {
     TrendPeriod.month => '30-DAY AVG',
     TrendPeriod.sixMonths => '6-MONTH AVG',
     TrendPeriod.year => '6-MONTH AVG',
-    TrendPeriod.day => 'TODAY',
+    TrendPeriod.day => TrendsCopy.dayName(controller),
   };
 
   String _bandWord(TrendBand band) => switch (band) {

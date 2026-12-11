@@ -699,32 +699,6 @@ class TrendCaption extends StatelessWidget {
 }
 
 /// The bar heights the no-minutes card draws.
-const List<double> trendNoMinutesBars = [
-  10,
-  39,
-  68,
-  35,
-  64,
-  31,
-  60,
-  27,
-  56,
-  23,
-  52,
-  19,
-  48,
-  15,
-  44,
-  11,
-  40,
-  69,
-  36,
-  65,
-  32,
-  61,
-  28,
-  57,
-];
 
 /// The bar heights the unavailable card draws.
 const List<double> trendUnavailableBars = [

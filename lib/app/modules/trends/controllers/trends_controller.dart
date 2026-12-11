@@ -33,7 +33,31 @@ enum TrendsMetric {
   avgHr,
   efficiency,
   sleepHrs,
-  inBed,
+  inBed;
+
+  /// The metric a link names. Accepts this enum's names and the old health
+  /// page ids from MetricCatalog. Null means the link named an unknown metric.
+  static TrendsMetric? fromLinkId(String? id) => switch (id) {
+    'recovery' || 'readiness' => recovery,
+    'sleep' => sleep,
+    'stress' => stress,
+    'hrv' => hrv,
+    'rhr' || 'restingHr' || 'resting_hr' => rhr,
+    'heartRate' || 'continuous_hr' || 'heart_rate' => heartRate,
+    'spo2' => spo2,
+    'breath' ||
+    'resp_rate' ||
+    'respiratoryRate' ||
+    'respiratory_rate' => breath,
+    'temp' || 'temperature' => temp,
+    'load' => load,
+    'calories' => calories,
+    'avgHr' || 'avg_hr' => avgHr,
+    'efficiency' || 'sleep_efficiency' => efficiency,
+    'sleepHrs' || 'sleep_hours' => sleepHrs,
+    'inBed' || 'time_in_bed' => inBed,
+    _ => null,
+  };
 }
 
 /// The Pen state the screen shows, derived from the selection, the load state
@@ -67,7 +91,6 @@ enum TrendsScreenState {
   hrvMonth,
   hrvSixMonths,
   hrvInfoSheet,
-  hrvNoMinutes,
   rhrDay,
   rhrWeek,
   rhrMonth,
@@ -110,11 +133,25 @@ enum TrendsScreenState {
   sdnnSelected,
   sdnnNoData,
   sdnnWeek,
+  noDayData,
+  dayNoReading,
+  daySummaryOnly,
+  seriesError,
+  trendLoading,
+  trendError,
+  trendEmpty,
   unknownMetric,
   loading,
   failed,
   notConfigured,
 }
+
+/// The pill beside the day on the shared Trends frames.
+///
+/// It compares the day's metric with the user's usual band. HRV reads higher
+/// as good, resting heart rate reads lower as good. A missing band or day
+/// value gives no pill.
+enum MetricPill { good, normal, low, high }
 
 /// Controller for Trends · Recovery, Sleep and Stress.
 ///
@@ -126,13 +163,16 @@ class TrendsController extends GetxController {
     required NotesService notes,
     String Function()? today,
     this.initialMetric,
+    this.initialDay,
     YourNormalService? normal,
     ConnectivityState? connectivity,
   }) : _notes = notes,
        _normal = normal,
        _connectivity = connectivity,
        _today = today ?? todayDayKey {
-    dayKey.value = _today();
+    dayKey.value = (initialDay == null || initialDay!.isEmpty)
+        ? _today()
+        : initialDay!;
   }
 
   final TrendsService _service;
@@ -144,10 +184,17 @@ class TrendsController extends GetxController {
   /// The metric name a link asked for, if it named one.
   final String? initialMetric;
 
+  /// The day a link asked the frame to end on, if it named one.
+  final String? initialDay;
+
   final metric = TrendsMetric.recovery.obs;
   final period = TrendPeriod.day.obs;
   final dayKey = ''.obs;
   final status = LoadStatus.loading.obs;
+
+  /// The W, M and 6M request's own state. A trend failure leaves the page
+  /// ready and shows only the trend card's error.
+  final trendStatus = LoadStatus.ready.obs;
 
   /// Whether the link named a metric the app does not have.
   final unknownMetric = false.obs;
@@ -214,7 +261,7 @@ class TrendsController extends GetxController {
     super.onInit();
     final requested = initialMetric;
     if (requested != null) {
-      final resolved = TrendsMetric.values.asNameMap()[requested];
+      final resolved = TrendsMetric.fromLinkId(requested);
       if (resolved == null) {
         unknownMetric.value = true;
         return;
@@ -234,13 +281,26 @@ class TrendsController extends GetxController {
 
   Future<void> load() async {
     final request = ++_request;
-    status.value = LoadStatus.loading;
     final selectedMetric = metric.value;
     final selectedPeriod = period.value;
     final selectedDay = dayKey.value;
+    final loadsTrend =
+        selectedPeriod != TrendPeriod.day &&
+        selectedPeriod != TrendPeriod.year &&
+        selectedMetric != TrendsMetric.heartRate &&
+        selectedMetric != TrendsMetric.avgHr &&
+        selectedMetric != TrendsMetric.efficiency;
+    if (loadsTrend) {
+      status.value = LoadStatus.ready;
+      trendStatus.value = LoadStatus.loading;
+    } else {
+      status.value = LoadStatus.loading;
+      trendStatus.value = LoadStatus.ready;
+    }
     final notes = _readNotes(selectedDay);
     final wantsNormal =
-        selectedMetric == TrendsMetric.hrv || selectedMetric == TrendsMetric.rhr;
+        selectedMetric == TrendsMetric.hrv ||
+        selectedMetric == TrendsMetric.rhr;
     if (wantsNormal) yourNormal.value = null;
     final normalFuture = wantsNormal ? _loadNormal(selectedDay) : null;
     final isYear =
@@ -341,11 +401,12 @@ class TrendsController extends GetxController {
             rhrTrend.value = data;
             rhrDay.value = null;
           }
-        case TrendsMetric.heartRate: {
-          final data = await _service.heartRateDay(selectedDay);
-          if (request != _request) return;
-          heartRateDay.value = data;
-        }
+        case TrendsMetric.heartRate:
+          {
+            final data = await _service.heartRateDay(selectedDay);
+            if (request != _request) return;
+            heartRateDay.value = data;
+          }
         case TrendsMetric.spo2:
           if (selectedPeriod == TrendPeriod.day) {
             final data = await _service.spo2Day(selectedDay);
@@ -470,16 +531,29 @@ class TrendsController extends GetxController {
         yourNormal.value = normal;
       }
       if (request != _request) return;
+      if (loadsTrend) trendStatus.value = LoadStatus.ready;
       status.value = LoadStatus.ready;
     } on ApiNotConfigured {
       if (request == _request) {
-        status.value = LoadStatus.notConfigured;
-        if (isYear) yearStatus.value = LoadStatus.notConfigured;
+        if (isYear) {
+          status.value = LoadStatus.notConfigured;
+          yearStatus.value = LoadStatus.notConfigured;
+        } else if (loadsTrend) {
+          trendStatus.value = LoadStatus.notConfigured;
+        } else {
+          status.value = LoadStatus.notConfigured;
+        }
       }
     } catch (_) {
       if (request == _request) {
-        status.value = LoadStatus.failed;
-        if (isYear) yearStatus.value = LoadStatus.failed;
+        if (isYear) {
+          status.value = LoadStatus.failed;
+          yearStatus.value = LoadStatus.failed;
+        } else if (loadsTrend) {
+          trendStatus.value = LoadStatus.failed;
+        } else {
+          status.value = LoadStatus.failed;
+        }
       }
     }
     await notes;
@@ -581,7 +655,8 @@ class TrendsController extends GetxController {
       if (period.value == TrendPeriod.week) period.value = TrendPeriod.month;
     } else {
       measuresVisible.value = true;
-      if (period.value != TrendPeriod.week && period.value != TrendPeriod.month) {
+      if (period.value != TrendPeriod.week &&
+          period.value != TrendPeriod.month) {
         period.value = TrendPeriod.month;
       }
     }
@@ -592,7 +667,8 @@ class TrendsController extends GetxController {
     if (hrvMeasure.value == value) return;
     measuresVisible.value = true;
     if (value == HrvMeasure.sdnn) {
-      if (period.value != TrendPeriod.week && period.value != TrendPeriod.month) {
+      if (period.value != TrendPeriod.week &&
+          period.value != TrendPeriod.month) {
         period.value = TrendPeriod.month;
       }
     } else if (period.value == TrendPeriod.week) {
@@ -616,8 +692,10 @@ class TrendsController extends GetxController {
     await load();
   }
 
-  /// The state the page draws. Order: unknown metric, the year frame's own
-  /// status and copy, the page status, then the selected metric's state.
+  /// The frame to draw, decided in this order: unknown metric, the Recovery
+  /// year frame (its own status and copy), page loading or error, info sheet,
+  /// the shared day state, the trend request's state, then the metric's own
+  /// frame.
   TrendsScreenState get screenState {
     if (unknownMetric.value) return TrendsScreenState.unknownMetric;
     if (metric.value == TrendsMetric.recovery &&
@@ -645,6 +723,24 @@ class TrendsController extends GetxController {
         return TrendsScreenState.notConfigured;
       case LoadStatus.ready:
         break;
+    }
+    if (infoSheet.value && period.value == TrendPeriod.day) {
+      return TrendsScreenState.hrvInfoSheet;
+    }
+    if (period.value == TrendPeriod.day) {
+      final shared = _sharedDayState;
+      if (shared != null) return shared;
+    } else if (_loadsTrend) {
+      switch (trendStatus.value) {
+        case LoadStatus.loading:
+          return TrendsScreenState.trendLoading;
+        case LoadStatus.failed:
+        case LoadStatus.notConfigured:
+          return TrendsScreenState.trendError;
+        case LoadStatus.ready:
+          break;
+      }
+      if (!_trendHasData) return TrendsScreenState.trendEmpty;
     }
     switch (metric.value) {
       case TrendsMetric.recovery:
@@ -677,9 +773,6 @@ class TrendsController extends GetxController {
           TrendPeriod.year => TrendsScreenState.stressSixMonths,
         };
       case TrendsMetric.hrv:
-        if (infoSheet.value && period.value == TrendPeriod.day) {
-          return TrendsScreenState.hrvInfoSheet;
-        }
         if (measuresVisible.value) {
           if (hrvMeasure.value == HrvMeasure.rmssd) {
             return TrendsScreenState.sdnnRmssd;
@@ -693,10 +786,7 @@ class TrendsController extends GetxController {
               : TrendsScreenState.sdnnSelected;
         }
         return switch (period.value) {
-          TrendPeriod.day =>
-            hrvDay.value?.points == 0
-                ? TrendsScreenState.hrvNoMinutes
-                : TrendsScreenState.hrvDay,
+          TrendPeriod.day => TrendsScreenState.hrvDay,
           TrendPeriod.week => TrendsScreenState.hrvWeek,
           TrendPeriod.month => TrendsScreenState.hrvMonth,
           TrendPeriod.sixMonths => TrendsScreenState.hrvSixMonths,
@@ -779,6 +869,128 @@ class TrendsController extends GetxController {
           TrendPeriod.year => TrendsScreenState.inBedSixMonths,
         };
     }
+  }
+
+  // Shared page states.
+
+  /// Whether a range period loads a trend request. Heart rate, Avg HR and
+  /// Efficiency keep their day-only frames on every period.
+  bool get _loadsTrend =>
+      metric.value != TrendsMetric.heartRate &&
+      metric.value != TrendsMetric.avgHr &&
+      metric.value != TrendsMetric.efficiency;
+
+  /// The selected metric's day summary, when the metric draws one.
+  ///
+  /// Load and Calories are left out because a null value there means no
+  /// workout and counts as 0, not a missing reading.
+  MetricDaySummary? get _sharedDaySummary => switch (metric.value) {
+    TrendsMetric.hrv => hrvDay.value,
+    TrendsMetric.rhr => rhrDay.value,
+    TrendsMetric.heartRate => heartRateDay.value,
+    TrendsMetric.spo2 => spo2Day.value,
+    TrendsMetric.breath => breathDay.value,
+    TrendsMetric.temp => tempDay.value?.minute,
+    TrendsMetric.avgHr => avgHrDay.value?.metric,
+    TrendsMetric.efficiency => efficiencyDay.value?.metric,
+    TrendsMetric.sleepHrs => sleepHrsDay.value?.metric,
+    TrendsMetric.inBed => inBedDay.value?.metric,
+    TrendsMetric.recovery ||
+    TrendsMetric.sleep ||
+    TrendsMetric.stress ||
+    TrendsMetric.load ||
+    TrendsMetric.calories => null,
+  };
+
+  /// Whether the selected metric draws a minute series, so a day with a
+  /// summary and no packets is the shared summary-only state.
+  bool get _hasMinuteSeries => switch (metric.value) {
+    TrendsMetric.hrv ||
+    TrendsMetric.heartRate ||
+    TrendsMetric.spo2 ||
+    TrendsMetric.breath ||
+    TrendsMetric.temp ||
+    TrendsMetric.avgHr => true,
+    _ => false,
+  };
+
+  /// The shared day state, in the order the frames decide it: no row, then a
+  /// row without the metric, then the metric without its minutes, then the
+  /// summary alone.
+  TrendsScreenState? get _sharedDayState {
+    final day = _sharedDaySummary;
+    if (day == null) return null;
+    if (!day.hasDay) return TrendsScreenState.noDayData;
+    if (day.value == null) return TrendsScreenState.dayNoReading;
+    if (day.seriesFailed) return TrendsScreenState.seriesError;
+    if (_hasMinuteSeries && day.points == 0) {
+      return TrendsScreenState.daySummaryOnly;
+    }
+    return null;
+  }
+
+  /// Whether the loaded range has at least one value. A summary can carry
+  /// served daily values without a filled count, so both are checked.
+  bool get _trendHasData => switch (metric.value) {
+    TrendsMetric.recovery => recoveryTrend.value?.average != null,
+    TrendsMetric.sleep => sleepTrend.value?.averageScore != null,
+    TrendsMetric.stress => stressTrend.value?.average != null,
+    TrendsMetric.hrv => _hasTrendValues(hrvTrend.value),
+    TrendsMetric.rhr => _hasTrendValues(rhrTrend.value),
+    TrendsMetric.spo2 => _hasTrendValues(spo2Trend.value),
+    TrendsMetric.breath => _hasTrendValues(breathTrend.value),
+    TrendsMetric.temp => _hasTrendValues(tempTrend.value),
+    TrendsMetric.load => loadTrend.value?.average != null,
+    TrendsMetric.calories => caloriesTrend.value?.average != null,
+    TrendsMetric.sleepHrs => _hasTrendValues(sleepHrsTrend.value),
+    TrendsMetric.inBed => _hasTrendValues(inBedTrend.value),
+    TrendsMetric.heartRate ||
+    TrendsMetric.avgHr ||
+    TrendsMetric.efficiency => true,
+  };
+
+  bool _hasTrendValues(MetricTrendSummary? trend) =>
+      trend != null &&
+      (trend.daysWithData > 0 ||
+          trend.dailyValues.any((value) => value != null));
+
+  /// The day pill beside the shared frames, or null when the band or the day
+  /// value is missing, or the metric has no pill rule.
+  ///
+  /// HRV reads higher as good: above the band is good, inside is normal and
+  /// below is low. Resting heart rate is inverted: below the band is good,
+  /// inside is normal and above is high.
+  MetricPill? get metricPill => switch (metric.value) {
+    TrendsMetric.hrv => _pill(
+      value: hrvDay.value?.value,
+      low: hrvBandLow,
+      high: hrvBandHigh,
+      higherIsBetter: true,
+    ),
+    TrendsMetric.rhr => _pill(
+      value: rhrDay.value?.value,
+      low: rhrBandLow,
+      high: rhrBandHigh,
+      higherIsBetter: false,
+    ),
+    _ => null,
+  };
+
+  MetricPill? _pill({
+    required double? value,
+    required double? low,
+    required double? high,
+    required bool higherIsBetter,
+  }) {
+    if (value == null || low == null || high == null) return null;
+    if (higherIsBetter) {
+      if (value > high) return MetricPill.good;
+      if (value < low) return MetricPill.low;
+      return MetricPill.normal;
+    }
+    if (value < low) return MetricPill.good;
+    if (value > high) return MetricPill.high;
+    return MetricPill.normal;
   }
 
   // Recovery day.
@@ -983,8 +1195,7 @@ class TrendsController extends GetxController {
   String get sdnnAvg7Text => _fixed(sdnn.value?.summary?.avg7Ms, 1);
   String get sdnnDays30Text => _countText(sdnn.value?.summary?.days30);
   String get sdnnDays7Text => _countText(sdnn.value?.summary?.days7);
-  String get sdnnUsualLow30Text =>
-      _intValue(sdnn.value?.summary?.usualLow30Ms);
+  String get sdnnUsualLow30Text => _intValue(sdnn.value?.summary?.usualLow30Ms);
   String get sdnnUsualHigh30Text =>
       _intValue(sdnn.value?.summary?.usualHigh30Ms);
   String get sdnnUsualLow7Text => _intValue(sdnn.value?.summary?.usualLow7Ms);
@@ -1009,7 +1220,8 @@ class TrendsController extends GetxController {
 
   String get tempPointsText => _countText(tempDay.value?.minute.points);
 
-  String get tempLastNightText => _signedDecimal(tempDay.value?.minute.value, 1);
+  String get tempLastNightText =>
+      _signedDecimal(tempDay.value?.minute.value, 1);
 
   String get tempBaselineText =>
       _signedDecimal(tempDay.value?.minute.baseline, 1);
@@ -1040,9 +1252,11 @@ class TrendsController extends GetxController {
     return steps == null ? '—' : formatStepCount(steps);
   }
 
-  String get loadZones1to3Text => _zoneDurationText(loadDay.value?.zones1to3Sec);
+  String get loadZones1to3Text =>
+      _zoneDurationText(loadDay.value?.zones1to3Sec);
 
-  String get loadZones4to5Text => _zoneDurationText(loadDay.value?.zones4to5Sec);
+  String get loadZones4to5Text =>
+      _zoneDurationText(loadDay.value?.zones4to5Sec);
 
   String get loadRangeAverageText => _fixed(loadTrend.value?.average, 1);
 
@@ -1073,7 +1287,8 @@ class TrendsController extends GetxController {
       (name: workout.sportName, value: formatStepCount(workout.kcal)),
   ];
 
-  String get caloriesRangeAverageText => _kcalText(caloriesTrend.value?.average);
+  String get caloriesRangeAverageText =>
+      _kcalText(caloriesTrend.value?.average);
 
   String get caloriesRangeTodayText => _kcalText(caloriesTrend.value?.today);
 
@@ -1129,7 +1344,8 @@ class TrendsController extends GetxController {
 
   String get sleepHrsValueText => _hoursText(sleepHrsDay.value?.metric.value);
 
-  String get sleepHrsDeltaText => _hoursDeltaText(sleepHrsDay.value?.metric.delta);
+  String get sleepHrsDeltaText =>
+      _hoursDeltaText(sleepHrsDay.value?.metric.delta);
 
   String get sleepHrsScoreText => _intText(sleepHrsDay.value?.night.score);
 

@@ -15,30 +15,10 @@ void main() {
     'w-view': () => _view(TrendsMetric.hrv, TrendPeriod.week),
     'm-view': () => _view(TrendsMetric.hrv, TrendPeriod.month),
     '6m-view': () => _view(TrendsMetric.hrv, TrendPeriod.sixMonths),
-    'info-sheet': () => _view(
-      TrendsMetric.hrv,
-      TrendPeriod.day,
-      infoSheet: true,
-    ),
-    'no-minutes': () => _view(
-      TrendsMetric.hrv,
-      TrendPeriod.day,
-      noMinutes: true,
-    ),
   });
 }
 
-Widget _view(
-  TrendsMetric metric,
-  TrendPeriod period, {
-  bool noMinutes = false,
-  bool infoSheet = false,
-}) {
-  final controller = metricControllerSync(
-    metric: metric,
-    period: period,
-    hrvNoMinutes: noMinutes,
-  );
-  if (infoSheet) controller.showInfoSheet();
+Widget _view(TrendsMetric metric, TrendPeriod period) {
+  metricControllerSync(metric: metric, period: period);
   return const TrendsView();
 }
