@@ -273,7 +273,7 @@ class CaloriesTrendView extends StatelessWidget {
                   Text(
                     controller.caloriesRangeTodayText,
                     style: TextStyle(
-                      fontFamily: TdFont.fontHand,
+                      fontFamily: TdFont.fontSans,
                       fontSize: TdSize.fsHand,
                       fontWeight: TdWeight.fwBold,
                       color: td.onac,
@@ -297,14 +297,17 @@ class CaloriesTrendView extends StatelessWidget {
     final values = _barValues(trend, sixMonths);
     return TrendBarChart(
       values: values,
-      colors: [
-        for (var index = 0; index < values.length; index++)
-          index == values.length - 1
-              ? td.ac
-              : trendBand(BandedMetric.calories, values[index]) == TrendBand.low
-              ? td.dl
-              : td.dg,
-      ],
+      colors: sixMonths
+          ? trendSixMonthBarColors(td, controller.dots)
+          : [
+              for (var index = 0; index < values.length; index++)
+                index == values.length - 1
+                    ? td.ac
+                    : trendBand(BandedMetric.calories, values[index]) ==
+                          TrendBand.low
+                    ? td.dl
+                    : td.dg,
+            ],
       gap: controller.period.value == TrendPeriod.month
           ? TdSize.sp3
           : TdSize.sp6,
