@@ -29,6 +29,7 @@ import 'package:heliolytics/app/data/services/health/cache_box_bootstrap.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/backup/backup_capabilities_service.dart';
 import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
 import 'package:heliolytics/app/data/services/backup/import_service.dart';
@@ -134,6 +135,7 @@ Future<void> main() async {
   Get.put(RewardsService(apiConfig), permanent: true);
   Get.put(ExportService(apiConfig), permanent: true);
   Get.put(ImportService(apiConfig), permanent: true);
+  Get.put(BackupCapabilitiesService(apiConfig), permanent: true);
   Get.put(WorkoutPlansService(apiConfig), permanent: true);
   Get.put(ZeppSignInService(apiConfig), permanent: true);
   Get.put(HealthMetricsService(apiConfig), permanent: true);

@@ -1,0 +1,786 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/backup_save_status.dart';
+import 'package:heliolytics/app/data/models/backup_schedule_status.dart';
+import 'package:heliolytics/app/data/models/export_job.dart';
+import 'package:heliolytics/app/data/models/import_result.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
+import 'package:heliolytics/app/modules/backup/controllers/backup_controller.dart';
+
+import '../backup_test_support.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late MockExportService exports;
+  late MockImportService imports;
+  late MockBackupCapabilities capabilities;
+  late ConnectivityState connectivity;
+  late RecordingKeyStore store;
+  late BackupSettingsStorage settings;
+
+  setUpAll(() {
+    registerFallbackValue(Uint8List(0));
+  });
+
+  setUp(() async {
+    exports = MockExportService();
+    imports = MockImportService();
+    capabilities = MockBackupCapabilities();
+    connectivity = ConnectivityState();
+    store = RecordingKeyStore();
+    settings = BackupSettingsStorage(store);
+    await settings.init();
+    stubBackupServices(
+      exports: exports,
+      imports: imports,
+      capabilities: capabilities,
+    );
+  });
+
+  BackupController newController({DateTime Function()? now}) =>
+      backupController(
+        exports: exports,
+        imports: imports,
+        settings: settings,
+        capabilities: capabilities,
+        connectivity: connectivity,
+        now: now,
+      );
+
+  const ApiException server = ApiException(
+    type: ApiFailureType.serverError,
+    path: '/api/exports',
+  );
+
+  group('state', () {
+    test('the usual screen needs a chosen folder, the daily copy on and a '
+        'written copy', () async {
+      await settings.setDaily(true);
+      await settings.setFolder('Documents/Heliolytics');
+      await settings.setJobId('exp_01');
+      when(() => exports.status('exp_01')).thenAnswer((_) async => backupJob());
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.jobStatus.value, LoadStatus.ready);
+      expect(controller.pageState, BackupPageState.on);
+      controller.onClose();
+    });
+
+    test('first use: daily off and no copy yet', () async {
+      when(() => exports.status(any())).thenAnswer((_) async => backupJob());
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.pageState, BackupPageState.firstUse);
+      expect(controller.hasCopies, isFalse);
+      controller.onClose();
+    });
+
+    test('choose folder when the folder sheet is open', () {
+      final controller = newController();
+
+      controller.openFolderPicker();
+
+      expect(controller.pageState, BackupPageState.chooseFolder);
+      controller.cancelFolderPicker();
+      expect(controller.pageState, BackupPageState.firstUse);
+      controller.onClose();
+    });
+
+    test('running while the job packs its zip', () async {
+      await settings.setJobId('exp_01');
+      when(() => exports.status('exp_01')).thenAnswer(
+        (_) async => backupJob(state: ExportState.running, percent: 62),
+      );
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.pageState, BackupPageState.running);
+      expect(controller.percent, 62);
+      expect(controller.packedTables, 19);
+      controller.onClose();
+    });
+
+    test('done after a start that is already ready', () async {
+      when(() => exports.startDaily()).thenAnswer((_) async => backupJob());
+      final controller = newController();
+
+      await controller.startBackup();
+
+      expect(controller.pageState, BackupPageState.done);
+      controller.dismissDone();
+      expect(controller.pageState, BackupPageState.on);
+      controller.onClose();
+    });
+
+    test('restore list when the restore sheet is open', () {
+      final controller = newController();
+
+      controller.openRestore();
+
+      expect(controller.pageState, BackupPageState.restoreList);
+      controller.closeRestore();
+      expect(controller.pageState, BackupPageState.firstUse);
+      controller.onClose();
+    });
+
+    test('restore confirm when a copy is picked', () {
+      final controller = newController();
+
+      controller.selectCopy(run());
+
+      expect(controller.pageState, BackupPageState.restoreConfirm);
+      expect(controller.pendingRestore.value?.dayKey, '2026-12-05');
+      expect(controller.pendingRestore.value?.fileName, 'hl-2026-12-05.zip');
+      controller.onClose();
+    });
+
+    test('restored when a restore finishes', () async {
+      final controller = newController();
+      controller.selectCopy(run());
+
+      await controller.confirmRestore();
+
+      expect(controller.importResult.value?.records, 4120);
+      expect(controller.pageState, BackupPageState.restored);
+      controller.dismissRestored();
+      expect(controller.pageState, BackupPageState.firstUse);
+      controller.onClose();
+    });
+
+    test('failed when the last run failed, with its reason', () async {
+      await settings.setDaily(true);
+      await settings.setJobId('exp_01');
+      when(() => exports.status('exp_01')).thenAnswer(
+        (_) async => backupJob(lastOk: false, lastErrorCode: 'folder_missing'),
+      );
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.pageState, BackupPageState.failed);
+      expect(controller.failure, BackupFailure.folderMissing);
+      expect(controller.missedCount, 1);
+      controller.onClose();
+    });
+
+    test('a cancelled run is not a failure', () async {
+      await settings.setDaily(true);
+      await settings.setJobId('exp_01');
+      when(() => exports.status('exp_01')).thenAnswer(
+        (_) async => backupJob(lastOk: false, lastErrorCode: 'cancelled'),
+      );
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.failed, isFalse);
+      expect(controller.failure, isNull);
+      expect(controller.pageState, BackupPageState.on);
+      controller.onClose();
+    });
+
+    test('offline while the phone shows saved labels', () async {
+      await settings.setDaily(true);
+      await settings.setJobId('exp_01');
+      when(() => exports.status('exp_01')).thenAnswer((_) async => backupJob());
+      final controller = newController();
+      await controller.load();
+
+      connectivity.offline.value = true;
+
+      expect(controller.pageState, BackupPageState.offline);
+      controller.onClose();
+    });
+
+    test('a finished restore outranks a running job', () async {
+      when(
+        () => exports.startDaily(),
+      ).thenAnswer((_) async => backupJob(state: ExportState.running));
+      final controller = newController();
+      await controller.startBackup();
+      controller.importResult.value = const ImportResult(
+        records: 1,
+        settings: 1,
+        skipped: 0,
+      );
+
+      expect(controller.pageState, BackupPageState.restored);
+      controller.onClose();
+    });
+
+    test('a picked copy outranks a running job', () async {
+      when(
+        () => exports.startDaily(),
+      ).thenAnswer((_) async => backupJob(state: ExportState.running));
+      final controller = newController();
+      await controller.startBackup();
+      controller.selectCopy(run());
+
+      expect(controller.pageState, BackupPageState.restoreConfirm);
+      controller.onClose();
+    });
+
+    test('a running job outranks the done screen', () async {
+      when(
+        () => exports.startDaily(),
+      ).thenAnswer((_) async => backupJob(state: ExportState.running));
+      final controller = newController();
+      await controller.startBackup();
+      controller.justCompleted.value = true;
+
+      expect(controller.pageState, BackupPageState.running);
+      controller.onClose();
+    });
+
+    test('a failed run outranks offline', () async {
+      await settings.setDaily(true);
+      await settings.setJobId('exp_01');
+      when(() => exports.status('exp_01')).thenAnswer(
+        (_) async => backupJob(lastOk: false, lastErrorCode: 'disk_full'),
+      );
+      final controller = newController();
+      await controller.load();
+
+      connectivity.offline.value = true;
+
+      expect(controller.pageState, BackupPageState.failed);
+      expect(controller.failure, BackupFailure.noSpace);
+      controller.onClose();
+    });
+
+    test('offline outranks first use', () {
+      final controller = newController();
+
+      connectivity.offline.value = true;
+
+      expect(controller.pageState, BackupPageState.offline);
+      controller.onClose();
+    });
+  });
+
+  group('load', () {
+    test('no stored job reads nothing', () async {
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.jobStatus.value, LoadStatus.ready);
+      verifyNever(() => exports.status(any()));
+      controller.onClose();
+    });
+
+    test('a stored job is read once', () async {
+      await settings.setJobId('exp_01');
+      when(() => exports.status('exp_01')).thenAnswer((_) async => backupJob());
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.currentJob?.jobId, 'exp_01');
+      expect(controller.savedCount, 1);
+      verify(() => exports.status('exp_01')).called(1);
+      controller.onClose();
+    });
+
+    test(
+      'a failed read keeps the last job and marks the page failed',
+      () async {
+        await settings.setJobId('exp_01');
+        when(
+          () => exports.status('exp_01'),
+        ).thenAnswer((_) async => backupJob());
+        final controller = newController();
+        await controller.load();
+
+        when(() => exports.status('exp_01')).thenThrow(server);
+        await controller.load();
+
+        expect(controller.currentJob?.jobId, 'exp_01');
+        expect(controller.jobStatus.value, LoadStatus.failed);
+        expect(controller.statusError, isNotNull);
+        expect(controller.pageState, BackupPageState.failed);
+        expect(controller.failure, BackupFailure.server);
+        controller.onClose();
+      },
+    );
+
+    test('Retry reads the stored job again after a failed read', () async {
+      await settings.setJobId('exp_01');
+      when(() => exports.status('exp_01')).thenThrow(server);
+      final controller = newController();
+      await controller.load();
+      expect(controller.jobStatus.value, LoadStatus.failed);
+
+      when(() => exports.status('exp_01')).thenAnswer((_) async => backupJob());
+      await controller.retry();
+
+      expect(controller.jobStatus.value, LoadStatus.ready);
+      expect(controller.currentJob?.jobId, 'exp_01');
+      verifyNever(() => exports.startDaily());
+      controller.onClose();
+    });
+
+    test('a reply for a job that is no longer stored is dropped', () async {
+      await settings.setJobId('exp_01');
+      final pending = Completer<ExportJob>();
+      when(() => exports.status('exp_01')).thenAnswer((_) => pending.future);
+      final controller = newController();
+
+      final loading = controller.load();
+      await Future<void>.delayed(Duration.zero);
+      await settings.setJobId('exp_02');
+      pending.complete(backupJob());
+      await loading;
+
+      expect(controller.currentJob, isNull);
+      controller.onClose();
+    });
+
+    test('a not configured read is not configured', () async {
+      await settings.setJobId('exp_01');
+      when(() => exports.status('exp_01')).thenThrow(
+        const ApiException(type: ApiFailureType.notConfigured, path: '/api'),
+      );
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.jobStatus.value, LoadStatus.notConfigured);
+      controller.onClose();
+    });
+  });
+
+  group('start', () {
+    test('stores the job id only after the POST returns', () async {
+      final pending = Completer<ExportJob>();
+      when(() => exports.startDaily()).thenAnswer((_) => pending.future);
+      final controller = newController();
+
+      final starting = controller.startBackup();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.starting.value, isTrue);
+      expect(controller.pageState, BackupPageState.running);
+      expect(settings.jobId.value, isNull);
+      expect(store.values.containsKey(BackupSettingsStorage.jobIdKey), isFalse);
+
+      pending.complete(backupJob(id: 'exp_09', state: ExportState.running));
+      await starting;
+
+      expect(settings.jobId.value, 'exp_09');
+      expect(controller.currentJob?.jobId, 'exp_09');
+      controller.onClose();
+    });
+
+    test(
+      'a failed POST keeps the previous job and carries the error',
+      () async {
+        await settings.setDaily(true);
+        await settings.setJobId('exp_01');
+        when(
+          () => exports.status('exp_01'),
+        ).thenAnswer((_) async => backupJob());
+        final controller = newController();
+        await controller.load();
+
+        when(() => exports.startDaily()).thenThrow(server);
+        await controller.startBackup();
+
+        expect(controller.currentJob?.jobId, 'exp_01');
+        expect(settings.jobId.value, 'exp_01');
+        expect(controller.starting.value, isFalse);
+        expect(controller.pageState, BackupPageState.failed);
+        expect(controller.failure, BackupFailure.server);
+        controller.onClose();
+      },
+    );
+
+    test('Retry after a failed POST sends the same POST again', () async {
+      when(() => exports.startDaily()).thenThrow(server);
+      final controller = newController();
+      await controller.startBackup();
+
+      when(
+        () => exports.startDaily(),
+      ).thenAnswer((_) async => backupJob(state: ExportState.running));
+      await controller.retry();
+
+      verify(() => exports.startDaily()).called(2);
+      expect(controller.currentJob?.jobId, 'exp_01');
+      controller.onClose();
+    });
+
+    test('a second tap while starting does nothing', () async {
+      final pending = Completer<ExportJob>();
+      when(() => exports.startDaily()).thenAnswer((_) => pending.future);
+      final controller = newController();
+
+      final first = controller.startBackup();
+      final second = controller.startBackup();
+      await Future<void>.delayed(Duration.zero);
+      pending.complete(backupJob());
+      await Future.wait([first, second]);
+
+      verify(() => exports.startDaily()).called(1);
+      expect(controller.pageState, BackupPageState.done);
+      controller.onClose();
+    });
+
+    test('a tap while a job runs does nothing', () async {
+      await settings.setJobId('exp_01');
+      when(
+        () => exports.status('exp_01'),
+      ).thenAnswer((_) async => backupJob(state: ExportState.running));
+      final controller = newController();
+      await controller.load();
+
+      await controller.startBackup();
+
+      verifyNever(() => exports.startDaily());
+      controller.onClose();
+    });
+  });
+
+  group('polling', () {
+    test('reads the job every two seconds and stops when ready', () {
+      fakeAsync((async) {
+        var calls = 0;
+        when(() => exports.startDaily()).thenAnswer(
+          (_) async => backupJob(id: 'exp_09', state: ExportState.running),
+        );
+        when(() => exports.status('exp_09')).thenAnswer((_) async {
+          calls++;
+          return calls < 3
+              ? backupJob(
+                  id: 'exp_09',
+                  state: ExportState.running,
+                  percent: 20 * calls,
+                )
+              : backupJob(id: 'exp_09');
+        });
+        final controller = newController();
+
+        controller.startBackup();
+        async.flushMicrotasks();
+        expect(controller.pageState, BackupPageState.running);
+
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+        expect(calls, 1);
+        expect(controller.percent, 20);
+
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+        expect(calls, 2);
+
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+        expect(calls, 3);
+        expect(controller.pageState, BackupPageState.done);
+
+        async.elapse(const Duration(seconds: 10));
+        async.flushMicrotasks();
+        expect(calls, 3);
+        controller.onClose();
+      });
+    });
+
+    test('stops when a read fails', () {
+      fakeAsync((async) {
+        var calls = 0;
+        when(() => exports.startDaily()).thenAnswer(
+          (_) async => backupJob(id: 'exp_09', state: ExportState.running),
+        );
+        when(() => exports.status('exp_09')).thenAnswer((_) async {
+          calls++;
+          throw server;
+        });
+        final controller = newController();
+
+        controller.startBackup();
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+
+        expect(controller.pageState, BackupPageState.failed);
+        expect(calls, 1);
+        async.elapse(const Duration(seconds: 10));
+        async.flushMicrotasks();
+        expect(calls, 1);
+        controller.onClose();
+      });
+    });
+
+    test('stops when the screen closes', () {
+      fakeAsync((async) {
+        when(() => exports.startDaily()).thenAnswer(
+          (_) async => backupJob(id: 'exp_09', state: ExportState.running),
+        );
+        when(() => exports.status('exp_09')).thenAnswer(
+          (_) async => backupJob(id: 'exp_09', state: ExportState.running),
+        );
+        final controller = newController();
+        controller.startBackup();
+        async.flushMicrotasks();
+
+        controller.onClose();
+        async.elapse(const Duration(seconds: 10));
+        async.flushMicrotasks();
+
+        verifyNever(() => exports.status(any()));
+      });
+    });
+
+    test('pauses offline and resumes on reconnect', () {
+      fakeAsync((async) {
+        var calls = 0;
+        when(() => exports.startDaily()).thenAnswer(
+          (_) async => backupJob(id: 'exp_09', state: ExportState.running),
+        );
+        when(() => exports.status('exp_09')).thenAnswer((_) async {
+          calls++;
+          return backupJob(id: 'exp_09', state: ExportState.running);
+        });
+        final controller = newController();
+        controller.onInit();
+        async.flushMicrotasks();
+        controller.startBackup();
+        async.flushMicrotasks();
+
+        connectivity.offline.value = true;
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+        expect(calls, 0);
+
+        connectivity.offline.value = false;
+        async.flushMicrotasks();
+        expect(calls, 1);
+
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+        expect(calls, 2);
+        controller.onClose();
+      });
+    });
+
+    test('a poll reply for another job is dropped', () {
+      fakeAsync((async) {
+        when(() => exports.startDaily()).thenAnswer(
+          (_) async => backupJob(id: 'exp_09', state: ExportState.running),
+        );
+        final pending = Completer<ExportJob>();
+        when(() => exports.status('exp_09')).thenAnswer((_) => pending.future);
+        final controller = newController();
+        controller.startBackup();
+        async.flushMicrotasks();
+
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+        settings.setJobId('exp_10');
+        pending.complete(backupJob(id: 'exp_09'));
+        async.flushMicrotasks();
+
+        expect(controller.currentJob?.jobId, 'exp_09');
+        expect(controller.pageState, BackupPageState.running);
+        controller.onClose();
+      });
+    });
+  });
+
+  group('restore', () {
+    test('a picked file shows its confirm and uploads its bytes', () async {
+      final controller = newController();
+
+      await controller.selectFile();
+
+      expect(controller.pendingRestore.value?.fileName, 'hl-2026-12-04.zip');
+      expect(controller.pendingRestore.value?.dayKey, '2026-12-04');
+      expect(controller.pageState, BackupPageState.restoreConfirm);
+
+      await controller.confirmRestore();
+
+      expect(controller.pageState, BackupPageState.restored);
+      verify(() => imports.uploadZip(any())).called(1);
+      controller.onClose();
+    });
+
+    test(
+      'a listed copy downloads once and reuses the bytes on Retry',
+      () async {
+        var attempt = 0;
+        final sent = <Uint8List>[];
+        when(() => imports.uploadZip(any())).thenAnswer((invocation) async {
+          sent.add(invocation.positionalArguments.first as Uint8List);
+          attempt++;
+          if (attempt == 1) throw server;
+          return const ImportResult(records: 4120, settings: 12, skipped: 0);
+        });
+        final controller = newController();
+        controller.selectCopy(run());
+
+        await controller.confirmRestore();
+        expect(controller.pageState, BackupPageState.restoreConfirm);
+        expect(controller.uploadError, isNotNull);
+        expect(controller.importResult.value, isNull);
+
+        await controller.confirmRestore();
+
+        expect(controller.pageState, BackupPageState.restored);
+        expect(sent, hasLength(2));
+        expect(identical(sent[0], sent[1]), isTrue);
+        verify(() => capabilities.downloadCopy()).called(1);
+        controller.onClose();
+      },
+    );
+
+    test('a second confirm while uploading does nothing', () async {
+      final pending = Completer<ImportResult>();
+      when(() => imports.uploadZip(any())).thenAnswer((_) => pending.future);
+      final controller = newController();
+      controller.selectCopy(run());
+
+      final first = controller.confirmRestore();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.uploading.value, isTrue);
+      final second = controller.confirmRestore();
+      pending.complete(
+        const ImportResult(records: 4120, settings: 12, skipped: 0),
+      );
+      await Future.wait([first, second]);
+
+      verify(() => imports.uploadZip(any())).called(1);
+      expect(controller.pageState, BackupPageState.restored);
+      controller.onClose();
+    });
+
+    test('Cancel on the confirm returns to the list', () {
+      final controller = newController();
+      controller.selectCopy(run());
+
+      controller.cancelRestore();
+
+      expect(controller.pendingRestore.value, isNull);
+      expect(controller.pageState, BackupPageState.restoreList);
+      controller.onClose();
+    });
+
+    test('a restore shows the counts the server returned', () async {
+      final controller = newController();
+      controller.selectCopy(run());
+
+      await controller.confirmRestore();
+
+      expect(controller.importResult.value?.records, 4120);
+      expect(controller.importResult.value?.settings, 12);
+      expect(controller.restoredFrom.value?.dayKey, '2026-12-05');
+      controller.onClose();
+    });
+  });
+
+  group('settings', () {
+    test(
+      'the daily switch writes the phone first, then the schedule',
+      () async {
+        when(
+          () => capabilities.scheduleDaily(enabled: any(named: 'enabled')),
+        ).thenAnswer((_) async {
+          store.log.add('schedule');
+          return const BackupScheduleStatus(scheduled: true);
+        });
+        final controller = newController();
+
+        await controller.setDaily(true);
+
+        expect(store.log, ['write:backup_daily', 'schedule']);
+        expect(controller.daily, isTrue);
+        controller.onClose();
+      },
+    );
+
+    test(
+      'a failed switch write keeps the switch off and skips the schedule',
+      () async {
+        store.failWrites = true;
+        final controller = newController();
+
+        await controller.setDaily(true);
+
+        expect(controller.daily, isFalse);
+        expect(controller.switchError, isNotNull);
+        verifyNever(
+          () => capabilities.scheduleDaily(enabled: any(named: 'enabled')),
+        );
+        controller.onClose();
+      },
+    );
+
+    test('choosing a folder stores it, then refreshes the schedule', () async {
+      await settings.setDaily(true);
+      store.log.clear();
+      when(
+        () => capabilities.scheduleDaily(enabled: any(named: 'enabled')),
+      ).thenAnswer((_) async {
+        store.log.add('schedule');
+        return const BackupScheduleStatus(scheduled: true);
+      });
+      final controller = newController();
+      controller.openFolderPicker();
+
+      await controller.useFolder();
+
+      expect(controller.folder, 'Documents/Heliolytics');
+      expect(controller.hasFolder, isTrue);
+      expect(controller.pickingFolder.value, isFalse);
+      expect(store.log, ['write:backup_folder', 'schedule']);
+      controller.onClose();
+    });
+
+    test('choosing a folder with the switch off skips the schedule', () async {
+      final controller = newController();
+      controller.openFolderPicker();
+
+      await controller.useFolder();
+
+      expect(controller.folder, 'Documents/Heliolytics');
+      expect(controller.pickingFolder.value, isFalse);
+      verifyNever(
+        () => capabilities.scheduleDaily(enabled: any(named: 'enabled')),
+      );
+      controller.onClose();
+    });
+
+    test('a second save copy tap while one runs does nothing', () async {
+      await settings.setJobId('exp_01');
+      when(() => exports.status('exp_01')).thenAnswer((_) async => backupJob());
+      final controller = newController();
+      await controller.load();
+      final pending = Completer<void>();
+      when(() => capabilities.saveCopy()).thenAnswer((_) async {
+        await pending.future;
+        return const BackupSaveStatus(saved: true);
+      });
+
+      final first = controller.saveCopy();
+      final second = controller.saveCopy();
+      pending.complete();
+      await Future.wait([first, second]);
+
+      verify(() => capabilities.saveCopy()).called(1);
+      expect(controller.savedCopy.value, isTrue);
+      controller.onClose();
+    });
+  });
+}

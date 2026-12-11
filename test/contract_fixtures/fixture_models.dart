@@ -1,4 +1,8 @@
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
+import 'package:heliolytics/app/data/models/backup_folder.dart';
+import 'package:heliolytics/app/data/models/backup_save_status.dart';
+import 'package:heliolytics/app/data/models/backup_schedule_status.dart';
+import 'package:heliolytics/app/data/models/backup_zip.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
@@ -44,6 +48,22 @@ final Map<String, FixtureModel> fixtureModels = {
   'capabilities/strap-wake-alarm': (
     fromJson: StrapWakeAlarm.fromJson,
     toJson: (alarm) => (alarm as StrapWakeAlarm).toJson(),
+  ),
+  'capabilities/backup-folder': (
+    fromJson: BackupFolder.fromJson,
+    toJson: (model) => (model as BackupFolder).toJson(),
+  ),
+  'capabilities/backup-schedule': (
+    fromJson: BackupScheduleStatus.fromJson,
+    toJson: (model) => (model as BackupScheduleStatus).toJson(),
+  ),
+  'capabilities/backup-zip': (
+    fromJson: BackupZip.fromJson,
+    toJson: (model) => (model as BackupZip).toJson(),
+  ),
+  'capabilities/backup-save': (
+    fromJson: BackupSaveStatus.fromJson,
+    toJson: (model) => (model as BackupSaveStatus).toJson(),
   ),
   'routes/activities-id': (
     fromJson: ActivityDetail.fromJson,
