@@ -15,6 +15,7 @@ class TdScreen extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = screenPadding,
+    this.top,
     this.bottom,
   });
 
@@ -32,8 +33,24 @@ class TdScreen extends StatelessWidget {
   /// The space between [child] and the screen edges.
   final EdgeInsets padding;
 
+  /// A row pinned above the scroll view, such as a back bar.
+  ///
+  /// It takes the page's horizontal padding and does not scroll; its vertical
+  /// space is the page's business.
+  final Widget? top;
+
   /// Actions that stay above the keyboard, where Pen pins them.
   final Widget? bottom;
+
+  Widget _scroll(BuildContext context) => CustomScrollView(
+    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    slivers: [
+      SliverFillRemaining(
+        hasScrollBody: false,
+        child: Padding(padding: padding, child: child),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -42,15 +59,21 @@ class TdScreen extends StatelessWidget {
       backgroundColor: colors.bg,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: CustomScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(padding: padding, child: child),
-            ),
-          ],
-        ),
+        child: top == null
+            ? _scroll(context)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: padding.left,
+                      right: padding.right,
+                    ),
+                    child: top,
+                  ),
+                  Expanded(child: _scroll(context)),
+                ],
+              ),
       ),
       bottomNavigationBar: bottom == null
           ? null

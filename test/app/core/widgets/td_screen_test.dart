@@ -14,6 +14,7 @@ Future<void> _pump(
   Widget child, {
   FakeViewPadding? padding,
   FakeViewPadding? insets,
+  Widget? top,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 760);
@@ -28,7 +29,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     MaterialApp(
       theme: tdTheme(TdMode.light, TdDayState.on),
-      home: TdScreen(child: child),
+      home: TdScreen(top: top, child: child),
     ),
   );
   await tester.pumpAndSettle();
@@ -105,6 +106,32 @@ void main() {
     expect(tester.takeException(), isNull);
     final field = tester.getRect(find.byType(TextField));
     expect(field.bottom, lessThanOrEqualTo(760 - 300));
+  });
+
+  testWidgets('a pinned top stays put while the body scrolls', (tester) async {
+    await _pump(
+      tester,
+      const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(height: 1400),
+          Text('footer', key: _footerKey),
+        ],
+      ),
+      top: const SizedBox(key: ValueKey('bar'), height: 42, child: Text('bar')),
+    );
+
+    expect(tester.takeException(), isNull);
+    final before = tester.getRect(find.byKey(const ValueKey('bar')));
+    expect(before.top, 0);
+    expect(before.left, TdScreen.screenPadding.left);
+    expect(before.right, 360 - TdScreen.screenPadding.right);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    expect(_position(tester).pixels, greaterThan(0));
+    expect(tester.getRect(find.byKey(const ValueKey('bar'))), before);
   });
 
   testWidgets('the content starts below the top padding', (tester) async {

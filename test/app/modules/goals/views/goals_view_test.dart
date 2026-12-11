@@ -1,0 +1,170 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/goals.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/modules/goals/controllers/goals_controller.dart';
+
+import '../../../../app/core/support/component_harness.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../goals_screen_test_support.dart';
+import '../goals_test_support.dart';
+
+Future<GoalsScreen> _pump(WidgetTester tester, GoalsScreen screen) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 760);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(home: themed(TdMode.light, TdDayState.on, screen.view())),
+  );
+  await tester.pumpAndSettle();
+  return screen;
+}
+
+void main() {
+  setUpAll(loadGoalsAppFonts);
+  setUpAll(
+    () => registerFallbackValue(
+      const GoalTargets(
+        steps: 1000,
+        sleepMin: 300,
+        activeHours: 1,
+        workoutsPerWeek: 1,
+        activeKcal: 100,
+      ),
+    ),
+  );
+  tearDown(resetGetx);
+
+  testWidgets('a read that never answers draws the title and the buttons', (
+    tester,
+  ) async {
+    final screen = await _pump(tester, GoalsScreen(pending: true));
+
+    expect(screen.controller.pageState, GoalsPageState.loading);
+    expect(find.text('Goals'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Steps'), findsNothing);
+  });
+
+  testWidgets('no stored goals draw the suggestion of every row', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      GoalsScreen(
+        value: noGoals(
+          suggested: const GoalSuggestions(
+            steps: 10000,
+            sleepMin: 465,
+            activeHours: 10,
+            workoutsPerWeek: 3,
+            activeKcal: 450,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Suggested from your last 30 days'), findsOneWidget);
+    expect(find.text('10,000'), findsOneWidget);
+    expect(find.text('7h 45m'), findsOneWidget);
+    expect(find.text('450'), findsOneWidget);
+    expect(find.text('suggested'), findsNWidgets(5));
+    expect(find.text('Use'), findsNothing);
+    expect(find.text('Use these'), findsOneWidget);
+  });
+
+  testWidgets('stored goals draw their values and offer the calories one', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      GoalsScreen(
+        value: goals(
+          suggested: const GoalSuggestions(
+            steps: 11000,
+            sleepMin: 465,
+            activeHours: 10,
+            workoutsPerWeek: 4,
+            activeKcal: 450,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('11,000'), findsOneWidget);
+    expect(find.text('7h 45m'), findsOneWidget);
+    expect(find.text('400'), findsOneWidget);
+    expect(find.text('suggested 450'), findsOneWidget);
+    expect(find.text('Use'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+  });
+
+  testWidgets('the plus button opens the row editor', (tester) async {
+    final screen = await _pump(tester, GoalsScreen());
+
+    await tester.tap(find.byIcon(TdIcons.plus).first);
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.pageState, GoalsPageState.editing);
+    expect(screen.controller.editing.value, GoalKind.steps);
+    expect(find.text('Steps a day'), findsOneWidget);
+    expect(find.text('step 500'), findsOneWidget);
+    expect(find.text('11,500'), findsOneWidget);
+    expect(find.text('1,000'), findsOneWidget);
+    expect(find.text('50,000'), findsOneWidget);
+
+    await tester.tap(find.byIcon(TdIcons.plus).first);
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.value(GoalKind.steps), 12000);
+  });
+
+  testWidgets('a typed value over the range reports the limit', (tester) async {
+    final screen = GoalsScreen.captured();
+    screen.controller.openEditor(GoalKind.steps);
+    screen.controller.setValue(GoalKind.steps, 60000);
+    await _pump(tester, screen);
+
+    expect(screen.controller.pageState, GoalsPageState.outOfRange);
+    expect(find.text('Max 50,000 steps a day'), findsOneWidget);
+    expect(find.text('60,000'), findsOneWidget);
+    expect(screen.controller.canSave, isFalse);
+  });
+
+  testWidgets('the save reports Goals saved and the sheet closes', (
+    tester,
+  ) async {
+    final screen = await _pump(tester, GoalsScreen());
+    when(() => screen.service.save(any())).thenAnswer((_) async {});
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.pageState, GoalsPageState.saved);
+    expect(find.text('Goals saved'), findsOneWidget);
+    expect(find.text('Cancel'), findsNothing);
+    verify(() => screen.service.save(any())).called(1);
+  });
+
+  testWidgets('a failed save keeps the sheet and offers Retry', (tester) async {
+    final screen = await _pump(tester, GoalsScreen());
+    when(() => screen.service.save(any())).thenThrow(
+      const ApiException(type: ApiFailureType.serverError, path: '/api/goals'),
+    );
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.pageState, GoalsPageState.saveFailed);
+    expect(find.text('Goals not saved'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+  });
+}
