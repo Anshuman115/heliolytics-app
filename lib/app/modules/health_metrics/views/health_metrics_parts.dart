@@ -12,6 +12,7 @@ import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
@@ -38,37 +39,25 @@ class HealthMetricsShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(TdSize.rScreen),
-      child: ColoredBox(
-        color: context.td.bg,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp16,
-            TdSize.sp18,
-            TdSize.sp16,
-            TdSize.sp16,
+    return TdScreen(
+      bottom: TdNav(
+        active: NavTab.trends,
+        onTap: (tab) => Get.find<ShellNavController>().open(tab),
+      ),
+      child: Column(
+        spacing: TdSize.sp10,
+        children: [
+          TdTopBar(
+            kind: TopBarKind.trends,
+            title: HealthMetricsCopy.pageTitle,
+            status: status,
+            statusDotColor: statusMuted ? context.td.dim : null,
+            onInfo: onInfo,
           ),
-          child: Column(
-            spacing: TdSize.sp10,
-            children: [
-              TdTopBar(
-                kind: TopBarKind.trends,
-                title: HealthMetricsCopy.pageTitle,
-                status: status,
-                statusDotColor: statusMuted ? context.td.dim : null,
-                onInfo: onInfo,
-              ),
-              MetricSwitcher(labels: switcher),
-              const MetricPeriodControl(),
-              Expanded(child: content),
-              TdNav(
-                active: NavTab.trends,
-                onTap: (tab) => Get.find<ShellNavController>().open(tab),
-              ),
-            ],
-          ),
-        ),
+          MetricSwitcher(labels: switcher),
+          const MetricPeriodControl(),
+          content,
+        ],
       ),
     );
   }
