@@ -3,11 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:http_cache_hive_store/http_cache_hive_store.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_provider.dart';
+import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
+import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/ui/components/helio_backdrop.dart';
@@ -18,6 +22,7 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/core/secure_store/secure_key_store.dart';
 import 'package:heliolytics/app/data/services/health/cache_box_bootstrap.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/core/build_config.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
@@ -31,6 +36,8 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +50,10 @@ Future<void> main() async {
   await Hive.initFlutter();
   await ensureDailyBundleCacheBox(
     log: (message) => AppLogger.instance.log(message, tag: 'cache'),
+  );
+  Get.put(
+    ConnectivityState(store: await _openSavedCopyStore()),
+    permanent: true,
   );
 
   final container = ProviderContainer(
@@ -62,8 +73,18 @@ Future<void> main() async {
   Get.put(SetupStateService(container), permanent: true);
   Get.put(container.read(bandAlertsServiceProvider), permanent: true);
   Get.put(container.read(bandSessionServiceProvider), permanent: true);
+  Get.put(
+    container.read(strapHealthConfigServiceProvider),
+    permanent: true,
+  );
   Get.put(container.read(liveHrServiceProvider), permanent: true);
   Get.put(container.read(syncOrchestratorServiceProvider), permanent: true);
+  Get.put(
+    FindDeviceService(
+      log: (message) => AppLogger.instance.log(message, tag: 'strap'),
+    ),
+    permanent: true,
+  );
 
   final apiConfig = container.read(apiConfigStorageProvider);
   Get.put(apiConfig, permanent: true);
@@ -74,10 +95,16 @@ Future<void> main() async {
   Get.put(MetricSeriesService(apiConfig), permanent: true);
   Get.put(YourNormalService(apiConfig), permanent: true);
   Get.put(NotesService(apiConfig), permanent: true);
+  Get.put(WorkoutPlansService(apiConfig), permanent: true);
   Get.put(container.read(profileServiceProvider), permanent: true);
   Get.put(container.read(userProfileStorageProvider), permanent: true);
   Get.put(container.read(sportHistoryStorageProvider), permanent: true);
+  Get.put(
+    WorkoutSetupStorage(container.read(authKeyStoreProvider)),
+    permanent: true,
+  );
   Get.put(container.read(authKeyStorageProvider), permanent: true);
+  Get.put(apiConfig, permanent: true);
   Get.put<SetupPermissions>(
     const PlatformSetupPermissions(),
     permanent: true,
@@ -89,6 +116,22 @@ Future<void> main() async {
       child: const HeliolyticsApp(),
     ),
   );
+}
+
+/// The Hive box that keeps the last good reply for every API GET. A box that
+/// cannot open leaves the cache empty, so reads go to the network as before.
+Future<HiveCacheStore> _openSavedCopyStore() async {
+  final documents = await getApplicationDocumentsDirectory();
+  final store = HiveCacheStore('${documents.path}/saved_copies');
+  try {
+    await store.openBox();
+  } catch (error) {
+    AppLogger.instance.log(
+      'Saved copies cache unavailable: $error',
+      tag: 'cache',
+    );
+  }
+  return store;
 }
 
 class HeliolyticsApp extends StatelessWidget {

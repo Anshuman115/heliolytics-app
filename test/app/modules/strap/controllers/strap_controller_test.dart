@@ -1,0 +1,694 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
+
+import '../strap_test_support.dart';
+
+void main() {
+  tearDown(Get.reset);
+
+  group('page states', () {
+    test('connected', () async {
+      final fixture = StrapFixture(
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.connected);
+    });
+
+    test('ready never synced', () async {
+      final fixture = StrapFixture(
+        bandState: unlinked,
+        initialBattery: 92,
+        healthState: healthPhase(StrapHealthConfigPhase.idle),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.readyNeverSynced);
+    });
+
+    test('battery unknown on a connected strap', () async {
+      final fixture = StrapFixture(
+        initialBattery: null,
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.batteryUnknown);
+      expect(controller.batteryPercent.value, isNull);
+    });
+
+    test('upload complete after an accepted upload', () async {
+      final fixture = StrapFixture(
+        runState: stopped(const SyncAccepted()),
+        initialBattery: 84,
+        initialLastSyncAt: strapNow,
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.uploadComplete);
+    });
+
+    test('nothing new is not upload complete', () async {
+      final fixture = StrapFixture(
+        runState: stopped(const SyncNothingNew()),
+        initialLastSyncAt: strapNow,
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.connected);
+    });
+
+    test('spo2 loading while the settings read', () async {
+      final fixture = StrapFixture(
+        healthState: healthPhase(StrapHealthConfigPhase.loading),
+        initialLastSyncAt: strapNow,
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.spo2Loading);
+    });
+
+    test('applying while the settings write', () async {
+      final fixture = StrapFixture(
+        healthState: healthReady(
+          reported: 85,
+          choice: 85,
+          phase: StrapHealthConfigPhase.applying,
+        ),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.applying);
+    });
+
+    test('strap unknown when the strap reports no settings', () async {
+      final fixture = StrapFixture(
+        healthState: healthReady(reported: null, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.strapUnknown);
+      expect(controller.thresholdValue, StrapThresholdValue.notSet);
+    });
+
+    test('mismatch when the app and strap differ', () async {
+      final fixture = StrapFixture(
+        healthState: healthReady(reported: 90, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.mismatch);
+      expect(controller.lowAlertChoice, 85);
+      expect(controller.lowAlertReported, 90);
+      expect(controller.healthCaption, StrapHealthCaption.mismatch);
+    });
+
+    test('upload failed while held bytes have no in-memory run', () async {
+      final fixture = StrapFixture(
+        initialHasPendingUpload: true,
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.uploadFailed);
+      expect(controller.hasPendingUpload, isTrue);
+      expect(controller.failureType, isNull);
+      expect(controller.failureProgressPct, isNull);
+    });
+
+    test('upload failed while the bytes are held', () async {
+      final fixture = StrapFixture(
+        runState: stopped(
+          const SyncFailed(
+            'Server busy',
+            hasPendingUpload: true,
+            canRetryUpload: true,
+            failureType: ApiFailureType.serverBusy,
+          ),
+        ),
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.uploadFailed);
+      expect(controller.failureType, ApiFailureType.serverBusy);
+    });
+
+    test('a never-synced strap with no level is ready to connect', () async {
+      final fixture = StrapFixture(
+        bandState: unlinked,
+        initialBattery: null,
+        healthState: healthPhase(StrapHealthConfigPhase.idle),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.readyNeverSynced);
+      expect(controller.batteryPercent.value, isNull);
+    });
+
+    test('spo2 error when the settings read failed', () async {
+      final fixture = StrapFixture(
+        healthState: healthPhase(StrapHealthConfigPhase.error),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.spo2Error);
+      expect(controller.thresholdValue, StrapThresholdValue.failed);
+      expect(controller.healthCaption, StrapHealthCaption.failed);
+    });
+
+    test('disconnected with history', () async {
+      final fixture = StrapFixture(
+        bandState: unlinked,
+        initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.disconnected);
+    });
+
+    test('connecting while the link opens', () async {
+      final fixture = StrapFixture(
+        bandState: const BandSessionSnapshot(
+          linkState: BandLinkState.connecting,
+        ),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.connecting);
+    });
+
+    test('syncing with progress left', () async {
+      final fixture = StrapFixture(
+        runState: running(
+          progress: 61,
+          startedAt: strapNow.subtract(const Duration(minutes: 6)),
+        ),
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.syncing);
+      expect(controller.syncProgressPct, 61);
+      expect(controller.syncEstimateMinutes, 4);
+    });
+
+    test('sync error when the server rejected and holds nothing', () async {
+      final fixture = StrapFixture(
+        runState: stopped(
+          const SyncFailed(
+            'Cloud rejected',
+            failureType: ApiFailureType.conflict,
+          ),
+        ),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.syncError);
+      expect(controller.lastFailure?.failureType, ApiFailureType.conflict);
+    });
+
+    test('key required without a stored key', () async {
+      final fixture = StrapFixture(
+        initialHasKey: false,
+        initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.keyRequired);
+    });
+  });
+
+  group('state priority', () {
+    test('an unreadable status beats a missing key', () async {
+      final fixture = StrapFixture(
+        initialHasKey: false,
+        initialIdentityFails: true,
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.statusUnavailable);
+      expect(controller.loadStatus.value, LoadStatus.failed);
+    });
+
+    test('a rejected key beats history', () async {
+      final fixture = StrapFixture(
+        initialAutomaticConnectBlocked: true,
+        initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.keyRequired);
+    });
+
+    test('a rejected key beats a failed upload', () async {
+      final fixture = StrapFixture(
+        initialAutomaticConnectBlocked: true,
+        runState: stopped(const SyncFailed('Held', hasPendingUpload: true)),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.keyRequired);
+    });
+
+    test('opening the link beats a running sync', () async {
+      final fixture = StrapFixture(
+        bandState: const BandSessionSnapshot(
+          linkState: BandLinkState.connecting,
+        ),
+        runState: running(progress: 10),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.connecting);
+    });
+
+    test('a running sync beats a settings read', () async {
+      final fixture = StrapFixture(
+        runState: running(progress: 20),
+        healthState: healthPhase(StrapHealthConfigPhase.loading),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.syncing);
+    });
+
+    test('a settings read beats the last upload result', () async {
+      final fixture = StrapFixture(
+        runState: stopped(const SyncAccepted()),
+        healthState: healthPhase(StrapHealthConfigPhase.loading),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.spo2Loading);
+    });
+
+    test('a held upload beats a settings mismatch', () async {
+      final fixture = StrapFixture(
+        healthState: healthReady(reported: 90, choice: 85),
+        runState: stopped(const SyncFailed('Held', hasPendingUpload: true)),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.uploadFailed);
+    });
+
+    test('a held upload beats a disconnected strap', () async {
+      final fixture = StrapFixture(
+        bandState: unlinked,
+        runState: stopped(const SyncFailed('Held', hasPendingUpload: true)),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.uploadFailed);
+    });
+
+    test('a settings error beats an unknown battery', () async {
+      final fixture = StrapFixture(
+        initialBattery: null,
+        healthState: healthPhase(StrapHealthConfigPhase.error),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapPageState.spo2Error);
+    });
+
+    test('a dropped link closes the live settings states', () async {
+      final fixture = StrapFixture(
+        healthState: healthReady(reported: 90, choice: 85),
+        initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+      );
+      final controller = await fixture.putAndLoad();
+      expect(controller.state, StrapPageState.mismatch);
+
+      fixture.bandRx.value = unlinked;
+      fixture.healthRx.value = const StrapHealthConfigState(
+        desired: StrapHealthDesiredState(allDay: true, lowAlert: 85),
+      );
+
+      expect(controller.state, StrapPageState.disconnected);
+      expect(controller.healthConfig?.spo2LowAlert, 90);
+      expect(controller.healthCaption, StrapHealthCaption.mismatch);
+    });
+  });
+
+  group('threshold value', () {
+    test('the app choice is drawn when the strap agrees', () async {
+      final fixture = StrapFixture(
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.thresholdValue, StrapThresholdValue.chosen);
+      expect(controller.lowAlertChoice, 85);
+      expect(controller.healthCaption, StrapHealthCaption.agrees);
+    });
+
+    test('the saved choice wins over the default', () async {
+      final fixture = StrapFixture(
+        healthState: healthReady(reported: 90, choice: 90),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.lowAlertChoice, 90);
+      expect(controller.thresholdValue, StrapThresholdValue.chosen);
+      expect(controller.state, StrapPageState.connected);
+    });
+
+    test('the default choice is used before one is saved', () async {
+      final fixture = StrapFixture(
+        healthState: healthPhase(StrapHealthConfigPhase.idle),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.lowAlertChoice, StrapController.defaultLowAlert);
+      expect(controller.thresholdValue, StrapThresholdValue.chosen);
+      expect(controller.healthCaption, StrapHealthCaption.neverRead);
+    });
+
+    test('not set when the strap reported nothing', () async {
+      final fixture = StrapFixture(
+        healthState: healthReady(reported: null, choice: 85),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.thresholdValue, StrapThresholdValue.notSet);
+      expect(controller.healthCaption, StrapHealthCaption.strapUnknown);
+    });
+
+    test('failed when the read failed', () async {
+      final fixture = StrapFixture(
+        healthState: healthPhase(StrapHealthConfigPhase.error),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.thresholdValue, StrapThresholdValue.failed);
+      expect(controller.lowAlertReported, isNull);
+    });
+
+    test('reading and applying captions', () async {
+      final loading = StrapFixture(
+        healthState: healthPhase(StrapHealthConfigPhase.loading),
+      );
+      final applying = StrapFixture(
+        healthState: healthReady(
+          reported: 85,
+          choice: 85,
+          phase: StrapHealthConfigPhase.applying,
+        ),
+      );
+
+      final loadingController = await loading.putAndLoad();
+      expect(loadingController.healthCaption, StrapHealthCaption.reading);
+      Get.reset();
+      final applyingController = await applying.putAndLoad();
+      expect(applyingController.healthCaption, StrapHealthCaption.applying);
+      expect(applyingController.state, StrapPageState.applying);
+    });
+
+    test('all-day choice falls back to the strap report', () async {
+      final fixture = StrapFixture(
+        healthState: const StrapHealthConfigState(
+          phase: StrapHealthConfigPhase.ready,
+          config: HealthConfigSnapshot(
+            version: 3,
+            spo2AllDay: false,
+            sleepBreathing: true,
+            spo2LowAlert: 85,
+          ),
+        ),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.allDayChoice, isFalse);
+      expect(controller.allDayReported, isFalse);
+    });
+  });
+
+  group('loading', () {
+    test('reads the note for the day', () async {
+      final fixture = StrapFixture(
+        initialNote: 'pulling 61%',
+        healthState: healthReady(reported: 85, choice: 85),
+        initialLastSyncAt: strapNow,
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.note, 'pulling 61%');
+      verify(() => fixture.notes.fetchDay(strapDayKey)).called(1);
+    });
+
+    test('a notes failure leaves the note null and the page ready', () async {
+      final fixture = StrapFixture(
+        initialNotesFail: true,
+        healthState: healthReady(reported: 85, choice: 85),
+        initialLastSyncAt: strapNow,
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.note, isNull);
+      expect(controller.loadStatus.value, LoadStatus.ready);
+      expect(controller.state, StrapPageState.connected);
+    });
+
+    test('an identity failure marks the status unavailable', () async {
+      final fixture = StrapFixture(
+        initialIdentityFails: true,
+        initialNote: 'in range',
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.loadStatus.value, LoadStatus.failed);
+      expect(controller.state, StrapPageState.statusUnavailable);
+      expect(controller.note, 'in range');
+    });
+
+    test('a battery failure leaves the level unknown', () async {
+      final fixture = StrapFixture(
+        initialBatteryFails: true,
+        healthState: healthReady(reported: 85, choice: 85),
+        initialLastSyncAt: strapNow,
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.loadStatus.value, LoadStatus.ready);
+      expect(controller.batteryPercent.value, isNull);
+      expect(controller.state, StrapPageState.batteryUnknown);
+    });
+
+    test('a last-sync failure leaves the time unknown', () async {
+      final fixture = StrapFixture(
+        bandState: unlinked,
+        initialLastSyncFails: true,
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.lastSyncAt.value, isNull);
+      expect(controller.state, StrapPageState.readyNeverSynced);
+    });
+
+    test('a health read failure does not fail the page', () async {
+      final fixture = StrapFixture(
+        initialHealthLoadFails: true,
+        healthState: healthReady(reported: 85, choice: 85),
+        initialLastSyncAt: strapNow,
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.loadStatus.value, LoadStatus.ready);
+      expect(controller.state, StrapPageState.connected);
+    });
+
+    test('health is read only while connected', () async {
+      final connected = StrapFixture();
+      final offlink = StrapFixture(bandState: unlinked);
+
+      await connected.putAndLoad();
+      verify(() => connected.health.load()).called(1);
+      Get.reset();
+      await offlink.putAndLoad();
+      verifyNever(() => offlink.health.load());
+    });
+
+    test('the status, battery and note start together', () async {
+      final fixture = StrapFixture();
+      final statusGate = Completer<String?>();
+      final noteGate = Completer<DayNotes>();
+      when(() => fixture.auth.readMac()).thenAnswer((_) => statusGate.future);
+      when(
+        () => fixture.notes.fetchDay(strapDayKey),
+      ).thenAnswer((_) => noteGate.future);
+      final controller = fixture.put();
+      await Future<void>.delayed(Duration.zero);
+
+      verify(() => fixture.auth.readMac()).called(greaterThanOrEqualTo(1));
+      verify(() => fixture.notes.fetchDay(strapDayKey)).called(1);
+
+      statusGate.complete('AA:BB:CC:DD:EE:FF');
+      noteGate.complete(
+        const DayNotes(dayKey: strapDayKey, notes: {'strap.strap': 'x'}),
+      );
+      await controller.loaded;
+      expect(controller.note, 'x');
+    });
+  });
+
+  group('actions', () {
+    test('sync now connects and refreshes the saved status', () async {
+      final fixture = StrapFixture(bandState: unlinked);
+      final controller = await fixture.putAndLoad();
+      expect(controller.state, StrapPageState.readyNeverSynced);
+
+      fixture.battery = 61;
+      fixture.lastSyncAt = strapNow;
+      await controller.syncNow();
+
+      verify(() => fixture.sync.connect()).called(1);
+      expect(controller.batteryPercent.value, 61);
+      expect(controller.lastSyncAt.value, strapNow);
+    });
+
+    test('retry upload resends the held bytes', () async {
+      final fixture = StrapFixture(
+        runState: stopped(const SyncFailed('Held', hasPendingUpload: true)),
+      );
+      final controller = await fixture.putAndLoad();
+
+      await controller.retryUpload();
+
+      verify(() => fixture.sync.retryLastUpload()).called(1);
+    });
+
+    test('read again asks the settings service', () async {
+      final fixture = StrapFixture(bandState: unlinked);
+      final controller = await fixture.putAndLoad();
+
+      await controller.readAgain();
+
+      verify(() => fixture.health.load()).called(1);
+    });
+
+    test('retry status reloads the stored status', () async {
+      final fixture = StrapFixture(initialIdentityFails: true);
+      final controller = await fixture.putAndLoad();
+      expect(controller.state, StrapPageState.statusUnavailable);
+
+      fixture.identityFails = false;
+      await controller.retryStatus();
+
+      expect(controller.state, StrapPageState.connected);
+      expect(controller.batteryPercent.value, 84);
+    });
+
+    test('progress and estimate follow the live run', () async {
+      final fixture = StrapFixture(
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+      final controller = await fixture.putAndLoad();
+      expect(controller.syncEstimateMinutes, isNull);
+
+      fixture.runRx.value = running(
+        progress: 61,
+        startedAt: strapNow.subtract(const Duration(minutes: 6)),
+      );
+
+      expect(controller.state, StrapPageState.syncing);
+      expect(controller.syncProgressPct, 61);
+      expect(controller.syncEstimateMinutes, 4);
+
+      fixture.runRx.value = stopped(
+        const SyncFailed(
+          'Server busy',
+          hasPendingUpload: true,
+          failureType: ApiFailureType.serverBusy,
+        ),
+      );
+
+      expect(controller.state, StrapPageState.uploadFailed);
+      expect(controller.failureProgressPct, 61);
+    });
+
+    test(
+      'the estimate is null below five per cent and zero at the end',
+      () async {
+        final fixture = StrapFixture();
+        final controller = await fixture.putAndLoad();
+
+        fixture.runRx.value = running(
+          progress: 4,
+          startedAt: strapNow.subtract(const Duration(minutes: 4)),
+        );
+        expect(controller.syncEstimateMinutes, isNull);
+
+        fixture.runRx.value = running(
+          progress: 5,
+          startedAt: strapNow.subtract(const Duration(minutes: 4)),
+        );
+        expect(controller.syncEstimateMinutes, 76);
+
+        fixture.runRx.value = running(
+          progress: 100,
+          startedAt: strapNow.subtract(const Duration(minutes: 4)),
+        );
+        expect(controller.syncEstimateMinutes, 0);
+      },
+    );
+  });
+}

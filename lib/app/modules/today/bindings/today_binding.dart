@@ -29,6 +29,7 @@ class TodayBinding extends Bindings {
           dailyMetrics: Get.find<DailyMetricsService>(),
           series: Get.find<MetricSeriesService>(),
           sleep: Get.find<SleepService>(),
+          activities: Get.find<ActivitiesService>(),
         ),
         auth: Get.find<AuthKeyStorage>(),
         band: Get.find<BandSessionService>(),

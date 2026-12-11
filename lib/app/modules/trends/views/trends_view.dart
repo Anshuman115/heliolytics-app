@@ -9,14 +9,21 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/avg_hr_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/breath_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/efficiency_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/heart_rate_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/hrv_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/calories_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/in_bed_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/load_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/recovery_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/rhr_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/sleep_hrs_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/sleep_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/spo2_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/stress_trend_view.dart';
+import 'package:heliolytics/app/modules/trends/views/temp_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/unknown_metric_view.dart';
 
 /// Every metric of the switcher, in Pen order. A null metric belongs to a row
@@ -30,13 +37,13 @@ const List<(TrendsMetric?, String)> _metricOrder = [
   (TrendsMetric.heartRate, 'Heart rate'),
   (TrendsMetric.spo2, 'SpO2'),
   (TrendsMetric.breath, 'Breath'),
-  (null, 'Temp'),
-  (null, 'Load'),
-  (null, 'Calories'),
-  (null, 'Avg HR'),
-  (null, 'Efficiency'),
-  (null, 'Sleep hrs'),
-  (null, 'In bed'),
+  (TrendsMetric.temp, 'Temp'),
+  (TrendsMetric.load, 'Load'),
+  (TrendsMetric.calories, 'Calories'),
+  (TrendsMetric.avgHr, 'Avg HR'),
+  (TrendsMetric.efficiency, 'Efficiency'),
+  (TrendsMetric.sleepHrs, 'Sleep hrs'),
+  (TrendsMetric.inBed, 'In bed'),
 ];
 
 /// The Trends page frame: top bar, metric switcher, period control, the
@@ -106,6 +113,15 @@ class TrendsView extends GetView<TrendsController> {
           TrendsMetric.heartRate => HeartRateTrendView(controller: controller),
           TrendsMetric.spo2 => Spo2TrendView(controller: controller),
           TrendsMetric.breath => BreathTrendView(controller: controller),
+          TrendsMetric.temp => TempTrendView(controller: controller),
+          TrendsMetric.load => LoadTrendView(controller: controller),
+          TrendsMetric.calories => CaloriesTrendView(controller: controller),
+          TrendsMetric.avgHr => AvgHrTrendView(controller: controller),
+          TrendsMetric.efficiency => EfficiencyTrendView(
+            controller: controller,
+          ),
+          TrendsMetric.sleepHrs => SleepHrsTrendView(controller: controller),
+          TrendsMetric.inBed => InBedTrendView(controller: controller),
         };
 }
 
@@ -243,6 +259,21 @@ class _PeriodControl extends StatelessWidget {
     (TrendPeriod.sixMonths, '6M'),
   ];
 
+  /// Whether this frame draws every range but Day as off: a day-only metric
+  /// with a range tapped. The Day frame keeps the range tiles in their usual
+  /// colour.
+  bool get _offRanges =>
+      controller.period.value != TrendPeriod.day &&
+      (controller.metric.value == TrendsMetric.avgHr ||
+          controller.metric.value == TrendsMetric.efficiency);
+
+  /// Whether this frame draws every range but Day as locked: a minute-only
+  /// metric with a range tapped. Day stays the selected period and keeps its
+  /// tap, the range tiles carry a lock and do nothing.
+  bool get _lockedRanges =>
+      controller.period.value != TrendPeriod.day &&
+      controller.metric.value == TrendsMetric.heartRate;
+
   @override
   Widget build(BuildContext context) {
     final td = context.td;
@@ -266,10 +297,22 @@ class _PeriodControl extends StatelessWidget {
 
   Widget _tile(BuildContext context, TrendPeriod period, String label) {
     final td = context.td;
-    final selected = controller.period.value == period;
+    final current = controller.period.value;
+    final locked = _lockedRanges && period != TrendPeriod.day;
+    final selected = locked
+        ? false
+        : _offRanges
+        ? period == TrendPeriod.day
+        : current == period;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: selected ? null : () => controller.selectPeriod(period),
+      // A day-only metric draws Day as the selected period even when a range
+      // was tapped, since the range tiles are off. A minute-only metric draws
+      // the ranges locked instead. Day stays tappable so the frame can return
+      // to its own body.
+      onTap: locked || current == period
+          ? null
+          : () => controller.selectPeriod(period),
       child: Container(
         height: TdSize.sp32,
         alignment: Alignment.center,
@@ -277,15 +320,22 @@ class _PeriodControl extends StatelessWidget {
           color: selected ? td.ink : null,
           borderRadius: BorderRadius.circular(TdSize.rMd),
         ),
-        child: Text(
-          label,
-          maxLines: 1,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsBody,
-            fontWeight: TdWeight.fwBold,
-            color: selected ? td.card : td.mut,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: TdSize.sp2,
+          children: [
+            if (locked) Icon(TdIcons.lock, size: TdSize.sp12, color: td.dim),
+            Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsBody,
+                fontWeight: TdWeight.fwBold,
+                color: selected ? td.card : (_offRanges ? td.dim : td.mut),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -297,7 +347,7 @@ class _PeriodControl extends StatelessWidget {
       height: TdSize.sp32,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: td.well,
+        color: _offRanges ? td.bg : td.well,
         borderRadius: BorderRadius.circular(TdSize.rMd),
       ),
       child: Text(
@@ -306,7 +356,7 @@ class _PeriodControl extends StatelessWidget {
           fontFamily: TdFont.fontSans,
           fontSize: TdSize.fsBody,
           fontWeight: TdWeight.fwBold,
-          color: td.ink,
+          color: _offRanges ? td.dim : td.ink,
         ),
       ),
     );

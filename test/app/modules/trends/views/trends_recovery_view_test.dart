@@ -104,7 +104,7 @@ void main() {
     expect(find.text('72'), findsOneWidget);
     expect(find.text('12'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
-    expect(find.text('a steady climb'), findsNothing);
+    expect(find.text('a steady climb'), findsOneWidget);
   });
 
   testWidgets('Recovery Day renders in the dark theme', (tester) async {

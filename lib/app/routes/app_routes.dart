@@ -1,6 +1,7 @@
 abstract final class Routes {
   static const dayKeyParam = 'dayKey';
   static const metricIdParam = 'metricId';
+  static const sportParam = 'sport';
 
   /// Optional query parameter of /trends naming a TrendsMetric, e.g.
   /// /trends?metric=spo2.
@@ -11,6 +12,7 @@ abstract final class Routes {
   static const intro = '/intro';
   static const profile = '/profile';
   static const profileView = '/profile/view';
+  static const strap = '/strap';
 
   static const settingsApi = '/settings/api';
   static const settingsAuthKey = '/settings/auth-key';
@@ -31,6 +33,9 @@ abstract final class Routes {
   static const setupFirstSync = '/setup/first-sync';
 
   static const trends = '/trends';
+
+  static const workoutSportChooser = '/workouts/sport';
+  static const workoutReady = '/workouts/ready';
 
   static const dayPattern = '/day/:$dayKeyParam';
   static const activityDayPattern = '/activity-day/:$dayKeyParam';

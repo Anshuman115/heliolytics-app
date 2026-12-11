@@ -16,17 +16,62 @@ class TdListRow extends StatelessWidget {
     required this.icon,
     required this.label,
     this.value,
+    this.valueColor,
+    this.valueWidget,
+    this.valueDotColor,
+    this.valueDotOutlined = false,
     this.first = false,
     this.onTap,
   });
 
   static const double _dividerWidth = 1;
+  static const double _valueDotSize = 7;
 
   final IconData icon;
   final String label;
   final String? value;
+
+  /// Overrides the value's colour; null keeps the muted body colour.
+  final Color? valueColor;
+
+  /// Replaces the value text with a widget, e.g. a status pill.
+  final Widget? valueWidget;
+
+  /// Draws a small dot before the value, e.g. a band's status colour.
+  final Color? valueDotColor;
+
+  /// Draws the value dot as Pen's 2 px ring outside the 7 px box.
+  final bool valueDotOutlined;
+
   final bool first;
   final VoidCallback? onTap;
+
+  /// The 7 px status dot, filled or as Pen's 2 px ring.
+  Widget _valueDot(Color color) {
+    if (!valueDotOutlined) {
+      return Container(
+        width: _valueDotSize,
+        height: _valueDotSize,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+      );
+    }
+    return SizedBox(
+      width: _valueDotSize,
+      height: _valueDotSize,
+      child: OverflowBox(
+        minWidth: _valueDotSize + TdSize.sp2,
+        maxWidth: _valueDotSize + TdSize.sp2,
+        minHeight: _valueDotSize + TdSize.sp2,
+        maxHeight: _valueDotSize + TdSize.sp2,
+        child: Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: color, width: TdSize.sp2),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,14 +102,21 @@ class TdListRow extends StatelessWidget {
                   const SizedBox(width: TdSize.sp10),
                   const Spacer(),
                   const SizedBox(width: TdSize.sp10),
-                  if (value != null) ...[
+                  if (valueWidget != null) ...[
+                    valueWidget!,
+                    const SizedBox(width: TdSize.sp10),
+                  ] else if (value != null) ...[
+                    if (valueDotColor != null) ...[
+                      _valueDot(valueDotColor!),
+                      const SizedBox(width: TdSize.sp5),
+                    ],
                     Text(
                       value!,
                       style: TextStyle(
                         fontFamily: TdFont.fontSans,
                         fontSize: TdSize.fsCaption,
                         fontWeight: TdWeight.fwRegular,
-                        color: colors.mut,
+                        color: valueColor ?? colors.mut,
                       ),
                     ),
                     const SizedBox(width: TdSize.sp10),

@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -407,6 +408,7 @@ TrendsService _service(Dio dio) {
     dailyMetrics: DailyMetricsService(config, dio: dio, signer: signer),
     series: MetricSeriesService(config, dio: dio, signer: signer),
     sleep: SleepService(config, dio: dio, signer: signer),
+    activities: ActivitiesService(config, dio: dio, signer: signer),
   );
 }
 

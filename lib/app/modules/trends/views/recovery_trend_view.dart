@@ -18,6 +18,13 @@ const double _weekChartHeight = 120;
 const double _monthChartHeight = 110;
 const double _sixMonthChartHeight = 130;
 
+/// The height the Pen gives a hand note line, kept when the server has no
+/// line so the chart below stays in place.
+const double _noteSpace = 28;
+
+/// The row id the Trends Recovery notes use in their slots.
+const String _noteRow = 'trends-recovery';
+
 /// The baseline bar's readiness domain, read from the Pen geometry: 78
 /// fills 182 of 288 and 68 sits at 133 of 288, which is the 40 to 100 range.
 const double _baselineMin = 40;
@@ -48,7 +55,8 @@ class RecoveryTrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         _dayHero(context, day),
-        if (day.readiness != null) _note(context, 'you today'),
+        if (day.readiness != null)
+          const TdHandNote('you today', size: TdHandNoteSize.h3),
         _contributors(context),
         _baseline(context, day),
         if (status != null) _status(context, status),
@@ -61,13 +69,16 @@ class RecoveryTrendView extends StatelessWidget {
     RecoveryTrendSummary trend,
     TrendPeriod period,
   ) {
-    final note = _rangeNote(trend, period);
+    final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
         _rangeHero(context, period),
-        if (note != null) _note(context, note),
+        if (note == null)
+          const SizedBox(height: _noteSpace)
+        else
+          TdHandNote(note, size: TdHandNoteSize.h3),
         _chartCard(context, trend, period),
         _stats(context),
       ],
@@ -196,16 +207,6 @@ class RecoveryTrendView extends StatelessWidget {
       ],
     );
   }
-
-  Widget _note(BuildContext context, String text) => Text(
-    text,
-    style: TextStyle(
-      fontFamily: TdFont.fontHand,
-      fontSize: TdSize.fsH3,
-      fontWeight: TdWeight.fwSemibold,
-      color: context.td.acx,
-    ),
-  );
 
   Widget _contributors(BuildContext context) {
     final td = context.td;
@@ -582,13 +583,6 @@ class RecoveryTrendView extends StatelessWidget {
     final to = format.format(dayKeyToDate(trend.toDayKey)).toUpperCase();
     return '$from – $to';
   }
-
-  String? _rangeNote(RecoveryTrendSummary trend, TrendPeriod period) =>
-      switch (period) {
-        TrendPeriod.week => '${trend.fairDays + trend.lowDays} days off normal',
-        TrendPeriod.month => '${trend.goodDays} good days',
-        _ => null,
-      };
 
   String? _statusText(RecoveryDaySummary day) => switch (day.status) {
     ReadinessStatus.scored =>

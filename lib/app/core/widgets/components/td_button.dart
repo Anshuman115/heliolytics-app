@@ -9,7 +9,8 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 enum ButtonKind { primary, secondary }
 
 /// A full-width button with an optional leading icon: 48 px, the size most
-/// Pen screens draw; the setup wizard draws it 52 px ([TdButton.setup]).
+/// Pen screens draw; the setup wizard draws it 52 px ([TdButton.setup]) and a
+/// screen can pass [height] for its own frame.
 class TdButton extends StatelessWidget {
   const TdButton({
     super.key,

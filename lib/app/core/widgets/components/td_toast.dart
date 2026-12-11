@@ -5,34 +5,45 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
+/// The two toast densities: the 42 px master and the 35 px strap row.
+enum TdToastSize { regular, compact }
+
 /// A dark pill above the nav with an icon and a label. Visual only.
 class TdToast extends StatelessWidget {
-  const TdToast({super.key, required this.icon, required this.label});
+  const TdToast({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.size = TdToastSize.regular,
+  });
 
   final IconData icon;
   final String label;
+  final TdToastSize size;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final compact = size == TdToastSize.compact;
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp12,
-        horizontal: TdSize.sp18,
+      padding: EdgeInsets.symmetric(
+        vertical: compact ? TdSize.sp10 : TdSize.sp12,
+        horizontal: compact ? TdSize.sp15 : TdSize.sp18,
       ),
       decoration: BoxDecoration(
         color: colors.ink,
         borderRadius: BorderRadius.circular(TdSize.rPill),
       ),
       child: Row(
+        mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          Icon(icon, size: 16, color: colors.ac),
+          Icon(icon, size: compact ? 15 : 16, color: colors.ac),
           const SizedBox(width: TdSize.sp8),
           Text(
             label,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBody,
+              fontSize: compact ? TdSize.fsSm : TdSize.fsBody,
               fontWeight: TdWeight.fwBold,
               color: colors.bg,
             ),

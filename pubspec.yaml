@@ -45,6 +45,9 @@ dependencies:
 
   # Networking
   dio: 5.11.1
+  # Last good reply per GET, kept for offline reads.
+  dio_cache_interceptor: 4.1.0
+  http_cache_hive_store: 5.1.1
   fl_chart: 0.69.2
 
   # Crypto (BLE auth handshake)
