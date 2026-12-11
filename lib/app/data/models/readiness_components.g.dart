@@ -24,6 +24,11 @@ ReadinessContributor _$ReadinessContributorFromJson(
   series7: (json['series7'] as List<dynamic>?)
       ?.map((e) => (e as num?)?.toDouble())
       .toList(),
+  effect: $enumDecodeNullable(
+    _$ContributorEffectEnumMap,
+    json['effect'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
 );
 
 Map<String, dynamic> _$ReadinessContributorToJson(
@@ -42,6 +47,14 @@ Map<String, dynamic> _$ReadinessContributorToJson(
   'weight': ?instance.weight,
   'points': ?instance.points,
   'series7': ?instance.series7,
+  'effect': ?_$ContributorEffectEnumMap[instance.effect],
+};
+
+const _$ContributorEffectEnumMap = {
+  ContributorEffect.helping: 'helping',
+  ContributorEffect.normal: 'normal',
+  ContributorEffect.holdingBackALittle: 'holdingBackALittle',
+  ContributorEffect.holdingBack: 'holdingBack',
 };
 
 ReadinessComponents _$ReadinessComponentsFromJson(Map<String, dynamic> json) {

@@ -45,9 +45,10 @@ class StepsView extends GetView<StepsController> {
   Widget _content(BuildContext context, StepsPageState state) {
     final note = switch (state) {
       StepsPageState.failed => HealthMetricsCopy.cloudIsQuiet,
-      StepsPageState.offline => controller.savedCopyClock == null
-          ? HealthMetricsCopy.cloudIsQuiet
-          : HealthMetricsCopy.lastSeen(controller.savedCopyClock!),
+      StepsPageState.offline =>
+        controller.savedCopyClock == null
+            ? HealthMetricsCopy.cloudIsQuiet
+            : HealthMetricsCopy.lastSeen(controller.savedCopyClock!),
       _ => controller.note,
     };
     return Column(

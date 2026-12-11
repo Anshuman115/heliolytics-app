@@ -205,9 +205,9 @@ class ActiveMinutesController extends GetxController {
         weighted: (day.moderate ?? 0) + 2 * (day.vigorous ?? 0),
         moderateShare: _share(day.moderate ?? 0, day.vigorous ?? 0, false),
         vigorousShare: _share(day.moderate ?? 0, day.vigorous ?? 0, true),
-        fraction: (((day.moderate ?? 0) + 2 * (day.vigorous ?? 0)) /
-                barFullScale)
-            .clamp(0.0, 1.0),
+        fraction:
+            (((day.moderate ?? 0) + 2 * (day.vigorous ?? 0)) / barFullScale)
+                .clamp(0.0, 1.0),
         isSelectedDay: day.dayKey == dayKey.value,
       ),
   ];

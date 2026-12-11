@@ -46,7 +46,17 @@ Map<String, dynamic> _dayJson() => {
     'baselineNights': 21,
     'flags': ['missing:resp_rate'],
     'components': [
-      {'name': 'hrv', 'value': 52, 'delta': 6},
+      {
+        'name': 'hrv',
+        'value': 52,
+        'delta': 6,
+        'center': 52,
+        'sd': 6,
+        'n': 14,
+        'z': 0.4,
+        'series7': [50, 53, 49, 52, 51, 54, 52],
+        'effect': 'helping',
+      },
     ],
   },
   'verdict': 'Train',
@@ -198,6 +208,7 @@ void main() {
       'weight': 0.3,
       'points': 20.1,
       'series7': [50, 53, 49, 52, 51, 54, 52],
+      'effect': 'holdingBackALittle',
     };
     final contributor = ReadinessContributor.fromJson(json);
 
@@ -206,6 +217,18 @@ void main() {
     expect(contributor.n, 14);
     expect(contributor.z, 0.68);
     expect(contributor.series7, [50, 53, 49, 52, 51, 54, 52]);
+    expect(contributor.effect, ContributorEffect.holdingBackALittle);
+  });
+
+  test('an unknown contributor effect stays null and leaves the key out', () {
+    final contributor = ReadinessContributor.fromJson({
+      'name': 'hrv',
+      'value': 52,
+      'effect': 'unexpected',
+    });
+
+    expect(contributor.effect, isNull);
+    expect(contributor.toJson().containsKey('effect'), isFalse);
   });
 
   test('ReadinessContributor leaves unserved baseline fields out', () {

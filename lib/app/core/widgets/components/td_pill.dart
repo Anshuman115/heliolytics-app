@@ -13,6 +13,10 @@ enum PillSize {
   /// The filter and status chip: 6/12 padding with a 12 px label.
   regular,
 
+  /// The 32 px chip beside a hero number: 7/12 padding, a 16 px icon and a
+  /// 14 px label.
+  hero,
+
   /// The in-card action with an icon, e.g. Add: 8/11 padding, 14 px icon.
   action,
 
@@ -37,6 +41,7 @@ class TdPill extends StatelessWidget {
     this.centered = false,
     this.labelColor,
     this.fillColor,
+    this.borderColor,
   });
 
   final String label;
@@ -60,6 +65,10 @@ class TdPill extends StatelessWidget {
   /// its well backdrop.
   final Color? fillColor;
 
+  /// Draws a 1 px outline instead of relying on the fill, e.g. a state chip
+  /// with no reading.
+  final Color? borderColor;
+
   static const double _dotSize = TdSize.sp6;
 
   @override
@@ -73,25 +82,33 @@ class TdPill extends StatelessWidget {
     final foreground = labelColor ?? toneForeground;
     final vertical = switch (size) {
       PillSize.regular => TdSize.sp6,
+      PillSize.hero => TdSize.sp7,
       PillSize.action => TdSize.sp8,
       PillSize.compact => TdSize.sp7,
       PillSize.status => TdSize.sp3,
     };
     final horizontal = switch (size) {
       PillSize.regular => TdSize.sp12,
+      PillSize.hero => TdSize.sp12,
       PillSize.action => TdSize.sp11,
       PillSize.compact => TdSize.sp11,
       PillSize.status => TdSize.sp8,
     };
-    final iconSize = size == PillSize.action ? TdSize.sp14 : TdSize.sp13;
+    final iconSize = switch (size) {
+      PillSize.action => TdSize.sp14,
+      PillSize.hero => TdSize.sp16,
+      _ => TdSize.sp13,
+    };
     final gap = size == PillSize.action ? TdSize.sp4 : TdSize.sp5;
     final fontSize = switch (size) {
       PillSize.regular || PillSize.action => TdSize.fsSm,
+      PillSize.hero => TdSize.fsBody,
       PillSize.compact => TdSize.fsCaption,
       PillSize.status => TdSize.fsXs,
     };
     final lineHeight = switch (size) {
       PillSize.regular || PillSize.action => null,
+      PillSize.hero => 18 / TdSize.fsBody,
       PillSize.compact => TdSize.sp14 / TdSize.fsCaption,
       PillSize.status => TdSize.sp13 / TdSize.fsXs,
     };
@@ -104,7 +121,8 @@ class TdPill extends StatelessWidget {
           horizontal: horizontal,
         ),
         decoration: BoxDecoration(
-          color: fillColor ?? background,
+          color: borderColor == null ? (fillColor ?? background) : fillColor,
+          border: borderColor == null ? null : Border.all(color: borderColor!),
           borderRadius: BorderRadius.circular(TdSize.rPill),
         ),
         child: Row(

@@ -24,6 +24,21 @@ enum ReadinessStatus {
 
 enum ReadinessBand { good, fair, low }
 
+/// How one contributor moved the readiness score, as the server sets it from
+/// the contributor's own distance and its good direction: a higher HRV helps,
+/// a higher sleeping heart rate holds back. An unknown word on the wire stays
+/// null, and the app draws no state for it.
+enum ContributorEffect {
+  @JsonValue('helping')
+  helping,
+  @JsonValue('normal')
+  normal,
+  @JsonValue('holdingBackALittle')
+  holdingBackALittle,
+  @JsonValue('holdingBack')
+  holdingBack,
+}
+
 /// One readiness contributor on the wire: the value the score used and its
 /// distance from the 30-day baseline center. A missing input is null.
 @JsonSerializable()
@@ -42,6 +57,7 @@ class ReadinessContributor {
     this.weight,
     this.points,
     this.series7,
+    this.effect,
   });
 
   final String name;
@@ -65,8 +81,8 @@ class ReadinessContributor {
   @JsonKey(includeIfNull: false)
   final int? nights;
 
-  /// The distance from the baseline center, in spread units. The app reads
-  /// the contributor state from it; the server sends no state field.
+  /// The distance from the baseline center, in spread units. The server uses
+  /// it to set [effect]; the app never derives a state from it.
   @JsonKey(includeIfNull: false)
   final double? z;
 
@@ -82,6 +98,14 @@ class ReadinessContributor {
   /// with no reading stays null.
   @JsonKey(includeIfNull: false)
   final List<double?>? series7;
+
+  /// The contributor's state word, set by the server. An unknown or absent
+  /// word stays null.
+  @JsonKey(
+    includeIfNull: false,
+    unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
+  )
+  final ContributorEffect? effect;
 
   factory ReadinessContributor.fromJson(Map<String, dynamic> json) =>
       _$ReadinessContributorFromJson(json);

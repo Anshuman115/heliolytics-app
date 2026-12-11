@@ -112,6 +112,16 @@ void main() {
       )).height,
       19,
     );
+    expect(
+      (await measure(
+        const TdPill(
+          label: 'Helping',
+          icon: TdIcons.arrowUpRight,
+          size: PillSize.hero,
+        ),
+      )).height,
+      32,
+    );
   });
 
   testWidgets('TdPill status draws its 6 px dot', (tester) async {
@@ -164,6 +174,37 @@ void main() {
           .first,
     );
     expect((box.decoration! as BoxDecoration).color, TdColors.lightOn.card);
+  });
+
+  testWidgets('borderColor outlines the pill and drops the tone fill', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          Center(
+            child: TdPill(
+              label: 'No reading',
+              size: PillSize.hero,
+              fillColor: Colors.transparent,
+              labelColor: TdColors.lightOn.mut,
+              borderColor: TdColors.lightOn.df,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final box = tester.widget<Container>(
+      find
+          .descendant(of: find.byType(TdPill), matching: find.byType(Container))
+          .first,
+    );
+    final decoration = box.decoration! as BoxDecoration;
+    expect(decoration.color, Colors.transparent);
+    expect((decoration.border! as Border).top.color, TdColors.lightOn.df);
   });
 
   testWidgets('TdPill tap calls onTap', (tester) async {
