@@ -36,6 +36,7 @@ class CaloriesTrendView extends StatelessWidget {
       TrendPeriod.week ||
       TrendPeriod.month ||
       TrendPeriod.sixMonths => _range(context),
+      TrendPeriod.year => _range(context),
     };
   }
 
@@ -222,6 +223,7 @@ class CaloriesTrendView extends StatelessWidget {
         TrendDotsCard(
           title: switch (controller.period.value) {
             TrendPeriod.sixMonths => '6 MONTHS IN DOTS',
+            TrendPeriod.year => '6 MONTHS IN DOTS',
             TrendPeriod.month => 'THE MONTH IN DOTS',
             _ => 'THE WEEK IN DOTS',
           },
@@ -245,6 +247,7 @@ class CaloriesTrendView extends StatelessWidget {
     return TrendCardHero(
       caption: switch (controller.period.value) {
         TrendPeriod.sixMonths => 'WORKOUT KCAL ·\n6-MONTH AVG',
+        TrendPeriod.year => 'WORKOUT KCAL ·\n6-MONTH AVG',
         TrendPeriod.month => 'WORKOUT KCAL · 30-DAY AVG',
         _ => 'WORKOUT KCAL · 7-DAY AVG',
       },

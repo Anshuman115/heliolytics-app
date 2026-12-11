@@ -8,6 +8,7 @@ import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/recovery_baseline.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/strap_readiness.dart';
+import 'package:heliolytics/app/data/models/year_trend.dart';
 
 Map<String, dynamic> _dayJson() => {
   'dayKey': '2026-08-01',
@@ -243,5 +244,67 @@ void main() {
       'activities': [_activityJson()],
     };
     expect(DayBundle.fromJson(json).toJson(), json);
+  });
+
+  test('YearTrend round trips the weekly points and counts', () {
+    final json = <String, dynamic>{
+      'metricId': 'readiness',
+      'range': 'year',
+      'from': '2025-12-01',
+      'to': '2026-11-30',
+      'label': 'Last 12 months',
+      'points': [
+        {'weekStart': '2026-11-24', 'avg': 51.2, 'daysWithData': 7},
+        {'weekStart': '2026-11-17', 'avg': null, 'daysWithData': 0},
+        {'weekStart': '2026-11-10', 'avg': 49.8, 'daysWithData': 0},
+      ],
+      'counts': {'good': 31, 'fair': 14, 'low': 7},
+    };
+
+    final trend = YearTrend.fromJson(json);
+
+    expect(trend.toJson(), json);
+    expect(trend.totalWeeks, 3);
+    expect(trend.weeksWithData, 2);
+    expect(trend.average, closeTo(50.5, 0.001));
+    expect(trend.minAverage, 49.8);
+    expect(trend.maxAverage, 51.2);
+  });
+
+  test('YearTrend without a label drops the key from its JSON', () {
+    final json = <String, dynamic>{
+      'metricId': 'readiness',
+      'range': 'year',
+      'from': '2025-12-01',
+      'to': '2026-11-30',
+      'points': [
+        {'weekStart': '2026-11-24', 'avg': 51.2},
+      ],
+      'counts': <String, dynamic>{'good': 0, 'fair': 0, 'low': 0},
+    };
+    final trend = YearTrend.fromJson(json);
+
+    expect(trend.label, isNull);
+    expect(trend.toJson(), isNot(contains('label')));
+    expect(trend.points.single.daysWithData, 0);
+    expect(trend.minAverage, 51.2);
+    expect(trend.maxAverage, 51.2);
+  });
+
+  test('YearTrend with no weeks has no averages', () {
+    final trend = YearTrend.fromJson(<String, dynamic>{
+      'metricId': 'readiness',
+      'range': 'year',
+      'from': '2025-12-01',
+      'to': '2026-11-30',
+      'points': <dynamic>[],
+      'counts': <String, dynamic>{'good': 0, 'fair': 0, 'low': 0},
+    });
+
+    expect(trend.totalWeeks, 0);
+    expect(trend.weeksWithData, 0);
+    expect(trend.average, isNull);
+    expect(trend.minAverage, isNull);
+    expect(trend.maxAverage, isNull);
   });
 }

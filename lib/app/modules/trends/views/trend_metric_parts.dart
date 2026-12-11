@@ -310,16 +310,26 @@ class TrendChartCard extends StatelessWidget {
     required this.chartHeight,
     this.gap = TdSize.sp8,
     this.caption,
+    this.ticks,
     this.periodLabel,
     this.bandLabel,
+    this.footer,
   });
 
   final Widget chart;
   final double chartHeight;
   final double gap;
   final String? caption;
+
+  /// A row of axis labels drawn right under the chart, as the year frame
+  /// draws its month names.
+  final Widget? ticks;
   final String? periodLabel;
   final String? bandLabel;
+
+  /// A last line in its own style, for the frames whose closing sentence is
+  /// not the caption size. The year frame uses it for the week range.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -341,6 +351,7 @@ class TrendChartCard extends StatelessWidget {
         spacing: gap,
         children: [
           SizedBox(height: chartHeight, child: chart),
+          if (ticks != null) ticks!,
           if (captionText != null)
             Text(
               captionText,
@@ -362,6 +373,7 @@ class TrendChartCard extends StatelessWidget {
                 color: td.mut,
               ),
             ),
+          if (footer != null) footer!,
         ],
       ),
     );
@@ -599,11 +611,16 @@ class TrendSkeletonBars extends StatelessWidget {
     required this.heights,
     required this.barWidth,
     this.barColor,
+    this.gap = TdSize.sp4,
   });
 
   final List<double> heights;
   final double barWidth;
   final Color? barColor;
+
+  /// The space between two bars. The year frame draws 52 bars, so it closes
+  /// the gap to sp2.
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -617,7 +634,7 @@ class TrendSkeletonBars extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: TdSize.sp4,
+          spacing: gap,
           children: [
             for (final barHeight in heights)
               Container(width: barWidth, height: barHeight, color: color),

@@ -9,8 +9,10 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
@@ -36,11 +38,21 @@ enum TrendsMetric {
 
 /// The Pen state the screen shows, derived from the selection, the load state
 /// and the loaded data.
+///
+/// The Recovery year frame has its own five states, named after its Pen
+/// frames: [recoveryYear] (0 Y view), [recoverySparseYear] (1 sparse year),
+/// [recoveryYearLoading] (2 loading), [recoveryYearFailed] (3 failed) and
+/// [recoveryYearOffline] (4 offline).
 enum TrendsScreenState {
   recoveryDay,
   recoveryWeek,
   recoveryMonth,
   recoverySixMonths,
+  recoveryYear,
+  recoverySparseYear,
+  recoveryYearLoading,
+  recoveryYearFailed,
+  recoveryYearOffline,
   sleepDay,
   sleepWeek,
   sleepMonth,
@@ -115,8 +127,10 @@ class TrendsController extends GetxController {
     String Function()? today,
     this.initialMetric,
     YourNormalService? normal,
+    ConnectivityState? connectivity,
   }) : _notes = notes,
        _normal = normal,
+       _connectivity = connectivity,
        _today = today ?? todayDayKey {
     dayKey.value = _today();
   }
@@ -124,6 +138,7 @@ class TrendsController extends GetxController {
   final TrendsService _service;
   final NotesService _notes;
   final YourNormalService? _normal;
+  final ConnectivityState? _connectivity;
   final String Function() _today;
 
   /// The metric name a link asked for, if it named one.
@@ -139,6 +154,13 @@ class TrendsController extends GetxController {
 
   final recoveryDay = Rxn<RecoveryDaySummary>();
   final recoveryTrend = Rxn<RecoveryTrendSummary>();
+
+  /// The Recovery year frame: 52 weekly averages and today's readiness.
+  final yearSummary = Rxn<RecoveryYearSummary>();
+
+  /// The year route's own status, kept apart from [status] so a year request
+  /// never blanks the other rows' data.
+  final yearStatus = LoadStatus.loading.obs;
   final sleepDay = Rxn<SleepDaySummary>();
   final sleepTrend = Rxn<SleepTrendSummary>();
   final stressDay = Rxn<StressDaySummary>();
@@ -221,10 +243,22 @@ class TrendsController extends GetxController {
         selectedMetric == TrendsMetric.hrv || selectedMetric == TrendsMetric.rhr;
     if (wantsNormal) yourNormal.value = null;
     final normalFuture = wantsNormal ? _loadNormal(selectedDay) : null;
+    final isYear =
+        selectedMetric == TrendsMetric.recovery &&
+        selectedPeriod == TrendPeriod.year;
+    if (isYear) yearSummary.value = null;
     try {
       switch (selectedMetric) {
         case TrendsMetric.recovery:
-          if (selectedPeriod == TrendPeriod.day) {
+          if (selectedPeriod == TrendPeriod.year) {
+            yearStatus.value = LoadStatus.loading;
+            final data = await _service.recoveryYear(
+              now: dayKeyToDate(selectedDay),
+            );
+            if (request != _request) return;
+            yearSummary.value = data;
+            yearStatus.value = LoadStatus.ready;
+          } else if (selectedPeriod == TrendPeriod.day) {
             final data = await _service.recoveryDay(selectedDay);
             if (request != _request) return;
             recoveryDay.value = data;
@@ -438,9 +472,15 @@ class TrendsController extends GetxController {
       if (request != _request) return;
       status.value = LoadStatus.ready;
     } on ApiNotConfigured {
-      if (request == _request) status.value = LoadStatus.notConfigured;
+      if (request == _request) {
+        status.value = LoadStatus.notConfigured;
+        if (isYear) yearStatus.value = LoadStatus.notConfigured;
+      }
     } catch (_) {
-      if (request == _request) status.value = LoadStatus.failed;
+      if (request == _request) {
+        status.value = LoadStatus.failed;
+        if (isYear) yearStatus.value = LoadStatus.failed;
+      }
     }
     await notes;
   }
@@ -455,6 +495,7 @@ class TrendsController extends GetxController {
       TrendPeriod.week => 'w',
       TrendPeriod.month => 'm',
       TrendPeriod.sixMonths => '6m',
+      TrendPeriod.year => 'y',
     };
     return dayNotes.value?.text('trends.$row.$periodKey');
   }
@@ -509,11 +550,15 @@ class TrendsController extends GetxController {
     if (metric.value == value) return;
     metric.value = value;
     infoSheet.value = false;
+    if (period.value == TrendPeriod.year) period.value = TrendPeriod.day;
     await load();
   }
 
   Future<void> selectPeriod(TrendPeriod value) async {
     if (period.value == value) return;
+    if (value == TrendPeriod.year && metric.value != TrendsMetric.recovery) {
+      return;
+    }
     period.value = value;
     if (metric.value == TrendsMetric.hrv && measuresVisible.value) {
       if (value == TrendPeriod.week) {
@@ -571,8 +616,26 @@ class TrendsController extends GetxController {
     await load();
   }
 
+  /// The state the page draws. Order: unknown metric, the year frame's own
+  /// status and copy, the page status, then the selected metric's state.
   TrendsScreenState get screenState {
     if (unknownMetric.value) return TrendsScreenState.unknownMetric;
+    if (metric.value == TrendsMetric.recovery &&
+        period.value == TrendPeriod.year) {
+      switch (yearStatus.value) {
+        case LoadStatus.loading:
+          return TrendsScreenState.recoveryYearLoading;
+        case LoadStatus.failed:
+        case LoadStatus.notConfigured:
+          return TrendsScreenState.recoveryYearFailed;
+        case LoadStatus.ready:
+          break;
+      }
+      if (connectivityOffline) return TrendsScreenState.recoveryYearOffline;
+      return yearSparse
+          ? TrendsScreenState.recoverySparseYear
+          : TrendsScreenState.recoveryYear;
+    }
     switch (status.value) {
       case LoadStatus.loading:
         return TrendsScreenState.loading;
@@ -590,6 +653,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.recoveryWeek,
           TrendPeriod.month => TrendsScreenState.recoveryMonth,
           TrendPeriod.sixMonths => TrendsScreenState.recoverySixMonths,
+          TrendPeriod.year => TrendsScreenState.recoveryYear,
         };
       case TrendsMetric.sleep:
         if (period.value == TrendPeriod.day) {
@@ -602,6 +666,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.sleepWeek,
           TrendPeriod.month => TrendsScreenState.sleepMonth,
           TrendPeriod.sixMonths => TrendsScreenState.sleepSixMonths,
+          TrendPeriod.year => TrendsScreenState.sleepSixMonths,
         };
       case TrendsMetric.stress:
         return switch (period.value) {
@@ -609,6 +674,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.stressWeek,
           TrendPeriod.month => TrendsScreenState.stressMonth,
           TrendPeriod.sixMonths => TrendsScreenState.stressSixMonths,
+          TrendPeriod.year => TrendsScreenState.stressSixMonths,
         };
       case TrendsMetric.hrv:
         if (infoSheet.value && period.value == TrendPeriod.day) {
@@ -634,6 +700,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.hrvWeek,
           TrendPeriod.month => TrendsScreenState.hrvMonth,
           TrendPeriod.sixMonths => TrendsScreenState.hrvSixMonths,
+          TrendPeriod.year => TrendsScreenState.hrvSixMonths,
         };
       case TrendsMetric.rhr:
         return switch (period.value) {
@@ -641,6 +708,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.rhrWeek,
           TrendPeriod.month => TrendsScreenState.rhrMonth,
           TrendPeriod.sixMonths => TrendsScreenState.rhrSixMonths,
+          TrendPeriod.year => TrendsScreenState.rhrSixMonths,
         };
       case TrendsMetric.heartRate:
         return period.value == TrendPeriod.day
@@ -652,6 +720,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.spo2Week,
           TrendPeriod.month => TrendsScreenState.spo2Month,
           TrendPeriod.sixMonths => TrendsScreenState.spo2SixMonths,
+          TrendPeriod.year => TrendsScreenState.spo2SixMonths,
         };
       case TrendsMetric.breath:
         return switch (period.value) {
@@ -659,6 +728,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.breathWeek,
           TrendPeriod.month => TrendsScreenState.breathMonth,
           TrendPeriod.sixMonths => TrendsScreenState.breathSixMonths,
+          TrendPeriod.year => TrendsScreenState.breathSixMonths,
         };
       case TrendsMetric.temp:
         return switch (period.value) {
@@ -666,6 +736,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.tempWeek,
           TrendPeriod.month => TrendsScreenState.tempMonth,
           TrendPeriod.sixMonths => TrendsScreenState.tempSixMonths,
+          TrendPeriod.year => TrendsScreenState.tempSixMonths,
         };
       case TrendsMetric.load:
         return switch (period.value) {
@@ -673,6 +744,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.loadWeek,
           TrendPeriod.month => TrendsScreenState.loadMonth,
           TrendPeriod.sixMonths => TrendsScreenState.loadSixMonths,
+          TrendPeriod.year => TrendsScreenState.loadSixMonths,
         };
       case TrendsMetric.calories:
         return switch (period.value) {
@@ -680,6 +752,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.caloriesWeek,
           TrendPeriod.month => TrendsScreenState.caloriesMonth,
           TrendPeriod.sixMonths => TrendsScreenState.caloriesSixMonths,
+          TrendPeriod.year => TrendsScreenState.caloriesSixMonths,
         };
       case TrendsMetric.avgHr:
         return period.value == TrendPeriod.day
@@ -695,6 +768,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.sleepHrsWeek,
           TrendPeriod.month => TrendsScreenState.sleepHrsMonth,
           TrendPeriod.sixMonths => TrendsScreenState.sleepHrsSixMonths,
+          TrendPeriod.year => TrendsScreenState.sleepHrsSixMonths,
         };
       case TrendsMetric.inBed:
         return switch (period.value) {
@@ -702,6 +776,7 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.inBedWeek,
           TrendPeriod.month => TrendsScreenState.inBedMonth,
           TrendPeriod.sixMonths => TrendsScreenState.inBedSixMonths,
+          TrendPeriod.year => TrendsScreenState.inBedSixMonths,
         };
     }
   }
@@ -742,6 +817,38 @@ class TrendsController extends GetxController {
   String get recoveryFairText => _countText(recoveryTrend.value?.fairDays);
 
   String get recoveryLowText => _countText(recoveryTrend.value?.lowDays);
+
+  // Recovery year.
+
+  /// Fewer weeks with data than this and the year frame draws its sparse
+  /// state: every week without a value keeps an 8 px bar.
+  static const int sparseYearWeeks = 40;
+
+  YearTrend? get yearTrend => yearSummary.value?.trend;
+
+  bool get yearSparse => (yearTrend?.weeksWithData ?? 0) < sparseYearWeeks;
+
+  bool get connectivityOffline => _connectivity?.offline.value ?? false;
+
+  /// The saved copy's time, when the app shows a cached year.
+  String? get savedCopyTime {
+    final at = _connectivity?.savedCopyAt.value;
+    return at == null ? null : formatChartTime(at);
+  }
+
+  String get yearAverageText => _number(yearTrend?.average, 0);
+
+  String get yearTodayValueText => _intText(yearSummary.value?.today);
+
+  String get yearGoodText => _countText(yearTrend?.counts.good);
+
+  String get yearFairText => _countText(yearTrend?.counts.fair);
+
+  String get yearLowText => _countText(yearTrend?.counts.low);
+
+  String get yearMinText => _number(yearTrend?.minAverage, 0);
+
+  String get yearMaxText => _number(yearTrend?.maxAverage, 0);
 
   // Sleep day.
 

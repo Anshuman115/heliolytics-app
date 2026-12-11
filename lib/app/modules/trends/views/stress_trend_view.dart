@@ -673,6 +673,7 @@ class StressTrendView extends StatelessWidget {
     TrendPeriod.week => 'AVERAGE · 7 DAYS',
     TrendPeriod.month => 'AVERAGE · 30 DAYS',
     TrendPeriod.sixMonths => 'AVERAGE · 6 MONTHS',
+    TrendPeriod.year => 'AVERAGE · 6 MONTHS',
   };
 
   String _rangeLabel(StressTrendSummary trend) {
@@ -702,6 +703,7 @@ class StressTrendView extends StatelessWidget {
     TrendPeriod.week => _weekChartHeight,
     TrendPeriod.month => _monthChartHeight,
     TrendPeriod.sixMonths => _sixMonthChartHeight,
+    TrendPeriod.year => _sixMonthChartHeight,
   };
 
   double _barGap(TrendPeriod period) => switch (period) {
@@ -709,6 +711,7 @@ class StressTrendView extends StatelessWidget {
     TrendPeriod.week => TdSize.sp8,
     TrendPeriod.month => TdSize.sp3,
     TrendPeriod.sixMonths => TdSize.sp8,
+    TrendPeriod.year => TdSize.sp8,
   };
 
   /// Bar colour by the served stress zones, the same cut-offs the low,
