@@ -41,17 +41,22 @@ import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_status_provider.dart';
-import 'package:heliolytics/app/modules/shell/controllers/helio_nav_provider.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
+import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
+import 'package:heliolytics/app/modules/you/views/you_view.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
 
 import '../../today/today_test_support.dart';
+import '../../you/you_test_support.dart';
 
 class _MockSeries extends Mock implements MetricSeriesService {}
 
@@ -148,6 +153,7 @@ TodayFixture _putServices() {
   when(() => fixture.sync.run).thenReturn(Rx(const SyncRunSnapshot()));
   when(() => fixture.sync.lastError).thenReturn(Rxn<String>());
   when(() => fixture.sync.scheduleAutoConnect()).thenAnswer((_) async {});
+  YouFixture.loaded().put();
   return fixture;
 }
 
@@ -165,14 +171,15 @@ _MockAlertsService _alerts() {
 }
 
 Widget _shellApp({
-  required HelioTab tab,
+  required NavTab tab,
   required TodayFixture fixture,
   required _MockProfileStorage profile,
   required _MockAlertsService alerts,
 }) {
+  Get.put<ShellNavController>(ShellNavController());
+  Get.find<ShellNavController>().tab.value = tab;
   return ProviderScope(
     overrides: [
-      helioNavProvider.overrideWith((ref) => tab),
       selectedDayKeyProvider.overrideWith((ref) => '2026-11-30'),
       dayBundleProvider.overrideWith((ref, dayKey) async => const DayBundle()),
       apiConfiguredProvider.overrideWith((ref) async => true),
@@ -183,7 +190,7 @@ Widget _shellApp({
       bandSessionServiceProvider.overrideWith((ref) => fixture.band),
       bandAlertsServiceProvider.overrideWith((ref) => alerts),
     ],
-    child: MaterialApp(
+    child: GetMaterialApp(
       theme: tdTheme(TdMode.light, TdDayState.on),
       home: const HelioShell(),
     ),
@@ -193,7 +200,7 @@ Widget _shellApp({
 void main() {
   tearDown(Get.reset);
 
-  testWidgets('the Health tab shows the tagged Trends page', (tester) async {
+  testWidgets('the Trends tab shows the tagged Trends page', (tester) async {
     final fixture = _putServices();
     final profile = _profile();
     final alerts = _alerts();
@@ -204,7 +211,7 @@ void main() {
 
     await tester.pumpWidget(
       _shellApp(
-        tab: HelioTab.health,
+        tab: NavTab.trends,
         fixture: fixture,
         profile: profile,
         alerts: alerts,
@@ -229,7 +236,7 @@ void main() {
 
     await tester.pumpWidget(
       _shellApp(
-        tab: HelioTab.home,
+        tab: NavTab.today,
         fixture: fixture,
         profile: profile,
         alerts: alerts,
@@ -241,5 +248,60 @@ void main() {
     expect(tester.widget<TodayView>(find.byType(TodayView)).tag, 'today-tab');
     expect(Get.isRegistered<TodayController>(tag: 'today-tab'), isTrue);
     expect(find.byType(TrendsView), findsNothing);
+  });
+
+  testWidgets('the You tab shows the You page', (tester) async {
+    final fixture = _putServices();
+    final profile = _profile();
+    final alerts = _alerts();
+
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _shellApp(
+        tab: NavTab.you,
+        fixture: fixture,
+        profile: profile,
+        alerts: alerts,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(YouView), findsOneWidget);
+    expect(Get.isRegistered<YouController>(), isTrue);
+    expect(find.byType(TodayView), findsNothing);
+  });
+
+  testWidgets('the nav on Today opens the Trends tab', (tester) async {
+    final fixture = _putServices();
+    final profile = _profile();
+    final alerts = _alerts();
+
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _shellApp(
+        tab: NavTab.today,
+        fixture: fixture,
+        profile: profile,
+        alerts: alerts,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TdNav),
+        matching: find.byIcon(TdIcons.grip),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(Get.find<ShellNavController>().tab.value, NavTab.trends);
+    expect(find.byType(TrendsView), findsOneWidget);
   });
 }

@@ -2,22 +2,10 @@ abstract final class Routes {
   static const dayKeyParam = 'dayKey';
   static const sportParam = 'sport';
 
-  /// Optional query parameter of /trends naming the metric, e.g.
-  /// /trends?metric=spo2. The Trends controller maps the old health page ids
-  /// to a TrendsMetric and treats an unmapped id as unknown.
-  static const trendsMetricParam = 'metric';
-
-  /// Optional query parameter of /trends naming the day the frame ends on,
-  /// e.g. /trends?metric=hrv&day=2026-11-30.
-  static const trendsDayParam = 'day';
-
   static const home = '/';
   static const auth = '/auth';
   static const intro = '/intro';
   static const profile = '/profile';
-
-  /// You & settings › You, opened from the shell orb and the More account tile.
-  static const you = '/you';
 
   /// You & settings › Profile edit, opened from the You profile row.
   static const profileEdit = '/you/profile';
@@ -29,10 +17,26 @@ abstract final class Routes {
 
   /// Wind-down reminder: lead time, the buzz pattern and its test.
   static const windDown = '/sleep/wind-down';
+
+  /// Sleep › Wake buzz, opened from the sleep plan's wake buzz row.
+  static const sleepWakeBuzz = '/sleep/wake-buzz';
+
+  /// Sleep › Morning summary, with the night in the query:
+  /// /sleep/morning?dayKey=2026-11-30.
+  static const sleepMorning = '/sleep/morning';
   static const cloudApi = '/you/cloud-api';
 
   /// You & settings › Auth key, opened from the You menu and the Strap page.
   static const authKey = '/you/auth-key';
+
+  /// You & settings › Settings hub, opened from the You menu.
+  static const settings = '/you/settings';
+
+  /// You & settings › Preferences, opened from the Settings hub.
+  static const preferences = '/you/settings/preferences';
+
+  /// You & settings › Appearance, opened from Preferences.
+  static const appearance = '/you/settings/appearance';
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';
   static const settingsAbout = '/settings/about';
@@ -49,8 +53,6 @@ abstract final class Routes {
   static const setupConnect = '/setup/connect';
   static const setupFirstSync = '/setup/first-sync';
 
-  static const trends = '/trends';
-
   /// Today › Edit Today, opened from the Today Edit entries.
   static const editToday = '/today/edit';
 
@@ -60,6 +62,10 @@ abstract final class Routes {
   static const workoutSportChooser = '/workouts/sport';
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';
+
+  /// Live workout for every sport family but distance: intervals, indoor
+  /// cardio, strength, HIIT, mind and body, and games.
+  static const workoutLiveModes = '/workouts/live-modes';
 
   static const dayPattern = '/day/:$dayKeyParam';
   static const activityDayPattern = '/activity-day/:$dayKeyParam';
@@ -81,6 +87,12 @@ abstract final class Routes {
   /// Health metrics › Active minutes, with the same day query.
   static const healthActiveMinutes = '/health/active-minutes';
 
+  /// Health metrics › Floors, with the same day query.
+  static const healthFloors = '/health/floors';
+
+  /// Health metrics › On your feet, with the same day query.
+  static const healthOnYourFeet = '/health/on-your-feet';
+
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
@@ -94,13 +106,11 @@ abstract final class Routes {
       '$healthHeartPoints?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String activeMinutes(String dayKey) =>
       '$healthActiveMinutes?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String floors(String dayKey) =>
+      '$healthFloors?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String onYourFeet(String dayKey) =>
+      '$healthOnYourFeet?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
-
-  /// A link to the Trends frame for [metricId] on [dayKey]. The old metric ids
-  /// from the health pages are accepted and mapped by the Trends controller.
-  static String metric(String dayKey, String metricId) =>
-      '$trends?$trendsMetricParam=${Uri.encodeQueryComponent(metricId)}'
-      '&$trendsDayParam=${Uri.encodeQueryComponent(dayKey)}';
 }
 
 /// The first-run strap setup flow, in order. The last entry is where setup ends.

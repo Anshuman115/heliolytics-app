@@ -22,7 +22,7 @@ class ActiveMinutesView extends GetView<ActiveMinutesController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return HealthMetricsPage(
+      return HealthMetricsShell(
         status: _status(state),
         statusMuted: _muted(state),
         switcher: HealthMetricsCopy.activeMinutesSwitcher,

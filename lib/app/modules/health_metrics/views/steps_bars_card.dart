@@ -110,47 +110,49 @@ class StepsBarsCard extends StatelessWidget {
 
   Widget _progress(BuildContext context) {
     final td = context.td;
+    final usual = controller.usualFraction;
+    final met = controller.goalMetAt != null;
     return SizedBox(
       height: 22,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final usual = controller.usualFraction;
-          final met = controller.goalMetAt != null;
-          return Stack(
+      child: Stack(
+        alignment: Alignment.centerLeft,
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            height: 8,
+            decoration: BoxDecoration(
+              color: td.well,
+              borderRadius: BorderRadius.circular(TdSize.rXs),
+            ),
+          ),
+          FractionallySizedBox(
+            widthFactor: controller.fillFraction,
             alignment: Alignment.centerLeft,
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                height: 8,
-                decoration: BoxDecoration(
-                  color: td.well,
-                  borderRadius: BorderRadius.circular(TdSize.rXs),
-                ),
+            child: Container(
+              height: 8,
+              decoration: BoxDecoration(
+                color: td.ac,
+                borderRadius: BorderRadius.circular(TdSize.rXs),
               ),
-              Container(
-                width: width * controller.fillFraction,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: td.ac,
-                  borderRadius: BorderRadius.circular(TdSize.rXs),
-                ),
-              ),
-              if (!met && usual != null)
-                Positioned(
-                  left: (width * usual - 1).clamp(0, width - 2),
-                  child: Container(
-                    width: 2,
-                    height: 20,
-                    decoration: BoxDecoration(
-                      color: td.ink,
-                      borderRadius: BorderRadius.circular(TdSize.rPill),
-                    ),
+            ),
+          ),
+          if (!met && usual != null)
+            FractionallySizedBox(
+              widthFactor: usual,
+              alignment: Alignment.centerLeft,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Container(
+                  width: 2,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: td.ink,
+                    borderRadius: BorderRadius.circular(TdSize.rPill),
                   ),
                 ),
-            ],
-          );
-        },
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -1,0 +1,43 @@
+{
+  "dayKey": "2026-11-30",
+  "totals": {
+    "walkMin": 130,
+    "standMin": 438,
+    "runMin": 12,
+    "sitMin": 365,
+    "onFeetMin": 580,
+    "longestSitMin": 135,
+    "longestSitStartedAt": "2026-11-30T08:30:00Z",
+    "longSit": false
+  },
+  "coverage": { "recordedMin": 945, "offWristMin": 180 },
+  "offWrist": [
+    { "startedAt": "2026-11-30T07:30:00Z", "endedAt": "2026-11-30T10:30:00Z" }
+  ],
+  "hourly": [
+    { "hour": 0, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 25 },
+    { "hour": 1, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 50 },
+    { "hour": 2, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 50 },
+    { "hour": 3, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 45 },
+    { "hour": 4, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 0 },
+    { "hour": 5, "runMin": 0, "walkMin": 15, "standMin": 45, "sitMin": 0 },
+    { "hour": 6, "runMin": 0, "walkMin": 15, "standMin": 35, "sitMin": 0 },
+    { "hour": 7, "runMin": 0, "walkMin": 20, "standMin": 30, "sitMin": 0 },
+    { "hour": 8, "runMin": 0, "walkMin": 15, "standMin": 35, "sitMin": 0 },
+    { "hour": 9, "runMin": 0, "walkMin": 10, "standMin": 40, "sitMin": 0 },
+    { "hour": 10, "runMin": 0, "walkMin": 10, "standMin": 40, "sitMin": 0 },
+    { "hour": 11, "runMin": 0, "walkMin": 5, "standMin": 45, "sitMin": 0 },
+    { "hour": 12, "runMin": 0, "walkMin": 5, "standMin": 45, "sitMin": 0 },
+    { "hour": 13, "runMin": 0, "walkMin": 5, "standMin": 45, "sitMin": 0 },
+    { "hour": 14, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 60 },
+    { "hour": 15, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 60 },
+    { "hour": 16, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 15 },
+    { "hour": 17, "runMin": 12, "walkMin": 20, "standMin": 28, "sitMin": 0 },
+    { "hour": 18, "runMin": 0, "walkMin": 10, "standMin": 50, "sitMin": 0 },
+    { "hour": 19, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 10 },
+    { "hour": 20, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 20 },
+    { "hour": 21, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 20 },
+    { "hour": 22, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 10 },
+    { "hour": 23, "runMin": 0, "walkMin": 0, "standMin": 0, "sitMin": 0 }
+  ]
+}

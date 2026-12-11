@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/health/data/detail_metrics_provider.dart';
 import 'package:heliolytics/app/modules/strap/controllers/live_hr_provider.dart';
 import 'package:heliolytics/health/heart_rate/heart_rate_bpm_hero.dart';
 import 'package:heliolytics/app/core/utils/hr_chart_samples.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 class HeartRateSummary extends ConsumerWidget {
   const HeartRateSummary({super.key, required this.day, required this.dayKey});
@@ -27,7 +28,11 @@ class HeartRateSummary extends ConsumerWidget {
     );
 
     return GestureDetector(
-      onTap: () => Get.toNamed(Routes.metric(dayKey, 'continuous_hr')),
+      onTap: () => Get.find<ShellNavController>().open(
+        NavTab.trends,
+        metric: 'continuous_hr',
+        dayKey: dayKey,
+      ),
       child: HeartRateBpmHero(
         bpm: reading.bpm,
         label: reading.label,

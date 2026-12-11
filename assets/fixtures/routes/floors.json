@@ -1,0 +1,39 @@
+{
+  "dayKey": "2026-11-30",
+  "total": 12,
+  "goal": 10,
+  "goalMetAt": "2026-11-30T04:12:00Z",
+  "asOfAt": "2026-11-30T09:40:00Z",
+  "hourly": [
+    { "hour": 0, "floors": 0 },
+    { "hour": 1, "floors": 0 },
+    { "hour": 2, "floors": 0 },
+    { "hour": 3, "floors": 0 },
+    { "hour": 4, "floors": 2 },
+    { "hour": 5, "floors": 1 },
+    { "hour": 6, "floors": 0 },
+    { "hour": 7, "floors": 2 },
+    { "hour": 8, "floors": 3 },
+    { "hour": 9, "floors": 2 },
+    { "hour": 10, "floors": 1 },
+    { "hour": 11, "floors": 0 },
+    { "hour": 12, "floors": 0 },
+    { "hour": 13, "floors": 0 },
+    { "hour": 14, "floors": 0 },
+    { "hour": 15, "floors": 1 },
+    { "hour": 16, "floors": 0 },
+    { "hour": 17, "floors": 0 },
+    { "hour": 18, "floors": 0 },
+    { "hour": 19, "floors": 0 },
+    { "hour": 20, "floors": 0 },
+    { "hour": 21, "floors": 0 },
+    { "hour": 22, "floors": 0 },
+    { "hour": 23, "floors": 0 }
+  ],
+  "totals30": [
+    { "dayKey": "2026-11-01", "floors": 8, "classification": "low" },
+    { "dayKey": "2026-11-02", "floors": 9, "classification": "close" },
+    { "dayKey": "2026-11-03", "floors": 14, "classification": "met" },
+    { "dayKey": "2026-11-30", "floors": 12, "classification": "met" }
+  ]
+}

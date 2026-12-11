@@ -1,0 +1,20 @@
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/app/app_version_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_controller.dart';
+
+/// Registers the Settings hub controller over the services from main.dart.
+class SettingsHubBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<SettingsHubController>(
+      () => SettingsHubController(
+        profile: Get.find<ProfileService>(),
+        version: Get.find<AppVersionService>(),
+        connectivity: Get.find<ConnectivityState>(),
+      ),
+    );
+  }
+}

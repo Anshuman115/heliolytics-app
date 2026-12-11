@@ -24,7 +24,7 @@ class HeartPointsView extends GetView<HeartPointsController> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          HealthMetricsPage(
+          HealthMetricsShell(
             status: _status(state),
             statusMuted: _muted(state),
             switcher: HealthMetricsCopy.heartPointsSwitcher,
