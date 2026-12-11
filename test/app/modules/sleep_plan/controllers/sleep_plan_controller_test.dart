@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -40,6 +42,9 @@ void main() {
       () => profile.fetchProfile(),
     ).thenAnswer((_) async => profileFixture());
     when(() => profile.submitSleepNeed(any())).thenAnswer((_) async {});
+    when(
+      () => sleep.fetchWakeAlarm(),
+    ).thenAnswer((_) async => const StrapWakeAlarm(enabled: true));
     when(
       () => daily.fetchRange(
         from: any(named: 'from'),
@@ -180,11 +185,66 @@ void main() {
     expect(controller.draftWake.value, '07:15');
 
     controller.selectWakeTarget(WakeTarget.everyDay);
+    expect(controller.draftDaysMask.value, '1111111');
     controller.setDraftWake('07:00');
     controller.selectWakeTarget(WakeTarget.weekdays);
     expect(controller.draftWake.value, '07:00');
     controller.selectWakeTarget(WakeTarget.weekend);
     expect(controller.draftWake.value, '07:00');
+  });
+
+  test('todayOnPlan reads the mask bit for the day, weekends included', () async {
+    final controller = await loaded(plan: planFixture(daysMask: '1111110'));
+    final sunday = await loaded(
+      plan: planFixture(daysMask: '1111110'),
+      today: '2026-12-06',
+    );
+
+    expect(controller.todayOnPlan, isTrue);
+    expect(sunday.todayOnPlan, isFalse);
+  });
+
+  test('every day copies the weekday wake to the weekend', () async {
+    SleepPlanUpdate? sent;
+    when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+      sent = invocation.positionalArguments.first as SleepPlanUpdate;
+      return planFixture(wakeWeekday: '06:30', wakeWeekend: '06:30');
+    });
+    final controller = await loaded();
+    controller.openEditWake();
+
+    controller.selectWakeTarget(WakeTarget.everyDay);
+    await controller.saveWake();
+
+    expect(controller.draftWake.value, '06:30');
+    expect(sent!.wakeWeekend, '06:30');
+  });
+
+  test('a need save refreshes the profile too', () async {
+    var saved = false;
+    when(() => profile.fetchProfile()).thenAnswer(
+      (_) async => saved
+          ? profileFixture(sleepNeedMin: 510, sleepNeedSource: 'user')
+          : profileFixture(sleepNeedMin: 450),
+    );
+    when(() => profile.submitSleepNeed(any())).thenAnswer((_) async {
+      saved = true;
+    });
+    when(() => sleep.fetchPlan()).thenAnswer(
+      (_) async => saved
+          ? planFixture(sleepNeedMin: 510)
+          : planFixture(sleepNeedMin: 450),
+    );
+    final controller = newController();
+    await controller.load();
+    controller.openEditNeed();
+    controller.selectNeed(510);
+
+    final ok = await controller.saveNeed();
+
+    expect(ok, isTrue);
+    expect(controller.needSource, 'user');
+    expect(controller.needMin, 510);
   });
 
   test('a day toggle flips one mask night', () async {
@@ -225,7 +285,7 @@ void main() {
     expect(controller.editWakeOpen.value, isFalse);
     expect(sent!.wakeWeekday, '07:00');
     expect(sent!.wakeWeekend, '07:00');
-    expect(sent!.daysMask, '1111110');
+    expect(sent!.daysMask, '1111111');
   });
 
   test('the wake save sends what the sheet holds', () async {
@@ -406,9 +466,82 @@ void main() {
     expect(days.last?.sleepScore, 88);
     expect(controller.learningScores.first, 71);
     expect(controller.learningScores.last, 88);
-    expect(controller.learningDots.first, ReadinessBand.fair);
-    expect(controller.learningDots.last, ReadinessBand.good);
     expect(controller.learningScores[5], isNull);
+  });
+
+  test('the learning grid holds the worn nights bands and today', () async {
+    const bands = [
+      ReadinessBand.good,
+      ReadinessBand.fair,
+      ReadinessBand.good,
+      ReadinessBand.good,
+      ReadinessBand.good,
+      ReadinessBand.fair,
+      ReadinessBand.good,
+      ReadinessBand.good,
+      ReadinessBand.good,
+    ];
+    when(
+      () => daily.fetchRange(from: any(named: 'from'), to: any(named: 'to')),
+    ).thenAnswer(
+      (_) async => [
+        for (var index = 0; index < bands.length; index++)
+          dayMetricFixture(
+            shiftDayKey(sleepToday, -(bands.length - index)),
+            sleepScore: 80,
+            band: bands[index],
+          ),
+        dayMetricFixture(sleepToday, sleepScore: 88, band: ReadinessBand.good),
+      ],
+    );
+    final controller = await loaded(
+      plan: planFixture(nightsWorn: const SleepPlanNights(n: 9, of: 14)),
+    );
+
+    expect(controller.learningWornCells, 9);
+    expect(controller.learningTodayCell, 9);
+    expect(controller.learningGrid.take(9), bands);
+    expect(controller.learningGrid[9], isNull);
+    expect(controller.learningGrid.skip(10).every((band) => band == null), isTrue);
+  });
+
+  test('a worn night without a sleep score leaves its grid cell empty', () async {
+    when(
+      () => daily.fetchRange(from: any(named: 'from'), to: any(named: 'to')),
+    ).thenAnswer(
+      (_) async => [
+        dayMetricFixture(
+          shiftDayKey(sleepToday, -1),
+          band: ReadinessBand.good,
+        ),
+      ],
+    );
+    final controller = await loaded(
+      plan: planFixture(nightsWorn: const SleepPlanNights(n: 1, of: 14)),
+    );
+
+    expect(controller.learningGrid.first, isNull);
+  });
+
+  test('the wake alarm switch comes from the capability read', () async {
+    when(
+      () => sleep.fetchWakeAlarm(),
+    ).thenAnswer((_) async => const StrapWakeAlarm(enabled: false));
+    final controller = await loaded();
+
+    expect(controller.wakeAlarmOn.value, isFalse);
+  });
+
+  test('a failed wake alarm read keeps the switch on', () async {
+    when(() => sleep.fetchWakeAlarm()).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/sleep-plan',
+      ),
+    );
+    final controller = await loaded();
+
+    expect(controller.wakeAlarmOn.value, isTrue);
   });
 
   test('the age comes from the profile birth date', () async {

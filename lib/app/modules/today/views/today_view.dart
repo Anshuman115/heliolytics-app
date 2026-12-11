@@ -45,6 +45,9 @@ class TodayView extends GetView<TodayController> {
   /// The strap's battery page, opened from the low battery notice.
   void _openStrap() => Get.toNamed<void>(Routes.strap);
 
+  /// Tonight's plan and its wind-down reminder.
+  void _openSleepPlan() => Get.toNamed<void>(Routes.sleepPlan);
+
   /// The recovery page for the day on screen.
   void _openRecovery() =>
       Get.toNamed<void>(Routes.recovery(controller.displayedDayKey));
@@ -262,6 +265,7 @@ class TodayView extends GetView<TodayController> {
         title: controller.title,
         status: TodayCopy.percent(controller.batteryPercent.value),
         statusColor: edgeColor,
+        onPlan: _openSleepPlan,
       ),
       // A saved copy on screen says so where the battery would sit.
       _ => TdTopBar(
@@ -314,11 +318,12 @@ class TodayView extends GetView<TodayController> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
         children: [
-          const TdBanner(
+          TdBanner(
             icon: TdIcons.wifiOff,
             title: TodayCopy.offline,
             subtitle: TodayCopy.lastPlanOnPhone,
             actionLabel: TodayCopy.plan,
+            onAction: _openSleepPlan,
             size: TdBannerSize.notice,
             actionAccent: true,
           ),
@@ -332,7 +337,7 @@ class TodayView extends GetView<TodayController> {
       );
     }
     return switch (state) {
-      TodayPageState.loading => const TodayEveningSkeleton(),
+      TodayPageState.loading => TodayEveningSkeleton(onPlan: _openSleepPlan),
       TodayPageState.failedToLoad => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
@@ -352,11 +357,12 @@ class TodayView extends GetView<TodayController> {
           ),
         ],
       ),
-      TodayPageState.noDataForDay => const TodayEveningEmpty(
+      TodayPageState.noDataForDay => TodayEveningEmpty(
         title: TodayCopy.quietTonight,
         line: TodayCopy.noDayDataYet,
         plan: true,
         planAccent: true,
+        onPlan: _openSleepPlan,
       ),
       _ => null,
     };

@@ -119,6 +119,9 @@ class SleepPlanController extends GetxController {
   /// True after a save landed, until the next edit.
   final RxBool saved = false.obs;
 
+  /// The strap wake alarm switch; true until the capability read says else.
+  final RxBool wakeAlarmOn = true.obs;
+
   String _weekdayDraft = '';
   String _weekendDraft = '';
 
@@ -137,6 +140,7 @@ class SleepPlanController extends GetxController {
     final notesFuture = _readNotes();
     final profileFuture = _readProfile();
     final historyFuture = _readHistory();
+    final alarmFuture = _readWakeAlarm();
     try {
       plan.value = await _sleep.fetchPlan();
       status.value = LoadStatus.ready;
@@ -152,7 +156,12 @@ class SleepPlanController extends GetxController {
       );
       status.value = LoadStatus.failed;
     }
-    await Future.wait([notesFuture, profileFuture, historyFuture]);
+    await Future.wait([
+      notesFuture,
+      profileFuture,
+      historyFuture,
+      alarmFuture,
+    ]);
   }
 
   /// The page state Pen names.
@@ -219,7 +228,7 @@ class SleepPlanController extends GetxController {
   bool get todayOnPlan {
     final mask = plan.value?.daysMask;
     if (mask == null || mask.length != weekNightsWindow) return false;
-    return mask[_isWeekend ? 6 : dayKeyToDate(todayKey).weekday - 1] == '1';
+    return mask[dayKeyToDate(todayKey).weekday - 1] == '1';
   }
 
   /// The nights the plan runs, Monday first.
@@ -273,11 +282,29 @@ class SleepPlanController extends GetxController {
     for (final day in learningDays) day?.sleepScore,
   ];
 
-  /// The served night bands the learning grid draws, null for a night
-  /// without data.
-  List<ReadinessBand?> get learningDots => [
-    for (final day in learningDays) day?.readinessBand,
-  ];
+  /// How many cells of the learning grid are worn nights.
+  int get learningWornCells =>
+      (wornNights ?? 0).clamp(0, learningWindowDays - 1);
+
+  /// The learning card's 30 cells: each worn night's served band, oldest
+  /// first, then today's slot and the empty cells after it. A worn night
+  /// without a sleep score has no band, so its cell is empty.
+  List<ReadinessBand?> get learningGrid {
+    final worn = learningWornCells;
+    final days = learningDays;
+    return [
+      for (var index = 0; index < learningWindowDays; index++)
+        index < worn
+            ? _learningBand(days[learningWindowDays - 1 - worn + index])
+            : null,
+    ];
+  }
+
+  /// The index of the learning grid's today cell.
+  int get learningTodayCell => learningWornCells;
+
+  ReadinessBand? _learningBand(DayMetric? day) =>
+      day?.sleepScore == null ? null : day?.readinessBand;
 
   /// The server's hand note for the plan row, or null.
   String? get note => dayNotes.value?.text(noteSlot);
@@ -306,11 +333,17 @@ class SleepPlanController extends GetxController {
   void closeEditWake() => editWakeOpen.value = false;
 
   /// Switches the tiles' target and shows that target's value on the wheel.
+  /// Every day also makes the plan run all seven nights.
   void selectWakeTarget(WakeTarget target) {
     wakeTarget.value = target;
+    if (target == WakeTarget.everyDay) {
+      _weekendDraft = _weekdayDraft;
+      draftDaysMask.value = '1111111';
+    }
     draftWake.value = target == WakeTarget.weekend
         ? _weekendDraft
         : _weekdayDraft;
+    _clearSaveReport();
   }
 
   /// The wheel's value; every day writes both wake times.
@@ -360,12 +393,15 @@ class SleepPlanController extends GetxController {
   /// Stores the wake times and the nights the plan runs.
   Future<bool> saveWake() async {
     if (!canSave) return false;
+    final daysMask = wakeTarget.value == WakeTarget.everyDay
+        ? '1111111'
+        : draftDaysMask.value;
     return _send(
       () => _sleep.savePlan(
         SleepPlanUpdate(
           wakeWeekday: _weekdayDraft,
           wakeWeekend: _weekendDraft,
-          daysMask: draftDaysMask.value,
+          daysMask: daysMask,
         ),
       ),
       close: () => editWakeOpen.value = false,
@@ -377,7 +413,10 @@ class SleepPlanController extends GetxController {
     if (!canSave) return false;
     return _send(() async {
       await _profile.submitSleepNeed(draftNeedMin.value);
-      return _refreshPlan();
+      final refreshed = _refreshPlan();
+      final profileRead = _readProfile();
+      await profileRead;
+      return refreshed;
     }, close: () => editNeedOpen.value = false);
   }
 
@@ -458,6 +497,19 @@ class SleepPlanController extends GetxController {
     } catch (error) {
       AppLogger.instance.log(
         'Sleep plan profile failed',
+        tag: 'sleep_plan',
+        error: error,
+      );
+    }
+  }
+
+  Future<void> _readWakeAlarm() async {
+    try {
+      final alarm = await _sleep.fetchWakeAlarm();
+      wakeAlarmOn.value = alarm.enabled ?? true;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Sleep plan wake alarm failed',
         tag: 'sleep_plan',
         error: error,
       );

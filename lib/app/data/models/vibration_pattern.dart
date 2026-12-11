@@ -21,6 +21,19 @@ class VibrationPattern {
   static VibrationPattern? tryFromJson(Object? json) =>
       json is List ? tryFrom(json.whereType<int>()) : null;
 
+  /// A pattern for one buzz. A list that ends on an on step gets a 0 ms off,
+  /// because the strap has to be told when the last pulse stops. Null when a
+  /// step before that trailing off is outside the model's range.
+  static VibrationPattern? forBuzz(Iterable<int> onOffMs) {
+    final ms = [...onOffMs];
+    if (ms.isEmpty) return null;
+    if (ms.length.isOdd) ms.add(0);
+    if (ms.take(ms.length - 1).any((v) => v < minMs || v > maxMs)) {
+      return null;
+    }
+    return VibrationPattern._(List.unmodifiable(ms));
+  }
+
   final List<int> onOffMs;
 
   int get totalMs => onOffMs.fold(0, (sum, ms) => sum + ms);

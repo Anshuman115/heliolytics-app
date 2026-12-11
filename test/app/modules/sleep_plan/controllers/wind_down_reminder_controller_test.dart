@@ -3,28 +3,44 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 import 'package:heliolytics/app/data/models/wind_down_pattern.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wind_down_reminder_controller.dart';
 
 import '../sleep_plan_test_support.dart';
 
+Future<void> _noBody(BandLink link) async {}
+
 void main() {
   late MockSleepService sleep;
   late MockNotesService notes;
   late MockNotificationPermission notifications;
   late MockBandSessionService band;
+  late MockVibrationPatternService patterns;
   late Rx<BandSessionSnapshot> snapshot;
   late WindDownReminderStorage settings;
+
+  setUpAll(() {
+    registerFallbackValue(BandSessionOp.none);
+    registerFallbackValue(_noBody);
+    registerFallbackValue(MockBandLink());
+    registerFallbackValue(VibrationSlot.appAlerts);
+    registerFallbackValue(
+      VibrationPattern.forBuzz(WindDownPattern.double.barMs)!,
+    );
+  });
 
   setUp(() async {
     sleep = MockSleepService();
     notes = MockNotesService();
     notifications = MockNotificationPermission();
     band = MockBandSessionService();
+    patterns = MockVibrationPatternService();
     snapshot = bandSnapshot();
     settings = await reminderStorage();
     when(() => sleep.fetchPlan()).thenAnswer((_) async => planFixture());
@@ -46,6 +62,7 @@ void main() {
       settings: settings,
       notifications: notifications,
       band: band,
+      patterns: patterns,
       today: () => sleepToday,
     );
     await controller.load();
@@ -181,6 +198,7 @@ void main() {
       settings: settings,
       notifications: notifications,
       band: band,
+      patterns: patterns,
       today: () => sleepFriday,
     );
     await friday.load();
@@ -231,5 +249,53 @@ void main() {
     final controller = await loaded();
 
     expect(controller.note, '45 min to unwind');
+  });
+
+  test('the test buzz plays the chosen pattern on the strap', () async {
+    final link = MockBandLink();
+    when(() => patterns.buzz(any(), slot: any(named: 'slot'), pattern: any(named: 'pattern')))
+        .thenAnswer((_) async {});
+    when(() => band.withLink<void>(any(), any())).thenAnswer((invocation) async {
+      final body =
+          invocation.positionalArguments[1] as Future<void> Function(BandLink);
+      await body(link);
+    });
+    final controller = await loaded();
+    expect(controller.canTestBuzz, isTrue);
+
+    await controller.testBuzz();
+
+    verify(
+      () => band.withLink<void>(BandSessionOp.motorProof, any()),
+    ).called(1);
+    final played = verify(
+      () => patterns.buzz(
+        link,
+        slot: VibrationSlot.appAlerts,
+        pattern: captureAny(named: 'pattern'),
+      ),
+    ).captured.single as VibrationPattern;
+    expect(played.onOffMs, [300, 200, 300, 0]);
+    expect(controller.buzzSteps, [300, 200, 300, 0]);
+  });
+
+  test('the test buzz waits for a strap link', () async {
+    final controller = await loaded(link: BandLinkState.disconnected);
+
+    expect(controller.canTestBuzz, isFalse);
+    await controller.testBuzz();
+
+    verifyNever(() => band.withLink<void>(any(), any()));
+    verifyNever(
+      () => patterns.buzz(any(), slot: any(named: 'slot'), pattern: any(named: 'pattern')),
+    );
+  });
+
+  test('a trailing on step appends a 0 ms off', () {
+    expect(
+      VibrationPattern.forBuzz(const [1200])!.onOffMs,
+      [1200, 0],
+    );
+    expect(VibrationPattern.forBuzz(const []) , isNull);
   });
 }

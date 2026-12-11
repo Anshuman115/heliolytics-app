@@ -7,12 +7,15 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 import 'package:heliolytics/app/data/models/wind_down_pattern.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 
 /// The wind down reminder states Pen draws, in priority order.
@@ -50,12 +53,14 @@ class WindDownReminderController extends GetxController {
     required WindDownReminderStorage settings,
     required NotificationPermission notifications,
     required BandSessionService band,
+    required VibrationPatternService patterns,
     String Function()? today,
   }) : _sleep = sleep,
        _notes = notes,
        _settings = settings,
        _notifications = notifications,
        _band = band,
+       _patterns = patterns,
        _today = today ?? todayDayKey;
 
   /// The row's hand note slot.
@@ -66,6 +71,7 @@ class WindDownReminderController extends GetxController {
   final WindDownReminderStorage _settings;
   final NotificationPermission _notifications;
   final BandSessionService _band;
+  final VibrationPatternService _patterns;
   final String Function() _today;
 
   /// The plan the reminder counts back from.
@@ -220,6 +226,35 @@ class WindDownReminderController extends GetxController {
     await _settings.setPattern(draftPattern.value);
     patternSheetOpen.value = false;
     saved.value = true;
+  }
+
+  /// The chosen pattern's steps, with the trailing off the strap needs.
+  List<int> get buzzSteps => [...pattern.value.barMs, 0];
+
+  /// The test buzz plays only while the strap has a link.
+  bool get canTestBuzz => strapConnected;
+
+  /// Plays the chosen pattern once on the strap.
+  Future<void> testBuzz() async {
+    if (!strapConnected) return;
+    final buzz = VibrationPattern.forBuzz(pattern.value.barMs);
+    if (buzz == null) return;
+    try {
+      await _band.withLink(
+        BandSessionOp.motorProof,
+        (link) => _patterns.buzz(
+          link,
+          slot: VibrationSlot.appAlerts,
+          pattern: buzz,
+        ),
+      );
+    } catch (error) {
+      AppLogger.instance.log(
+        'Wind down test buzz failed',
+        tag: 'wind_down',
+        error: error,
+      );
+    }
   }
 
   /// Asks the phone for notification permission and reads the answer again.

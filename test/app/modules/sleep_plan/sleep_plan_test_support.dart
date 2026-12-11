@@ -12,7 +12,9 @@ import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 
@@ -35,6 +37,11 @@ class MockNotificationPermission extends Mock
     implements NotificationPermission {}
 
 class MockBandSessionService extends Mock implements BandSessionService {}
+
+class MockVibrationPatternService extends Mock
+    implements VibrationPatternService {}
+
+class MockBandLink extends Mock implements BandLink {}
 
 class MemoryKeyStore implements AuthKeyStore {
   final values = <String, String>{};
