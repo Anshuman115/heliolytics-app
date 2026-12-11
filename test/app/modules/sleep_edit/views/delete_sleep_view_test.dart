@@ -1,0 +1,150 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/modules/sleep_edit/controllers/delete_sleep_controller.dart';
+import 'package:heliolytics/app/modules/sleep_edit/views/delete_sleep_view.dart';
+
+import '../../../core/support/component_harness.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../sleep_edit_test_support.dart';
+
+Future<DeleteSleepController> _pump(
+  WidgetTester tester,
+  DeleteSleepFixture fixture, {
+  TdMode mode = TdMode.light,
+}) async {
+  final controller = fixture.put();
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 864);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: SizedBox.fromSize(
+        size: const Size(360, 864),
+        child: themed(mode, TdDayState.on, const DeleteSleepView()),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return controller;
+}
+
+Future<void> _loadAppFonts() async {
+  final manifest =
+      json.decode(await rootBundle.loadString('FontManifest.json'))
+          as List<dynamic>;
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final family = entry['family'] as String;
+    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
+      continue;
+    }
+    final loader = FontLoader(family);
+    for (final font
+        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+void main() {
+  setUpAll(_loadAppFonts);
+  setUpAll(registerSleepEditFallbacks);
+  tearDown(resetGetx);
+
+  for (final mode in [TdMode.light, TdMode.dark]) {
+    testWidgets(
+      'the confirm sheet names the night and its effects (${mode.name})',
+      (tester) async {
+        await _pump(tester, DeleteSleepFixture.confirm(), mode: mode);
+
+        expect(find.text("Delete last night's sleep?"), findsOneWidget);
+        expect(
+          find.text('Mon 30 Nov \u00b7 22:58\u201306:44 \u00b7 7h 46m'),
+          findsOneWidget,
+        );
+        expect(find.text('Leaves totals and scores'), findsOneWidget);
+        expect(find.text('Heart rate stays'), findsOneWidget);
+        expect(find.text('Restore for 7 days'), findsOneWidget);
+        expect(find.text('Cancel'), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets('a failed delete swaps the effects for the banner and a retry', (
+    tester,
+  ) async {
+    await _pump(tester, DeleteSleepFixture.deleteFailed());
+
+    expect(find.text("Couldn't delete"), findsOneWidget);
+    expect(find.text('No cloud. Nothing changed.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Heart rate stays'), findsNothing);
+  });
+
+  testWidgets('a deleted night drops the sheet and offers the undo', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, DeleteSleepFixture.deletedUndo());
+
+    expect(controller.pageState, DeleteSleepState.deletedUndo);
+    expect(find.text("Last night's sleep deleted"), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+    expect(find.text("Delete last night's sleep?"), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, DeleteSleepState.confirm);
+    expect(find.text("Last night's sleep deleted"), findsNothing);
+    expect(find.text("Delete last night's sleep?"), findsOneWidget);
+  });
+
+  testWidgets('the delete button asks the controller to delete', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, DeleteSleepFixture.confirm());
+
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, DeleteSleepState.deletedUndo);
+    expect(find.text("Last night's sleep deleted"), findsOneWidget);
+  });
+
+  testWidgets('cancel closes the route back to the page beneath', (
+    tester,
+  ) async {
+    final controller = DeleteSleepFixture.confirm().put();
+    await tester.pumpWidget(
+      const GetMaterialApp(
+        home: ColoredBox(
+          color: Colors.transparent,
+          child: Text('night behind'),
+        ),
+      ),
+    );
+    Get.to<void>(
+      () => SizedBox.fromSize(
+        size: const Size(360, 864),
+        child: themed(TdMode.light, TdDayState.on, const DeleteSleepView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("Delete last night's sleep?"), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('night behind'), findsOneWidget);
+    expect(controller.pageState, isNot(DeleteSleepState.restoreConfirm));
+  });
+}

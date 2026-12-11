@@ -24,6 +24,7 @@ class NightBinding extends Bindings {
           activities: Get.find<ActivitiesService>(),
         ),
         notes: Get.find<NotesService>(),
+        sleep: Get.find<SleepService>(),
       ),
     );
   }

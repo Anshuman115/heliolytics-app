@@ -41,6 +41,7 @@ abstract final class TdIcons {
   static const IconData circle = LucideIcons.circle;
   static const IconData circleAlert = LucideIcons.circleAlert;
   static const IconData clock = LucideIcons.clock;
+  static const IconData clockAlert = LucideIcons.clockAlert;
   static const IconData cloud = LucideIcons.cloud;
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData compass = LucideIcons.compass;

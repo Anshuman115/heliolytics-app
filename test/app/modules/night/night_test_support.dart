@@ -5,10 +5,12 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
 
@@ -26,6 +28,8 @@ DayNotes nightNotes(String? note) => DayNotes(
   dayKey: brokenDayKey,
   notes: note == null ? const {} : {NightController.noteSlot: note},
 );
+
+class _MockSleep extends Mock implements SleepService {}
 
 class _MockTrends extends Mock implements TrendsService {}
 
@@ -99,6 +103,20 @@ const List<(SleepStageKind, double, double)> _brokenSpans = [
   (SleepStageKind.rem, 0.967, 1),
 ];
 
+/// The main session the sleep day carries, with only its id set.
+SleepSession _session(String id) => SleepSession(
+  id: id,
+  startedAt: _nov(22, 58),
+  endedAt: _nov(22, 58).add(const Duration(minutes: 466)),
+  score: 86,
+  totalMins: 466,
+  deepMins: 98,
+  remMins: 112,
+  lightMins: 231,
+  wakeMins: 25,
+  stagesTruncated: false,
+);
+
 /// The Pen stage type codes.
 int _typeOf(SleepStageKind kind) => switch (kind) {
   SleepStageKind.light => 4,
@@ -127,16 +145,22 @@ List<SleepStagePoint> _stagePoints(
 }
 
 /// Wall clock time on [day] December, IST.
-DateTime _ist(int day, int hour, int minute) =>
-    DateTime.utc(2026, 12, day, hour, minute).subtract(
-      const Duration(hours: 5, minutes: 30),
-    );
+DateTime _ist(int day, int hour, int minute) => DateTime.utc(
+  2026,
+  12,
+  day,
+  hour,
+  minute,
+).subtract(const Duration(hours: 5, minutes: 30));
 
 /// Wall clock time on 30 November, IST.
-DateTime _nov(int hour, int minute) =>
-    DateTime.utc(2026, 11, 30, hour, minute).subtract(
-      const Duration(hours: 5, minutes: 30),
-    );
+DateTime _nov(int hour, int minute) => DateTime.utc(
+  2026,
+  11,
+  30,
+  hour,
+  minute,
+).subtract(const Duration(hours: 5, minutes: 30));
 
 StressZoneBreakdown _stress(int low, int medium, int high) {
   final total = low + medium + high;
@@ -194,28 +218,37 @@ class NightFixture {
     this.pending = false,
     this.notesFail = false,
     this.timeout,
+    this.deleted = false,
+    this.changeFeed,
   });
 
   /// 86, 7h 46m, 95%, +9, two wakes, no naps, 400/66/0 sleep stress.
-  factory NightFixture.good() => NightFixture._(
-    summary: SleepDaySummary(
-      dayKey: nightDayKey,
-      score: 86,
-      totalMins: 466,
-      efficiencyPct: 95,
-      inBedMins: 491,
-      awakeMins: 25,
-      wakeEvents: 2,
-      deepMins: 98,
-      remMins: 112,
-      lightMins: 231,
-      startedAt: _nov(22, 58),
-      endedAt: _nov(22, 58).add(const Duration(minutes: 466)),
-      stages: _stagePoints(_goodSpans, _nov(22, 58), 466),
-      sleepStress: _stress(400, 66, 0),
-      vsPrior30Score: 9,
-    ),
-  );
+  factory NightFixture.good({StreamController<String>? changeFeed}) =>
+      NightFixture._(summary: _goodSummary(), changeFeed: changeFeed);
+
+  /// The good night, with the id its sleep routes are opened with.
+  factory NightFixture.goodWithSession(String sessionId) =>
+      NightFixture._(summary: _goodSummary(mainSession: _session(sessionId)));
+
+  static SleepDaySummary _goodSummary({SleepSession? mainSession}) =>
+      SleepDaySummary(
+        mainSession: mainSession,
+        dayKey: nightDayKey,
+        score: 86,
+        totalMins: 466,
+        efficiencyPct: 95,
+        inBedMins: 491,
+        awakeMins: 25,
+        wakeEvents: 2,
+        deepMins: 98,
+        remMins: 112,
+        lightMins: 231,
+        startedAt: _nov(22, 58),
+        endedAt: _nov(22, 58).add(const Duration(minutes: 466)),
+        stages: _stagePoints(_goodSpans, _nov(22, 58), 466),
+        sleepStress: _stress(400, 66, 0),
+        vsPrior30Score: 9,
+      );
 
   /// 58, 6h 02m, 90%, minus 21, four wakes and the server's note.
   factory NightFixture.broken({String? note = 'woke 4 times'}) =>
@@ -315,25 +348,25 @@ class NightFixture {
   factory NightFixture.failed() => NightFixture._(failing: true);
 
   /// A Cloud API key that is not set.
-  factory NightFixture.notConfigured() =>
-      NightFixture._(notConfigured: true);
+  factory NightFixture.notConfigured() => NightFixture._(notConfigured: true);
 
   /// The load that never arrives.
   factory NightFixture.loading() => NightFixture._(pending: true);
 
   /// A load that stays pending past the controller's timeout.
-  factory NightFixture.timedOut() => NightFixture._(
-    pending: true,
-    timeout: const Duration(milliseconds: 1),
+  factory NightFixture.timedOut() =>
+      NightFixture._(pending: true, timeout: const Duration(milliseconds: 1));
+
+  /// The night after a delete: no data, and the day is in the deleted list.
+  factory NightFixture.deleted() => NightFixture._(
+    summary: const SleepDaySummary(dayKey: nightDayKey),
+    deleted: true,
   );
 
   /// A good night whose notes request fails.
   factory NightFixture.notesFail() {
     final good = NightFixture.good();
-    return NightFixture._(
-      summary: good.summary,
-      notesFail: true,
-    );
+    return NightFixture._(summary: good.summary, notesFail: true);
   }
 
   final String dayKey;
@@ -347,8 +380,18 @@ class NightFixture {
   /// Overrides the controller's request timeout.
   final Duration? timeout;
 
+  /// True when the day waits in the deleted list for its restore.
+  final bool deleted;
+
+  /// The change feed a test drives, when it needs one.
+  final StreamController<String>? changeFeed;
+
+  /// How many times the night's summary has been read.
+  int loadCount = 0;
+
   final _MockTrends _trends = _MockTrends();
   final _MockNotes _notes = _MockNotes();
+  final _MockSleep _sleep = _MockSleep();
 
   TrendsService get trends => _trends;
 
@@ -362,10 +405,28 @@ class NightFixture {
         ),
       );
     } else {
-      when(() => _notes.fetchDay(dayKey)).thenAnswer(
-        (_) async => nightNotes(note),
-      );
+      when(
+        () => _notes.fetchDay(dayKey),
+      ).thenAnswer((_) async => nightNotes(note));
     }
+    when(() => _sleep.changes).thenAnswer(
+      (_) => changeFeed?.stream ?? const Stream<String>.empty(),
+    );
+    when(() => _sleep.fetchDeleted()).thenAnswer(
+      (_) async => deleted
+          ? DeletedSleepList(
+              count: 1,
+              items: [
+                DeletedSleep(
+                  id: 'slp_01J',
+                  dayKey: dayKey,
+                  deletedAt: _nov(23, 0),
+                  restoreUntil: _nov(23, 0).add(const Duration(days: 7)),
+                ),
+              ],
+            )
+          : const DeletedSleepList(count: 0),
+    );
     if (pending) {
       when(
         () => _trends.sleepDay(dayKey),
@@ -380,14 +441,17 @@ class NightFixture {
         ),
       );
     } else {
-      when(
-        () => _trends.sleepDay(dayKey),
-      ).thenAnswer((_) async => summary!);
+      when(() => _trends.sleepDay(dayKey)).thenAnswer((_) async {
+        loadCount++;
+        return summary!;
+      });
     }
     final controller = NightController(
       dayKey: dayKey,
       trends: _trends,
       notes: _notes,
+      sleep: _sleep,
+      now: () => _nov(30, 12),
       timeout: timeout ?? const Duration(seconds: 15),
     );
     Get.put(controller);

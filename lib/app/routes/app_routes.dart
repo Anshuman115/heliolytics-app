@@ -2,6 +2,18 @@ abstract final class Routes {
   static const dayKeyParam = 'dayKey';
   static const sportParam = 'sport';
 
+  /// A route's record id, e.g. the sleep session the Sleep times page trims.
+  static const idParam = 'id';
+
+  /// Optional query parameter of /trends naming the metric, e.g.
+  /// /trends?metric=spo2. The Trends controller maps the old health page ids
+  /// to a TrendsMetric and treats an unmapped id as unknown.
+  static const trendsMetricParam = 'metric';
+
+  /// Optional query parameter of /trends naming the day the frame ends on,
+  /// e.g. /trends?metric=hrv&day=2026-11-30.
+  static const trendsDayParam = 'day';
+
   static const home = '/';
   static const auth = '/auth';
   static const intro = '/intro';
@@ -14,6 +26,15 @@ abstract final class Routes {
   /// Sleep plan: the need, the wake times, the week's mask and the learning
   /// grid behind Tonight's lights-out line.
   static const sleepPlan = '/sleep/plan';
+
+  /// Sleep › Sleep times (Adjust sleep), with the session id and its day.
+  static const sleepAdjust = '/sleep/adjust';
+
+  /// Sleep › Delete sleep: the confirm sheet over the Night page.
+  static const sleepDelete = '/sleep/delete';
+
+  /// Sleep › Deleted sleep: the sessions inside their seven day hold.
+  static const sleepDeleted = '/sleep/deleted';
 
   /// Wind-down reminder: lead time, the buzz pattern and its test.
   static const windDown = '/sleep/wind-down';
@@ -127,6 +148,17 @@ abstract final class Routes {
   static String yourNormal(String dayKey) =>
       '$healthYourNormal?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
+
+  /// A link to Sleep times for one session, e.g.
+  /// /sleep/adjust?id=sleep_01&dayKey=2026-11-30.
+  static String adjustSleep(String id, String dayKey) =>
+      '$sleepAdjust?$idParam=${Uri.encodeQueryComponent(id)}'
+      '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+
+  /// A link to the delete sheet of one session, with the same query.
+  static String deleteSleep(String id, String dayKey) =>
+      '$sleepDelete?$idParam=${Uri.encodeQueryComponent(id)}'
+      '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
 }
 
 /// The first-run strap setup flow, in order. The last entry is where setup ends.

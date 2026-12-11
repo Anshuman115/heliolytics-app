@@ -23,6 +23,7 @@ Map<String, dynamic> _$SleepStagePointToJson(SleepStagePoint instance) =>
 SleepSession _$SleepSessionFromJson(Map<String, dynamic> json) {
   $checkKeys(json, requiredKeys: const ['stages']);
   return SleepSession(
+    id: json['id'] as String?,
     startedAt: const UtcDateTimeConverter().fromJson(
       json['startedAt'] as String,
     ),
@@ -45,6 +46,7 @@ SleepSession _$SleepSessionFromJson(Map<String, dynamic> json) {
 
 Map<String, dynamic> _$SleepSessionToJson(SleepSession instance) =>
     <String, dynamic>{
+      'id': ?instance.id,
       'startedAt': const UtcDateTimeConverter().toJson(instance.startedAt),
       'endedAt': const UtcDateTimeConverter().toJson(instance.endedAt),
       'score': instance.score,

@@ -89,6 +89,11 @@ import 'package:heliolytics/app/modules/workouts/views/live_distance_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_modes_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
+import 'package:heliolytics/app/modules/sleep_edit/bindings/adjust_sleep_binding.dart';
+import 'package:heliolytics/app/modules/sleep_edit/bindings/delete_sleep_binding.dart';
+import 'package:heliolytics/app/modules/sleep_edit/views/adjust_sleep_view.dart';
+import 'package:heliolytics/app/modules/sleep_edit/views/delete_sleep_view.dart';
+import 'package:heliolytics/app/modules/sleep_edit/views/deleted_sleep_view.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -109,6 +114,26 @@ abstract final class AppPages {
       Routes.sleepPlan,
       () => const SleepPlanView(),
       binding: SleepPlanBinding(),
+    ),
+    _page(
+      Routes.sleepAdjust,
+      () => const AdjustSleepView(),
+      binding: AdjustSleepBinding(),
+    ),
+    // The delete sheet is drawn over the Night page it was opened from, so
+    // the route keeps the page beneath it alive and adds no transition.
+    GetPage<void>(
+      name: Routes.sleepDelete,
+      page: () => const DeleteSleepView(),
+      binding: DeleteSleepBinding(),
+      opaque: false,
+      transition: Transition.noTransition,
+      middlewares: [SetupGateMiddleware()],
+    ),
+    _page(
+      Routes.sleepDeleted,
+      () => const DeletedSleepView(),
+      binding: DeleteSleepBinding(),
     ),
     _page(
       Routes.windDown,

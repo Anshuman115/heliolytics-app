@@ -328,6 +328,7 @@ class TrendsService {
       wakeEvents: wakeEventsOf(main),
       naps: sleepDay?.naps.length ?? 0,
       napSessions: sleepDay?.naps ?? const <SleepSession>[],
+      mainSession: main,
       deepMins: day?.sleepDeepMins ?? main?.deepMins,
       remMins: day?.sleepRemMins ?? main?.remMins,
       lightMins: day?.sleepLightMins ?? main?.lightMins,
@@ -580,9 +581,7 @@ class TrendsService {
     final day = _findDay(days, dayKey);
 
     final value = day?.trainingLoad ?? 0;
-    final baseline = _mean([
-      for (final entry in days) entry.trainingLoad ?? 0,
-    ]);
+    final baseline = _mean([for (final entry in days) entry.trainingLoad ?? 0]);
     final zones = heartRate.isEmpty ? null : computeHrZones(heartRate);
 
     return LoadDaySummary(
@@ -638,7 +637,8 @@ class TrendsService {
       dayTotalKcal: day?.dayCaloriesKcal,
       workouts: [
         for (final activity in activities)
-          if (activity.kind == ActivityKind.workout && activity.calories != null)
+          if (activity.kind == ActivityKind.workout &&
+              activity.calories != null)
             WorkoutCalories(
               sportName: activity.title,
               kcal: activity.calories!,
@@ -698,12 +698,11 @@ class TrendsService {
 
   /// The Efficiency day frame: the served efficiency, its chip and the last
   /// night's rows.
-  Future<SleepMetricDaySummary> efficiencyDay(String dayKey) =>
-      _sleepMetricDay(
-        dayKey,
-        (day) => day?.sleepEfficiencyPct?.toDouble(),
-        chipOf: (day) => efficiencyChip(day?.sleepEfficiencyPct?.toDouble()),
-      );
+  Future<SleepMetricDaySummary> efficiencyDay(String dayKey) => _sleepMetricDay(
+    dayKey,
+    (day) => day?.sleepEfficiencyPct?.toDouble(),
+    chipOf: (day) => efficiencyChip(day?.sleepEfficiencyPct?.toDouble()),
+  );
 
   /// The Sleep hrs day frame: the served sleep minutes, their 30-day mean, the
   /// score and the last night's rows.
@@ -749,9 +748,9 @@ class TrendsService {
     final main = sleepDay?.main;
 
     final value = valueOf(day);
-    final baseline = _mean([
-      for (final entry in days) valueOf(entry),
-    ].whereType<double>());
+    final baseline = _mean(
+      [for (final entry in days) valueOf(entry)].whereType<double>(),
+    );
     final deep = day?.sleepDeepMins ?? main?.deepMins;
     final rem = day?.sleepRemMins ?? main?.remMins;
 
@@ -880,7 +879,12 @@ class TrendsService {
       min: _min(values),
       max: _max(values),
       daysWithData: values.length,
-      points: _points(from: from, period: period, byKey: byKey, valueOf: valueOf),
+      points: _points(
+        from: from,
+        period: period,
+        byKey: byKey,
+        valueOf: valueOf,
+      ),
       dailyValues: [
         for (var index = 0; index < period.days; index++)
           servedValueOf(byKey[shiftDayKey(from, index)]),
@@ -919,7 +923,10 @@ class TrendsService {
     );
   }
 
-  List<HealthSample> _ofSeries(List<HealthSample> samples, HealthSeries series) {
+  List<HealthSample> _ofSeries(
+    List<HealthSample> samples,
+    HealthSeries series,
+  ) {
     return [
       for (final sample in samples)
         if (sample.metric == series) sample,
@@ -931,14 +938,10 @@ class TrendsService {
     return (wall.hour * 60 + wall.minute + wall.second / 60).toDouble();
   }
 
-  TrendPoint _pointFor(String dayKey, double? value) => TrendPoint(
-    fromDayKey: dayKey,
-    toDayKey: dayKey,
-    value: value,
-  );
+  TrendPoint _pointFor(String dayKey, double? value) =>
+      TrendPoint(fromDayKey: dayKey, toDayKey: dayKey, value: value);
 
   Map<String, DayMetric> _byDayKey(List<DayMetric> days) => {
-
     for (final day in days) day.dayKey: day,
   };
 
