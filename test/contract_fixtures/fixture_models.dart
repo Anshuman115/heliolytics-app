@@ -4,6 +4,7 @@ import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
@@ -13,6 +14,7 @@ import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
+import 'package:heliolytics/app/data/models/import_result.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/morning_summary.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
@@ -161,5 +163,13 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/on-your-feet': (
     fromJson: OnYourFeetDay.fromJson,
     toJson: (model) => (model as OnYourFeetDay).toJson(),
+  ),
+  'routes/export-job': (
+    fromJson: ExportJob.fromJson,
+    toJson: (model) => (model as ExportJob).toJson(),
+  ),
+  'routes/import-result': (
+    fromJson: ImportResult.fromJson,
+    toJson: (model) => (model as ImportResult).toJson(),
   ),
 };

@@ -260,6 +260,40 @@ class ApiService extends GetxService {
     String path, {
     Map<String, String>? query,
     required String fixture,
+  }) => readOrFixture(
+    path,
+    query: query,
+    fixture: fixture,
+    read: () => getJsonObject(path, query: query),
+  );
+
+  /// The same fixture rule for a POST whose route the server has not
+  /// registered: a 404 without an error body returns the bundled [fixture].
+  Future<Map<String, dynamic>> postJsonObjectOrFixture(
+    String path, {
+    required Map<String, dynamic> body,
+    required String fixture,
+  }) => readOrFixture(
+    path,
+    fixture: fixture,
+    read: () async {
+      final request = await buildJsonPost(path, body);
+      return decodeJsonObject(
+        path,
+        await send(request, await requireApiKey()),
+      );
+    },
+  );
+
+  /// The fixture rule every route the server does not serve yet follows: in
+  /// demo mode the demo file for [path] is read first, then a 404 without an
+  /// error body returns the bundled [fixture]. Every other failure is
+  /// rethrown unchanged.
+  Future<Map<String, dynamic>> readOrFixture(
+    String path, {
+    Map<String, String>? query,
+    required String fixture,
+    required Future<Map<String, dynamic>> Function() read,
   }) async {
     if (demo) {
       try {
@@ -269,7 +303,7 @@ class ApiService extends GetxService {
       }
     }
     try {
-      return await getJsonObject(path, query: query);
+      return await read();
     } on ApiException catch (error) {
       if (error.type == ApiFailureType.notFound && error.code == null) {
         return fixtures.route(fixture);
