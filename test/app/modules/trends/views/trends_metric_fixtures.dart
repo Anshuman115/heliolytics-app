@@ -3,6 +3,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hrv_sdnn.dart';
+import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
@@ -17,6 +18,18 @@ const metricDayKey = recoveryDayKey;
 DayNotes tempNotes() => const DayNotes(
   dayKey: metricDayKey,
   notes: {'trends.trends-temp.m': 'steady all month'},
+);
+
+/// The Pen's hand note line for the Avg HR row's Day frame.
+DayNotes avgHrNotes() => const DayNotes(
+  dayKey: metricDayKey,
+  notes: {'trends.trends-avg-hr.day': '68 bpm across the day'},
+);
+
+/// The Pen's hand note line for the Efficiency row's Day frame.
+DayNotes efficiencyNotes() => const DayNotes(
+  dayKey: metricDayKey,
+  notes: {'trends.trends-efficiency.day': 'five percent awake'},
 );
 
 class MockYourNormalService extends Mock implements YourNormalService {}
@@ -60,6 +73,7 @@ Future<TrendsController> metricController({
   bool hrvNoMinutes = false,
   bool sdnnNoData = false,
   bool infoSheet = false,
+  DayNotes? notes,
 }) async {
   final controller = metricControllerSync(
     metric: metric,
@@ -68,6 +82,7 @@ Future<TrendsController> metricController({
     hrvMeasure: hrvMeasure,
     hrvNoMinutes: hrvNoMinutes,
     sdnnNoData: sdnnNoData,
+    notes: notes,
   );
   await controller.load();
   if (infoSheet) controller.showInfoSheet();
@@ -155,6 +170,12 @@ TrendsController metricControllerSync({
       invocation.namedArguments[#period] as TrendPeriod,
     ),
   );
+  when(
+    () => service.avgHrDay(any()),
+  ).thenAnswer((_) async => avgHrDayFixture());
+  when(
+    () => service.efficiencyDay(any()),
+  ).thenAnswer((_) async => efficiencyDayFixture());
   when(
     () => service.sdnn(
       dayKey: any(named: 'dayKey'),
@@ -574,4 +595,41 @@ MetricTrendSummary _bandedTrend({
       ),
   ],
   dailyValues: dailyValues,
+);
+
+/// The Pen's Avg HR day line, read from the frame's chart path: 30 points
+/// mapped through the frame's own 58.08 to 79.62 bpm domain.
+const _avgHrLine = <double>[
+  66.92, 66.73, 67.31, 67.69, 68.27, 67.88, 67.50, 68.27, 69.04, 68.65,
+  69.81, 69.62, 68.27, 67.69, 68.65, 70.19, 71.35, 70.77, 69.04, 68.27,
+  67.88, 69.23, 70.58, 69.81, 68.65, 68.27, 69.62, 71.73, 70.38, 69.23,
+];
+
+AvgHrDaySummary avgHrDayFixture() => AvgHrDaySummary(
+  metric: MetricDaySummary(
+    dayKey: metricDayKey,
+    value: 68,
+    average: 68,
+    min: 48,
+    max: 176,
+    points: 1280,
+    chart: [
+      for (var index = 0; index < _avgHrLine.length; index++)
+        TrendChartPoint(x: 330 + index.toDouble(), value: _avgHrLine[index]),
+    ],
+  ),
+  chip: AvgHrChip.normal,
+  mean: 70,
+);
+
+SleepMetricDaySummary efficiencyDayFixture() => const SleepMetricDaySummary(
+  metric: MetricDaySummary(dayKey: metricDayKey, value: 95),
+  night: SleepNightRows(
+    asleepMins: 466,
+    awakeMins: 25,
+    inBedMins: 492,
+    deepPlusRemMins: 210,
+    efficiencyPct: 95,
+  ),
+  chip: EfficiencyChip.good,
 );

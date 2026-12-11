@@ -629,6 +629,7 @@ class TrendsService {
         ],
       ),
       chip: avgHrChip(day?.avgHr, mean),
+      mean: mean,
     );
   }
 
