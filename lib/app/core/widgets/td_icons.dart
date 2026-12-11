@@ -13,6 +13,7 @@ abstract final class TdIcons {
   static const IconData arrowBigUp = LucideIcons.arrowBigUp;
   static const IconData arrowDownRight = LucideIcons.arrowDownRight;
   static const IconData arrowLeft = LucideIcons.arrowLeft;
+  static const IconData arrowLeftRight = LucideIcons.arrowLeftRight;
   static const IconData arrowRight = LucideIcons.arrowRight;
   static const IconData arrowRightLeft = LucideIcons.arrowRightLeft;
   static const IconData arrowUpRight = LucideIcons.arrowUpRight;
@@ -136,6 +137,7 @@ abstract final class TdIcons {
   static const IconData trendingUp = LucideIcons.trendingUp;
   static const IconData triangleAlert = LucideIcons.triangleAlert;
   static const IconData trophy = LucideIcons.trophy;
+  static const IconData unlink = LucideIcons.unlink;
   static const IconData unplug = LucideIcons.unplug;
   static const IconData upload = LucideIcons.upload;
   static const IconData user = LucideIcons.user;

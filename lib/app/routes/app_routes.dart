@@ -136,6 +136,16 @@ abstract final class Routes {
   /// Health metrics › Your normal, with the same day query.
   static const healthYourNormal = '/health/your-normal';
 
+  /// Health metrics › Compare, with the first metric and the day query.
+  static const healthCompare = '/health/compare';
+
+  /// Health metrics › Time to recover, with the same day query.
+  static const healthTimeToRecover = '/health/time-to-recover';
+
+  /// Optional query parameter of /health/compare naming the metric the page
+  /// compares from, e.g. /health/compare?metricA=hrv&dayKey=2026-11-30.
+  static const compareMetricParam = 'metricA';
+
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
@@ -157,6 +167,11 @@ abstract final class Routes {
       '$healthRegularity?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String yourNormal(String dayKey) =>
       '$healthYourNormal?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String compare(String metricA, String dayKey) =>
+      '$healthCompare?$compareMetricParam=${Uri.encodeQueryComponent(metricA)}'
+      '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String timeToRecover(String dayKey) =>
+      '$healthTimeToRecover?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
 
   /// A link to Sleep times for one session, e.g.

@@ -3,5 +3,6 @@
   "hoursLeft": 11,
   "readyAt": "2026-12-07T05:00:00Z",
   "workoutId": "act_01J",
-  "recovered": false
+  "recovered": false,
+  "windowHours": 22
 }

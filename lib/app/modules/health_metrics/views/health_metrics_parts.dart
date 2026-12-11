@@ -232,11 +232,7 @@ enum MetricChipTone { accent, well }
 
 /// The chip beside a metric number: its words, its icon and its tone.
 class MetricChipSpec {
-  const MetricChipSpec({
-    required this.label,
-    this.icon,
-    required this.tone,
-  });
+  const MetricChipSpec({required this.label, this.icon, required this.tone});
 
   final String label;
 
@@ -418,8 +414,7 @@ class HealthMetricsHero extends StatelessWidget {
     );
     final unitWidth = unit == null
         ? 0.0
-        : TdSize.sp5 +
-              _textWidth(unit, TdSize.fsBody, FontWeight.w600);
+        : TdSize.sp5 + _textWidth(unit, TdSize.fsBody, FontWeight.w600);
     final chipWidth = chip == null
         ? 0.0
         : TdSize.sp12 * 2 +
@@ -592,6 +587,7 @@ class HealthMetricsBanner extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onRetry,
+    this.icon,
   });
 
   /// The accent notice of a failed request; false draws the saved-copy one.
@@ -600,6 +596,9 @@ class HealthMetricsBanner extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onRetry;
+
+  /// Overrides the notice icon a failed and a saved-copy banner draw.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -624,7 +623,7 @@ class HealthMetricsBanner extends StatelessWidget {
               borderRadius: BorderRadius.circular(TdSize.rTile),
             ),
             child: Icon(
-              failed ? TdIcons.triangleAlert : TdIcons.wifiOff,
+              icon ?? (failed ? TdIcons.triangleAlert : TdIcons.wifiOff),
               size: 22,
               color: failed ? td.ac : td.onac,
             ),
@@ -676,6 +675,7 @@ class HealthMetricsDashedBox extends StatelessWidget {
     required this.height,
     required this.title,
     this.subtitle,
+    this.action,
   });
 
   final double height;
@@ -683,6 +683,9 @@ class HealthMetricsDashedBox extends StatelessWidget {
 
   /// The second line, or null when Pen draws only the title.
   final String? subtitle;
+
+  /// The pill under the second line, e.g. the longer range a pair needs.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -736,6 +739,7 @@ class HealthMetricsDashedBox extends StatelessWidget {
                     color: td.mut,
                   ),
                 ),
+              if (action != null) action!,
             ],
           ),
         ),
@@ -765,10 +769,14 @@ class SkeletonBar extends StatelessWidget {
     super.key,
     required this.width,
     this.height = TdSize.sp11,
+    this.color,
   });
 
   final double width;
   final double height;
+
+  /// Overrides the bar's fill; null keeps the `well` a loading card draws.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -776,7 +784,7 @@ class SkeletonBar extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: context.td.well,
+        color: color ?? context.td.well,
         borderRadius: BorderRadius.circular(TdSize.rPill),
       ),
     );
@@ -785,16 +793,20 @@ class SkeletonBar extends StatelessWidget {
 
 /// The hero's two placeholder blocks while the day loads.
 class HealthMetricsHeroSkeleton extends StatelessWidget {
-  const HealthMetricsHeroSkeleton({super.key});
+  const HealthMetricsHeroSkeleton({super.key, this.color});
+
+  /// Overrides every bar's fill; null keeps `well`.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
+    final fill = color ?? td.well;
     Widget block(double width, double height) => Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: td.well,
+        color: fill,
         borderRadius: BorderRadius.circular(TdSize.r8),
       ),
     );
@@ -804,7 +816,7 @@ class HealthMetricsHeroSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp10,
         children: [
-          const SkeletonBar(width: 120),
+          SkeletonBar(width: 120, color: color),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [block(150, 70), block(96, 32)],
@@ -817,7 +829,10 @@ class HealthMetricsHeroSkeleton extends StatelessWidget {
 
 /// The card skeleton with twelve bars and a track, used while loading.
 class HealthMetricsChartSkeleton extends StatelessWidget {
-  const HealthMetricsChartSkeleton({super.key});
+  const HealthMetricsChartSkeleton({super.key, this.color});
+
+  /// Overrides every bar's fill; null keeps `well`.
+  final Color? color;
 
   static const List<double> _heights = [
     40,
@@ -860,7 +875,7 @@ class HealthMetricsChartSkeleton extends StatelessWidget {
                     child: Container(
                       height: height,
                       decoration: BoxDecoration(
-                        color: td.well,
+                        color: color ?? td.well,
                         borderRadius: BorderRadius.circular(TdSize.rSm),
                       ),
                     ),
@@ -868,7 +883,7 @@ class HealthMetricsChartSkeleton extends StatelessWidget {
               ],
             ),
           ),
-          const SkeletonBar(width: 288, height: TdSize.sp10),
+          SkeletonBar(width: 288, height: TdSize.sp10, color: color),
         ],
       ),
     );
@@ -877,7 +892,10 @@ class HealthMetricsChartSkeleton extends StatelessWidget {
 
 /// The dots card with its head bar and thirty empty dots.
 class HealthMetricsDotsSkeleton extends StatelessWidget {
-  const HealthMetricsDotsSkeleton({super.key});
+  const HealthMetricsDotsSkeleton({super.key, this.color});
+
+  /// Overrides the head bar's fill; null keeps `well`.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -895,7 +913,7 @@ class HealthMetricsDotsSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp10,
         children: [
-          const SkeletonBar(width: 110),
+          SkeletonBar(width: 110, color: color),
           Column(
             spacing: TdSize.sp8,
             children: [

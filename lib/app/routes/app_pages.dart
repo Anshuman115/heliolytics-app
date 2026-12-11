@@ -72,7 +72,9 @@ import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.d
 import 'package:heliolytics/app/modules/health_metrics/bindings/floors_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/heart_points_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/on_your_feet_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/compare_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/regularity_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/time_to_recover_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/your_normal_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/active_minutes_view.dart';
@@ -80,7 +82,9 @@ import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/heart_points_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/compare_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/regularity_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/time_to_recover_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
@@ -215,6 +219,16 @@ abstract final class AppPages {
       Routes.healthYourNormal,
       () => const YourNormalView(),
       binding: YourNormalBinding(),
+    ),
+    _page(
+      Routes.healthCompare,
+      () => const CompareView(),
+      binding: CompareBinding(),
+    ),
+    _page(
+      Routes.healthTimeToRecover,
+      () => const TimeToRecoverView(),
+      binding: TimeToRecoverBinding(),
     ),
     _page(
       Routes.editToday,

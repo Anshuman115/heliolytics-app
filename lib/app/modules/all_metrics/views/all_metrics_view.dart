@@ -133,7 +133,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
             radius: TdSize.r22,
           ),
         _searchBar(context),
-        _boardLinks(),
+        _boardLinks(controller.selectedDayKey),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -232,7 +232,8 @@ class AllMetricsView extends GetView<AllMetricsController> {
     );
   }
 
-  Widget _boardLinks() => const SizedBox(
+  /// Compare opens on HRV, the first metric Pen's compare frames draw.
+  Widget _boardLinks(String dayKey) => SizedBox(
     height: TdSize.sp32 + TdSize.sp2,
     child: Row(
       spacing: TdSize.sp8,
@@ -242,12 +243,14 @@ class AllMetricsView extends GetView<AllMetricsController> {
           icon: TdIcons.gitCompare,
           tone: PillTone.well,
           size: PillSize.action,
+          onTap: () => Get.toNamed<void>(Routes.compare('hrv', dayKey)),
         ),
         TdPill(
           label: AllMetricsCopy.yourNormal,
           icon: TdIcons.activity,
           tone: PillTone.well,
           size: PillSize.action,
+          onTap: () => Get.toNamed<void>(Routes.yourNormal(dayKey)),
         ),
       ],
     ),
@@ -753,7 +756,8 @@ class AllMetricsView extends GetView<AllMetricsController> {
 /// The day page a row opens for [dayKey], or null when the row is a Trends
 /// link or has no detail page yet.
 String? allMetricsDayRoute(AllMetricId id, String dayKey) => switch (id) {
-  AllMetricId.recovery || AllMetricId.recoveryTime => Routes.recovery(dayKey),
+  AllMetricId.recovery => Routes.recovery(dayKey),
+  AllMetricId.recoveryTime => Routes.timeToRecover(dayKey),
   AllMetricId.energy => Routes.energy(dayKey),
   AllMetricId.steps => Routes.steps(dayKey),
   AllMetricId.stress => Routes.stress(dayKey),

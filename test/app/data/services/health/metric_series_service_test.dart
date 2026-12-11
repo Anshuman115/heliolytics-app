@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
@@ -118,7 +119,9 @@ void main() {
       mocked.adapter.onGet(
         '$_baseUrl/api/metrics/series?from=$_dayKey&to=$_dayKey',
         (server) {
-          server.reply(500, {'error': {'code': 'boom'}});
+          server.reply(500, {
+            'error': {'code': 'boom'},
+          });
         },
       );
 
@@ -263,14 +266,11 @@ void main() {
       final mocked = _mockDio();
       final from = DateTime.utc(2026, 8, 1, 4, 50);
       final to = DateTime.utc(2026, 8, 1, 5, 0);
-      mocked.adapter.onGet(
-        '$_baseUrl/api/metrics/hr?from=$_dayKey&to=$_dayKey'
-        '&detailFrom=${Uri.encodeComponent(from.toIso8601String())}'
-        '&detailTo=${Uri.encodeComponent(to.toIso8601String())}',
-        (server) {
-          server.reply(200, {'days': []});
-        },
-      );
+      mocked.adapter.onGet('$_baseUrl/api/metrics/hr?from=$_dayKey&to=$_dayKey'
+          '&detailFrom=${Uri.encodeComponent(from.toIso8601String())}'
+          '&detailTo=${Uri.encodeComponent(to.toIso8601String())}', (server) {
+        server.reply(200, {'days': []});
+      });
 
       final detail = await _service(
         mocked.dio,
@@ -311,24 +311,23 @@ void main() {
 
     test('year trend parses weekly averages, gaps and counts', () async {
       final mocked = _mockDio();
-      mocked.adapter.onGet(
-        '$_baseUrl/api/metrics/readiness/trend?range=year',
-        (server) {
-          server.reply(200, {
-            'metricId': 'readiness',
-            'range': 'year',
-            'from': '2025-12-01',
-            'to': '2026-11-30',
-            'label': 'Last 12 months',
-            'points': [
-              {'weekStart': '2026-11-24', 'avg': 66, 'daysWithData': 7},
-              {'weekStart': '2026-11-17', 'avg': null, 'daysWithData': 0},
-              {'weekStart': '2026-11-10', 'avg': 60, 'daysWithData': 5},
-            ],
-            'counts': {'good': 28, 'fair': 19, 'low': 5},
-          });
-        },
-      );
+      mocked.adapter.onGet('$_baseUrl/api/metrics/readiness/trend?range=year', (
+        server,
+      ) {
+        server.reply(200, {
+          'metricId': 'readiness',
+          'range': 'year',
+          'from': '2025-12-01',
+          'to': '2026-11-30',
+          'label': 'Last 12 months',
+          'points': [
+            {'weekStart': '2026-11-24', 'avg': 66, 'daysWithData': 7},
+            {'weekStart': '2026-11-17', 'avg': null, 'daysWithData': 0},
+            {'weekStart': '2026-11-10', 'avg': 60, 'daysWithData': 5},
+          ],
+          'counts': {'good': 28, 'fair': 19, 'low': 5},
+        });
+      });
 
       final trend = await _service(mocked.dio).fetchYearTrend('readiness');
 
@@ -389,6 +388,97 @@ void main() {
       );
     });
   });
+
+  group('compare', () {
+    test(
+      'asks for both metrics and the period, then parses the days',
+      () async {
+        final mocked = _mockDio();
+        mocked.adapter.onGet(
+          '$_baseUrl/api/compare?metrics=hrv%2CsleepScore&range=6m',
+          (server) {
+            server.reply(200, {
+              'range': '6m',
+              'metrics': ['hrv', 'sleepScore'],
+              'sharedDays': 162,
+              'movedTogetherDays': 111,
+              'link': 'strong',
+              'series': [
+                {'dayKey': '2026-11-29', 'a': 48, 'b': 79, 'state': 'together'},
+                {'dayKey': '2026-11-30', 'a': 51, 'b': 74, 'state': 'apart'},
+              ],
+            });
+          },
+        );
+
+        final compare = await _service(mocked.dio).fetchCompare(
+          metricA: 'hrv',
+          metricB: 'sleepScore',
+          range: CompareRange.sixMonths,
+        );
+
+        expect(compare.range, '6m');
+        expect(compare.metrics, ['hrv', 'sleepScore']);
+        expect(compare.sharedDays, 162);
+        expect(compare.movedTogetherDays, 111);
+        expect(compare.length, 2);
+        expect(compare.dayAt(0)?.state, CompareDayState.together);
+        expect(compare.dayAt(1)?.state, CompareDayState.apart);
+        expect(compare.dayAt(1)?.a, 51);
+        expect(compare.link, CompareLink.strong);
+        expect(compare.movedTogetherShare, closeTo(111 / 162, 1e-9));
+      },
+    );
+
+    test('a 404 without a code reads the compare fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/compare?metrics=hrv%2CsleepScore&range=month',
+        (server) => server.reply(404, null),
+      );
+
+      final compare = await _service(mocked.dio, fixtures: _fixtures())
+          .fetchCompare(
+            metricA: 'hrv',
+            metricB: 'sleepScore',
+            range: CompareRange.month,
+          );
+
+      expect(compare.range, 'month');
+      expect(compare.metrics, ['hrv', 'sleepScore']);
+      expect(compare.sharedDays, 30);
+      expect(compare.movedTogetherDays, 23);
+      expect(compare.length, 30);
+      expect(compare.dayAt(0)?.dayKey, '2026-11-01');
+      expect(compare.dayAt(29)?.dayKey, '2026-11-30');
+      expect(compare.dayAt(29)?.state, CompareDayState.together);
+      expect(compare.link, CompareLink.strong);
+      expect(compare.hasOverlap, isTrue);
+    });
+
+    test('a server error is not replaced by the compare fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/compare?metrics=hrv%2CsleepScore&range=month',
+        (server) => server.reply(500, null),
+      );
+
+      await expectLater(
+        _service(mocked.dio, fixtures: _fixtures()).fetchCompare(
+          metricA: 'hrv',
+          metricB: 'sleepScore',
+          range: CompareRange.month,
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
+  });
 }
 
 _MockedDio _mockDio() {
@@ -418,7 +508,10 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = ['assets/fixtures/routes/metrics-year-trend.json'];
+const _assets = [
+  'assets/fixtures/routes/metrics-year-trend.json',
+  'assets/fixtures/routes/compare.json',
+];
 
 class _MemoryBundle extends CachingAssetBundle {
   _MemoryBundle(this.values);
