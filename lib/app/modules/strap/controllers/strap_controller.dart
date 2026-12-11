@@ -1,0 +1,439 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
+import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+
+/// The Strap page states Pen draws, in manifest order.
+enum StrapPageState {
+  connected,
+  readyNeverSynced,
+  batteryUnknown,
+  uploadComplete,
+  spo2Loading,
+  applying,
+  strapUnknown,
+  mismatch,
+  uploadFailed,
+  statusUnavailable,
+  spo2Error,
+  disconnected,
+  connecting,
+  syncing,
+  syncError,
+  keyRequired,
+}
+
+/// What the low-alert row draws after the label.
+enum StrapThresholdValue {
+  /// The app's chosen threshold, drawn as a percentage.
+  chosen,
+
+  /// The strap answered without a threshold.
+  notSet,
+
+  /// The settings read failed.
+  failed,
+}
+
+/// The caption under the threshold choices.
+enum StrapHealthCaption {
+  /// The strap settings were never read this session.
+  neverRead,
+  reading,
+  applying,
+  agrees,
+  mismatch,
+
+  /// The strap answered but reported no threshold.
+  strapUnknown,
+  failed,
+}
+
+/// The Strap page: connection, sync and the health settings card.
+class StrapController extends GetxController {
+  StrapController({
+    required BandSessionService band,
+    required SyncOrchestratorService sync,
+    required StrapHealthConfigService health,
+    required AuthKeyStorage auth,
+    required NotesService notes,
+    required FindDeviceService find,
+    DateTime Function()? now,
+  }) : _band = band,
+       _sync = sync,
+       _health = health,
+       _auth = auth,
+       _notes = notes,
+       _find = find,
+       _now = now ?? DateTime.now {
+    _lastConfig = health.state.value.config;
+  }
+
+  /// The server note drawn at the bottom of this row.
+  static const String noteSlot = 'strap.strap';
+
+  /// The threshold picked when the user has saved none. Pen draws it selected.
+  static const int defaultLowAlert = 85;
+
+  static const String _logTag = 'strap';
+
+  final BandSessionService _band;
+  final SyncOrchestratorService _sync;
+  final StrapHealthConfigService _health;
+  final AuthKeyStorage _auth;
+  final NotesService _notes;
+  final FindDeviceService _find;
+  final DateTime Function() _now;
+
+  final List<StreamSubscription<Object?>> _subscriptions = [];
+  Future<void>? _loading;
+
+  /// True when the stored strap status could not be read at all.
+  bool _statusReadFailed = false;
+
+  /// The last health settings the strap reported, kept for the disconnected
+  /// frames that still draw them.
+  HealthConfigSnapshot? _lastConfig;
+
+  /// The sync progress seen before the last run stopped; null until one runs.
+  int? _lastRunningProgress;
+
+  final Rx<LoadStatus> loadStatus = LoadStatus.loading.obs;
+  final RxBool hasKey = true.obs;
+  final RxBool hasMac = true.obs;
+  final RxnString strapName = RxnString();
+  final RxnString strapMac = RxnString();
+  final RxnInt batteryPercent = RxnInt();
+  final Rxn<DateTime> lastSyncAt = Rxn<DateTime>();
+  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
+
+  /// Completes when the first [load] finishes; tests use it.
+  Future<void> get loaded => _loading ?? Future<void>.value();
+
+  @override
+  void onInit() {
+    super.onInit();
+    _subscriptions.addAll([
+      _band.snapshot.listen((_) => update()),
+      _sync.run.listen(_onRun),
+      _health.state.listen(_onHealth),
+    ]);
+    _loading = load();
+  }
+
+  /// Reads the stored strap status, today's note and, when the strap is
+  /// already connected, the health settings. Each read fails on its own.
+  Future<void> load() async {
+    loadStatus.value = LoadStatus.loading;
+    _statusReadFailed = false;
+    final health = _readHealthIfConnected();
+    await Future.wait([
+      _readIdentity(),
+      _readBattery(),
+      _readLastSync(),
+      _readNotes(),
+      health,
+    ]);
+    // A health read may have connected and saved a fresh level.
+    await _readBattery();
+    loadStatus.value = _statusReadFailed ? LoadStatus.failed : LoadStatus.ready;
+    update();
+  }
+
+  /// The state Pen draws. The first match wins:
+  /// 1. unreadable stored status,
+  /// 2. an auth key is missing or was rejected,
+  /// 3. the link is opening,
+  /// 4. a sync run is in flight,
+  /// 5. the health settings are being read or written,
+  /// 6. the last run failed, could not upload, or completed, or bytes are
+  ///    held for a retry,
+  /// 7. a connected strap's health and battery,
+  /// 8. a disconnected strap that never synced, or that has history.
+  StrapPageState get state {
+    if (loadStatus.value == LoadStatus.failed) {
+      return StrapPageState.statusUnavailable;
+    }
+    if (!hasKey.value || _band.automaticConnectBlocked) {
+      return StrapPageState.keyRequired;
+    }
+    final band = _band.snapshot.value;
+    if (band.isConnecting) return StrapPageState.connecting;
+    final run = _sync.run.value;
+    if (run.isRunning) return StrapPageState.syncing;
+    if (band.isConnected) {
+      final phase = healthState.phase;
+      if (phase == StrapHealthConfigPhase.loading) {
+        return StrapPageState.spo2Loading;
+      }
+      if (phase == StrapHealthConfigPhase.applying) {
+        return StrapPageState.applying;
+      }
+    }
+    final outcome = run.outcome;
+    if (outcome is SyncFailed) {
+      return outcome.hasPendingUpload
+          ? StrapPageState.uploadFailed
+          : StrapPageState.syncError;
+    }
+    if (outcome is SyncAccepted) return StrapPageState.uploadComplete;
+    if (hasPendingUpload) return StrapPageState.uploadFailed;
+    if (band.isConnected) {
+      final phase = healthState.phase;
+      final reported = lowAlertReported;
+      if (phase == StrapHealthConfigPhase.error) {
+        return StrapPageState.spo2Error;
+      }
+      if (phase == StrapHealthConfigPhase.ready && reported == null) {
+        return StrapPageState.strapUnknown;
+      }
+      if (phase == StrapHealthConfigPhase.ready &&
+          reported != null &&
+          reported != lowAlertChoice) {
+        return StrapPageState.mismatch;
+      }
+      if (batteryPercent.value == null) {
+        return StrapPageState.batteryUnknown;
+      }
+      return StrapPageState.connected;
+    }
+    if (lastSyncAt.value == null) return StrapPageState.readyNeverSynced;
+    return StrapPageState.disconnected;
+  }
+
+  /// The health settings service state, including its own load and error.
+  StrapHealthConfigState get healthState => _health.state.value;
+
+  /// The settings the card draws: the live read, or the last read while the
+  /// link is idle after a drop.
+  HealthConfigSnapshot? get healthConfig {
+    final current = healthState.config;
+    if (current != null) return current;
+    return healthState.phase == StrapHealthConfigPhase.idle
+        ? _lastConfig
+        : null;
+  }
+
+  /// The app's low-alert choice, always drawn as the selected segment.
+  int get lowAlertChoice => healthState.desired.lowAlert ?? defaultLowAlert;
+
+  /// What the strap reported, or null when it reported nothing.
+  int? get lowAlertReported => healthConfig?.spo2LowAlert;
+
+  /// The app's all-day choice, falling back to the strap's report.
+  bool get allDayChoice =>
+      healthState.desired.allDay ?? healthConfig?.spo2AllDay ?? false;
+
+  bool? get allDayReported => healthConfig?.spo2AllDay;
+
+  /// Point 5 of the ticket: the value beside the low-alert label.
+  StrapThresholdValue get thresholdValue {
+    final phase = healthState.phase;
+    if (phase == StrapHealthConfigPhase.error) {
+      return StrapThresholdValue.failed;
+    }
+    final config = healthConfig;
+    if ((phase == StrapHealthConfigPhase.ready ||
+            phase == StrapHealthConfigPhase.idle) &&
+        config != null &&
+        config.spo2LowAlert == null) {
+      return StrapThresholdValue.notSet;
+    }
+    if (phase == StrapHealthConfigPhase.ready && config == null) {
+      return StrapThresholdValue.notSet;
+    }
+    return StrapThresholdValue.chosen;
+  }
+
+  /// The caption under the segment.
+  StrapHealthCaption get healthCaption {
+    final phase = healthState.phase;
+    switch (phase) {
+      case StrapHealthConfigPhase.loading:
+        return StrapHealthCaption.reading;
+      case StrapHealthConfigPhase.applying:
+        return StrapHealthCaption.applying;
+      case StrapHealthConfigPhase.error:
+        return StrapHealthCaption.failed;
+      case StrapHealthConfigPhase.ready:
+      case StrapHealthConfigPhase.idle:
+        break;
+    }
+    final reported = lowAlertReported;
+    if (reported == null) {
+      return phase == StrapHealthConfigPhase.idle
+          ? StrapHealthCaption.neverRead
+          : StrapHealthCaption.strapUnknown;
+    }
+    return reported == lowAlertChoice
+        ? StrapHealthCaption.agrees
+        : StrapHealthCaption.mismatch;
+  }
+
+  /// True while fetched bytes wait for a manual upload retry.
+  bool get hasPendingUpload => _sync.hasPendingUpload;
+
+  /// The last run, or null before one starts.
+  SyncRunOutcome? get lastOutcome => _sync.run.value.outcome;
+
+  /// The last upload failure, when the run stopped on one.
+  SyncFailed? get lastFailure {
+    final outcome = lastOutcome;
+    return outcome is SyncFailed ? outcome : null;
+  }
+
+  /// Why the server refused the upload, when it answered.
+  ApiFailureType? get failureType => lastFailure?.failureType;
+
+  /// The progress the last run had reached when it stopped, if it got anywhere.
+  int? get failureProgressPct {
+    final progress = _lastRunningProgress;
+    return lastFailure != null && progress != null && progress > 0
+        ? progress
+        : null;
+  }
+
+  /// How far the current run has got, 0 to 100.
+  int get syncProgressPct => _sync.run.value.progressPct;
+
+  /// The remaining whole minutes, or null before five per cent or when idle.
+  int? get syncEstimateMinutes {
+    final run = _sync.run.value;
+    final startedAt = run.startedAt;
+    if (!run.isRunning || startedAt == null) return null;
+    final remaining = estimateSyncRemaining(
+      elapsed: _now().difference(startedAt),
+      progressPct: run.progressPct,
+    );
+    return remaining?.inMinutes;
+  }
+
+  /// The server's note for this row, or null when it has none.
+  String? get note => dayNotes.value?.text(noteSlot);
+
+  /// Connects and runs a sync now.
+  Future<void> syncNow() => _run(_sync.connect);
+
+  /// Sends the held upload again, without the strap.
+  Future<void> retryUpload() => _run(_sync.retryLastUpload);
+
+  /// Re-reads the strap's health settings; may connect the strap.
+  Future<void> readAgain() async {
+    await _guard('Strap health read failed', () => _health.load());
+    await _readBattery();
+    update();
+  }
+
+  /// Buzzes the strap so it can be found.
+  Future<void> findDevice() async {
+    await _guard(
+      'Find device failed',
+      () => _band.withLink(
+        BandSessionOp.motorProof,
+        (link) => _find.buzz(link, onBuzzing: () {}),
+      ),
+    );
+  }
+
+  /// Retries the stored status read.
+  Future<void> retryStatus() => load();
+
+  Future<void> _run(Future<SyncRunOutcome> Function() action) async {
+    await _guard('Strap sync failed', action);
+    await _readBattery();
+    await _readLastSync();
+    update();
+  }
+
+  Future<void> _readHealthIfConnected() async {
+    if (!_band.snapshot.value.isConnected) return;
+    if (_sync.run.value.isRunning) return;
+    await _guard('Strap health read failed', () => _health.load());
+  }
+
+  Future<void> _readIdentity() async {
+    try {
+      hasKey.value = await _auth.hasKey();
+      hasMac.value = await _auth.hasMac();
+    } catch (error) {
+      _statusReadFailed = true;
+      _log('Strap status failed', error);
+      return;
+    }
+    try {
+      strapName.value = await _auth.readName();
+      strapMac.value = await _auth.readMac();
+    } catch (error) {
+      _statusReadFailed = true;
+      _log('Strap identity failed', error);
+    }
+  }
+
+  Future<void> _readBattery() async {
+    try {
+      batteryPercent.value = await _auth.readBattery();
+    } catch (error) {
+      _log('Strap battery failed', error);
+    }
+  }
+
+  Future<void> _readLastSync() async {
+    try {
+      lastSyncAt.value = await _auth.readLastFetchAt();
+    } catch (error) {
+      _log('Strap sync time failed', error);
+    }
+  }
+
+  Future<void> _readNotes() async {
+    try {
+      dayNotes.value = await _notes.fetchDay(todayDayKey(now: _now()));
+    } catch (error) {
+      _log('Strap notes failed', error);
+    }
+  }
+
+  Future<void> _guard(String message, Future<void> Function() body) async {
+    try {
+      await body();
+    } catch (error) {
+      _log(message, error);
+    }
+  }
+
+  void _onRun(SyncRunSnapshot next) {
+    if (next.isRunning) _lastRunningProgress = next.progressPct;
+    update();
+  }
+
+  void _onHealth(StrapHealthConfigState next) {
+    if (next.config != null) _lastConfig = next.config;
+    update();
+  }
+
+  void _log(String message, Object error) =>
+      AppLogger.instance.log(message, tag: _logTag, error: error);
+
+  @override
+  void onClose() {
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    _subscriptions.clear();
+    super.onClose();
+  }
+}

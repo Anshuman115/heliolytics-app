@@ -9,6 +9,7 @@ import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
+import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/ui/components/helio_backdrop.dart';
@@ -68,6 +69,12 @@ Future<void> main() async {
   );
   Get.put(container.read(liveHrServiceProvider), permanent: true);
   Get.put(container.read(syncOrchestratorServiceProvider), permanent: true);
+  Get.put(
+    FindDeviceService(
+      log: (message) => AppLogger.instance.log(message, tag: 'strap'),
+    ),
+    permanent: true,
+  );
 
   final apiConfig = container.read(apiConfigStorageProvider);
   Get.put(DailyMetricsService(apiConfig), permanent: true);
