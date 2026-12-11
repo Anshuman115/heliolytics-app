@@ -6,8 +6,8 @@ import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/modules/strap/controllers/strap_health_config_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
+import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/sync/cloud_sync_provider.dart';
 import 'package:heliolytics/app/data/services/sync/sync_coverage.dart';
 
@@ -19,9 +19,8 @@ final syncOrchestratorServiceProvider = Provider<SyncOrchestratorService>((
     band: ref.read(bandSessionServiceProvider),
     auth: ref.read(authKeyStorageProvider),
     apiConfigured: () => ref.read(apiConfiguredProvider.future),
-    reconcileWithinSession: (link) => ref
-        .read(strapHealthConfigProvider.notifier)
-        .reconcileWithinSession(link),
+    reconcileWithinSession: (link) =>
+        ref.read(strapHealthConfigServiceProvider).reconcileWithinSession(link),
     fetchCoverage: () => ref.read(syncCoverageFetcherProvider)(),
     repository: () => ref.read(cloudSyncRepositoryProvider),
     afterUpload: () => ref.read(healthDataRefreshCoordinatorProvider).afterSync(),

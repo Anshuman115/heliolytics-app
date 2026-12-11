@@ -30,6 +30,7 @@ Future<SyncPayload> fetchSession({
   required SyncWindowPlan plan,
   HealthConfigSnapshot? strapConfig,
   DateTime Function()? now,
+  void Function(int finished, int total)? onProgress,
 }) async {
   final clock = now ?? DateTime.now;
   final deadline = clock().add(syncTimeLimit);
@@ -56,12 +57,24 @@ Future<SyncPayload> fetchSession({
         : '✓ feature bits: version ${bits.version}',
   );
 
+  bool isRequested(StrapRecordType type) =>
+      shouldRequestType(type.code, bits: bits, advertised: advertised);
+  var requestedTotal = 0;
+  for (final type in productionRecordTypes) {
+    if (type.code == WorkoutPairFetcher.detailCode) continue;
+    if (!isRequested(type)) continue;
+    requestedTotal += type.code == WorkoutPairFetcher.summaryCode ? 2 : 1;
+  }
+  var finishedTypes = 0;
+  void reportProgress() => onProgress?.call(finishedTypes, requestedTotal);
+  reportProgress();
+
   for (var i = 0; i < productionRecordTypes.length; i++) {
     final type = productionRecordTypes[i];
     // 0x06 is fetched with 0x05 as one pair at one cursor.
     if (type.code == WorkoutPairFetcher.detailCode) continue;
     // A gate skips only on a positive answer from the strap.
-    if (!shouldRequestType(type.code, bits: bits, advertised: advertised)) {
+    if (!isRequested(type)) {
       syncLog('• ${type.key} skipped: strap does not offer it');
       entries.add(_unfetched(type));
       if (type.code == WorkoutPairFetcher.summaryCode) {
@@ -115,6 +128,8 @@ Future<SyncPayload> fetchSession({
           incompleteTypes[type.key] = job.incomplete!;
           incompleteTypes[detailType.key] = job.incomplete!;
         }
+        finishedTypes += 2;
+        reportProgress();
         if (job.outcome == TypeFetchOutcome.fastCharge) {
           for (final rest in productionRecordTypes.skip(i + 1)) {
             if (rest.code == WorkoutPairFetcher.detailCode) continue;
@@ -135,6 +150,8 @@ Future<SyncPayload> fetchSession({
         incompleteTypes[type.key] = fetched.outcome;
       }
       entries.add(entry);
+      finishedTypes += 1;
+      reportProgress();
       if (entry.status == DumpStatus.ok) rawByCode[type.key] = fetched.raw;
       if (fetched.outcome == TypeFetchOutcome.fastCharge) {
         for (final rest in productionRecordTypes.skip(i + 1)) {
@@ -154,6 +171,8 @@ Future<SyncPayload> fetchSession({
         entries.add(_unfetched(detailType));
         incompleteTypes[detailType.key] = TypeFetchOutcome.failed;
       }
+      finishedTypes += type.code == WorkoutPairFetcher.summaryCode ? 2 : 1;
+      reportProgress();
     }
   }
 

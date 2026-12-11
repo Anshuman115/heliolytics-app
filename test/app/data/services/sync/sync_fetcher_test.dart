@@ -727,4 +727,41 @@ void main() {
       expect(client.exchanges, isNotEmpty, reason: '0x05 is requested too');
     });
   });
+
+  group('progress', () {
+    test('counts every requested type, including a failed one', () async {
+      final client = FakeBand(outcome: TypeFetchOutcome.failed);
+      final progress = <(int, int)>[];
+      final total = productionRecordTypes.length;
+
+      await fetchSession(
+        client: client,
+        deviceMac: 'AA:BB',
+        plan: plan,
+        onProgress: (finished, all) => progress.add((finished, all)),
+      );
+
+      expect(progress.first, (0, total));
+      expect(progress.last, (total, total));
+      expect(progress.map((step) => step.$2), everyElement(total));
+      for (var i = 1; i < progress.length; i++) {
+        expect(progress[i].$1, greaterThanOrEqualTo(progress[i - 1].$1));
+      }
+    });
+
+    test('a gated-out type lowers the total', () async {
+      final client = FakeBand(advertised: _advertised([0x01]));
+      final progress = <(int, int)>[];
+
+      await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: plan,
+        onProgress: (finished, total) => progress.add((finished, total)),
+      );
+
+      expect(progress.first, (0, 1));
+      expect(progress.last, (1, 1));
+    });
+  });
 }

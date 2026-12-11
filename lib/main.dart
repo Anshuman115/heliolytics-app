@@ -8,6 +8,7 @@ import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_provider.dart';
+import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/ui/components/helio_backdrop.dart';
@@ -61,6 +62,10 @@ Future<void> main() async {
   Get.put(SetupStateService(container), permanent: true);
   Get.put(container.read(bandAlertsServiceProvider), permanent: true);
   Get.put(container.read(bandSessionServiceProvider), permanent: true);
+  Get.put(
+    container.read(strapHealthConfigServiceProvider),
+    permanent: true,
+  );
   Get.put(container.read(liveHrServiceProvider), permanent: true);
   Get.put(container.read(syncOrchestratorServiceProvider), permanent: true);
 
