@@ -6,6 +6,7 @@ import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/morning_summary.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -35,10 +36,15 @@ class SleepService extends ApiService {
   static const String deletedPath = '/api/sleep/deleted';
   static const String deletedFixture = 'sleep-deleted';
 
+  /// The factors behind one night's score, from
+  /// `GET /api/sleep/{date}/score`.
+  static const String scoreFixture = 'sleep-score';
+
   /// The strap alarm switch, a capability the app does not have yet.
   static const String wakeAlarmCapability = 'strap-wake-alarm';
 
   static String sessionPath(String id) => '/api/sleep/$id';
+  static String scorePath(String dayKey) => '/api/sleep/$dayKey/score';
 
   final StreamController<String> _changes = StreamController<String>.broadcast();
 
@@ -76,6 +82,15 @@ class SleepService extends ApiService {
   Future<SleepPlan> fetchPlan() async {
     final data = await getJsonObjectOrFixture(planPath, fixture: planFixture);
     return parseModel(planPath, () => SleepPlan.fromJson(data));
+  }
+
+  /// The factors that shaped one night's score, with their ratings and the
+  /// bounds behind them. The route is not served yet, so its fixture stands in
+  /// on a 404 without an error body.
+  Future<SleepScore> fetchScore(String dayKey) async {
+    final path = scorePath(dayKey);
+    final data = await getJsonObjectOrFixture(path, fixture: scoreFixture);
+    return parseModel(path, () => SleepScore.fromJson(data));
   }
 
   /// The morning summary for one night: the plan, what happened, the deltas

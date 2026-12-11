@@ -8,6 +8,7 @@ import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/goals_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
@@ -28,6 +29,8 @@ const String sleepToday = '2026-12-05';
 const String sleepFriday = '2026-12-04';
 
 class MockSleepService extends Mock implements SleepService {}
+
+class MockGoalsService extends Mock implements GoalsService {}
 
 class MockProfileService extends Mock implements ProfileService {}
 
@@ -95,10 +98,14 @@ UserProfileDetails profileFixture({
   DateTime? birthDate,
   int? sleepNeedMin = 480,
   String? sleepNeedSource = 'age',
+  int? sleepNeedAgeRangeMin,
+  int? sleepNeedAgeRangeMax,
 }) => UserProfileDetails(
   birthDate: birthDate ?? DateTime.utc(1990, 4, 12),
   sleepNeedMin: sleepNeedMin,
   sleepNeedSource: sleepNeedSource,
+  sleepNeedAgeRangeMin: sleepNeedAgeRangeMin,
+  sleepNeedAgeRangeMax: sleepNeedAgeRangeMax,
 );
 
 DayNotes notesFixture([String? line]) => DayNotes(
@@ -129,11 +136,7 @@ MorningSummary morningSummaryFixture({
   int? streak = 3,
 }) => MorningSummary(
   dayKey: dayKey,
-  plan: MorningSummaryPlan(
-    bed: bedPlan,
-    wake: wakePlan,
-    sleepNeedMin: needMin,
-  ),
+  plan: MorningSummaryPlan(bed: bedPlan, wake: wakePlan, sleepNeedMin: needMin),
   actual: MorningSummaryActual(
     bed: bedActual,
     wake: wakeActual,

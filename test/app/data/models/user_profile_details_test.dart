@@ -16,6 +16,8 @@ Map<String, dynamic> _detailsJson() => {
   'pregnant': false,
   'sleepNeedMin': 480,
   'sleepNeedSource': 'profile',
+  'sleepNeedAgeRangeMin': 420,
+  'sleepNeedAgeRangeMax': 540,
 };
 
 void main() {

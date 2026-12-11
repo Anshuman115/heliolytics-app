@@ -23,6 +23,8 @@ class UserProfileDetails {
     this.pregnant,
     this.sleepNeedMin,
     this.sleepNeedSource,
+    this.sleepNeedAgeRangeMin,
+    this.sleepNeedAgeRangeMax,
   });
 
   @JsonKey(includeIfNull: false)
@@ -66,6 +68,13 @@ class UserProfileDetails {
   final int? sleepNeedMin;
   @JsonKey(includeIfNull: false)
   final String? sleepNeedSource;
+
+  /// The age guideline beside the age on the need-from-age sheet, in
+  /// minutes. Null until the server sends it.
+  @JsonKey(includeIfNull: false)
+  final int? sleepNeedAgeRangeMin;
+  @JsonKey(includeIfNull: false)
+  final int? sleepNeedAgeRangeMax;
 
   /// The five fields the profile write sends.
   UserProfile get profile => UserProfile(

@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/age.dart';
 import 'package:heliolytics/app/core/utils/sleep_week_nights.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
@@ -206,14 +207,7 @@ class SleepPlanController extends GetxController {
   /// The age the profile's birth date gives on the shown day.
   int? get ageYears {
     final birth = profile.value?.birthDate;
-    if (birth == null) return null;
-    final today = dayKeyToDate(todayKey);
-    var age = today.year - birth.year;
-    final beforeBirthday =
-        today.month < birth.month ||
-        (today.month == birth.month && today.day < birth.day);
-    if (beforeBirthday) age -= 1;
-    return age < 0 ? null : age;
+    return birth == null ? null : ageYearsOn(birth, todayKey);
   }
 
   String get todayKey => _today();

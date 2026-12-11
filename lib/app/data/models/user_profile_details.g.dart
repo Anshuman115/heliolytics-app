@@ -21,6 +21,8 @@ UserProfileDetails _$UserProfileDetailsFromJson(Map<String, dynamic> json) =>
       pregnant: json['pregnant'] as bool?,
       sleepNeedMin: (json['sleepNeedMin'] as num?)?.toInt(),
       sleepNeedSource: json['sleepNeedSource'] as String?,
+      sleepNeedAgeRangeMin: (json['sleepNeedAgeRangeMin'] as num?)?.toInt(),
+      sleepNeedAgeRangeMax: (json['sleepNeedAgeRangeMax'] as num?)?.toInt(),
     );
 
 Map<String, dynamic> _$UserProfileDetailsToJson(UserProfileDetails instance) =>
@@ -38,4 +40,6 @@ Map<String, dynamic> _$UserProfileDetailsToJson(UserProfileDetails instance) =>
       'pregnant': ?instance.pregnant,
       'sleepNeedMin': ?instance.sleepNeedMin,
       'sleepNeedSource': ?instance.sleepNeedSource,
+      'sleepNeedAgeRangeMin': ?instance.sleepNeedAgeRangeMin,
+      'sleepNeedAgeRangeMax': ?instance.sleepNeedAgeRangeMax,
     };
