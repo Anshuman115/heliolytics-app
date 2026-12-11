@@ -1,0 +1,13 @@
+{
+  "id": "slp_01J",
+  "dayKey": "2026-12-05",
+  "nap": false,
+  "start": "2026-12-05T17:34:00Z",
+  "end": "2026-12-06T01:11:00Z",
+  "originalStart": "2026-12-05T17:28:00Z",
+  "originalEnd": "2026-12-06T01:14:00Z",
+  "edited": false,
+  "score": 81,
+  "efficiencyPct": 92,
+  "stageMin": { "deep": 92, "rem": 110, "light": 260, "wake": 18 }
+}

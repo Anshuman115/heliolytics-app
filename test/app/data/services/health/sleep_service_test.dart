@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
@@ -19,11 +20,18 @@ const _baseUrl = 'https://example.test';
 const _dayKey = '2026-08-01';
 const _route = '$_baseUrl/api/sleep?from=$_dayKey&to=$_dayKey';
 const _planRoute = '$_baseUrl/api/sleep-plan';
+const _sessionRoute = '$_baseUrl/api/sleep/slp_01J';
+const _restoreRoute = '$_baseUrl/api/sleep/slp_01J/restore';
+const _deletedRoute = '$_baseUrl/api/sleep/deleted';
 const _summaryRoute = '$_baseUrl/api/morning-summary?date=$_dayKey';
 const _apiKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
-typedef _MockedDio = ({Dio dio, DioAdapter adapter});
+typedef _MockedDio = ({
+  Dio dio,
+  DioAdapter adapter,
+  List<RequestOptions> requests,
+});
 
 void main() {
   group('SleepService', () {
@@ -317,6 +325,361 @@ void main() {
       );
     });
 
+    test('parses one session with its original times and stages', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_sessionRoute, (server) {
+        server.reply(200, {
+          'id': 'slp_01J',
+          'dayKey': '2026-12-05',
+          'nap': true,
+          'start': '2026-12-05T08:40:00Z',
+          'end': '2026-12-05T09:22:00Z',
+          'originalStart': '2026-12-05T08:38:00Z',
+          'originalEnd': '2026-12-05T09:25:00Z',
+          'edited': true,
+          'score': 74,
+          'efficiencyPct': 91,
+          'stageMin': {'deep': 12, 'rem': 9, 'light': 18, 'wake': 3},
+        });
+      });
+
+      final times = await _service(mocked.dio).fetchTimes('slp_01J');
+
+      expect(times.id, 'slp_01J');
+      expect(times.dayKey, '2026-12-05');
+      expect(times.nap, isTrue);
+      expect(times.edited, isTrue);
+      expect(times.start, DateTime.utc(2026, 12, 5, 8, 40));
+      expect(times.start!.isUtc, isTrue);
+      expect(times.originalEnd, DateTime.utc(2026, 12, 5, 9, 25));
+      expect(times.durationMin, 42);
+      expect(times.stageMin!.rem, 9);
+    });
+
+    test('a session 404 without a code reads the route fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_sessionRoute, (server) => server.reply(404, null));
+
+      final times = await _service(mocked.dio).fetchTimes('slp_01J');
+
+      expect(times.id, 'slp_01J');
+      expect(times.nap, isFalse);
+      expect(times.edited, isFalse);
+      expect(times.durationMin, 457);
+      expect(times.originalStart, DateTime.utc(2026, 12, 5, 17, 28));
+      expect(times.stageMin!.deep, 92);
+    });
+
+    test('a session server error is not replaced by the fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_sessionRoute, (server) => server.reply(500, null));
+
+      await expectLater(
+        _service(mocked.dio).fetchTimes('slp_01J'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
+
+    test('saves trimmed times and returns the recomputed session', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPatch(
+        _sessionRoute,
+        (server) => server.reply(200, {
+          'id': 'slp_01J',
+          'dayKey': '2026-12-05',
+          'nap': false,
+          'start': '2026-12-05T17:40:00Z',
+          'end': '2026-12-06T01:14:00Z',
+          'originalStart': '2026-12-05T17:28:00Z',
+          'originalEnd': '2026-12-06T01:14:00Z',
+          'edited': true,
+          'score': 85,
+          'efficiencyPct': 93,
+          'stageMin': {'deep': 88, 'rem': 104, 'light': 244, 'wake': 18},
+        }),
+      );
+
+      final times = await _service(mocked.dio).saveTimes(
+        'slp_01J',
+        SleepTimesUpdate(
+          start: DateTime.utc(2026, 12, 5, 17, 40),
+          end: DateTime.utc(2026, 12, 6, 1, 14),
+        ),
+      );
+
+      expect(times.edited, isTrue);
+      expect(times.score, 85);
+      expect(times.durationMin, 454);
+      final sent = jsonDecode(
+        utf8.decode(mocked.requests.single.data as List<int>),
+      );
+      expect(sent, {
+        'start': '2026-12-05T17:40:00.000Z',
+        'end': '2026-12-06T01:14:00.000Z',
+      });
+    });
+
+    test('a save reports the day it changed', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPatch(
+        _sessionRoute,
+        (server) => server.reply(200, {
+          'id': 'slp_01J',
+          'dayKey': '2026-12-05',
+          'nap': false,
+          'start': '2026-12-05T17:40:00Z',
+          'end': '2026-12-06T01:14:00Z',
+          'originalStart': '2026-12-05T17:28:00Z',
+          'originalEnd': '2026-12-06T01:14:00Z',
+          'edited': true,
+          'score': 85,
+          'efficiencyPct': 93,
+          'stageMin': {'deep': 88, 'rem': 104, 'light': 244, 'wake': 18},
+        }),
+      );
+      final service = _service(mocked.dio);
+      final first = service.changes.first;
+
+      await service.saveTimes(
+        'slp_01J',
+        SleepTimesUpdate(
+          start: DateTime.utc(2026, 12, 5, 17, 40),
+          end: DateTime.utc(2026, 12, 6, 1, 14),
+        ),
+      );
+
+      expect(await first, '2026-12-05');
+    });
+
+    test('a failed save reports no change', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPatch(
+        _sessionRoute,
+        (server) => server.reply(422, {'code': 'invalid_sleep_times'}),
+      );
+      final service = _service(mocked.dio);
+      final events = <String>[];
+      final subscription = service.changes.listen(events.add);
+      addTearDown(subscription.cancel);
+
+      await expectLater(
+        service.saveTimes(
+          'slp_01J',
+          SleepTimesUpdate(
+            start: DateTime.utc(2026, 12, 6, 4, 15),
+            end: DateTime.utc(2026, 12, 6, 1, 40),
+          ),
+        ),
+        throwsA(isA<ApiException>()),
+      );
+      await Future<void>.value();
+
+      expect(events, isEmpty);
+    });
+
+    test('a marked day reaches the change stream', () async {
+      final service = _service(_mockDio().dio);
+      final first = service.changes.first;
+
+      service.markChanged('2026-11-30');
+
+      expect(await first, '2026-11-30');
+    });
+
+    test('invalid times throw the server message', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPatch(_sessionRoute, (server) {
+        server.reply(422, {
+          'error': {
+            'code': 'invalid_sleep_times',
+            'message': 'Wake is before bed',
+          },
+        });
+      });
+
+      await expectLater(
+        _service(mocked.dio).saveTimes(
+          'slp_01J',
+          SleepTimesUpdate(
+            start: DateTime.utc(2026, 12, 6, 4, 15),
+            end: DateTime.utc(2026, 12, 6, 1, 40),
+          ),
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.type, 'type', ApiFailureType.clientError)
+              .having((e) => e.statusCode, 'statusCode', 422)
+              .having((e) => e.code, 'code', 'invalid_sleep_times')
+              .having((e) => e.message, 'message', 'Wake is before bed'),
+        ),
+      );
+    });
+
+    test('a times write 404 is not replaced by the fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPatch(
+        _sessionRoute,
+        (server) => server.reply(404, null),
+      );
+
+      await expectLater(
+        _service(mocked.dio).saveTimes(
+          'slp_01J',
+          SleepTimesUpdate(
+            start: DateTime.utc(2026, 12, 5, 23, 10),
+            end: DateTime.utc(2026, 12, 6, 6, 44),
+          ),
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
+    });
+
+    test('deletes a session without a body', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onDelete(
+        _sessionRoute,
+        (server) => server.reply(204, null),
+      );
+
+      await expectLater(
+        _service(mocked.dio).deleteSession('slp_01J'),
+        completes,
+      );
+      expect(mocked.requests.single.method, 'DELETE');
+      expect(mocked.requests.single.data, isNull);
+    });
+
+    test('a failed delete throws the server message', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onDelete(_sessionRoute, (server) {
+        server.reply(500, {
+          'error': {'code': 'delete_failed', 'message': 'Nothing changed'},
+        });
+      });
+
+      await expectLater(
+        _service(mocked.dio).deleteSession('slp_01J'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.type, 'type', ApiFailureType.serverError)
+              .having((e) => e.message, 'message', 'Nothing changed'),
+        ),
+      );
+    });
+
+    test('restores a deleted session', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPost(_restoreRoute, (server) => server.reply(200, {}));
+
+      await expectLater(
+        _service(mocked.dio).restoreSession('slp_01J'),
+        completes,
+      );
+      expect(mocked.requests.single.method, 'POST');
+      expect(mocked.requests.single.data, isNull);
+    });
+
+    test('a failed restore throws the server message', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPost(_restoreRoute, (server) {
+        server.reply(409, {
+          'error': {'code': 'hold_expired', 'message': 'The hold has ended'},
+        });
+      });
+
+      await expectLater(
+        _service(mocked.dio).restoreSession('slp_01J'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.type, 'type', ApiFailureType.conflict)
+              .having((e) => e.code, 'code', 'hold_expired')
+              .having((e) => e.message, 'message', 'The hold has ended'),
+        ),
+      );
+    });
+
+    test('parses the deleted sessions with their days left', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_deletedRoute, (server) {
+        server.reply(200, {
+          'count': 2,
+          'items': [
+            {
+              'id': 'slp_01J',
+              'dayKey': '2026-11-30',
+              'start': '2026-11-30T17:28:00Z',
+              'end': '2026-12-01T01:14:00Z',
+              'nap': false,
+              'score': 86,
+              'deletedAt': '2026-12-01T09:00:00Z',
+              'restoreUntil': '2026-12-08T09:00:00Z',
+            },
+            {
+              'id': 'slp_02K',
+              'dayKey': '2026-11-27',
+              'start': '2026-11-27T08:40:00Z',
+              'end': '2026-11-27T09:22:00Z',
+              'nap': true,
+              'deletedAt': '2026-12-04T09:00:00Z',
+              'restoreUntil': '2026-12-11T09:00:00Z',
+            },
+          ],
+        });
+      });
+
+      final deleted = await _service(mocked.dio).fetchDeleted();
+
+      expect(deleted.count, 2);
+      expect(deleted.isEmpty, isFalse);
+      expect(deleted.items.first.dayKey, '2026-11-30');
+      expect(deleted.items.first.durationMin, 466);
+      expect(deleted.items.first.score, 86);
+      expect(deleted.items.first.daysLeftAt(DateTime.utc(2026, 12, 2, 9)), 6);
+      expect(deleted.items.last.nap, isTrue);
+      expect(deleted.items.last.score, isNull);
+      expect(deleted.items.last.durationMin, 42);
+    });
+
+    test('a deleted 404 without a code reads the route fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_deletedRoute, (server) => server.reply(404, null));
+
+      final deleted = await _service(mocked.dio).fetchDeleted();
+
+      expect(deleted.count, 2);
+      expect(deleted.items.length, 2);
+      expect(deleted.items.first.id, 'slp_01J');
+      expect(deleted.items.last.nap, isTrue);
+    });
+
+    test('a deleted server error is not replaced by the fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_deletedRoute, (server) => server.reply(500, null));
+
+      await expectLater(
+        _service(mocked.dio).fetchDeleted(),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
+
     test('parses one night against its plan with UTC alarm times', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_summaryRoute, (server) {
@@ -419,7 +782,16 @@ _MockedDio _mockDio() {
     dio: dio,
     matcher: const UrlRequestMatcher(matchMethod: true),
   );
-  return (dio: dio, adapter: adapter);
+  final requests = <RequestOptions>[];
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) {
+        requests.add(options);
+        handler.next(options);
+      },
+    ),
+  );
+  return (dio: dio, adapter: adapter, requests: requests);
 }
 
 SleepService _service(Dio dio) =>
@@ -434,6 +806,8 @@ FixtureStore _fixtures() => FixtureStore(
 
 const _assets = [
   'assets/fixtures/routes/sleep-plan.json',
+  'assets/fixtures/routes/sleep-id.json',
+  'assets/fixtures/routes/sleep-deleted.json',
   'assets/fixtures/routes/morning-summary.json',
   'assets/fixtures/capabilities/strap-wake-alarm.json',
 ];

@@ -203,9 +203,11 @@ _Signed _signedPut(ApiEndpointPolicy policy, Uri origin) {
     heightCm: 168,
     weightKg: 61.5,
   );
-  final request = SignedRequest.json(
-    policy.resolve(origin, '/api/profile'),
-    utf8.encode(jsonEncode(profile.toWireJson())),
+  final request = SignedRequest(
+    method: 'PUT',
+    uri: policy.resolve(origin, '/api/profile'),
+    body: utf8.encode(jsonEncode(profile.toWireJson())),
+    contentType: 'application/json',
   );
   return _Signed(request, _signer);
 }

@@ -1,0 +1,118 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/modules/sleep_edit/controllers/delete_sleep_controller.dart';
+import 'package:heliolytics/app/modules/sleep_edit/views/deleted_sleep_view.dart';
+
+import '../../../core/support/component_harness.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../sleep_edit_test_support.dart';
+
+Future<DeleteSleepController> _pump(
+  WidgetTester tester,
+  DeleteSleepFixture fixture, {
+  TdMode mode = TdMode.light,
+}) async {
+  final controller = fixture.put();
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 864);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: SizedBox.fromSize(
+        size: const Size(360, 864),
+        child: themed(mode, TdDayState.on, const DeletedSleepView()),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return controller;
+}
+
+Future<void> _loadAppFonts() async {
+  final manifest =
+      json.decode(await rootBundle.loadString('FontManifest.json'))
+          as List<dynamic>;
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final family = entry['family'] as String;
+    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
+      continue;
+    }
+    final loader = FontLoader(family);
+    for (final font
+        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+void main() {
+  setUpAll(_loadAppFonts);
+  setUpAll(registerSleepEditFallbacks);
+  tearDown(resetGetx);
+
+  for (final mode in [TdMode.light, TdMode.dark]) {
+    testWidgets('the list counts the nights kept for restore (${mode.name})', (
+      tester,
+    ) async {
+      await _pump(tester, DeleteSleepFixture.list(), mode: mode);
+
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('Back within 7 days'), findsOneWidget);
+      expect(find.text('to restore'), findsOneWidget);
+      expect(find.text('Restore'), findsNWidgets(2));
+    });
+  }
+
+  testWidgets('an empty list says so and points at nothing to restore', (
+    tester,
+  ) async {
+    await _pump(tester, DeleteSleepFixture.nothingDeleted());
+
+    expect(find.text('0'), findsOneWidget);
+    expect(find.text('Nothing deleted'), findsOneWidget);
+    expect(find.text('Deleted sleep waits here 7 days.'), findsOneWidget);
+    expect(find.text('Restore'), findsNothing);
+  });
+
+  testWidgets('a restore asks first and reports the night back', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, DeleteSleepFixture.list());
+
+    await tester.tap(find.text('Restore').first);
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, DeleteSleepState.restoreConfirm);
+    expect(find.text('Restore this sleep?'), findsOneWidget);
+    expect(find.text('Counts in totals again'), findsOneWidget);
+
+    await tester.tap(find.text('Restore').last);
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, DeleteSleepState.restored);
+    expect(find.textContaining('Sleep restored'), findsOneWidget);
+    expect(controller.lastRestored.value, isNotNull);
+  });
+
+  testWidgets('the restore sheet closes on cancel without a restore', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, DeleteSleepFixture.list());
+
+    await tester.tap(find.text('Restore').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, DeleteSleepState.list);
+    expect(controller.selected.value, isNull);
+  });
+}

@@ -44,6 +44,10 @@ abstract final class NightCopy {
   static const String errorNote = 'check your connection';
 
   static const String dash = '\u2014';
+  static const String dashPair = '\u2013 \u2013';
+  static const String sleepDeleted = 'Sleep deleted';
+  static const String deletedSleep = 'Deleted sleep';
+  static const String backFor7Days = 'back for 7 days';
   static const String minus = '\u2212';
 
   /// `7h 46m`, with the minutes always two digits; `25m` under an hour.
