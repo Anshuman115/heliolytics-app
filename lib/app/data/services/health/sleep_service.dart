@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
+import 'package:heliolytics/app/data/models/morning_summary.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
@@ -9,18 +10,21 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// Sleep days from `GET /api/sleep`, the sleep plan from
-/// `GET /api/sleep-plan`, which the wake time sheet writes back, and the
-/// trimmed times and soft deletes of the Sleep times and Deleted sleep
-/// screens.
+/// `GET /api/sleep-plan`, which the wake time sheet writes back, one night's
+/// summary from `GET /api/morning-summary`, and the trimmed times and soft
+/// deletes of the Sleep times and Deleted sleep screens.
 ///
-/// The plan, session, delete and deleted list routes are not registered on the
-/// server yet, so a 404 without an error body returns their bundled fixture.
-/// Writes never fall back to a fixture.
+/// The plan, morning summary, session, delete and deleted list routes are not
+/// registered on the server yet, so a 404 without an error body returns their
+/// bundled fixture. Writes never fall back to a fixture.
 class SleepService extends ApiService {
   SleepService(super.config, {super.dio, super.policy, super.signer});
 
   static const String planPath = '/api/sleep-plan';
   static const String planFixture = 'sleep-plan';
+
+  static const String morningSummaryPath = '/api/morning-summary';
+  static const String morningSummaryFixture = 'morning-summary';
 
   /// One session's times, from `GET /api/sleep/{id}`.
   static const String sessionFixture = 'sleep-id';
@@ -53,9 +57,20 @@ class SleepService extends ApiService {
     return parseModel(planPath, () => SleepPlan.fromJson(data));
   }
 
-  /// The strap's wake alarm switch the plan's Wake buzz row draws. The app
-  /// cannot read or write strap alarms yet, so this reads the capability
-  /// fixture until that source exists.
+  /// The morning summary for one night: the plan, what happened, the deltas
+  /// and what the strap alarm did.
+  Future<MorningSummary> fetchMorningSummary(String dayKey) async {
+    final data = await getJsonObjectOrFixture(
+      morningSummaryPath,
+      query: {'date': dayKey},
+      fixture: morningSummaryFixture,
+    );
+    return parseModel(morningSummaryPath, () => MorningSummary.fromJson(data));
+  }
+
+  /// The strap's wake alarm the Wake buzz row draws. The app cannot read or
+  /// write strap alarms yet, so this reads the capability fixture until that
+  /// source exists.
   Future<StrapWakeAlarm> fetchWakeAlarm() async {
     final data = await capabilityFixture(wakeAlarmCapability);
     return parseModel(

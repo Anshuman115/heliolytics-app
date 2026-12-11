@@ -34,7 +34,7 @@ void main() {
     test('a missing auth key sends every screen to auth', () {
       expect(go(Routes.home, hasKey: false), Routes.auth);
       expect(
-        go(Routes.metric('2026-01-01', 'hrv'), hasKey: false),
+        go(Routes.day('2026-01-01'), hasKey: false),
         Routes.auth,
       );
       expect(go(Routes.auth, hasKey: false), isNull);

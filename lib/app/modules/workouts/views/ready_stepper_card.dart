@@ -107,10 +107,7 @@ class _StepButton extends StatelessWidget {
         width: 34,
         height: 34,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: colors.well,
-          shape: BoxShape.circle,
-        ),
+        decoration: BoxDecoration(color: colors.well, shape: BoxShape.circle),
         child: Icon(icon, size: 16, color: colors.ink),
       ),
     );

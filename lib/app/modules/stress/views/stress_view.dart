@@ -3,10 +3,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/modules/stress/controllers/stress_controller.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_copy.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_day_chart.dart';
@@ -25,37 +25,37 @@ class StressView extends GetView<StressController> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     return Obx(() {
       final state = controller.pageState;
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(TdSize.rScreen),
-        child: ColoredBox(
-          color: colors.bg,
-          child: Stack(
-            children: [
-              _page(state),
-              if (controller.infoOpen.value)
-                StressInfoSheet(onClose: controller.closeInfo),
-            ],
-          ),
-        ),
+      return Stack(
+        children: [
+          TdScreen(child: _page(state)),
+          if (controller.infoOpen.value)
+            StressInfoSheet(onClose: controller.closeInfo),
+        ],
       );
     });
   }
 
-  Widget _page(StressPageState state) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      TdSize.sp16,
-      TdSize.sp18,
-      TdSize.sp16,
-      TdSize.sp16,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        StressHeader(controller: controller),
+  Widget _page(StressPageState state) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: TdSize.sp10,
+    children: [
+      StressHeader(controller: controller),
+      if (state == StressPageState.loaded ||
+          state == StressPageState.noSleepStress ||
+          state == StressPageState.oneSample)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            StressHero(controller: controller),
+            StressDayChart(controller: controller, state: state),
+            _SleepCard(controller: controller, state: state),
+            _WholeDayCard(controller: controller, state: state),
+          ],
+        )
+      else
         Expanded(
           child: switch (state) {
             StressPageState.loading => const StressLoading(),
@@ -67,22 +67,10 @@ class StressView extends GetView<StressController> {
             ),
             StressPageState.loaded ||
             StressPageState.noSleepStress ||
-            StressPageState.oneSample => SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp10,
-                children: [
-                  StressHero(controller: controller),
-                  StressDayChart(controller: controller, state: state),
-                  _SleepCard(controller: controller, state: state),
-                  _WholeDayCard(controller: controller, state: state),
-                ],
-              ),
-            ),
+            StressPageState.oneSample => const SizedBox.shrink(),
           },
         ),
-      ],
-    ),
+    ],
   );
 }
 

@@ -38,49 +38,34 @@ class SportChooserView extends GetView<SportChooserController> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return Obx(() {
-      final status = controller.status.value;
-      final failed = status == LoadStatus.failed;
-      final offline = controller.offline.value;
-      final change = controller.mode == SportChooserMode.change;
-      final expanded = controller.expanded.value;
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(TdSize.rScreen),
-        child: ColoredBox(
-          color: colors.bg,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp16,
-              TdSize.sp18,
-              TdSize.sp16,
-              TdSize.sp16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                SportChooserHeader(controller: controller),
-                if (failed || offline) _strip(failed: failed),
-                if (!change && expanded == null)
-                  SportSearchField(controller: controller),
-                Expanded(
-                  child: switch (status) {
-                    LoadStatus.loading => _loadingContent(),
-                    LoadStatus.failed => _failedContent(),
-                    LoadStatus.ready || LoadStatus.notConfigured => _content(
-                      change: change,
-                      expanded: expanded,
-                    ),
-                  },
-                ),
-                SportChooserCta(controller: controller),
-              ],
-            ),
-          ),
-        ),
-      );
-    });
+    return TdScreen(
+      bottom: SportChooserCta(controller: controller),
+      child: Obx(() {
+        final status = controller.status.value;
+        final failed = status == LoadStatus.failed;
+        final offline = controller.offline.value;
+        final change = controller.mode == SportChooserMode.change;
+        final expanded = controller.expanded.value;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            SportChooserHeader(controller: controller),
+            if (failed || offline) _strip(failed: failed),
+            if (!change && expanded == null)
+              SportSearchField(controller: controller),
+            switch (status) {
+              LoadStatus.loading => _loadingContent(),
+              LoadStatus.failed => _failedContent(),
+              LoadStatus.ready || LoadStatus.notConfigured => _content(
+                change: change,
+                expanded: expanded,
+              ),
+            },
+          ],
+        );
+      }),
+    );
   }
 
   Widget _strip({required bool failed}) => failed
@@ -162,12 +147,10 @@ class SportChooserView extends GetView<SportChooserController> {
     return [SportSearchResults(controller: controller)];
   }
 
-  Widget _scrolled(List<Widget> children) => SingleChildScrollView(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: children,
-    ),
+  Widget _scrolled(List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: TdSize.sp10,
+    children: children,
   );
 }
 

@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/avg_hr_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/breath_trend_view.dart';
@@ -99,7 +100,11 @@ class TrendsView extends GetView<TrendsController> {
                     else
                       _PeriodControl(controller: controller),
                     Expanded(child: _body()),
-                    const TdNav(active: NavTab.trends),
+                    TdNav(
+                      active: NavTab.trends,
+                      onTap: (tab) =>
+                          Get.find<ShellNavController>().open(tab),
+                    ),
                   ],
                 ),
               ),
