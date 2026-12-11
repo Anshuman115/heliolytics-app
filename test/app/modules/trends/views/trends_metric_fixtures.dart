@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hrv_sdnn.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
@@ -11,6 +12,12 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 import 'trends_recovery_fixtures.dart';
 
 const metricDayKey = recoveryDayKey;
+
+/// The Pen's hand note line for the Temp row's M frame.
+DayNotes tempNotes() => const DayNotes(
+  dayKey: metricDayKey,
+  notes: {'trends.trends-temp.m': 'steady all month'},
+);
 
 class MockYourNormalService extends Mock implements YourNormalService {}
 
@@ -76,6 +83,7 @@ TrendsController metricControllerSync({
   HrvMeasure hrvMeasure = HrvMeasure.rmssd,
   bool hrvNoMinutes = false,
   bool sdnnNoData = false,
+  DayNotes? notes,
 }) {
   _registerFallback();
   final service = MockTrendsService();
@@ -161,6 +169,7 @@ TrendsController metricControllerSync({
 
   final controller = TrendsController(
     service,
+    notes: notesService(notes ?? tempNotes()),
     today: () => metricDayKey,
     normal: _yourNormalService(),
   );

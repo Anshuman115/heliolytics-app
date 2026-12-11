@@ -27,7 +27,11 @@ TrendsController sleepController({
       ),
     ).thenAnswer((_) async => sleepTrendFixture(period));
   }
-  final controller = TrendsController(service, today: () => recoveryDayKey);
+  final controller = TrendsController(
+    service,
+    notes: notesService(),
+    today: () => recoveryDayKey,
+  );
   controller.metric.value = TrendsMetric.sleep;
   controller.period.value = period;
   Get.put(controller);

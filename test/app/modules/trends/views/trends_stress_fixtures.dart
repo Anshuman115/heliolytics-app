@@ -24,7 +24,11 @@ TrendsController stressController({required TrendPeriod period}) {
       ),
     ).thenAnswer((_) async => stressTrendFixture(period));
   }
-  final controller = TrendsController(service, today: () => recoveryDayKey);
+  final controller = TrendsController(
+    service,
+    notes: notesService(),
+    today: () => recoveryDayKey,
+  );
   controller.metric.value = TrendsMetric.stress;
   controller.period.value = period;
   Get.put(controller);

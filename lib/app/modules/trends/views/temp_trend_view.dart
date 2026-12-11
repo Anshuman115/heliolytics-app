@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
@@ -31,13 +32,12 @@ const double _tempRangeMinY = -0.8692;
 const double _tempRangeMaxY = 1.1308;
 
 /// The Pen W and 6M frames draw a hand note between the hero and the chart.
-/// The note itself lands in a later step; its line height is reserved here so
-/// the chart, tiles and dots keep the Pen geometry until it does.
+/// When the server has no line for the period, the line's height is kept so
+/// the chart, tiles and dots stay where Pen draws them.
 const double _rangeNoteSpace = 28;
 
-/// The Pen M frame draws a hand note below the dots card, 30 px tall. It also
-/// lands in a later step.
-const double _monthNoteSpace = 30;
+/// The row id the Trends Temp notes use in their slots.
+const String _noteRow = 'trends-temp';
 
 /// The Trends · Temp body: the Day frame and the W, M and 6M frames.
 class TempTrendView extends StatelessWidget {
@@ -227,6 +227,7 @@ class TempTrendView extends StatelessWidget {
   Widget _range(BuildContext context) {
     final trend = controller.tempTrend.value;
     final sixMonths = controller.period.value == TrendPeriod.sixMonths;
+    final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -239,7 +240,10 @@ class TempTrendView extends StatelessWidget {
           value: controller.tempRangeAverageText,
           unit: '°C',
         ),
-        const SizedBox(height: _rangeNoteSpace),
+        if (note == null)
+          const SizedBox(height: _rangeNoteSpace)
+        else
+          TdHandNote(note),
         TrendChartCard(
           chart: TrendLineChart(
             points: _rangePoints(trend?.points ?? const []),
@@ -263,6 +267,7 @@ class TempTrendView extends StatelessWidget {
         TrendDotsCard(
           title: sixMonths ? '6 MONTHS IN DOTS' : 'THE WEEK IN DOTS',
           chipWord: 'normal',
+          chipBand: TrendBand.good,
           dots: controller.dots,
         ),
       ],
@@ -272,6 +277,7 @@ class TempTrendView extends StatelessWidget {
   Widget _month(BuildContext context) {
     final td = context.td;
     final trend = controller.tempTrend.value;
+    final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp4,
@@ -320,9 +326,10 @@ class TempTrendView extends StatelessWidget {
         TrendDotsCard(
           title: 'THE MONTH IN DOTS',
           chipWord: 'normal',
+          chipBand: TrendBand.good,
           dots: controller.dots,
         ),
-        const SizedBox(height: _monthNoteSpace),
+        if (note != null) TdHandNote(note),
       ],
     );
   }

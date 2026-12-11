@@ -2,15 +2,28 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
 const recoveryDayKey = '2026-11-30';
 
 class MockTrendsService extends Mock implements TrendsService {}
+
+class MockNotesService extends Mock implements NotesService {}
+
+/// A notes service that sends [dayNotes] for any day, empty by default.
+MockNotesService notesService([DayNotes? dayNotes]) {
+  final service = MockNotesService();
+  when(() => service.fetchDay(any())).thenAnswer(
+    (_) async => dayNotes ?? const DayNotes(dayKey: recoveryDayKey),
+  );
+  return service;
+}
 
 /// Puts a controller loaded with the Pen's Recovery sample data.
 TrendsController recoveryController(TrendPeriod period) {
@@ -27,7 +40,11 @@ TrendsController recoveryController(TrendPeriod period) {
       ),
     ).thenAnswer((_) async => recoveryTrendFixture(period));
   }
-  final controller = TrendsController(service, today: () => recoveryDayKey);
+  final controller = TrendsController(
+    service,
+    notes: notesService(),
+    today: () => recoveryDayKey,
+  );
   controller.period.value = period;
   Get.put(controller);
   return controller;

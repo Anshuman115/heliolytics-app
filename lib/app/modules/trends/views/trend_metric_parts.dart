@@ -515,12 +515,14 @@ const List<double> trendUnavailableBars = [
 /// The card that holds a metric's band dots.
 ///
 /// W and M draw one dot per day and 6M draws one dot per fifteen-day bucket.
-/// A null band is an empty ring, and the last dot is always today.
+/// A null band is an empty ring, and the last dot is always today. The head
+/// pill counts the dots in [chipBand].
 class TrendDotsCard extends StatelessWidget {
   const TrendDotsCard({
     super.key,
     required this.title,
     required this.chipWord,
+    required this.chipBand,
     required this.dots,
   });
 
@@ -529,12 +531,15 @@ class TrendDotsCard extends StatelessWidget {
   /// The word after the count in the head pill, e.g. normal or steady.
   final String chipWord;
 
+  /// The band the head pill counts, e.g. good for normal or fair for steady.
+  final TrendBand chipBand;
+
   final List<TrendBand?> dots;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final normal = dots.where((band) => band == TrendBand.good).length;
+    final counted = dots.where((band) => band == chipBand).length;
     final perRow = dots.length > 12 ? 10 : dots.length;
     final rowGap = dots.length == 12 ? TdSize.sp4 : TdSize.sp8;
     return Container(
@@ -565,7 +570,7 @@ class TrendDotsCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(TdSize.rPill),
                 ),
                 child: Text(
-                  '$normal $chipWord',
+                  '$counted $chipWord',
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
                     fontSize: TdSize.fsSm,

@@ -138,7 +138,11 @@ void main() {
         ],
       ),
     );
-    final controller = TrendsController(service, today: () => recoveryDayKey);
+    final controller = TrendsController(
+      service,
+      notes: notesService(),
+      today: () => recoveryDayKey,
+    );
     controller.metric.value = TrendsMetric.stress;
     controller.period.value = TrendPeriod.week;
     Get.put(controller);

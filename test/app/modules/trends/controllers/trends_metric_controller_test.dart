@@ -2,10 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hrv_sdnn.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
@@ -14,6 +16,16 @@ const _dayKey = '2026-11-30';
 
 class _MockTrendsService extends Mock implements TrendsService {}
 class _MockYourNormalService extends Mock implements YourNormalService {}
+
+class _MockNotesService extends Mock implements NotesService {}
+
+NotesService _stubNotes() {
+  final notes = _MockNotesService();
+  when(() => notes.fetchDay(any())).thenAnswer(
+    (_) async => const DayNotes(dayKey: _dayKey),
+  );
+  return notes;
+}
 
 void main() {
   setUpAll(() => registerFallbackValue(TrendPeriod.day));
@@ -490,6 +502,7 @@ Future<TrendsController> _load(
 }) async {
   final controller = TrendsController(
     service,
+    notes: _stubNotes(),
     today: () => _dayKey,
     normal: normal,
   );

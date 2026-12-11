@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.da
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
@@ -42,6 +43,8 @@ class _MockSeries extends Mock implements MetricSeriesService {}
 class _MockSleep extends Mock implements SleepService {}
 
 class _MockNormal extends Mock implements YourNormalService {}
+
+class _MockNotes extends Mock implements NotesService {}
 
 class _MockActivities extends Mock implements ActivitiesService {}
 
@@ -108,6 +111,9 @@ void main() {
     final normal = _MockNormal();
     _stubLifecycle(normal);
     Get.put<YourNormalService>(normal);
+    final notes = _MockNotes();
+    _stubLifecycle(notes);
+    Get.put<NotesService>(notes);
 
     tester.view.physicalSize = const Size(1800, 2700);
     tester.view.devicePixelRatio = 3;

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
@@ -43,6 +44,7 @@ void main() {
     expect(find.text('In range'), findsOneWidget);
     expect(find.text('24 nights'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
+    expect(find.byType(TdHandNote), findsNothing);
   });
 
   testWidgets('Temp W draws the average, tiles and dot strip', (tester) async {
@@ -57,6 +59,7 @@ void main() {
     expect(find.text('Low'), findsOneWidget);
     expect(find.text('THE WEEK IN DOTS'), findsOneWidget);
     expect(find.text('5 normal'), findsOneWidget);
+    expect(find.byType(TdHandNote), findsNothing);
   });
 
   testWidgets('Temp M draws the single card, tiles and dot grid', (
@@ -71,6 +74,10 @@ void main() {
     expect(find.text('24'), findsOneWidget);
     expect(find.text('THE MONTH IN DOTS'), findsOneWidget);
     expect(find.text('24 normal'), findsOneWidget);
+    expect(find.text('steady all month'), findsOneWidget);
+    expect(find.byType(TdHandNote), findsOneWidget);
+    final note = tester.widget<TdHandNote>(find.byType(TdHandNote));
+    expect(note.size, TdHandNoteSize.regular);
   });
 
   testWidgets('Temp 6M draws the six-month average, tiles and dots', (
@@ -87,6 +94,7 @@ void main() {
     expect(find.text('8'), findsOneWidget);
     expect(find.text('6 MONTHS IN DOTS'), findsOneWidget);
     expect(find.text('9 normal'), findsOneWidget);
+    expect(find.byType(TdHandNote), findsNothing);
   });
 }
 

@@ -5,11 +5,13 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 
@@ -109,15 +111,18 @@ enum TrendsScreenState {
 class TrendsController extends GetxController {
   TrendsController(
     this._service, {
+    required NotesService notes,
     String Function()? today,
     this.initialMetric,
     YourNormalService? normal,
-  }) : _normal = normal,
+  }) : _notes = notes,
+       _normal = normal,
        _today = today ?? todayDayKey {
     dayKey.value = _today();
   }
 
   final TrendsService _service;
+  final NotesService _notes;
   final YourNormalService? _normal;
   final String Function() _today;
 
@@ -167,6 +172,9 @@ class TrendsController extends GetxController {
   /// served them. A missing range never fails the page.
   final yourNormal = Rxn<YourNormal>();
 
+  /// The server's handwritten note lines for the selected day.
+  final dayNotes = Rxn<DayNotes>();
+
   /// The HRV row's two measures. The pills appear once the measures row is
   /// opened from the HRV chip.
   final hrvMeasure = HrvMeasure.rmssd.obs;
@@ -208,6 +216,7 @@ class TrendsController extends GetxController {
     final selectedMetric = metric.value;
     final selectedPeriod = period.value;
     final selectedDay = dayKey.value;
+    final notes = _readNotes(selectedDay);
     final wantsNormal =
         selectedMetric == TrendsMetric.hrv || selectedMetric == TrendsMetric.rhr;
     if (wantsNormal) yourNormal.value = null;
@@ -433,9 +442,22 @@ class TrendsController extends GetxController {
     } catch (_) {
       if (request == _request) status.value = LoadStatus.failed;
     }
+    await notes;
   }
 
   Future<void> retry() => load();
+
+  /// The server's hand note for [row] in the selected period, or null when it
+  /// has none for that day.
+  String? noteFor(String row) {
+    final periodKey = switch (period.value) {
+      TrendPeriod.day => 'day',
+      TrendPeriod.week => 'w',
+      TrendPeriod.month => 'm',
+      TrendPeriod.sixMonths => '6m',
+    };
+    return dayNotes.value?.text('trends.$row.$periodKey');
+  }
 
   /// Reads the user's usual ranges for [dayKey]. Any failure is logged and
   /// left as no range, since the page must not depend on it.
@@ -451,6 +473,21 @@ class TrendsController extends GetxController {
         error: error,
       );
       return null;
+    }
+  }
+
+  /// Reads the day's hand notes. Any failure is logged and left as no note,
+  /// since the page must not depend on them.
+  Future<void> _readNotes(String dayKey) async {
+    dayNotes.value = null;
+    try {
+      dayNotes.value = await _notes.fetchDay(dayKey);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Trends notes failed',
+        tag: 'trends',
+        error: error,
+      );
     }
   }
 

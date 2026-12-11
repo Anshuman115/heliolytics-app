@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
@@ -12,12 +13,23 @@ import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
 const _dayKey = '2026-11-30';
 
 class _MockTrendsService extends Mock implements TrendsService {}
+
+class _MockNotesService extends Mock implements NotesService {}
+
+NotesService _stubNotes([DayNotes? dayNotes]) {
+  final notes = _MockNotesService();
+  when(() => notes.fetchDay(any())).thenAnswer(
+    (_) async => dayNotes ?? const DayNotes(dayKey: _dayKey),
+  );
+  return notes;
+}
 
 void main() {
   setUpAll(() => registerFallbackValue(TrendPeriod.day));
@@ -29,7 +41,11 @@ void main() {
         () => service.recoveryDay(any()),
       ).thenAnswer((_) async => _recoveryDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       controller.onInit();
 
       expect(controller.metric.value, TrendsMetric.recovery);
@@ -46,6 +62,7 @@ void main() {
 
       final controller = TrendsController(
         service,
+        notes: _stubNotes(),
         today: () => _dayKey,
         initialMetric: 'spo2',
       );
@@ -61,6 +78,7 @@ void main() {
 
       final controller = TrendsController(
         service,
+        notes: _stubNotes(),
         today: () => _dayKey,
         initialMetric: 'nonsense',
       );
@@ -80,6 +98,7 @@ void main() {
 
       final controller = TrendsController(
         service,
+        notes: _stubNotes(),
         today: () => _dayKey,
         initialMetric: 'nonsense',
       );
@@ -100,7 +119,11 @@ void main() {
         () => service.recoveryDay(any()),
       ).thenAnswer((_) async => _recoveryDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.load();
 
       expect(controller.screenState, TrendsScreenState.recoveryDay);
@@ -130,7 +153,11 @@ void main() {
           ),
         );
 
-        final controller = TrendsController(service, today: () => _dayKey);
+        final controller = TrendsController(
+          service,
+          notes: _stubNotes(),
+          today: () => _dayKey,
+        );
         await controller.load();
 
         expect(controller.hrvDeltaText, '−6');
@@ -183,7 +210,11 @@ void main() {
         ),
       );
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
 
       await controller.selectPeriod(TrendPeriod.week);
       expect(controller.screenState, TrendsScreenState.recoveryWeek);
@@ -211,7 +242,11 @@ void main() {
       final service = _MockTrendsService();
       when(() => service.sleepDay(any())).thenAnswer((_) async => _sleepDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.sleep);
 
       expect(controller.screenState, TrendsScreenState.sleepDay);
@@ -237,7 +272,11 @@ void main() {
         () => service.sleepDay(any()),
       ).thenAnswer((_) async => _sleepDay(truncated: true));
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.sleep);
 
       expect(controller.screenState, TrendsScreenState.sleepStagesPartial);
@@ -256,7 +295,11 @@ void main() {
         ),
       ).thenAnswer((_) async => _sleepTrend());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.sleep);
 
       await controller.selectPeriod(TrendPeriod.week);
@@ -282,7 +325,11 @@ void main() {
         () => service.stressDay(any()),
       ).thenAnswer((_) async => _stressDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.stress);
 
       expect(controller.screenState, TrendsScreenState.stressDay);
@@ -305,7 +352,11 @@ void main() {
         ),
       ).thenAnswer((_) async => _stressTrend());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.stress);
 
       await controller.selectPeriod(TrendPeriod.week);
@@ -330,7 +381,11 @@ void main() {
       final pending = Completer<RecoveryDaySummary>();
       when(() => service.recoveryDay(any())).thenAnswer((_) => pending.future);
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       final load = controller.load();
 
       expect(controller.status.value, LoadStatus.loading);
@@ -346,7 +401,11 @@ void main() {
       final service = _MockTrendsService();
       when(() => service.recoveryDay(any())).thenThrow(StateError('boom'));
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.load();
 
       expect(controller.status.value, LoadStatus.failed);
@@ -359,7 +418,11 @@ void main() {
         () => service.recoveryDay(any()),
       ).thenThrow(const ApiNotConfigured());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.load();
 
       expect(controller.status.value, LoadStatus.notConfigured);
@@ -375,7 +438,11 @@ void main() {
         return _recoveryDay();
       });
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.load();
       expect(controller.screenState, TrendsScreenState.failed);
 
@@ -391,7 +458,11 @@ void main() {
       final service = _MockTrendsService();
       when(() => service.tempDay(any())).thenAnswer((_) async => _tempDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.temp);
 
       expect(controller.screenState, TrendsScreenState.tempDay);
@@ -417,7 +488,11 @@ void main() {
         (call) async => _tempTrend(call.namedArguments[#period] as TrendPeriod),
       );
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.temp);
 
       await controller.selectPeriod(TrendPeriod.week);
@@ -459,7 +534,11 @@ void main() {
       final service = _MockTrendsService();
       when(() => service.loadDay(any())).thenAnswer((_) async => _loadDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.load);
 
       expect(controller.screenState, TrendsScreenState.loadDay);
@@ -483,7 +562,11 @@ void main() {
         (call) async => _loadTrend(call.namedArguments[#period] as TrendPeriod),
       );
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.load);
 
       await controller.selectPeriod(TrendPeriod.week);
@@ -519,7 +602,11 @@ void main() {
         () => service.caloriesDay(any()),
       ).thenAnswer((_) async => _caloriesDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.calories);
 
       expect(controller.screenState, TrendsScreenState.caloriesDay);
@@ -548,7 +635,11 @@ void main() {
             _caloriesTrend(call.namedArguments[#period] as TrendPeriod),
       );
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.calories);
 
       await controller.selectPeriod(TrendPeriod.week);
@@ -583,7 +674,11 @@ void main() {
       final service = _MockTrendsService();
       when(() => service.avgHrDay(any())).thenAnswer((_) async => _avgHrDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.avgHr);
 
       expect(controller.screenState, TrendsScreenState.avgHrDay);
@@ -599,7 +694,11 @@ void main() {
       final service = _MockTrendsService();
       when(() => service.avgHrDay(any())).thenAnswer((_) async => _avgHrDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.avgHr);
 
       for (final period in [
@@ -623,7 +722,11 @@ void main() {
         () => service.efficiencyDay(any()),
       ).thenAnswer((_) async => _efficiencyDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.efficiency);
 
       expect(controller.screenState, TrendsScreenState.efficiencyDay);
@@ -641,7 +744,11 @@ void main() {
         () => service.efficiencyDay(any()),
       ).thenAnswer((_) async => _efficiencyDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.efficiency);
 
       for (final period in [
@@ -665,7 +772,11 @@ void main() {
         () => service.sleepHrsDay(any()),
       ).thenAnswer((_) async => _sleepHrsDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.sleepHrs);
 
       expect(controller.screenState, TrendsScreenState.sleepHrsDay);
@@ -693,7 +804,11 @@ void main() {
             _sleepHrsTrend(call.namedArguments[#period] as TrendPeriod),
       );
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.sleepHrs);
 
       await controller.selectPeriod(TrendPeriod.week);
@@ -727,7 +842,11 @@ void main() {
       final service = _MockTrendsService();
       when(() => service.inBedDay(any())).thenAnswer((_) async => _inBedDay());
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.inBed);
 
       expect(controller.screenState, TrendsScreenState.inBedDay);
@@ -751,7 +870,11 @@ void main() {
             _inBedTrend(call.namedArguments[#period] as TrendPeriod),
       );
 
-      final controller = TrendsController(service, today: () => _dayKey);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        today: () => _dayKey,
+      );
       await controller.selectMetric(TrendsMetric.inBed);
 
       await controller.selectPeriod(TrendPeriod.week);
@@ -768,6 +891,93 @@ void main() {
       await controller.selectPeriod(TrendPeriod.sixMonths);
       expect(controller.screenState, TrendsScreenState.inBedSixMonths);
       expect(controller.dots, hasLength(12));
+    });
+  });
+
+  group('TrendsController notes', () {
+    test('fetches the day notes beside the metric data', () async {
+      final service = _MockTrendsService();
+      when(
+        () => service.recoveryDay(any()),
+      ).thenAnswer((_) async => _recoveryDay());
+      final notes = _MockNotesService();
+      when(() => notes.fetchDay(_dayKey)).thenAnswer(
+        (_) async => const DayNotes(
+          dayKey: _dayKey,
+          notes: {'trends.trends-temp.m': 'steady all month'},
+        ),
+      );
+
+      final controller = TrendsController(
+        service,
+        notes: notes,
+        today: () => _dayKey,
+      );
+      await controller.load();
+
+      expect(controller.dayNotes.value?.dayKey, _dayKey);
+      verify(() => notes.fetchDay(_dayKey)).called(1);
+    });
+
+    test('reads the slot for the selected period and row', () async {
+      final service = _MockTrendsService();
+      when(
+        () => service.recoveryDay(any()),
+      ).thenAnswer((_) async => _recoveryDay());
+      final notes = _MockNotesService();
+      when(() => notes.fetchDay(_dayKey)).thenAnswer(
+        (_) async => const DayNotes(
+          dayKey: _dayKey,
+          notes: {
+            'trends.trends-temp.day': 'in range today',
+            'trends.trends-temp.w': 'steady this week',
+            'trends.trends-temp.m': 'steady all month',
+            'trends.trends-temp.6m': 'steady for months',
+          },
+        ),
+      );
+
+      final controller = TrendsController(
+        service,
+        notes: notes,
+        today: () => _dayKey,
+      );
+      await controller.load();
+
+      expect(controller.noteFor('trends-temp'), 'in range today');
+      controller.period.value = TrendPeriod.week;
+      expect(controller.noteFor('trends-temp'), 'steady this week');
+      controller.period.value = TrendPeriod.month;
+      expect(controller.noteFor('trends-temp'), 'steady all month');
+      controller.period.value = TrendPeriod.sixMonths;
+      expect(controller.noteFor('trends-temp'), 'steady for months');
+      expect(controller.noteFor('trends-load'), isNull);
+    });
+
+    test('a failed notes fetch leaves the note null and the page loads', () async {
+      final service = _MockTrendsService();
+      when(
+        () => service.recoveryDay(any()),
+      ).thenAnswer((_) async => _recoveryDay());
+      final notes = _MockNotesService();
+      when(() => notes.fetchDay(_dayKey)).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        ),
+      );
+
+      final controller = TrendsController(
+        service,
+        notes: notes,
+        today: () => _dayKey,
+      );
+      await controller.load();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.screenState, TrendsScreenState.recoveryDay);
+      expect(controller.dayNotes.value, isNull);
+      expect(controller.noteFor('trends-temp'), isNull);
     });
   });
 }
