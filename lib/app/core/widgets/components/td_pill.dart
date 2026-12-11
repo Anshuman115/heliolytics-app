@@ -35,6 +35,7 @@ class TdPill extends StatelessWidget {
     this.size = PillSize.regular,
     this.onTap,
     this.centered = false,
+    this.labelColor,
   });
 
   final String label;
@@ -50,16 +51,21 @@ class TdPill extends StatelessWidget {
   /// Centres the label when the pill is stretched to a full-width segment.
   final bool centered;
 
+  /// Overrides the tone's label colour, e.g. the muted `well` pill the shared
+  /// Trends frames draw for a day with no reading.
+  final Color? labelColor;
+
   static const double _dotSize = TdSize.sp6;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final (background, foreground) = switch (tone) {
+    final (background, toneForeground) = switch (tone) {
       PillTone.accent => (td.ac, td.onac),
       PillTone.well => (td.well, td.ink),
       PillTone.ink => (td.ink, td.card),
     };
+    final foreground = labelColor ?? toneForeground;
     final vertical = switch (size) {
       PillSize.regular => TdSize.sp6,
       PillSize.action => TdSize.sp8,

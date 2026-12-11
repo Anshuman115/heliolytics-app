@@ -77,6 +77,40 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
+  testWidgets('the accent tone fills the strip and inverts the action', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const TdBanner(
+          icon: TdIcons.triangleAlert,
+          title: "Can't load trends",
+          subtitle: 'Backend did not answer',
+          actionLabel: 'Retry',
+          size: TdBannerSize.problem,
+          tone: TdBannerTone.accent,
+          radius: TdSize.rCard,
+        ),
+      ),
+    );
+
+    final strip = tester.widget<Container>(
+      find
+          .descendant(
+            of: find.byType(TdBanner),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final decoration = strip.decoration! as BoxDecoration;
+    expect(decoration.color, TdColors.lightOn.ac);
+    expect(decoration.borderRadius, BorderRadius.circular(TdSize.rCard));
+    expect(
+      tester.widget<Text>(find.text('Retry')).style!.color,
+      TdColors.lightOn.card,
+    );
+  });
+
   testWidgets('a banner without an action draws no pill', (tester) async {
     await tester.pumpWidget(
       app(

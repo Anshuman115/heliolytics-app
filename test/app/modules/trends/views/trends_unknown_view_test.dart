@@ -33,12 +33,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('?'), findsOneWidget);
     expect(find.text('Unknown metric'), findsOneWidget);
     expect(find.text('This link points nowhere.'), findsOneWidget);
-    expect(find.text('Back to trends'), findsOneWidget);
+    expect(find.text('metric: unknown'), findsOneWidget);
+    expect(find.text('Back to Trends'), findsOneWidget);
 
-    await tester.tap(find.text('Back to trends'));
+    await tester.tap(find.text('Back to Trends'));
     await tester.pumpAndSettle();
 
     expect(find.text('Unknown metric'), findsNothing);

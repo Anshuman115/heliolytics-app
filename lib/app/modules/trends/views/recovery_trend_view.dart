@@ -302,19 +302,19 @@ class RecoveryTrendView extends StatelessWidget {
     return SizedBox(
       height: TdSize.sp13,
       child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        for (final label in _yearTickLabels(trend))
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsXs,
-              fontWeight: TdWeight.fwRegular,
-              color: td.dim,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          for (final label in _yearTickLabels(trend))
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsXs,
+                fontWeight: TdWeight.fwRegular,
+                color: td.dim,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -447,7 +447,7 @@ class RecoveryTrendView extends StatelessWidget {
           subtitle: TrendsCopy.failedSubtitle,
           actionLabel: TrendsCopy.retry,
           onAction: controller.retry,
-          size: TdBannerSize.large,
+          size: TdBannerSize.problem,
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -543,7 +543,7 @@ class RecoveryTrendView extends StatelessWidget {
           subtitle: TrendsCopy.offlineSubtitle(controller.savedCopyTime),
           actionLabel: TrendsCopy.retry,
           onAction: controller.retry,
-          size: TdBannerSize.large,
+          size: TdBannerSize.problem,
         ),
         Opacity(
           opacity: _yearOfflineOpacity,
