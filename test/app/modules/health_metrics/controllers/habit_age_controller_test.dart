@@ -169,7 +169,7 @@ void main() {
     expect(controller.pageState, HabitAgePageState.offline);
     expect(controller.age, 31);
     expect(controller.note, isNull);
-    expect(controller.savedCopyClock, '09:40');
+    expect(controller.savedCopyClock, '09:02');
   });
 
   test('a failed note read leaves the note empty', () async {

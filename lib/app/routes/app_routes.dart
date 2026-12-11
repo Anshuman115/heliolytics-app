@@ -129,6 +129,9 @@ abstract final class Routes {
   /// Health metrics › Your normal, with the same day query.
   static const healthYourNormal = '/health/your-normal';
 
+  /// Health metrics › Habit Age, with the same day query.
+  static const healthHabitAge = '/health/habit-age';
+
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
@@ -150,6 +153,8 @@ abstract final class Routes {
       '$healthRegularity?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String yourNormal(String dayKey) =>
       '$healthYourNormal?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String habitAge(String dayKey) =>
+      '$healthHabitAge?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
 
   /// A link to Sleep times for one session, e.g.

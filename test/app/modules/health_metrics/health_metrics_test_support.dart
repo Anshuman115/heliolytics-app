@@ -595,26 +595,25 @@ class OnYourFeetFixture {
   );
 
   /// The long sitting frame: 6h 05m on feet, longest sit 3h 40m from 13:00.
-  factory OnYourFeetFixture.longSittingDay({
-    String? note = 'move a little',
-  }) => OnYourFeetFixture._(
-    day: OnYourFeetDay(
-      dayKey: healthDayKey,
-      totals: OnYourFeetTotals(
-        walkMin: 80,
-        standMin: 285,
-        runMin: 0,
-        sitMin: 570,
-        onFeetMin: 365,
-        longestSitMin: 220,
-        longestSitStartedAt: healthIst(13, 0),
-        longSit: true,
-      ),
-      coverage: const OnYourFeetCoverage(recordedMin: 935),
-      hourly: _longSittingHours,
-    ),
-    note: note,
-  );
+  factory OnYourFeetFixture.longSittingDay({String? note = 'move a little'}) =>
+      OnYourFeetFixture._(
+        day: OnYourFeetDay(
+          dayKey: healthDayKey,
+          totals: OnYourFeetTotals(
+            walkMin: 80,
+            standMin: 285,
+            runMin: 0,
+            sitMin: 570,
+            onFeetMin: 365,
+            longestSitMin: 220,
+            longestSitStartedAt: healthIst(13, 0),
+            longSit: true,
+          ),
+          coverage: const OnYourFeetCoverage(recordedMin: 935),
+          hourly: _longSittingHours,
+        ),
+        note: note,
+      );
 
   /// The strap off frame: 8h 10m on feet and the 13:00 to 16:00 gap.
   factory OnYourFeetFixture.strapOff({String? note}) => OnYourFeetFixture._(
@@ -627,10 +626,7 @@ class OnYourFeetFixture {
         sitMin: 305,
         onFeetMin: 490,
       ),
-      coverage: const OnYourFeetCoverage(
-        recordedMin: 795,
-        offWristMin: 180,
-      ),
+      coverage: const OnYourFeetCoverage(recordedMin: 795, offWristMin: 180),
       offWrist: [
         OnYourFeetOffWrist(
           startedAt: healthIst(13, 0),
@@ -656,10 +652,8 @@ class OnYourFeetFixture {
   factory OnYourFeetFixture.loading() => OnYourFeetFixture._(pending: true);
 
   /// A failed note read on an otherwise loaded day.
-  factory OnYourFeetFixture.notesFail() => OnYourFeetFixture._(
-    day: OnYourFeetFixture.loaded().day,
-    notesFail: true,
-  );
+  factory OnYourFeetFixture.notesFail() =>
+      OnYourFeetFixture._(day: OnYourFeetFixture.loaded().day, notesFail: true);
 
   final OnYourFeetDay? day;
   final String? note;
@@ -692,9 +686,7 @@ class OnYourFeetFixture {
         ),
       );
     } else {
-      when(() => metrics.fetchOnYourFeet(any())).thenAnswer(
-        (_) async => day!,
-      );
+      when(() => metrics.fetchOnYourFeet(any())).thenAnswer((_) async => day!);
     }
     final controller = OnYourFeetController(
       dayKey: healthDayKey,
@@ -1294,6 +1286,7 @@ class FloorsFixture {
     return controller;
   }
 }
+
 /// The seven nights Pen's chart draws, newest last, ending on [healthDayKey]:
 /// 22:59 to 23:55 the evening before, up between 06:39 and 07:11.
 List<RegularityNight> _regularityNights({int count = 7}) {
@@ -1772,32 +1765,27 @@ class HabitAgeFixture {
   );
 
   /// 18 of 30 worn days: the first estimate is still building.
-  factory HabitAgeFixture.building({
-    String? note = 'learning you',
-  }) => HabitAgeFixture._(
-    week: const HabitAgeWeek(
-      weekStart: healthDayKey,
-      withheld: 'building',
-      nextUpdate: '2026-12-06',
-      wornDays: HabitAgeCoverage(n: 18, of: 30),
-    ),
-    note: note,
-    profileDetails: _habitAgeProfile,
-  );
+  factory HabitAgeFixture.building({String? note = 'learning you'}) =>
+      HabitAgeFixture._(
+        week: const HabitAgeWeek(
+          weekStart: healthDayKey,
+          withheld: 'building',
+          nextUpdate: '2026-12-06',
+          wornDays: HabitAgeCoverage(n: 18, of: 30),
+        ),
+        note: note,
+        profileDetails: _habitAgeProfile,
+      );
 
   /// 12 of 20 full days and 5 of 7 sleep nights.
   factory HabitAgeFixture.notEnoughData({
     String? note = 'give it a few days',
   }) => HabitAgeFixture._(
     week: const HabitAgeWeek(
-      weekStart: healthDayKey,
+      weekStart: '2026-11-23',
       withheld: 'not_enough_data',
       habits: [
-        HabitAgeHabit(
-          key: 'rhr',
-          label: 'Resting HR',
-          reason: 'More nights',
-        ),
+        HabitAgeHabit(key: 'rhr', label: 'Resting HR', reason: 'More nights'),
       ],
       fullDays: HabitAgeCoverage(n: 12, of: 20),
       sleepNights: HabitAgeCoverage(n: 5, of: 7),
@@ -1807,16 +1795,15 @@ class HabitAgeFixture {
   );
 
   /// Birth date and sex both missing.
-  factory HabitAgeFixture.needsProfile({
-    String? note = 'two quick adds',
-  }) => HabitAgeFixture._(
-    week: const HabitAgeWeek(
-      weekStart: healthDayKey,
-      withheld: 'needs_profile',
-    ),
-    note: note,
-    profileDetails: const UserProfileDetails(),
-  );
+  factory HabitAgeFixture.needsProfile({String? note = 'two quick adds'}) =>
+      HabitAgeFixture._(
+        week: const HabitAgeWeek(
+          weekStart: healthDayKey,
+          withheld: 'needs_profile',
+        ),
+        note: note,
+        profileDetails: const UserProfileDetails(),
+      );
 
   factory HabitAgeFixture.failed() => HabitAgeFixture._(failing: true);
 
@@ -1828,7 +1815,7 @@ class HabitAgeFixture {
     return HabitAgeFixture._(
       week: fixture.week,
       profileDetails: fixture.profileDetails,
-      offlineAt: healthIst(9, 40),
+      offlineAt: healthIst(9, 2),
     );
   }
 
