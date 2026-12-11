@@ -164,7 +164,7 @@ StressTrendSummary stressTrendFixture(TrendPeriod period) => switch (period) {
       35,
     ]),
   ),
-  TrendPeriod.sixMonths => StressTrendSummary(
+  TrendPeriod.sixMonths || TrendPeriod.year => StressTrendSummary(
     fromDayKey: '2026-06-04',
     toDayKey: recoveryDayKey,
     today: 32,

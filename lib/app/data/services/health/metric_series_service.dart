@@ -3,12 +3,29 @@ import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/temp_sample.dart';
+import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
-/// Continuous metrics from `/api/metrics/series`, `/hr` and `/temperature`.
+/// Continuous metrics from `/api/metrics/series`, `/hr` and `/temperature`,
+/// and the yearly trend from `/api/metrics/{id}/trend`.
 class MetricSeriesService extends ApiService {
   MetricSeriesService(super.config, {super.dio, super.policy, super.signer});
+
+  /// Route fixture for [fetchYearTrend], used only on a 404 without an error
+  /// body.
+  static const String yearTrendFixture = 'metrics-year-trend';
+
+  /// The 52 weekly averages for one metric over the last 12 months.
+  Future<YearTrend> fetchYearTrend(String metricId) async {
+    final path = '/api/metrics/$metricId/trend';
+    final data = await getJsonObjectOrFixture(
+      path,
+      query: {'range': 'year'},
+      fixture: yearTrendFixture,
+    );
+    return parseModel(path, () => YearTrend.fromJson(data));
+  }
 
   Future<List<HealthSample>> fetchSeriesForDay(String dayKey) =>
       fetchSeriesRange(from: dayKey, to: dayKey);

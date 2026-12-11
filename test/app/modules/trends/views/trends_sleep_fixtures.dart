@@ -187,7 +187,7 @@ SleepTrendSummary sleepTrendFixture(TrendPeriod period) => switch (period) {
       76,
     ]),
   ),
-  TrendPeriod.sixMonths => SleepTrendSummary(
+  TrendPeriod.sixMonths || TrendPeriod.year => SleepTrendSummary(
     fromDayKey: '2026-06-04',
     toDayKey: recoveryDayKey,
     today: 86,

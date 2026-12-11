@@ -41,6 +41,7 @@ class LoadTrendView extends StatelessWidget {
       TrendPeriod.week ||
       TrendPeriod.month ||
       TrendPeriod.sixMonths => _range(context),
+      TrendPeriod.year => _range(context),
     };
   }
 
@@ -314,6 +315,7 @@ class LoadTrendView extends StatelessWidget {
     TrendPeriod.week => '7-DAY AVG',
     TrendPeriod.month => '30-DAY AVG',
     TrendPeriod.sixMonths => '6-MONTH AVG',
+    TrendPeriod.year => '6-MONTH AVG',
     TrendPeriod.day => 'TODAY',
   };
 
