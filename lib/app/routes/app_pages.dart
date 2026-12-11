@@ -43,6 +43,8 @@ import 'package:heliolytics/app/modules/preferences/bindings/preferences_binding
 import 'package:heliolytics/app/modules/preferences/views/preferences_view.dart';
 import 'package:heliolytics/app/modules/appearance/bindings/appearance_binding.dart';
 import 'package:heliolytics/app/modules/appearance/views/appearance_view.dart';
+import 'package:heliolytics/app/modules/hrv_detail/bindings/hrv_detail_binding.dart';
+import 'package:heliolytics/app/modules/hrv_detail/views/hrv_detail_view.dart';
 import 'package:heliolytics/app/modules/night/bindings/night_binding.dart';
 import 'package:heliolytics/app/modules/night/views/night_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
@@ -176,6 +178,11 @@ abstract final class AppPages {
       Routes.nightPattern,
       () => const NightView(),
       binding: NightBinding(),
+    ),
+    _page(
+      Routes.hrvPattern,
+      () => const HrvDetailView(),
+      binding: HrvDetailBinding(),
     ),
     _page(
       Routes.stressPattern,

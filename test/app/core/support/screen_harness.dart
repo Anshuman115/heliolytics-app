@@ -101,11 +101,14 @@ class _Capture {
 /// `tool/pen_compare_screens.sh`. Tagged `pen`, so the normal suite skips
 /// them. The builder runs inside each test body, so it may `Get.put` fakes.
 /// [beforeCapture] runs after the first frame, for a frame that Pen draws at a
-/// scrolled position; the stem lets it act on that state only.
+/// scrolled position; the stem lets it act on that state only. [dayState] pins
+/// the day's tone when the export's own theme metadata disagrees with the
+/// frame, as the sync failed frame does.
 void screenCaptureTests(
   String pageRow,
   Map<String, Widget Function()> states, {
   Future<void> Function(WidgetTester tester, String stem)? beforeCapture,
+  TdDayState? dayState,
 }) {
   final exportsDir = _exportsDir();
   final captures = <_Capture>[];
@@ -125,7 +128,7 @@ void screenCaptureTests(
           _Capture(
             entry.key,
             TdMode.values.byName(theme['mode'] as String),
-            _dayStateFrom(theme['state']),
+            dayState ?? _dayStateFrom(theme['state']),
             _frameSize(root),
           ),
         );
