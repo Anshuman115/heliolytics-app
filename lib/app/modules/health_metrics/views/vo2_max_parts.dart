@@ -211,42 +211,43 @@ class Vo2MaxChartCard extends StatelessWidget {
                 ),
             ],
           ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onSources,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: td.line)),
-              ),
-              child: Row(
-                spacing: TdSize.sp12,
-                children: [
-                  Icon(TdIcons.footprints, size: TdSize.sp20, color: td.acx),
-                  Text(
-                    Vo2MaxCopy.chartCaption,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBodyLg,
-                      fontWeight: TdWeight.fwMedium,
-                      color: td.ink,
+          if (controller.sources.isNotEmpty)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onSources,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: td.line)),
+                ),
+                child: Row(
+                  spacing: TdSize.sp12,
+                  children: [
+                    Icon(TdIcons.footprints, size: TdSize.sp20, color: td.acx),
+                    Text(
+                      Vo2MaxCopy.chartCaption,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBodyLg,
+                        fontWeight: TdWeight.fwMedium,
+                        color: td.ink,
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    Vo2MaxCopy.runsCount(controller.runsCount),
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBody,
-                      fontWeight: TdWeight.fwRegular,
-                      color: td.mut,
+                    const Spacer(),
+                    Text(
+                      Vo2MaxCopy.runsCount(controller.runsCount),
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsBody,
+                        fontWeight: TdWeight.fwRegular,
+                        color: td.mut,
+                      ),
                     ),
-                  ),
-                  Icon(TdIcons.chevronRight, size: TdSize.sp16, color: td.mut),
-                ],
+                    Icon(TdIcons.chevronRight, size: TdSize.sp16, color: td.mut),
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -536,8 +537,18 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
               ),
             ],
           ),
-          for (var index = 0; index < controller.sources.length; index++)
-            _sourceRow(context, controller.sources[index], first: index == 0),
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              itemCount: controller.sources.length,
+              itemBuilder: (context, index) => _sourceRow(
+                context,
+                controller.sources[index],
+                first: index == 0,
+              ),
+            ),
+          ),
           _label(context, TdIcons.heartPulse, Vo2MaxCopy.heartRateAgainstPace),
           _label(context, TdIcons.smartphone, Vo2MaxCopy.paceNeedsGps),
           GestureDetector(

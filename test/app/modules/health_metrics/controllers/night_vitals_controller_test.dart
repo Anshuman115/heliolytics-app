@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/night_vitals.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/night_vitals_controller.dart';
@@ -95,16 +96,74 @@ void main() {
     expect(controller.dayLabel, 'Sun 29 Nov');
   });
 
+  test('next day with a failed note read keeps no old note', () async {
+    final fixture = NightVitalsFixture.lines();
+    when(() => fixture.sleep.fetchNightVitals(any()))
+        .thenAnswer((_) async => fixture.night!);
+    when(() => fixture.notes.fetchDay('2026-11-30')).thenAnswer(
+      (_) async =>
+          healthNotes('settled early', slot: NightVitalsController.noteSlot),
+    );
+    when(() => fixture.notes.fetchDay('2026-11-29')).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/notes',
+      ),
+    );
+    final controller = NightVitalsController(
+      dayKey: healthDayKey,
+      sleep: fixture.sleep,
+      notes: fixture.notes,
+      connectivity: fixture.connectivity,
+    );
+
+    await controller.load();
+    expect(controller.note, 'settled early');
+
+    await controller.setDay('2026-11-29');
+
+    expect(controller.status.value, LoadStatus.ready);
+    expect(controller.hrMin, 47);
+    expect(controller.note, isNull);
+  });
+
+  test('a late note for an old day never replaces the new day note', () async {
+    final fixture = NightVitalsFixture.lines();
+    final oldNotes = Completer<DayNotes>();
+    when(() => fixture.notes.fetchDay('2026-11-30'))
+        .thenAnswer((_) => oldNotes.future);
+    when(() => fixture.notes.fetchDay('2026-11-29')).thenAnswer(
+      (_) async =>
+          healthNotes('fresh note', slot: NightVitalsController.noteSlot),
+    );
+    when(() => fixture.sleep.fetchNightVitals(any()))
+        .thenAnswer((_) async => fixture.night!);
+    final controller = NightVitalsController(
+      dayKey: healthDayKey,
+      sleep: fixture.sleep,
+      notes: fixture.notes,
+      connectivity: fixture.connectivity,
+    );
+
+    final staleLoad = controller.load();
+    await controller.setDay('2026-11-29');
+    oldNotes.complete(
+      healthNotes('old note', slot: NightVitalsController.noteSlot),
+    );
+    await staleLoad;
+
+    expect(controller.dayKey.value, '2026-11-29');
+    expect(controller.note, 'fresh note');
+  });
+
   test('a late reply for an old day never replaces the new day', () async {
     final fixture = NightVitalsFixture.lines();
     final old = Completer<NightVitals>();
     final fresh = Completer<NightVitals>();
-    when(
-      () => fixture.sleep.fetchNightVitals('2026-11-30'),
-    ).thenAnswer((_) => old.future);
-    when(
-      () => fixture.sleep.fetchNightVitals('2026-11-29'),
-    ).thenAnswer((_) => fresh.future);
+    when(() => fixture.sleep.fetchNightVitals('2026-11-30'))
+        .thenAnswer((_) => old.future);
+    when(() => fixture.sleep.fetchNightVitals('2026-11-29'))
+        .thenAnswer((_) => fresh.future);
     when(() => fixture.notes.fetchDay(any())).thenAnswer(
       (_) async => healthNotes(null, slot: NightVitalsController.noteSlot),
     );
@@ -134,12 +193,10 @@ void main() {
     final fixture = NightVitalsFixture.lines();
     final old = Completer<NightVitals>();
     final fresh = Completer<NightVitals>();
-    when(
-      () => fixture.sleep.fetchNightVitals('2026-11-30'),
-    ).thenAnswer((_) => old.future);
-    when(
-      () => fixture.sleep.fetchNightVitals('2026-11-29'),
-    ).thenAnswer((_) => fresh.future);
+    when(() => fixture.sleep.fetchNightVitals('2026-11-30'))
+        .thenAnswer((_) => old.future);
+    when(() => fixture.sleep.fetchNightVitals('2026-11-29'))
+        .thenAnswer((_) => fresh.future);
     when(() => fixture.notes.fetchDay(any())).thenAnswer(
       (_) async => healthNotes(null, slot: NightVitalsController.noteSlot),
     );

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/night_vitals_view.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -123,7 +124,7 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('LOWEST HEART RATE'), findsOneWidget);
       expect(find.text('Nothing to show.'), findsOneWidget);
-      expect(find.text('check your connection'), findsOneWidget);
+      expect(find.text(HealthMetricsCopy.cloudIsQuiet), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -137,6 +138,24 @@ void main() {
       expect(find.text('Lowest at 03:40'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('an online server failure does not blame the connection', (
+      tester,
+    ) async {
+      await _pump(tester, NightVitalsFixture.failed(), mode: mode);
+
+      expect(find.text(HealthMetricsCopy.cloudIsQuiet), findsOneWidget);
+      expect(find.text('check your connection'), findsNothing);
+    });
+
+    testWidgets('an offline failure blames the connection', (tester) async {
+      final fixture = NightVitalsFixture.failed();
+      fixture.connectivity.offline.value = true;
+      await _pump(tester, fixture, mode: mode);
+
+      expect(find.text('check your connection'), findsOneWidget);
+      expect(find.text(HealthMetricsCopy.cloudIsQuiet), findsNothing);
     });
   }
 }

@@ -78,16 +78,31 @@ void main() {
     final controller = await _load(Vo2MaxFixture.value());
 
     expect(controller.pageState, Vo2MaxPageState.value);
+    expect(controller.sourceSheetOpen.value, isFalse);
 
     controller.openSourceSheet();
-    expect(controller.pageState, Vo2MaxPageState.sourceSheet);
-
-    controller.closeSourceSheet();
+    expect(controller.sourceSheetOpen.value, isTrue);
     expect(controller.pageState, Vo2MaxPageState.value);
 
+    controller.closeSourceSheet();
+    expect(controller.sourceSheetOpen.value, isFalse);
+
     controller.toggleSourceSheet();
-    expect(controller.pageState, Vo2MaxPageState.sourceSheet);
+    expect(controller.sourceSheetOpen.value, isTrue);
     expect(controller.sources, hasLength(4));
+
+    controller.toggleSourceSheet();
+    expect(controller.sourceSheetOpen.value, isFalse);
+  });
+
+  test('the source sheet stays closed with no sources', () async {
+    final controller = await _load(Vo2MaxFixture.noEstimate());
+
+    controller.openSourceSheet();
+    expect(controller.sourceSheetOpen.value, isFalse);
+
+    controller.toggleSourceSheet();
+    expect(controller.sourceSheetOpen.value, isFalse);
   });
 
   test('a day with no estimate keeps the scale and drops the value', () async {
@@ -126,6 +141,20 @@ void main() {
       expect(controller.missingProfileFields, isEmpty);
     },
   );
+
+  test('needs profile still opens the sources over the banner', () async {
+    final controller = await _load(Vo2MaxFixture.needsProfile());
+
+    expect(controller.pageState, Vo2MaxPageState.needsProfile);
+
+    controller.openSourceSheet();
+    expect(controller.sourceSheetOpen.value, isTrue);
+    expect(controller.pageState, Vo2MaxPageState.needsProfile);
+
+    controller.closeSourceSheet();
+    expect(controller.pageState, Vo2MaxPageState.needsProfile);
+    expect(controller.needsProfile, isTrue);
+  });
 
   test('an incomplete profile lists its missing fields', () async {
     final controller = await _load(Vo2MaxFixture.profileMissing());
@@ -222,14 +251,12 @@ void main() {
     when(() => notes.fetchDay(any())).thenAnswer(
       (_) async => healthNotes(null, slot: Vo2MaxController.noteSlot),
     );
-    when(
-      () => profileService.fetchProfile(),
-    ).thenAnswer((_) async => healthProfile());
+    when(() => profileService.fetchProfile())
+        .thenAnswer((_) async => healthProfile());
     final slow = Completer<Vo2MaxDay>();
     when(() => health.fetchVo2Max('2026-11-29')).thenAnswer((_) => slow.future);
-    when(
-      () => health.fetchVo2Max(healthDayKey),
-    ).thenAnswer((_) async => healthVo2Max());
+    when(() => health.fetchVo2Max(healthDayKey))
+        .thenAnswer((_) async => healthVo2Max());
     final controller = Vo2MaxController(
       dayKey: '2026-11-29',
       healthMetrics: health,
@@ -252,7 +279,7 @@ void main() {
     final controller = await _load(Vo2MaxFixture.value());
 
     controller.openSourceSheet();
-    expect(controller.pageState, Vo2MaxPageState.sourceSheet);
+    expect(controller.sourceSheetOpen.value, isTrue);
 
     await controller.setDay('2026-11-29');
 

@@ -299,6 +299,10 @@ class RecoveryContributorsController extends GetxController {
     return count == 0 ? null : total / count;
   }
 
+  /// True when the phone reports no network; the failed notice reads it to
+  /// pick its line.
+  bool get phoneOffline => _connectivity.offline.value;
+
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
@@ -352,6 +356,9 @@ class RecoveryContributorsController extends GetxController {
     status.value = LoadStatus.loading;
     final key = dayKey.value;
     yourNormal.value = null;
+    // The note describes one day; a note for another day is never shown
+    // beside this one's contributors.
+    if (dayNotes.value?.dayKey != key) dayNotes.value = null;
     final notes = _readNotes(key, generation);
     final normal = _readNormal(key, generation);
     try {

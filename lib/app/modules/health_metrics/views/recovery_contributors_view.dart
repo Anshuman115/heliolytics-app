@@ -27,8 +27,9 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
     return Obx(() {
       final state = controller.pageState;
       final note = switch (state) {
-        RecoveryContributorsPageState.failed =>
-          RecoveryContributorsCopy.checkConnection,
+        RecoveryContributorsPageState.failed => controller.phoneOffline
+            ? RecoveryContributorsCopy.checkConnection
+            : HealthMetricsCopy.cloudIsQuiet,
         RecoveryContributorsPageState.offline =>
           RecoveryContributorsCopy.savedCopy,
         RecoveryContributorsPageState.loading => null,
@@ -403,6 +404,9 @@ class _DetailHeroCard extends StatelessWidget {
     final td = context.td;
     final row = controller.detailRow;
     final effect = RecoveryContributorsCopy.effect(row?.effect);
+    final reading = row?.value == null
+        ? null
+        : RecoveryContributorsCopy.reading(row!.name, row.value!);
     return Container(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
@@ -427,42 +431,53 @@ class _DetailHeroCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: TdSize.sp6,
-                  children: [
-                    Text(
-                      row?.value == null
-                          ? RecoveryContributorsCopy.dash
-                          : RecoveryContributorsCopy.number(row!.value!),
-                      style: TextStyle(
-                        fontFamily: TdFont.fontSans,
-                        fontSize: TdSize.fsHero,
-                        fontWeight: TdWeight.fwBold,
-                        letterSpacing: -5,
-                        height: 0.95,
-                        color: td.ink,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: TdSize.sp6),
-                      child: Text(
-                        _unit(row?.name),
-                        style: TextStyle(
-                          fontFamily: TdFont.fontSans,
-                          fontSize: TdSize.fsTitleSm,
-                          fontWeight: TdWeight.fwSemibold,
-                          color: td.mut,
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    spacing: TdSize.sp6,
+                    children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.bottomLeft,
+                          child: Text(
+                            reading?.number ?? RecoveryContributorsCopy.dash,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsHero,
+                              fontWeight: TdWeight.fwBold,
+                              letterSpacing: -5,
+                              height: 0.95,
+                              color: td.ink,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      if (reading != null && reading.unit.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: TdSize.sp6),
+                          child: Text(
+                            reading.unit,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsTitleSm,
+                              fontWeight: TdWeight.fwSemibold,
+                              color: td.mut,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 if (effect != null)
-                  TdPill(
-                    label: effect,
-                    icon: TdIcons.arrowUpRight,
-                    size: PillSize.action,
+                  Padding(
+                    padding: const EdgeInsets.only(left: TdSize.sp8),
+                    child: TdPill(
+                      label: effect,
+                      icon: TdIcons.arrowUpRight,
+                      size: PillSize.action,
+                    ),
                   ),
               ],
             ),
@@ -479,13 +494,6 @@ class _DetailHeroCard extends StatelessWidget {
       ),
     );
   }
-
-  static String _unit(String? name) => switch (name) {
-    'hrv' => RecoveryContributorsCopy.unitMs,
-    'sleeping_hr' => RecoveryContributorsCopy.unitBpm,
-    'resp_rate' => RecoveryContributorsCopy.unitRpm,
-    _ => '',
-  };
 }
 
 class _WeekCard extends StatelessWidget {

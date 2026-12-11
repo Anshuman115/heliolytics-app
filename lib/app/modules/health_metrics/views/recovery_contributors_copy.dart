@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 
 /// Every word and number format on the Recovery contributors row. Pen's
@@ -72,17 +73,25 @@ abstract final class RecoveryContributorsCopy {
   static String normalBand(double low, double high) =>
       'Normal ${number(low)}\u2013${number(high)}';
 
+  /// One contributor's reading, formatted once for the list row and the
+  /// detail hero. [ContributorReading.text] is the row's text; the hero draws
+  /// [ContributorReading.number] and [ContributorReading.unit] apart.
+  static ContributorReading reading(String name, double value) =>
+      switch (name) {
+        'hrv' => ContributorReading(number(value), unitMs),
+        'sleeping_hr' => ContributorReading(number(value), unitBpm),
+        'sleep' || 'hrv_balance' => ContributorReading(
+          formatHoursMinutes(value.round()),
+        ),
+        'skin_temp' => ContributorReading(_signedNumber(value), degree),
+        'resp_rate' => ContributorReading(number(value), unitRpm),
+        'blood_oxygen' => ContributorReading(number(value), unitPercent),
+        'heart_settled' => ContributorReading(clock(value.round())),
+        _ => ContributorReading(number(value)),
+      };
+
   /// The value column's text for one contributor.
-  static String value(String name, double value) => switch (name) {
-    'hrv' => '${number(value)} $unitMs',
-    'sleeping_hr' => '${number(value)} $unitBpm',
-    'sleep' || 'hrv_balance' => duration(value.round()),
-    'skin_temp' => signedTemperature(value),
-    'resp_rate' => '${number(value)} $unitRpm',
-    'blood_oxygen' => '${number(value)}$unitPercent',
-    'heart_settled' => clock(value.round()),
-    _ => number(value),
-  };
+  static String value(String name, double value) => reading(name, value).text;
 
   /// The related row's value: a score or a rate as the server sent it.
   static String relatedValue(String name, double value) => switch (name) {
@@ -99,18 +108,11 @@ abstract final class RecoveryContributorsCopy {
     return value.toStringAsFixed(1);
   }
 
-  /// `+0.1°`, `−0.2°`: the sign Pen keeps on a temperature.
-  static String signedTemperature(double value) {
+  /// `+0.1`, `−0.2`: the sign Pen keeps on a temperature.
+  static String _signedNumber(double value) {
     final magnitude = number(value.abs());
     final sign = value < 0 ? '\u2212' : '+';
-    return '$sign$magnitude$degree';
-  }
-
-  /// `7h 46m`, `46m`: an asleep duration.
-  static String duration(int minutes) {
-    if (minutes < 60) return '${minutes}m';
-    final hours = minutes ~/ 60;
-    return '${hours}h ${(minutes % 60).toString().padLeft(2, '0')}m';
+    return '$sign$magnitude';
   }
 
   /// `23:34`, a minute of the day.
@@ -146,4 +148,21 @@ abstract final class RecoveryContributorsCopy {
     'Sa',
     'Su',
   ];
+}
+
+/// One contributor's reading as the row and the detail hero draw it: the
+/// number text and the unit after it.
+class ContributorReading {
+  const ContributorReading(this.number, [this.unit = '']);
+
+  final String number;
+  final String unit;
+
+  /// The row's text: a percent or degree sign follows the number, every
+  /// other unit takes a space.
+  String get text => switch (unit) {
+    '' => number,
+    '%' || '\u00b0' => '$number$unit',
+    _ => '$number $unit',
+  };
 }

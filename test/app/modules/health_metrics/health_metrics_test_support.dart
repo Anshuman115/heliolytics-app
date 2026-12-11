@@ -170,6 +170,7 @@ Vo2MaxDay healthVo2Max({
   String? reason,
   bool withBand = true,
   bool withScale = true,
+  List<Vo2MaxSource>? sources,
 }) => Vo2MaxDay(
   dayKey: healthDayKey,
   value: value,
@@ -183,7 +184,7 @@ Vo2MaxDay healthVo2Max({
       : null,
   fitnessAgeYears: value == null ? null : 34,
   reason: reason,
-  sources: value == null ? const [] : healthVo2Sources(),
+  sources: value == null ? const [] : sources ?? healthVo2Sources(),
   totals30: value == null ? const [] : healthVo2Totals(),
 );
 
@@ -1949,7 +1950,7 @@ class YourNormalFixture {
 const List<HabitAgeHabit> _habitAgeHabits = [
   HabitAgeHabit(key: 'strength', label: 'Strength', effectYears: 0),
   HabitAgeHabit(
-    key: 'vo2',
+    key: 'vo2max',
     label: 'VO2 max',
     effectYears: -1.0,
     input: '46 ml/kg/min',
@@ -2059,6 +2060,15 @@ class HabitAgeFixture {
         note: note,
         profileDetails: const UserProfileDetails(),
       );
+
+  /// Sex missing, birth date present, and no hand note: one Add row.
+  factory HabitAgeFixture.oneFieldGap() => HabitAgeFixture._(
+    week: const HabitAgeWeek(
+      weekStart: healthDayKey,
+      withheld: 'needs_profile',
+    ),
+    profileDetails: UserProfileDetails(birthDate: DateTime.utc(1992, 6, 15)),
+  );
 
   factory HabitAgeFixture.failed() => HabitAgeFixture._(failing: true);
 
@@ -2595,6 +2605,20 @@ class Vo2MaxFixture {
     ),
     note: note,
     profileDetails: healthProfile(withBirthDate: false),
+  );
+
+  /// A full value with ten runs behind it, more than the sheet fits whole.
+  factory Vo2MaxFixture.manySources() => Vo2MaxFixture._(
+    day: healthVo2Max(
+      sources: [
+        for (var index = 0; index < 10; index++)
+          Vo2MaxSource(
+            dayKey: shiftDayKey(healthDayKey, -index * 3),
+            value: 46.4 - index * 0.2,
+            sportName: index.isEven ? 'Run' : 'Brisk walk',
+          ),
+      ],
+    ),
   );
 
   /// A full value with a profile that has no birth date.
