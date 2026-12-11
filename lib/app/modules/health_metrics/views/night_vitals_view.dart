@@ -279,18 +279,12 @@ class _NoNightHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 const _PendingNumber(width: 80),
-                Container(
-                  foregroundDecoration: BoxDecoration(
-                    border: Border.all(color: td.df),
-                    borderRadius: BorderRadius.circular(TdSize.rPill),
-                  ),
-                  child: TdPill(
-                    label: NightVitalsCopy.noReading,
-                    icon: TdIcons.heart,
-                    size: PillSize.action,
-                    fillColor: Colors.transparent,
-                    labelColor: td.mut,
-                  ),
+                TdPill(
+                  label: NightVitalsCopy.noReading,
+                  icon: TdIcons.heart,
+                  size: PillSize.action,
+                  fillColor: Colors.transparent,
+                  labelColor: td.mut,
                 ),
               ],
             ),
