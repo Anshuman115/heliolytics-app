@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
@@ -10,8 +11,12 @@ import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
+import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
+import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
@@ -20,12 +25,16 @@ import 'package:heliolytics/app/data/services/health/health_metrics_service.dart
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/heart_points_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/on_your_feet_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/regularity_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/your_normal_controller.dart';
 
 /// The day every fixture draws: Monday 30 November 2026 in Pen.
 const String healthDayKey = '2026-11-30';
@@ -62,6 +71,10 @@ class MockSleepService extends Mock implements SleepService {}
 class MockNotesService extends Mock implements NotesService {}
 
 class MockDailyMetricsService extends Mock implements DailyMetricsService {}
+
+class MockYourNormalService extends Mock implements YourNormalService {}
+
+class MockTrendsService extends Mock implements TrendsService {}
 
 DayNotes healthNotes(String? note, {String slot = EnergyController.noteSlot}) =>
     DayNotes(
@@ -1273,5 +1286,407 @@ class FloorsFixture {
     );
     Get.put(controller);
     return controller;
+  }
+}
+/// The seven nights Pen's chart draws, newest last, ending on [healthDayKey]:
+/// 22:59 to 23:55 the evening before, up between 06:39 and 07:11.
+List<RegularityNight> _regularityNights({int count = 7}) {
+  const onsets = [
+    '22:59',
+    '23:10',
+    '23:55',
+    '23:41',
+    '23:21',
+    '22:51',
+    '23:05',
+  ];
+  const wakes = ['06:44', '06:55', '07:11', '06:52', '06:41', '06:39', '06:50'];
+  return [
+    for (var offset = count - 1; offset >= 0; offset--)
+      RegularityNight(
+        dayKey: shiftDayKey(healthDayKey, -offset),
+        onset: onsets[offset % onsets.length],
+        wake: wakes[offset % wakes.length],
+        score: 78 - (count - 1 - offset),
+      ),
+  ];
+}
+
+/// One night of the 30-night strip per day, oldest first: Pen's own mix of
+/// regular, fair and irregular scores, 70 and up being regular.
+List<RegularityNightScore> _regularitySeries(int count) => _seriesFrom(
+  healthDayKey,
+  count >= 30 ? _penScores : List<int>.filled(count, 78),
+);
+
+/// A strip of [scores] (oldest first) ending on [dayKey].
+List<RegularityNightScore> _seriesFrom(String dayKey, List<int> scores) => [
+  for (var index = 0; index < scores.length; index++)
+    RegularityNightScore(
+      dayKey: shiftDayKey(dayKey, index - scores.length + 1),
+      score: scores[index],
+    ),
+];
+
+/// The 30 cells of Pen's index frame, oldest first: 78 regular, 52 fair and
+/// 41 irregular.
+const List<int> _penScores = [
+  52, 78, 52, 78, 78, 52, 52, 52, 78, 78, //
+  52, 41, 52, 78, 78, 78, 52, 52, 78, 52, //
+  52, 78, 78, 78, 52, 52, 78, 78, 52, 78, //
+];
+
+/// The day the irregular frame ends on: a Thursday, as its labels read.
+const String _irregularDayKey = '2026-12-10';
+
+/// The nights Pen's irregular frame draws, newest first: the second half of
+/// the week moves by hours.
+List<RegularityNight> _irregularNights() {
+  const onsets = [
+    '00:47',
+    '21:50',
+    '00:47',
+    '02:10',
+    '22:31',
+    '01:20',
+    '23:10',
+  ];
+  const wakes = ['06:50', '06:11', '08:30', '09:00', '06:49', '08:40', '06:50'];
+  return [
+    for (var offset = 6; offset >= 0; offset--)
+      RegularityNight(
+        dayKey: shiftDayKey(_irregularDayKey, -offset),
+        onset: onsets[offset],
+        wake: wakes[offset],
+        score: 41,
+      ),
+  ];
+}
+
+/// The 30 cells of Pen's irregular frame, oldest first.
+const List<int> _irregularScores = [
+  52, 78, 52, 78, 78, 52, 52, 52, 78, 78, //
+  52, 41, 52, 78, 52, 52, 52, 41, 52, 41, //
+  52, 41, 52, 41, 52, 52, 41, 41, 41, 78, //
+];
+
+/// Builds the Regularity data for one Pen state over mock services.
+class RegularityFixture {
+  RegularityFixture._({
+    this.day,
+    this.dayKey = healthDayKey,
+    this.note,
+    this.failing = false,
+    this.pending = false,
+    this.offlineAt,
+    this.notesFail = false,
+  });
+
+  /// 84, the regular band, with the frame's usual times.
+  factory RegularityFixture.index({String? note = 'steady bedtimes'}) =>
+      RegularityFixture._(
+        day: RegularityDay(
+          dayKey: healthDayKey,
+          index: 84,
+          nightsUsed: 28,
+          minNights: 5,
+          usual: const RegularityUsual(onset: '23:05', wake: '06:50'),
+          nights: _regularityNights(),
+          series30: _regularitySeries(30),
+        ),
+        note: note,
+      );
+
+  /// 41, the irregular band, with the night that moved.
+  factory RegularityFixture.irregular({String? note = 'bedtime moved 3h'}) =>
+      RegularityFixture._(
+        dayKey: _irregularDayKey,
+        day: RegularityDay(
+          dayKey: _irregularDayKey,
+          index: 41,
+          nightsUsed: 28,
+          minNights: 5,
+          usual: const RegularityUsual(onset: '23:05', wake: '06:50'),
+          nights: _irregularNights(),
+          series30: _seriesFrom(_irregularDayKey, _irregularScores),
+        ),
+        note: note,
+      );
+
+  /// 3 of 5 nights: no index yet.
+  factory RegularityFixture.notEnoughNights({
+    String? note = 'learning your rhythm',
+  }) => RegularityFixture._(
+    day: RegularityDay(
+      dayKey: healthDayKey,
+      nightsUsed: 3,
+      minNights: 5,
+      usual: const RegularityUsual(onset: '23:05', wake: '06:50'),
+      nights: _regularityNights(count: 3),
+      series30: _regularitySeries(3),
+    ),
+    note: note,
+  );
+
+  factory RegularityFixture.failed() => RegularityFixture._(failing: true);
+
+  factory RegularityFixture.loading() => RegularityFixture._(pending: true);
+
+  /// The saved copy from 09:40, with the frame's 84.
+  factory RegularityFixture.offline() {
+    final fixture = RegularityFixture.index(note: null);
+    return RegularityFixture._(day: fixture.day, offlineAt: healthIst(9, 40));
+  }
+
+  /// A failed note read on an otherwise loaded day.
+  factory RegularityFixture.notesFail() {
+    final fixture = RegularityFixture.index(note: null);
+    return RegularityFixture._(day: fixture.day, notesFail: true);
+  }
+
+  final RegularityDay? day;
+  final String dayKey;
+  final String? note;
+  final bool failing;
+  final bool pending;
+  final DateTime? offlineAt;
+  final bool notesFail;
+
+  final MockHealthMetricsService health = MockHealthMetricsService();
+  final MockNotesService notes = MockNotesService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  RegularityController put() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: RegularityController.noteSlot);
+    });
+    if (pending) {
+      when(
+        () => health.fetchRegularity(dayKey),
+      ).thenAnswer((_) => Completer<RegularityDay>().future);
+    } else if (failing) {
+      when(() => health.fetchRegularity(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/regularity',
+        ),
+      );
+    } else {
+      when(() => health.fetchRegularity(any())).thenAnswer((_) async => day!);
+    }
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final controller = RegularityController(
+      dayKey: dayKey,
+      healthMetrics: health,
+      notes: notes,
+      connectivity: connectivity,
+    );
+    Get.put(controller);
+    return controller;
+  }
+}
+
+/// The four overnight signals Pen draws, all inside their bands.
+List<YourNormalSignal> _penSignals() => const [
+  YourNormalSignal(
+    id: 'hrv',
+    label: 'HRV',
+    today: 52,
+    low: 38,
+    high: 58,
+    previousLow: 41,
+    previousHigh: 60,
+    nightsCounted: 28,
+    partialNights: 2,
+  ),
+  YourNormalSignal(
+    id: 'rhr',
+    label: 'Resting HR',
+    today: 54,
+    low: 51,
+    high: 58,
+    previousLow: 50,
+    previousHigh: 59,
+    nightsCounted: 28,
+  ),
+  YourNormalSignal(
+    id: 'breath',
+    label: 'Breath',
+    today: 14.2,
+    low: 13.4,
+    high: 15.0,
+    previousLow: 13.2,
+    previousHigh: 15.1,
+    nightsCounted: 28,
+    partialNights: 1,
+  ),
+  YourNormalSignal(
+    id: 'temp',
+    label: 'Temp',
+    today: 0.1,
+    low: -0.3,
+    high: 0.3,
+    previousLow: -0.32,
+    previousHigh: 0.38,
+    nightsCounted: 28,
+  ),
+];
+
+/// The month trend the opened range draws.
+MetricTrendSummary monthTrend({
+  String from = '2026-11-01',
+  String to = healthDayKey,
+}) => MetricTrendSummary(
+  fromDayKey: from,
+  toDayKey: to,
+  today: 52,
+  average: 50,
+  min: 38,
+  max: 58,
+  daysWithData: 30,
+  dailyValues: [
+    for (var index = 0; index < 30; index++) (40 + index % 15).toDouble(),
+  ],
+);
+
+/// Builds the Your normal data for one Pen state over mock services.
+class YourNormalFixture {
+  YourNormalFixture._({
+    this.data,
+    this.failing = false,
+    this.pending = false,
+    this.offlineAt,
+    this.trendFails = false,
+    this.expandId,
+  });
+
+  /// The settled bands: 4 of 4 inside, the 30-night grid shared.
+  factory YourNormalFixture.ranges() => YourNormalFixture._(
+    data: YourNormal(
+      dayKey: healthDayKey,
+      baseline: const YourNormalBaseline(nights: 14, of: 14),
+      signals: _penSignals(),
+    ),
+  );
+
+  /// 9 of 14 nights: the partial bands and the learning chip.
+  factory YourNormalFixture.buildingBaseline() => YourNormalFixture._(
+    data: YourNormal(
+      dayKey: healthDayKey,
+      baseline: const YourNormalBaseline(nights: 9, of: 14),
+      signals: _penSignals(),
+    ),
+  );
+
+  /// The saved copy from 09:40 with the settled bands open.
+  factory YourNormalFixture.offline() => YourNormalFixture._(
+    data: YourNormal(
+      dayKey: healthDayKey,
+      baseline: const YourNormalBaseline(nights: 14, of: 14),
+      signals: _penSignals(),
+    ),
+    offlineAt: healthIst(9, 40),
+  );
+
+  /// The settled bands with the HRV chart open, as a tap on its row leaves
+  /// them.
+  factory YourNormalFixture.rangeExpanded() {
+    final fixture = YourNormalFixture.ranges();
+    return YourNormalFixture._(data: fixture.data, expandId: 'hrv');
+  }
+
+  factory YourNormalFixture.failed() => YourNormalFixture._(failing: true);
+
+  factory YourNormalFixture.loading() => YourNormalFixture._(pending: true);
+
+  /// The settled bands with a chart read that fails.
+  factory YourNormalFixture.trendFails() {
+    final fixture = YourNormalFixture.ranges();
+    return YourNormalFixture._(data: fixture.data, trendFails: true);
+  }
+
+  final YourNormal? data;
+  final bool failing;
+  final bool pending;
+  final DateTime? offlineAt;
+  final bool trendFails;
+
+  /// The signal whose row the page opens as the widget mounts.
+  final String? expandId;
+
+  final MockYourNormalService normal = MockYourNormalService();
+  final MockTrendsService trends = MockTrendsService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  YourNormalController put() {
+    if (pending) {
+      when(
+        () => normal.fetchDay(healthDayKey),
+      ).thenAnswer((_) => Completer<YourNormal>().future);
+    } else if (failing) {
+      when(() => normal.fetchDay(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/your-normal',
+        ),
+      );
+    } else {
+      when(() => normal.fetchDay(any())).thenAnswer((_) async => data!);
+    }
+    when(
+      () => trends.hrvTrend(
+        dayKey: any(named: 'dayKey'),
+        period: TrendPeriod.month,
+      ),
+    ).thenAnswer((_) async => _trend());
+    when(
+      () => trends.rhrTrend(
+        dayKey: any(named: 'dayKey'),
+        period: TrendPeriod.month,
+      ),
+    ).thenAnswer((_) async => _trend());
+    when(
+      () => trends.breathTrend(
+        dayKey: any(named: 'dayKey'),
+        period: TrendPeriod.month,
+      ),
+    ).thenAnswer((_) async => _trend());
+    when(
+      () => trends.tempTrend(
+        dayKey: any(named: 'dayKey'),
+        period: TrendPeriod.month,
+      ),
+    ).thenAnswer((_) async => _trend());
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final controller = YourNormalController(
+      dayKey: healthDayKey,
+      normal: normal,
+      trends: trends,
+      connectivity: connectivity,
+    );
+    Get.put(controller);
+    final open = expandId;
+    if (open != null) {
+      unawaited(controller.load().then((_) => controller.expand(open)));
+    }
+    return controller;
+  }
+
+  Future<MetricTrendSummary> _trend() async {
+    if (trendFails) {
+      throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/daily-metrics',
+      );
+    }
+    return monthTrend();
   }
 }

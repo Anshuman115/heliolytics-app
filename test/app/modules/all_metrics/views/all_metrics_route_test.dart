@@ -12,9 +12,15 @@ void main() {
     expect(allMetricsDayRoute(AllMetricId.steps, day), Routes.steps(day));
   });
 
+  test('the regularity row opens its health page', () {
+    expect(
+      allMetricsDayRoute(AllMetricId.regularity, day),
+      Routes.regularity(day),
+    );
+  });
+
   test('the rows with no detail page open nothing', () {
     expect(allMetricsDayRoute(AllMetricId.vo2Max, day), isNull);
-    expect(allMetricsDayRoute(AllMetricId.regularity, day), isNull);
     expect(allMetricsDayRoute(AllMetricId.distance, day), isNull);
   });
 }

@@ -759,6 +759,7 @@ String? allMetricsDayRoute(AllMetricId id, String dayKey) => switch (id) {
   AllMetricId.stress => Routes.stress(dayKey),
   AllMetricId.heartPoints => Routes.heartPoints(dayKey),
   AllMetricId.activeMinutes => Routes.activeMinutes(dayKey),
+  AllMetricId.regularity => Routes.regularity(dayKey),
   _ => null,
 };
 

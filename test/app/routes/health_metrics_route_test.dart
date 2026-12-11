@@ -18,16 +18,21 @@ import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
+import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
+import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
+import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
@@ -35,13 +40,17 @@ import 'package:heliolytics/app/modules/health_metrics/controllers/energy_contro
 import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/heart_points_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/on_your_feet_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/regularity_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/your_normal_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/active_minutes_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/heart_points_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/regularity_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
 import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -80,6 +89,7 @@ class _StubHealthMetrics extends HealthMetricsService {
   final List<String> fetched = [];
   final List<String> heartFetched = [];
   final List<String> activeFetched = [];
+  final List<String> regularities = [];
 
   @override
   Future<HeartPointsDay> fetchHeartPoints(String dayKey) async {
@@ -111,6 +121,17 @@ class _StubHealthMetrics extends HealthMetricsService {
   }
 
   @override
+  Future<RegularityDay> fetchRegularity(String dayKey) async {
+    regularities.add(dayKey);
+    return RegularityDay(
+      dayKey: dayKey,
+      index: 84,
+      nightsUsed: 28,
+      usual: const RegularityUsual(onset: '23:05', wake: '06:50'),
+    );
+  }
+
+  @override
   Future<OnYourFeetDay> fetchOnYourFeet(String dayKey) async {
     fetched.add(dayKey);
     return OnYourFeetDay(
@@ -124,6 +145,31 @@ class _StubHealthMetrics extends HealthMetricsService {
       ),
       coverage: const OnYourFeetCoverage(recordedMin: 945),
       hourly: const [OnYourFeetHour(hour: 9, walkMin: 6, standMin: 36)],
+    );
+  }
+}
+
+class _StubNormal extends YourNormalService {
+  _StubNormal() : super(ApiConfigStorage(_MemoryStore()));
+
+  final List<String> fetched = [];
+
+  @override
+  Future<YourNormal> fetchDay(String dayKey) async {
+    fetched.add(dayKey);
+    return YourNormal(
+      dayKey: dayKey,
+      baseline: const YourNormalBaseline(nights: 14, of: 14),
+      signals: const [
+        YourNormalSignal(
+          id: 'hrv',
+          label: 'HRV',
+          today: 52,
+          low: 38,
+          high: 58,
+          nightsCounted: 28,
+        ),
+      ],
     );
   }
 }
@@ -207,6 +253,7 @@ void main() {
   late _StubSteps steps;
   late _StubNotes notes;
   late _StubMetrics metrics;
+  late _StubNormal normal;
 
   setUp(() {
     container = ProviderContainer(
@@ -228,6 +275,12 @@ void main() {
     Get.put<NotesService>(notes);
     metrics = _StubMetrics();
     Get.put<DailyMetricsService>(metrics);
+    Get.put<MetricSeriesService>(
+      MetricSeriesService(ApiConfigStorage(_MemoryStore())),
+    );
+    Get.put<ActivitiesService>(ActivitiesService(ApiConfigStorage(_MemoryStore())));
+    normal = _StubNormal();
+    Get.put<YourNormalService>(normal);
   });
 
   tearDown(() {
@@ -252,7 +305,9 @@ void main() {
                 page.name == Routes.healthHeartPoints ||
                 page.name == Routes.healthActiveMinutes ||
                 page.name == Routes.healthFloors ||
-                page.name == Routes.healthOnYourFeet,
+                page.name == Routes.healthOnYourFeet ||
+                page.name == Routes.healthRegularity ||
+                page.name == Routes.healthYourNormal,
           ),
         ],
       ),
@@ -358,5 +413,36 @@ void main() {
     expect(controller.total7, 118);
     expect(healthMetrics.activeFetched, ['2026-11-30']);
     expect(notes.fetched, ['2026-11-30']);
+  });
+
+  testWidgets('the regularity route opens the page for the day in the query', (
+    tester,
+  ) async {
+    await open(tester);
+
+    Get.toNamed<void>(Routes.regularity('2026-11-30'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RegularityView), findsOneWidget);
+    final controller = Get.find<RegularityController>();
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.index, 84);
+    expect(healthMetrics.regularities, ['2026-11-30']);
+    expect(notes.fetched, ['2026-11-30']);
+  });
+
+  testWidgets('the your normal route opens the page for the day in the query', (
+    tester,
+  ) async {
+    await open(tester);
+
+    Get.toNamed<void>(Routes.yourNormal('2026-11-30'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(YourNormalView), findsOneWidget);
+    final controller = Get.find<YourNormalController>();
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.signalCount, 1);
+    expect(normal.fetched, ['2026-11-30']);
   });
 }
