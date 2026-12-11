@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
 /// The row id the Trends Calories note slots use.
@@ -50,7 +51,7 @@ class CaloriesTrendView extends StatelessWidget {
         _dayCard(context, day != null),
         _compareCard(context),
         TrendRowsCard(
-          caption: 'TODAY',
+          caption: TrendsCopy.dayName(controller),
           divided: true,
           rows: [
             for (final row in controller.caloriesWorkoutRows)
@@ -75,7 +76,7 @@ class CaloriesTrendView extends StatelessWidget {
         borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: TrendCardHero(
-        caption: 'WORKOUT KCAL · TODAY',
+        caption: 'WORKOUT KCAL · ${TrendsCopy.dayName(controller)}',
         value: controller.caloriesValueText,
         unit: 'kcal',
         trailing: Column(
@@ -300,8 +301,7 @@ class CaloriesTrendView extends StatelessWidget {
         for (var index = 0; index < values.length; index++)
           index == values.length - 1
               ? td.ac
-              : trendBand(BandedMetric.calories, values[index]) ==
-                    TrendBand.low
+              : trendBand(BandedMetric.calories, values[index]) == TrendBand.low
               ? td.dl
               : td.dg,
       ],

@@ -348,7 +348,7 @@ class _DayCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: TdSize.sp2,
               children: [
-                TrendCaption(TrendsCopy.dayCaption(label)),
+                TrendCaption(TrendsCopy.dayCaption(label, controller)),
                 SizedBox(
                   height: TdSize.fsDisplaySm,
                   child: FittedBox(
@@ -612,7 +612,7 @@ class _TrendCard extends StatelessWidget {
                   spacing: TdSize.sp2,
                   children: [
                     TrendCaption(
-                      TrendsCopy.trendCaption(label, period),
+                      TrendsCopy.trendCaption(label, period, controller),
                       maxLines: 2,
                     ),
                     SizedBox(
@@ -860,10 +860,7 @@ String _statText(TrendsMetric metric, double? value) {
   return value.toStringAsFixed(decimals);
 }
 
-String _dayLabel(String dayKey) {
-  final date = DateFormat('EEE d MMM').format(dayKeyToDate(dayKey));
-  return '‹ ${date.toUpperCase()} ›';
-}
+String _dayLabel(String dayKey) => '‹ ${TrendsCopy.dayStamp(dayKey)} ›';
 
 String _rangeLabel(TrendsController controller) {
   final format = DateFormat('d MMM');

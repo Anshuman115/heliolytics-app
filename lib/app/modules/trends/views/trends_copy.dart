@@ -1,3 +1,6 @@
+import 'package:intl/intl.dart';
+
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
@@ -51,20 +54,33 @@ abstract final class TrendsCopy {
   static const String noMetricsPill = 'no metrics';
   static const String noTrendPill = 'no data yet';
 
-  static String dayCaption(String label) => '$label · TODAY';
+  /// The date the shared frames draw for a day, like MON 30 NOV.
+  static String dayStamp(String dayKey) =>
+      DateFormat('EEE d MMM').format(dayKeyToDate(dayKey)).toUpperCase();
+
+  /// The day name a Day caption starts with: TODAY on the current IST day,
+  /// else the day the frame ends on, like MON 30 NOV.
+  static String dayName(TrendsController controller) =>
+      controller.isToday ? 'TODAY' : dayStamp(controller.dayKey.value);
+
+  static String dayCaption(String label, TrendsController controller) =>
+      '$label · ${dayName(controller)}';
 
   static String points(int count) => '$count pts';
 
   static const String dayStart = '00:00';
   static const String dayEnd = '23:59';
 
-  static String trendCaption(String label, TrendPeriod period) =>
-      switch (period) {
-        TrendPeriod.day => dayCaption(label),
-        TrendPeriod.week => '$label · 7-DAY AVERAGE',
-        TrendPeriod.month => '$label · 30-DAY AVERAGE',
-        TrendPeriod.sixMonths || TrendPeriod.year => '$label · 6-MONTH AVERAGE',
-      };
+  static String trendCaption(
+    String label,
+    TrendPeriod period,
+    TrendsController controller,
+  ) => switch (period) {
+    TrendPeriod.day => dayCaption(label, controller),
+    TrendPeriod.week => '$label · 7-DAY AVERAGE',
+    TrendPeriod.month => '$label · 30-DAY AVERAGE',
+    TrendPeriod.sixMonths || TrendPeriod.year => '$label · 6-MONTH AVERAGE',
+  };
 
   static const String noReadingTitle = 'No reading for this day';
 

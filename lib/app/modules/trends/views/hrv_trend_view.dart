@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
 /// The height the Pen gives a hand note line, kept when the server has no
@@ -43,7 +44,7 @@ class HrvTrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         TrendHero(
-          caption: 'TODAY · AVERAGE',
+          caption: '${TrendsCopy.dayName(controller)} · AVERAGE',
           value: controller.hrvTodayText,
           unit: 'ms',
         ),

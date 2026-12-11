@@ -31,6 +31,13 @@ void main() {
     expect(find.text('nothing overnight'), findsOneWidget);
   });
 
+  testWidgets('the shared day caption names a past day', (tester) async {
+    await _pump(tester, SharedScenario.dayNoReading, dayKey: '2026-11-27');
+
+    expect(find.text('HRV · FRI 27 NOV'), findsOneWidget);
+    expect(find.text('HRV · TODAY'), findsNothing);
+  });
+
   testWidgets('a summary without minutes draws the summary-only frame', (
     tester,
   ) async {
@@ -183,6 +190,7 @@ Future<TrendsController> _pump(
   SharedScenario scenario, {
   TrendPeriod period = TrendPeriod.day,
   bool infoSheet = false,
+  String? dayKey,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 900);
@@ -193,6 +201,10 @@ Future<TrendsController> _pump(
     period: period,
     infoSheet: infoSheet,
   );
+  if (dayKey != null) {
+    controller.dayKey.value = dayKey;
+    await controller.load();
+  }
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,

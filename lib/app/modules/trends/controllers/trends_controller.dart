@@ -33,7 +33,31 @@ enum TrendsMetric {
   avgHr,
   efficiency,
   sleepHrs,
-  inBed,
+  inBed;
+
+  /// The metric a link names. Accepts this enum's names and the old health
+  /// page ids from MetricCatalog. Null means the link named an unknown metric.
+  static TrendsMetric? fromLinkId(String? id) => switch (id) {
+    'recovery' || 'readiness' => recovery,
+    'sleep' => sleep,
+    'stress' => stress,
+    'hrv' => hrv,
+    'rhr' || 'restingHr' || 'resting_hr' => rhr,
+    'heartRate' || 'continuous_hr' || 'heart_rate' => heartRate,
+    'spo2' => spo2,
+    'breath' ||
+    'resp_rate' ||
+    'respiratoryRate' ||
+    'respiratory_rate' => breath,
+    'temp' || 'temperature' => temp,
+    'load' => load,
+    'calories' => calories,
+    'avgHr' || 'avg_hr' => avgHr,
+    'efficiency' || 'sleep_efficiency' => efficiency,
+    'sleepHrs' || 'sleep_hours' => sleepHrs,
+    'inBed' || 'time_in_bed' => inBed,
+    _ => null,
+  };
 }
 
 /// The Pen state the screen shows, derived from the selection, the load state
@@ -139,13 +163,16 @@ class TrendsController extends GetxController {
     required NotesService notes,
     String Function()? today,
     this.initialMetric,
+    this.initialDay,
     YourNormalService? normal,
     ConnectivityState? connectivity,
   }) : _notes = notes,
        _normal = normal,
        _connectivity = connectivity,
        _today = today ?? todayDayKey {
-    dayKey.value = _today();
+    dayKey.value = (initialDay == null || initialDay!.isEmpty)
+        ? _today()
+        : initialDay!;
   }
 
   final TrendsService _service;
@@ -156,6 +183,9 @@ class TrendsController extends GetxController {
 
   /// The metric name a link asked for, if it named one.
   final String? initialMetric;
+
+  /// The day a link asked the frame to end on, if it named one.
+  final String? initialDay;
 
   final metric = TrendsMetric.recovery.obs;
   final period = TrendPeriod.day.obs;
@@ -231,7 +261,7 @@ class TrendsController extends GetxController {
     super.onInit();
     final requested = initialMetric;
     if (requested != null) {
-      final resolved = TrendsMetric.values.asNameMap()[requested];
+      final resolved = TrendsMetric.fromLinkId(requested);
       if (resolved == null) {
         unknownMetric.value = true;
         return;
@@ -269,7 +299,8 @@ class TrendsController extends GetxController {
     }
     final notes = _readNotes(selectedDay);
     final wantsNormal =
-        selectedMetric == TrendsMetric.hrv || selectedMetric == TrendsMetric.rhr;
+        selectedMetric == TrendsMetric.hrv ||
+        selectedMetric == TrendsMetric.rhr;
     if (wantsNormal) yourNormal.value = null;
     final normalFuture = wantsNormal ? _loadNormal(selectedDay) : null;
     final isYear =
@@ -370,11 +401,12 @@ class TrendsController extends GetxController {
             rhrTrend.value = data;
             rhrDay.value = null;
           }
-        case TrendsMetric.heartRate: {
-          final data = await _service.heartRateDay(selectedDay);
-          if (request != _request) return;
-          heartRateDay.value = data;
-        }
+        case TrendsMetric.heartRate:
+          {
+            final data = await _service.heartRateDay(selectedDay);
+            if (request != _request) return;
+            heartRateDay.value = data;
+          }
         case TrendsMetric.spo2:
           if (selectedPeriod == TrendPeriod.day) {
             final data = await _service.spo2Day(selectedDay);
@@ -623,7 +655,8 @@ class TrendsController extends GetxController {
       if (period.value == TrendPeriod.week) period.value = TrendPeriod.month;
     } else {
       measuresVisible.value = true;
-      if (period.value != TrendPeriod.week && period.value != TrendPeriod.month) {
+      if (period.value != TrendPeriod.week &&
+          period.value != TrendPeriod.month) {
         period.value = TrendPeriod.month;
       }
     }
@@ -634,7 +667,8 @@ class TrendsController extends GetxController {
     if (hrvMeasure.value == value) return;
     measuresVisible.value = true;
     if (value == HrvMeasure.sdnn) {
-      if (period.value != TrendPeriod.week && period.value != TrendPeriod.month) {
+      if (period.value != TrendPeriod.week &&
+          period.value != TrendPeriod.month) {
         period.value = TrendPeriod.month;
       }
     } else if (period.value == TrendPeriod.week) {
@@ -1161,8 +1195,7 @@ class TrendsController extends GetxController {
   String get sdnnAvg7Text => _fixed(sdnn.value?.summary?.avg7Ms, 1);
   String get sdnnDays30Text => _countText(sdnn.value?.summary?.days30);
   String get sdnnDays7Text => _countText(sdnn.value?.summary?.days7);
-  String get sdnnUsualLow30Text =>
-      _intValue(sdnn.value?.summary?.usualLow30Ms);
+  String get sdnnUsualLow30Text => _intValue(sdnn.value?.summary?.usualLow30Ms);
   String get sdnnUsualHigh30Text =>
       _intValue(sdnn.value?.summary?.usualHigh30Ms);
   String get sdnnUsualLow7Text => _intValue(sdnn.value?.summary?.usualLow7Ms);
@@ -1187,7 +1220,8 @@ class TrendsController extends GetxController {
 
   String get tempPointsText => _countText(tempDay.value?.minute.points);
 
-  String get tempLastNightText => _signedDecimal(tempDay.value?.minute.value, 1);
+  String get tempLastNightText =>
+      _signedDecimal(tempDay.value?.minute.value, 1);
 
   String get tempBaselineText =>
       _signedDecimal(tempDay.value?.minute.baseline, 1);
@@ -1218,9 +1252,11 @@ class TrendsController extends GetxController {
     return steps == null ? '—' : formatStepCount(steps);
   }
 
-  String get loadZones1to3Text => _zoneDurationText(loadDay.value?.zones1to3Sec);
+  String get loadZones1to3Text =>
+      _zoneDurationText(loadDay.value?.zones1to3Sec);
 
-  String get loadZones4to5Text => _zoneDurationText(loadDay.value?.zones4to5Sec);
+  String get loadZones4to5Text =>
+      _zoneDurationText(loadDay.value?.zones4to5Sec);
 
   String get loadRangeAverageText => _fixed(loadTrend.value?.average, 1);
 
@@ -1251,7 +1287,8 @@ class TrendsController extends GetxController {
       (name: workout.sportName, value: formatStepCount(workout.kcal)),
   ];
 
-  String get caloriesRangeAverageText => _kcalText(caloriesTrend.value?.average);
+  String get caloriesRangeAverageText =>
+      _kcalText(caloriesTrend.value?.average);
 
   String get caloriesRangeTodayText => _kcalText(caloriesTrend.value?.today);
 
@@ -1307,7 +1344,8 @@ class TrendsController extends GetxController {
 
   String get sleepHrsValueText => _hoursText(sleepHrsDay.value?.metric.value);
 
-  String get sleepHrsDeltaText => _hoursDeltaText(sleepHrsDay.value?.metric.delta);
+  String get sleepHrsDeltaText =>
+      _hoursDeltaText(sleepHrsDay.value?.metric.delta);
 
   String get sleepHrsScoreText => _intText(sleepHrsDay.value?.night.score);
 

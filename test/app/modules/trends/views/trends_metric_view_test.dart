@@ -38,6 +38,20 @@ void main() {
     expect(find.byType(LineChart), findsOneWidget);
   });
 
+  testWidgets('a past HRV Day captions the day instead of TODAY', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      TrendsMetric.hrv,
+      TrendPeriod.day,
+      dayKey: '2026-11-27',
+    );
+
+    expect(find.text('FRI 27 NOV · AVERAGE'), findsOneWidget);
+    expect(find.text('TODAY · AVERAGE'), findsNothing);
+  });
+
   testWidgets('HRV No minutes shows the summary-only card', (tester) async {
     await _pump(tester, TrendsMetric.hrv, TrendPeriod.day, noMinutes: true);
 
@@ -369,13 +383,14 @@ Future<void> _pump(
   bool noMinutes = false,
   bool sdnnNoData = false,
   bool infoSheet = false,
+  String? dayKey,
   TdMode mode = TdMode.light,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 900);
   addTearDown(tester.view.reset);
 
-  await metricController(
+  final controller = await metricController(
     metric: metric,
     period: period,
     measures: measures,
@@ -384,6 +399,10 @@ Future<void> _pump(
     sdnnNoData: sdnnNoData,
     infoSheet: infoSheet,
   );
+  if (dayKey != null) {
+    controller.dayKey.value = dayKey;
+    await controller.load();
+  }
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,

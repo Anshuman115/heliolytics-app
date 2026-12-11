@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
 /// The normal range the SpO2 frame shades, read from its caption.
@@ -42,7 +43,7 @@ class Spo2TrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         TrendHero(
-          caption: 'TODAY · AVERAGE',
+          caption: '${TrendsCopy.dayName(controller)} · AVERAGE',
           value: controller.spo2ValueText,
           unit: '%',
         ),

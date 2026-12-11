@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
 /// The in-range skin temp band the Pen frames shade, in degrees Celsius.
@@ -50,8 +51,9 @@ class TempTrendView extends StatelessWidget {
     return switch (controller.period.value) {
       TrendPeriod.day => _day(context),
       TrendPeriod.month => _month(context),
-      TrendPeriod.week || TrendPeriod.sixMonths || TrendPeriod.year =>
-        _range(context),
+      TrendPeriod.week ||
+      TrendPeriod.sixMonths ||
+      TrendPeriod.year => _range(context),
     };
   }
 
@@ -96,7 +98,7 @@ class TempTrendView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: TdSize.sp2,
               children: [
-                const TrendCaption('SKIN TEMP · TODAY'),
+                TrendCaption('SKIN TEMP · ${TrendsCopy.dayName(controller)}'),
                 SizedBox(
                   height: TdSize.sp64,
                   child: Row(
