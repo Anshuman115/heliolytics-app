@@ -159,7 +159,7 @@ void main() {
       expect(harness.controller.state, LiveDistanceState.paused);
       expect(harness.controller.sessionState, WorkoutSessionState.paused);
       expect(harness.controller.elapsedSec, 1536);
-      expect(harness.controller.note, 'breathe');
+      expect(harness.controller.note, isNull);
 
       harness.clock.advance(const Duration(seconds: 84));
       expect(harness.controller.elapsedSec, 1536);
@@ -331,7 +331,7 @@ void main() {
       expect(harness.controller.distanceApproximate, isTrue);
       expect(harness.controller.distanceM, 4300);
       expect(harness.controller.paceSecPerKm, 350);
-      expect(harness.controller.note, 'weak GPS');
+      expect(harness.controller.note, isNull);
     });
 
     test('a 25 metre fix is still good', () async {
@@ -356,7 +356,7 @@ void main() {
       expect(harness.controller.kcal, isNull);
       expect(harness.controller.averageBpm, 141);
       expect(harness.controller.laps, isEmpty);
-      expect(harness.controller.note, 'almost there');
+      expect(harness.controller.note, isNull);
     });
   });
 
@@ -369,7 +369,7 @@ void main() {
       expect(harness.controller.usesSteps, isTrue);
       expect(harness.controller.distanceM, 4300);
       expect(harness.controller.paceSecPerKm, 350);
-      expect(harness.controller.note, "phone can't see you");
+      expect(harness.controller.note, isNull);
     });
 
     test('a paused workout outranks location off', () async {

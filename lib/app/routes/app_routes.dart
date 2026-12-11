@@ -44,6 +44,7 @@ abstract final class Routes {
 
   static const workoutSportChooser = '/workouts/sport';
   static const workoutReady = '/workouts/ready';
+  static const workoutLive = '/workouts/live';
 
   static const dayPattern = '/day/:$dayKeyParam';
   static const activityDayPattern = '/activity-day/:$dayKeyParam';

@@ -64,6 +64,7 @@ abstract final class TdIcons {
   static const IconData listChecks = LucideIcons.listChecks;
   static const IconData listFilter = LucideIcons.listFilter;
   static const IconData loader = LucideIcons.loader;
+  static const IconData locateFixed = LucideIcons.locateFixed;
   static const IconData lock = LucideIcons.lock;
   static const IconData mapPin = LucideIcons.mapPin;
   static const IconData minus = LucideIcons.minus;
@@ -73,6 +74,7 @@ abstract final class TdIcons {
   static const IconData mountain = LucideIcons.mountain;
   static const IconData mountainSnow = LucideIcons.mountainSnow;
   static const IconData music = LucideIcons.music;
+  static const IconData pause = LucideIcons.pause;
   static const IconData pencil = LucideIcons.pencil;
   static const IconData personStanding = LucideIcons.personStanding;
   static const IconData play = LucideIcons.play;
@@ -82,13 +84,17 @@ abstract final class TdIcons {
   static const IconData refreshCw = LucideIcons.refreshCw;
   static const IconData repeat = LucideIcons.repeat;
   static const IconData rotateCw = LucideIcons.rotateCw;
+  static const IconData route = LucideIcons.route;
+  static const IconData satellite = LucideIcons.satellite;
   static const IconData scrollText = LucideIcons.scrollText;
   static const IconData search = LucideIcons.search;
   static const IconData searchX = LucideIcons.searchX;
   static const IconData settings = LucideIcons.settings;
   static const IconData shapes = LucideIcons.shapes;
   static const IconData share2 = LucideIcons.share2;
+  static const IconData smartphone = LucideIcons.smartphone;
   static const IconData sparkles = LucideIcons.sparkles;
+  static const IconData square = LucideIcons.square;
   static const IconData stethoscope = LucideIcons.stethoscope;
   static const IconData tags = LucideIcons.tags;
   static const IconData target = LucideIcons.target;

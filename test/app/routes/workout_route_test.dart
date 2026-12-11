@@ -19,7 +19,9 @@ import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
+import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
+import 'package:heliolytics/app/modules/workouts/views/live_distance_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -100,6 +102,45 @@ void main() {
     expect(Get.find<ReadyController>().sport.id, 'rowing_machine');
     expect(find.text('Rowing machine'), findsOneWidget);
     expect(find.text('Start rowing'), findsOneWidget);
+  });
+
+  testWidgets('the start button opens the live route for the sport', (
+    tester,
+  ) async {
+    start();
+    await tester.pumpWidget(
+      app(
+        initialRoute: '/start',
+        pages: [
+          page(Routes.workoutReady),
+          GetPage<void>(
+            name: Routes.workoutLive,
+            page: () => const Text('live stub'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Get.toNamed<void>(
+      Routes.workoutReady,
+      parameters: {Routes.sportParam: 'run'},
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Start run'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('live stub'), findsOneWidget);
+    expect(Get.parameters[Routes.sportParam], 'run');
+    expect(harness.savedSetup, isNotNull);
+  });
+
+  test('the live route draws the live view over its own binding', () {
+    final live = page(Routes.workoutLive);
+
+    expect(live.binding, isA<LiveDistanceBinding>());
+    expect(live.page(), isA<LiveDistanceView>());
   });
 
   testWidgets('the sport pill opens the chooser in change mode', (

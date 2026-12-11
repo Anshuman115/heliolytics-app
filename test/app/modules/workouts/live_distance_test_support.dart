@@ -58,6 +58,7 @@ String recordingFixture({
   int elapsedSec = 1476,
   int distanceM = 4320,
   int paceSecPerKm = 342,
+  List<int> lapSecs = const [482, 471, 463],
 }) => jsonEncode({
   'elapsedSec': elapsedSec,
   'distanceM': distanceM,
@@ -76,13 +77,15 @@ String recordingFixture({
     'track': [
       {'atSec': 0, 'lat': 12.9710, 'lng': 77.5940},
       {'atSec': 300, 'lat': 12.9722, 'lng': 77.5951},
+      {'atSec': 600, 'lat': 12.9731, 'lng': 77.5964},
+      {'atSec': 900, 'lat': 12.9724, 'lng': 77.5978},
+      {'atSec': 1200, 'lat': 12.9712, 'lng': 77.5971},
+      {'atSec': 1470, 'lat': 12.9706, 'lng': 77.5958},
     ],
   },
   'stepsEstimate': {'distanceM': 4300, 'paceSecPerKm': 350},
   'laps': [
-    {'sec': 482},
-    {'sec': 471},
-    {'sec': 463},
+    for (final sec in lapSecs) {'sec': sec},
   ],
 });
 
@@ -93,6 +96,13 @@ WorkoutRecorderService recorderFor(TestClock clock, {String? fixture}) {
     now: () => clock.now,
   );
 }
+
+/// The session mocktail uses as the fallback for `any()` arguments.
+WorkoutSession liveFallbackSession() => WorkoutSession(
+  sportId: 'run',
+  state: WorkoutSessionState.recording,
+  startedAt: DateTime.utc(2026, 1, 1),
+);
 
 /// A controller wired to mocks and a real recorder over a memory fixture.
 class LiveDistanceFixture {
@@ -132,6 +142,7 @@ class LiveDistanceFixture {
     TestClock? clock,
     WorkoutSetup? setup,
     DayNotes? dayNotes,
+    bool uploadFails = false,
   }) {
     final liveHr = MockLiveHrService();
     final uploader = MockWorkoutSessionService();
@@ -149,9 +160,12 @@ class LiveDistanceFixture {
     when(() => liveHr.state).thenReturn(live);
     when(() => liveHr.startMonitoring()).thenAnswer((_) async {});
     when(() => liveHr.stopMonitoring()).thenAnswer((_) async {});
-    when(() => uploader.upsert(any(), any())).thenAnswer(
-      (invocation) async => invocation.positionalArguments[1] as WorkoutSession,
-    );
+    when(() => uploader.upsert(any(), any())).thenAnswer((invocation) async {
+      if (uploadFails) {
+        throw StateError('upload unavailable');
+      }
+      return invocation.positionalArguments[1] as WorkoutSession;
+    });
     when(() => band.savedBattery()).thenAnswer((_) async => 84);
     when(() => setupStorage.read(any())).thenAnswer(
       (_) async =>
@@ -201,6 +215,9 @@ class LiveDistanceFixture {
       controller: controller,
     );
   }
+
+  /// Registers the controller so a widget under test can find it.
+  LiveDistanceController put() => Get.put(controller);
 }
 
 /// Every hand-note slot the row draws, with a distinct line.

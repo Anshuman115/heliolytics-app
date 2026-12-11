@@ -21,6 +21,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Ready screen states Pen draws, named after its rows.
 enum ReadyPageState {
@@ -999,8 +1000,6 @@ class ReadyController extends GetxController {
   }
 
   /// Saves the setup for this sport and starts the workout.
-  ///
-  /// Live is ticket 091, so this only saves for now.
   Future<void> start() async {
     try {
       await _setupStorage.save(sport.id, setup.value);
@@ -1011,6 +1010,15 @@ class ReadyController extends GetxController {
         error: error,
       );
     }
+  }
+
+  /// Saves the setup and opens the live screen for this sport.
+  Future<void> beginWorkout() async {
+    await start();
+    Get.toNamed<void>(
+      Routes.workoutLive,
+      parameters: {Routes.sportParam: sport.id},
+    );
   }
 
   Future<WorkoutSetup?> _readSetup() async {

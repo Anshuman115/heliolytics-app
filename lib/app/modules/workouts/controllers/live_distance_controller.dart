@@ -201,19 +201,22 @@ class LiveDistanceController extends GetxController {
     return LiveDistanceState.recording;
   }
 
-  /// The hand-note slot of the current frame, when Pen draws one.
+  /// The hand-note slot of the current frame, when the server computes it.
+  ///
+  /// Only the pace and still-heart-rate lines depend on the user's data. The
+  /// other Pen notes are fixed for their frame and live in the view copy.
   String? get noteSlot => switch (state) {
     LiveDistanceState.recording => 'workouts.live-distance.00-recording',
-    LiveDistanceState.paused => 'workouts.live-distance.01-paused',
     LiveDistanceState.holdToStop => 'workouts.live-distance.03-hold-to-stop',
-    LiveDistanceState.gpsWeak => 'workouts.live-distance.04-gps-weak',
     LiveDistanceState.autoPaused =>
       'workouts.live-distance.05-looks-like-you-stopped',
-    LiveDistanceState.findingGps => 'workouts.live-distance.07-finding-gps',
-    LiveDistanceState.locationOff => 'workouts.live-distance.10-location-off',
-    LiveDistanceState.lapMarked ||
+    LiveDistanceState.paused ||
+    LiveDistanceState.locationOff ||
+    LiveDistanceState.findingGps ||
+    LiveDistanceState.gpsWeak ||
     LiveDistanceState.offline ||
     LiveDistanceState.notSaved ||
+    LiveDistanceState.lapMarked ||
     LiveDistanceState.mapView => null,
   };
 
@@ -224,6 +227,10 @@ class LiveDistanceController extends GetxController {
   }
 
   WorkoutSession? get session => _recorder.session;
+
+  /// The route the phone has recorded, oldest point first.
+  List<WorkoutTrackPoint> get track =>
+      session?.gps ?? const <WorkoutTrackPoint>[];
 
   WorkoutSessionState? get sessionState => session?.state;
 
