@@ -63,13 +63,14 @@ DayMetric dayMetric(
   double? spo2 = 97,
   int spo2Samples = 120,
   double? trainingLoad = 12.4,
+  int steps = 11240,
   int? dayCaloriesKcal = 2480,
   int? workoutCalories = 900,
   double? stressAvg = 32,
 }) {
   return DayMetric(
     dayKey: dayKey,
-    steps: 11240,
+    steps: steps,
     avgHr: 62,
     restingHr: restingHr,
     hrvRmssd: hrv,
@@ -191,6 +192,8 @@ class TodayFixture {
   DayNotes? notes = defaultNotes();
 
   bool apiMissing = false;
+  bool pending = false;
+  int battery = 84;
   bool failing = false;
   bool notesFail = false;
   bool bodyFail = false;
@@ -229,6 +232,7 @@ class TodayFixture {
       return Future.value(_daysBetween(from, to));
     });
     when(() => metrics.fetchDay(any())).thenAnswer((invocation) async {
+      if (pending) return Completer<DayMetric?>().future;
       if (failing) {
         throw const ApiException(
           type: ApiFailureType.serverError,
@@ -276,7 +280,7 @@ class TodayFixture {
       }
       return notes!;
     });
-    when(() => auth.readBattery()).thenAnswer((_) async => 84);
+    when(() => auth.readBattery()).thenAnswer((_) async => battery);
     when(() => auth.readLastFetchAt()).thenAnswer((_) async {
       return lastSyncedAt ?? _now;
     });
@@ -326,3 +330,284 @@ class TodayFixture {
     return out;
   }
 }
+
+/// The band of each dot Pen draws, oldest first, for the 28 days before the
+/// selected day.
+const List<ReadinessBand> _penBands = [
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.low,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.good,
+  ReadinessBand.fair,
+  ReadinessBand.fair,
+  ReadinessBand.good,
+  ReadinessBand.good,
+];
+
+int _penDaysAfterStart(String dayKey) => dayKeyToDate(
+  dayKey,
+).difference(dayKeyToDate(shiftDayKey(todayKey, -29))).inDays;
+
+ReadinessBand _penBandFor(String dayKey) {
+  final index = _penDaysAfterStart(dayKey) - 1;
+  if (index < 0 || index >= _penBands.length) return ReadinessBand.fair;
+  return _penBands[index];
+}
+
+/// The training load that draws [heights] at 1.6 px per unit.
+List<double> _penLoads(List<double> heights) => [
+  for (final height in heights) height / 1.6,
+];
+
+SleepDay _penSleep({
+  required int startDay,
+  required int startHour,
+  required int startMinute,
+  required int endHour,
+  required int endMinute,
+  required int score,
+  required int total,
+  required int light,
+  required int rem,
+  required int deep,
+  required int wake,
+}) => SleepDay(
+  dayKey: todayKey,
+  main: SleepSession(
+    startedAt: _ist(startDay, startHour, startMinute),
+    endedAt: _ist(30, endHour, endMinute),
+    score: score,
+    totalMins: total,
+    deepMins: deep,
+    remMins: rem,
+    lightMins: light,
+    wakeMins: wake,
+    stagesTruncated: false,
+  ),
+  naps: const [],
+);
+
+ActivityMetric _penActivity({
+  required String name,
+  required int hour,
+  required int minute,
+  required int minutes,
+  double? metres,
+}) => ActivityMetric(
+  kind: ActivityKind.workout,
+  dayKey: todayKey,
+  startedAt: _ist(30, hour, minute),
+  endedAt: _ist(30, hour, minute).add(Duration(minutes: minutes)),
+  durationSec: minutes * 60,
+  sportType: 1,
+  sportName: name,
+  hasDetail: true,
+  distanceM: metres,
+);
+
+YourNormal _penTightNormal({
+  required double hrv,
+  required double rhr,
+  required double temp,
+  required double breath,
+}) => YourNormal(
+  dayKey: todayKey,
+  baseline: const YourNormalBaseline(nights: 30, of: 30),
+  signals: [
+    YourNormalSignal(id: 'hrv', today: hrv, low: 44, high: 68),
+    YourNormalSignal(id: 'rhr', today: rhr, low: 49, high: 58),
+    YourNormalSignal(id: 'breath', today: breath, low: 13.4, high: 17.2),
+    YourNormalSignal(id: 'temp', today: temp, low: -0.3, high: 0.8),
+  ],
+);
+
+TodayFixture _penFixture({
+  required int readiness,
+  required Verdict verdict,
+  required double hrv,
+  required double rhr,
+  required double temp,
+  required double breath,
+  required int spo2,
+  required List<double> loadHeights,
+  required double stress,
+  required int kcal,
+  required SleepDay sleep,
+  required List<ActivityMetric> activities,
+  required String note,
+  required int battery,
+  required int steps,
+  double? todayLoad,
+  YourNormal? normal,
+}) {
+  final loads = _penLoads(loadHeights);
+  final fixture = TodayFixture()
+    ..battery = battery
+    ..sleep = sleep
+    ..activities = activities
+    ..notes = DayNotes(
+      dayKey: todayKey,
+      notes: {TodayController.noteSlot: note},
+    );
+  if (normal != null) fixture.normal = normal;
+  fixture.metric = (key) {
+    final offset = _penDaysAfterStart(key) - (29 - 6);
+    final load = offset >= 0 && offset < loads.length ? loads[offset] : 0.0;
+    return dayMetric(
+      key,
+      readiness: key == todayKey ? readiness : 70,
+      band: _penBandFor(key),
+      verdict: key == todayKey ? verdict : null,
+      hrv: key == todayKey ? hrv : 52,
+      restingHr: key == todayKey ? rhr : 54,
+      temp: key == todayKey ? temp : 0.1,
+      breath: key == todayKey ? breath : 14.2,
+      spo2: (key == todayKey ? spo2 : 97).toDouble(),
+      trainingLoad: key == todayKey ? todayLoad ?? loads.last : load,
+      stressAvg: key == todayKey ? stress : 30,
+      steps: key == todayKey ? steps : 9000,
+      dayCaloriesKcal: key == todayKey ? kcal : 2000,
+    );
+  };
+  return fixture;
+}
+
+TodayFixture penGoodMorning() => _penFixture(
+  readiness: 84,
+  verdict: Verdict.push,
+  hrv: 52,
+  rhr: 54,
+  temp: 0.1,
+  breath: 14.2,
+  spo2: 97,
+  loadHeights: const [7, 11, 4, 15, 10, 20, 13],
+  stress: 32,
+  kcal: 2480,
+  battery: 84,
+  steps: 11240,
+  todayLoad: 12.4,
+  note: 'you today',
+  sleep: _penSleep(
+    startDay: 29,
+    startHour: 22,
+    startMinute: 58,
+    endHour: 6,
+    endMinute: 44,
+    score: 86,
+    total: 466,
+    light: 231,
+    rem: 112,
+    deep: 97,
+    wake: 26,
+  ),
+  activities: [
+    _penActivity(
+      name: 'Running',
+      hour: 7,
+      minute: 10,
+      minutes: 42,
+      metres: 6100,
+    ),
+    _penActivity(
+      name: 'Walking',
+      hour: 18,
+      minute: 5,
+      minutes: 35,
+      metres: 1200,
+    ),
+  ],
+);
+
+TodayFixture penOffMorning() => _penFixture(
+  readiness: 28,
+  verdict: Verdict.rest,
+  hrv: 31,
+  rhr: 62,
+  temp: 0.7,
+  breath: 16.1,
+  spo2: 96,
+  loadHeights: const [4, 4, 7, 4, 6, 4, 5],
+  stress: 41,
+  kcal: 1910,
+  battery: 61,
+  steps: 3410,
+  todayLoad: 3.2,
+  note: 'woke 4\u00d7',
+  normal: _penTightNormal(hrv: 31, rhr: 62, temp: 0.7, breath: 16.1),
+  sleep: _penSleep(
+    startDay: 30,
+    startHour: 0,
+    startMinute: 48,
+    endHour: 6,
+    endMinute: 50,
+    score: 58,
+    total: 362,
+    light: 169,
+    rem: 75,
+    deep: 83,
+    wake: 35,
+  ),
+  activities: [
+    _penActivity(name: 'Walking', hour: 12, minute: 40, minutes: 20),
+  ],
+);
+
+TodayFixture penModerate() => _penFixture(
+  readiness: 72,
+  verdict: Verdict.train,
+  hrv: 44,
+  rhr: 57,
+  temp: 0.2,
+  breath: 14.8,
+  spo2: 97,
+  loadHeights: const [11, 7, 13, 9, 18, 11, 15],
+  stress: 37,
+  kcal: 2210,
+  battery: 84,
+  steps: 8420,
+  todayLoad: 9.8,
+  note: 'steady',
+  sleep: _penSleep(
+    startDay: 29,
+    startHour: 23,
+    startMinute: 20,
+    endHour: 6,
+    endMinute: 32,
+    score: 74,
+    total: 432,
+    light: 214,
+    rem: 104,
+    deep: 90,
+    wake: 24,
+  ),
+  activities: [
+    _penActivity(
+      name: 'Ride',
+      hour: 17,
+      minute: 20,
+      minutes: 48,
+      metres: 12000,
+    ),
+    _penActivity(name: 'Walking', hour: 8, minute: 5, minutes: 22),
+  ],
+);

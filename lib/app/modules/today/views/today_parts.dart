@@ -1,0 +1,113 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+
+/// A sans line at one of Pen's sizes.
+TextStyle todaySans({
+  required double size,
+  required Color color,
+  FontWeight weight = TdWeight.fwRegular,
+  double? letterSpacing,
+  double? height,
+}) => TextStyle(
+  fontFamily: TdFont.fontSans,
+  fontSize: size,
+  fontWeight: weight,
+  color: color,
+  letterSpacing: letterSpacing,
+  height: height,
+);
+
+/// A card surface of the page: the card fill, the card radius and its
+/// padding.
+class TodayCard extends StatelessWidget {
+  const TodayCard({
+    super.key,
+    required this.children,
+    this.padding = const EdgeInsets.symmetric(
+      vertical: TdSize.sp10,
+      horizontal: TdSize.sp14,
+    ),
+    this.gap = TdSize.sp5,
+    this.height,
+    this.spaceBetween = false,
+    this.stretch = true,
+  });
+
+  final List<Widget> children;
+  final EdgeInsets padding;
+  final double gap;
+  final double? height;
+  final bool spaceBetween;
+
+  /// Fills the card's width; false lets each child keep its own width.
+  final bool stretch;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: height,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: context.td.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        mainAxisSize: height == null ? MainAxisSize.min : MainAxisSize.max,
+        mainAxisAlignment: spaceBetween
+            ? MainAxisAlignment.spaceBetween
+            : MainAxisAlignment.start,
+        crossAxisAlignment: stretch
+            ? CrossAxisAlignment.stretch
+            : CrossAxisAlignment.start,
+        spacing: gap,
+        children: children,
+      ),
+    );
+  }
+}
+
+/// The small tracked caption above a card's value.
+class TodayCaption extends StatelessWidget {
+  const TodayCaption(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: todaySans(
+      size: TdSize.fsXs,
+      weight: TdWeight.fwMedium,
+      letterSpacing: TdSize.lsCaps,
+      color: context.td.mut,
+    ),
+  );
+}
+
+/// One grey bar of a loading skeleton.
+class TodaySkeletonBar extends StatelessWidget {
+  const TodaySkeletonBar({
+    super.key,
+    required this.width,
+    this.height = TdSize.sp9,
+    this.radius = TdSize.rPill,
+  });
+
+  final double width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: context.td.dl,
+      borderRadius: BorderRadius.circular(radius),
+    ),
+  );
+}
