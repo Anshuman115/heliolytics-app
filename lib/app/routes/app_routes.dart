@@ -1,3 +1,5 @@
+import 'package:heliolytics/app/data/models/sport.dart';
+
 abstract final class Routes {
   static const dayKeyParam = 'dayKey';
   static const sportParam = 'sport';
@@ -21,6 +23,9 @@ abstract final class Routes {
 
   /// You & settings › Profile edit, opened from the You profile row.
   static const profileEdit = '/you/profile';
+
+  /// You & settings › Profile extras, opened from the Profile edit extras row.
+  static const profileExtras = '/profile/extras';
   static const strap = '/strap';
 
   /// Sleep plan: the need, the wake times, the week's mask and the learning
@@ -45,6 +50,13 @@ abstract final class Routes {
   /// Sleep › Morning summary, with the night in the query:
   /// /sleep/morning?dayKey=2026-11-30.
   static const sleepMorning = '/sleep/morning';
+
+  /// Sleep › Sleep goal: the goal sheet drawn over the Sleep plan page.
+  static const sleepGoal = '/sleep/goal';
+
+  /// Sleep › Sleep score, with the night in the path:
+  /// /sleep/score/2026-11-30.
+  static const sleepScore = '/sleep/score/:$dayKeyParam';
   static const cloudApi = '/you/cloud-api';
 
   /// You & settings › Auth key, opened from the You menu and the Strap page.
@@ -93,6 +105,11 @@ abstract final class Routes {
   /// Live workout for every sport family but distance: intervals, indoor
   /// cardio, strength, HIIT, mind and body, and games.
   static const workoutLiveModes = '/workouts/live-modes';
+
+  /// The live screen a workout of [family] opens: distance sports open the
+  /// distance screen, every other family opens the modes screen.
+  static String liveFor(SportFamily family) =>
+      family == SportFamily.distance ? workoutLive : workoutLiveModes;
 
   static const dayPattern = '/day/:$dayKeyParam';
   static const activityDayPattern = '/activity-day/:$dayKeyParam';
@@ -148,6 +165,9 @@ abstract final class Routes {
   static String yourNormal(String dayKey) =>
       '$healthYourNormal?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
+
+  /// A link to What shaped the score for one night.
+  static String sleepScoreFor(String dayKey) => '/sleep/score/$dayKey';
 
   /// A link to Sleep times for one session, e.g.
   /// /sleep/adjust?id=sleep_01&dayKey=2026-11-30.

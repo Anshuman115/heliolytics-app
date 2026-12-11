@@ -73,6 +73,14 @@ String formatDurationSec(int sec) {
   return '${sec ~/ 60}m ${sec % 60}s';
 }
 
+/// `8h` on the hour, `7h 30m` otherwise: the compact duration a caption or a
+/// big number draws.
+String formatHoursMinutes(int minutes) {
+  final hours = minutes ~/ 60;
+  final rest = minutes % 60;
+  return rest == 0 ? '${hours}h' : '${hours}h ${rest}m';
+}
+
 String formatSleepMins(int? mins) {
   if (mins == null) return '—';
   return '${mins ~/ 60}h ${mins % 60}m';

@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/distance_progress.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
@@ -86,7 +87,7 @@ class LiveDistanceController extends GetxController {
   }
 
   /// A fix worse than this many metres is drawn as weak GPS.
-  static const int weakAccuracyM = 25;
+  static const int weakAccuracyM = WorkoutRecorderService.weakAccuracyM;
 
   /// How long the stop button must be held before the workout ends.
   static const Duration holdDuration = Duration(seconds: 1);
@@ -119,7 +120,6 @@ class LiveDistanceController extends GetxController {
   final mapOpen = false.obs;
   final holdActive = false.obs;
   final holdProgress = 0.0.obs;
-  final autoPauseDismissed = false.obs;
 
   Worker? _liveWorker;
   String _clientId = '';
@@ -190,7 +190,7 @@ class LiveDistanceController extends GetxController {
     if (value.session.state == WorkoutSessionState.paused) {
       return LiveDistanceState.paused;
     }
-    if (_autoPaused(value)) return LiveDistanceState.autoPaused;
+    if (_autoPaused()) return LiveDistanceState.autoPaused;
     if (locationOff) return LiveDistanceState.locationOff;
     if (value.findingGps) return LiveDistanceState.findingGps;
     if (gpsWeak) return LiveDistanceState.gpsWeak;
@@ -278,20 +278,13 @@ class LiveDistanceController extends GetxController {
       sport.gps && setup.value.outdoor && !locationGranted.value;
 
   /// True when the latest fix is worse than [weakAccuracyM].
-  bool get gpsWeak {
-    final accuracy = gpsAccuracyM;
-    return accuracy != null && accuracy > weakAccuracyM;
-  }
+  bool get gpsWeak => _recorder.weakFix;
 
   /// True when pace and distance come from steps instead of GPS.
   bool get usesSteps => locationOff || gpsWeak;
 
   /// The distance the frame draws: steps while GPS is weak or absent.
-  int? get distanceM {
-    final value = _recorder.current;
-    if (value == null) return null;
-    return usesSteps ? value.estimateDistanceM : value.session.distanceM;
-  }
+  int? get distanceM => _recorder.distanceFor(steps: usesSteps);
 
   double? get distanceKm {
     final metres = distanceM;
@@ -301,11 +294,7 @@ class LiveDistanceController extends GetxController {
   bool get distanceApproximate => usesSteps;
 
   /// The pace the frame draws: steps while GPS is weak or absent.
-  int? get paceSecPerKm {
-    final value = _recorder.current;
-    if (value == null) return null;
-    return usesSteps ? value.estimatePaceSecPerKm : value.session.paceSecPerKm;
-  }
+  int? get paceSecPerKm => _recorder.paceFor(steps: usesSteps);
 
   int? get averagePaceSecPerKm => _recorder.current?.avgPaceSecPerKm;
 
@@ -313,14 +302,16 @@ class LiveDistanceController extends GetxController {
 
   int? get kcal => _recorder.current?.kcal;
 
-  int? get goalDistanceM =>
-      setup.value.goal == DistanceGoal.distance ? setup.value.distanceM : null;
+  int? get goalDistanceM => setup.value.distanceGoalM;
+
+  DistanceProgress get _distanceProgress =>
+      DistanceProgress(distanceM: distanceM, goalM: goalDistanceM);
 
   /// Whole kilometres done, as Pen's "KM 4 OF 8" counts them.
-  int get kmDone => (distanceM ?? 0) ~/ 1000;
+  int get kmDone => _distanceProgress.kmDone;
 
   /// Whole kilometres in the goal, or 0 when the sport has no distance goal.
-  int get kmGoal => (goalDistanceM ?? 0) ~/ 1000;
+  int get kmGoal => _distanceProgress.kmGoal ?? 0;
 
   DateTime? get stillSince => _recorder.current?.stillSince;
 
@@ -408,15 +399,15 @@ class LiveDistanceController extends GetxController {
   /// Uploads the current session again after a failed upload.
   Future<void> retry() => _push();
 
-  /// Dismisses the auto-pause suggestion without ending the workout.
-  void keepGoing() => autoPauseDismissed.value = true;
+  /// Dismisses the still question without ending the workout.
+  void keepGoing() => _recorder.dismissStill();
 
   /// Ends the workout at the moment the phone last saw movement.
   Future<void> endAtStill() async {
     _holdStartedAt = null;
     holdActive.value = false;
     holdProgress.value = 1;
-    final value = await _recorder.stop(at: stillSince);
+    final value = await _recorder.stopAtStill();
     await _push(value?.session);
   }
 
@@ -492,12 +483,8 @@ class LiveDistanceController extends GetxController {
     }
   }
 
-  bool _autoPaused(WorkoutRecording value) {
-    if (autoPauseDismissed.value) return false;
-    if (value.session.state != WorkoutSessionState.recording) return false;
-    final since = value.stillSince;
-    if (since == null) return false;
-    if (_now().difference(since) < value.autoPauseAfter) return false;
+  bool _autoPaused() {
+    if (!_recorder.asksStillAt(_now())) return false;
     return zone == 1;
   }
 

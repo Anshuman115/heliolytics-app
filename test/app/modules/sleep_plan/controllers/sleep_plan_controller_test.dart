@@ -193,16 +193,19 @@ void main() {
     expect(controller.draftWake.value, '07:00');
   });
 
-  test('todayOnPlan reads the mask bit for the day, weekends included', () async {
-    final controller = await loaded(plan: planFixture(daysMask: '1111110'));
-    final sunday = await loaded(
-      plan: planFixture(daysMask: '1111110'),
-      today: '2026-12-06',
-    );
+  test(
+    'todayOnPlan reads the mask bit for the day, weekends included',
+    () async {
+      final controller = await loaded(plan: planFixture(daysMask: '1111110'));
+      final sunday = await loaded(
+        plan: planFixture(daysMask: '1111110'),
+        today: '2026-12-06',
+      );
 
-    expect(controller.todayOnPlan, isTrue);
-    expect(sunday.todayOnPlan, isFalse);
-  });
+      expect(controller.todayOnPlan, isTrue);
+      expect(sunday.todayOnPlan, isFalse);
+    },
+  );
 
   test('every day copies the weekday wake to the weekend', () async {
     SleepPlanUpdate? sent;
@@ -365,6 +368,43 @@ void main() {
     verifyNever(() => profile.submitSleepNeed(any()));
   });
 
+  test('the plan target is the goal once one is stored', () async {
+    when(() => sleep.fetchPlan()).thenAnswer(
+      (_) async =>
+          planFixture(targetMin: 480, targetSource: SleepTargetSource.goal),
+    );
+    final controller = newController();
+    await controller.load();
+
+    expect(controller.targetMin, 480);
+    expect(controller.targetSource, SleepTargetSource.goal);
+  });
+
+  test(
+    'a saved goal reports the minutes, reads the plan and clears on edit',
+    () async {
+      var reads = 0;
+      when(() => sleep.fetchPlan()).thenAnswer((_) async {
+        reads += 1;
+        return planFixture(
+          targetMin: 480,
+          targetSource: SleepTargetSource.goal,
+        );
+      });
+      final controller = newController();
+      await controller.load();
+
+      await controller.onGoalSaved(480);
+
+      expect(reads, 2);
+      expect(controller.goalSavedMin.value, 480);
+      expect(controller.saved.value, isFalse);
+
+      controller.openEditWake();
+      expect(controller.goalSavedMin.value, isNull);
+    },
+  );
+
   test('the need save writes the profile and reads the plan again', () async {
     var reads = 0;
     when(() => sleep.fetchPlan()).thenAnswer((_) async {
@@ -482,7 +522,10 @@ void main() {
       ReadinessBand.good,
     ];
     when(
-      () => daily.fetchRange(from: any(named: 'from'), to: any(named: 'to')),
+      () => daily.fetchRange(
+        from: any(named: 'from'),
+        to: any(named: 'to'),
+      ),
     ).thenAnswer(
       (_) async => [
         for (var index = 0; index < bands.length; index++)
@@ -502,26 +545,35 @@ void main() {
     expect(controller.learningTodayCell, 9);
     expect(controller.learningGrid.take(9), bands);
     expect(controller.learningGrid[9], isNull);
-    expect(controller.learningGrid.skip(10).every((band) => band == null), isTrue);
+    expect(
+      controller.learningGrid.skip(10).every((band) => band == null),
+      isTrue,
+    );
   });
 
-  test('a worn night without a sleep score leaves its grid cell empty', () async {
-    when(
-      () => daily.fetchRange(from: any(named: 'from'), to: any(named: 'to')),
-    ).thenAnswer(
-      (_) async => [
-        dayMetricFixture(
-          shiftDayKey(sleepToday, -1),
-          band: ReadinessBand.good,
+  test(
+    'a worn night without a sleep score leaves its grid cell empty',
+    () async {
+      when(
+        () => daily.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
         ),
-      ],
-    );
-    final controller = await loaded(
-      plan: planFixture(nightsWorn: const SleepPlanNights(n: 1, of: 14)),
-    );
+      ).thenAnswer(
+        (_) async => [
+          dayMetricFixture(
+            shiftDayKey(sleepToday, -1),
+            band: ReadinessBand.good,
+          ),
+        ],
+      );
+      final controller = await loaded(
+        plan: planFixture(nightsWorn: const SleepPlanNights(n: 1, of: 14)),
+      );
 
-    expect(controller.learningGrid.first, isNull);
-  });
+      expect(controller.learningGrid.first, isNull);
+    },
+  );
 
   test('the wake alarm switch comes from the capability read', () async {
     when(

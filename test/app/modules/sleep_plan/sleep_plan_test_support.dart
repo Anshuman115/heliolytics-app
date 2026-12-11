@@ -66,6 +66,8 @@ class MemoryKeyStore implements AuthKeyStore {
 SleepPlan planFixture({
   bool set = true,
   int? sleepNeedMin = 480,
+  int? targetMin,
+  SleepTargetSource? targetSource,
   String? wakeWeekday = '06:30',
   String? wakeWeekend = '08:00',
   String? daysMask = '1111100',
@@ -75,6 +77,8 @@ SleepPlan planFixture({
   String? bedtime = '22:45',
 }) => SleepPlan(
   sleepNeedMin: sleepNeedMin,
+  targetMin: targetMin,
+  targetSource: targetSource,
   wakeWeekday: wakeWeekday,
   wakeWeekend: wakeWeekend,
   daysMask: daysMask,

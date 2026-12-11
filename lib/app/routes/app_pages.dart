@@ -31,6 +31,8 @@ import 'package:heliolytics/app/modules/body/bindings/body_binding.dart';
 import 'package:heliolytics/app/modules/body/views/body_view.dart';
 import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_binding.dart';
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
+import 'package:heliolytics/app/modules/profile_extras/bindings/profile_extras_binding.dart';
+import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_view.dart';
 import 'package:heliolytics/app/modules/cloud_api/bindings/cloud_api_binding.dart';
 import 'package:heliolytics/app/modules/cloud_api/views/cloud_api_view.dart';
 import 'package:heliolytics/app/modules/auth_key/bindings/auth_key_binding.dart';
@@ -51,10 +53,14 @@ import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_plan_binding.d
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wake_buzz_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wind_down_reminder_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/morning_summary_binding.dart';
+import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_goal_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wake_buzz_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wind_down_reminder_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/morning_summary_view.dart';
+import 'package:heliolytics/app/modules/sleep_plan/views/sleep_goal_view.dart';
+import 'package:heliolytics/app/modules/sleep_score/bindings/sleep_score_binding.dart';
+import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_view.dart';
 import 'package:heliolytics/app/modules/stress/bindings/stress_binding.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
 import 'package:heliolytics/app/modules/all_metrics/bindings/all_metrics_binding.dart';
@@ -109,6 +115,11 @@ abstract final class AppPages {
       () => const ProfileEditView(),
       binding: ProfileEditBinding(),
     ),
+    _page(
+      Routes.profileExtras,
+      () => const ProfileExtrasView(),
+      binding: ProfileExtrasBinding(),
+    ),
     _page(Routes.strap, () => const StrapView(), binding: StrapBinding()),
     _page(
       Routes.sleepPlan,
@@ -149,6 +160,21 @@ abstract final class AppPages {
       Routes.sleepMorning,
       () => const MorningSummaryView(),
       binding: MorningSummaryBinding(),
+    ),
+    // The goal sheet is drawn over the Sleep plan page it was opened from,
+    // so the route keeps the page beneath it alive and adds no transition.
+    GetPage<void>(
+      name: Routes.sleepGoal,
+      page: () => const SleepGoalView(),
+      binding: SleepGoalBinding(),
+      opaque: false,
+      transition: Transition.noTransition,
+      middlewares: [SetupGateMiddleware()],
+    ),
+    _page(
+      Routes.sleepScore,
+      () => const SleepScoreView(),
+      binding: SleepScoreBinding(),
     ),
     _page(Routes.home, () => const HelioShell(), binding: ShellBinding()),
     _page(

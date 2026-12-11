@@ -7,8 +7,9 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/modules/live_glance/views/live_glance_capsule.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/avg_hr_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/breath_trend_view.dart';
@@ -99,11 +100,23 @@ class TrendsView extends GetView<TrendsController> {
                       const TrendsPeriodSkeleton()
                     else
                       _PeriodControl(controller: controller),
-                    Expanded(child: _body()),
-                    TdNav(
-                      active: NavTab.trends,
-                      onTap: (tab) =>
-                          Get.find<ShellNavController>().open(tab),
+                    // The metric body grows with text size and with a live
+                    // capsule above the tab bar, so it scrolls instead of
+                    // overflowing; it is top aligned, so a short body keeps
+                    // every pixel where it was.
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: const ClampingScrollPhysics(),
+                        child: _body(),
+                      ),
+                    ),
+                    TdTabBar(
+                      nav: TdNav(
+                        active: NavTab.trends,
+                        onTap: (tab) =>
+                            Get.find<ShellNavController>().open(tab),
+                      ),
+                      capsule: const LiveGlanceCapsule(),
                     ),
                   ],
                 ),

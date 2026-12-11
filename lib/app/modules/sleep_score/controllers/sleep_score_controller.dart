@@ -116,6 +116,9 @@ class SleepScoreController extends GetxController {
   int? get wakeCount =>
       day.value?.main?.wakes ?? (wakeTimes.isEmpty ? null : wakeTimes.length);
 
+  /// The night's session id, as the adjust and delete routes name it.
+  String? get sessionId => day.value?.main?.id;
+
   /// The hand note for the state on screen, or null when it has none.
   String? get note => switch (pageState) {
     SleepScorePageState.rated => dayNotes.value?.text(ratedNoteSlot),
