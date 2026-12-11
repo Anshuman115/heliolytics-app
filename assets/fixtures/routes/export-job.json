@@ -1,0 +1,102 @@
+{
+  "jobId": "exp_01",
+  "state": "ready",
+  "percent": 100,
+  "url": "https://example.invalid/export-exp_01.zip",
+  "sizeBytes": 14200000,
+  "tableCount": 31,
+  "tables": [
+    "heart_rate",
+    "sleep_session",
+    "stress",
+    "sleep_stage",
+    "sleep_edit",
+    "hrv",
+    "hrv_sdnn",
+    "resting_hr",
+    "skin_temperature",
+    "breath_rate",
+    "pai",
+    "activity_minute",
+    "activity_extended",
+    "daily_energy",
+    "workout",
+    "workout_hr",
+    "app_workout",
+    "app_workout_hr",
+    "app_workout_route",
+    "app_workout_set",
+    "app_workout_round",
+    "app_workout_dismissed",
+    "saved_workout",
+    "exercise",
+    "badge",
+    "week_result",
+    "personal_best",
+    "workout_deleted",
+    "sport_effect",
+    "recovery_hr",
+    "daily_max_hr"
+  ],
+  "error": null,
+  "runs30": [
+    {
+      "at": "2026-12-05T03:00:00Z",
+      "ok": true,
+      "errorCode": null,
+      "records": 120000,
+      "settings": 12,
+      "skipped": 0,
+      "sizeBytes": 14200000,
+      "tableCount": 31
+    },
+    {
+      "at": "2026-12-04T03:01:00Z",
+      "ok": true,
+      "errorCode": null,
+      "records": 120000,
+      "settings": 12,
+      "skipped": 0,
+      "sizeBytes": 14000000,
+      "tableCount": 31
+    },
+    {
+      "at": "2026-12-03T03:04:00Z",
+      "ok": true,
+      "errorCode": null,
+      "records": 120000,
+      "settings": 12,
+      "skipped": 0,
+      "sizeBytes": 13800000,
+      "tableCount": 31
+    },
+    {
+      "at": "2026-12-02T03:02:00Z",
+      "ok": true,
+      "errorCode": null,
+      "records": 119800,
+      "settings": 12,
+      "skipped": 0,
+      "sizeBytes": 13500000,
+      "tableCount": 30
+    },
+    {
+      "at": "2026-12-01T03:03:00Z",
+      "ok": true,
+      "errorCode": null,
+      "records": 119600,
+      "settings": 12,
+      "skipped": 0,
+      "sizeBytes": 13200000,
+      "tableCount": 30
+    },
+    {
+      "at": "2026-11-30T03:02:00Z",
+      "ok": false,
+      "errorCode": "folder_missing",
+      "records": 0,
+      "settings": 0,
+      "skipped": 0
+    }
+  ]
+}

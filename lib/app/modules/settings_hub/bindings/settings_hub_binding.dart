@@ -2,6 +2,8 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
+import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
+import 'package:heliolytics/app/data/services/backup/export_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_controller.dart';
 
@@ -14,6 +16,8 @@ class SettingsHubBinding extends Bindings {
         profile: Get.find<ProfileService>(),
         version: Get.find<AppVersionService>(),
         connectivity: Get.find<ConnectivityState>(),
+        exports: Get.find<ExportService>(),
+        settings: Get.find<BackupSettingsStorage>(),
       ),
     );
   }

@@ -63,6 +63,9 @@ abstract final class Routes {
 
   /// You & settings › Appearance, opened from Preferences.
   static const appearance = '/you/settings/appearance';
+
+  /// You & settings › Backup, opened from the Settings hub's Data row.
+  static const backup = '/you/settings/backup';
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';
   static const settingsAbout = '/settings/about';
