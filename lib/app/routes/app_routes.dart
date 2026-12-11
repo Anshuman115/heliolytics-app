@@ -1,3 +1,5 @@
+import 'package:heliolytics/app/data/models/sport.dart';
+
 abstract final class Routes {
   static const dayKeyParam = 'dayKey';
   static const sportParam = 'sport';
@@ -96,6 +98,11 @@ abstract final class Routes {
   /// Live workout for every sport family but distance: intervals, indoor
   /// cardio, strength, HIIT, mind and body, and games.
   static const workoutLiveModes = '/workouts/live-modes';
+
+  /// The live screen a workout of [family] opens: distance sports open the
+  /// distance screen, every other family opens the modes screen.
+  static String liveFor(SportFamily family) =>
+      family == SportFamily.distance ? workoutLive : workoutLiveModes;
 
   static const dayPattern = '/day/:$dayKeyParam';
   static const activityDayPattern = '/activity-day/:$dayKeyParam';
