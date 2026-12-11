@@ -1,8 +1,4 @@
 {
   "enabled": true,
-  "time": "06:30",
-  "daysMask": "1111100",
-  "patternName": "Rise",
-  "patternOnOffMs": [300, 200, 300, 200, 600],
   "onStrap": true
 }

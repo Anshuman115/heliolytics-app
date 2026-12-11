@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/sleep_week_nights.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
@@ -251,16 +252,11 @@ class SleepPlanController extends GetxController {
   bool get learning => plan.value?.nightsWorn?.isLearning ?? false;
 
   /// The finished nights of the last seven, newest last; today is null.
-  List<SleepPlanNight?> get weekNights {
-    final byKey = {
-      for (final night in plan.value?.nights ?? const <SleepPlanNight>[])
-        night.dayKey: night,
-    };
-    return [
-      for (var index = weekNightsWindow - 1; index >= 0; index--)
-        byKey[shiftDayKey(todayKey, -index)],
-    ];
-  }
+  List<SleepPlanNight?> get weekNights => sleepNightsEnding(
+    plan.value?.nights,
+    todayKey,
+    window: weekNightsWindow,
+  );
 
   /// The nights of the last seven that hit the plan or came near it.
   int get weekOnPlan => weekNights

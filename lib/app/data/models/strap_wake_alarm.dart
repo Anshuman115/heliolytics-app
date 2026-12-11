@@ -7,36 +7,14 @@ part 'strap_wake_alarm.g.dart';
 /// the `strap-wake-alarm` capability fixture until that source exists.
 @JsonSerializable()
 class StrapWakeAlarm {
-  const StrapWakeAlarm({
-    this.enabled,
-    this.time,
-    this.daysMask,
-    this.patternName,
-    this.patternOnOffMs,
-    this.onStrap,
-  });
+  const StrapWakeAlarm({this.enabled, this.onStrap});
 
   /// Null when the strap settings cannot be read.
   @JsonKey(includeIfNull: false)
   final bool? enabled;
 
-  /// The buzz time, local `HH:MM`.
-  @JsonKey(includeIfNull: false)
-  final String? time;
-
-  /// Seven flags, Monday first, for the days the alarm repeats.
-  @JsonKey(includeIfNull: false)
-  final String? daysMask;
-
-  /// The name of the buzz pattern the row draws, for example `Rise`.
-  @JsonKey(includeIfNull: false)
-  final String? patternName;
-
-  /// The pattern as alternating on and off durations in milliseconds.
-  @JsonKey(includeIfNull: false)
-  final List<int>? patternOnOffMs;
-
-  /// True when the strap holds the alarm; false when it was lost.
+  /// True when the strap holds the alarm; false when the alarm is not on the
+  /// strap.
   @JsonKey(includeIfNull: false)
   final bool? onStrap;
 

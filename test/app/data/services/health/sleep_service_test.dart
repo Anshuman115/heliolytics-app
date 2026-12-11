@@ -395,14 +395,10 @@ void main() {
       );
     });
 
-    test('reads the wake alarm switch from its capability fixture', () async {
+    test('reads the wake alarm from its capability fixture', () async {
       final alarm = await _service(_mockDio().dio).fetchWakeAlarm();
 
       expect(alarm.enabled, isTrue);
-      expect(alarm.time, '06:30');
-      expect(alarm.daysMask, '1111100');
-      expect(alarm.patternName, 'Rise');
-      expect(alarm.patternOnOffMs, [300, 200, 300, 200, 600]);
       expect(alarm.onStrap, isTrue);
     });
   });
