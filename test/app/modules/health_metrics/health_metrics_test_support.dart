@@ -6,16 +6,19 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/on_your_feet_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
 
 /// The day every fixture draws: Monday 30 November 2026 in Pen.
@@ -40,6 +43,8 @@ DateTime healthIstOn(String dayKey, int hour, int minute) {
 class MockEnergyService extends Mock implements EnergyService {}
 
 class MockStepsService extends Mock implements StepsService {}
+
+class MockHealthMetricsService extends Mock implements HealthMetricsService {}
 
 class MockSleepService extends Mock implements SleepService {}
 
@@ -542,6 +547,245 @@ class StepsFixture {
     return controller;
   }
 }
+
+/// Builds the On your feet data for one Pen state over mock services.
+class OnYourFeetFixture {
+  OnYourFeetFixture._({
+    this.day,
+    this.note,
+    this.failing = false,
+    this.pending = false,
+    this.notesFail = false,
+  });
+
+  /// The loaded frame: 9h 40m on feet, longest sit 2h 15m from 14:00.
+  factory OnYourFeetFixture.loaded({String? note}) => OnYourFeetFixture._(
+    day: OnYourFeetDay(
+      dayKey: healthDayKey,
+      totals: OnYourFeetTotals(
+        walkMin: 130,
+        standMin: 438,
+        runMin: 12,
+        sitMin: 365,
+        onFeetMin: 580,
+        longestSitMin: 135,
+        longestSitStartedAt: healthIst(14, 0),
+      ),
+      coverage: const OnYourFeetCoverage(recordedMin: 945),
+      hourly: _loadedHours,
+    ),
+    note: note,
+  );
+
+  /// The long sitting frame: 6h 05m on feet, longest sit 3h 40m from 13:00.
+  factory OnYourFeetFixture.longSittingDay({
+    String? note = 'move a little',
+  }) => OnYourFeetFixture._(
+    day: OnYourFeetDay(
+      dayKey: healthDayKey,
+      totals: OnYourFeetTotals(
+        walkMin: 80,
+        standMin: 285,
+        runMin: 0,
+        sitMin: 570,
+        onFeetMin: 365,
+        longestSitMin: 220,
+        longestSitStartedAt: healthIst(13, 0),
+        longSit: true,
+      ),
+      coverage: const OnYourFeetCoverage(recordedMin: 935),
+      hourly: _longSittingHours,
+    ),
+    note: note,
+  );
+
+  /// The strap off frame: 8h 10m on feet and the 13:00 to 16:00 gap.
+  factory OnYourFeetFixture.strapOff({String? note}) => OnYourFeetFixture._(
+    day: OnYourFeetDay(
+      dayKey: healthDayKey,
+      totals: const OnYourFeetTotals(
+        walkMin: 130,
+        standMin: 348,
+        runMin: 12,
+        sitMin: 305,
+        onFeetMin: 490,
+      ),
+      coverage: const OnYourFeetCoverage(
+        recordedMin: 795,
+        offWristMin: 180,
+      ),
+      offWrist: [
+        OnYourFeetOffWrist(
+          startedAt: healthIst(13, 0),
+          endedAt: healthIst(16, 0),
+        ),
+      ],
+      hourly: _strapOffHours,
+    ),
+    note: note,
+  );
+
+  /// The empty frame: nothing classified.
+  factory OnYourFeetFixture.noData({String? note}) => OnYourFeetFixture._(
+    day: const OnYourFeetDay(
+      dayKey: healthDayKey,
+      coverage: OnYourFeetCoverage(),
+    ),
+    note: note,
+  );
+
+  factory OnYourFeetFixture.failed() => OnYourFeetFixture._(failing: true);
+
+  factory OnYourFeetFixture.loading() => OnYourFeetFixture._(pending: true);
+
+  /// A failed note read on an otherwise loaded day.
+  factory OnYourFeetFixture.notesFail() => OnYourFeetFixture._(
+    day: OnYourFeetFixture.loaded().day,
+    notesFail: true,
+  );
+
+  final OnYourFeetDay? day;
+  final String? note;
+  final bool failing;
+  final bool pending;
+  final bool notesFail;
+
+  final MockHealthMetricsService metrics = MockHealthMetricsService();
+  final MockNotesService notes = MockNotesService();
+
+  OnYourFeetController put() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: OnYourFeetController.noteSlot);
+    });
+    if (pending) {
+      when(
+        () => metrics.fetchOnYourFeet(healthDayKey),
+      ).thenAnswer((_) => Completer<OnYourFeetDay>().future);
+    } else if (failing) {
+      when(() => metrics.fetchOnYourFeet(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/on-your-feet',
+        ),
+      );
+    } else {
+      when(() => metrics.fetchOnYourFeet(any())).thenAnswer(
+        (_) async => day!,
+      );
+    }
+    final controller = OnYourFeetController(
+      dayKey: healthDayKey,
+      metrics: metrics,
+      notes: notes,
+    );
+    Get.put(controller);
+    return controller;
+  }
+}
+
+OnYourFeetHour _oyfHour(
+  int hour, {
+  int run = 0,
+  int walk = 0,
+  int stand = 0,
+  int sit = 0,
+}) => OnYourFeetHour(
+  hour: hour,
+  runMin: run,
+  walkMin: walk,
+  standMin: stand,
+  sitMin: sit,
+);
+
+/// The loaded frame's hourly stacks.
+final List<OnYourFeetHour> _loadedHours = [
+  _oyfHour(0, sit: 25),
+  _oyfHour(1, sit: 50),
+  _oyfHour(2, sit: 50),
+  _oyfHour(3, sit: 45),
+  _oyfHour(4),
+  _oyfHour(5, walk: 15, stand: 45),
+  _oyfHour(6, walk: 15, stand: 35),
+  _oyfHour(7, walk: 20, stand: 30),
+  _oyfHour(8, walk: 15, stand: 35),
+  _oyfHour(9, walk: 10, stand: 40),
+  _oyfHour(10, walk: 10, stand: 40),
+  _oyfHour(11, walk: 5, stand: 45),
+  _oyfHour(12, walk: 5, stand: 45),
+  _oyfHour(13, walk: 5, stand: 45),
+  _oyfHour(14, sit: 60),
+  _oyfHour(15, sit: 60),
+  _oyfHour(16, sit: 15),
+  _oyfHour(17, run: 12, walk: 20, stand: 28),
+  _oyfHour(18, walk: 10, stand: 50),
+  _oyfHour(19, sit: 10),
+  _oyfHour(20, sit: 20),
+  _oyfHour(21, sit: 20),
+  _oyfHour(22, sit: 10),
+  _oyfHour(23),
+];
+
+/// The long sitting frame's hourly stacks.
+final List<OnYourFeetHour> _longSittingHours = [
+  _oyfHour(0, sit: 25),
+  _oyfHour(1, sit: 50),
+  _oyfHour(2, sit: 50),
+  _oyfHour(3, sit: 45),
+  _oyfHour(4),
+  _oyfHour(5, walk: 15, stand: 45),
+  _oyfHour(6, walk: 15, stand: 35),
+  _oyfHour(7, walk: 15, stand: 30),
+  _oyfHour(8, walk: 10, stand: 25),
+  _oyfHour(9, sit: 60),
+  _oyfHour(10, sit: 60),
+  _oyfHour(11, sit: 60),
+  _oyfHour(12, sit: 60),
+  _oyfHour(13, sit: 60),
+  _oyfHour(14, sit: 60),
+  _oyfHour(15, sit: 60),
+  _oyfHour(16, sit: 60),
+  _oyfHour(17, sit: 60),
+  _oyfHour(18, sit: 60),
+  _oyfHour(19, sit: 50, stand: 10),
+  _oyfHour(20, walk: 10, stand: 45),
+  _oyfHour(21),
+  _oyfHour(22),
+  _oyfHour(23),
+];
+
+/// The strap off frame's hourly stacks, with the 13:00 to 16:00 gap empty.
+final List<OnYourFeetHour> _strapOffHours = [
+  _oyfHour(0, sit: 25),
+  _oyfHour(1, sit: 50),
+  _oyfHour(2, sit: 50),
+  _oyfHour(3, sit: 45),
+  _oyfHour(4),
+  _oyfHour(5, walk: 15, stand: 45),
+  _oyfHour(6, walk: 15, stand: 35),
+  _oyfHour(7, walk: 20, stand: 30),
+  _oyfHour(8, walk: 15, stand: 35),
+  _oyfHour(9, walk: 10, stand: 40),
+  _oyfHour(10, walk: 10, stand: 40),
+  _oyfHour(11, walk: 5, stand: 45),
+  _oyfHour(12, walk: 5, stand: 45),
+  _oyfHour(13),
+  _oyfHour(14),
+  _oyfHour(15),
+  _oyfHour(16),
+  _oyfHour(17, run: 12, walk: 20, stand: 28),
+  _oyfHour(18, walk: 10, stand: 50),
+  _oyfHour(19, sit: 10),
+  _oyfHour(20, sit: 20),
+  _oyfHour(21, sit: 20),
+  _oyfHour(22, sit: 10),
+  _oyfHour(23),
+];
 
 List<int> _hours(Map<int, int> values) => [
   for (var hour = 0; hour < 24; hour++) values[hour] ?? 0,
