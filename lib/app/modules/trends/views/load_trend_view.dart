@@ -203,7 +203,7 @@ class LoadTrendView extends StatelessWidget {
                     for (final point in trend?.points ?? const <TrendPoint>[])
                       point.value,
                   ],
-                  colors: _barColors(context, trend),
+                  colors: _barColors(context, trend, sixMonths),
                   gap: period == TrendPeriod.month
                       ? _monthBarGap
                       : _rangeBarGap,
@@ -272,7 +272,7 @@ class LoadTrendView extends StatelessWidget {
           Text(
             controller.loadRangeTodayText,
             style: TextStyle(
-              fontFamily: TdFont.fontHand,
+              fontFamily: TdFont.fontSans,
               fontSize: TdSize.fsHand,
               fontWeight: TdWeight.fwBold,
               color: td.onac,
@@ -283,8 +283,13 @@ class LoadTrendView extends StatelessWidget {
     );
   }
 
-  List<Color> _barColors(BuildContext context, MetricTrendSummary? trend) {
+  List<Color> _barColors(
+    BuildContext context,
+    MetricTrendSummary? trend,
+    bool sixMonths,
+  ) {
     final td = context.td;
+    if (sixMonths) return trendSixMonthBarColors(td, controller.dots);
     final points = trend?.points ?? const <TrendPoint>[];
     return [
       for (var index = 0; index < points.length; index++)
