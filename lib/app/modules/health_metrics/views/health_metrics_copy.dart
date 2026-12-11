@@ -165,3 +165,47 @@ abstract final class HealthMetricsCopy {
 
   static String _thousands(int value) => _grouped.format(value);
 }
+
+/// Every word and number format on the Health metrics › On your feet row.
+/// Pen's frames for `health-metrics/on-your-feet` carry the text; the
+/// controller carries the numbers and the rules.
+abstract final class OnYourFeetCopy {
+  /// The metric switcher: this row and the two neighbours Pen draws.
+  static const List<String> switcher = ['Floors', 'On your feet', 'VO2 max'];
+
+  static const String caption = 'TODAY';
+  static const String unit = 'on your feet';
+  static const String chipLongSit = 'Long sit';
+
+  // The four posture rows under the chart.
+  static const String rowWalking = 'Walking';
+  static const String rowStanding = 'Standing';
+  static const String rowRunning = 'Running';
+  static const String rowSitting = 'Sitting';
+
+  // The chart legend.
+  static const String legendRun = 'Run';
+  static const String legendWalk = 'Walk';
+  static const String legendStand = 'Stand';
+  static const String legendSit = 'Sit';
+
+  static const String unavailable = 'On your feet unavailable';
+  static const String empty = 'No posture data yet';
+
+  static const String longestSitPrefix = 'Longest sit ';
+  static const String offWristPrefix = 'Off wrist ';
+
+  /// `9h 40m`, `6h 05m`, `12m`, `0m`: the durations Pen writes.
+  static String duration(int minutes) {
+    if (minutes < 60) return '${minutes}m';
+    final hours = minutes ~/ 60;
+    final rest = (minutes % 60).toString().padLeft(2, '0');
+    return '${hours}h ${rest}m';
+  }
+
+  static String longestSit(String duration, String clock) =>
+      '$longestSitPrefix$duration${HealthMetricsCopy.dot}$clock';
+
+  static String offWrist(String start, String end) =>
+      '$offWristPrefix$start-$end';
+}

@@ -289,15 +289,17 @@ class HealthMetricsHero extends StatelessWidget {
             ),
           )
         else
-          LayoutBuilder(
-            builder: (context, constraints) {
+          Builder(
+            builder: (context) {
               final label = value ?? '';
-              final size = _fits(constraints.maxWidth, label, chip)
+              final width =
+                  MediaQuery.sizeOf(context).width - _pagePadding;
+              final size = _fits(width, label, chip, unit)
                   ? _bigValue
                   : _smallValue;
               return SizedBox(
                 height: size,
-                width: constraints.maxWidth,
+                width: double.infinity,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -353,24 +355,31 @@ class HealthMetricsHero extends StatelessWidget {
   /// Pen tracks the big number tight; the fit check measures that width.
   static const double _numberTracking = -4;
 
+  /// The page's left and right padding, taken out of the screen width.
+  static const double _pagePadding = TdSize.sp32;
+
   /// How far the digits hang below the box top, as a share of the size.
   static const double _numberDrop = 0.08;
 
-  /// Whether the number and the pill fit the row at the big size.
-  bool _fits(double width, String label, MetricChipSpec? chip) {
+  /// Whether the number, its unit and the pill fit the row at the big size.
+  bool _fits(double width, String label, MetricChipSpec? chip, String? unit) {
     final valueWidth = _textWidth(
       label,
       _bigValue,
       FontWeight.w700,
       letterSpacing: _numberTracking,
     );
+    final unitWidth = unit == null
+        ? 0.0
+        : TdSize.sp5 +
+              _textWidth(unit, TdSize.fsBody, FontWeight.w600);
     final chipWidth = chip == null
         ? 0.0
         : TdSize.sp12 * 2 +
               TdSize.sp13 +
               TdSize.sp5 +
               _textWidth(chip.label, TdSize.fsSm, FontWeight.w700);
-    return valueWidth + TdSize.sp12 + chipWidth <= width;
+    return valueWidth + TdSize.sp12 + unitWidth + chipWidth <= width;
   }
 
   static double _textWidth(

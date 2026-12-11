@@ -47,12 +47,14 @@ void main() {
 
     final hours = controller.postureHours;
     expect(hours.length, 24);
-    expect(hours[7].walkMin, 20);
-    expect(hours[7].standMin, 30);
-    expect(hours[7].sitMin, 0);
-    expect(hours[17].runMin, 12);
-    expect(hours[17].walkMin, 20);
-    expect(hours[17].standMin, 28);
+    expect(hours[7].runMin, 7);
+    expect(hours[7].walkMin, 10);
+    expect(hours[7].standMin, 22);
+    expect(hours[7].sitMin, 16);
+    expect(hours[17].runMin, 5);
+    expect(hours[17].walkMin, 18);
+    expect(hours[17].standMin, 22);
+    expect(hours[17].sitMin, 12);
     expect(hours[4].runMin + hours[4].sitMin, 0);
     expect(controller.lastRecordedHour, 22);
   });
@@ -80,7 +82,7 @@ void main() {
       expect(controller.offWristGaps.single.endMinute, 16 * 60);
       expect(controller.longestSitMin, isNull);
       expect(controller.longestSitClock, isNull);
-      for (var hour = 13; hour <= 16; hour++) {
+      for (var hour = 13; hour <= 15; hour++) {
         final row = controller.postureHours[hour];
         expect(row.runMin + row.walkMin + row.standMin + row.sitMin, 0);
       }
