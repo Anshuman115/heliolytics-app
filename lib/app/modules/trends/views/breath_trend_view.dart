@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
@@ -22,6 +23,13 @@ const double _breathBandHigh = 16;
 const double _breathMinY = 10.6;
 const double _breathMaxY = 18.4;
 
+/// The height the Pen gives a hand note line, kept when the server has no
+/// line so the chart below stays in place.
+const double _noteSpace = 28;
+
+/// The row id the Trends Breath notes use in their slots.
+const String _noteRow = 'trends-breath';
+
 /// The Trends · Breath body: the Day frame and the W, M and 6M frames.
 class BreathTrendView extends StatelessWidget {
   const BreathTrendView({super.key, required this.controller});
@@ -36,6 +44,7 @@ class BreathTrendView extends StatelessWidget {
 
   Widget _day(BuildContext context) {
     final day = controller.breathDay.value;
+    final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -64,12 +73,14 @@ class BreathTrendView extends StatelessWidget {
           chartHeight: 150,
           caption: 'Normal range shaded · 12–16',
         ),
+        if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
       ],
     );
   }
 
   Widget _range(BuildContext context) {
     final trend = controller.breathTrend.value;
+    final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -80,6 +91,10 @@ class BreathTrendView extends StatelessWidget {
           value: _decimal(trend?.average),
           unit: 'br/min',
         ),
+        if (note == null)
+          const SizedBox(height: _noteSpace)
+        else
+          TdHandNote(note, size: TdHandNoteSize.h3),
         TrendChartCard(
           chart: TrendLineChart(
             points: _rangePoints(trend?.points ?? const []),

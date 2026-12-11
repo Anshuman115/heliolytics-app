@@ -34,6 +34,7 @@ class TdPill extends StatelessWidget {
     this.tone = PillTone.accent,
     this.size = PillSize.regular,
     this.onTap,
+    this.centered = false,
   });
 
   final String label;
@@ -45,6 +46,9 @@ class TdPill extends StatelessWidget {
   final PillTone tone;
   final PillSize size;
   final VoidCallback? onTap;
+
+  /// Centres the label when the pill is stretched to a full-width segment.
+  final bool centered;
 
   static const double _dotSize = TdSize.sp6;
 
@@ -93,7 +97,10 @@ class TdPill extends StatelessWidget {
           borderRadius: BorderRadius.circular(TdSize.rPill),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: centered ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: centered
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
           children: [
             if (dotColor != null) ...[
               Container(

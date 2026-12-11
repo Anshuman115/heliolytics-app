@@ -114,27 +114,21 @@ void main() {
     expect(find.text('7h 48m'), findsOneWidget);
     expect(find.text('94%'), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
-    expect(find.text('solid month'), findsNothing);
+    expect(find.text('solid month'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
   });
 
-  testWidgets('Sleep M leaves no empty note slot between hero and chart', (
+  testWidgets('Sleep M draws the note above the chart, one gap apart', (
     tester,
   ) async {
-    await _pump(tester, TrendPeriod.week);
-    final withNote =
-        tester.getTopLeft(find.byType(BarChart)).dy -
-        tester.getBottomLeft(find.text('80')).dy;
-    final noteHeight = tester.getSize(find.text('one short night')).height;
-
-    resetGetx();
-    await tester.pumpWidget(const SizedBox.shrink());
     await _pump(tester, TrendPeriod.month);
-    final withoutNote =
-        tester.getTopLeft(find.byType(BarChart)).dy -
-        tester.getBottomLeft(find.text('82')).dy;
+    final note = find.text('solid month');
+    expect(note, findsOneWidget);
+    final noteBottom = tester.getBottomLeft(note).dy;
+    final chartTop = tester.getTopLeft(find.byType(BarChart)).dy;
 
-    expect(withNote - withoutNote, noteHeight + TdSize.sp10);
+    // The gap to the card plus the card's own 14 px top padding.
+    expect(chartTop - noteBottom, TdSize.sp10 + TdSize.sp14);
   });
 
   testWidgets('Sleep 6M shows the six-month average and stats', (tester) async {
@@ -147,7 +141,7 @@ void main() {
     expect(find.text('7h 51m'), findsOneWidget);
     expect(find.text('93%'), findsOneWidget);
     expect(find.text('22'), findsOneWidget);
-    expect(find.text('sleep is steady'), findsNothing);
+    expect(find.text('sleep is steady'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
   });
 

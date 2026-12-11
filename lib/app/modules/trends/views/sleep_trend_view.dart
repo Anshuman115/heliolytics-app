@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
@@ -17,6 +18,13 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 const double _weekChartHeight = 110;
 const double _monthChartHeight = 110;
 const double _sixMonthChartHeight = 130;
+
+/// The height the Pen gives a hand note line, kept when the server has no
+/// line so the timeline or chart below stays in place.
+const double _noteSpace = 28;
+
+/// The row id the Trends Sleep notes use in their slots.
+const String _noteRow = 'trends-sleep';
 
 /// Sleep bar colours: W/M green at 60 and above, light at 35 and below; 6M
 /// green at 70 and above. Owner decision 2026-12-10.
@@ -48,13 +56,18 @@ class SleepTrendView extends StatelessWidget {
   }
 
   Widget _day(BuildContext context, SleepDaySummary day) {
-    final note = _sleepNote(day);
+    final note = day.stagesTruncated
+        ? 'timeline cut short'
+        : controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
         _dayHero(context, day),
-        if (note != null) _note(context, note),
+        if (note == null)
+          const SizedBox(height: _noteSpace)
+        else
+          TdHandNote(note, size: TdHandNoteSize.h3),
         _timeline(context, day),
         _dayStats(context),
         if (day.stagesTruncated)
@@ -80,13 +93,16 @@ class SleepTrendView extends StatelessWidget {
     SleepTrendSummary trend,
     TrendPeriod period,
   ) {
-    final note = _rangeNote(trend, period);
+    final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
         _rangeHero(context, period),
-        if (note != null) _note(context, note),
+        if (note == null)
+          const SizedBox(height: _noteSpace)
+        else
+          TdHandNote(note, size: TdHandNoteSize.h3),
         _chartCard(context, trend, period),
         _rangeStats(context),
       ],
@@ -603,16 +619,6 @@ class SleepTrendView extends StatelessWidget {
     ),
   );
 
-  Widget _note(BuildContext context, String text) => Text(
-    text,
-    style: TextStyle(
-      fontFamily: TdFont.fontHand,
-      fontSize: TdSize.fsH3,
-      fontWeight: TdWeight.fwSemibold,
-      color: context.td.acx,
-    ),
-  );
-
   Widget _caption(BuildContext context, String text) => Text(
     text,
     style: TextStyle(
@@ -634,19 +640,6 @@ class SleepTrendView extends StatelessWidget {
   String _efficiencyCaption() {
     final value = controller.sleepEfficiencyText;
     return value == '—' ? value : '$value% efficient';
-  }
-
-  String? _sleepNote(SleepDaySummary day) {
-    if (day.stagesTruncated) return 'timeline cut short';
-    final wakes = day.wakeEvents;
-    return wakes == null ? null : 'woke $wakes times';
-  }
-
-  String? _rangeNote(SleepTrendSummary trend, TrendPeriod period) {
-    if (period == TrendPeriod.week && trend.shortNights == 1) {
-      return 'one short night';
-    }
-    return null;
   }
 
   String _averageCaption(TrendPeriod period) => switch (period) {

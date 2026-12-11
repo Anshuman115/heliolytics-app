@@ -5,15 +5,34 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 
 /// The metric rows this module owns.
-enum TrendsMetric { recovery, sleep, stress, hrv, rhr, heartRate, spo2, breath }
+enum TrendsMetric {
+  recovery,
+  sleep,
+  stress,
+  hrv,
+  rhr,
+  heartRate,
+  spo2,
+  breath,
+  temp,
+  load,
+  calories,
+  avgHr,
+  efficiency,
+  sleepHrs,
+  inBed,
+}
 
 /// The Pen state the screen shows, derived from the selection, the load state
 /// and the loaded data.
@@ -51,6 +70,30 @@ enum TrendsScreenState {
   breathWeek,
   breathMonth,
   breathSixMonths,
+  tempDay,
+  tempWeek,
+  tempMonth,
+  tempSixMonths,
+  loadDay,
+  loadWeek,
+  loadMonth,
+  loadSixMonths,
+  caloriesDay,
+  caloriesWeek,
+  caloriesMonth,
+  caloriesSixMonths,
+  avgHrDay,
+  avgHrDisabled,
+  efficiencyDay,
+  efficiencyDisabled,
+  sleepHrsDay,
+  sleepHrsWeek,
+  sleepHrsMonth,
+  sleepHrsSixMonths,
+  inBedDay,
+  inBedWeek,
+  inBedMonth,
+  inBedSixMonths,
   sdnnRmssd,
   sdnnSelected,
   sdnnNoData,
@@ -68,15 +111,18 @@ enum TrendsScreenState {
 class TrendsController extends GetxController {
   TrendsController(
     this._service, {
+    required NotesService notes,
     String Function()? today,
     this.initialMetric,
     YourNormalService? normal,
-  }) : _normal = normal,
+  }) : _notes = notes,
+       _normal = normal,
        _today = today ?? todayDayKey {
     dayKey.value = _today();
   }
 
   final TrendsService _service;
+  final NotesService _notes;
   final YourNormalService? _normal;
   final String Function() _today;
 
@@ -109,9 +155,25 @@ class TrendsController extends GetxController {
   final breathTrend = Rxn<MetricTrendSummary>();
   final sdnn = Rxn<SdnnSummary>();
 
+  final tempDay = Rxn<TempDaySummary>();
+  final tempTrend = Rxn<MetricTrendSummary>();
+  final loadDay = Rxn<LoadDaySummary>();
+  final loadTrend = Rxn<MetricTrendSummary>();
+  final caloriesDay = Rxn<CaloriesDaySummary>();
+  final caloriesTrend = Rxn<MetricTrendSummary>();
+  final avgHrDay = Rxn<AvgHrDaySummary>();
+  final efficiencyDay = Rxn<SleepMetricDaySummary>();
+  final sleepHrsDay = Rxn<SleepMetricDaySummary>();
+  final sleepHrsTrend = Rxn<MetricTrendSummary>();
+  final inBedDay = Rxn<SleepMetricDaySummary>();
+  final inBedTrend = Rxn<MetricTrendSummary>();
+
   /// The user's own usual ranges for the selected day, when the server
   /// served them. A missing range never fails the page.
   final yourNormal = Rxn<YourNormal>();
+
+  /// The server's handwritten note lines for the selected day.
+  final dayNotes = Rxn<DayNotes>();
 
   /// The HRV row's two measures. The pills appear once the measures row is
   /// opened from the HRV chip.
@@ -154,6 +216,7 @@ class TrendsController extends GetxController {
     final selectedMetric = metric.value;
     final selectedPeriod = period.value;
     final selectedDay = dayKey.value;
+    final notes = _readNotes(selectedDay);
     final wantsNormal =
         selectedMetric == TrendsMetric.hrv || selectedMetric == TrendsMetric.rhr;
     if (wantsNormal) yourNormal.value = null;
@@ -279,6 +342,93 @@ class TrendsController extends GetxController {
             breathTrend.value = data;
             breathDay.value = null;
           }
+        case TrendsMetric.temp:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.tempDay(selectedDay);
+            if (request != _request) return;
+            tempDay.value = data;
+            tempTrend.value = null;
+          } else {
+            final data = await _service.tempTrend(
+              dayKey: selectedDay,
+              period: selectedPeriod,
+            );
+            if (request != _request) return;
+            tempTrend.value = data;
+            tempDay.value = null;
+          }
+        case TrendsMetric.load:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.loadDay(selectedDay);
+            if (request != _request) return;
+            loadDay.value = data;
+            loadTrend.value = null;
+          } else {
+            final data = await _service.loadTrend(
+              dayKey: selectedDay,
+              period: selectedPeriod,
+            );
+            if (request != _request) return;
+            loadTrend.value = data;
+            loadDay.value = null;
+          }
+        case TrendsMetric.calories:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.caloriesDay(selectedDay);
+            if (request != _request) return;
+            caloriesDay.value = data;
+            caloriesTrend.value = null;
+          } else {
+            final data = await _service.caloriesTrend(
+              dayKey: selectedDay,
+              period: selectedPeriod,
+            );
+            if (request != _request) return;
+            caloriesTrend.value = data;
+            caloriesDay.value = null;
+          }
+        case TrendsMetric.avgHr:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.avgHrDay(selectedDay);
+            if (request != _request) return;
+            avgHrDay.value = data;
+          }
+        case TrendsMetric.efficiency:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.efficiencyDay(selectedDay);
+            if (request != _request) return;
+            efficiencyDay.value = data;
+          }
+        case TrendsMetric.sleepHrs:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.sleepHrsDay(selectedDay);
+            if (request != _request) return;
+            sleepHrsDay.value = data;
+            sleepHrsTrend.value = null;
+          } else {
+            final data = await _service.sleepHrsTrend(
+              dayKey: selectedDay,
+              period: selectedPeriod,
+            );
+            if (request != _request) return;
+            sleepHrsTrend.value = data;
+            sleepHrsDay.value = null;
+          }
+        case TrendsMetric.inBed:
+          if (selectedPeriod == TrendPeriod.day) {
+            final data = await _service.inBedDay(selectedDay);
+            if (request != _request) return;
+            inBedDay.value = data;
+            inBedTrend.value = null;
+          } else {
+            final data = await _service.inBedTrend(
+              dayKey: selectedDay,
+              period: selectedPeriod,
+            );
+            if (request != _request) return;
+            inBedTrend.value = data;
+            inBedDay.value = null;
+          }
       }
       if (normalFuture != null) {
         final normal = await normalFuture;
@@ -292,9 +442,22 @@ class TrendsController extends GetxController {
     } catch (_) {
       if (request == _request) status.value = LoadStatus.failed;
     }
+    await notes;
   }
 
   Future<void> retry() => load();
+
+  /// The server's hand note for [row] in the selected period, or null when it
+  /// has none for that day.
+  String? noteFor(String row) {
+    final periodKey = switch (period.value) {
+      TrendPeriod.day => 'day',
+      TrendPeriod.week => 'w',
+      TrendPeriod.month => 'm',
+      TrendPeriod.sixMonths => '6m',
+    };
+    return dayNotes.value?.text('trends.$row.$periodKey');
+  }
 
   /// Reads the user's usual ranges for [dayKey]. Any failure is logged and
   /// left as no range, since the page must not depend on it.
@@ -310,6 +473,21 @@ class TrendsController extends GetxController {
         error: error,
       );
       return null;
+    }
+  }
+
+  /// Reads the day's hand notes. Any failure is logged and left as no note,
+  /// since the page must not depend on them.
+  Future<void> _readNotes(String dayKey) async {
+    dayNotes.value = null;
+    try {
+      dayNotes.value = await _notes.fetchDay(dayKey);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Trends notes failed',
+        tag: 'trends',
+        error: error,
+      );
     }
   }
 
@@ -481,6 +659,49 @@ class TrendsController extends GetxController {
           TrendPeriod.week => TrendsScreenState.breathWeek,
           TrendPeriod.month => TrendsScreenState.breathMonth,
           TrendPeriod.sixMonths => TrendsScreenState.breathSixMonths,
+        };
+      case TrendsMetric.temp:
+        return switch (period.value) {
+          TrendPeriod.day => TrendsScreenState.tempDay,
+          TrendPeriod.week => TrendsScreenState.tempWeek,
+          TrendPeriod.month => TrendsScreenState.tempMonth,
+          TrendPeriod.sixMonths => TrendsScreenState.tempSixMonths,
+        };
+      case TrendsMetric.load:
+        return switch (period.value) {
+          TrendPeriod.day => TrendsScreenState.loadDay,
+          TrendPeriod.week => TrendsScreenState.loadWeek,
+          TrendPeriod.month => TrendsScreenState.loadMonth,
+          TrendPeriod.sixMonths => TrendsScreenState.loadSixMonths,
+        };
+      case TrendsMetric.calories:
+        return switch (period.value) {
+          TrendPeriod.day => TrendsScreenState.caloriesDay,
+          TrendPeriod.week => TrendsScreenState.caloriesWeek,
+          TrendPeriod.month => TrendsScreenState.caloriesMonth,
+          TrendPeriod.sixMonths => TrendsScreenState.caloriesSixMonths,
+        };
+      case TrendsMetric.avgHr:
+        return period.value == TrendPeriod.day
+            ? TrendsScreenState.avgHrDay
+            : TrendsScreenState.avgHrDisabled;
+      case TrendsMetric.efficiency:
+        return period.value == TrendPeriod.day
+            ? TrendsScreenState.efficiencyDay
+            : TrendsScreenState.efficiencyDisabled;
+      case TrendsMetric.sleepHrs:
+        return switch (period.value) {
+          TrendPeriod.day => TrendsScreenState.sleepHrsDay,
+          TrendPeriod.week => TrendsScreenState.sleepHrsWeek,
+          TrendPeriod.month => TrendsScreenState.sleepHrsMonth,
+          TrendPeriod.sixMonths => TrendsScreenState.sleepHrsSixMonths,
+        };
+      case TrendsMetric.inBed:
+        return switch (period.value) {
+          TrendPeriod.day => TrendsScreenState.inBedDay,
+          TrendPeriod.week => TrendsScreenState.inBedWeek,
+          TrendPeriod.month => TrendsScreenState.inBedMonth,
+          TrendPeriod.sixMonths => TrendsScreenState.inBedSixMonths,
         };
     }
   }
@@ -668,6 +889,231 @@ class TrendsController extends GetxController {
   String get rmssdMaxText => _intValue(sdnn.value?.rmssd.max);
   String get rmssdDaysText => _countText(sdnn.value?.rmssd.daysWithData);
 
+  // Temp day and range.
+
+  String get tempValueText => _signedDecimal(tempDay.value?.minute.value, 1);
+
+  String get tempAverageText =>
+      _signedDecimal(tempDay.value?.minute.average, 1);
+
+  String get tempMinText => _signedDecimal(tempDay.value?.minute.min, 1);
+
+  String get tempMaxText => _signedDecimal(tempDay.value?.minute.max, 1);
+
+  String get tempPointsText => _countText(tempDay.value?.minute.points);
+
+  String get tempLastNightText => _signedDecimal(tempDay.value?.minute.value, 1);
+
+  String get tempBaselineText =>
+      _signedDecimal(tempDay.value?.minute.baseline, 1);
+
+  String get tempInRangeText => _countText(tempDay.value?.nightsInRange);
+
+  String get tempRangeAverageText =>
+      _signedDecimal(tempTrend.value?.average, 1);
+
+  String get tempRangeTodayText => _signedDecimal(tempTrend.value?.today, 1);
+
+  String get tempRangeGoodText => _bandCountText(tempTrend.value, 0);
+
+  String get tempRangeFairText => _bandCountText(tempTrend.value, 1);
+
+  String get tempRangeLowText => _bandCountText(tempTrend.value, 2);
+
+  // Load day and range.
+
+  String get loadValueText => _fixed(loadDay.value?.metric.value, 1);
+
+  String get loadDeltaText => _signedDecimal(loadDay.value?.metric.delta, 1);
+
+  String get loadTodayText => _fixed(loadDay.value?.metric.value, 1);
+
+  String get loadStepsText {
+    final steps = loadDay.value?.steps;
+    return steps == null ? '—' : formatStepCount(steps);
+  }
+
+  String get loadZones1to3Text => _zoneDurationText(loadDay.value?.zones1to3Sec);
+
+  String get loadZones4to5Text => _zoneDurationText(loadDay.value?.zones4to5Sec);
+
+  String get loadRangeAverageText => _fixed(loadTrend.value?.average, 1);
+
+  String get loadRangeTodayText => _fixed(loadTrend.value?.today, 1);
+
+  String get loadRangeHardText => _bandCountText(loadTrend.value, 0);
+
+  String get loadRangeSteadyText => _bandCountText(loadTrend.value, 1);
+
+  String get loadRangeEasyText => _bandCountText(loadTrend.value, 2);
+
+  // Calories day and range.
+
+  String get caloriesValueText => _kcalText(caloriesDay.value?.metric.value);
+
+  String get caloriesDeltaText =>
+      _signedDecimal(caloriesDay.value?.metric.delta, 0);
+
+  String get caloriesSessionsText =>
+      _countText(caloriesDay.value?.workoutCount);
+
+  String get caloriesDayTotalText =>
+      _kcalText(caloriesDay.value?.dayTotalKcal?.toDouble());
+
+  List<({String name, String value})> get caloriesWorkoutRows => [
+    for (final workout
+        in caloriesDay.value?.workouts ?? const <WorkoutCalories>[])
+      (name: workout.sportName, value: formatStepCount(workout.kcal)),
+  ];
+
+  String get caloriesRangeAverageText => _kcalText(caloriesTrend.value?.average);
+
+  String get caloriesRangeTodayText => _kcalText(caloriesTrend.value?.today);
+
+  String get caloriesRangeBigText => _bandCountText(caloriesTrend.value, 0);
+
+  String get caloriesRangeMidText => _bandCountText(caloriesTrend.value, 1);
+
+  String get caloriesRangeLowText => _bandCountText(caloriesTrend.value, 2);
+
+  // Avg HR day.
+
+  String get avgHrValueText => _intValue(avgHrDay.value?.metric.value);
+
+  String get avgHrAverageText => _intValue(avgHrDay.value?.metric.average);
+
+  String get avgHrMinText => _intValue(avgHrDay.value?.metric.min);
+
+  String get avgHrMaxText => _intValue(avgHrDay.value?.metric.max);
+
+  String get avgHrPointsText => _pointsText(avgHrDay.value?.metric);
+
+  /// The chart's normal band: the 30-day mean avgHr plus or minus 5 bpm, the
+  /// same rule as the day chip. Null when the mean is missing, so no band is
+  /// drawn.
+  double? get avgHrBandLow {
+    final mean = avgHrDay.value?.mean;
+    return mean == null ? null : mean - 5;
+  }
+
+  double? get avgHrBandHigh {
+    final mean = avgHrDay.value?.mean;
+    return mean == null ? null : mean + 5;
+  }
+
+  // Efficiency day.
+
+  String get efficiencyValueText =>
+      _intValue(efficiencyDay.value?.metric.value);
+
+  String get efficiencyAsleepText =>
+      _durationText(efficiencyDay.value?.night.asleepMins);
+
+  String get efficiencyAwakeText =>
+      _durationText(efficiencyDay.value?.night.awakeMins);
+
+  String get efficiencyInBedText =>
+      _durationText(efficiencyDay.value?.night.inBedMins);
+
+  String get efficiencyDeepRemText =>
+      _durationText(efficiencyDay.value?.night.deepPlusRemMins);
+
+  // Sleep hrs day and range.
+
+  String get sleepHrsValueText => _hoursText(sleepHrsDay.value?.metric.value);
+
+  String get sleepHrsDeltaText => _hoursDeltaText(sleepHrsDay.value?.metric.delta);
+
+  String get sleepHrsScoreText => _intText(sleepHrsDay.value?.night.score);
+
+  String get sleepHrsLightsOutText =>
+      _timeText(sleepHrsDay.value?.night.lightsOutAt);
+
+  String get sleepHrsWokeText => _timeText(sleepHrsDay.value?.night.wokeAt);
+
+  String get sleepHrsEfficiencyText =>
+      _intText(sleepHrsDay.value?.night.efficiencyPct);
+
+  String get sleepHrsInBedText =>
+      _durationText(sleepHrsDay.value?.night.inBedMins);
+
+  String get sleepHrsRangeAverageText =>
+      _hoursText(sleepHrsTrend.value?.average);
+
+  String get sleepHrsRangeTodayText => _hoursText(sleepHrsTrend.value?.today);
+
+  String get sleepHrsRangeGoodText => _bandCountText(sleepHrsTrend.value, 0);
+
+  String get sleepHrsRangeFairText => _bandCountText(sleepHrsTrend.value, 1);
+
+  String get sleepHrsRangeLowText => _bandCountText(sleepHrsTrend.value, 2);
+
+  // In bed day and range.
+
+  String get inBedValueText => _hoursText(inBedDay.value?.metric.value);
+
+  String get inBedDeltaText => _hoursDeltaText(inBedDay.value?.metric.delta);
+
+  String get inBedAsleepText => _durationText(inBedDay.value?.night.asleepMins);
+
+  String get inBedAwakeText => _durationText(inBedDay.value?.night.awakeMins);
+
+  String get inBedEfficiencyText =>
+      _intText(inBedDay.value?.night.efficiencyPct);
+
+  String get inBedRangeAverageText => _hoursText(inBedTrend.value?.average);
+
+  String get inBedRangeTodayText => _hoursText(inBedTrend.value?.today);
+
+  String get inBedRangeGoodText => _bandCountText(inBedTrend.value, 0);
+
+  String get inBedRangeFairText => _bandCountText(inBedTrend.value, 1);
+
+  String get inBedRangeLowText => _bandCountText(inBedTrend.value, 2);
+
+  // Banded counts and dots.
+
+  /// The selected banded metric, or null for every other row.
+  BandedMetric? get _bandedMetric => switch (metric.value) {
+    TrendsMetric.temp => BandedMetric.temp,
+    TrendsMetric.load => BandedMetric.load,
+    TrendsMetric.calories => BandedMetric.calories,
+    TrendsMetric.sleepHrs => BandedMetric.sleepHrs,
+    TrendsMetric.inBed => BandedMetric.inBed,
+    _ => null,
+  };
+
+  /// The loaded range summary of the selected banded metric.
+  MetricTrendSummary? get _bandedTrend => switch (metric.value) {
+    TrendsMetric.temp => tempTrend.value,
+    TrendsMetric.load => loadTrend.value,
+    TrendsMetric.calories => caloriesTrend.value,
+    TrendsMetric.sleepHrs => sleepHrsTrend.value,
+    TrendsMetric.inBed => inBedTrend.value,
+    _ => null,
+  };
+
+  /// The period's three band counts, from its daily values.
+  ///
+  /// W counts 7 days, M 30 and 6M 180. A metric without bands returns zeros.
+  BandCounts get bandCounts {
+    final banded = _bandedMetric;
+    if (banded == null) return const BandCounts();
+    return countBands(banded, _bandedTrend?.dailyValues ?? const <double?>[]);
+  }
+
+  /// The period's dots: one band per day for W and M, 12 fifteen-day dots for
+  /// 6M. The last daily dot is today.
+  List<TrendBand?> get dots {
+    final banded = _bandedMetric;
+    if (banded == null) return const [];
+    final values = _bandedTrend?.dailyValues ?? const <double?>[];
+    if (period.value == TrendPeriod.sixMonths) {
+      return sixMonthDots(banded, values);
+    }
+    return [for (final value in values) trendBand(banded, value)];
+  }
+
   String _intValue(double? value) => value?.round().toString() ?? '—';
 
   String _fixed(double? value, int decimals) {
@@ -687,6 +1133,51 @@ class TrendsController extends GetxController {
     if (mins == null) return '—';
     if (mins < 60) return '${mins}m';
     return '${mins ~/ 60}h ${mins % 60}m';
+  }
+
+  String _signedDecimal(double? value, int decimals) {
+    if (value == null) return '—';
+    final rounded = double.parse(value.toStringAsFixed(decimals));
+    final text = rounded.abs().toStringAsFixed(decimals);
+    return '${rounded < 0 ? '-' : '+'}$text';
+  }
+
+  String _kcalText(double? value) {
+    if (value == null) return '—';
+    return formatStepCount(value.round());
+  }
+
+  String _hoursText(double? minutes) {
+    if (minutes == null) return '—';
+    return (minutes / 60).toStringAsFixed(1);
+  }
+
+  String _hoursDeltaText(double? minutesDelta) {
+    if (minutesDelta == null) return '—';
+    return _signedDecimal(minutesDelta / 60, 1);
+  }
+
+  String _zoneDurationText(int? seconds) {
+    if (seconds == null) return '—';
+    final minutes = seconds ~/ 60;
+    final minuteText = (minutes % 60).toString().padLeft(2, '0');
+    return '${minutes ~/ 60}h ${minuteText}m';
+  }
+
+  String _pointsText(MetricDaySummary? day) {
+    if (day == null) return '—';
+    return formatStepCount(day.points);
+  }
+
+  String _bandCountText(MetricTrendSummary? trend, int index) {
+    if (trend == null) return '—';
+    final counts = bandCounts;
+    final value = switch (index) {
+      0 => counts.good,
+      1 => counts.fair,
+      _ => counts.low,
+    };
+    return value.toString();
   }
 
   String _intText(int? value) => value?.toString() ?? '—';
