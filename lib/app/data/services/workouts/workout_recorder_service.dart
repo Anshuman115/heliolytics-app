@@ -1,0 +1,253 @@
+import 'dart:math' as math;
+
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/data/models/workout_recording_seed.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+
+/// The phone values a live distance workout shows: the session the phone
+/// uploads plus the readings the screen draws around it.
+class WorkoutRecording {
+  const WorkoutRecording({
+    required this.session,
+    required this.gpsAccuracyM,
+    required this.findingGps,
+    required this.autoPauseAfter,
+    required this.stillSince,
+    required this.estimateDistanceM,
+    required this.estimatePaceSecPerKm,
+    required this.avgPaceSecPerKm,
+    required this.avgBpm,
+    required this.kcal,
+  });
+
+  final WorkoutSession session;
+
+  /// The latest GPS fix's accuracy in metres; null while finding a fix.
+  final int? gpsAccuracyM;
+
+  /// True while the phone has no GPS fix yet.
+  final bool findingGps;
+
+  /// How long without movement the phone waits before offering to end.
+  final Duration autoPauseAfter;
+
+  /// When the phone last saw movement; null while finding a fix.
+  final DateTime? stillSince;
+
+  /// Distance and pace estimated from steps, for a weak or absent fix.
+  final int estimateDistanceM;
+  final int estimatePaceSecPerKm;
+
+  final int? avgPaceSecPerKm;
+  final int? avgBpm;
+  final int? kcal;
+
+  WorkoutRecording copyWith({WorkoutSession? session}) => WorkoutRecording(
+    session: session ?? this.session,
+    gpsAccuracyM: gpsAccuracyM,
+    findingGps: findingGps,
+    autoPauseAfter: autoPauseAfter,
+    stillSince: stillSince,
+    estimateDistanceM: estimateDistanceM,
+    estimatePaceSecPerKm: estimatePaceSecPerKm,
+    avgPaceSecPerKm: avgPaceSecPerKm,
+    avgBpm: avgBpm,
+    kcal: kcal,
+  );
+}
+
+/// Runs the phone side of a live distance workout: start, pause, resume, lap
+/// and stop, and the readings they carry.
+///
+/// Ticket 136 replaces the source with real GPS, pedometer, timer and energy
+/// readings. Until then every live workout is seeded from
+/// `assets/fixtures/capabilities/workout-recording.json`, so the screen shows
+/// the ability the app does not have yet.
+class WorkoutRecorderService extends GetxService {
+  WorkoutRecorderService({FixtureStore? fixtures, DateTime Function()? now})
+    : _fixtures = fixtures ?? FixtureStore(),
+      _now = now ?? DateTime.now;
+
+  /// The capability fixture that stands in for the missing phone sources.
+  static const String capability = 'workout-recording';
+
+  final FixtureStore _fixtures;
+  final DateTime Function() _now;
+
+  final Rx<WorkoutRecording?> recording = Rxn<WorkoutRecording>();
+
+  WorkoutRecordingSeed? _seed;
+
+  /// The current recording, or null before [start].
+  WorkoutRecording? get current => recording.value;
+
+  WorkoutSession? get session => recording.value?.session;
+
+  /// Reads the capability fixture once.
+  Future<void> load() async {
+    if (_seed != null) return;
+    _seed = WorkoutRecordingSeed.fromJson(
+      await _fixtures.capability(capability),
+    );
+  }
+
+  /// Starts a workout for [sportId] from the fixture snapshot.
+  Future<WorkoutRecording> start(String sportId) async {
+    await load();
+    final seed = _seed!;
+    final now = _now();
+    final finding = seed.gps.finding;
+    final elapsed = finding ? seed.gps.findingElapsedSec : seed.elapsedSec;
+    final startedAt = now.subtract(Duration(seconds: elapsed));
+    final accuracy = finding ? null : seed.gps.accuracyM;
+    final session = WorkoutSession(
+      sportId: sportId,
+      state: WorkoutSessionState.recording,
+      startedAt: startedAt,
+      distanceM: finding ? null : seed.distanceM,
+      paceSecPerKm: finding ? null : seed.paceSecPerKm,
+      elapsedSec: elapsed,
+      steps: finding ? null : seed.steps,
+      laps: finding ? const <WorkoutLap>[] : _seedLaps(seed, startedAt),
+      gps: finding ? const <WorkoutTrackPoint>[] : _seedTrack(seed, startedAt),
+    );
+    final value = WorkoutRecording(
+      session: session,
+      gpsAccuracyM: accuracy,
+      findingGps: finding,
+      autoPauseAfter: Duration(seconds: seed.autoPauseAfterSec),
+      stillSince: finding
+          ? null
+          : now.subtract(Duration(seconds: seed.stillSinceSec)),
+      estimateDistanceM: seed.stepsEstimate.distanceM,
+      estimatePaceSecPerKm: seed.stepsEstimate.paceSecPerKm,
+      avgPaceSecPerKm: finding ? null : seed.avgPaceSecPerKm,
+      avgBpm: finding ? seed.findingAvgHr : seed.avgHr,
+      kcal: finding ? null : seed.kcal,
+    );
+    recording.value = value;
+    return value;
+  }
+
+  /// Pauses a running workout. Returns the current recording unchanged when
+  /// it is not recording.
+  Future<WorkoutRecording?> pause() async {
+    final value = recording.value;
+    if (value == null) return null;
+    final session = value.session;
+    if (session.state != WorkoutSessionState.recording) return value;
+    final now = _now();
+    final elapsed = _elapsed(now, session);
+    final next = session.copyWith(
+      state: WorkoutSessionState.paused,
+      elapsedSec: elapsed,
+      pauses: [
+        ...session.pauses,
+        WorkoutPause(startedAt: now),
+      ],
+    );
+    return _emit(value.copyWith(session: next));
+  }
+
+  /// Resumes a paused workout, closing its open pause.
+  Future<WorkoutRecording?> resume() async {
+    final value = recording.value;
+    if (value == null) return null;
+    final session = value.session;
+    if (session.state != WorkoutSessionState.paused) return value;
+    final now = _now();
+    final pauses = [...session.pauses];
+    if (pauses.isNotEmpty) {
+      final last = pauses.removeLast();
+      pauses.add(WorkoutPause(startedAt: last.startedAt, endedAt: now));
+    }
+    final resumed = session.copyWith(pauses: pauses);
+    final next = resumed.copyWith(
+      state: WorkoutSessionState.recording,
+      elapsedSec: _elapsed(now, resumed),
+    );
+    return _emit(value.copyWith(session: next));
+  }
+
+  /// Marks a lap at the current distance.
+  Future<WorkoutRecording?> lap() async {
+    final value = recording.value;
+    if (value == null) return null;
+    final session = value.session;
+    if (session.state != WorkoutSessionState.recording) return value;
+    final now = _now();
+    final lap = WorkoutLap(
+      n: session.laps.length + 1,
+      at: now,
+      distanceM: session.distanceM,
+    );
+    final next = session.copyWith(
+      laps: [...session.laps, lap],
+      elapsedSec: _elapsed(now, session),
+    );
+    return _emit(value.copyWith(session: next));
+  }
+
+  /// Ends the workout at [at], or now, closing any open pause.
+  Future<WorkoutRecording?> stop({DateTime? at}) async {
+    final value = recording.value;
+    if (value == null) return null;
+    final session = value.session;
+    if (session.state == WorkoutSessionState.finished) return value;
+    final now = at ?? _now();
+    final pauses = [...session.pauses];
+    if (pauses.isNotEmpty && pauses.last.endedAt == null) {
+      final last = pauses.removeLast();
+      pauses.add(WorkoutPause(startedAt: last.startedAt, endedAt: now));
+    }
+    final stopped = session.copyWith(pauses: pauses);
+    final next = stopped.copyWith(
+      state: WorkoutSessionState.finished,
+      endedAt: now,
+      elapsedSec: _elapsed(now, stopped),
+    );
+    return _emit(value.copyWith(session: next));
+  }
+
+  WorkoutRecording _emit(WorkoutRecording value) {
+    recording.value = value;
+    return value;
+  }
+
+  List<WorkoutLap> _seedLaps(WorkoutRecordingSeed seed, DateTime startedAt) {
+    final laps = <WorkoutLap>[];
+    var at = startedAt;
+    for (var index = 0; index < seed.laps.length; index++) {
+      at = at.add(Duration(seconds: seed.laps[index].sec));
+      laps.add(WorkoutLap(n: index + 1, at: at));
+    }
+    return laps;
+  }
+
+  List<WorkoutTrackPoint> _seedTrack(
+    WorkoutRecordingSeed seed,
+    DateTime startedAt,
+  ) => [
+    for (final point in seed.gps.track)
+      WorkoutTrackPoint(
+        at: startedAt.add(Duration(seconds: point.atSec)),
+        lat: point.lat,
+        lng: point.lng,
+        accM: seed.gps.accuracyM,
+      ),
+  ];
+
+  /// Time the workout has run at [now], pauses excluded.
+  int _elapsed(DateTime now, WorkoutSession session) {
+    final total = now.difference(session.startedAt).inSeconds;
+    var paused = 0;
+    for (final pause in session.pauses) {
+      final end = pause.endedAt ?? now;
+      if (pause.startedAt.isAfter(end)) continue;
+      paused += end.difference(pause.startedAt).inSeconds;
+    }
+    return math.max(0, total - paused);
+  }
+}

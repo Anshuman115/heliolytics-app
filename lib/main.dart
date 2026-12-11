@@ -48,6 +48,8 @@ import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart'
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 
 Future<void> main() async {
@@ -127,6 +129,8 @@ Future<void> main() async {
     ),
     permanent: true,
   );
+  Get.put(WorkoutSessionService(apiConfig), permanent: true);
+  Get.put(WorkoutRecorderService(), permanent: true);
   Get.put(container.read(profileServiceProvider), permanent: true);
   Get.put(container.read(userProfileStorageProvider), permanent: true);
   Get.put(container.read(sportHistoryStorageProvider), permanent: true);

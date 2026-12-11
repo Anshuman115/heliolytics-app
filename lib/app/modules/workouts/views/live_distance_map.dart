@@ -1,0 +1,402 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/modules/workouts/controllers/live_distance_controller.dart';
+import 'package:heliolytics/app/modules/workouts/views/live_distance_copy.dart';
+
+/// The small route card above the controls, with a hand-drawn map preview.
+class LiveDistanceMapHint extends StatelessWidget {
+  const LiveDistanceMapHint({super.key, required this.controller});
+
+  final LiveDistanceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final weak = controller.state == LiveDistanceState.gpsWeak;
+    final title = weak ? LiveDistanceCopy.routeGap : LiveDistanceCopy.route;
+    final label = switch (controller.state) {
+      LiveDistanceState.gpsWeak => LiveDistanceCopy.phoneLostSky,
+      LiveDistanceState.offline => LiveDistanceCopy.mapTilesOffline,
+      _ => LiveDistanceCopy.gpsFromPhone,
+    };
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: controller.toggleMap,
+      child: Container(
+        height: 80,
+        padding: const EdgeInsets.symmetric(
+          horizontal: TdSize.sp14,
+          vertical: TdSize.sp12,
+        ),
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: BorderRadius.circular(TdSize.rCard),
+        ),
+        child: Row(
+          spacing: TdSize.sp14,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(TdSize.rTile),
+              child: SizedBox(
+                width: 84,
+                height: 56,
+                child: CustomPaint(
+                  painter: LiveRoutePainter(
+                    points: controller.track,
+                    well: colors.well,
+                    street: colors.card,
+                    route: weak ? colors.dim : colors.acx,
+                    dot: colors.ac,
+                    dotEdge: colors.ink,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: TdSize.sp4,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBodyLg,
+                      fontWeight: TdWeight.fwBold,
+                      color: colors.ink,
+                      height: 19 / TdSize.fsBodyLg,
+                    ),
+                  ),
+                  Row(
+                    spacing: TdSize.sp6,
+                    children: [
+                      Icon(TdIcons.smartphone, size: 16, color: colors.acx),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsLabel,
+                            fontWeight: TdWeight.fwRegular,
+                            color: colors.mut,
+                            height: 17 / TdSize.fsLabel,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Icon(TdIcons.chevronRight, size: 18, color: colors.mut),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The expanded map: the route over a full card, with the zone and the
+/// distance and time panel.
+class LiveDistanceMapCard extends StatelessWidget {
+  const LiveDistanceMapCard({super.key, required this.controller});
+
+  final LiveDistanceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final zone = controller.bpm == null
+        ? null
+        : LiveDistanceCopy.zoneChip(controller.bpm!, controller.zone);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(TdSize.rCard),
+      child: SizedBox(
+        height: 330,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: CustomPaint(
+                painter: LiveRoutePainter(
+                  points: controller.track,
+                  well: colors.well,
+                  street: colors.card,
+                  route: colors.acx,
+                  dot: colors.ac,
+                  dotEdge: colors.ink,
+                  mapSize: true,
+                ),
+              ),
+            ),
+            Positioned(
+              left: TdSize.sp12,
+              right: TdSize.sp12,
+              top: TdSize.sp12,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  if (zone != null)
+                    TdPill(
+                      label: zone,
+                      icon: TdIcons.heart,
+                      tone: PillTone.accent,
+                    ),
+                  TdPill(
+                    label: LiveDistanceCopy.routeOnly,
+                    icon: TdIcons.route,
+                    tone: PillTone.well,
+                    fillColor: colors.card,
+                    onTap: controller.toggleMap,
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: TdSize.sp12,
+              right: TdSize.sp12,
+              bottom: TdSize.sp11,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _MapPanel(controller: controller),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors.card,
+                      borderRadius: BorderRadius.circular(TdSize.rPill),
+                    ),
+                    child: Icon(
+                      TdIcons.locateFixed,
+                      size: 20,
+                      color: colors.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MapPanel extends StatelessWidget {
+  const _MapPanel({required this.controller});
+
+  final LiveDistanceController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final approximate = controller.distanceApproximate;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TdSize.sp14,
+        vertical: TdSize.sp10,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(TdSize.rButton),
+      ),
+      child: Row(
+        spacing: TdSize.sp14,
+        children: [
+          _PanelValue(
+            label: LiveDistanceCopy.kmLabel,
+            value: _km(controller.distanceM),
+            faded: approximate,
+          ),
+          _PanelValue(
+            label: LiveDistanceCopy.timeLabel,
+            value: LiveDistanceCopy.clock(controller.elapsedSec),
+            faded: false,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _km(int? metres) {
+  if (metres == null) return LiveDistanceCopy.empty;
+  return (metres / 1000).toStringAsFixed(2);
+}
+
+class _PanelValue extends StatelessWidget {
+  const _PanelValue({
+    required this.label,
+    required this.value,
+    required this.faded,
+  });
+
+  final String label;
+  final String value;
+  final bool faded;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwRegular,
+            color: colors.mut,
+            height: 14 / TdSize.fsCaption,
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsTitle,
+            fontWeight: TdWeight.fwBold,
+            color: faded ? colors.dim : colors.ink,
+            height: 22 / TdSize.fsTitle,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The two dots under the expanded map: hint view and map view.
+class LiveDistanceViewDots extends StatelessWidget {
+  const LiveDistanceViewDots({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Row(
+      spacing: TdSize.sp6,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [_dot(colors.dl), _dot(colors.ink)],
+    );
+  }
+
+  Widget _dot(Color color) => Container(
+    width: 7,
+    height: 7,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
+}
+
+/// Draws the fixture track as a route over four quiet streets.
+class LiveRoutePainter extends CustomPainter {
+  const LiveRoutePainter({
+    required this.points,
+    required this.well,
+    required this.street,
+    required this.route,
+    required this.dot,
+    required this.dotEdge,
+    this.mapSize = false,
+  });
+
+  final List<WorkoutTrackPoint> points;
+  final Color well;
+  final Color street;
+  final Color route;
+  final Color dot;
+  final Color dotEdge;
+
+  /// True for the full map card, which pads the route further from the edge.
+  final bool mapSize;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = well);
+    final streetPaint = Paint()
+      ..color = street
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    for (var index = 0; index < 4; index++) {
+      final y = size.height * (0.18 + index * 0.21);
+      final path = Path()
+        ..moveTo(-4, y + size.height * 0.08)
+        ..quadraticBezierTo(
+          size.width * 0.45,
+          y - size.height * 0.05,
+          size.width + 4,
+          y + size.height * 0.06,
+        );
+      canvas.drawPath(path, streetPaint);
+    }
+    if (points.isEmpty) return;
+
+    final inset = mapSize ? 26.0 : 5.0;
+    final width = size.width - inset * 2;
+    final height = size.height - inset * 2;
+    final lats = points.map((point) => point.lat);
+    final lngs = points.map((point) => point.lng);
+    final minLat = lats.reduce((a, b) => a < b ? a : b);
+    final maxLat = lats.reduce((a, b) => a > b ? a : b);
+    final minLng = lngs.reduce((a, b) => a < b ? a : b);
+    final maxLng = lngs.reduce((a, b) => a > b ? a : b);
+    final latSpan = maxLat - minLat;
+    final lngSpan = maxLng - minLng;
+    Offset project(WorkoutTrackPoint point) => Offset(
+      inset + (lngSpan == 0 ? 0.5 : (point.lng - minLng) / lngSpan) * width,
+      inset + (latSpan == 0 ? 0.5 : (maxLat - point.lat) / latSpan) * height,
+    );
+
+    final routePaint = Paint()
+      ..color = route
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final path = Path()
+      ..moveTo(project(points.first).dx, project(points.first).dy);
+    for (final point in points.skip(1)) {
+      final offset = project(point);
+      path.lineTo(offset.dx, offset.dy);
+    }
+    canvas.drawPath(path, routePaint);
+
+    final here = project(points.last);
+    final radius = mapSize ? 8.0 : 4.0;
+    canvas.drawCircle(here, radius, Paint()..color = dot);
+    canvas.drawCircle(
+      here,
+      radius,
+      Paint()
+        ..color = dotEdge
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant LiveRoutePainter oldDelegate) =>
+      oldDelegate.points != points ||
+      oldDelegate.well != well ||
+      oldDelegate.street != street ||
+      oldDelegate.route != route ||
+      oldDelegate.dot != dot ||
+      oldDelegate.dotEdge != dotEdge ||
+      oldDelegate.mapSize != mapSize;
+}

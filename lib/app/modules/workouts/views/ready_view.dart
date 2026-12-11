@@ -84,7 +84,7 @@ class ReadyView extends GetView<ReadyController> {
                         TdButton(
                           label: _startLabel(state),
                           icon: TdIcons.play,
-                          onPressed: controller.start,
+                          onPressed: controller.beginWorkout,
                         ),
                       ],
                     ),

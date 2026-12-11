@@ -15,6 +15,8 @@ import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
+import 'package:heliolytics/app/data/models/workout_recording_seed.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 
 /// Model factory for a bundled fixture: parses the fixture JSON into the app
@@ -74,6 +76,14 @@ final Map<String, FixtureModel> fixtureModels = {
         for (final plan in model as List<IntervalPlan>) plan.toJson(),
       ],
     },
+  ),
+  'capabilities/workout-recording': (
+    fromJson: WorkoutRecordingSeed.fromJson,
+    toJson: (seed) => (seed as WorkoutRecordingSeed).toJson(),
+  ),
+  'routes/workout-session': (
+    fromJson: WorkoutSession.fromJson,
+    toJson: (session) => (session as WorkoutSession).toJson(),
   ),
   'routes/sleep-plan': (
     fromJson: SleepPlan.fromJson,
