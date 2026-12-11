@@ -49,6 +49,7 @@ import 'package:heliolytics/app/data/services/health/health_metrics_service.dart
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/rewards_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
@@ -131,6 +132,13 @@ Future<void> main() async {
   Get.put(NotesService(apiConfig), permanent: true);
   Get.put(CheckInsService(apiConfig), permanent: true);
   Get.put(RecoveryTimeService(apiConfig), permanent: true);
+  Get.put(
+    RecoveryTimeSummaryService(
+      recoveryTime: Get.find<RecoveryTimeService>(),
+      activities: Get.find<ActivitiesService>(),
+    ),
+    permanent: true,
+  );
   Get.put(GoalsService(apiConfig), permanent: true);
   Get.put(RewardsService(apiConfig), permanent: true);
   Get.put(ExportService(apiConfig), permanent: true);

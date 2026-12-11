@@ -15,6 +15,7 @@ RecoveryTime _$RecoveryTimeFromJson(Map<String, dynamic> json) => RecoveryTime(
   ),
   workoutId: json['workoutId'] as String?,
   recovered: json['recovered'] as bool?,
+  windowHours: (json['windowHours'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$RecoveryTimeToJson(RecoveryTime instance) =>
@@ -26,6 +27,7 @@ Map<String, dynamic> _$RecoveryTimeToJson(RecoveryTime instance) =>
         const UtcDateTimeConverter().toJson,
       ),
       'workoutId': ?instance.workoutId,
+      'windowHours': ?instance.windowHours,
       'recovered': ?instance.recovered,
     };
 

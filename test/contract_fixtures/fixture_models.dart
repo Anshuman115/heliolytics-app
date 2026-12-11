@@ -5,6 +5,7 @@ import 'package:heliolytics/app/data/models/backup_schedule_status.dart';
 import 'package:heliolytics/app/data/models/backup_zip.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
+import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
@@ -70,6 +71,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/activities-id': (
     fromJson: ActivityDetail.fromJson,
     toJson: (detail) => (detail as ActivityDetail).toJson(),
+  ),
+  'routes/compare': (
+    fromJson: CompareSeries.fromJson,
+    toJson: (model) => (model as CompareSeries).toJson(),
   ),
   'routes/check-ins': (
     fromJson: CheckIn.fromJson,

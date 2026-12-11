@@ -24,6 +24,13 @@ void main() {
     expect(allMetricsDayRoute(AllMetricId.distance, day), Routes.distance(day));
   });
 
+  test('recovery opens Recovery and recovery time opens Time to recover', () {
+    expect(allMetricsDayRoute(AllMetricId.recovery, day), Routes.recovery(day));
+    expect(
+      allMetricsDayRoute(AllMetricId.recoveryTime, day),
+      Routes.timeToRecover(day),
+    );
+  });
   test('the rows with no detail page open nothing', () {
     expect(allMetricsDayRoute(AllMetricId.calories, day), isNull);
   });

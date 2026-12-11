@@ -1,3 +1,11 @@
+import 'package:heliolytics/app/modules/health_metrics/controllers/time_to_recover_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/compare_controller.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
+import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
+import 'package:heliolytics/app/data/models/recovery_time.dart';
+import 'package:heliolytics/app/data/models/compare_series.dart';
+import 'dart:math' as math;
 import 'package:heliolytics/app/modules/health_metrics/controllers/vo2_max_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/distance_controller.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
@@ -323,6 +331,11 @@ StepsDay healthStepsDay() => const StepsDay(
     0,
   ],
 );
+
+class MockMetricSeriesService extends Mock implements MetricSeriesService {}
+
+class MockRecoveryTimeSummaryService extends Mock
+    implements RecoveryTimeSummaryService {}
 
 DayNotes healthNotes(String? note, {String slot = EnergyController.noteSlot}) =>
     DayNotes(
@@ -2860,6 +2873,421 @@ class DistanceFixture {
   /// Puts the controller where the view finds it.
   DistanceController put() {
     final controller = create();
+    Get.put(controller);
+    return controller;
+  }
+}
+
+/// The picker values Pen lists: Sleep 78, Resting HR 54, Stress 32,
+/// Steps 11,240, Energy 62, Regularity 84.
+DayMetric comparePickerDay() => const DayMetric(
+  dayKey: healthDayKey,
+  sleepScore: 78,
+  restingHr: 54,
+  stressAvg: 32,
+  steps: 11240,
+);
+
+const List<CompareDayState> _penCompareStates = [
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.apart,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.apart,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.together,
+];
+
+/// The month Pen draws: 24 together days, 4 mixed and 2 apart, with a served
+/// count of 23 and a strong link. A [sharedDays] of 0 builds the no-overlap
+/// reply.
+CompareSeries penCompareSeries({int sharedDays = 30}) {
+  if (sharedDays == 0) {
+    return const CompareSeries(
+      range: 'month',
+      metrics: ['hrv', 'vo2max'],
+      sharedDays: 0,
+    );
+  }
+  return CompareSeries(
+    range: 'month',
+    metrics: const ['hrv', 'sleepScore'],
+    sharedDays: sharedDays,
+    movedTogetherDays: 23,
+    link: CompareLink.strong,
+    series: [
+      for (var index = 0; index < 30; index++)
+        CompareDay(
+          dayKey: shiftDayKey(healthDayKey, index - 29),
+          a: _compareValue(44, 12, index),
+          b: _compareValue(62, 10, index, phase: 0.4),
+          state: _penCompareStates[index],
+        ),
+    ],
+  );
+}
+
+/// A smooth day value: Pen draws the two lines as slow waves that track each
+/// other, so the chart reads as one pair rather than noise.
+double _compareValue(int mid, int swing, int index, {double phase = 0}) =>
+    (mid + swing * math.sin(index / 2.2 + phase)).toDouble();
+
+/// The saved copy Pen draws: 22 of 29 shared days, its own lighter pattern.
+CompareSeries penCompareOfflineSeries() => CompareSeries(
+  range: 'month',
+  metrics: const ['hrv', 'sleepScore'],
+  sharedDays: 29,
+  movedTogetherDays: 22,
+  link: CompareLink.strong,
+  series: [
+    for (var index = 0; index < 30; index++)
+      CompareDay(
+        dayKey: shiftDayKey(healthDayKey, index - 29),
+        a: _compareValue(44, 12, index),
+        b: _compareValue(62, 10, index, phase: 0.4),
+        state: _penCompareOfflineStates[index],
+      ),
+  ],
+);
+
+const List<CompareDayState> _penCompareOfflineStates = [
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.apart,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.together,
+  CompareDayState.apart,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.together,
+];
+
+/// Builds the Compare data for one Pen state over mock services.
+class CompareFixture {
+  CompareFixture._({
+    this.series,
+    this.note,
+    this.noteSlot,
+    this.metricB = CompareController.defaultMetricB,
+    this.failing = false,
+    this.pending = false,
+    this.offlineAt,
+    this.notesFail = false,
+    this.dailyFails = false,
+  });
+
+  /// The chart with 23 of 30 days moved together.
+  factory CompareFixture.overlaid({String? note = 'often move together'}) =>
+      CompareFixture._(
+        series: penCompareSeries(),
+        note: note,
+        noteSlot: CompareController.overlaidSlot,
+      );
+
+  /// HRV against VO2 max with no shared day.
+  factory CompareFixture.noOverlap({String? note = 'VO2 needs a workout'}) =>
+      CompareFixture._(
+        series: penCompareSeries(sharedDays: 0),
+        metricB: 'vo2max',
+        note: note,
+        noteSlot: CompareController.noOverlapSlot,
+      );
+
+  factory CompareFixture.failed() => CompareFixture._(failing: true);
+
+  factory CompareFixture.loading() => CompareFixture._(pending: true);
+
+  /// The saved copy from 09:40.
+  factory CompareFixture.offline() => CompareFixture._(
+    series: penCompareOfflineSeries(),
+    offlineAt: healthIst(9, 40),
+  );
+
+  /// A failed note read on an otherwise loaded chart.
+  factory CompareFixture.notesFail() =>
+      CompareFixture._(series: penCompareSeries(), notesFail: true);
+
+  /// A failed day read, which hides the four day-metric picker rows.
+  factory CompareFixture.pickerDayFails() =>
+      CompareFixture._(series: penCompareSeries(), dailyFails: true);
+
+  final CompareSeries? series;
+  final String? note;
+  final String? noteSlot;
+  final String metricB;
+  final bool failing;
+  final bool pending;
+  final DateTime? offlineAt;
+  final bool notesFail;
+  final bool dailyFails;
+
+  final MockMetricSeriesService metricSeries = MockMetricSeriesService();
+  final MockDailyMetricsService daily = MockDailyMetricsService();
+  final MockEnergyService energy = MockEnergyService();
+  final MockHealthMetricsService health = MockHealthMetricsService();
+  final MockNotesService notes = MockNotesService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  CompareController put() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(
+        note,
+        slot: noteSlot ?? CompareController.overlaidSlot,
+      );
+    });
+    final pair = when(
+      () => metricSeries.fetchCompare(
+        metricA: any(named: 'metricA'),
+        metricB: any(named: 'metricB'),
+        range: any(named: 'range'),
+      ),
+    );
+    if (pending) {
+      pair.thenAnswer((_) => Completer<CompareSeries>().future);
+    } else if (failing) {
+      pair.thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/compare',
+        ),
+      );
+    } else {
+      pair.thenAnswer((_) async => series!);
+    }
+    when(() => daily.fetchDay(any())).thenAnswer((_) async {
+      if (dailyFails) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/day-metrics',
+        );
+      }
+      return comparePickerDay();
+    });
+    when(
+      () => energy.fetchDay(any()),
+    ).thenAnswer((_) async => const EnergyDay(dayKey: healthDayKey, now: 62));
+    when(() => health.fetchRegularity(any())).thenAnswer(
+      (_) async => const RegularityDay(dayKey: healthDayKey, index: 84),
+    );
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final controller = CompareController(
+      metricA: CompareController.defaultMetricA,
+      metricB: metricB,
+      dayKey: healthDayKey,
+      metricSeries: metricSeries,
+      daily: daily,
+      energy: energy,
+      healthMetrics: health,
+      notes: notes,
+      connectivity: connectivity,
+    );
+    Get.put(controller);
+    return controller;
+  }
+}
+
+/// The moment Pen's per-workout frame reads: 21:15 on the day.
+DateTime recoveryNow() => healthIst(21, 15);
+
+RecoveryWorkout recoveryRun() => RecoveryWorkout(
+  id: 'act_run',
+  kind: ActivityKind.workout,
+  title: 'Outdoor Running',
+  endedAt: healthIst(7, 52),
+  recoveryHours: 22,
+);
+
+RecoveryWorkout recoveryYoga() => RecoveryWorkout(
+  kind: ActivityKind.workout,
+  title: 'Yoga',
+  endedAt: healthIst(20, 15),
+  recoveryHours: 4,
+);
+
+RecoveryWorkout recoveryWalk() => RecoveryWorkout(
+  kind: ActivityKind.auto,
+  title: 'Walking',
+  endedAt: healthIst(18, 40),
+  recoveryHours: 2,
+);
+
+/// The hours-left frame: 9 of a 22 hour window left, ready at 05:52 on 1 Dec.
+RecoveryTimeSummary penRecoveryHoursLeft() => RecoveryTimeSummary(
+  dayKey: healthDayKey,
+  recovery: RecoveryTime(
+    dayKey: healthDayKey,
+    hoursLeft: 9,
+    readyAt: healthIstOn('2026-12-01', 5, 52),
+    workoutId: 'act_run',
+    windowHours: 22,
+  ),
+  workouts: [recoveryRun(), recoveryYoga(), recoveryWalk()],
+);
+
+/// The recovered frame: Tuesday 05:52 for the run from the day before.
+RecoveryTimeSummary penRecoveryDone() => RecoveryTimeSummary(
+  dayKey: healthDayKey,
+  recovery: RecoveryTime(
+    dayKey: healthDayKey,
+    readyAt: healthIstOn('2026-12-01', 5, 52),
+    workoutId: 'act_run',
+    windowHours: 22,
+    recovered: true,
+  ),
+  sourceWorkout: recoveryRun(),
+  workouts: [recoveryRun(), recoveryYoga(), recoveryWalk()],
+);
+
+/// The no-workout frame: the route serves no workout and no window.
+const RecoveryTimeSummary penRecoveryNoWorkout = RecoveryTimeSummary(
+  dayKey: healthDayKey,
+  recovery: RecoveryTime(dayKey: healthDayKey),
+);
+
+/// Builds the Time to recover data for one Pen state over mock services.
+class RecoveryFixture {
+  RecoveryFixture._({
+    this.summary,
+    this.note,
+    this.failing = false,
+    this.pending = false,
+    this.offlineAt,
+    this.notesFail = false,
+    this.now,
+  });
+
+  /// 9 hours left of a 22 hour window, with three workouts listed.
+  factory RecoveryFixture.hoursLeft({String? note = 'walks are fine'}) =>
+      RecoveryFixture._(
+        summary: penRecoveryHoursLeft(),
+        note: note,
+        now: recoveryNow(),
+      );
+
+  /// Ready since Tuesday 05:52.
+  factory RecoveryFixture.recovered({String? note}) =>
+      RecoveryFixture._(summary: penRecoveryDone(), note: note);
+
+  factory RecoveryFixture.noWorkout({String? note}) =>
+      RecoveryFixture._(summary: penRecoveryNoWorkout, note: note);
+
+  factory RecoveryFixture.failed() => RecoveryFixture._(failing: true);
+
+  factory RecoveryFixture.loading() => RecoveryFixture._(pending: true);
+
+  /// A saved copy from 21:02.
+  factory RecoveryFixture.offline() => RecoveryFixture._(
+    summary: penRecoveryHoursLeft(),
+    offlineAt: healthIst(21, 2),
+    now: recoveryNow(),
+  );
+
+  factory RecoveryFixture.notesFail() => RecoveryFixture._(
+    summary: penRecoveryHoursLeft(),
+    notesFail: true,
+    now: recoveryNow(),
+  );
+
+  final RecoveryTimeSummary? summary;
+  final String? note;
+  final bool failing;
+  final bool pending;
+  final DateTime? offlineAt;
+  final bool notesFail;
+  final DateTime? now;
+
+  final MockRecoveryTimeSummaryService summaryService =
+      MockRecoveryTimeSummaryService();
+  final MockNotesService notes = MockNotesService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  TimeToRecoverController put({DateTime Function()? clock}) {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: TimeToRecoverController.hoursLeftSlot);
+    });
+    if (pending) {
+      when(
+        () => summaryService.fetchDay(any()),
+      ).thenAnswer((_) => Completer<RecoveryTimeSummary>().future);
+    } else if (failing) {
+      when(() => summaryService.fetchDay(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/recovery-time',
+        ),
+      );
+    } else {
+      when(
+        () => summaryService.fetchDay(any()),
+      ).thenAnswer((_) async => summary!);
+    }
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final at = now;
+    final controller = TimeToRecoverController(
+      dayKey: healthDayKey,
+      summary: summaryService,
+      notes: notes,
+      connectivity: connectivity,
+      now: clock ?? (at == null ? null : () => at),
+    );
     Get.put(controller);
     return controller;
   }

@@ -9,6 +9,7 @@ void main() {
       hoursLeft: 11,
       readyAt: DateTime.utc(2026, 12, 7, 5),
       workoutId: 'act_01J',
+      windowHours: 22,
       recovered: false,
     );
 
