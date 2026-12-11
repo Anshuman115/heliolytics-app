@@ -407,6 +407,33 @@ void main() {
 
       expect(day.series30, isEmpty);
     });
+
+    test('a breathing reply without a value keeps the band', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl${HealthMetricsService.breathingPath}?date=$_dayKey',
+        (server) {
+          server.reply(200, {
+            'dayKey': _dayKey,
+            'events': null,
+            'perHour': null,
+            'band': {'low': 2.5, 'high': 5.5},
+            'nights7': [
+              {'dayKey': '2026-12-05', 'perHour': null},
+            ],
+            'reason': 'no value last night',
+          });
+        },
+      );
+
+      final day = await _service(dio).fetchBreathing(_dayKey);
+
+      expect(day.events, isNull);
+      expect(day.perHour, isNull);
+      expect(day.band!.low, 2.5);
+      expect(day.nights7.single.perHour, isNull);
+      expect(day.reason, 'no value last night');
+    });
   });
 }
 
