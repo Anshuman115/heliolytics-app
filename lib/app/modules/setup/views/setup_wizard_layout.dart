@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 
 /// The frame every setup step shares: wizard header, progress, title, body
 /// and the CTA slot.
@@ -28,46 +29,27 @@ class SetupWizardLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
-      width: double.infinity,
-      height: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: colors.bg,
-        borderRadius: BorderRadius.circular(TdSize.rScreen),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp16,
-            TdSize.sp18,
-            TdSize.sp16,
-            TdSize.sp16,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TdSize.sp10,
-            children: [
-              _WizardHeader(stepLabel: stepLabel),
-              _Progress(activeSegment: activeSegment),
-              _Title(lines: titleLines),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    TdSize.sp6,
-                    TdSize.sp10,
-                    TdSize.sp6,
-                    0,
-                  ),
-                  child: body,
-                ),
+    return TdScreen(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          _WizardHeader(stepLabel: stepLabel),
+          _Progress(activeSegment: activeSegment),
+          _Title(lines: titleLines),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                TdSize.sp6,
+                TdSize.sp10,
+                TdSize.sp6,
+                0,
               ),
-              action,
-            ],
+              child: body,
+            ),
           ),
-        ),
+          action,
+        ],
       ),
     );
   }

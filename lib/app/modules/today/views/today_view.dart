@@ -472,7 +472,7 @@ class TodayView extends GetView<TodayController> {
     return [
       for (final id in cards)
         if (id != TodayCardId.stress || (!stale && !hideStress))
-          if (id != TodayCardId.load || !hasSleep || !editing)
+          if (id != TodayCardId.load || !hasSleep)
           switch (id) {
             TodayCardId.sleep => _opens(
               TodaySleepLoad(
@@ -482,13 +482,11 @@ class TodayView extends GetView<TodayController> {
               ),
               _openNight,
             ),
-            TodayCardId.load => hasSleep && !editing
-                ? const SizedBox.shrink()
-                : TodaySleepLoad(
-                    controller: controller,
-                    dimmed: dimmed,
-                    showSleep: false,
-                  ),
+            TodayCardId.load => TodaySleepLoad(
+              controller: controller,
+              dimmed: dimmed,
+              showSleep: false,
+            ),
             TodayCardId.body => _opens(
               TodayBodyCard(controller: controller, stale: stale),
               _openBody,
