@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/models/api_key.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/models/signed_request.dart';
@@ -62,6 +63,28 @@ class ApiService extends GetxService {
     final request = await _buildGet(path, query: query);
     final response = await send(request, await requireApiKey());
     return decodeJsonObject(path, response);
+  }
+
+  /// The read Test connection sends: today's daily metrics.
+  static const String probePath = '/api/daily-metrics';
+
+  /// Sends one signed [probePath] read for IST today to the origin and key in
+  /// [config] and returns its round-trip time. It reads and writes no stored
+  /// configuration, so Test connection probes the typed values without
+  /// replacing a working setup.
+  Future<Duration> probe(ApiConfig config) async {
+    final request = SignedRequest.get(
+      _policy.resolve(
+        config.origin,
+        probePath,
+        query: {'day': dayKeyFor(istToday())},
+      ),
+    );
+    final stopwatch = Stopwatch()..start();
+    final response = await send(request, config.key);
+    final elapsed = stopwatch.elapsed;
+    decodeJsonObject(probePath, response);
+    return elapsed;
   }
 
   Future<SignedRequest> _buildGet(

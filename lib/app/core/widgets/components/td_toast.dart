@@ -15,11 +15,15 @@ class TdToast extends StatelessWidget {
     required this.icon,
     required this.label,
     this.size = TdToastSize.regular,
+    this.iconColor,
   });
 
   final IconData icon;
   final String label;
   final TdToastSize size;
+
+  /// Overrides the icon's colour; null keeps the accent.
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +41,7 @@ class TdToast extends StatelessWidget {
       child: Row(
         mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          Icon(icon, size: compact ? 15 : 16, color: colors.ac),
+          Icon(icon, size: compact ? 15 : 16, color: iconColor ?? colors.ac),
           const SizedBox(width: TdSize.sp8),
           Text(
             label,
@@ -46,6 +50,7 @@ class TdToast extends StatelessWidget {
               fontSize: compact ? TdSize.fsSm : TdSize.fsBody,
               fontWeight: TdWeight.fwBold,
               color: colors.bg,
+              height: compact ? 15 / TdSize.fsSm : 18 / TdSize.fsBody,
             ),
           ),
         ],

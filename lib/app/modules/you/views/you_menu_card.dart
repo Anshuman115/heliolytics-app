@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -8,6 +9,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_copy.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The settings list: band alerts, the cloud, the auth key and the three
 /// read-only screens.
@@ -47,6 +49,7 @@ class YouMenuCard extends StatelessWidget {
             valueColor: controller.cloudConfigured.value == false
                 ? colors.acx
                 : null,
+            onTap: () => Get.toNamed<void>(Routes.cloudApi),
           ),
           TdListRow(
             icon: TdIcons.keyRound,

@@ -22,6 +22,7 @@ abstract final class Routes {
   static const strap = '/strap';
 
   static const settingsApi = '/settings/api';
+  static const cloudApi = '/you/cloud-api';
   static const settingsAuthKey = '/settings/auth-key';
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';

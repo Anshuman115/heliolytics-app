@@ -33,6 +33,8 @@ import 'package:heliolytics/app/modules/body/bindings/body_binding.dart';
 import 'package:heliolytics/app/modules/body/views/body_view.dart';
 import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_binding.dart';
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
+import 'package:heliolytics/app/modules/cloud_api/bindings/cloud_api_binding.dart';
+import 'package:heliolytics/app/modules/cloud_api/views/cloud_api_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
 import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
@@ -92,6 +94,11 @@ abstract final class AppPages {
       binding: ReadyBinding(),
     ),
     _page(Routes.settingsApi, () => const ApiSettingsScreen()),
+    _page(
+      Routes.cloudApi,
+      () => const CloudApiView(),
+      binding: CloudApiBinding(),
+    ),
     _page(Routes.settingsAuthKey, () => const SettingsAuthKeyScreen()),
     _page(Routes.settingsLogs, () => const AppLogsScreen()),
     _page(Routes.settingsBandAlerts, () => const BandAlertsSettingsScreen()),
