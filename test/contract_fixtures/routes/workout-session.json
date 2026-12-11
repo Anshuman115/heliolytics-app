@@ -1,0 +1,13 @@
+{
+  "id": "act_01K",
+  "sportId": "run",
+  "state": "recording",
+  "startedAt": "2026-12-06T17:31:00Z",
+  "distanceM": 1240,
+  "paceSecPerKm": 348,
+  "elapsedSec": 432,
+  "steps": 3020,
+  "laps": [{ "n": 1, "at": "2026-12-06T17:36:00Z", "distanceM": 1000 }],
+  "pauses": [],
+  "gps": [{ "ts": "2026-12-06T17:31:05Z", "lat": 12.9716, "lng": 77.5946, "accM": 6 }]
+}
