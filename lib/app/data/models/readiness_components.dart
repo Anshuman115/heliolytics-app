@@ -32,11 +32,56 @@ class ReadinessContributor {
     required this.name,
     this.value,
     this.delta,
+    this.x,
+    this.center,
+    this.sd,
+    this.n,
+    this.nights,
+    this.z,
+    this.sub,
+    this.weight,
+    this.points,
+    this.series7,
   });
 
   final String name;
   final double? value;
   final double? delta;
+
+  /// The served transformed reading the score used.
+  @JsonKey(includeIfNull: false)
+  final double? x;
+
+  /// The baseline center and spread the contributor was scored against.
+  @JsonKey(includeIfNull: false)
+  final double? center;
+  @JsonKey(includeIfNull: false)
+  final double? sd;
+
+  /// The nights counted into the baseline. [nights] is the size of the
+  /// rolling window on `hrv_balance`.
+  @JsonKey(includeIfNull: false)
+  final int? n;
+  @JsonKey(includeIfNull: false)
+  final int? nights;
+
+  /// The distance from the baseline center, in spread units. The app reads
+  /// the contributor state from it; the server sends no state field.
+  @JsonKey(includeIfNull: false)
+  final double? z;
+
+  /// The contributor's sub-score, weight and points as the server scored them.
+  @JsonKey(includeIfNull: false)
+  final double? sub;
+  @JsonKey(includeIfNull: false)
+  final double? weight;
+  @JsonKey(includeIfNull: false)
+  final double? points;
+
+  /// The seven nightly values the detail chart draws, oldest first. A night
+  /// with no reading stays null.
+  @JsonKey(includeIfNull: false)
+  final List<double?>? series7;
 
   factory ReadinessContributor.fromJson(Map<String, dynamic> json) =>
       _$ReadinessContributorFromJson(json);

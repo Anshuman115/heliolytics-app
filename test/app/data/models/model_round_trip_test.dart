@@ -184,6 +184,39 @@ void main() {
     expect(ReadinessContributor.fromJson(json).toJson(), json);
   });
 
+  test('ReadinessContributor round trips the baseline and seven nights', () {
+    final json = <String, dynamic>{
+      'name': 'hrv',
+      'value': 52,
+      'delta': 6,
+      'x': 3.9512,
+      'center': 3.87,
+      'sd': 0.12,
+      'n': 14,
+      'z': 0.68,
+      'sub': 67,
+      'weight': 0.3,
+      'points': 20.1,
+      'series7': [50, 53, 49, 52, 51, 54, 52],
+    };
+    final contributor = ReadinessContributor.fromJson(json);
+
+    expect(contributor.toJson(), json);
+    expect(contributor.center, 3.87);
+    expect(contributor.n, 14);
+    expect(contributor.z, 0.68);
+    expect(contributor.series7, [50, 53, 49, 52, 51, 54, 52]);
+  });
+
+  test('ReadinessContributor leaves unserved baseline fields out', () {
+    final contributor = ReadinessContributor.fromJson({
+      'name': 'hrv',
+      'value': 52,
+    });
+
+    expect(contributor.toJson(), {'name': 'hrv', 'value': 52, 'delta': null});
+  });
+
   test('ReadinessComponents without flags is a contract error', () {
     final json = {'status': 'calibrating', 'baselineNights': 6};
     expect(

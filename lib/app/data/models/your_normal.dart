@@ -82,3 +82,17 @@ class YourNormal {
 
   Map<String, dynamic> toJson() => _$YourNormalToJson(this);
 }
+
+/// Where one reading sits against the user's usual band for its signal.
+enum NormalZone { below, inside, above }
+
+/// The in and out of range rule Health metrics reads: a reading on either
+/// band edge is inside. Null while the signal has not built a band yet.
+NormalZone? normalZone(double value, YourNormalSignal signal) {
+  final low = signal.low;
+  final high = signal.high;
+  if (low == null || high == null) return null;
+  if (value < low) return NormalZone.below;
+  if (value > high) return NormalZone.above;
+  return NormalZone.inside;
+}
