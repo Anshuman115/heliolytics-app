@@ -19,62 +19,50 @@ class ProfileEditView extends GetView<ProfileEditController> {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(TdSize.rScreen),
-      child: Material(
-        color: colors.bg,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp16,
-            TdSize.sp18,
-            TdSize.sp16,
-            TdSize.sp16,
-          ),
-          child: Obx(() {
-            final state = controller.state;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                const _BackBar(),
-                _Hero(
-                  controller: controller,
-                  empty: state == ProfileEditState.empty,
-                ),
-                const TdHandNote(ProfileEditCopy.note),
-                ProfileEditForm(controller: controller),
-                const ProfileExtrasRow(),
-                const Spacer(),
-                if (state == ProfileEditState.cloudSaveFailed)
-                  TdBanner(
-                    icon: TdIcons.cloudOff,
-                    title: ProfileEditCopy.savedOnDevice,
-                    subtitle: ProfileEditCopy.cloudSaveFailed,
-                    actionLabel: ProfileEditCopy.retry,
-                    onAction: controller.retryCloud,
-                    radius: TdSize.r22,
-                    actionColor: colors.ac,
-                  ),
-                TdButton(
-                  label: state == ProfileEditState.saving
-                      ? ProfileEditCopy.saving
-                      : ProfileEditCopy.save,
-                  icon: state == ProfileEditState.saving
-                      ? TdIcons.loader
-                      : TdIcons.check,
-                  disabled: state == ProfileEditState.empty,
-                  onPressed: controller.save,
-                ),
-                if (state == ProfileEditState.saved)
-                  const TdToast(
-                    icon: TdIcons.check,
-                    label: ProfileEditCopy.savedToast,
-                  ),
-              ],
-            );
-          }),
-        ),
-      ),
+    return TdScreen(
+      child: Obx(() {
+        final state = controller.state;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            const _BackBar(),
+            _Hero(
+              controller: controller,
+              empty: state == ProfileEditState.empty,
+            ),
+            const TdHandNote(ProfileEditCopy.note),
+            ProfileEditForm(controller: controller),
+            const ProfileExtrasRow(),
+            const Spacer(),
+            if (state == ProfileEditState.cloudSaveFailed)
+              TdBanner(
+                icon: TdIcons.cloudOff,
+                title: ProfileEditCopy.savedOnDevice,
+                subtitle: ProfileEditCopy.cloudSaveFailed,
+                actionLabel: ProfileEditCopy.retry,
+                onAction: controller.retryCloud,
+                radius: TdSize.r22,
+                actionColor: colors.ac,
+              ),
+            TdButton(
+              label: state == ProfileEditState.saving
+                  ? ProfileEditCopy.saving
+                  : ProfileEditCopy.save,
+              icon: state == ProfileEditState.saving
+                  ? TdIcons.loader
+                  : TdIcons.check,
+              disabled: state == ProfileEditState.empty,
+              onPressed: controller.save,
+            ),
+            if (state == ProfileEditState.saved)
+              const TdToast(
+                icon: TdIcons.check,
+                label: ProfileEditCopy.savedToast,
+              ),
+          ],
+        );
+      }),
     );
   }
 }

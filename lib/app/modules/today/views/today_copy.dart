@@ -21,6 +21,10 @@ abstract final class TodayCopy {
 
   static const String tag = '+ tag';
   static const String edit = 'Edit';
+  static const String allHidden = 'All hidden';
+  static const String onlyRecoveryShows = 'Only Recovery shows.';
+  static const String showCards = 'Show cards';
+  static const String justTheNumber = 'just the number';
   static const String add = 'Add';
   static const String retryAction = 'Retry';
   static const String sync = 'Sync';

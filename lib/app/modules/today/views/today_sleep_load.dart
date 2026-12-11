@@ -18,6 +18,8 @@ class TodaySleepLoad extends StatelessWidget {
     super.key,
     required this.controller,
     this.dimmed = false,
+    this.showSleep = true,
+    this.showLoad = true,
   });
 
   final TodayController controller;
@@ -26,27 +28,35 @@ class TodaySleepLoad extends StatelessWidget {
   /// their place and lose their ink.
   final bool dimmed;
 
+  /// Whether the layout still shows the sleep card.
+  final bool showSleep;
+
+  /// Whether the layout still shows the load card.
+  final bool showLoad;
+
   @override
   Widget build(BuildContext context) {
     return Row(
       spacing: TdSize.sp8,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: _SleepCard(
-            session: controller.mainSleep,
-            score: controller.sleepScore,
-            dimmed: dimmed,
+        if (showSleep)
+          Expanded(
+            child: _SleepCard(
+              session: controller.mainSleep,
+              score: controller.sleepScore,
+              dimmed: dimmed,
+            ),
           ),
-        ),
-        Expanded(
-          child: _LoadCard(
-            bars: controller.loadBars,
-            value: controller.trainingLoad,
-            steps: controller.steps,
-            dimmed: dimmed,
+        if (showLoad)
+          Expanded(
+            child: _LoadCard(
+              bars: controller.loadBars,
+              value: controller.trainingLoad,
+              steps: controller.steps,
+              dimmed: dimmed,
+            ),
           ),
-        ),
       ],
     );
   }

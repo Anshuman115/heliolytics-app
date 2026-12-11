@@ -1,0 +1,182 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/modules/all_metrics/controllers/all_metrics_controller.dart';
+
+import '../all_metrics_test_support.dart';
+
+void main() {
+  test('starts in loading', () {
+    final fixture = AllMetricsFixture();
+    final controller = fixture.put();
+
+    expect(controller.pageState, AllMetricsPageState.loading);
+  });
+
+  test('a loaded day is the grouped list', () async {
+    final fixture = AllMetricsFixture();
+    final controller = fixture.put();
+
+    await controller.load();
+
+    expect(controller.status.value, LoadStatus.ready);
+    expect(controller.pageState, AllMetricsPageState.groupedList);
+    expect(controller.visibleGroups, hasLength(5));
+    expect(controller.visibleGroups.first.group, AllMetricGroup.recovery);
+  });
+
+  test('typing a group name keeps the whole group and matching rows', () async {
+    final fixture = AllMetricsFixture();
+    final controller = fixture.put();
+    await controller.load();
+
+    controller.setQuery('heart');
+
+    expect(controller.pageState, AllMetricsPageState.searchTyping);
+    final groups = controller.visibleGroups;
+    expect(groups.map((group) => group.group), [
+      AllMetricGroup.heart,
+      AllMetricGroup.activity,
+    ]);
+    final heart = groups.first;
+    expect(heart.groupMatch, isTrue);
+    expect(heart.rows, [
+      AllMetricId.heartRate,
+      AllMetricId.restingHr,
+      AllMetricId.hrv,
+    ]);
+    final activity = groups.last;
+    expect(activity.groupMatch, isFalse);
+    expect(activity.rows, [AllMetricId.heartPoints]);
+  });
+
+  test('typing nothing on the list is no results', () async {
+    final fixture = AllMetricsFixture();
+    final controller = fixture.put();
+    await controller.load();
+
+    controller.setQuery('sugar');
+
+    expect(controller.visibleGroups, isEmpty);
+    expect(controller.pageState, AllMetricsPageState.noResults);
+  });
+
+  test('every group closed is the collapsed state', () async {
+    final fixture = AllMetricsFixture();
+    final controller = fixture.put();
+    await controller.load();
+
+    controller.toggleAllGroups();
+
+    expect(controller.allCollapsed, isTrue);
+    expect(controller.pageState, AllMetricsPageState.groupsCollapsed);
+  });
+
+  test('one group closed keeps the grouped list', () async {
+    final fixture = AllMetricsFixture();
+    final controller = fixture.put();
+    await controller.load();
+
+    controller.toggleGroup(AllMetricGroup.sleep);
+
+    expect(controller.isCollapsed(AllMetricGroup.sleep), isTrue);
+    expect(controller.pageState, AllMetricsPageState.groupedList);
+  });
+
+  test('a failed read is the failed state', () async {
+    final fixture = AllMetricsFixture()..failing = true;
+    final controller = fixture.put();
+
+    await controller.load();
+
+    expect(controller.status.value, LoadStatus.failed);
+    expect(controller.pageState, AllMetricsPageState.failedToLoad);
+  });
+
+  test('offline with a saved day shows the saved banner', () async {
+    final fixture = AllMetricsFixture()
+      ..offline = true
+      ..savedAt = DateTime.utc(2026, 11, 30, 2);
+    final controller = fixture.put();
+
+    await controller.load();
+
+    expect(controller.pageState, AllMetricsPageState.offlineSaved);
+    expect(controller.isOffline, isTrue);
+  });
+
+  test('the row values and bands match the Pen frame', () async {
+    final fixture = AllMetricsFixture();
+    final controller = fixture.put();
+    await controller.load();
+
+    expect(controller.valueFor(AllMetricId.recovery), '78');
+    expect(controller.valueFor(AllMetricId.energy), '64');
+    expect(controller.valueFor(AllMetricId.recoveryTime), '9');
+    expect(controller.valueFor(AllMetricId.vo2Max), '46');
+    expect(controller.valueFor(AllMetricId.disturbances), '3');
+    expect(controller.valueFor(AllMetricId.steps), '11,240');
+    expect(controller.valueFor(AllMetricId.calories), '2,480');
+    expect(controller.valueFor(AllMetricId.load), '12.4');
+    expect(controller.valueFor(AllMetricId.activeMinutes), '46');
+    expect(controller.valueFor(AllMetricId.distance), '8.4');
+    expect(controller.valueFor(AllMetricId.heartRate), '68');
+    expect(controller.valueFor(AllMetricId.skinTemp), '+0.1');
+
+    expect(controller.bandFor(AllMetricId.recovery), AllMetricBand.good);
+    expect(controller.bandFor(AllMetricId.energy), AllMetricBand.fair);
+    expect(
+      controller.bandFor(AllMetricId.recoveryTime),
+      AllMetricBand.fair,
+    );
+    expect(controller.bandFor(AllMetricId.heartPoints), AllMetricBand.fair);
+    expect(controller.bandFor(AllMetricId.load), AllMetricBand.fair);
+    expect(controller.bandFor(AllMetricId.steps), AllMetricBand.good);
+  });
+
+  test('a missing day leaves values and bands empty', () async {
+    final fixture = AllMetricsFixture()..day = null;
+    final controller = fixture.put();
+    await controller.load();
+
+    expect(controller.valueFor(AllMetricId.steps), isNull);
+    expect(controller.bandFor(AllMetricId.steps), isNull);
+  });
+
+  test('the hand note is read and its failure leaves it absent', () async {
+    final fixture = AllMetricsFixture()
+      ..notes = const DayNotes(
+        dayKey: allMetricsDayKey,
+        notes: {AllMetricsController.noteSlot: 'nothing by that name'},
+      );
+    final controller = fixture.put();
+    await controller.load();
+
+    expect(controller.note, 'nothing by that name');
+
+    final failing = AllMetricsFixture()..notesFail = true;
+    final failed = failing.put();
+    await failed.load();
+
+    expect(failed.note, isNull);
+    expect(failed.status.value, LoadStatus.ready);
+  });
+
+  test('backspace and clear edit the query', () async {
+    final fixture = AllMetricsFixture();
+    final controller = fixture.put();
+    await controller.load();
+
+    controller.setQuery('heart');
+    controller.backspace();
+
+    expect(controller.query.value, 'hear');
+
+    controller.clearQuery();
+
+    expect(controller.query.value, isEmpty);
+    expect(controller.searchFocused.value, isFalse);
+    expect(controller.pageState, AllMetricsPageState.groupedList);
+  });
+}
