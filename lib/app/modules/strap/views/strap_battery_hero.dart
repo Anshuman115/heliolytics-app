@@ -4,8 +4,14 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
+
+/// How tall Pen draws the card: the full number, a shorter one under a
+/// banner, or the dash of an unknown level.
+enum _HeroShape { full, compact, dense }
 
 /// The dark battery card: strap name, level, battery glyph and link status.
 class StrapBatteryHero extends StatelessWidget {
@@ -18,11 +24,32 @@ class StrapBatteryHero extends StatelessWidget {
     final colors = context.td;
     final state = controller.state;
     final level = controller.batteryPercent.value;
-    final compact = state == StrapPageState.disconnected;
+    final shape = switch (state) {
+      StrapPageState.disconnected ||
+      StrapPageState.statusUnavailable => _HeroShape.dense,
+      StrapPageState.syncError ||
+      StrapPageState.keyRequired => _HeroShape.compact,
+      _ => _HeroShape.full,
+    };
+    final dense = shape == _HeroShape.dense;
+    final snug = shape != _HeroShape.full;
+    final syncing = state == StrapPageState.syncing;
+    final numberSize = switch (shape) {
+      _HeroShape.full => TdSize.fsDisplay,
+      _HeroShape.compact => TdSize.fsNum76,
+      _HeroShape.dense => TdSize.fsNum36,
+    };
+    final numberRow = switch (shape) {
+      _HeroShape.full => 86.0,
+      _HeroShape.compact => 76.0,
+      _HeroShape.dense => 36.0,
+    };
+    final pct = controller.syncProgressPct;
+    final eta = StrapCopy.eta(controller.syncEstimateMinutes);
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: compact ? TdSize.sp16 : TdSize.sp20,
-        horizontal: compact ? TdSize.sp18 : TdSize.sp22,
+        vertical: snug ? TdSize.sp16 : TdSize.sp20,
+        horizontal: snug ? TdSize.sp18 : TdSize.sp22,
       ),
       decoration: BoxDecoration(
         color: colors.ink,
@@ -35,53 +62,32 @@ class StrapBatteryHero extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
+              _Caps(
                 StrapCopy.strapLabel(
                   controller.strapName.value,
                   controller.strapMac.value,
                 ),
-                maxLines: 1,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsTiny,
-                  fontWeight: TdWeight.fwBold,
-                  letterSpacing: 1.4,
-                  color: colors.mut,
-                  height: 11 / TdSize.fsTiny,
-                ),
               ),
-              Text(
-                StrapCopy.battery,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsTiny,
-                  fontWeight: TdWeight.fwBold,
-                  letterSpacing: 1.4,
-                  color: colors.mut,
-                  height: 11 / TdSize.fsTiny,
-                ),
-              ),
+              const _Caps(StrapCopy.battery),
             ],
           ),
           SizedBox(
-            height: compact ? 36 : 86,
+            height: numberRow,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  compact || level == null ? (compact ? StrapCopy.dash : 'Unknown') : '$level',
+                  dense ? StrapCopy.dash : (level?.toString() ?? 'Unknown'),
                   maxLines: 1,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
-                    fontSize: compact || level == null
-                        ? TdSize.fsNum36
-                        : TdSize.fsDisplay,
+                    fontSize: numberSize,
                     fontWeight: TdWeight.fwBold,
                     color: colors.bg,
                     height: 1,
                   ),
                 ),
-                if (!compact && level != null) ...[
+                if (!dense && level != null) ...[
                   const SizedBox(width: TdSize.sp2),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 1),
@@ -98,7 +104,7 @@ class StrapBatteryHero extends StatelessWidget {
                   ),
                 ],
                 const Spacer(),
-                _BatteryGlyph(level: compact ? null : level),
+                _BatteryGlyph(level: dense ? null : level),
               ],
             ),
           ),
@@ -108,23 +114,23 @@ class StrapBatteryHero extends StatelessWidget {
               spacing: TdSize.sp6,
               children: [
                 _StatusDot(state: state),
-                Text(
-                  StrapCopy.status(
-                    state,
-                    progress: controller.syncProgressPct,
-                  ),
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsBody,
-                    fontWeight: TdWeight.fwBold,
-                    color: colors.bg,
-                    height: 18 / TdSize.fsBody,
+                Flexible(
+                  child: Text(
+                    StrapCopy.status(state, progress: pct),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsBody,
+                      fontWeight: TdWeight.fwBold,
+                      color: colors.bg,
+                      height: 18 / TdSize.fsBody,
+                    ),
                   ),
                 ),
                 const Spacer(),
                 Text(
-                  StrapCopy.synced(controller.syncedAgo),
+                  StrapCopy.syncLine(state, controller.syncedAgo),
                   maxLines: 1,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
@@ -137,7 +143,108 @@ class StrapBatteryHero extends StatelessWidget {
               ],
             ),
           ),
+          if (state == StrapPageState.syncError)
+            SizedBox(
+              height: 14,
+              child: Row(
+                spacing: TdSize.sp6,
+                children: [
+                  Icon(TdIcons.triangleAlert, size: 13, color: colors.acx),
+                  Expanded(
+                    child: Text(
+                      StrapCopy.syncFailedNote,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: TdFont.fontSans,
+                        fontSize: TdSize.fsCaption,
+                        fontWeight: TdWeight.fwRegular,
+                        color: colors.mut,
+                        height: 14 / TdSize.fsCaption,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (syncing) ...[
+            SizedBox(
+              height: 8,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(TdSize.rXs),
+                child: ColoredBox(
+                  color: colors.well,
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: pct.clamp(0, 100) / 100,
+                    child: ColoredBox(color: colors.ac),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              height: 13,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _Micro(StrapCopy.pulled(pct)),
+                  if (eta != null) _Micro(eta),
+                ],
+              ),
+            ),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: TdPill(
+                label: StrapCopy.syncDetailsEntry,
+                tone: PillTone.well,
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _Caps extends StatelessWidget {
+  const _Caps(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Text(
+      text,
+      maxLines: 1,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsTiny,
+        fontWeight: TdWeight.fwBold,
+        letterSpacing: 1.4,
+        color: colors.mut,
+        height: 11 / TdSize.fsTiny,
+      ),
+    );
+  }
+}
+
+class _Micro extends StatelessWidget {
+  const _Micro(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Text(
+      text,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsXs,
+        fontWeight: TdWeight.fwRegular,
+        color: colors.mut,
+        height: 13 / TdSize.fsXs,
       ),
     );
   }
@@ -153,8 +260,11 @@ class _StatusDot extends StatelessWidget {
     final colors = context.td;
     final (fill, stroke) = switch (state) {
       StrapPageState.connecting => (null, colors.ac),
-      StrapPageState.disconnected => (null, colors.df),
+      StrapPageState.disconnected ||
+      StrapPageState.statusUnavailable => (null, colors.df),
       StrapPageState.readyNeverSynced => (null, colors.bg),
+      StrapPageState.syncError ||
+      StrapPageState.keyRequired => (colors.acx, null),
       _ => (colors.ac, null),
     };
     return Container(
@@ -183,9 +293,10 @@ class _BatteryGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final filled = level == null
+    final current = level;
+    final filled = current == null
         ? 0.0
-        : (_innerWidth * level!.clamp(0, 100) / 100).roundToDouble();
+        : (_innerWidth * current.clamp(0, 100) / 100).roundToDouble();
     return SizedBox(
       width: 79,
       height: 36,

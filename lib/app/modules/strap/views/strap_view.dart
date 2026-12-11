@@ -5,12 +5,9 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/core/widgets/components/td_banner.dart';
-import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_battery_hero.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_controls.dart';
-import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_header.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_spo2_card.dart';
 
@@ -18,12 +15,21 @@ import 'package:heliolytics/app/modules/strap/views/strap_spo2_card.dart';
 class StrapView extends GetView<StrapController> {
   const StrapView({super.key});
 
+  /// Pen drops the fine print on the frames that carry a banner.
+  static const Set<StrapPageState> _bannerStates = {
+    StrapPageState.disconnected,
+    StrapPageState.syncError,
+    StrapPageState.keyRequired,
+    StrapPageState.statusUnavailable,
+  };
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     return Obx(() {
       final state = controller.state;
-      final disconnected = state == StrapPageState.disconnected;
+      final notice = StrapNotice.of(controller);
+      final toast = StrapUploadToast.of(controller);
       return ClipRRect(
         borderRadius: BorderRadius.circular(TdSize.rScreen),
         child: ColoredBox(
@@ -47,18 +53,13 @@ class StrapView extends GetView<StrapController> {
                         spacing: TdSize.sp12,
                         children: [
                           const StrapHeader(),
-                          if (disconnected)
-                            TdBanner(
-                              icon: TdIcons.bluetooth,
-                              title: StrapCopy.strapDisconnected,
-                              subtitle: StrapCopy.outOfRange,
-                              actionLabel: StrapCopy.retry,
-                              onAction: controller.syncNow,
-                            ),
+                          if (notice != null) notice,
                           StrapBatteryHero(controller: controller),
                           StrapPrimaryControl(controller: controller),
                           StrapActionRow(controller: controller),
                           StrapSpo2Card(controller: controller),
+                          if (toast != null)
+                            SizedBox(height: 35, child: Center(child: toast)),
                           StrapSecondaryRow(controller: controller),
                           StrapEntryChips(controller: controller),
                         ],
@@ -68,7 +69,8 @@ class StrapView extends GetView<StrapController> {
                         spacing: TdSize.sp12,
                         children: [
                           StrapFooterNote(controller: controller),
-                          if (!disconnected) const StrapFinePrint(),
+                          if (!_bannerStates.contains(state))
+                            const StrapFinePrint(),
                         ],
                       ),
                     ],

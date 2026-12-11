@@ -1,3 +1,4 @@
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 
 /// The words the Strap screen puts around its numbers.
@@ -40,6 +41,19 @@ abstract final class StrapCopy {
 
   static const String strapDisconnected = 'Strap disconnected';
   static const String outOfRange = 'Out of range';
+  static const String syncStopped = 'Sync stopped';
+  static const String cloudRejected = 'Cloud rejected';
+  static const String cloudRejectedLine = 'Cloud rejected the sync.';
+  static const String authKeyRequired = 'Auth key required';
+  static const String keyUnlocksSync = '32-hex key unlocks sync';
+  static const String add = 'Add';
+  static const String statusUnavailable = 'Status unavailable';
+  static const String couldNotReadStrap = 'Could not read the strap';
+  static const String strapSettingsUnknown = 'Strap settings unknown';
+  static const String uploadComplete = 'Upload complete';
+  static const String uploadFailed = 'Upload failed';
+  static const String serverBusy = 'server busy';
+  static const String noStatus = 'No status';
 
   static const String neverSynced = 'Never synced';
   static const String syncedJustNow = 'Synced just now';
@@ -88,6 +102,24 @@ abstract final class StrapCopy {
         StrapPageState.keyRequired => 'key, then sync',
       };
 
+  /// The one-line error under the hero's status row.
+  static const String syncFailedNote = cloudRejectedLine;
+
+  /// `61% pulled`, the left side of the sync progress row.
+  static String pulled(int pct) => '$pct$percent pulled';
+
+  /// `\u2248 4 min`, the right side of the sync progress row.
+  static String? eta(int? minutes) =>
+      minutes == null ? null : '\u2248 $minutes min';
+
+  /// `Cloud rejected · 41%` for the sync error banner.
+  static String cloudRejectedAt(int? pct) =>
+      pct == null ? cloudRejected : '$cloudRejected$separator$pct$percent';
+
+  /// `Synced 12m ago`, or `No status` when the status read failed.
+  static String syncLine(StrapPageState state, Duration? ago) =>
+      state == StrapPageState.statusUnavailable ? noStatus : synced(ago);
+
   /// The label on the accent button under the hero.
   static String primary(StrapPageState state) => switch (state) {
     StrapPageState.readyNeverSynced => connect,
@@ -108,11 +140,15 @@ abstract final class StrapCopy {
     StrapPageState.spo2Error => syncNow,
   };
 
-  /// The entry that opens the sync screen; connected frames name the details.
-  static String syncEntry(StrapPageState state) =>
-      state == StrapPageState.connected || state == StrapPageState.syncing
-      ? syncDetailsEntry
-      : syncProgressEntry;
+  /// The entry that opens the sync screen. Pen names the details once a run
+  /// has data to show, and the progress before the first one.
+  static String syncEntry(StrapPageState state) => switch (state) {
+    StrapPageState.connecting ||
+    StrapPageState.disconnected ||
+    StrapPageState.readyNeverSynced ||
+    StrapPageState.keyRequired => syncProgressEntry,
+    _ => syncDetailsEntry,
+  };
 
   /// The value beside the low-alert label: the app's choice, or why not.
   static String threshold(StrapThresholdValue value, int choice) =>
@@ -124,10 +160,12 @@ abstract final class StrapCopy {
 
   /// The caption under the segment; null when Pen draws no caption row.
   static String? healthCaption(
+    StrapPageState state,
     StrapHealthCaption caption,
     int choice,
     int? reported,
   ) => switch (caption) {
+    _ when state == StrapPageState.statusUnavailable => strapSettingsUnknown,
     StrapHealthCaption.neverRead => settingsNotReadYet,
     StrapHealthCaption.reading => null,
     StrapHealthCaption.applying => 'Applying $choice\u2026',
@@ -151,6 +189,12 @@ abstract final class StrapCopy {
     if (shown.isEmpty) return suffix.isEmpty ? dash : '..$suffix';
     return suffix.isEmpty ? shown : '$shown ..$suffix';
   }
+
+  /// The toast under the settings card after an upload.
+  static String uploadToast(ApiFailureType? failure) => switch (failure) {
+    ApiFailureType.serverBusy => '$uploadFailed$separator$serverBusy',
+    _ => uploadFailed,
+  };
 
   /// `Synced 12m ago`, `Synced 3h ago`, `Synced just now`, or `Never synced`.
   static String synced(Duration? ago) {

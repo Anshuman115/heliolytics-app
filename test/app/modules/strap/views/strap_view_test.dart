@@ -10,10 +10,13 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/app/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
@@ -45,8 +48,10 @@ Future<StrapController> _pump(
   StrapFixture fixture, {
   TdMode mode = TdMode.light,
   Size size = const Size(360, 810),
+  void Function(StrapFixture fixture)? seed,
 }) async {
   final controller = await fixture.putAndLoad();
+  seed?.call(fixture);
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
@@ -66,6 +71,19 @@ StrapFixture _connected() => StrapFixture(
   initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
   healthState: healthReady(reported: 85, choice: 85),
 );
+
+/// A stopped run needs one live progress value first, or the controller has
+/// no last progress to show in the banner.
+void _seedSyncError(StrapFixture fixture) {
+  fixture.runRx.value = running(progress: 41);
+  fixture.runRx.value = const SyncRunSnapshot(
+    outcome: SyncFailed(
+      'Cloud rejected the sync.',
+      failureType: ApiFailureType.clientError,
+    ),
+    progressPct: 41,
+  );
+}
 
 void main() {
   setUpAll(_loadAppFonts);
@@ -205,6 +223,170 @@ void main() {
         containsAll(<String>['Read again', 'Find device']),
       );
     });
+
+    testWidgets('syncing draws the progress row and a disabled sync button', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          runState: running(
+            progress: 61,
+            startedAt: strapNow.subtract(const Duration(minutes: 6)),
+          ),
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+          healthState: healthReady(reported: 85, choice: 85),
+        ),
+        mode: mode,
+        size: const Size(360, 890),
+      );
+
+      expect(find.text('Syncing 61%'), findsOneWidget);
+      expect(find.text('Synced 12m ago'), findsOneWidget);
+      expect(find.text('61% pulled'), findsOneWidget);
+      expect(find.text('\u2248 4 min'), findsOneWidget);
+      expect(find.text('pulling 61%'), findsOneWidget);
+      expect(find.text('Sync details'), findsOneWidget);
+      expect(find.text('Wake buzz'), findsOneWidget);
+      expect(find.text(StrapCopy.reReads), findsOneWidget);
+      final buttons = tester
+          .widgetList<TdButton>(find.byType(TdButton))
+          .toList();
+      expect(
+        buttons
+            .where((button) => button.disabled)
+            .map((button) => button.label),
+        containsAll(<String>['Syncing', 'Upload', 'Scan']),
+      );
+    });
+
+    testWidgets('sync error shows the banner and the cloud note', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          runState: running(progress: 41),
+          initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+          healthState: healthReady(reported: 85, choice: 85),
+        ),
+        mode: mode,
+        size: const Size(360, 870),
+        seed: _seedSyncError,
+      );
+
+      expect(find.text('Sync stopped'), findsOneWidget);
+      expect(find.text('Cloud rejected \u00b7 41%'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Sync error'), findsOneWidget);
+      expect(find.text('Retry sync'), findsOneWidget);
+      expect(find.text('Cloud rejected the sync.'), findsOneWidget);
+      expect(find.text('Synced 2d ago'), findsOneWidget);
+      expect(find.text('cloud said no'), findsOneWidget);
+      expect(find.text('Sync details'), findsOneWidget);
+      expect(find.text(StrapCopy.reReads), findsNothing);
+    });
+
+    testWidgets('upload complete shows the toast and the fresh sync time', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          runState: stopped(const SyncAccepted()),
+          initialLastSyncAt: strapNow,
+          healthState: healthReady(reported: 85, choice: 85),
+        ),
+        mode: mode,
+        size: const Size(360, 860),
+      );
+
+      expect(find.text('Upload complete'), findsOneWidget);
+      expect(find.text('Synced just now'), findsOneWidget);
+      expect(find.text('all uploaded'), findsOneWidget);
+      expect(find.text('Connected'), findsOneWidget);
+      expect(find.byType(TdToast), findsOneWidget);
+      expect(
+        tester.widget<TdToast>(find.byType(TdToast)).size,
+        TdToastSize.compact,
+      );
+      expect(find.text(StrapCopy.reReads), findsOneWidget);
+    });
+
+    testWidgets('upload failed names the server busy error', (tester) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          runState: stopped(
+            const SyncFailed(
+              'Upload failed',
+              hasPendingUpload: true,
+              canRetryUpload: true,
+              failureType: ApiFailureType.serverBusy,
+            ),
+          ),
+          initialLastSyncAt: strapNow.subtract(const Duration(hours: 3)),
+          healthState: healthReady(reported: 85, choice: 85),
+        ),
+        mode: mode,
+        size: const Size(360, 860),
+      );
+
+      expect(find.text('Upload failed \u00b7 server busy'), findsOneWidget);
+      expect(find.text('Synced 3h ago'), findsOneWidget);
+      expect(find.text('server busy'), findsOneWidget);
+      expect(find.byIcon(TdIcons.triangleAlert), findsOneWidget);
+      expect(find.text(StrapCopy.reReads), findsOneWidget);
+    });
+
+    testWidgets('key required asks for a key before syncing', (tester) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          initialHasKey: false,
+          initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+          healthState: healthReady(reported: 85, choice: 85),
+        ),
+        mode: mode,
+        size: const Size(360, 840),
+      );
+
+      expect(find.text('Auth key required'), findsOneWidget);
+      expect(find.text('32-hex key unlocks sync'), findsOneWidget);
+      expect(find.text('Add'), findsOneWidget);
+      expect(find.text('Key needed'), findsOneWidget);
+      expect(find.text('Add key'), findsOneWidget);
+      expect(find.text('key, then sync'), findsOneWidget);
+      expect(find.text('Sync progress'), findsOneWidget);
+      expect(find.byIcon(TdIcons.keyRound), findsNWidgets(2));
+      expect(find.text(StrapCopy.reReads), findsNothing);
+    });
+
+    testWidgets('status unavailable draws the dash and the unknown caption', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          initialIdentityFails: true,
+          initialBattery: null,
+          healthState: healthPhase(StrapHealthConfigPhase.idle),
+        ),
+        mode: mode,
+        size: const Size(360, 800),
+      );
+
+      expect(find.text('Status unavailable'), findsOneWidget);
+      expect(find.text('Could not read the strap'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Sync unknown'), findsOneWidget);
+      expect(find.text('No status'), findsOneWidget);
+      expect(find.text('Strap settings unknown'), findsOneWidget);
+      expect(find.text('Sync details'), findsOneWidget);
+      expect(find.text('\u2014'), findsOneWidget);
+      expect(find.text('no status'), findsOneWidget);
+      expect(find.text(StrapCopy.reReads), findsNothing);
+    });
   }
 
   testWidgets('the all-day toggle saves the flipped choice', (tester) async {
@@ -261,5 +443,23 @@ void main() {
     await tester.pump();
 
     verify(() => fixture.sync.connect()).called(1);
+  });
+
+  testWidgets('the status banner retry reloads the stored status', (
+    tester,
+  ) async {
+    final fixture = StrapFixture(
+      initialIdentityFails: true,
+      initialBattery: null,
+      healthState: healthPhase(StrapHealthConfigPhase.idle),
+    );
+    await _pump(tester, fixture, size: const Size(360, 800));
+    clearInteractions(fixture.auth);
+    clearInteractions(fixture.notes);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+
+    verify(() => fixture.auth.hasKey()).called(1);
   });
 }

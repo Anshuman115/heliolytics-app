@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_banner.dart';
 import 'package:heliolytics/app/core/widgets/components/td_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/app/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
@@ -33,11 +35,16 @@ class StrapPrimaryControl extends StatelessWidget {
     }
     return TdButton(
       label: StrapCopy.primary(state),
-      icon: state == StrapPageState.disconnected
-          ? TdIcons.bluetooth
-          : TdIcons.refreshCw,
+      icon: switch (state) {
+        StrapPageState.disconnected => TdIcons.bluetooth,
+        StrapPageState.keyRequired => TdIcons.keyRound,
+        _ => TdIcons.refreshCw,
+      },
       height: 56,
-      onPressed: controller.syncNow,
+      // Add key has no screen yet; routing arrives with the routes step.
+      onPressed: state == StrapPageState.keyRequired
+          ? null
+          : controller.syncNow,
     );
   }
 }
@@ -121,6 +128,10 @@ class StrapEntryChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // While a sync runs Pen moves the sync entry into the battery card.
+    final syncEntry = controller.state == StrapPageState.syncing
+        ? null
+        : StrapCopy.syncEntry(controller.state);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp5,
@@ -137,7 +148,7 @@ class StrapEntryChips extends StatelessWidget {
           StrapCopy.offBodyEntry,
           StrapCopy.actionsEntry,
         ]),
-        _row([StrapCopy.syncEntry(controller.state), StrapCopy.wakeBuzzEntry]),
+        _row([if (syncEntry != null) syncEntry, StrapCopy.wakeBuzzEntry]),
       ],
     );
   }
@@ -149,6 +160,61 @@ class StrapEntryChips extends StatelessWidget {
       for (final label in labels) TdPill(label: label, tone: PillTone.well),
     ],
   );
+}
+
+/// The problem strip above the hero; null for the states Pen gives none.
+class StrapNotice {
+  const StrapNotice._();
+
+  static Widget? of(StrapController controller) => switch (controller.state) {
+    StrapPageState.disconnected => TdBanner(
+      icon: TdIcons.bluetooth,
+      title: StrapCopy.strapDisconnected,
+      subtitle: StrapCopy.outOfRange,
+      actionLabel: StrapCopy.retry,
+      onAction: controller.syncNow,
+    ),
+    StrapPageState.syncError => TdBanner(
+      icon: TdIcons.refreshCw,
+      title: StrapCopy.syncStopped,
+      subtitle: StrapCopy.cloudRejectedAt(controller.failureProgressPct),
+      actionLabel: StrapCopy.retry,
+      onAction: controller.syncNow,
+    ),
+    StrapPageState.statusUnavailable => TdBanner(
+      icon: TdIcons.wifiOff,
+      title: StrapCopy.statusUnavailable,
+      subtitle: StrapCopy.couldNotReadStrap,
+      actionLabel: StrapCopy.retry,
+      onAction: controller.retryStatus,
+    ),
+    StrapPageState.keyRequired => const TdBanner(
+      icon: TdIcons.keyRound,
+      title: StrapCopy.authKeyRequired,
+      subtitle: StrapCopy.keyUnlocksSync,
+      actionLabel: StrapCopy.add,
+    ),
+    _ => null,
+  };
+}
+
+/// The upload result Pen draws between the settings card and the buttons.
+class StrapUploadToast {
+  const StrapUploadToast._();
+
+  static Widget? of(StrapController controller) => switch (controller.state) {
+    StrapPageState.uploadComplete => const TdToast(
+      icon: TdIcons.check,
+      label: StrapCopy.uploadComplete,
+      size: TdToastSize.compact,
+    ),
+    StrapPageState.uploadFailed => TdToast(
+      icon: TdIcons.triangleAlert,
+      label: StrapCopy.uploadToast(controller.failureType),
+      size: TdToastSize.compact,
+    ),
+    _ => null,
+  };
 }
 
 /// The handwritten line at the bottom of the page.

@@ -20,7 +20,9 @@ class StrapSpo2Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final state = controller.state;
     final caption = StrapCopy.healthCaption(
+      state,
       controller.healthCaption,
       controller.lowAlertChoice,
       controller.lowAlertReported,
@@ -101,8 +103,9 @@ class StrapSpo2Card extends StatelessWidget {
                 : Row(
                     spacing: TdSize.sp6,
                     children: [
-                      if (controller.healthCaption ==
-                          StrapHealthCaption.neverRead)
+                      if (state == StrapPageState.statusUnavailable ||
+                          controller.healthCaption ==
+                              StrapHealthCaption.neverRead)
                         Icon(TdIcons.info, size: 13, color: colors.acx),
                       Expanded(
                         child: Text(
