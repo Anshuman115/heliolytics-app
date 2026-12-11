@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
@@ -22,7 +23,50 @@ import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
 /// Today: the morning's readiness and vitals, last night's sleep, the week's
 /// load, the day's stress and activities, plus the strap's battery.
 class TodayView extends GetView<TodayController> {
-  const TodayView({super.key});
+  const TodayView({
+    super.key,
+    this.tag,
+    this.onOpenSettings,
+    this.onOpenActivity,
+  });
+
+  /// The shell's home tab keeps its controller under a tag; null finds the
+  /// untagged route controller.
+  @override
+  final String? tag;
+
+  /// The shell's way into Cloud API settings, drawn on the strip and the
+  /// failed card.
+  final VoidCallback? onOpenSettings;
+
+  /// The shell's way into the activity tab, drawn on the empty day card.
+  final VoidCallback? onOpenActivity;
+
+  /// The strap's battery page, opened from the low battery notice.
+  void _openStrap() => Get.toNamed<void>(Routes.strap);
+
+  /// The recovery page for the day on screen.
+  void _openRecovery() =>
+      Get.toNamed<void>(Routes.recovery(controller.displayedDayKey));
+
+  /// The body page for the day on screen.
+  void _openBody() =>
+      Get.toNamed<void>(Routes.body(controller.displayedDayKey));
+
+  /// The stress page for the day on screen.
+  void _openStress() =>
+      Get.toNamed<void>(Routes.stress(controller.displayedDayKey));
+
+  /// The activity page for the day on screen.
+  void _openActivityDay() =>
+      Get.toNamed<void>(Routes.activityDay(controller.displayedDayKey));
+
+  /// Wraps [child] so a tap opens its page.
+  Widget _opens(Widget child, VoidCallback onTap) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: child,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -66,56 +110,64 @@ class TodayView extends GetView<TodayController> {
     TodayPageState base,
     TodayPageState? edge,
     double gap,
-  ) => ClipRRect(
-    borderRadius: BorderRadius.circular(TdSize.rScreen),
-    child: ColoredBox(
-      color: context.td.bg,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp16,
-              TdSize.sp18,
-              TdSize.sp16,
-              TdSize.sp16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                _topBar(context, base, edge: edge),
-                if (edge != null) _edgeBanner(edge),
-                Expanded(child: _content(base, gap: gap)),
-                const TdNav(active: NavTab.today),
-              ],
-            ),
-          ),
-          if (state == TodayPageState.calendarSheet) ...[
-            const TodayScrim(),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: TodayCalendarSheet(controller: controller),
-            ),
-          ],
-          if (state == TodayPageState.bluetoothOff) ...[
-            const TodayScrim(),
-            // Pen draws the dialog a little below the screen's centre.
+  ) {
+    // The Evening offline frame draws its notice inside the content, over the
+    // saved plan, rather than above the content the way the morning does.
+    final eveningOffline =
+        edge == TodayPageState.offline && controller.isEvening;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(TdSize.rScreen),
+      child: ColoredBox(
+        color: context.td.bg,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
             Padding(
-              padding: const EdgeInsets.only(
-                top: TdSize.sp26 + TdSize.sp1,
+              padding: const EdgeInsets.fromLTRB(
+                TdSize.sp16,
+                TdSize.sp18,
+                TdSize.sp16,
+                TdSize.sp16,
               ),
-              child: Center(
-                child: TodayBluetoothDialog(controller: controller),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  _topBar(context, base, edge: edge),
+                  if (edge != null && !eveningOffline) _edgeBanner(edge),
+                  Expanded(
+                    child: _content(base, gap: gap, edge: edge),
+                  ),
+                  const TdNav(active: NavTab.today),
+                ],
               ),
             ),
+            if (state == TodayPageState.calendarSheet) ...[
+              const TodayScrim(),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: TodayCalendarSheet(controller: controller),
+              ),
+            ],
+            if (state == TodayPageState.bluetoothOff) ...[
+              const TodayScrim(),
+              // Pen draws the dialog a little below the screen's centre.
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: TdSize.sp26 + TdSize.sp1,
+                ),
+                child: Center(
+                  child: TodayBluetoothDialog(controller: controller),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   /// The banner over the saved page: the strap's low level, or the phone with
   /// no network and the way to try again.
@@ -125,6 +177,7 @@ class TodayView extends GetView<TodayController> {
       title: TodayCopy.batteryLow,
       subtitle: TodayCopy.batteryLine(controller.batteryPercent.value),
       actionLabel: TodayCopy.battery,
+      onAction: _openStrap,
       size: TdBannerSize.notice,
       actionAccent: true,
     ),
@@ -146,6 +199,21 @@ class TodayView extends GetView<TodayController> {
     TodayPageState? edge,
   }) {
     final td = context.td;
+    // The Evening edge pages draw the plain battery bar: no Edit entry, no
+    // Plan pill and no Offline status.
+    final eveningEdge =
+        controller.isEvening &&
+        (edge == TodayPageState.offline ||
+            state == TodayPageState.loading ||
+            state == TodayPageState.failedToLoad ||
+            state == TodayPageState.noDataForDay);
+    if (eveningEdge) {
+      return TdTopBar(
+        kind: TopBarKind.todayBell,
+        title: controller.title,
+        status: TodayCopy.percent(controller.batteryPercent.value),
+      );
+    }
     if (edge == TodayPageState.offline) {
       return TdTopBar(
         kind: TopBarKind.todayBell,
@@ -208,20 +276,91 @@ class TodayView extends GetView<TodayController> {
     };
   }
 
-  Widget _content(TodayPageState state, {required double gap}) => switch (state) {
-    TodayPageState.loading => TodayLoading(controller: controller),
-    TodayPageState.failedToLoad => _failed(),
-    TodayPageState.cloudApiNotSet => _cloudMismatch(),
-    TodayPageState.noDataForDay => _noData(),
-    TodayPageState.calendarSheet || TodayPageState.bluetoothOff => _underOverlay(),
-    TodayPageState.stale => _stale(gap),
-    TodayPageState.pastDaySelected => _standard(TodayHeroMode.pastDay, gap),
-    TodayPageState.eveningWindDownSoon => _evening(TodayEveningPhase.windDownSoon),
-    TodayPageState.eveningWindDownNow => _evening(TodayEveningPhase.windDownNow),
-    TodayPageState.baselineLearning => _standard(TodayHeroMode.learning, gap),
-    TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore, gap),
-    _ => _standard(TodayHeroMode.score, gap),
-  };
+  Widget _content(
+    TodayPageState state, {
+    required double gap,
+    TodayPageState? edge,
+  }) {
+    final evening = controller.isEvening ? _eveningEdge(state, edge) : null;
+    if (evening != null) return evening;
+    return switch (state) {
+      TodayPageState.loading => TodayLoading(controller: controller),
+      TodayPageState.failedToLoad => _failed(),
+      TodayPageState.cloudApiNotSet => _cloudMismatch(),
+      TodayPageState.noDataForDay => _noData(),
+      TodayPageState.calendarSheet || TodayPageState.bluetoothOff =>
+        _underOverlay(),
+      TodayPageState.stale => _stale(gap),
+      TodayPageState.pastDaySelected => _standard(TodayHeroMode.pastDay, gap),
+      TodayPageState.eveningWindDownSoon => _evening(
+        TodayEveningPhase.windDownSoon,
+      ),
+      TodayPageState.eveningWindDownNow => _evening(TodayEveningPhase.windDownNow),
+      TodayPageState.baselineLearning => _standard(TodayHeroMode.learning, gap),
+      TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore, gap),
+      _ => _standard(TodayHeroMode.score, gap),
+    };
+  }
+
+  /// The four Evening edges Pen draws, null for the rest of the page.
+  ///
+  /// The day's own load, failure, emptiness and the phone with no network each
+  /// swap the Evening hero for the line Pen draws: the evening is being
+  /// prepared, could not be loaded, has no day data yet, or holds the saved
+  /// plan. The top bar and nav stay the page's own.
+  Widget? _eveningEdge(TodayPageState state, TodayPageState? edge) {
+    if (edge == TodayPageState.offline) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp12,
+        children: [
+          const TdBanner(
+            icon: TdIcons.wifiOff,
+            title: TodayCopy.offline,
+            subtitle: TodayCopy.lastPlanOnPhone,
+            actionLabel: TodayCopy.plan,
+            size: TdBannerSize.notice,
+            actionAccent: true,
+          ),
+          TodayEveningEmpty(
+            title: TodayCopy.savedPlan,
+            line: TodayCopy.lightsOutSaved(
+              controller.bedtime ?? TodayCopy.dash,
+            ),
+          ),
+        ],
+      );
+    }
+    return switch (state) {
+      TodayPageState.loading => const TodayEveningSkeleton(),
+      TodayPageState.failedToLoad => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp12,
+        children: [
+          TdBanner(
+            icon: TdIcons.cloudOff,
+            title: TodayCopy.eveningUnavailable,
+            subtitle: TodayCopy.couldNotLoadDay,
+            actionLabel: TodayCopy.retryAction,
+            onAction: controller.load,
+            size: TdBannerSize.notice,
+            actionAccent: true,
+          ),
+          const TodayEveningEmpty(
+            title: TodayCopy.noEveningData,
+            line: TodayCopy.tryLoadingAgain,
+          ),
+        ],
+      ),
+      TodayPageState.noDataForDay => const TodayEveningEmpty(
+        title: TodayCopy.quietTonight,
+        line: TodayCopy.noDayDataYet,
+        plan: true,
+        planAccent: true,
+      ),
+      _ => null,
+    };
+  }
 
   /// The Evening: the wind down hero, the day's stress, its load, steps and
   /// calories, then last night or the night's sleep debt.
@@ -231,8 +370,12 @@ class TodayView extends GetView<TodayController> {
       spacing: TdSize.sp12,
       children: [
         TodayWindDownCard(controller: controller, phase: phase),
-        TodayEveningStressCard(controller: controller),
-        TodayEveningDayCard(controller: controller),
+        _opens(TodayEveningStressCard(controller: controller), _openStress),
+        TodayEveningDayCard(
+          controller: controller,
+          onAdd: onOpenActivity,
+          onActivityTap: _openActivityDay,
+        ),
         if (phase == TodayEveningPhase.windDownSoon)
           TodayLastNightCard(controller: controller)
         else
@@ -248,11 +391,19 @@ class TodayView extends GetView<TodayController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: gap,
       children: [
-        TodayHero(controller: controller, mode: hero),
+        TodayHero(
+          controller: controller,
+          mode: hero,
+          onTap: _openRecovery,
+        ),
         TodaySleepLoad(controller: controller),
-        TodayBodyCard(controller: controller),
-        TodayStressCard(controller: controller),
-        TodayDayCard(controller: controller),
+        _opens(TodayBodyCard(controller: controller), _openBody),
+        _opens(TodayStressCard(controller: controller), _openStress),
+        TodayDayCard(
+          controller: controller,
+          onAdd: onOpenActivity,
+          onActivityTap: _openActivityDay,
+        ),
       ],
     ),
   );
@@ -271,10 +422,19 @@ class TodayView extends GetView<TodayController> {
           action: TodayCopy.sync,
           onAction: controller.syncNow,
         ),
-        TodayHero(controller: controller, mode: TodayHeroMode.stale),
+        TodayHero(
+          controller: controller,
+          mode: TodayHeroMode.stale,
+          onTap: _openRecovery,
+        ),
         TodaySleepLoad(controller: controller, dimmed: true),
-        TodayBodyCard(controller: controller, stale: true),
-        TodayDayCard(controller: controller, stale: true),
+        _opens(TodayBodyCard(controller: controller, stale: true), _openBody),
+        TodayDayCard(
+          controller: controller,
+          stale: true,
+          onAdd: onOpenActivity,
+          onActivityTap: _openActivityDay,
+        ),
       ],
     ),
   );
@@ -289,7 +449,11 @@ class TodayView extends GetView<TodayController> {
         TodayHero(controller: controller, showTag: false),
         TodaySleepLoad(controller: controller),
         TodayBodyCard(controller: controller),
-        TodayDayCard(controller: controller, showEdit: false),
+        TodayDayCard(
+          controller: controller,
+          showEdit: false,
+          onAdd: onOpenActivity,
+        ),
       ],
     ),
   );
@@ -303,11 +467,15 @@ class TodayView extends GetView<TodayController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp6,
             children: [
-              const TodayCloudStrip(),
-              TodayHero(controller: controller),
+              TodayCloudStrip(onSetUp: onOpenSettings),
+              TodayHero(controller: controller, onTap: _openRecovery),
               TodaySleepLoad(controller: controller),
-              TodayBodyCard(controller: controller),
-              TodayDayCard(controller: controller),
+              _opens(TodayBodyCard(controller: controller), _openBody),
+              TodayDayCard(
+                controller: controller,
+                onAdd: onOpenActivity,
+                onActivityTap: _openActivityDay,
+              ),
             ],
           ),
         )
@@ -317,8 +485,12 @@ class TodayView extends GetView<TodayController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp6,
             children: [
-              const TodayCloudStrip(),
-              TodayHero(controller: controller, mode: TodayHeroMode.empty),
+              TodayCloudStrip(onSetUp: onOpenSettings),
+              TodayHero(
+                controller: controller,
+                mode: TodayHeroMode.empty,
+                onTap: _openRecovery,
+              ),
               TodaySyncCard(onSync: controller.syncNow),
               const TodayAfterSyncCard(),
             ],
@@ -332,7 +504,10 @@ class TodayView extends GetView<TodayController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp6,
       children: [
-        TodayErrorCard(onRetry: controller.load),
+        TodayErrorCard(
+          onRetry: controller.load,
+          onCloudSettings: onOpenSettings,
+        ),
         TodayWaitingCard(
           waitingDays: controller.notSyncedDays,
           lastGoodDay: controller.newestSavedShortDay,
@@ -349,7 +524,11 @@ class TodayView extends GetView<TodayController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp6,
       children: [
-        TodayHero(controller: controller, mode: TodayHeroMode.empty),
+        TodayHero(
+          controller: controller,
+          mode: TodayHeroMode.empty,
+          onTap: _openRecovery,
+        ),
         TodaySyncCard(onSync: controller.syncNow),
         const TodayAfterSyncCard(),
       ],

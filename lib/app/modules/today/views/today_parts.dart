@@ -82,21 +82,34 @@ class TodayCard extends StatelessWidget {
 
 /// The small tracked caption above a card's value.
 class TodayCaption extends StatelessWidget {
-  const TodayCaption(this.text, {super.key, this.color});
+  const TodayCaption(
+    this.text, {
+    super.key,
+    this.color,
+    this.size = TdSize.fsXs,
+    this.height,
+  });
 
   final String text;
 
   /// Overrides the muted ink, e.g. the accent SLEEP DEBT caption.
   final Color? color;
 
+  /// Overrides the 10 px size, e.g. the 11 px EVENING caption.
+  final double size;
+
+  /// Overrides the font's own line height, e.g. the Evening edges' 14 px box.
+  final double? height;
+
   @override
   Widget build(BuildContext context) => Text(
     text,
     style: todaySans(
-      size: TdSize.fsXs,
+      size: size,
       weight: TdWeight.fwMedium,
       letterSpacing: TdSize.lsCaps,
       color: color ?? context.td.mut,
+      height: height,
     ),
   );
 }
@@ -236,15 +249,18 @@ class TodayStageStrip extends StatelessWidget {
 
 /// One activity row: sport, start and distance, then its length.
 class TodayActivityRow extends StatelessWidget {
-  const TodayActivityRow({super.key, required this.activity});
+  const TodayActivityRow({super.key, required this.activity, this.onTap});
 
   final ActivityMetric activity;
+
+  /// Opens the day's activity page; null keeps the row still.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     final distance = activity.distanceM;
-    return SizedBox(
+    final row = SizedBox(
       height: TdSize.sp24 + TdSize.sp1,
       child: Row(
         spacing: TdSize.sp8,
@@ -287,6 +303,13 @@ class TodayActivityRow extends StatelessWidget {
         ],
       ),
     );
+    final tap = onTap;
+    if (tap == null) return row;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: tap,
+      child: row,
+    );
   }
 
   /// Pen draws footprints for runs and walks and a bike for rides.
@@ -301,7 +324,10 @@ class TodayActivityRow extends StatelessWidget {
 /// The day without a workout: what the strap is doing about it and the entry
 /// to add one by hand.
 class TodayEmptyActivities extends StatelessWidget {
-  const TodayEmptyActivities({super.key});
+  const TodayEmptyActivities({super.key, this.onAdd});
+
+  /// The shell's way into the activity tab; null keeps the chip inert.
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -333,7 +359,7 @@ class TodayEmptyActivities extends StatelessWidget {
               ],
             ),
           ),
-          const TodayInkChip(label: TodayCopy.add),
+          TodayInkChip(label: TodayCopy.add, onTap: onAdd),
         ],
       ),
     );

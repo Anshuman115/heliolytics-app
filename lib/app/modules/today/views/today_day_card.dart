@@ -16,6 +16,8 @@ class TodayDayCard extends StatelessWidget {
     required this.controller,
     this.stale = false,
     this.showEdit = true,
+    this.onAdd,
+    this.onActivityTap,
   });
 
   final TodayController controller;
@@ -25,6 +27,12 @@ class TodayDayCard extends StatelessWidget {
 
   /// Draws the Edit entry. The sheet and dialog frames leave it out.
   final bool showEdit;
+
+  /// The shell's way into the activity tab from the empty day card.
+  final VoidCallback? onAdd;
+
+  /// Opens the day's activity page from any row.
+  final VoidCallback? onActivityTap;
 
   @override
   Widget build(BuildContext context) {
@@ -53,10 +61,10 @@ class TodayDayCard extends StatelessWidget {
           ),
         ),
         if (controller.activities.isEmpty)
-          const TodayEmptyActivities()
+          TodayEmptyActivities(onAdd: onAdd)
         else
           for (final activity in controller.activities)
-            TodayActivityRow(activity: activity),
+            TodayActivityRow(activity: activity, onTap: onActivityTap),
       ],
     );
   }
