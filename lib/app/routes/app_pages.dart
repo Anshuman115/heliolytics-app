@@ -35,6 +35,8 @@ import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_bindi
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
 import 'package:heliolytics/app/modules/cloud_api/bindings/cloud_api_binding.dart';
 import 'package:heliolytics/app/modules/cloud_api/views/cloud_api_view.dart';
+import 'package:heliolytics/app/modules/night/bindings/night_binding.dart';
+import 'package:heliolytics/app/modules/night/views/night_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
 import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
@@ -77,6 +79,11 @@ abstract final class AppPages {
       binding: ActivityBinding(),
     ),
     _page(Routes.bodyPattern, () => const BodyView(), binding: BodyBinding()),
+    _page(
+      Routes.nightPattern,
+      () => const NightView(),
+      binding: NightBinding(),
+    ),
     _page(
       Routes.stressPattern,
       () => const StressView(),

@@ -16,6 +16,7 @@ import 'package:heliolytics/app/modules/today/controllers/today_controller.dart'
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_hero.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
+import 'package:heliolytics/app/modules/today/views/today_sleep_load.dart';
 import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -88,6 +89,7 @@ final List<GetPage<void>> _routeTargets = [
   GetPage<void>(name: Routes.recoveryPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.bodyPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.stressPattern, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.nightPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.activityDayPattern, page: () => const SizedBox()),
 ];
 
@@ -694,6 +696,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.body(todayKey));
+  });
+
+  testWidgets('the sleep card opens the night page for the shown day', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, penGoodMorning());
+
+    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(TodaySleepLoad),
+            matching: find.byType(Text),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.night(todayKey));
   });
 
   testWidgets('the stress card opens the page for the shown day', (

@@ -50,12 +50,14 @@ abstract final class Routes {
   static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const bodyPattern = '/body/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
+  static const nightPattern = '/night/:$dayKeyParam';
 
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
   static String body(String dayKey) => '/body/$dayKey';
   static String stress(String dayKey) => '/stress/$dayKey';
+  static String night(String dayKey) => '/night/$dayKey';
 
   /// A link to the Trends frame for [metricId] on [dayKey]. The old metric ids
   /// from the health pages are accepted and mapped by the Trends controller.
