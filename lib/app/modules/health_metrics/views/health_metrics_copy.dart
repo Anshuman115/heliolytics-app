@@ -34,6 +34,11 @@ abstract final class HealthMetricsCopy {
     'Steps',
     'Distance',
   ];
+  static const List<String> floorsSwitcher = [
+    'Calories',
+    'Floors',
+    'Distance',
+  ];
   static const int switcherSelected = 1;
 
   static const List<String> periods = ['Day', 'W', 'M', '6M', 'Y'];
@@ -42,6 +47,7 @@ abstract final class HealthMetricsCopy {
   // Hero captions.
   static const String energyLabel = 'ENERGY';
   static const String stepsLabel = 'STEPS';
+  static const String floorsLabel = 'FLOORS';
   static const String nowLabel = 'NOW';
   static const String atLabel = 'AT';
   static const String byLabel = 'BY';
@@ -60,6 +66,12 @@ abstract final class HealthMetricsCopy {
       clock == null ? stepsLabel : '$stepsLabel$dot$atLabel $clock';
 
   static String stepsTodayCaption() => '$stepsLabel$dot$todayLabel';
+
+  static String floorsCaption(String? clock) =>
+      clock == null ? floorsLabel : '$floorsLabel$dot$byLabel $clock';
+
+  /// The unit beside the floors number.
+  static const String floorsUnit = 'floors';
 
   static String dayHeader(String dayLabel) => '$dayOpen$dayLabel$dayClose';
 
@@ -122,6 +134,17 @@ abstract final class HealthMetricsCopy {
   static const String showingSyncPrefix = 'Showing the ';
   static const String showingSyncSuffix = ' sync';
   static const String lastSeenPrefix = 'last seen ';
+
+  // Floors body.
+  static const String flatDay = 'flat day';
+  static const String noFloorsRecorded = 'No floors counted yet';
+  static const String floorsUnavailable = 'Floors unavailable';
+
+  static String floorsCount(int floors) => _thousands(floors);
+
+  /// `12 of 10`, the day's total against its goal.
+  static String floorsOfGoal(int total, int goal) =>
+      '${_thousands(total)} of ${_thousands(goal)}';
 
   // Steps body.
   static const String noStepsRecorded = 'No steps recorded';

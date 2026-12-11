@@ -13,6 +13,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
@@ -20,14 +21,17 @@ import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -58,6 +62,23 @@ class _StubSteps extends StepsService {
   Future<StepsDay> fetchDay(String dayKey) async {
     fetched.add(dayKey);
     return StepsDay(dayKey: dayKey, goal: 10000, usualByNow: 6100);
+  }
+}
+
+class _StubFloors extends HealthMetricsService {
+  _StubFloors() : super(ApiConfigStorage(_MemoryStore()));
+
+  final List<String> fetched = [];
+
+  @override
+  Future<FloorsDay> fetchFloors(String dayKey) async {
+    fetched.add(dayKey);
+    return FloorsDay(
+      dayKey: dayKey,
+      total: 12,
+      goal: 10,
+      asOfAt: DateTime.utc(2026, 11, 30, 9, 40),
+    );
   }
 }
 
@@ -137,6 +158,7 @@ void main() {
   late ProviderContainer container;
   late _StubEnergy energy;
   late _StubSteps steps;
+  late _StubFloors floors;
   late _StubNotes notes;
   late _StubMetrics metrics;
 
@@ -153,6 +175,8 @@ void main() {
     Get.put<EnergyService>(energy);
     steps = _StubSteps();
     Get.put<StepsService>(steps);
+    floors = _StubFloors();
+    Get.put<HealthMetricsService>(floors);
     Get.put<SleepService>(_StubSleep());
     notes = _StubNotes();
     Get.put<NotesService>(notes);
@@ -178,7 +202,8 @@ void main() {
           ...AppPages.pages.where(
             (page) =>
                 page.name == Routes.healthEnergy ||
-                page.name == Routes.healthSteps,
+                page.name == Routes.healthSteps ||
+                page.name == Routes.healthFloors,
           ),
         ],
       ),
@@ -217,5 +242,21 @@ void main() {
     expect(controller.total, 7480);
     expect(steps.fetched, ['2026-11-30']);
     expect(metrics.fetched, ['2026-11-30']);
+  });
+
+  testWidgets('the floors route opens the page for the day in the query', (
+    tester,
+  ) async {
+    await open(tester);
+
+    Get.toNamed<void>(Routes.floors('2026-11-30'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FloorsView), findsOneWidget);
+    final controller = Get.find<FloorsController>();
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.pageState, FloorsPageState.loaded);
+    expect(controller.total, 12);
+    expect(floors.fetched, ['2026-11-30']);
   });
 }

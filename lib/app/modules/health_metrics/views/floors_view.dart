@@ -1,0 +1,148 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/core/widgets/td_screen.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/floors_bars_card.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_parts.dart';
+
+/// Health metrics › Floors: the day's floors against the goal, the hourly
+/// bars, the last recorded minute and the last 30 days.
+class FloorsView extends GetView<FloorsController> {
+  const FloorsView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final state = controller.pageState;
+      return TdScreen(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            TdTopBar(
+              kind: TopBarKind.trends,
+              title: HealthMetricsCopy.pageTitle,
+              status: _status(state),
+              statusDotColor: _muted(state) ? context.td.dim : null,
+            ),
+            const MetricSwitcher(labels: HealthMetricsCopy.floorsSwitcher),
+            const MetricPeriodControl(),
+            ..._content(state),
+            const Spacer(),
+            const TdNav(active: NavTab.trends),
+          ],
+        ),
+      );
+    });
+  }
+
+  String _status(FloorsPageState state) => switch (state) {
+    FloorsPageState.loading => HealthMetricsCopy.statusSyncing,
+    FloorsPageState.failed => HealthMetricsCopy.statusSyncError,
+    _ => HealthMetricsCopy.statusThirtyDays,
+  };
+
+  bool _muted(FloorsPageState state) =>
+      state == FloorsPageState.loading || state == FloorsPageState.failed;
+
+  List<Widget> _content(FloorsPageState state) {
+    final note = switch (state) {
+      FloorsPageState.failed => HealthMetricsCopy.cloudIsQuiet,
+      FloorsPageState.flatDay => HealthMetricsCopy.flatDay,
+      _ => controller.note,
+    };
+    return switch (state) {
+      FloorsPageState.loading => const [
+        HealthMetricsHeroSkeleton(),
+        HealthMetricsChartSkeleton(),
+        HealthMetricsDotsSkeleton(),
+      ],
+      FloorsPageState.failed => [
+        HealthMetricsBanner(
+          failed: true,
+          title: HealthMetricsCopy.floorsUnavailable,
+          subtitle: HealthMetricsCopy.noAnswer,
+          onRetry: controller.retry,
+        ),
+        const HealthMetricsDashedBox(
+          height: 180,
+          title: HealthMetricsCopy.nothingToShow,
+          subtitle: HealthMetricsCopy.tryAgain,
+        ),
+        HealthMetricsNote(text: note),
+      ],
+      FloorsPageState.neverCounted => [
+        _hero(state),
+        const HealthMetricsDashedBox(
+          height: 200,
+          title: HealthMetricsCopy.noFloorsRecorded,
+        ),
+        _dots(),
+      ],
+      FloorsPageState.flatDay || FloorsPageState.loaded => [
+        _hero(state),
+        FloorsBarsCard(controller: controller),
+        _dots(),
+        if (note != null) HealthMetricsNote(text: note),
+      ],
+    };
+  }
+
+  Widget _hero(FloorsPageState state) {
+    final total = controller.total;
+    final caption = state == FloorsPageState.neverCounted
+        ? HealthMetricsCopy.floorsLabel
+        : HealthMetricsCopy.floorsCaption(controller.asOfClock);
+    final chip = switch (controller.chip) {
+      FloorsChip.ahead => const MetricChipSpec(
+        label: HealthMetricsCopy.chipAhead,
+        icon: TdIcons.trendingUp,
+        tone: MetricChipTone.accent,
+      ),
+      FloorsChip.none => null,
+    };
+    return HealthMetricsHero(
+      caption: caption,
+      dayHeader: HealthMetricsCopy.dayHeader(controller.dayLabel),
+      value: total == null ? null : HealthMetricsCopy.floorsCount(total),
+      unit: HealthMetricsCopy.floorsUnit,
+      chip: chip,
+      dashed: state == FloorsPageState.neverCounted,
+      measure: false,
+    );
+  }
+
+  Widget _dots() => MetricDotsCard(
+    legend: const [
+      (label: HealthMetricsCopy.legendMet, kind: DotKind.good),
+      (label: HealthMetricsCopy.legendClose, kind: DotKind.fair),
+      (label: HealthMetricsCopy.legendLow, kind: DotKind.low),
+    ],
+    dots: floorsDayDots(controller.dots),
+  );
+}
+
+/// The 30 day dot kinds for the strip: a filled dot for a met goal, a ring
+/// for close, a pale dot for low, a hollow dot for a day with no reading, and
+/// the haloed accent for the selected day.
+List<DotKind> floorsDayDots(List<FloorsDayDot> dots) => [
+  for (final dot in dots)
+    dot.isToday
+        ? DotKind.today
+        : switch (dot.band) {
+            FloorsDayBand.met => DotKind.good,
+            FloorsDayBand.close => DotKind.fair,
+            FloorsDayBand.low => DotKind.low,
+            FloorsDayBand.none => DotKind.empty,
+          },
+];

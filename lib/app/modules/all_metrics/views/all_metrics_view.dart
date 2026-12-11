@@ -320,7 +320,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
         controller.query.value.trim().isNotEmpty &&
         controller.visibleGroups.length == 1 &&
         controller.visibleGroups.first.rows.length == 1;
-    final route = _routeFor(id);
+    final route = allMetricsRouteFor(id, controller.selectedDayKey);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: route == null ? null : () => Get.toNamed<void>(route),
@@ -724,23 +724,27 @@ class AllMetricsView extends GetView<AllMetricsController> {
   Widget _keyboard(BuildContext context) =>
       _AllMetricsKeyboard(controller: controller);
 
-  String? _routeFor(AllMetricId id) => switch (id) {
-    AllMetricId.recovery ||
-    AllMetricId.recoveryTime => Routes.recovery(controller.selectedDayKey),
-    AllMetricId.sleep => Routes.metric(controller.selectedDayKey, 'sleep'),
-    AllMetricId.calories => Routes.metric(controller.selectedDayKey, 'calories'),
-    AllMetricId.load => Routes.metric(controller.selectedDayKey, 'load'),
-    AllMetricId.heartRate =>
-      Routes.metric(controller.selectedDayKey, 'heartRate'),
-    AllMetricId.restingHr => Routes.metric(controller.selectedDayKey, 'rhr'),
-    AllMetricId.hrv => Routes.metric(controller.selectedDayKey, 'hrv'),
-    AllMetricId.spo2 => Routes.metric(controller.selectedDayKey, 'spo2'),
-    AllMetricId.skinTemp => Routes.metric(controller.selectedDayKey, 'temp'),
-    AllMetricId.breath => Routes.metric(controller.selectedDayKey, 'breath'),
-    AllMetricId.stress => Routes.stress(controller.selectedDayKey),
-    _ => null,
-  };
 }
+
+/// The page a row opens for [dayKey], or null for a row with no detail page
+/// yet.
+String? allMetricsRouteFor(AllMetricId id, String dayKey) => switch (id) {
+  AllMetricId.recovery ||
+  AllMetricId.recoveryTime => Routes.recovery(dayKey),
+  AllMetricId.energy => Routes.energy(dayKey),
+  AllMetricId.steps => Routes.steps(dayKey),
+  AllMetricId.sleep => Routes.metric(dayKey, 'sleep'),
+  AllMetricId.calories => Routes.metric(dayKey, 'calories'),
+  AllMetricId.load => Routes.metric(dayKey, 'load'),
+  AllMetricId.heartRate => Routes.metric(dayKey, 'heartRate'),
+  AllMetricId.restingHr => Routes.metric(dayKey, 'rhr'),
+  AllMetricId.hrv => Routes.metric(dayKey, 'hrv'),
+  AllMetricId.spo2 => Routes.metric(dayKey, 'spo2'),
+  AllMetricId.skinTemp => Routes.metric(dayKey, 'temp'),
+  AllMetricId.breath => Routes.metric(dayKey, 'breath'),
+  AllMetricId.stress => Routes.stress(dayKey),
+  _ => null,
+};
 
 TextStyle _sans(
   double size,
