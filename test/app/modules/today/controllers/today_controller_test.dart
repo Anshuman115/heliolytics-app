@@ -883,6 +883,94 @@ void main() {
       expect(controller.state, TodayPageState.offline);
     });
 
+    test('the evening layout draws while the day is still loading', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(21, 35)
+        ..pending = true;
+      final controller = fixture.put();
+
+      unawaited(controller.load());
+      await pumpEventQueue();
+
+      expect(controller.status.value, LoadStatus.loading);
+      expect(controller.isEvening, isTrue);
+      expect(controller.state, TodayPageState.loading);
+    });
+
+    test('the evening layout stays up during a reload', () async {
+      final fixture = TodayFixture()..now = istAt(21, 35);
+      final controller = fixture.put();
+      await controller.load();
+
+      fixture
+        ..pending = true
+        ..planCompleter = Completer<SleepPlan>();
+      unawaited(controller.load());
+      await pumpEventQueue();
+
+      expect(controller.status.value, LoadStatus.loading);
+      expect(controller.isEvening, isTrue);
+      expect(controller.state, TodayPageState.loading);
+    });
+
+    test('a failed day keeps the evening layout', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(21, 35)
+        ..failing = true;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.status.value, LoadStatus.failed);
+      expect(controller.state, TodayPageState.failedToLoad);
+      expect(controller.baseState, TodayPageState.failedToLoad);
+      expect(controller.isEvening, isTrue);
+    });
+
+    test('a day with no data keeps the evening layout', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(21, 35)
+        ..metric = ((key) => DayMetric(dayKey: key))
+        ..sleep = null
+        ..activities = [];
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.hasDayData, isFalse);
+      expect(controller.state, TodayPageState.noDataForDay);
+      expect(controller.isEvening, isTrue);
+    });
+
+    test('an offline evening with no day data is offline', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(21, 35)
+        ..offline = true
+        ..metric = ((key) => DayMetric(dayKey: key))
+        ..sleep = null
+        ..activities = [];
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.offline);
+      expect(controller.baseState, TodayPageState.noDataForDay);
+      expect(controller.bedtime, '22:45');
+    });
+
+    test('an offline morning with no day data is noDataForDay', () async {
+      final fixture = TodayFixture()
+        ..offline = true
+        ..metric = ((key) => DayMetric(dayKey: key))
+        ..sleep = null
+        ..activities = [];
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.noDataForDay);
+    });
+
     test('low battery wins over the evening layout', () async {
       final fixture = TodayFixture()
         ..now = istAt(21, 35)

@@ -142,6 +142,27 @@ void main() {
     );
   });
 
+  testWidgets('actionColor overrides the action label colour', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        TdBanner(
+          icon: TdIcons.cloudOff,
+          title: 'Saved on device',
+          subtitle: 'Cloud save failed',
+          actionLabel: 'Retry',
+          actionColor: TdColors.lightOff.ac,
+        ),
+      ),
+    );
+
+    expect(
+      tester.widget<Text>(find.text('Retry')).style!.color,
+      TdColors.lightOff.ac,
+    );
+  });
+
   testWidgets('a banner without an action draws no pill', (tester) async {
     await tester.pumpWidget(
       app(

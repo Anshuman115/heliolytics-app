@@ -194,6 +194,22 @@ abstract final class TodayCopy {
   static const String battery = 'Battery';
   static const String showingSavedDay = 'Showing your saved day.';
 
+  // The Evening edges.
+  static const String eveningCaption = 'EVENING';
+  static const String gettingTonightReady = 'Getting tonight ready';
+  static const String eveningUnavailable = 'Evening unavailable';
+  static const String couldNotLoadDay = 'Could not load your day.';
+  static const String noEveningData = 'No evening data';
+  static const String tryLoadingAgain = 'Try loading your day again.';
+  static const String quietTonight = 'Quiet tonight';
+  static const String noDayDataYet = 'No day data yet.';
+  static const String savedPlan = 'Saved plan';
+  static const String lastPlanOnPhone = 'Last plan on this phone.';
+  static const String plan = 'Plan';
+
+  /// `Lights out · 22:45`: the saved plan's time on the offline Evening.
+  static String lightsOutSaved(String time) => 'Lights out$separator$time';
+
   /// `Lights out 22:45`.
   static String lightsOut(String time) => 'Lights out $time';
 

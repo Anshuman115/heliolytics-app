@@ -13,7 +13,12 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
+import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
+import 'package:heliolytics/app/modules/today/views/today_hero.dart';
+import 'package:heliolytics/app/modules/today/views/today_parts.dart';
+import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -42,6 +47,8 @@ Future<void> _pump(
   TodayFixture fixture, {
   TdMode mode = TdMode.light,
   TdDayState dayState = TdDayState.on,
+  VoidCallback? onOpenSettings,
+  VoidCallback? onOpenActivity,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 760);
@@ -52,7 +59,14 @@ Future<void> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, dayState, const TodayView()),
+        child: themed(
+          mode,
+          dayState,
+          TodayView(
+            onOpenSettings: onOpenSettings,
+            onOpenActivity: onOpenActivity,
+          ),
+        ),
       ),
     ),
   );
@@ -64,6 +78,39 @@ Future<void> _systemBack(WidgetTester tester) async {
     'flutter/navigation',
     const JSONMethodCodec().encodeMethodCall(const MethodCall('popRoute')),
     (_) {},
+  );
+  await tester.pumpAndSettle();
+}
+
+/// The pages the cards open, stubbed so a tap can be read back from the route.
+final List<GetPage<void>> _routeTargets = [
+  GetPage<void>(name: Routes.strap, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.recoveryPattern, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.bodyPattern, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.stressPattern, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.activityDayPattern, page: () => const SizedBox()),
+];
+
+Future<void> _pumpRouted(WidgetTester tester, TodayFixture fixture) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 760);
+  addTearDown(tester.view.reset);
+  Get.put(fixture.put());
+  addTearDown(() => Get.delete<TodayController>(force: true));
+  await tester.pumpWidget(
+    GetMaterialApp(
+      initialRoute: '/',
+      getPages: [
+        GetPage<void>(
+          name: '/',
+          page: () => SizedBox.fromSize(
+            size: const Size(360, 760),
+            child: themed(TdMode.light, TdDayState.on, const TodayView()),
+          ),
+        ),
+        ..._routeTargets,
+      ],
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -202,6 +249,52 @@ void main() {
     verifyNever(() => fixture.sleepService.fetchDay(any()));
   });
 
+  testWidgets('the Cloud API strip asks the shell for settings', (
+    tester,
+  ) async {
+    var opened = false;
+    await _pump(
+      tester,
+      penCloudApiNotSet(),
+      onOpenSettings: () => opened = true,
+    );
+
+    await tester.tap(find.text('Set up'));
+    await tester.pumpAndSettle();
+
+    expect(opened, isTrue);
+  });
+
+  testWidgets('the failed card asks the shell for settings', (tester) async {
+    var opened = false;
+    await _pump(
+      tester,
+      penFailedToLoad(),
+      onOpenSettings: () => opened = true,
+    );
+
+    await tester.tap(find.text('Cloud API settings'));
+    await tester.pumpAndSettle();
+
+    expect(opened, isTrue);
+  });
+
+  testWidgets('the empty day Add asks the shell for the activity tab', (
+    tester,
+  ) async {
+    var opened = false;
+    await _pump(
+      tester,
+      penNoActivities(),
+      onOpenActivity: () => opened = true,
+    );
+
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    expect(opened, isTrue);
+  });
+
   testWidgets('no Cloud API and nothing saved shows the banner over no data', (
     tester,
   ) async {
@@ -278,6 +371,59 @@ void main() {
     expect(find.text('catch up'), findsOneWidget);
     expect(find.text('1 activity'), findsOneWidget);
     expect(find.text('LAST NIGHT'), findsNothing);
+  });
+
+  testWidgets('the evening loading frame draws its skeleton and plan entry', (
+    tester,
+  ) async {
+    await _pump(tester, penEveningLoading());
+
+    expect(find.text('EVENING'), findsOneWidget);
+    expect(find.text('Getting tonight ready'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('84%'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsNothing);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('\u2026'), findsNothing);
+  });
+
+  testWidgets('the evening failed frame notices and retries', (tester) async {
+    final fixture = penEveningFailedToLoad();
+    await _pump(tester, fixture);
+
+    expect(find.text('Evening unavailable'), findsOneWidget);
+    expect(find.text('Could not load your day.'), findsOneWidget);
+    expect(find.text('No evening data'), findsOneWidget);
+    expect(find.text('Try loading your day again.'), findsOneWidget);
+    expect(find.text("Couldn't load today"), findsNothing);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    verify(() => fixture.metrics.fetchDay(any())).called(2);
+  });
+
+  testWidgets('the evening no-data frame offers the plan', (tester) async {
+    await _pump(tester, penEveningNoData());
+
+    expect(find.text('EVENING'), findsOneWidget);
+    expect(find.text('Quiet tonight'), findsOneWidget);
+    expect(find.text('No day data yet.'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('No data yet'), findsNothing);
+    expect(find.text('Sync now'), findsNothing);
+  });
+
+  testWidgets('the evening offline frame shows the saved plan', (tester) async {
+    await _pump(tester, penEveningOffline());
+
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('Last plan on this phone.'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('Saved plan'), findsOneWidget);
+    expect(find.text('Lights out \u00b7 22:45'), findsOneWidget);
+    expect(find.text('Showing your saved day.'), findsNothing);
+    expect(find.text('84%'), findsOneWidget);
   });
 
   testWidgets('a low strap draws the battery notice over the day', (
@@ -517,5 +663,62 @@ void main() {
     expect(find.text('All normal'), findsNothing);
     expect(find.text('HRV'), findsNothing);
     expect(find.text('STRESS'), findsOneWidget);
+  });
+
+  testWidgets('the low battery notice opens the strap page', (tester) async {
+    await _pumpRouted(tester, penBatteryLow());
+
+    await tester.tap(find.text('Battery'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.strap);
+  });
+
+  testWidgets('the recovery hero opens the page for the shown day', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, penPastDay());
+
+    await tester.tap(find.byType(TodayHero));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.recovery(savedKey));
+  });
+
+  testWidgets('the body card opens the page for the shown day', (tester) async {
+    await _pumpRouted(tester, penGoodMorning());
+
+    await tester.ensureVisible(find.byType(TodayBodyCard));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TodayBodyCard));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.body(todayKey));
+  });
+
+  testWidgets('the stress card opens the page for the shown day', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, penGoodMorning());
+
+    await tester.ensureVisible(find.byType(TodayStressCard));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TodayStressCard));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.stress(todayKey));
+  });
+
+  testWidgets('an activity row opens the page for the shown day', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, penGoodMorning());
+
+    await tester.ensureVisible(find.byType(TodayActivityRow).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TodayActivityRow).first);
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.activityDay(todayKey));
   });
 }

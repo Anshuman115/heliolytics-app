@@ -1,0 +1,224 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/modules/profile_edit/controllers/profile_edit_controller.dart';
+import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_copy.dart';
+import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
+
+import '../../../core/support/component_harness.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../profile_edit_test_support.dart';
+
+Future<void> _loadAppFonts() async {
+  final manifest =
+      json.decode(await rootBundle.loadString('FontManifest.json'))
+          as List<dynamic>;
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final family = entry['family'] as String;
+    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
+      continue;
+    }
+    final loader = FontLoader(family);
+    for (final font
+        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+Future<ProfileEditController> _pump(
+  WidgetTester tester,
+  ProfileEditFixture fixture, {
+  TdMode mode = TdMode.light,
+}) async {
+  final controller = fixture.put();
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 760);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: SizedBox.fromSize(
+        size: const Size(360, 760),
+        child: themed(mode, TdDayState.on, const ProfileEditView()),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return controller;
+}
+
+void main() {
+  setUpAll(() async {
+    await _loadAppFonts();
+    registerFallbackValue(const UserProfile());
+  });
+  tearDown(resetGetx);
+
+  testWidgets('a saved profile fills the form and the hero', (tester) async {
+    final controller = await _pump(tester, ProfileEditFixture.filled());
+
+    expect(controller.state, ProfileEditState.filled);
+    expect(find.text(ProfileEditCopy.title), findsOneWidget);
+    expect(find.text(ProfileEditCopy.heroTitle), findsOneWidget);
+    expect(find.text('AT'), findsOneWidget);
+    expect(find.text(ProfileEditCopy.note), findsOneWidget);
+    expect(find.text('Anshu Tripathy'), findsOneWidget);
+    expect(find.text('1991-06-14'), findsOneWidget);
+    expect(find.text('178'), findsOneWidget);
+    expect(find.text('72'), findsOneWidget);
+    expect(find.text(ProfileEditCopy.extras), findsOneWidget);
+    expect(find.text(ProfileEditCopy.save), findsOneWidget);
+  });
+
+  testWidgets('all three sex choices render with Male selected', (
+    tester,
+  ) async {
+    await _pump(tester, ProfileEditFixture.filled());
+
+    expect(find.text('Not set'), findsOneWidget);
+    expect(find.text('Male'), findsOneWidget);
+    expect(find.text('Female'), findsOneWidget);
+  });
+
+  testWidgets('an empty profile shows the hints and a disabled Save', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, ProfileEditFixture.empty());
+
+    expect(controller.state, ProfileEditState.empty);
+    expect(find.text(ProfileEditCopy.nameHint), findsOneWidget);
+    expect(find.text(ProfileEditCopy.birthDateHint), findsOneWidget);
+    expect(find.text(ProfileEditCopy.emptyValue), findsNWidgets(2));
+    expect(find.text('?'), findsOneWidget);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
+  });
+
+  testWidgets('each field issue draws its Pen message', (tester) async {
+    final controller = await _pump(tester, ProfileEditFixture.filled());
+
+    controller.setName('a' * 101);
+    await tester.pump();
+    expect(controller.state, ProfileEditState.nameTooLong);
+    expect(find.text(ProfileEditCopy.nameTooLong), findsOneWidget);
+
+    controller.setName('Anshu\u0000Tripathy');
+    await tester.pump();
+    expect(controller.state, ProfileEditState.controlCharacters);
+    expect(find.text(ProfileEditCopy.controlCharacters), findsOneWidget);
+
+    controller.setName('Anshu Tripathy');
+    controller.setBirthDate('14/06/1991');
+    await tester.pump();
+    expect(controller.state, ProfileEditState.badDateFormat);
+    expect(find.text(ProfileEditCopy.birthDateFormat), findsOneWidget);
+
+    controller.setBirthDate('1899-06-14');
+    await tester.pump();
+    expect(controller.state, ProfileEditState.dateBefore1900);
+    expect(find.text(ProfileEditCopy.birthDateBefore1900), findsOneWidget);
+
+    controller.setBirthDate('2031-06-14');
+    await tester.pump();
+    expect(controller.state, ProfileEditState.dateInTheFuture);
+    expect(find.text(ProfileEditCopy.birthDateFuture), findsOneWidget);
+
+    controller.setBirthDate('1991-06-14');
+    controller.setHeight('25');
+    await tester.pump();
+    expect(controller.state, ProfileEditState.badHeight);
+    expect(find.text(ProfileEditCopy.heightRange), findsOneWidget);
+
+    controller.setHeight('178');
+    controller.setWeight('400');
+    await tester.pump();
+    expect(controller.state, ProfileEditState.badWeight);
+    expect(find.text(ProfileEditCopy.weightRange), findsOneWidget);
+  });
+
+  testWidgets('the button reports saving while the PUT is in flight', (
+    tester,
+  ) async {
+    final fixture = ProfileEditFixture.filled();
+    final put = Completer<void>();
+    await _pump(tester, fixture);
+    when(
+      () => fixture.profile.submitProfile(any()),
+    ).thenAnswer((_) => put.future);
+
+    await tester.tap(find.text(ProfileEditCopy.save));
+    await tester.pump();
+
+    expect(find.text(ProfileEditCopy.saving), findsOneWidget);
+    expect(find.text(ProfileEditCopy.save), findsNothing);
+
+    put.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(ProfileEditCopy.savedToast), findsOneWidget);
+  });
+
+  testWidgets('a failed PUT keeps the phone copy and offers Retry', (
+    tester,
+  ) async {
+    final fixture = ProfileEditFixture.filled();
+    await _pump(tester, fixture);
+    when(
+      () => fixture.profile.submitProfile(any()),
+    ).thenThrow(Exception('cloud down'));
+
+    await tester.tap(find.text(ProfileEditCopy.save));
+    await tester.pumpAndSettle();
+
+    expect(find.text(ProfileEditCopy.savedOnDevice), findsOneWidget);
+    expect(find.text(ProfileEditCopy.cloudSaveFailed), findsOneWidget);
+    expect(find.text(ProfileEditCopy.retry), findsOneWidget);
+    expect(find.text(ProfileEditCopy.savedToast), findsNothing);
+  });
+
+  testWidgets('a successful save draws the Pen toast', (tester) async {
+    await _pump(tester, ProfileEditFixture.filled());
+
+    await tester.tap(find.text(ProfileEditCopy.save));
+    await tester.pumpAndSettle();
+
+    expect(find.text(ProfileEditCopy.savedToast), findsOneWidget);
+    expect(find.text(ProfileEditCopy.savedOnDevice), findsNothing);
+  });
+
+  testWidgets('Retry clears the failed strip once the PUT lands', (
+    tester,
+  ) async {
+    final fixture = ProfileEditFixture.filled();
+    var puts = 0;
+    await _pump(tester, fixture);
+    when(() => fixture.profile.submitProfile(any())).thenAnswer((_) async {
+      puts++;
+      if (puts == 1) throw Exception('cloud down');
+    });
+    await tester.tap(find.text(ProfileEditCopy.save));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(ProfileEditCopy.retry));
+    await tester.pumpAndSettle();
+
+    expect(find.text(ProfileEditCopy.savedToast), findsOneWidget);
+    expect(find.text(ProfileEditCopy.cloudSaveFailed), findsNothing);
+  });
+
+  testWidgets('the empty state renders in dark too', (tester) async {
+    await _pump(tester, ProfileEditFixture.empty(), mode: TdMode.dark);
+
+    expect(find.text(ProfileEditCopy.nameHint), findsOneWidget);
+    expect(find.text('?'), findsOneWidget);
+  });
+}

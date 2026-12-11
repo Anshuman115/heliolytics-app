@@ -9,50 +9,42 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_status_provider.dart';
 import 'package:heliolytics/app/modules/shell/controllers/helio_nav_provider.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
+import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
+import 'package:heliolytics/app/modules/today/views/today_view.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
+import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/health/data/day_bundle_provider.dart';
 import 'package:heliolytics/health/data/selected_day_provider.dart';
-import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 
-class _MockDailyMetrics extends Mock implements DailyMetricsService {}
+import '../../today/today_test_support.dart';
 
 class _MockSeries extends Mock implements MetricSeriesService {}
 
-class _MockSleep extends Mock implements SleepService {}
-
-class _MockNormal extends Mock implements YourNormalService {}
-
-class _MockNotes extends Mock implements NotesService {}
-
-class _MockActivities extends Mock implements ActivitiesService {}
-
-class _MockAuth extends Mock implements AuthKeyStorage {}
-
 class _MockProfileStorage extends Mock implements UserProfileStorage {}
-
-class _MockSyncService extends Mock implements SyncOrchestratorService {}
-
-class _MockBandService extends Mock implements BandSessionService {}
 
 class _MockAlertsService extends Mock implements BandAlertsService {}
 
@@ -65,70 +57,113 @@ void _stubLifecycle<T extends GetLifeCycleBase>(T service) {
   ).thenReturn(InternalFinalCallback<void>(callback: () {}));
 }
 
+/// Registers every service the shell's tabs read, with Today's mocks behind
+/// them. The shell builds all four tabs, so both pages need them.
+TodayFixture _putServices() {
+  final fixture = TodayFixture();
+  registerFallbackValue(const DayBundle());
+  fixture.put();
+  final series = _MockSeries();
+  when(
+    () => series.fetchSeriesForDay(any()),
+  ).thenAnswer((_) async => const <HealthSample>[]);
+
+  for (final service in <GetLifeCycleBase>[
+    fixture.metrics,
+    fixture.sleepService,
+    fixture.activitiesService,
+    fixture.normalService,
+    fixture.notesService,
+    series,
+    fixture.band,
+    fixture.sync,
+    fixture.reminder,
+  ]) {
+    _stubLifecycle(service);
+  }
+
+  Get.put<DailyMetricsService>(fixture.metrics);
+  Get.put<MetricSeriesService>(series);
+  Get.put<SleepService>(fixture.sleepService);
+  Get.put<ActivitiesService>(fixture.activitiesService);
+  Get.put<YourNormalService>(fixture.normalService);
+  Get.put<NotesService>(fixture.notesService);
+  Get.put<AuthKeyStorage>(fixture.auth);
+  Get.put<BandSessionService>(fixture.band);
+  Get.put<SyncOrchestratorService>(fixture.sync);
+  Get.put<DailyBundleCacheStorage>(fixture.cache);
+  Get.put<ApiConfigStorage>(fixture.config);
+  Get.put<ConnectivityState>(fixture.connectivity);
+  Get.put<WindDownReminderStorage>(fixture.reminder);
+
+  when(() => fixture.auth.hasKey()).thenAnswer((_) async => false);
+  when(() => fixture.auth.hasMac()).thenAnswer((_) async => false);
+  when(
+    () => fixture.band.snapshot,
+  ).thenReturn(Rx(const BandSessionSnapshot()));
+  when(() => fixture.sync.run).thenReturn(Rx(const SyncRunSnapshot()));
+  when(() => fixture.sync.lastError).thenReturn(Rxn<String>());
+  when(() => fixture.sync.scheduleAutoConnect()).thenAnswer((_) async {});
+  return fixture;
+}
+
+_MockProfileStorage _profile() {
+  final profile = _MockProfileStorage();
+  when(() => profile.isOnboardingComplete()).thenAnswer((_) async => false);
+  when(() => profile.readProfile()).thenAnswer((_) async => null);
+  return profile;
+}
+
+_MockAlertsService _alerts() {
+  final alerts = _MockAlertsService();
+  when(() => alerts.alerts).thenReturn(Rx(const BandAlertsState()));
+  return alerts;
+}
+
+Widget _shellApp({
+  required HelioTab tab,
+  required TodayFixture fixture,
+  required _MockProfileStorage profile,
+  required _MockAlertsService alerts,
+}) {
+  return ProviderScope(
+    overrides: [
+      helioNavProvider.overrideWith((ref) => tab),
+      selectedDayKeyProvider.overrideWith((ref) => '2026-11-30'),
+      dayBundleProvider.overrideWith((ref, dayKey) async => const DayBundle()),
+      apiConfiguredProvider.overrideWith((ref) async => true),
+      syncStatusProvider.overrideWith((ref) async => const SyncStatus()),
+      authKeyStorageProvider.overrideWith((ref) => fixture.auth),
+      userProfileStorageProvider.overrideWith((ref) => profile),
+      syncOrchestratorServiceProvider.overrideWith((ref) => fixture.sync),
+      bandSessionServiceProvider.overrideWith((ref) => fixture.band),
+      bandAlertsServiceProvider.overrideWith((ref) => alerts),
+    ],
+    child: MaterialApp(
+      theme: tdTheme(TdMode.light, TdDayState.on),
+      home: const HelioShell(),
+    ),
+  );
+}
+
 void main() {
   tearDown(Get.reset);
 
   testWidgets('the Health tab shows the tagged Trends page', (tester) async {
-    final dailyMetrics = _MockDailyMetrics();
-    final series = _MockSeries();
-    final sleep = _MockSleep();
-    final activities = _MockActivities();
-    final auth = _MockAuth();
-    final profile = _MockProfileStorage();
-    final sync = _MockSyncService();
-    final band = _MockBandService();
-    final alerts = _MockAlertsService();
-
-    when(() => dailyMetrics.fetchDay(any())).thenAnswer((_) async => null);
-    when(() => activities.fetchDay(any())).thenAnswer((_) async => []);
-    when(() => auth.hasKey()).thenAnswer((_) async => false);
-    when(() => auth.hasMac()).thenAnswer((_) async => false);
-    when(() => profile.isOnboardingComplete()).thenAnswer((_) async => false);
-    when(() => profile.readProfile()).thenAnswer((_) async => null);
-    when(() => sync.run).thenReturn(Rx(const SyncRunSnapshot()));
-    when(() => sync.lastError).thenReturn(Rxn<String>());
-    when(() => sync.scheduleAutoConnect()).thenAnswer((_) async {});
-    when(() => band.snapshot).thenReturn(Rx(const BandSessionSnapshot()));
-    when(() => alerts.alerts).thenReturn(Rx(const BandAlertsState()));
-
-    for (final service in [dailyMetrics, series, sleep, activities]) {
-      _stubLifecycle(service);
-    }
-    Get.put<DailyMetricsService>(dailyMetrics);
-    Get.put<MetricSeriesService>(series);
-    Get.put<SleepService>(sleep);
-    Get.put<ActivitiesService>(activities);
-    final normal = _MockNormal();
-    _stubLifecycle(normal);
-    Get.put<YourNormalService>(normal);
-    final notes = _MockNotes();
-    _stubLifecycle(notes);
-    Get.put<NotesService>(notes);
+    final fixture = _putServices();
+    final profile = _profile();
+    final alerts = _alerts();
 
     tester.view.physicalSize = const Size(1800, 2700);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          helioNavProvider.overrideWith((ref) => HelioTab.health),
-          selectedDayKeyProvider.overrideWith((ref) => '2026-11-30'),
-          dayBundleProvider.overrideWith(
-            (ref, dayKey) async => const DayBundle(),
-          ),
-          apiConfiguredProvider.overrideWith((ref) async => true),
-          syncStatusProvider.overrideWith((ref) async => const SyncStatus()),
-          authKeyStorageProvider.overrideWith((ref) => auth),
-          userProfileStorageProvider.overrideWith((ref) => profile),
-          syncOrchestratorServiceProvider.overrideWith((ref) => sync),
-          bandSessionServiceProvider.overrideWith((ref) => band),
-          bandAlertsServiceProvider.overrideWith((ref) => alerts),
-        ],
-        child: MaterialApp(
-          theme: tdTheme(TdMode.light, TdDayState.on),
-          home: const HelioShell(),
-        ),
+      _shellApp(
+        tab: HelioTab.health,
+        fixture: fixture,
+        profile: profile,
+        alerts: alerts,
       ),
     );
     await tester.pumpAndSettle();
@@ -137,5 +172,30 @@ void main() {
     final view = tester.widget<TrendsView>(find.byType(TrendsView));
     expect(view.tag, 'trends-tab');
     expect(Get.isRegistered<TrendsController>(tag: 'trends-tab'), isTrue);
+  });
+
+  testWidgets('the home tab shows the Today page', (tester) async {
+    final fixture = _putServices();
+    final profile = _profile();
+    final alerts = _alerts();
+
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _shellApp(
+        tab: HelioTab.home,
+        fixture: fixture,
+        profile: profile,
+        alerts: alerts,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TodayView), findsOneWidget);
+    expect(tester.widget<TodayView>(find.byType(TodayView)).tag, 'today-tab');
+    expect(Get.isRegistered<TodayController>(tag: 'today-tab'), isTrue);
+    expect(find.byType(TrendsView), findsNothing);
   });
 }

@@ -7,7 +7,7 @@ import 'package:heliolytics/app/modules/shell/views/helio_bottom_nav.dart';
 import 'package:heliolytics/app/core/lifecycle/app_lifecycle_scope.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_tab_view.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_tab_view.dart';
-import 'package:heliolytics/health/home/home_screen.dart';
+import 'package:heliolytics/app/modules/today/views/today_tab_view.dart';
 import 'package:heliolytics/settings/settings_hub_screen.dart';
 import 'package:heliolytics/app/modules/shell/controllers/helio_nav_provider.dart';
 
@@ -20,7 +20,7 @@ class HelioShell extends ConsumerStatefulWidget {
 
 class _HelioShellState extends ConsumerState<HelioShell> {
   Widget _page(HelioTab tab) => switch (tab) {
-    HelioTab.home => HomeScreen(
+    HelioTab.home => TodayTabView(
       onOpenSettings: () => goToHelioTab(ref, HelioTab.more),
       onOpenActivity: () => goToHelioTab(ref, HelioTab.activity),
     ),

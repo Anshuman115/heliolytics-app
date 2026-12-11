@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -9,6 +10,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_copy.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The You page hero: the avatar, the name and details, today's scores and
 /// the edit entry. A profile with no name shows the add entry instead.
@@ -19,6 +21,8 @@ class YouProfileHero extends StatelessWidget {
 
   static const double _avatarSize = TdSize.sp40 + TdSize.sp6;
   static const double _editSize = TdSize.sp28;
+
+  static void _openProfileEdit() => Get.toNamed<void>(Routes.profileEdit);
 
   @override
   Widget build(BuildContext context) {
@@ -84,9 +88,10 @@ class YouProfileHero extends StatelessWidget {
               label: YouCopy.add,
               icon: TdIcons.plus,
               size: PillSize.action,
+              onTap: _openProfileEdit,
             )
           else
-            const _EditButton(),
+            const _EditButton(onTap: _openProfileEdit),
         ],
       ),
     );
@@ -198,20 +203,26 @@ class _Score extends StatelessWidget {
 
 /// The small well tile that opens the profile editor.
 class _EditButton extends StatelessWidget {
-  const _EditButton();
+  const _EditButton({required this.onTap});
+
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
-      width: YouProfileHero._editSize,
-      height: YouProfileHero._editSize,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rTile),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        width: YouProfileHero._editSize,
+        height: YouProfileHero._editSize,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.well,
+          borderRadius: BorderRadius.circular(TdSize.rTile),
+        ),
+        child: Icon(TdIcons.pencil, size: TdSize.sp14, color: colors.ink),
       ),
-      child: Icon(TdIcons.pencil, size: TdSize.sp14, color: colors.ink),
     );
   }
 }

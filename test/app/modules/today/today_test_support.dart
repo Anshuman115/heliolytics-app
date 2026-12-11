@@ -243,6 +243,7 @@ class TodayFixture {
   StressDaySummary? stress = defaultStress();
   SleepPlan? plan = defaultSleepPlan();
   bool planFail = false;
+  Completer<SleepPlan>? planCompleter;
 
   bool apiMissing = false;
   bool offline = false;
@@ -375,6 +376,7 @@ class TodayFixture {
     when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
     when(() => sleepService.fetchPlan()).thenAnswer((_) async {
+      if (planCompleter != null) return planCompleter!.future;
       if (planFail) {
         throw const ApiException(
           type: ApiFailureType.serverError,
@@ -840,6 +842,27 @@ List<SleepStagePoint> _penWakes(int count) => [
 TodayFixture penBatteryLow() => penGoodMorning(readiness: 78, battery: 15);
 
 TodayFixture penOffline() => penGoodMorning(readiness: 78)..offline = true;
+
+/// The Evening edges at the same 21:35 clock: the day is still loading, its
+/// load failed, it has no data, or the phone is on its saved plan.
+TodayFixture penEveningLoading() => TodayFixture()
+  ..now = istAt(21, 35)
+  ..pending = true;
+
+TodayFixture penEveningFailedToLoad() => TodayFixture()
+  ..now = istAt(21, 35)
+  ..failing = true
+  ..stressFail = true;
+
+TodayFixture penEveningNoData() => penNoData()..now = istAt(21, 35);
+
+TodayFixture penEveningOffline() => TodayFixture()
+  ..now = istAt(21, 35)
+  ..offline = true
+  ..metric = ((key) => DayMetric(dayKey: key))
+  ..sleep = null
+  ..activities = []
+  ..notes = const DayNotes(dayKey: todayKey, notes: {});
 
 /// The Evening from three hours out: the wind down in 35 minutes.
 TodayFixture penEveningWindDownSoon() {

@@ -217,7 +217,10 @@ class TodayController extends GetxController {
   final Rxn<StressDaySummary> stressDay = Rxn<StressDaySummary>();
 
   /// The sleep plan the Evening layout counts down to. It loads beside the
-  /// page; a failure or no plan leaves the morning layout all day.
+  /// page and is applied as soon as it lands, so the Evening layout draws
+  /// through the page's loading, failed and empty states. A failure or no
+  /// plan leaves the morning layout all day; the saved copy on the phone
+  /// answers while offline.
   final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
 
   /// The wall clock the Evening layout reads. The timer below moves it once a
@@ -288,7 +291,8 @@ class TodayController extends GetxController {
     normal.value = null;
     dayNotes.value = null;
     stressDay.value = null;
-    plan.value = null;
+    // The plan is not cleared: the Evening layout stays up while the new
+    // read runs, so a reload does not flash the morning layout.
     history.clear();
 
     _listenToBluetooth();
@@ -321,6 +325,14 @@ class TodayController extends GetxController {
     final planRead = online ? _fetchPlan() : Future<SleepPlan?>.value();
     _settleLater(bands);
     _settleLater(range);
+    // The plan lands on its own so the Evening layout can draw while the day
+    // is still loading or has failed; load still awaits it before it returns.
+    unawaited(
+      planRead.then((loaded) {
+        if (generation != _generation) return;
+        plan.value = loaded;
+      }),
+    );
 
     DayBundle? loaded;
     try {
@@ -368,9 +380,7 @@ class TodayController extends GetxController {
 
     dayNotes.value = await notes;
     await stress;
-    final loadedPlan = await planRead;
-    if (generation != _generation) return;
-    plan.value = loadedPlan;
+    await planRead;
   }
 
   /// Loads only the body card again after its own failure.
@@ -392,10 +402,12 @@ class TodayController extends GetxController {
 
   /// The page state Pen names, from the loaded data. Priority: the page's own
   /// load, then the two overlays, then the config and failed states, then the
-  /// day's emptiness, then the phone banners (offline carries Retry), then
-  /// staleness, then the low battery banner, then the past selection, then the
-  /// clock's Evening layout, then the body card's own load, then the recovery,
-  /// sleep, body and activity states, and last the verdict's morning variant.
+  /// phone banners (in the Evening the offline notice carries the saved plan
+  /// and draws before the day's emptiness; the morning one carries Retry),
+  /// then the day's emptiness, then staleness, then the low battery banner,
+  /// then the past selection, then the clock's Evening layout, then the body
+  /// card's own load, then the recovery, sleep, body and activity states, and
+  /// last the verdict's morning variant.
   TodayPageState get state => _state(edges: true);
 
   /// The page under the phone banners: the same list without the offline and
@@ -411,6 +423,9 @@ class TodayController extends GetxController {
         status.value == LoadStatus.notConfigured) {
       return TodayPageState.failedToLoad;
     }
+    // The Evening keeps the saved plan on the phone even when the day is not
+    // there, so its offline notice draws before the day's emptiness.
+    if (edges && offline && isEvening) return TodayPageState.offline;
     if (!hasDayData) return TodayPageState.noDataForDay;
     if (edges && offline) return TodayPageState.offline;
     if (isStale) return TodayPageState.stale;
