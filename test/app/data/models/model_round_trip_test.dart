@@ -205,6 +205,15 @@ void main() {
     expect(SleepSession.fromJson(json).toJson(), json);
   });
 
+  test('SleepSession carries the counted wakes only when served', () {
+    final json = _sessionJson()..['wakes'] = 4;
+    expect(SleepSession.fromJson(json).toJson(), json);
+    expect(
+      SleepSession.fromJson(_sessionJson()).toJson().containsKey('wakes'),
+      isFalse,
+    );
+  });
+
   test('SleepDay round trips main and naps', () {
     final json = _sleepJson();
     expect(SleepDay.fromJson(json).toJson(), json);

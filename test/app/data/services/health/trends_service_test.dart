@@ -403,6 +403,7 @@ void main() {
         expect(summary.sleepStress.highPercent, 50);
         expect(summary.sleepStress.zone, StressZone.medium);
         expect(summary.vsPrior30AsleepMins, 46);
+        expect(summary.vsPrior30Score, 9);
       },
     );
 
@@ -421,6 +422,59 @@ void main() {
       expect(summary.stages, hasLength(5));
       expect(summary.deepMins, 98);
       expect(summary.sleepStress.hasData, isFalse);
+    });
+
+    test('the night lists its naps with their start and length', () async {
+      final mocked = _mockDio();
+      _mockDailyRange(mocked, _sleepDays());
+      _mockSleepDay(
+        mocked,
+        truncated: false,
+        naps: [
+          _nap('2026-11-30T08:35:00Z', '2026-11-30T09:17:00Z', totalMins: 42),
+          _nap('2026-11-30T10:50:00Z', '2026-11-30T11:25:00Z', totalMins: 35),
+        ],
+      );
+      _mockSeries(mocked, _previousKey, const []);
+      _mockSeries(mocked, _dayKey, const []);
+
+      final summary = await _service(mocked.dio).sleepDay(_dayKey);
+
+      expect(summary.naps, 2);
+      expect(summary.napSessions, hasLength(2));
+      expect(
+        summary.napSessions.first.startedAt,
+        DateTime.utc(2026, 11, 30, 8, 35),
+      );
+      expect(summary.napSessions.first.totalMins, 42);
+      expect(summary.napSessions.last.totalMins, 35);
+    });
+
+    test('served wakes stand in for a missing or cut stage timeline', () async {
+      final mocked = _mockDio();
+      _mockDailyRange(mocked, _sleepDays());
+      _mockSleepDay(mocked, truncated: false, wakes: 4, withStages: false);
+      _mockSeries(mocked, _previousKey, const []);
+      _mockSeries(mocked, _dayKey, const []);
+
+      final summary = await _service(mocked.dio).sleepDay(_dayKey);
+
+      expect(summary.stages, isEmpty);
+      expect(summary.wakeEvents, 4);
+      expect(summary.deepMins, 98);
+    });
+
+    test('served wakes win over the awake stages', () async {
+      final mocked = _mockDio();
+      _mockDailyRange(mocked, _sleepDays());
+      _mockSleepDay(mocked, truncated: true, wakes: 3);
+      _mockSeries(mocked, _previousKey, const []);
+      _mockSeries(mocked, _dayKey, const []);
+
+      final summary = await _service(mocked.dio).sleepDay(_dayKey);
+
+      expect(summary.stages, hasLength(5));
+      expect(summary.wakeEvents, 3);
     });
   });
 
@@ -962,7 +1016,7 @@ List<Map<String, dynamic>> _sleepDays() {
   final from = shiftDayKey(_dayKey, -TrendsService.priorDays);
   return [
     for (var index = 0; index < TrendsService.priorDays; index++)
-      _dailyDay(shiftDayKey(from, index), sleepMins: 420),
+      _dailyDay(shiftDayKey(from, index), sleepMins: 420, sleepScore: 77),
     _dailyDay(
       _dayKey,
       sleepScore: 86,
@@ -1110,7 +1164,13 @@ List<Map<String, dynamic>> _sleepNightDays() {
   ];
 }
 
-void _mockSleepDay(_MockedDio mocked, {required bool truncated}) {
+void _mockSleepDay(
+  _MockedDio mocked, {
+  required bool truncated,
+  int? wakes,
+  bool withStages = true,
+  List<Map<String, dynamic>> naps = const [],
+}) {
   mocked.adapter.onGet(
     '$_baseUrl/api/sleep?from=$_dayKey&to=$_dayKey',
     (server) => server.reply(200, {
@@ -1127,40 +1187,60 @@ void _mockSleepDay(_MockedDio mocked, {required bool truncated}) {
             'lightMins': 231,
             'wakeMins': 25,
             'stagesTruncated': truncated,
-            'stages': [
-              {
-                'start': '2026-11-29T17:28:00Z',
-                'end': '2026-11-29T18:00:00Z',
-                'type': 4,
-              },
-              {
-                'start': '2026-11-29T18:00:00Z',
-                'end': '2026-11-29T18:10:00Z',
-                'type': 7,
-              },
-              {
-                'start': '2026-11-29T18:10:00Z',
-                'end': '2026-11-29T19:00:00Z',
-                'type': 5,
-              },
-              {
-                'start': '2026-11-29T19:00:00Z',
-                'end': '2026-11-29T19:05:00Z',
-                'type': 7,
-              },
-              {
-                'start': '2026-11-29T19:05:00Z',
-                'end': '2026-11-30T01:14:00Z',
-                'type': 4,
-              },
-            ],
+            if (wakes != null) 'wakes': wakes,
+            'stages': withStages
+                ? [
+                    {
+                      'start': '2026-11-29T17:28:00Z',
+                      'end': '2026-11-29T18:00:00Z',
+                      'type': 4,
+                    },
+                    {
+                      'start': '2026-11-29T18:00:00Z',
+                      'end': '2026-11-29T18:10:00Z',
+                      'type': 7,
+                    },
+                    {
+                      'start': '2026-11-29T18:10:00Z',
+                      'end': '2026-11-29T19:00:00Z',
+                      'type': 5,
+                    },
+                    {
+                      'start': '2026-11-29T19:00:00Z',
+                      'end': '2026-11-29T19:05:00Z',
+                      'type': 7,
+                    },
+                    {
+                      'start': '2026-11-29T19:05:00Z',
+                      'end': '2026-11-30T01:14:00Z',
+                      'type': 4,
+                    },
+                  ]
+                : <dynamic>[],
           },
-          'naps': <dynamic>[],
+          'naps': naps,
         },
       ],
     }),
   );
 }
+
+Map<String, dynamic> _nap(
+  String startedAt,
+  String endedAt, {
+  required int totalMins,
+}) => {
+  'startedAt': startedAt,
+  'endedAt': endedAt,
+  'score': null,
+  'totalMins': totalMins,
+  'deepMins': 0,
+  'remMins': 8,
+  'lightMins': totalMins - 8,
+  'wakeMins': 0,
+  'stagesTruncated': false,
+  'stages': <dynamic>[],
+};
 
 void _mockSeries(
   _MockedDio mocked,
