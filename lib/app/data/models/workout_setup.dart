@@ -40,6 +40,7 @@ class WorkoutSetup {
     this.zoneHigh,
     this.intervalReps,
     this.intervalRepDistanceM,
+    this.intervalRepSec,
     this.intervalRestSec,
     this.strengthMode = StrengthMode.open,
     this.strengthSets,
@@ -84,6 +85,9 @@ class WorkoutSetup {
 
   /// The distance of each rep in metres, when reps are measured by distance.
   final int? intervalRepDistanceM;
+
+  /// The time of each rep in seconds, when reps are measured by time.
+  final int? intervalRepSec;
 
   /// Rest after each rep in seconds.
   final int? intervalRestSec;
@@ -164,6 +168,7 @@ class WorkoutSetup {
     Object? zoneHigh = _unset,
     Object? intervalReps = _unset,
     Object? intervalRepDistanceM = _unset,
+    Object? intervalRepSec = _unset,
     Object? intervalRestSec = _unset,
     StrengthMode? strengthMode,
     Object? strengthSets = _unset,
@@ -201,6 +206,9 @@ class WorkoutSetup {
       intervalRepDistanceM: identical(intervalRepDistanceM, _unset)
           ? this.intervalRepDistanceM
           : intervalRepDistanceM as int?,
+      intervalRepSec: identical(intervalRepSec, _unset)
+          ? this.intervalRepSec
+          : intervalRepSec as int?,
       intervalRestSec: identical(intervalRestSec, _unset)
           ? this.intervalRestSec
           : intervalRestSec as int?,
@@ -235,9 +243,7 @@ class WorkoutSetup {
       periodMin: identical(periodMin, _unset)
           ? this.periodMin
           : periodMin as int?,
-      breakMin: identical(breakMin, _unset)
-          ? this.breakMin
-          : breakMin as int?,
+      breakMin: identical(breakMin, _unset) ? this.breakMin : breakMin as int?,
       mindMode: mindMode ?? this.mindMode,
       mindTimeSec: identical(mindTimeSec, _unset)
           ? this.mindTimeSec

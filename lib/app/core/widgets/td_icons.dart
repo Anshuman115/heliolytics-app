@@ -19,6 +19,7 @@ abstract final class TdIcons {
   static const IconData bike = LucideIcons.bike;
   static const IconData bluetooth = LucideIcons.bluetooth;
   static const IconData bluetoothOff = LucideIcons.bluetoothOff;
+  static const IconData bookmarkPlus = LucideIcons.bookmarkPlus;
   static const IconData calendar = LucideIcons.calendar;
   static const IconData calendarDays = LucideIcons.calendarDays;
   static const IconData check = LucideIcons.check;
@@ -29,6 +30,7 @@ abstract final class TdIcons {
   static const IconData chevronUp = LucideIcons.chevronUp;
   static const IconData circle = LucideIcons.circle;
   static const IconData circleAlert = LucideIcons.circleAlert;
+  static const IconData clock = LucideIcons.clock;
   static const IconData cloud = LucideIcons.cloud;
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData dog = LucideIcons.dog;
@@ -43,6 +45,7 @@ abstract final class TdIcons {
   static const IconData footprints = LucideIcons.footprints;
   static const IconData gauge = LucideIcons.gauge;
   static const IconData grip = LucideIcons.grip;
+  static const IconData hand = LucideIcons.hand;
   static const IconData heart = LucideIcons.heart;
   static const IconData heartOff = LucideIcons.heartOff;
   static const IconData heartPulse = LucideIcons.heartPulse;
@@ -59,6 +62,7 @@ abstract final class TdIcons {
   static const IconData loader = LucideIcons.loader;
   static const IconData lock = LucideIcons.lock;
   static const IconData mapPin = LucideIcons.mapPin;
+  static const IconData minus = LucideIcons.minus;
   static const IconData moon = LucideIcons.moon;
   static const IconData mountain = LucideIcons.mountain;
   static const IconData mountainSnow = LucideIcons.mountainSnow;
@@ -66,6 +70,7 @@ abstract final class TdIcons {
   static const IconData pencil = LucideIcons.pencil;
   static const IconData personStanding = LucideIcons.personStanding;
   static const IconData play = LucideIcons.play;
+  static const IconData plus = LucideIcons.plus;
   static const IconData radar = LucideIcons.radar;
   static const IconData radio = LucideIcons.radio;
   static const IconData refreshCw = LucideIcons.refreshCw;
@@ -80,12 +85,14 @@ abstract final class TdIcons {
   static const IconData tags = LucideIcons.tags;
   static const IconData target = LucideIcons.target;
   static const IconData thermometer = LucideIcons.thermometer;
+  static const IconData timer = LucideIcons.timer;
   static const IconData trees = LucideIcons.trees;
   static const IconData trendingUp = LucideIcons.trendingUp;
   static const IconData triangleAlert = LucideIcons.triangleAlert;
   static const IconData trophy = LucideIcons.trophy;
   static const IconData unplug = LucideIcons.unplug;
   static const IconData user = LucideIcons.user;
+  static const IconData vibrate = LucideIcons.vibrate;
   static const IconData watch = LucideIcons.watch;
   static const IconData waves = LucideIcons.waves;
   static const IconData wifiOff = LucideIcons.wifiOff;

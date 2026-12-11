@@ -16,6 +16,7 @@ WorkoutSetup _$WorkoutSetupFromJson(Map<String, dynamic> json) => WorkoutSetup(
   zoneHigh: (json['zoneHigh'] as num?)?.toInt(),
   intervalReps: (json['intervalReps'] as num?)?.toInt(),
   intervalRepDistanceM: (json['intervalRepDistanceM'] as num?)?.toInt(),
+  intervalRepSec: (json['intervalRepSec'] as num?)?.toInt(),
   intervalRestSec: (json['intervalRestSec'] as num?)?.toInt(),
   strengthMode:
       $enumDecodeNullable(_$StrengthModeEnumMap, json['strengthMode']) ??
@@ -55,6 +56,7 @@ Map<String, dynamic> _$WorkoutSetupToJson(WorkoutSetup instance) =>
       'zoneHigh': instance.zoneHigh,
       'intervalReps': instance.intervalReps,
       'intervalRepDistanceM': instance.intervalRepDistanceM,
+      'intervalRepSec': instance.intervalRepSec,
       'intervalRestSec': instance.intervalRestSec,
       'strengthMode': _$StrengthModeEnumMap[instance.strengthMode]!,
       'strengthSets': instance.strengthSets,

@@ -11,6 +11,7 @@ WorkoutSetup _everyField() => const WorkoutSetup(
   zoneHigh: 3,
   intervalReps: 6,
   intervalRepDistanceM: 400,
+  intervalRepSec: 75,
   intervalRestSec: 90,
   strengthMode: StrengthMode.plan,
   strengthSets: 4,
@@ -56,6 +57,7 @@ void main() {
     expect(setup.zoneHigh, 3);
     expect(setup.intervalReps, 6);
     expect(setup.intervalRepDistanceM, 400);
+    expect(setup.intervalRepSec, isNull);
     expect(setup.intervalRestSec, 90);
     expect(setup.outdoor, isTrue);
     expect(setup.askToEnd, isTrue);

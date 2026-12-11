@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
@@ -77,6 +78,27 @@ ActivityMetric readyWorkout({
   );
 }
 
+ActivityDetail readyDetail({
+  String id = 'act_hiit',
+  int sportType = 49,
+  int rounds = 8,
+  String dayKey = '2026-12-01',
+}) => ActivityDetail(
+  id: id,
+  kind: ActivityKind.workout,
+  dayKey: dayKey,
+  startedAt: DateTime.utc(2026, 12, 1, 5),
+  endedAt: DateTime.utc(2026, 12, 1, 5, 40),
+  durationSec: 2400,
+  sportType: sportType,
+  sportName: '',
+  hasDetail: true,
+  rounds: [
+    for (var index = 0; index < rounds; index++)
+      ActivityRound(round: index + 1, bpm: 160 + index),
+  ],
+);
+
 IntervalPlan readyPlan({
   String id = 'pln_tue',
   String name = 'Tue intervals',
@@ -110,6 +132,8 @@ class ReadyHarness {
     this.activitiesFail = false,
     this.plansFail = false,
     this.notesFail = false,
+    this.detailRounds = 0,
+    this.detailFail = false,
     this.locationAllowed = true,
     this.locationAfterRequest = true,
     this.activitiesGate,
@@ -159,6 +183,20 @@ class ReadyHarness {
     when(() => storage.save(any(), any())).thenAnswer((invocation) async {
       savedSetup = invocation.positionalArguments[1] as WorkoutSetup;
     });
+    when(() => readActivities.fetchDetail(any())).thenAnswer((
+      invocation,
+    ) async {
+      if (detailFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/activities/act_hiit',
+        );
+      }
+      return readyDetail(
+        id: invocation.positionalArguments.first as String,
+        rounds: detailRounds,
+      );
+    });
     when(() => readNotes.fetchDay(any())).thenAnswer((_) async {
       if (notesFail) {
         throw const ApiException(
@@ -184,6 +222,8 @@ class ReadyHarness {
   final bool activitiesFail;
   final bool plansFail;
   final bool notesFail;
+  final int detailRounds;
+  final bool detailFail;
   final bool locationAllowed;
   final bool locationAfterRequest;
   final Completer<List<ActivityMetric>>? activitiesGate;

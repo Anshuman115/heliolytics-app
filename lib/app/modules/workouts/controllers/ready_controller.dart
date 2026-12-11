@@ -191,6 +191,7 @@ class ReadyController extends GetxController {
   final dayNotes = Rxn<DayNotes>();
   final batteryPercent = RxnInt();
   final locationGranted = true.obs;
+  final _lastRounds = RxnInt();
 
   final saveStage = ReadySaveStage.closed.obs;
   final planName = ''.obs;
@@ -427,8 +428,8 @@ class ReadyController extends GetxController {
 
   int? get lastSets => lastWorkout.value?.sets;
 
-  /// The activities list has no rounds field; only the detail route does.
-  int? get lastRounds => null;
+  /// Rounds from the last workout's detail, when it recorded any.
+  int? get lastRounds => _lastRounds.value;
 
   /// The newest workout's pace in seconds per kilometre, when it has both a
   /// distance and a duration.
@@ -544,6 +545,8 @@ class ReadyController extends GetxController {
 
   int? get intervalRepDistanceM => setup.value.intervalRepDistanceM;
 
+  int? get intervalRepSec => setup.value.intervalRepSec;
+
   int get intervalRestSec => setup.value.intervalRestSec ?? 90;
 
   int get strengthSets => setup.value.strengthSets ?? 4;
@@ -607,7 +610,8 @@ class ReadyController extends GetxController {
           };
         }
         return current.strengthMode == StrengthMode.plan
-            ? (current.strengthSets ?? 4) * (current.strengthRestSec ?? 90)
+            ? (current.strengthSets ?? 4) *
+                  (60 + (current.strengthRestSec ?? 90))
             : null;
       case SportFamily.mindBody:
         return current.mindMode == MindBodyMode.time
@@ -652,7 +656,7 @@ class ReadyController extends GetxController {
       if (plan.reps != current.intervalReps) continue;
       if (plan.restSec != current.intervalRestSec) continue;
       if (plan.repDistanceM != current.intervalRepDistanceM) continue;
-      if (plan.repSec != null) continue;
+      if (plan.repSec != current.intervalRepSec) continue;
       return plan.id;
     }
     return null;
@@ -783,6 +787,7 @@ class ReadyController extends GetxController {
         intervalDistanceMinM,
         intervalDistanceMaxM,
       ),
+      intervalRepSec: null,
     );
   }
 
@@ -932,12 +937,15 @@ class ReadyController extends GetxController {
     final name = planName.value.trim();
     final current = setup.value;
     final distance = current.intervalRepDistanceM;
-    if (!canSavePlan || name.isEmpty || distance == null) return;
+    final repSec = distance == null ? current.intervalRepSec : null;
+    if (!canSavePlan || name.isEmpty) return;
+    if (distance == null && repSec == null) return;
     final plan = IntervalPlan(
       id: '',
       name: name,
       reps: current.intervalReps ?? 6,
       repDistanceM: distance,
+      repSec: repSec,
       restSec: current.intervalRestSec ?? 90,
       sportId: sport.id,
     );
@@ -961,14 +969,16 @@ class ReadyController extends GetxController {
     await savePlan();
   }
 
-  /// Applies a saved distance plan to the interval setup.
+  /// Applies a saved distance or time plan to the interval setup.
   bool applyPlan(IntervalPlan plan) {
-    if (plan.sportId != sport.id || plan.repDistanceM == null) return false;
+    if (plan.sportId != sport.id) return false;
+    if (plan.repDistanceM == null && plan.repSec == null) return false;
     _closeSaveSheet();
     setup.value = setup.value.copyWith(
       goal: DistanceGoal.intervals,
       intervalReps: plan.reps,
       intervalRepDistanceM: plan.repDistanceM,
+      intervalRepSec: plan.repSec,
       intervalRestSec: plan.restSec,
     );
     return true;
@@ -1004,16 +1014,34 @@ class ReadyController extends GetxController {
 
   Future<void> _loadActivities(String from, String to) async {
     lastTimeStatus.value = LoadStatus.loading;
+    _lastRounds.value = null;
     try {
       final rows = await _activities.fetchRange(from, to);
       _applyActivities(rows, from: from, to: to);
       lastTimeStatus.value = LoadStatus.ready;
+      await _loadLastRounds();
     } on ApiException catch (error) {
       lastTimeStatus.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
     } catch (_) {
       lastTimeStatus.value = LoadStatus.failed;
+    }
+  }
+
+  Future<void> _loadLastRounds() async {
+    if (!isHiit) return;
+    final id = lastWorkout.value?.id;
+    if (id == null) return;
+    try {
+      final detail = await _activities.fetchDetail(id);
+      _lastRounds.value = detail.rounds?.length;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Ready workout detail failed',
+        tag: 'workouts',
+        error: error,
+      );
     }
   }
 
@@ -1069,11 +1097,14 @@ class ReadyController extends GetxController {
 
   int? _intervalDurationSec(WorkoutSetup current) {
     final reps = current.intervalReps;
+    if (reps == null) return null;
+    final rest = (current.intervalRestSec ?? 90).toDouble();
+    final timedRep = current.intervalRepSec;
+    if (timedRep != null) return (reps * (timedRep + rest)).round();
     final meters = current.intervalRepDistanceM;
     final pace = _meanPaceSecPerKm;
-    if (reps == null || meters == null || pace == null) return null;
+    if (meters == null || pace == null) return null;
     final repSec = meters / 1000 * pace;
-    final rest = (current.intervalRestSec ?? 90).toDouble();
     return (reps * (repSec + rest)).round();
   }
 

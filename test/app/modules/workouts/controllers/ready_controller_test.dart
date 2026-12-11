@@ -426,8 +426,8 @@ void main() {
         sport: _sport('strength'),
       );
 
-      expect(controller.plannedDurationSec, 360);
-      expect(controller.endsAt, DateTime.utc(2026, 12, 11, 6, 6));
+      expect(controller.plannedDurationSec, 600);
+      expect(controller.endsAt, DateTime.utc(2026, 12, 11, 6, 10));
     });
 
     test('a mind and body time goal uses its own minutes', () async {
@@ -833,6 +833,26 @@ void main() {
       expect(controller.sheetOpen, isFalse);
     });
 
+    test('saves a time plan when the setup has no rep distance', () async {
+      final harness = ReadyHarness(
+        storedSetup: _setupFor(
+          'run',
+          values: _setupFor('run').copyWith(
+            goal: DistanceGoal.intervals,
+            intervalRepDistanceM: null,
+            intervalRepSec: 90,
+          ),
+        ),
+      );
+      final controller = await _loaded(harness);
+
+      controller.openSavePlan(name: 'Tempo reps');
+      await controller.savePlan();
+
+      expect(harness.sentPlan!.repDistanceM, isNull);
+      expect(harness.sentPlan!.repSec, 90);
+    });
+
     test('a failed save keeps the name and reopens for retry', () async {
       final harness = ReadyHarness(
         storedSetup: _setupFor(
@@ -964,19 +984,23 @@ void main() {
       },
     );
 
-    test('a time plan does not overwrite the distance setup', () async {
+    test('a time plan replaces the distance setup', () async {
       final controller = await _loaded(
         ReadyHarness(
           storedSetup: _setupFor(
             'run',
             values: _setupFor('run').copyWith(goal: DistanceGoal.intervals),
           ),
+          plans: [readyPlan(repDistanceM: null, repSec: 90)],
         ),
       );
       final plan = readyPlan(repDistanceM: null, repSec: 90);
 
-      expect(controller.applyPlan(plan), isFalse);
-      expect(controller.intervalRepDistanceM, 400);
+      expect(controller.applyPlan(plan), isTrue);
+      expect(controller.intervalRepDistanceM, isNull);
+      expect(controller.intervalRepSec, 90);
+      expect(controller.selectedPlanId, 'pln_tue');
+      expect(controller.plannedDurationSec, 18 * 60);
     });
 
     test('Retry reloads the plans card', () async {
@@ -1055,6 +1079,45 @@ void main() {
         expect(stale.strapConnected, isTrue);
       },
     );
+
+    test('HIIT rounds come from the last workout detail', () async {
+      final controller = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('hiit'),
+          activities: [
+            readyWorkout(
+              sportId: 'hiit',
+              startedAt: DateTime.utc(2026, 12, 1, 5),
+              id: 'act_hiit',
+            ),
+          ],
+          detailRounds: 8,
+        ),
+        sport: _sport('hiit'),
+      );
+
+      expect(controller.lastRounds, 8);
+    });
+
+    test('a failed detail leaves the HIIT rounds empty', () async {
+      final controller = await _loaded(
+        ReadyHarness(
+          storedSetup: _setupFor('hiit'),
+          activities: [
+            readyWorkout(
+              sportId: 'hiit',
+              startedAt: DateTime.utc(2026, 12, 1, 5),
+              id: 'act_hiit',
+            ),
+          ],
+          detailFail: true,
+        ),
+        sport: _sport('hiit'),
+      );
+
+      expect(controller.lastRounds, isNull);
+      expect(controller.lastTimeStatus.value, LoadStatus.ready);
+    });
 
     test('LAST TIME figures follow the frame', () async {
       final run = await _loaded(ReadyHarness(storedSetup: _setupFor('run')));
