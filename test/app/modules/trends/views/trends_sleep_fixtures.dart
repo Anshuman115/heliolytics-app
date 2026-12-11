@@ -3,11 +3,23 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
 import 'trends_recovery_fixtures.dart';
+
+/// The Pen's hand note line for the Sleep frames.
+const sleepNotes = DayNotes(
+  dayKey: recoveryDayKey,
+  notes: {
+    'trends.trends-sleep.day': 'woke 4 times',
+    'trends.trends-sleep.w': 'one short night',
+    'trends.trends-sleep.m': 'solid month',
+    'trends.trends-sleep.6m': 'sleep is steady',
+  },
+);
 
 /// Puts a Sleep controller loaded with the Pen's sample data.
 TrendsController sleepController({
@@ -27,7 +39,11 @@ TrendsController sleepController({
       ),
     ).thenAnswer((_) async => sleepTrendFixture(period));
   }
-  final controller = TrendsController(service, today: () => recoveryDayKey);
+  final controller = TrendsController(
+    service,
+    notes: notesService(sleepNotes),
+    today: () => recoveryDayKey,
+  );
   controller.metric.value = TrendsMetric.sleep;
   controller.period.value = period;
   Get.put(controller);

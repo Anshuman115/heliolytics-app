@@ -1,0 +1,26 @@
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
+import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
+
+/// Registers the Strap controller over the services from main.dart.
+class StrapBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<StrapController>(
+      () => StrapController(
+        band: Get.find<BandSessionService>(),
+        sync: Get.find<SyncOrchestratorService>(),
+        health: Get.find<StrapHealthConfigService>(),
+        auth: Get.find<AuthKeyStorage>(),
+        notes: Get.find<NotesService>(),
+        find: Get.find<FindDeviceService>(),
+      ),
+    );
+  }
+}

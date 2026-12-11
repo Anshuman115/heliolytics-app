@@ -12,10 +12,8 @@ import '../support/component_harness.dart';
 
 void main() {
   componentGolden('td_button', {
-    'primary icon no': () => const SizedBox(
-      width: 240,
-      child: TdButton(label: 'Save'),
-    ),
+    'primary icon no': () =>
+        const SizedBox(width: 240, child: TdButton(label: 'Save')),
     'primary icon yes': () => const SizedBox(
       width: 240,
       child: TdButton(label: 'Save', icon: TdIcons.check),
@@ -77,5 +75,18 @@ void main() {
     await tester.tap(find.text('Save'));
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TdButton height defaults to 48 and follows a screen height', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const TdButton(label: 'Save')));
+    expect(tester.getSize(find.byType(TdButton)).height, 48);
+
+    await tester.pumpWidget(app(const TdButton(label: 'Save', height: 56)));
+    expect(tester.getSize(find.byType(TdButton)).height, 56);
+
+    await tester.pumpWidget(app(const TdButton.setup(label: 'Save')));
+    expect(tester.getSize(find.byType(TdButton)).height, 52);
   });
 }

@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -48,6 +49,14 @@ void main() {
         final spo2Day = await service.spo2Day(today);
         expect(spo2Day.value, 96.4);
         expect(spo2Day.points, 288);
+
+        final tempDay = await service.tempDay(today);
+        expect(tempDay.minute.value, 0.16);
+        expect(tempDay.minute.points, 412);
+        expect(tempDay.minute.average, closeTo(0.1, 0.01));
+        expect(tempDay.minute.min, -0.2);
+        expect(tempDay.minute.max, 0.4);
+        expect(tempDay.nightsInRange, isNotNull);
 
         final heartRateDay = await service.heartRateDay(today);
         expect(heartRateDay.value, 68);
@@ -128,6 +137,7 @@ TrendsService _demoTrends() => TrendsService(
   dailyMetrics: _dailyService(),
   series: _seriesService(),
   sleep: _sleepService(),
+  activities: _activitiesService(),
 );
 
 DailyMetricsService _dailyService() =>
@@ -142,6 +152,11 @@ MetricSeriesService _seriesService() =>
 
 SleepService _sleepService() =>
     SleepService(ApiConfigStorage(_MemoryStore()), dio: _dio())
+      ..demo = true
+      ..fixtures = _fixtures();
+
+ActivitiesService _activitiesService() =>
+    ActivitiesService(ApiConfigStorage(_MemoryStore()), dio: _dio())
       ..demo = true
       ..fixtures = _fixtures();
 

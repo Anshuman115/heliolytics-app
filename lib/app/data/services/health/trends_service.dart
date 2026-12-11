@@ -1,33 +1,40 @@
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/core/utils/sample_window.dart';
 import 'package:heliolytics/app/core/utils/sleep_thresholds.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/trend_bands.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 
-/// Data for the Trends Recovery, Sleep and Stress rows.
+/// Data for the Trends rows in tickets 029 to 031 and 045.
 ///
 /// Every value comes from routes the server already serves: daily metrics for
-/// the day and range values, compact series for stress readings, and sleep days
-/// for the stage timeline. Nothing falls back to a fixture; a failed route is
+/// the day and range values, compact series for stress readings, sleep days
+/// for the stage timeline, heart rate for the load zones and activities for
+/// the calories rows. Nothing falls back to a fixture; a failed route is
 /// reported to the screen as an error.
 class TrendsService {
   TrendsService({
     required DailyMetricsService dailyMetrics,
     required MetricSeriesService series,
     required SleepService sleep,
+    required ActivitiesService activities,
   }) : _dailyMetrics = dailyMetrics,
        _series = series,
-       _sleep = sleep;
+       _sleep = sleep,
+       _activities = activities;
 
   /// Baseline and comparison window, today excluded.
   static const int priorDays = 30;
@@ -38,6 +45,7 @@ class TrendsService {
   final DailyMetricsService _dailyMetrics;
   final MetricSeriesService _series;
   final SleepService _sleep;
+  final ActivitiesService _activities;
 
   /// The Recovery day frame.
   ///
@@ -462,6 +470,273 @@ class TrendsService {
     valueOf: (day) => day?.respRate,
   );
 
+  /// The Temp day frame: the served deviation, the 30-night baseline, the
+  /// nights in range and the skin-temp minute series.
+  ///
+  /// The minute series comes from `skinTemp` packets, whose values are the
+  /// deviation in degrees Celsius. A day without packets keeps its spread
+  /// null.
+  Future<TempDaySummary> tempDay(String dayKey) async {
+    final from = shiftDayKey(dayKey, 1 - priorDays);
+    final daysFuture = _dailyMetrics.fetchRange(from: from, to: dayKey);
+    final seriesFuture = _series.fetchSeriesForDay(dayKey);
+    final days = await daysFuture;
+    final samples = _ofSeries(await seriesFuture, HealthSeries.skinTemp);
+    final day = _findDay(days, dayKey);
+
+    final baseline = _mean([
+      for (final entry in days)
+        if (entry.skinTempDeviationC != null) entry.skinTempDeviationC!,
+    ]);
+    var nightsInRange = 0;
+    var nights = 0;
+    for (final entry in days) {
+      final value = entry.skinTempDeviationC;
+      if (value == null) continue;
+      nights++;
+      if (trendBand(BandedMetric.temp, value) == TrendBand.good) {
+        nightsInRange++;
+      }
+    }
+
+    return TempDaySummary(
+      minute: _daySummary(
+        dayKey: dayKey,
+        value: day?.skinTempDeviationC,
+        samples: samples,
+        baseline: baseline,
+      ),
+      nightsInRange: nights == 0 ? null : nightsInRange,
+    );
+  }
+
+  /// The Temp W, M and 6M frames.
+  Future<MetricTrendSummary> tempTrend({
+    required String dayKey,
+    required TrendPeriod period,
+  }) => _metricTrend(
+    dayKey: dayKey,
+    period: period,
+    valueOf: (day) => day?.skinTempDeviationC,
+  );
+
+  /// The Load day frame: the served load, its 30-day mean, the day's steps and
+  /// the heart-rate zones it spent time in.
+  ///
+  /// A null load means no training and counts as 0. The zone split uses the
+  /// app's usual five zones from the day's minute heart rate.
+  Future<LoadDaySummary> loadDay(String dayKey) async {
+    final from = shiftDayKey(dayKey, 1 - priorDays);
+    final daysFuture = _dailyMetrics.fetchRange(from: from, to: dayKey);
+    final heartRateFuture = _series.fetchHeartRateForDay(dayKey);
+    final days = await daysFuture;
+    final heartRate = await heartRateFuture;
+    final day = _findDay(days, dayKey);
+
+    final value = day?.trainingLoad ?? 0;
+    final baseline = _mean([
+      for (final entry in days) entry.trainingLoad ?? 0,
+    ]);
+    final zones = heartRate.isEmpty ? null : computeHrZones(heartRate);
+
+    return LoadDaySummary(
+      metric: MetricDaySummary(
+        dayKey: dayKey,
+        value: value,
+        baseline: baseline,
+        delta: baseline == null ? null : value - baseline,
+      ),
+      steps: day?.steps,
+      zones1to3Sec: zones == null ? null : _zoneSeconds(zones, 1, 3),
+      zones4to5Sec: zones == null ? null : _zoneSeconds(zones, 4, 5),
+    );
+  }
+
+  /// The Load W, M and 6M frames.
+  Future<MetricTrendSummary> loadTrend({
+    required String dayKey,
+    required TrendPeriod period,
+  }) => _metricTrend(
+    dayKey: dayKey,
+    period: period,
+    valueOf: (day) => day?.trainingLoad ?? 0,
+    dailyValueOf: (day) => day?.trainingLoad,
+  );
+
+  /// The Calories day frame: the served workout calories, its 30-day mean, the
+  /// day's recorded workouts and the whole day's total.
+  ///
+  /// A null workout total means no workout and counts as 0. The day total is
+  /// `dayCaloriesKcal` and is never replaced by the workout total.
+  Future<CaloriesDaySummary> caloriesDay(String dayKey) async {
+    final from = shiftDayKey(dayKey, 1 - priorDays);
+    final daysFuture = _dailyMetrics.fetchRange(from: from, to: dayKey);
+    final activitiesFuture = _activities.fetchDay(dayKey);
+    final days = await daysFuture;
+    final activities = await activitiesFuture;
+    final day = _findDay(days, dayKey);
+
+    final value = day?.workoutCalories?.toDouble() ?? 0;
+    final baseline = _mean([
+      for (final entry in days) entry.workoutCalories?.toDouble() ?? 0,
+    ]);
+
+    return CaloriesDaySummary(
+      metric: MetricDaySummary(
+        dayKey: dayKey,
+        value: value,
+        baseline: baseline,
+        delta: baseline == null ? null : value - baseline,
+      ),
+      workoutCount: day?.workoutCount ?? 0,
+      dayTotalKcal: day?.dayCaloriesKcal,
+      workouts: [
+        for (final activity in activities)
+          if (activity.kind == ActivityKind.workout && activity.calories != null)
+            WorkoutCalories(
+              sportName: activity.title,
+              kcal: activity.calories!,
+            ),
+      ],
+    );
+  }
+
+  /// The Calories W, M and 6M frames.
+  Future<MetricTrendSummary> caloriesTrend({
+    required String dayKey,
+    required TrendPeriod period,
+  }) => _metricTrend(
+    dayKey: dayKey,
+    period: period,
+    valueOf: (day) => day?.workoutCalories?.toDouble() ?? 0,
+    dailyValueOf: (day) => day?.workoutCalories?.toDouble(),
+  );
+
+  /// The Avg HR day frame: the served day average, the 30-day mean, the day
+  /// chip and the minute series.
+  ///
+  /// The series average, minimum and maximum come from the served minute
+  /// summary, and from the minute samples when the server leaves it out.
+  Future<AvgHrDaySummary> avgHrDay(String dayKey) async {
+    final from = shiftDayKey(dayKey, 1 - priorDays);
+    final daysFuture = _dailyMetrics.fetchRange(from: from, to: dayKey);
+    final detailFuture = _series.fetchHrDetail(dayKey);
+    final days = await daysFuture;
+    final detail = await detailFuture;
+    final day = _findDay(days, dayKey);
+    final summary = detail.minuteSummary;
+    final samples = detail.minuteSamples;
+    final bpms = [for (final sample in samples) sample.bpm.toDouble()];
+    final mean = _mean(days.map((entry) => entry.avgHr).whereType<double>());
+    return AvgHrDaySummary(
+      metric: MetricDaySummary(
+        dayKey: dayKey,
+        value: day?.avgHr,
+        average: summary?.avgBpm?.toDouble() ?? _mean(bpms),
+        min: summary?.minBpm?.toDouble() ?? _min(bpms),
+        max: summary?.maxBpm?.toDouble() ?? _max(bpms),
+        points: summary?.pointCount ?? samples.length,
+        chart: [
+          for (final sample in samples)
+            TrendChartPoint(
+              x: _minuteOfDay(sample.sampledAt),
+              value: sample.bpm.toDouble(),
+            ),
+        ],
+      ),
+      chip: avgHrChip(day?.avgHr, mean),
+      mean: mean,
+    );
+  }
+
+  /// The Efficiency day frame: the served efficiency, its chip and the last
+  /// night's rows.
+  Future<SleepMetricDaySummary> efficiencyDay(String dayKey) =>
+      _sleepMetricDay(
+        dayKey,
+        (day) => day?.sleepEfficiencyPct?.toDouble(),
+        chipOf: (day) => efficiencyChip(day?.sleepEfficiencyPct?.toDouble()),
+      );
+
+  /// The Sleep hrs day frame: the served sleep minutes, their 30-day mean, the
+  /// score and the last night's rows.
+  Future<SleepMetricDaySummary> sleepHrsDay(String dayKey) =>
+      _sleepMetricDay(dayKey, (day) => day?.sleepMins?.toDouble());
+
+  /// The Sleep hrs W, M and 6M frames, in minutes.
+  Future<MetricTrendSummary> sleepHrsTrend({
+    required String dayKey,
+    required TrendPeriod period,
+  }) => _metricTrend(
+    dayKey: dayKey,
+    period: period,
+    valueOf: (day) => day?.sleepMins?.toDouble(),
+  );
+
+  /// The In bed day frame: the served time in bed, its 30-day mean and the
+  /// last night's rows.
+  Future<SleepMetricDaySummary> inBedDay(String dayKey) =>
+      _sleepMetricDay(dayKey, (day) => day?.timeInBedMins?.toDouble());
+
+  /// The In bed W, M and 6M frames, in minutes.
+  Future<MetricTrendSummary> inBedTrend({
+    required String dayKey,
+    required TrendPeriod period,
+  }) => _metricTrend(
+    dayKey: dayKey,
+    period: period,
+    valueOf: (day) => day?.timeInBedMins?.toDouble(),
+  );
+
+  Future<SleepMetricDaySummary> _sleepMetricDay(
+    String dayKey,
+    double? Function(DayMetric? day) valueOf, {
+    EfficiencyChip? Function(DayMetric? day)? chipOf,
+  }) async {
+    final from = shiftDayKey(dayKey, 1 - priorDays);
+    final daysFuture = _dailyMetrics.fetchRange(from: from, to: dayKey);
+    final sleepFuture = _sleep.fetchDay(dayKey);
+    final days = await daysFuture;
+    final sleepDay = await sleepFuture;
+    final day = _findDay(days, dayKey);
+    final main = sleepDay?.main;
+
+    final value = valueOf(day);
+    final baseline = _mean([
+      for (final entry in days) valueOf(entry),
+    ].whereType<double>());
+    final deep = day?.sleepDeepMins ?? main?.deepMins;
+    final rem = day?.sleepRemMins ?? main?.remMins;
+
+    return SleepMetricDaySummary(
+      metric: MetricDaySummary(
+        dayKey: dayKey,
+        value: value,
+        baseline: baseline,
+        delta: value == null || baseline == null ? null : value - baseline,
+      ),
+      night: SleepNightRows(
+        score: day?.sleepScore ?? main?.score,
+        asleepMins: day?.sleepMins ?? main?.totalMins,
+        awakeMins: day?.sleepWakeMins ?? main?.wakeMins,
+        inBedMins: day?.timeInBedMins,
+        deepPlusRemMins: deep == null || rem == null ? null : deep + rem,
+        efficiencyPct: day?.sleepEfficiencyPct,
+        lightsOutAt: main?.startedAt,
+        wokeAt: main?.endedAt,
+      ),
+      chip: chipOf?.call(day),
+    );
+  }
+
+  int _zoneSeconds(HrZoneBreakdown zones, int first, int last) {
+    var seconds = 0;
+    for (final zone in zones.zones) {
+      if (zone.index >= first && zone.index <= last) seconds += zone.seconds;
+    }
+    return seconds;
+  }
+
   /// The HRV · SDNN frame: the served SDNN summary for the selected day, the
   /// SDNN series points and the RMSSD range beside them.
   Future<SdnnSummary> sdnn({
@@ -507,6 +782,7 @@ class TrendsService {
     required String dayKey,
     required TrendPeriod period,
     required double? Function(DayMetric? day) valueOf,
+    double? Function(DayMetric? day)? dailyValueOf,
   }) {
     final from = period.fromDayKey(dayKey);
     return _metricTrendAsync(
@@ -514,6 +790,7 @@ class TrendsService {
       period: period,
       from: from,
       valueOf: valueOf,
+      dailyValueOf: dailyValueOf,
     );
   }
 
@@ -522,6 +799,7 @@ class TrendsService {
     required TrendPeriod period,
     required String from,
     required double? Function(DayMetric? day) valueOf,
+    double? Function(DayMetric? day)? dailyValueOf,
   }) async {
     final days = await _dailyMetrics.fetchRange(from: from, to: dayKey);
     return _summaryFromDays(
@@ -531,6 +809,7 @@ class TrendsService {
       dayKey: dayKey,
       period: period,
       valueOf: valueOf,
+      dailyValueOf: dailyValueOf,
     );
   }
 
@@ -541,8 +820,10 @@ class TrendsService {
     required String dayKey,
     required TrendPeriod period,
     required double? Function(DayMetric? day) valueOf,
+    double? Function(DayMetric? day)? dailyValueOf,
   }) {
     final values = days.map((day) => valueOf(day)).whereType<double>().toList();
+    final servedValueOf = dailyValueOf ?? valueOf;
     return MetricTrendSummary(
       fromDayKey: from,
       toDayKey: dayKey,
@@ -552,6 +833,10 @@ class TrendsService {
       max: _max(values),
       daysWithData: values.length,
       points: _points(from: from, period: period, byKey: byKey, valueOf: valueOf),
+      dailyValues: [
+        for (var index = 0; index < period.days; index++)
+          servedValueOf(byKey[shiftDayKey(from, index)]),
+      ],
     );
   }
 
@@ -559,6 +844,8 @@ class TrendsService {
     required String dayKey,
     double? value,
     required List<HealthSample> samples,
+    double? baseline,
+    double? delta,
   }) {
     final values = [for (final sample in samples) sample.value];
     return MetricDaySummary(
@@ -575,6 +862,8 @@ class TrendsService {
             value: sample.value,
           ),
       ],
+      baseline: baseline,
+      delta: delta,
     );
   }
 

@@ -13,6 +13,14 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
+/// The height the Pen gives a hand note line, kept when the server has no
+/// line so the chart below stays in place.
+const double _noteSpace = 28;
+
+/// The row ids the Trends HRV notes use in their slots.
+const String _noteRow = 'trends-hrv';
+const String _sdnnNoteRow = 'trends-hrv-sdnn';
+
 /// The Trends · HRV body: the Day frame, the W, M and 6M frames, the no-minutes
 /// frame and the HRV · SDNN measures row.
 class HrvTrendView extends StatelessWidget {
@@ -29,6 +37,7 @@ class HrvTrendView extends StatelessWidget {
 
   Widget _day(BuildContext context) {
     final day = controller.hrvDay.value;
+    final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -47,9 +56,10 @@ class HrvTrendView extends StatelessWidget {
               ('PTS', controller.hrvDayPointsText),
             ],
           ),
-        if (controller.screenState == TrendsScreenState.hrvNoMinutes)
-          _summaryOnly(context)
-        else
+        if (controller.screenState == TrendsScreenState.hrvNoMinutes) ...[
+          _summaryOnly(context),
+          const TdHandNote('summary only', size: TdHandNoteSize.h3),
+        ] else ...[
           TrendChartCard(
             chart: TrendLineChart(
               points: day?.chart ?? const [],
@@ -61,6 +71,8 @@ class HrvTrendView extends StatelessWidget {
             chartHeight: 150,
             caption: 'Per minute · gaps stay unmeasured',
           ),
+          if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
+        ],
       ],
     );
   }
@@ -112,6 +124,7 @@ class HrvTrendView extends StatelessWidget {
 
   Widget _range(BuildContext context) {
     final trend = controller.hrvTrend.value;
+    final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
@@ -122,6 +135,10 @@ class HrvTrendView extends StatelessWidget {
           value: controller.hrvRangeAverageText,
           unit: 'ms',
         ),
+        if (note == null)
+          const SizedBox(height: _noteSpace)
+        else
+          TdHandNote(note, size: TdHandNoteSize.h3),
         TrendChartCard(
           chart: TrendLineChart(
             points: _rangePoints(trend?.points ?? const []),
@@ -155,6 +172,7 @@ class HrvTrendView extends StatelessWidget {
     }
     final isSdnn = measure == HrvMeasure.sdnn;
     final week = controller.period.value == TrendPeriod.week;
+    final note = controller.noteFor(isSdnn ? _sdnnNoteRow : _noteRow);
     final points = isSdnn
         ? (data?.points ?? const <TrendPoint>[])
         : (data?.rmssd.points ?? const <TrendPoint>[]);
@@ -186,6 +204,10 @@ class HrvTrendView extends StatelessWidget {
               : controller.rmssdAverageText,
           unit: 'ms',
         ),
+        if (note != null)
+          TdHandNote(note, size: TdHandNoteSize.h3)
+        else if (week || controller.period.value == TrendPeriod.month)
+          const SizedBox(height: _noteSpace),
         TrendChartCard(
           chart: TrendLineChart(
             points: _rangePoints(points),
@@ -194,12 +216,12 @@ class HrvTrendView extends StatelessWidget {
             minY: 18,
             maxY: 69,
           ),
-          chartHeight: 126,
+          chartHeight: week ? 130 : 126,
           gap: TdSize.sp10,
           periodLabel: data == null
               ? ''
               : _rangeLabel(data.fromDayKey, data.toDayKey),
-          bandLabel: week ? bandLabel : null,
+          bandLabel: bandLabel,
         ),
         TrendStats(
           tiles: isSdnn
@@ -239,6 +261,7 @@ class HrvTrendView extends StatelessWidget {
         Expanded(
           child: TdPill(
             label: 'RMSSD',
+            centered: true,
             tone: measure == HrvMeasure.rmssd ? PillTone.ink : PillTone.well,
             onTap: measure == HrvMeasure.rmssd
                 ? null
@@ -248,6 +271,7 @@ class HrvTrendView extends StatelessWidget {
         Expanded(
           child: TdPill(
             label: 'SDNN',
+            centered: true,
             tone: measure == HrvMeasure.sdnn ? PillTone.ink : PillTone.well,
             onTap: measure == HrvMeasure.sdnn
                 ? null
@@ -313,6 +337,7 @@ class HrvTrendView extends StatelessWidget {
             ],
           ),
         ),
+        const TdHandNote('learning you', size: TdHandNoteSize.h3),
         DottedBorder(
           options: RoundedRectDottedBorderOptions(
             radius: const Radius.circular(TdSize.r22),

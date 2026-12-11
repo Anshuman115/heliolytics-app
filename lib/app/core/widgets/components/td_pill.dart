@@ -8,20 +8,49 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 /// The three pill colour treatments.
 enum PillTone { accent, well, ink }
 
+/// The four pill sizes Pen draws.
+enum PillSize {
+  /// The filter and status chip: 6/12 padding with a 12 px label.
+  regular,
+
+  /// The in-card action with an icon, e.g. Add: 8/11 padding, 14 px icon.
+  action,
+
+  /// The small action, e.g. Retry: 7/11 padding with an 11 px label.
+  compact,
+
+  /// The status chip with a leading dot, e.g. Required: 3/8 padding, a
+  /// 10 px label and a 6 px dot.
+  status,
+}
+
 /// A small rounded chip for status, filters and small actions.
 class TdPill extends StatelessWidget {
   const TdPill({
     super.key,
     required this.label,
     this.icon,
+    this.dotColor,
     this.tone = PillTone.accent,
+    this.size = PillSize.regular,
     this.onTap,
+    this.centered = false,
   });
 
   final String label;
   final IconData? icon;
+
+  /// Draws a small filled dot before the label, e.g. a status colour.
+  final Color? dotColor;
+
   final PillTone tone;
+  final PillSize size;
   final VoidCallback? onTap;
+
+  /// Centres the label when the pill is stretched to a full-width segment.
+  final bool centered;
+
+  static const double _dotSize = TdSize.sp6;
 
   @override
   Widget build(BuildContext context) {
@@ -31,31 +60,70 @@ class TdPill extends StatelessWidget {
       PillTone.well => (td.well, td.ink),
       PillTone.ink => (td.ink, td.card),
     };
+    final vertical = switch (size) {
+      PillSize.regular => TdSize.sp6,
+      PillSize.action => TdSize.sp8,
+      PillSize.compact => TdSize.sp7,
+      PillSize.status => TdSize.sp3,
+    };
+    final horizontal = switch (size) {
+      PillSize.regular => TdSize.sp12,
+      PillSize.action => TdSize.sp11,
+      PillSize.compact => TdSize.sp11,
+      PillSize.status => TdSize.sp8,
+    };
+    final iconSize = size == PillSize.action ? TdSize.sp14 : TdSize.sp13;
+    final gap = size == PillSize.action ? TdSize.sp4 : TdSize.sp5;
+    final fontSize = switch (size) {
+      PillSize.regular || PillSize.action => TdSize.fsSm,
+      PillSize.compact => TdSize.fsCaption,
+      PillSize.status => TdSize.fsXs,
+    };
+    final lineHeight = switch (size) {
+      PillSize.regular || PillSize.action => null,
+      PillSize.compact => TdSize.sp14 / TdSize.fsCaption,
+      PillSize.status => TdSize.sp13 / TdSize.fsXs,
+    };
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          vertical: TdSize.sp6,
-          horizontal: TdSize.sp12,
+        padding: EdgeInsets.symmetric(
+          vertical: vertical,
+          horizontal: horizontal,
         ),
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(TdSize.rPill),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: centered ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: centered
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
           children: [
+            if (dotColor != null) ...[
+              Container(
+                width: _dotSize,
+                height: _dotSize,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: dotColor,
+                ),
+              ),
+              SizedBox(width: gap),
+            ],
             if (icon != null) ...[
-              Icon(icon, size: TdSize.sp13, color: foreground),
-              const SizedBox(width: TdSize.sp5),
+              Icon(icon, size: iconSize, color: foreground),
+              SizedBox(width: gap),
             ],
             Text(
               label,
               style: TextStyle(
                 fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsSm,
+                fontSize: fontSize,
                 fontWeight: TdWeight.fwBold,
+                height: lineHeight,
                 color: foreground,
               ),
             ),

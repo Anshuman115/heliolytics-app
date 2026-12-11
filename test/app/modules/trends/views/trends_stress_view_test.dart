@@ -70,7 +70,7 @@ void main() {
     expect(find.text('1'), findsOneWidget);
     expect(find.text('HIGH'), findsOneWidget);
     expect(find.text('0'), findsOneWidget);
-    expect(find.text('calm week'), findsNothing);
+    expect(find.text('calm week'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
   });
 
@@ -84,7 +84,7 @@ void main() {
     expect(find.text('24'), findsOneWidget);
     expect(find.text('6'), findsOneWidget);
     expect(find.text('0'), findsOneWidget);
-    expect(find.text('mostly low'), findsNothing);
+    expect(find.text('mostly low'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
   });
 
@@ -100,7 +100,7 @@ void main() {
     expect(find.text('150'), findsOneWidget);
     expect(find.text('28'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
-    expect(find.text('calmer lately'), findsNothing);
+    expect(find.text('calmer lately'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
   });
 
@@ -138,7 +138,11 @@ void main() {
         ],
       ),
     );
-    final controller = TrendsController(service, today: () => recoveryDayKey);
+    final controller = TrendsController(
+      service,
+      notes: notesService(),
+      today: () => recoveryDayKey,
+    );
     controller.metric.value = TrendsMetric.stress;
     controller.period.value = TrendPeriod.week;
     Get.put(controller);

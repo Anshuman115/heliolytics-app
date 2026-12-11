@@ -248,6 +248,7 @@ class BandSessionService extends GetxService {
       }
       _binding = (link: link, mac: mac, key: key);
       unawaited(link.lost.then((_) => _onLinkLost(link)));
+      await _saveBattery(link);
     }
     _keyRejected = false;
     _state = _state.copyWith(
@@ -255,6 +256,17 @@ class BandSessionService extends GetxService {
       clearError: true,
     );
     return link;
+  }
+
+  /// Stores the level read during the connect, so a strap that never synced
+  /// still shows its battery. The level is optional; a storage failure must
+  /// not fail the connect.
+  Future<void> _saveBattery(BandLink link) async {
+    final level = link.batteryPercent;
+    if (level == null) return;
+    try {
+      await _auth.saveBattery(level);
+    } catch (_) {}
   }
 
   Never _fail(BandFailure failure, int attempt) {

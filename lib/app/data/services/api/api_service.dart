@@ -3,10 +3,11 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
-import 'package:get/get.dart' show GetxService;
+import 'package:get/get.dart' hide Response;
 
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/models/api_key.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
@@ -25,7 +26,7 @@ class ApiService extends GetxService {
     Dio? dio,
     ApiEndpointPolicy? policy,
     RequestSigner? signer,
-  }) : _dio = dio ?? _defaultDio(),
+  }) : _dio = _withSavedCopies(dio ?? _defaultDio()),
        _policy = policy ?? ApiEndpointPolicy.current,
        _signer = signer ?? RequestSigner();
 
@@ -41,6 +42,17 @@ class ApiService extends GetxService {
       sendTimeout: const Duration(seconds: 30),
     ),
   )..interceptors.add(AppLogger.instance.httpLogInterceptor);
+
+  /// Adds the saved-copy interceptors of the app-wide [ConnectivityState],
+  /// which main.dart registers with the Hive store. They run inside Dio, after
+  /// the request was signed and sent, so a saved copy is only ever returned
+  /// for a request that could not reach the server.
+  static Dio _withSavedCopies(Dio dio) {
+    if (Get.isRegistered<ConnectivityState>()) {
+      dio.interceptors.addAll(Get.find<ConnectivityState>().interceptors());
+    }
+    return dio;
+  }
 
   Future<Map<String, dynamic>> getJsonObject(
     String path, {
@@ -68,6 +80,19 @@ class ApiService extends GetxService {
     return SignedRequest.json(
       _policy.resolve(origin, path),
       utf8.encode(jsonEncode(body)),
+    );
+  }
+
+  Future<SignedRequest> buildJsonPost(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final origin = await requireOrigin();
+    return SignedRequest(
+      method: 'POST',
+      uri: _policy.resolve(origin, path),
+      body: utf8.encode(jsonEncode(body)),
+      contentType: 'application/json',
     );
   }
 

@@ -1,0 +1,261 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_toggle.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/services/strap/health_config/strap_health_constants.dart';
+import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
+import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
+
+/// The SpO2 settings card: all-day toggle, low-alert segment and the caption
+/// for what the strap reported.
+class StrapSpo2Card extends StatelessWidget {
+  const StrapSpo2Card({super.key, required this.controller});
+
+  final StrapController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final state = controller.state;
+    final loading = state == StrapPageState.spo2Loading;
+    final applying = state == StrapPageState.applying;
+    final captionKind = controller.healthCaption;
+    final caption = StrapCopy.healthCaption(
+      state,
+      captionKind,
+      controller.lowAlertChoice,
+      controller.lowAlertReported,
+    );
+    final icon = _captionIcon(state, captionKind);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp16,
+        horizontal: TdSize.sp18,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp11,
+        children: [
+          SizedBox(
+            height: 26,
+            child: Row(
+              children: [
+                Icon(TdIcons.droplet, size: TdSize.sp16, color: colors.acx),
+                const SizedBox(width: TdSize.sp6),
+                Text(
+                  StrapCopy.allDaySpo2,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsBody,
+                    fontWeight: TdWeight.fwMedium,
+                    color: colors.ink,
+                    height: 18 / TdSize.fsBody,
+                  ),
+                ),
+                const Spacer(),
+                if (loading)
+                  const _Skeleton(width: 42, height: 26, radius: TdSize.rToggle)
+                else
+                  TdToggle(
+                    value: controller.allDayChoice,
+                    onChanged: controller.setAllDay,
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 14,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  StrapCopy.lowSpo2Alert,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsCaption,
+                    fontWeight: TdWeight.fwRegular,
+                    color: colors.mut,
+                    height: 14 / TdSize.fsCaption,
+                  ),
+                ),
+                Text(
+                  StrapCopy.threshold(
+                    controller.thresholdValue,
+                    controller.lowAlertChoice,
+                  ),
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsXs,
+                    fontWeight: TdWeight.fwRegular,
+                    color: colors.mut,
+                    height: 13 / TdSize.fsXs,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (loading)
+            const _Skeleton(height: 36, radius: TdSize.rTile)
+          else
+            _Segment(controller: controller, dimmed: applying),
+          if (loading)
+            const SizedBox(
+              height: 9,
+              child: _Skeleton(height: 9, radius: TdSize.rPill),
+            )
+          else
+            SizedBox(
+              height: 14,
+              child: caption == null
+                  ? const SizedBox.shrink()
+                  : Row(
+                      spacing: TdSize.sp6,
+                      children: [
+                        if (icon != null)
+                          Icon(icon, size: 13, color: colors.acx),
+                        Expanded(
+                          child: Text(
+                            caption,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontFamily: TdFont.fontSans,
+                              fontSize: TdSize.fsCaption,
+                              fontWeight: TdWeight.fwRegular,
+                              color: colors.mut,
+                              height: 14 / TdSize.fsCaption,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The glyph Pen puts before the caption, when the caption needs one.
+  static IconData? _captionIcon(
+    StrapPageState state,
+    StrapHealthCaption caption,
+  ) {
+    if (state == StrapPageState.statusUnavailable) {
+      return TdIcons.info;
+    }
+    return switch (caption) {
+      StrapHealthCaption.neverRead ||
+      StrapHealthCaption.strapUnknown => TdIcons.info,
+      StrapHealthCaption.mismatch ||
+      StrapHealthCaption.failed => TdIcons.triangleAlert,
+      StrapHealthCaption.applying => TdIcons.loader,
+      StrapHealthCaption.agrees || StrapHealthCaption.reading => null,
+    };
+  }
+}
+
+/// A block of the card Pen draws while the settings are still being read.
+class _Skeleton extends StatelessWidget {
+  const _Skeleton({this.width, required this.height, required this.radius});
+
+  final double? width;
+  final double height;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: context.td.well,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+  }
+}
+
+class _Segment extends StatelessWidget {
+  const _Segment({required this.controller, required this.dimmed});
+
+  final StrapController controller;
+
+  /// True while a write is in flight, when Pen fades the chosen value.
+  final bool dimmed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.all(TdSize.sp4),
+      decoration: BoxDecoration(
+        color: colors.well,
+        borderRadius: BorderRadius.circular(TdSize.rTile),
+      ),
+      child: Row(
+        spacing: TdSize.sp4,
+        children: [
+          for (final value in strapHealthLowAlertChoices)
+            Expanded(
+              child: _SegmentChoice(
+                label: StrapCopy.thresholdChoice(value),
+                selected: value == controller.lowAlertChoice,
+                dimmed: dimmed,
+                onTap: value == controller.lowAlertChoice
+                    ? null
+                    : () => controller.setLowAlert(value),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SegmentChoice extends StatelessWidget {
+  const _SegmentChoice({
+    required this.label,
+    required this.selected,
+    required this.dimmed,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final bool dimmed;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? (dimmed ? colors.card : colors.ink) : null,
+          borderRadius: BorderRadius.circular(TdSize.rMd),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsLabel,
+            fontWeight: TdWeight.fwBold,
+            color: selected ? (dimmed ? colors.dim : colors.bg) : colors.mut,
+            height: 17 / TdSize.fsLabel,
+          ),
+        ),
+      ),
+    );
+  }
+}

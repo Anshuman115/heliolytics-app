@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_copy.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_recent_row.dart';
@@ -26,6 +27,7 @@ class SportChooserCta extends StatelessWidget {
           return TdButton(
             label: SportChooserCopy.switchTo(target.name),
             icon: TdIcons.arrowRightLeft,
+            onPressed: () => Get.back<Sport>(result: target),
           );
         }
       }
@@ -40,6 +42,7 @@ class SportChooserCta extends StatelessWidget {
           return TdButton(
             label: SportChooserCopy.start(target.name),
             icon: TdIcons.play,
+            onPressed: () => _openReady(target),
           );
         }
       }
@@ -58,7 +61,16 @@ class SportChooserCta extends StatelessWidget {
         ),
         _ => (SportChooserCopy.justStart, TdIcons.play),
       };
-      return TdButton(label: label, icon: icon);
+      return TdButton(
+        label: label,
+        icon: icon,
+        onPressed: () => _openReady(sport ?? controller.startSport),
+      );
     });
   }
+
+  void _openReady(Sport sport) => Get.toNamed<void>(
+    Routes.workoutReady,
+    parameters: {Routes.sportParam: sport.id},
+  );
 }

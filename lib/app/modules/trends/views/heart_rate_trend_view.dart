@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
@@ -36,14 +37,17 @@ class HeartRateTrendView extends StatelessWidget {
             ('PTS', controller.hrPointsText),
           ],
         ),
-        if (controller.period.value == TrendPeriod.day)
+        if (controller.period.value == TrendPeriod.day) ...[
           TrendChartCard(
             chart: TrendLineChart(points: day?.chart ?? const []),
             chartHeight: 160,
             caption: 'One value per measured minute',
-          )
-        else
+          ),
+          const TdHandNote('blank means no reading', size: TdHandNoteSize.h3),
+        ] else ...[
           _dayOnly(context),
+          const TdHandNote('minute series only', size: TdHandNoteSize.h3),
+        ],
       ],
     );
   }

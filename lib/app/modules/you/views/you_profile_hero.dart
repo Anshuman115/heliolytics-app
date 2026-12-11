@@ -1,0 +1,217 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
+import 'package:heliolytics/app/modules/you/views/you_copy.dart';
+
+/// The You page hero: the avatar, the name and details, today's scores and
+/// the edit entry. A profile with no name shows the add entry instead.
+class YouProfileHero extends StatelessWidget {
+  const YouProfileHero({super.key, required this.controller});
+
+  final YouController controller;
+
+  static const double _avatarSize = TdSize.sp40 + TdSize.sp6;
+  static const double _editSize = TdSize.sp28;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final empty = controller.profileEmpty;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: TdSize.sp16,
+        vertical: TdSize.sp12,
+      ),
+      decoration: BoxDecoration(
+        color: colors.ink,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Row(
+        spacing: TdSize.sp12,
+        children: [
+          _Avatar(name: empty ? null : controller.name),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TdSize.sp2,
+              children: [
+                Text(
+                  empty
+                      ? YouCopy.profileFallback
+                      : YouCopy.shortName(controller.name!),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsValue,
+                    fontWeight: TdWeight.fwBold,
+                    height: TdSize.sp24 / TdSize.fsValue,
+                    color: colors.bg,
+                  ),
+                ),
+                Text(
+                  empty
+                      ? YouCopy.addDetails
+                      : YouCopy.identity(
+                          age: controller.age,
+                          heightCm: controller.heightCm,
+                          weightKg: controller.weightKg,
+                        ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsCaption,
+                    fontWeight: TdWeight.fwRegular,
+                    height: TdSize.sp14 / TdSize.fsCaption,
+                    color: colors.mut,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!empty) _TodayScores(controller: controller),
+          if (empty)
+            const TdPill(
+              label: YouCopy.add,
+              icon: TdIcons.plus,
+              size: PillSize.action,
+            )
+          else
+            const _EditButton(),
+        ],
+      ),
+    );
+  }
+}
+
+/// The 46 px circle: the name's initials, or a question mark with no name.
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.name});
+
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final empty = name == null;
+    return Container(
+      width: YouProfileHero._avatarSize,
+      height: YouProfileHero._avatarSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: empty ? colors.well : colors.ac,
+      ),
+      child: Text(
+        initials(name),
+        style: TextStyle(
+          fontFamily: TdFont.fontSans,
+          fontSize: TdSize.fsTitle,
+          fontWeight: TdWeight.fwBold,
+          color: empty ? colors.mut : colors.onac,
+        ),
+      ),
+    );
+  }
+}
+
+/// Today's recovery and sleep scores, or a bar where a score is missing.
+class _TodayScores extends StatelessWidget {
+  const _TodayScores({required this.controller});
+
+  final YouController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      spacing: TdSize.sp14,
+      children: [
+        _Score(value: controller.todayRecovery, label: YouCopy.recovery),
+        _Score(value: controller.todaySleepScore, label: YouCopy.sleep),
+      ],
+    );
+  }
+}
+
+class _Score extends StatelessWidget {
+  const _Score({required this.value, required this.label});
+
+  final int? value;
+  final String label;
+
+  static const double _barWidth = TdSize.sp26;
+  static const double _barHeight = TdSize.sp7;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: TdSize.sp1,
+      children: [
+        if (value == null)
+          Container(
+            width: _barWidth,
+            height: _barHeight,
+            decoration: BoxDecoration(
+              color: colors.dl,
+              borderRadius: BorderRadius.circular(TdSize.rBarLg),
+            ),
+          )
+        else
+          Text(
+            '$value',
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsHand,
+              fontWeight: TdWeight.fwBold,
+              height: 1,
+              color: colors.bg,
+            ),
+          ),
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsMicro,
+            fontWeight: TdWeight.fwBold,
+            height: TdSize.sp10 / TdSize.fsMicro,
+            letterSpacing: 1,
+            color: colors.mut,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The small well tile that opens the profile editor.
+class _EditButton extends StatelessWidget {
+  const _EditButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Container(
+      width: YouProfileHero._editSize,
+      height: YouProfileHero._editSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: colors.well,
+        borderRadius: BorderRadius.circular(TdSize.rTile),
+      ),
+      child: Icon(TdIcons.pencil, size: TdSize.sp14, color: colors.ink),
+    );
+  }
+}
