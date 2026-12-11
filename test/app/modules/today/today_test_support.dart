@@ -751,6 +751,12 @@ TodayFixture penGoodMorning({
   ],
 );
 
+/// Pen's Evening strip plots 0 to 100 over its 34 px row, so a bar height
+/// maps back to the stress value Pen coloured it by.
+List<double> _penEveningValues(List<double> heights) => [
+  for (final height in heights) height * 100 / 34,
+];
+
 /// Pen's Evening bar heights, 07:00 to 21:30, on the calm day.
 const List<double> _penEveningCalm = [
   9,
@@ -839,7 +845,7 @@ TodayFixture penOffline() => penGoodMorning(readiness: 78)..offline = true;
 TodayFixture penEveningWindDownSoon() {
   final fixture = penGoodMorning(
     efficiency: 95,
-    eveningStress: _penEveningCalm,
+    eveningStress: _penEveningValues(_penEveningCalm),
     sleepStressAvg: 18,
   );
   fixture.now = istAt(21, 35);
@@ -860,7 +866,7 @@ TodayFixture penEveningWindDownNow() {
     loadHeights: const [4, 4, 7, 4, 6, 4, 5],
     stress: 41,
     stressHours: _penStressOff,
-    eveningStress: _penEveningOff,
+    eveningStress: _penEveningValues(_penEveningOff),
     sleepStressAvg: 18,
     kcal: 1910,
     battery: 61,
