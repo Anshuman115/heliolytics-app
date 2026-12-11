@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
+import 'package:heliolytics/app/data/models/morning_summary.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
@@ -94,6 +95,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/sleep-plan': (
     fromJson: SleepPlan.fromJson,
     toJson: (plan) => (plan as SleepPlan).toJson(),
+  ),
+  'routes/morning-summary': (
+    fromJson: MorningSummary.fromJson,
+    toJson: (model) => (model as MorningSummary).toJson(),
   ),
   'routes/profile': (
     fromJson: UserProfileDetails.fromJson,

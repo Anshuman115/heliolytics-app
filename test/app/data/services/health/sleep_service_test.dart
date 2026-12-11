@@ -19,6 +19,7 @@ const _baseUrl = 'https://example.test';
 const _dayKey = '2026-08-01';
 const _route = '$_baseUrl/api/sleep?from=$_dayKey&to=$_dayKey';
 const _planRoute = '$_baseUrl/api/sleep-plan';
+const _summaryRoute = '$_baseUrl/api/morning-summary?date=$_dayKey';
 const _apiKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
@@ -316,10 +317,93 @@ void main() {
       );
     });
 
+    test('parses one night against its plan with UTC alarm times', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_summaryRoute, (server) {
+        server.reply(200, {
+          'dayKey': _dayKey,
+          'plan': {'bed': '22:30', 'wake': '06:30', 'sleepNeedMin': 480},
+          'actual': {'bed': '23:04', 'wake': '06:41', 'asleepMin': 462},
+          'deltas': {'bedMin': 34, 'wakeMin': 11},
+          'alarm': {
+            'firedAt': '2026-12-06T06:30:00Z',
+            'skipped': false,
+            'stoppedAt': '2026-12-06T06:31:00Z',
+            'stopTaps': 1,
+          },
+          'streak': 3,
+        });
+      });
+
+      final summary = await _service(mocked.dio).fetchMorningSummary(_dayKey);
+
+      expect(summary.dayKey, _dayKey);
+      expect(summary.plan!.wake, '06:30');
+      expect(summary.actual!.asleepMin, 462);
+      expect(summary.asleepDeltaMin, -18);
+      expect(summary.deltas!.bedMin, 34);
+      expect(summary.deltas!.wakeMin, 11);
+      expect(summary.alarm!.firedAt, DateTime.utc(2026, 12, 6, 6, 30));
+      expect(summary.alarm!.firedAt!.isUtc, isTrue);
+      expect(summary.alarm!.stoppedAt, DateTime.utc(2026, 12, 6, 6, 31));
+      expect(summary.alarm!.stopTaps, 1);
+      expect(summary.alarm!.skipped, isFalse);
+      expect(summary.streak, 3);
+    });
+
+    test('a summary without an alarm or a need has no asleep delta', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_summaryRoute, (server) {
+        server.reply(200, {
+          'dayKey': _dayKey,
+          'actual': {'asleepMin': 402},
+        });
+      });
+
+      final summary = await _service(mocked.dio).fetchMorningSummary(_dayKey);
+
+      expect(summary.alarm, isNull);
+      expect(summary.plan, isNull);
+      expect(summary.asleepDeltaMin, isNull);
+    });
+
+    test('a summary 404 without a code reads the route fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_summaryRoute, (server) => server.reply(404, null));
+
+      final summary = await _service(mocked.dio).fetchMorningSummary(_dayKey);
+
+      expect(summary.dayKey, '2026-12-06');
+      expect(summary.plan!.sleepNeedMin, 480);
+      expect(summary.asleepDeltaMin, -18);
+      expect(summary.streak, 3);
+    });
+
+    test('a summary server error is not replaced by the fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_summaryRoute, (server) => server.reply(500, null));
+
+      await expectLater(
+        _service(mocked.dio).fetchMorningSummary(_dayKey),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
+
     test('reads the wake alarm switch from its capability fixture', () async {
       final alarm = await _service(_mockDio().dio).fetchWakeAlarm();
 
       expect(alarm.enabled, isTrue);
+      expect(alarm.time, '06:30');
+      expect(alarm.daysMask, '1111100');
+      expect(alarm.patternName, 'Rise');
+      expect(alarm.patternOnOffMs, [300, 200, 300, 200, 600]);
+      expect(alarm.onStrap, isTrue);
     });
   });
 }
@@ -354,6 +438,7 @@ FixtureStore _fixtures() => FixtureStore(
 
 const _assets = [
   'assets/fixtures/routes/sleep-plan.json',
+  'assets/fixtures/routes/morning-summary.json',
   'assets/fixtures/capabilities/strap-wake-alarm.json',
 ];
 
