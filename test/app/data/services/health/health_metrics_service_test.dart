@@ -93,6 +93,9 @@ final _cases = <_RouteCase>[
           'score': 78,
         },
       ],
+      'series30': [
+        {'dayKey': '2026-11-07', 'score': 74},
+      ],
     },
     fetch: (service) => service.fetchRegularity(_dayKey),
     checkServed: (value) {
@@ -100,11 +103,15 @@ final _cases = <_RouteCase>[
       expect(day.index, 82);
       expect(day.usual?.onset, '23:10');
       expect(day.nights.single.score, 78);
+      expect(day.series30.single.dayKey, '2026-11-07');
+      expect(day.series30.single.score, 74);
     },
     checkFixture: (value) {
       final day = value as RegularityDay;
       expect(day.index, 72);
       expect(day.nights, hasLength(2));
+      expect(day.series30, hasLength(2));
+      expect(day.series30.last.score, 81);
     },
   ),
   _RouteCase(
@@ -276,6 +283,25 @@ void main() {
         });
       });
     }
+
+    test('a regularity reply without series30 keeps an empty strip', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl${HealthMetricsService.regularityPath}?date=$_dayKey',
+        (server) {
+          server.reply(200, {
+            'dayKey': _dayKey,
+            'index': 72,
+            'nightsUsed': 28,
+            'minNights': 5,
+          });
+        },
+      );
+
+      final day = await _service(dio).fetchRegularity(_dayKey);
+
+      expect(day.series30, isEmpty);
+    });
   });
 }
 
