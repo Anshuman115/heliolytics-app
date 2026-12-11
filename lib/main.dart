@@ -19,8 +19,6 @@ import 'package:heliolytics/app/data/services/strap/strap_health_config_service.
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
-import 'package:heliolytics/ui/components/helio_backdrop.dart';
-import 'package:heliolytics/ui/theme/helio_theme.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
@@ -32,6 +30,8 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/core/build_config.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/theme/td_theme.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/all_metrics_service.dart';
@@ -211,22 +211,39 @@ Future<HiveCacheStore> _openSavedCopyStore() async {
   return store;
 }
 
+/// The light and dark themes the app runs under.
+///
+/// The app and its theme test read this one place, so the test pumps the same
+/// themes the phone uses.
+({ThemeData light, ThemeData dark}) buildAppThemes() => (
+  light: tdTheme(TdMode.light, TdDayState.on),
+  dark: tdTheme(TdMode.dark, TdDayState.on),
+);
+
+/// The app root with the phone's themes and the stored appearance mode.
+///
+/// [home] replaces the route table for tests that only need the theme.
+GetMaterialApp buildApp({required ThemeMode themeMode, Widget? home}) {
+  final themes = buildAppThemes();
+  return GetMaterialApp(
+    title: 'Heliolytics',
+    debugShowCheckedModeBanner: false,
+    theme: themes.light,
+    darkTheme: themes.dark,
+    themeMode: themeMode,
+    home: home,
+    initialRoute: home == null ? AppPages.initial : null,
+    getPages: home == null ? AppPages.pages : null,
+  );
+}
+
 class HeliolyticsApp extends StatelessWidget {
   const HeliolyticsApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return GetMaterialApp(
-      title: 'Heliolytics',
-      debugShowCheckedModeBanner: false,
-      theme: buildHelioTheme(),
-      themeMode: ThemeMode.dark,
-      initialRoute: AppPages.initial,
-      getPages: AppPages.pages,
-      // One ambient gradient behind every route; scaffolds are
-      // transparent so it shows through consistently.
-      builder: (context, child) =>
-          HelioBackdrop(child: child ?? const SizedBox.shrink()),
+    return Obx(
+      () => buildApp(themeMode: Get.find<ThemeService>().mode.value),
     );
   }
 }

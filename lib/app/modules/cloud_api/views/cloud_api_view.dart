@@ -23,56 +23,44 @@ class CloudApiView extends GetView<CloudApiController> {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(TdSize.rScreen),
-      child: Material(
-        color: colors.bg,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp16,
-            TdSize.sp18,
-            TdSize.sp16,
-            TdSize.sp16,
-          ),
-          child: Obx(() {
-            final state = controller.state;
-            final toast =
-                controller.saveStatus.value == CloudApiSaveStatus.saved ||
-                controller.saveStatus.value == CloudApiSaveStatus.failed;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                const CloudApiHeader(),
-                CloudApiHero(state: state),
-                if (state == CloudApiPageState.loading)
-                  const CloudApiSkeleton()
-                else if (state == CloudApiPageState.loadFailed) ...[
-                  Text(
-                    CloudApiCopy.loadFailed,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBodyLg,
-                      fontWeight: TdWeight.fwRegular,
-                      color: colors.mut,
-                      height: 19 / TdSize.fsBodyLg,
-                    ),
-                  ),
-                  const TdHandNote(CloudApiCopy.noteCheckConnection),
-                ] else ...[
-                  const TdHandNote(CloudApiCopy.noteOwnServer),
-                  CloudApiUrlField(controller: controller),
-                  CloudApiKeyField(controller: controller),
-                  CloudApiStatus(controller: controller),
-                ],
-                const Spacer(),
-                CloudApiActions(controller: controller, state: state),
-                if (toast) CloudApiToast(controller: controller),
-              ],
-            );
-          }),
-        ),
-      ),
+    return TdScreen(
+      child: Obx(() {
+        final state = controller.state;
+        final toast =
+            controller.saveStatus.value == CloudApiSaveStatus.saved ||
+            controller.saveStatus.value == CloudApiSaveStatus.failed;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            const CloudApiHeader(),
+            CloudApiHero(state: state),
+            if (state == CloudApiPageState.loading)
+              const CloudApiSkeleton()
+            else if (state == CloudApiPageState.loadFailed) ...[
+              Text(
+                CloudApiCopy.loadFailed,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsBodyLg,
+                  fontWeight: TdWeight.fwRegular,
+                  color: colors.mut,
+                  height: 19 / TdSize.fsBodyLg,
+                ),
+              ),
+              const TdHandNote(CloudApiCopy.noteCheckConnection),
+            ] else ...[
+              const TdHandNote(CloudApiCopy.noteOwnServer),
+              CloudApiUrlField(controller: controller),
+              CloudApiKeyField(controller: controller),
+              CloudApiStatus(controller: controller),
+            ],
+            const Spacer(),
+            CloudApiActions(controller: controller, state: state),
+            if (toast) CloudApiToast(controller: controller),
+          ],
+        );
+      }),
     );
   }
 }
