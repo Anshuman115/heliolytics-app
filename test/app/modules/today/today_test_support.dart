@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
@@ -9,6 +10,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
@@ -22,6 +24,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
@@ -35,6 +38,12 @@ const String savedKey = '2026-11-28';
 
 /// 10:00 on Monday 30 November 2026, IST.
 DateTime fixedNow() => DateTime.utc(2026, 11, 30, 4, 30);
+
+/// The UTC instant for [hour]:[minute] IST on [day] of [month] 2026.
+DateTime istAt(int hour, int minute, {int month = 11, int day = 30}) =>
+    DateTime.utc(2026, month, day, hour, minute).subtract(
+      const Duration(hours: 5, minutes: 30),
+    );
 
 DateTime _ist(int day, int hour, int minute) => DateTime.utc(
   2026,
@@ -70,6 +79,7 @@ DayMetric dayMetric(
   int? dayCaloriesKcal = 2480,
   int? workoutCalories = 900,
   double? stressAvg = 32,
+  int? sleepDebtMin,
 }) {
   return DayMetric(
     dayKey: dayKey,
@@ -84,6 +94,7 @@ DayMetric dayMetric(
     skinTempDeviationC: temp,
     sleepScore: 86,
     sleepMins: 466,
+    sleepDebtMin: sleepDebtMin,
     workoutCount: 1,
     autoActivityCount: 1,
     workoutCalories: workoutCalories,
@@ -148,6 +159,17 @@ List<ActivityMetric> defaultActivities() => [
   ),
 ];
 
+/// The plan Pen's Evening frames count down to: lights out 22:45 with a
+/// 35 minute wind down from 22:10.
+SleepPlan defaultSleepPlan() => const SleepPlan(
+  sleepNeedMin: 480,
+  wakeWeekday: '06:30',
+  wakeWeekend: '07:30',
+  daysMask: '1111111',
+  windDownLeadMin: 35,
+  bedtime: '22:45',
+);
+
 YourNormal defaultNormal() => const YourNormal(
   dayKey: todayKey,
   baseline: YourNormalBaseline(nights: 30, of: 30),
@@ -204,6 +226,8 @@ class MockCache extends Mock implements DailyBundleCacheStorage {}
 
 class MockConfig extends Mock implements ApiConfigStorage {}
 
+class MockWindDownReminder extends Mock implements WindDownReminderStorage {}
+
 /// Stubs every service Today reads and builds the controller over them.
 class TodayFixture {
   TodayFixture();
@@ -214,6 +238,8 @@ class TodayFixture {
   YourNormal? normal = defaultNormal();
   DayNotes? notes = defaultNotes();
   StressDaySummary? stress = defaultStress();
+  SleepPlan? plan = defaultSleepPlan();
+  bool planFail = false;
 
   bool apiMissing = false;
   bool offline = false;
@@ -221,6 +247,7 @@ class TodayFixture {
   bool stressFail = false;
   bool pending = false;
   int battery = 84;
+  bool reminderOn = false;
   bool failing = false;
   bool notesFail = false;
   bool bodyFail = false;
@@ -247,6 +274,7 @@ class TodayFixture {
   final MockSync sync = MockSync();
   final MockCache cache = MockCache();
   final MockConfig config = MockConfig();
+  final MockWindDownReminder reminder = MockWindDownReminder();
   final ConnectivityState connectivity = ConnectivityState();
 
   TodayController? _controller;
@@ -343,6 +371,16 @@ class TodayFixture {
     ).thenAnswer((_) => radio?.stream ?? const Stream<BandRadioState>.empty());
     when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => sleepService.fetchPlan()).thenAnswer((_) async {
+      if (planFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/sleep-plan',
+        );
+      }
+      return plan ?? const SleepPlan();
+    });
+    when(() => reminder.enabled).thenReturn(reminderOn.obs);
     connectivity.offline.value = offline;
     final controller = TodayController(
       metrics: metrics,
@@ -357,6 +395,7 @@ class TodayFixture {
       cache: cache,
       config: config,
       connectivity: connectivity,
+      reminder: reminder,
       initialDayKey: initialDayKey,
       now: () => _now,
     );

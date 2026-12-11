@@ -256,6 +256,15 @@ class TrendsService {
     );
   }
 
+  /// The awake stage count of a night, null when the stage timeline is
+  /// missing or truncated, because a count from it would be wrong.
+  static int? wakeEventsOf(SleepSession? session) {
+    if (session == null) return null;
+    final stages = session.stages;
+    if (session.stagesTruncated || stages.isEmpty) return null;
+    return stages.where((stage) => stage.kind == SleepStageKind.awake).length;
+  }
+
   /// The Sleep day and Stages partial frames.
   Future<SleepDaySummary> sleepDay(String dayKey) async {
     final previousKey = shiftDayKey(dayKey, -1);
@@ -293,9 +302,7 @@ class TrendsService {
       efficiencyPct: day?.sleepEfficiencyPct,
       inBedMins: day?.timeInBedMins,
       awakeMins: truncated ? null : day?.sleepWakeMins ?? main?.wakeMins,
-      wakeEvents: truncated || stages.isEmpty
-          ? null
-          : stages.where((stage) => stage.kind == SleepStageKind.awake).length,
+      wakeEvents: wakeEventsOf(main),
       naps: sleepDay?.naps.length ?? 0,
       deepMins: day?.sleepDeepMins ?? main?.deepMins,
       remMins: day?.sleepRemMins ?? main?.remMins,

@@ -12,6 +12,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -46,6 +47,7 @@ Future<void> _pump(
   tester.view.physicalSize = const Size(360, 760);
   addTearDown(tester.view.reset);
   Get.put(fixture.put());
+  addTearDown(() => Get.delete<TodayController>(force: true));
   await tester.pumpWidget(
     MaterialApp(
       home: SizedBox.fromSize(

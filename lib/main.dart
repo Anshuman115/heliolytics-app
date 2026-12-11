@@ -7,6 +7,7 @@ import 'package:http_cache_hive_store/http_cache_hive_store.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_provider.dart';
@@ -101,6 +102,12 @@ Future<void> main() async {
   Get.put(container.read(sportHistoryStorageProvider), permanent: true);
   Get.put(
     WorkoutSetupStorage(container.read(authKeyStoreProvider)),
+    permanent: true,
+  );
+  Get.put(
+    await WindDownReminderStorage(
+      container.read(authKeyStoreProvider),
+    ).init(),
     permanent: true,
   );
   Get.put(container.read(authKeyStorageProvider), permanent: true);

@@ -71,10 +71,16 @@ class SleepPlan {
 
   /// The clock time the wind down starts: [bedtime] minus the plan's lead.
   String? get windDownTime {
+    final wind = windDownMin;
+    return wind == null ? null : _clock(wind);
+  }
+
+  /// [windDownTime] in minutes after local midnight.
+  int? get windDownMin {
     final bed = bedtimeMin;
     final lead = windDownLeadMin;
     if (bed == null || lead == null) return null;
-    return _clock(bed - lead);
+    return (bed - lead) % (24 * 60);
   }
 
   static int? _minutesAfterMidnight(String? value) {

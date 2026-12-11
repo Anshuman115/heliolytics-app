@@ -9,6 +9,8 @@ import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
@@ -707,6 +709,239 @@ void main() {
       verify(() => fixture.sync.connect()).called(1);
 
       await fixture.radio!.close();
+    });
+  });
+
+  group('evening and edges', () {
+    test('21:35 is 35 minutes before the wind down', () async {
+      final fixture = TodayFixture()..now = istAt(21, 35);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.isEvening, isTrue);
+      expect(controller.eveningPhase, TodayEveningPhase.windDownSoon);
+      expect(controller.minutesToWindDown, 35);
+      expect(controller.windDownTime, '22:10');
+      expect(controller.bedtime, '22:45');
+      expect(controller.windDownProgress, 0);
+      expect(controller.state, TodayPageState.eveningWindDownSoon);
+      verify(() => fixture.sleepService.fetchPlan()).called(1);
+    });
+
+    test('22:20 is wind down now with the bar part way', () async {
+      final fixture = TodayFixture()..now = istAt(22, 20);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.eveningPhase, TodayEveningPhase.windDownNow);
+      expect(controller.minutesToWindDown, 0);
+      expect(controller.windDownProgress, closeTo(10 / 35, 1e-9));
+      expect(controller.state, TodayPageState.eveningWindDownNow);
+    });
+
+    test('the evening runs to 01:45 the next day', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(1, 30, month: 12, day: 1)
+        ..initialDayKey = '2026-12-01';
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.isTodaySelected, isTrue);
+      expect(controller.eveningPhase, TodayEveningPhase.windDownNow);
+      expect(controller.state, TodayPageState.eveningWindDownNow);
+    });
+
+    test('02:00 is the morning layout again', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(2, 0, month: 12, day: 1)
+        ..initialDayKey = '2026-12-01';
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.isEvening, isFalse);
+      expect(controller.eveningPhase, isNull);
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('18:30 with an earlier plan is wind down soon', () async {
+      final fixture = TodayFixture()
+        ..plan = const SleepPlan(windDownLeadMin: 30, bedtime: '21:45')
+        ..now = istAt(18, 30);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.eveningPhase, TodayEveningPhase.windDownSoon);
+      expect(controller.minutesToWindDown, 165);
+      expect(controller.windDownTime, '21:15');
+    });
+
+    test('18:00 with the same plan is the morning layout', () async {
+      final fixture = TodayFixture()
+        ..plan = const SleepPlan(windDownLeadMin: 30, bedtime: '21:45')
+        ..now = istAt(18, 0);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.isEvening, isFalse);
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('no plan keeps the morning layout all day', () async {
+      final fixture = TodayFixture()
+        ..plan = const SleepPlan(sleepNeedMin: 480)
+        ..now = istAt(21, 35);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.sleepPlan!.isSet, isFalse);
+      expect(controller.isEvening, isFalse);
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('a past day selected is never evening', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(21, 35)
+        ..initialDayKey = yesterdayKey;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.isEvening, isFalse);
+      expect(controller.state, TodayPageState.pastDaySelected);
+    });
+
+    test('a failed plan read leaves the morning layout', () async {
+      final fixture = TodayFixture()
+        ..planFail = true
+        ..now = istAt(21, 35);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.sleepPlan, isNull);
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.state, TodayPageState.goodMorning);
+    });
+
+    test('an unconfigured Cloud API does not ask for the plan', () async {
+      final fixture = TodayFixture()..apiMissing = true;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      verifyNever(() => fixture.sleepService.fetchPlan());
+      expect(controller.isEvening, isFalse);
+    });
+
+    test('the reminder chip reads the phone switch, off by default', () {
+      final off = TodayFixture();
+      expect(off.put().reminderOn, isFalse);
+
+      final on = TodayFixture()..reminderOn = true;
+      expect(on.put().reminderOn, isTrue);
+    });
+
+    test('battery low at 20 percent or less', () async {
+      final low = TodayFixture()..battery = 20;
+      await low.put().load();
+
+      expect(low.controller.batteryLow, isTrue);
+      expect(low.controller.state, TodayPageState.batteryLow);
+
+      final ok = TodayFixture()..battery = 21;
+      await ok.put().load();
+
+      expect(ok.controller.batteryLow, isFalse);
+      expect(ok.controller.state, TodayPageState.goodMorning);
+    });
+
+    test('offline draws the edges banner over the saved data', () async {
+      final fixture = TodayFixture()..offline = true;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.offline, isTrue);
+      expect(controller.state, TodayPageState.offline);
+    });
+
+    test('offline wins over low battery', () async {
+      final fixture = TodayFixture()
+        ..offline = true
+        ..battery = 15;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.offline);
+    });
+
+    test('low battery wins over the evening layout', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(21, 35)
+        ..battery = 15;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.batteryLow);
+    });
+
+    test('the evening reads the served sleep debt', () async {
+      final fixture = TodayFixture()
+        ..metric = (dayKey) => dayMetric(dayKey, sleepDebtMin: 115);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.sleepDebtMin, 115);
+    });
+
+    test('the wake count comes from the stage timeline', () async {
+      SleepStagePoint stage(int type) => SleepStagePoint(
+        start: DateTime.utc(2026, 11, 29, 17),
+        end: DateTime.utc(2026, 11, 29, 17, 10),
+        type: type,
+      );
+      final fixture = TodayFixture()
+        ..sleep = SleepDay(
+          dayKey: todayKey,
+          main: SleepSession(
+            startedAt: DateTime.utc(2026, 11, 29, 17),
+            endedAt: DateTime.utc(2026, 11, 30, 1, 14),
+            score: 86,
+            totalMins: 466,
+            deepMins: 90,
+            remMins: 110,
+            lightMins: 258,
+            wakeMins: 8,
+            stagesTruncated: false,
+            stages: [stage(4), stage(7), stage(4), stage(7), stage(4)],
+          ),
+          naps: const [],
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.wakeCount, 2);
+    });
+
+    test('a truncated stage timeline has no wake count', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.mainSleep!.stages, isEmpty);
+      expect(controller.wakeCount, isNull);
     });
   });
 }

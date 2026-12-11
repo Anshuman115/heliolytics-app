@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 
 import '../../../core/support/screen_harness.dart';
@@ -13,6 +14,7 @@ import '../today_test_support.dart';
 
 Widget _screen(TodayFixture fixture) {
   Get.put(fixture.put());
+  addTearDown(() => Get.delete<TodayController>(force: true));
   return const TodayView();
 }
 
