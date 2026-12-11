@@ -1,5 +1,7 @@
 {
   "sleepNeedMin": 480,
+  "targetMin": 480,
+  "targetSource": "goal",
   "wakeWeekday": "06:30",
   "wakeWeekend": "07:30",
   "daysMask": "1111111",

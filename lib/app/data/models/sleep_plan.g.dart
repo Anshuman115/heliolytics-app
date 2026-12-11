@@ -26,6 +26,12 @@ Map<String, dynamic> _$SleepPlanNightToJson(SleepPlanNight instance) =>
 
 SleepPlan _$SleepPlanFromJson(Map<String, dynamic> json) => SleepPlan(
   sleepNeedMin: (json['sleepNeedMin'] as num?)?.toInt(),
+  targetMin: (json['targetMin'] as num?)?.toInt(),
+  targetSource: $enumDecodeNullable(
+    _$SleepTargetSourceEnumMap,
+    json['targetSource'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
   wakeWeekday: json['wakeWeekday'] as String?,
   wakeWeekend: json['wakeWeekend'] as String?,
   daysMask: json['daysMask'] as String?,
@@ -45,6 +51,8 @@ SleepPlan _$SleepPlanFromJson(Map<String, dynamic> json) => SleepPlan(
 
 Map<String, dynamic> _$SleepPlanToJson(SleepPlan instance) => <String, dynamic>{
   'sleepNeedMin': ?instance.sleepNeedMin,
+  'targetMin': ?instance.targetMin,
+  'targetSource': ?_$SleepTargetSourceEnumMap[instance.targetSource],
   'wakeWeekday': ?instance.wakeWeekday,
   'wakeWeekend': ?instance.wakeWeekend,
   'daysMask': ?instance.daysMask,
@@ -56,6 +64,11 @@ Map<String, dynamic> _$SleepPlanToJson(SleepPlan instance) => <String, dynamic>{
     instance.updatedAt,
     const UtcDateTimeConverter().toJson,
   ),
+};
+
+const _$SleepTargetSourceEnumMap = {
+  SleepTargetSource.goal: 'goal',
+  SleepTargetSource.need: 'need',
 };
 
 Value? _$JsonConverterFromJson<Json, Value>(

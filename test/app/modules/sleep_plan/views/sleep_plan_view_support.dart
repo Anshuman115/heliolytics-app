@@ -40,6 +40,7 @@ class SleepPlanFixture {
     this.openWake = false,
     this.openNeed = false,
     this.saved = false,
+    this.goalSavedMinutes,
   });
 
   /// No plan yet: the age's need and a wake time to pick.
@@ -86,6 +87,17 @@ class SleepPlanFixture {
     saved: true,
   );
 
+  /// Pen's goal-saved frame: the plan counts bedtime back from the stored
+  /// goal, and the page reports the goal the sheet saved.
+  factory SleepPlanFixture.goalSaved() => SleepPlanFixture._(
+    plan: _setPlan(
+      bedtime: '22:15',
+      targetMin: 480,
+      targetSource: SleepTargetSource.goal,
+    ),
+    goalSavedMinutes: 480,
+  );
+
   factory SleepPlanFixture.loading() => SleepPlanFixture._(pending: true);
 
   factory SleepPlanFixture.offline() =>
@@ -99,6 +111,7 @@ class SleepPlanFixture {
   final bool openWake;
   final bool openNeed;
   final bool saved;
+  final int? goalSavedMinutes;
 
   final MockSleepService sleep = MockSleepService();
   final MockProfileService profile = MockProfileService();
@@ -107,17 +120,18 @@ class SleepPlanFixture {
   final ConnectivityState connectivity = ConnectivityState();
 
   SleepPlanController put() {
-    when(() => notes.fetchDay(any())).thenAnswer(
-      (_) async => notesFixture(note),
-    );
     when(
-      () => profile.fetchProfile(),
-    ).thenAnswer((_) async => _profile());
+      () => notes.fetchDay(any()),
+    ).thenAnswer((_) async => notesFixture(note));
+    when(() => profile.fetchProfile()).thenAnswer((_) async => _profile());
     when(
       () => sleep.fetchWakeAlarm(),
     ).thenAnswer((_) async => const StrapWakeAlarm(enabled: true));
     when(
-      () => daily.fetchRange(from: any(named: 'from'), to: any(named: 'to')),
+      () => daily.fetchRange(
+        from: any(named: 'from'),
+        to: any(named: 'to'),
+      ),
     ).thenAnswer((_) async => days);
     if (pending) {
       when(
@@ -142,6 +156,9 @@ class SleepPlanFixture {
     }
     if (openNeed) controller.openEditNeed();
     if (saved) controller.saved.value = true;
+    if (goalSavedMinutes != null) {
+      controller.goalSavedMin.value = goalSavedMinutes;
+    }
     return controller;
   }
 }
@@ -150,8 +167,12 @@ SleepPlan _setPlan({
   SleepPlanNights? nightsWorn,
   String? bedtime = '22:45',
   String? wakeWeekday = '06:30',
+  int? targetMin,
+  SleepTargetSource? targetSource,
 }) => planFixture(
   sleepNeedMin: 450,
+  targetMin: targetMin,
+  targetSource: targetSource,
   windDownLeadMin: 45,
   nightsWorn: nightsWorn,
   nights: planWeekNights(),
@@ -159,7 +180,5 @@ SleepPlan _setPlan({
   wakeWeekday: wakeWeekday,
 );
 
-UserProfileDetails _profile() => profileFixture(
-  birthDate: DateTime.utc(1992, 4, 12),
-  sleepNeedMin: 450,
-);
+UserProfileDetails _profile() =>
+    profileFixture(birthDate: DateTime.utc(1992, 4, 12), sleepNeedMin: 450);

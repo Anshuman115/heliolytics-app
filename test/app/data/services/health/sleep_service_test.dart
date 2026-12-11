@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -21,6 +23,7 @@ const _dayKey = '2026-08-01';
 const _route = '$_baseUrl/api/sleep?from=$_dayKey&to=$_dayKey';
 const _planRoute = '$_baseUrl/api/sleep-plan';
 const _sessionRoute = '$_baseUrl/api/sleep/slp_01J';
+const _scoreRoute = '$_baseUrl/api/sleep/2026-12-06/score';
 const _restoreRoute = '$_baseUrl/api/sleep/slp_01J/restore';
 const _deletedRoute = '$_baseUrl/api/sleep/deleted';
 const _summaryRoute = '$_baseUrl/api/morning-summary?date=$_dayKey';
@@ -385,6 +388,102 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('parses the factors that shaped a night\'s score', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_scoreRoute, (server) {
+        server.reply(200, {
+          'dayKey': '2026-12-06',
+          'score': 81,
+          'band': 'good',
+          'factors': [
+            {
+              'key': 'asleep',
+              'label': 'Time asleep',
+              'value': 462,
+              'unit': 'min',
+              'need': 480,
+              'rating': 'onTrack',
+            },
+            {
+              'key': 'awakeAfterOnset',
+              'label': 'Staying asleep',
+              'value': 18,
+              'unit': 'min',
+              'rating': 'helping',
+            },
+          ],
+          'thresholds': {
+            'onTrackPct': 90,
+            'holdingBackPct': 75,
+            'awake': {
+              'helpingMaxMin': 20,
+              'onTrackMaxMin': 30,
+              'holdingBackMaxMin': 45,
+            },
+          },
+        });
+      });
+
+      final score = await _service(mocked.dio).fetchScore('2026-12-06');
+
+      expect(score.score, 81);
+      expect(score.hasScore, isTrue);
+      expect(score.band, ReadinessBand.good);
+      expect(score.factor('asleep')!.value, 462);
+      expect(score.factor('asleep')!.need, 480);
+      expect(score.factor('asleep')!.rating, SleepFactorRating.onTrack);
+      expect(
+        score.factor('awakeAfterOnset')!.rating,
+        SleepFactorRating.helping,
+      );
+      expect(score.thresholds!.onTrackPct, 90);
+      expect(score.thresholds!.awake!.helpingMaxMin, 20);
+    });
+
+    test('a score 404 without a code reads the route fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_scoreRoute, (server) => server.reply(404, null));
+
+      final score = await _service(mocked.dio).fetchScore('2026-12-06');
+
+      expect(score.dayKey, '2026-12-06');
+      expect(score.score, 81);
+      expect(score.factor('awakeAfterOnset')!.value, 18);
+      expect(score.thresholds!.awake!.holdingBackMaxMin, 45);
+    });
+
+    test('a score server error is not replaced by the fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_scoreRoute, (server) => server.reply(500, null));
+
+      await expectLater(
+        _service(mocked.dio).fetchScore('2026-12-06'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
+
+    test('a night the device did not score carries no score', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_scoreRoute, (server) {
+        server.reply(200, {
+          'dayKey': '2026-12-06',
+          'score': null,
+          'factors': <dynamic>[],
+        });
+      });
+
+      final score = await _service(mocked.dio).fetchScore('2026-12-06');
+
+      expect(score.hasScore, isFalse);
+      expect(score.factors, isEmpty);
     });
 
     test('saves trimmed times and returns the recomputed session', () async {
@@ -880,6 +979,7 @@ const _assets = [
   'assets/fixtures/routes/sleep-plan.json',
   'assets/fixtures/routes/sleep-id.json',
   'assets/fixtures/routes/sleep-deleted.json',
+  'assets/fixtures/routes/sleep-score.json',
   'assets/fixtures/routes/morning-summary.json',
   'assets/fixtures/routes/night-vitals.json',
   'assets/fixtures/capabilities/strap-wake-alarm.json',

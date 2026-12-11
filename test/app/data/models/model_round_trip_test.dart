@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/recovery_baseline.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/strap_readiness.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 
@@ -295,9 +296,85 @@ void main() {
     );
   });
 
+  test('SleepScore round trips a served score', () {
+    final json = <String, dynamic>{
+      'dayKey': '2026-12-06',
+      'score': 81,
+      'band': 'good',
+      'factors': [
+        {
+          'key': 'asleep',
+          'label': 'Time asleep',
+          'value': 462,
+          'unit': 'min',
+          'need': 480,
+          'rating': 'onTrack',
+        },
+        {
+          'key': 'awakeAfterOnset',
+          'label': 'Staying asleep',
+          'value': 18,
+          'unit': 'min',
+          'rating': 'helping',
+        },
+      ],
+      'thresholds': {
+        'onTrackPct': 90,
+        'holdingBackPct': 75,
+        'awake': {
+          'helpingMaxMin': 20,
+          'onTrackMaxMin': 30,
+          'holdingBackMaxMin': 45,
+        },
+      },
+    };
+
+    final score = SleepScore.fromJson(json);
+
+    expect(score.hasScore, isTrue);
+    expect(score.band, ReadinessBand.good);
+    expect(score.factor('asleep')!.need, 480);
+    expect(score.factor('awakeAfterOnset')!.rating, SleepFactorRating.helping);
+    expect(score.thresholds!.awake!.holdingBackMaxMin, 45);
+    expect(score.toJson(), json);
+  });
+
+  test('SleepScore keeps a night with no score and no thresholds', () {
+    final json = <String, dynamic>{
+      'dayKey': '2026-12-06',
+      'score': null,
+      'factors': <dynamic>[],
+    };
+
+    final score = SleepScore.fromJson(json);
+
+    expect(score.hasScore, isFalse);
+    expect(score.band, isNull);
+    expect(score.factors, isEmpty);
+    expect(score.thresholds, isNull);
+    expect(score.toJson(), json);
+  });
+
+  test('SleepScore drops an unknown factor rating', () {
+    final score = SleepScore.fromJson({
+      'dayKey': '2026-12-06',
+      'score': 40,
+      'factors': [
+        {'key': 'asleep', 'rating': 'mystery'},
+      ],
+    });
+
+    expect(score.factor('asleep')!.rating, isNull);
+    expect(score.toJson()['factors'], [
+      {'key': 'asleep'},
+    ]);
+  });
+
   test('SleepPlan round trips a served plan', () {
     final json = <String, dynamic>{
       'sleepNeedMin': 480,
+      'targetMin': 480,
+      'targetSource': 'goal',
       'wakeWeekday': '06:30',
       'wakeWeekend': '07:30',
       'daysMask': '1111111',
@@ -311,6 +388,17 @@ void main() {
       'updatedAt': '2026-12-05T21:10:00.000Z',
     };
     expect(SleepPlan.fromJson(json).toJson(), json);
+  });
+
+  test('SleepPlan drops an unknown target source', () {
+    final plan = SleepPlan.fromJson({
+      'targetMin': 450,
+      'targetSource': 'other',
+    });
+
+    expect(plan.targetMin, 450);
+    expect(plan.targetSource, isNull);
+    expect(plan.toJson(), {'targetMin': 450});
   });
 
   test('SleepPlan leaves the nights out when the server sends none', () {

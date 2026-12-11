@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/age.dart';
 import 'package:heliolytics/app/core/utils/sleep_week_nights.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
@@ -120,6 +121,10 @@ class SleepPlanController extends GetxController {
   /// True after a save landed, until the next edit.
   final RxBool saved = false.obs;
 
+  /// The goal the Sleep goal sheet saved, for the page's toast until the
+  /// next edit.
+  final RxnInt goalSavedMin = RxnInt();
+
   /// The strap wake alarm switch; true until the capability read says else.
   final RxBool wakeAlarmOn = true.obs;
 
@@ -130,6 +135,16 @@ class SleepPlanController extends GetxController {
   void onInit() {
     super.onInit();
     unawaited(load());
+  }
+
+  /// Reports the goal the Sleep goal sheet saved and reads the plan again, so
+  /// the page shows the new target. The toast stays until the next edit.
+  Future<void> onGoalSaved(int minutes) async {
+    goalSavedMin.value = minutes;
+    saved.value = false;
+    saveFailed.value = false;
+    saveError.value = null;
+    await load();
   }
 
   /// Reads the plan, the profile, the 30 days of sleep scores and the note.
@@ -157,12 +172,7 @@ class SleepPlanController extends GetxController {
       );
       status.value = LoadStatus.failed;
     }
-    await Future.wait([
-      notesFuture,
-      profileFuture,
-      historyFuture,
-      alarmFuture,
-    ]);
+    await Future.wait([notesFuture, profileFuture, historyFuture, alarmFuture]);
   }
 
   /// The page state Pen names.
@@ -200,20 +210,19 @@ class SleepPlanController extends GetxController {
   /// The need the plan uses: its own copy, else the profile's.
   int? get needMin => plan.value?.sleepNeedMin ?? profile.value?.sleepNeedMin;
 
+  /// The target the plan uses for bedtime: the goal once set, else the need.
+  int? get targetMin => plan.value?.targetMin ?? needMin;
+
+  /// Which target [targetMin] is: the goal or the need.
+  SleepTargetSource? get targetSource => plan.value?.targetSource;
+
   /// Where the profile says the need came from, such as `age`.
   String? get needSource => profile.value?.sleepNeedSource;
 
   /// The age the profile's birth date gives on the shown day.
   int? get ageYears {
     final birth = profile.value?.birthDate;
-    if (birth == null) return null;
-    final today = dayKeyToDate(todayKey);
-    var age = today.year - birth.year;
-    final beforeBirthday =
-        today.month < birth.month ||
-        (today.month == birth.month && today.day < birth.day);
-    if (beforeBirthday) age -= 1;
-    return age < 0 ? null : age;
+    return birth == null ? null : ageYearsOn(birth, todayKey);
   }
 
   String get todayKey => _today();
@@ -252,11 +261,8 @@ class SleepPlanController extends GetxController {
   bool get learning => plan.value?.nightsWorn?.isLearning ?? false;
 
   /// The finished nights of the last seven, newest last; today is null.
-  List<SleepPlanNight?> get weekNights => sleepNightsEnding(
-    plan.value?.nights,
-    todayKey,
-    window: weekNightsWindow,
-  );
+  List<SleepPlanNight?> get weekNights =>
+      sleepNightsEnding(plan.value?.nights, todayKey, window: weekNightsWindow);
 
   /// The nights of the last seven that hit the plan or came near it.
   int get weekOnPlan => weekNights
@@ -470,6 +476,7 @@ class SleepPlanController extends GetxController {
 
   void _clearSaveReport() {
     if (saving.value) return;
+    goalSavedMin.value = null;
     saved.value = false;
     saveFailed.value = false;
     saveError.value = null;

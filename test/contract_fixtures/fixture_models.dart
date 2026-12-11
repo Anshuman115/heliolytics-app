@@ -27,6 +27,7 @@ import 'package:heliolytics/app/data/models/night_vitals.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
@@ -138,6 +139,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/sleep-deleted': (
     fromJson: DeletedSleepList.fromJson,
     toJson: (model) => (model as DeletedSleepList).toJson(),
+  ),
+  'routes/sleep-score': (
+    fromJson: SleepScore.fromJson,
+    toJson: (model) => (model as SleepScore).toJson(),
   ),
   'routes/morning-summary': (
     fromJson: MorningSummary.fromJson,

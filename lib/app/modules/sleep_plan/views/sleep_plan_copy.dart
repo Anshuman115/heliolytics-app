@@ -6,6 +6,7 @@ abstract final class SleepPlanCopy {
   static const String notSetChip = 'not set';
   static const String fromYourAge = 'FROM YOUR AGE';
   static const String need = 'Need';
+  static const String goal = 'goal';
   static const String wake = 'Wake';
   static const String lightsOut = 'Lights out';
   static const String thisWeek = 'This week';
@@ -44,6 +45,9 @@ abstract final class SleepPlanCopy {
 
   static String planSaved(String wake) => 'Plan saved \u00b7 wake $wake';
 
+  static String goalSaved(int minutes) =>
+      'Sleep goal saved \u00b7 ${hoursMinutes(minutes)}';
+
   static String ofNights(int of) => 'of $of nights';
 
   static String nightsWornValue(int worn, int of) => '$worn/$of';
@@ -53,7 +57,7 @@ abstract final class SleepPlanCopy {
   static String needChip(String need) => '$need need';
 
   static String hoursMinutes(int minutes) =>
-      '${minutes ~/ 60}h ${minutes % 60}m';
+      '${minutes ~/ 60}h ${(minutes % 60).toString().padLeft(2, '0')}m';
 
   static String hours(int value) => '${value}h';
 

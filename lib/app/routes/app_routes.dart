@@ -50,6 +50,13 @@ abstract final class Routes {
   /// Sleep › Morning summary, with the night in the query:
   /// /sleep/morning?dayKey=2026-11-30.
   static const sleepMorning = '/sleep/morning';
+
+  /// Sleep › Sleep goal: the goal sheet drawn over the Sleep plan page.
+  static const sleepGoal = '/sleep/goal';
+
+  /// Sleep › Sleep score, with the night in the path:
+  /// /sleep/score/2026-11-30.
+  static const sleepScore = '/sleep/score/:$dayKeyParam';
   static const cloudApi = '/you/cloud-api';
 
   /// You & settings › Auth key, opened from the You menu and the Strap page.
@@ -203,6 +210,9 @@ abstract final class Routes {
       '$healthHabitAge?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
   static String hrvDetailFor(String dayKey) => '/hrv/$dayKey';
+
+  /// A link to What shaped the score for one night.
+  static String sleepScoreFor(String dayKey) => '/sleep/score/$dayKey';
 
   /// A link to Sleep times for one session, e.g.
   /// /sleep/adjust?id=sleep_01&dayKey=2026-11-30.
