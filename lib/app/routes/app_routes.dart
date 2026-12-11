@@ -100,6 +100,7 @@ abstract final class Routes {
   static const bodyPattern = '/body/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
   static const nightPattern = '/night/:$dayKeyParam';
+  static const hrvPattern = '/hrv/:$dayKeyParam';
 
   /// Health metrics › Energy. The day rides in the query so the row can open
   /// on any day: /health/energy?dayKey=2026-11-30.
@@ -148,6 +149,7 @@ abstract final class Routes {
   static String yourNormal(String dayKey) =>
       '$healthYourNormal?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
+  static String hrvDetailFor(String dayKey) => '/hrv/$dayKey';
 
   /// A link to Sleep times for one session, e.g.
   /// /sleep/adjust?id=sleep_01&dayKey=2026-11-30.

@@ -161,10 +161,14 @@ class TodayView extends GetView<TodayController> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp10,
                 children: [
-                  _topBar(context, base, edge: edge),
+                  if (controller.syncRunning) _syncStrip(context),
+                  _bar(context, base, edge: edge),
                   if (edge != null && !eveningOffline) _edgeBanner(edge),
                   Expanded(
-                    child: _content(base, gap: gap, edge: edge),
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: _onScroll,
+                      child: _content(base, gap: gap, edge: edge),
+                    ),
                   ),
                   TdNav(
                     active: NavTab.today,
@@ -173,6 +177,25 @@ class TodayView extends GetView<TodayController> {
                 ],
               ),
             ),
+            if (controller.headerSwipe.value != 0) ...[
+              Positioned(
+                left: 0,
+                right: 0,
+                top: TdSize.sp40 + TdSize.sp14,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: ColoredBox(
+                    color: context.td.onac.withValues(alpha: 0.4),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: TdSize.sp64 + TdSize.sp6,
+                child: Center(child: _swipeHint()),
+              ),
+            ],
             if (state == TodayPageState.calendarSheet) ...[
               const TodayScrim(),
               Positioned(
@@ -199,6 +222,207 @@ class TodayView extends GetView<TodayController> {
       ),
     );
   }
+
+  bool get _pulling =>
+      controller.syncPull.value > 0 && !controller.syncRunning;
+
+  /// A downward drag on the content past the top of its scroll arms the pull
+  /// and a release starts the sync.
+  bool _onScroll(ScrollNotification notification) {
+    if (notification is OverscrollNotification &&
+        notification.overscroll < 0) {
+      controller.addSyncPull(-notification.overscroll);
+    } else if (notification is ScrollEndNotification) {
+      controller.releaseSyncPull();
+    }
+    return false;
+  }
+
+  /// The top bar, plus the swipe that moves the page a day and the ghost bar
+  /// the pull draws.
+  Widget _bar(
+    BuildContext context,
+    TodayPageState state, {
+    TodayPageState? edge,
+  }) {
+    final bar = _topBar(context, state, edge: edge);
+    final swiping = controller.headerSwipe.value != 0;
+    if (swiping) {
+      return _ghostBar(
+        context,
+        title: controller.swipeTargetTitle,
+        arrow: controller.headerSwipe.value > 0
+            ? TdIcons.arrowLeft
+            : TdIcons.arrowRight,
+      );
+    }
+    if (_pulling) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp6,
+        children: [
+          _ghostBar(context, title: controller.title, faded: true),
+          _releaseRow(context),
+        ],
+      );
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragStart: (_) => controller.startHeaderSwipe(),
+      onHorizontalDragUpdate: (details) =>
+          controller.moveHeaderSwipe(details.delta.dx),
+      onHorizontalDragEnd: (_) => controller.endHeaderSwipe(),
+      onHorizontalDragCancel: controller.endHeaderSwipe,
+      child: bar,
+    );
+  }
+
+  /// The outline the header leaves behind while a finger moves it.
+  Widget _ghostBar(
+    BuildContext context, {
+    required String title,
+    IconData? arrow,
+    bool faded = false,
+  }) {
+    final td = context.td;
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(TdSize.rButton),
+        border: Border.all(color: td.acx, width: 1.5),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: TdSize.sp6,
+        children: [
+          if (arrow != null)
+            Icon(arrow, size: 20, color: td.acx),
+          Opacity(
+            opacity: faded ? 0.4 : 0.55,
+            child: Text(
+              title,
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsTitleSm,
+                fontWeight: TdWeight.fwBold,
+                color: td.ink,
+                height: 20 / TdSize.fsTitleSm,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The row under the header while the page is pulled far enough to sync.
+  Widget _releaseRow(BuildContext context) {
+    final td = context.td;
+    return SizedBox(
+      height: 42,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: TdSize.sp10,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: td.ac,
+              borderRadius: BorderRadius.circular(TdSize.rPill),
+            ),
+            child: Icon(TdIcons.arrowDown, size: 20, color: td.onac),
+          ),
+          Text(
+            TodayCopy.releaseToSync,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsBodyLg,
+              fontWeight: TdWeight.fwBold,
+              color: td.ink,
+              height: 19 / TdSize.fsBodyLg,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The hint the header swipe puts under the bar.
+  Widget _swipeHint() => const TdToast(
+    icon: TdIcons.moveHorizontal,
+    label: TodayCopy.swipeHeader,
+    size: TdToastSize.compact,
+  );
+
+  /// The running sync: where it has got to and the ten dots under it.
+  Widget _syncStrip(BuildContext context) {
+    final td = context.td;
+    return SizedBox(
+      height: 58,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: TdSize.sp8,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: TdSize.sp8,
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: td.ac,
+                  borderRadius: BorderRadius.circular(TdSize.rTile),
+                ),
+                child: Icon(TdIcons.refreshCw, size: 15, color: td.onac),
+              ),
+              Text(
+                TodayCopy.syncingStrap(controller.syncProgressPct),
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsBody,
+                  fontWeight: TdWeight.fwBold,
+                  color: td.ink,
+                  height: 18 / TdSize.fsBody,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: TdSize.sp6,
+            children: [
+              for (var index = 0; index < TodayController.syncDotCount; index++)
+                Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: index < controller.syncDots ? td.ink : td.dl,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The banner over a sync that did not finish.
+  Widget _syncFailedBanner() => TdBanner(
+    icon: TdIcons.cloudOff,
+    title: TodayCopy.syncFailed,
+    subtitle: controller.syncFailed == TodaySyncFailure.outOfRange
+        ? TodayCopy.strapOutOfRange
+        : TodayCopy.syncDidNotFinish,
+    actionLabel: TodayCopy.retryAction,
+    onAction: controller.retrySync,
+    size: TdBannerSize.problem,
+  );
 
   /// The banner over the saved page: the strap's low level, or the phone with
   /// no network and the way to try again.
@@ -330,7 +554,19 @@ class TodayView extends GetView<TodayController> {
     TodayPageState? edge,
   }) {
     final evening = controller.isEvening ? _eveningEdge(state, edge) : null;
-    if (evening != null) return evening;
+    final body = evening ?? _body(state, gap);
+    if (controller.syncFailed == null) return body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp10,
+      children: [
+        _syncFailedBanner(),
+        Expanded(child: body),
+      ],
+    );
+  }
+
+  Widget _body(TodayPageState state, double gap) {
     return switch (state) {
       TodayPageState.loading => TodayLoading(controller: controller),
       TodayPageState.failedToLoad => _failed(),

@@ -760,6 +760,7 @@ String? allMetricsDayRoute(AllMetricId id, String dayKey) => switch (id) {
   AllMetricId.heartPoints => Routes.heartPoints(dayKey),
   AllMetricId.activeMinutes => Routes.activeMinutes(dayKey),
   AllMetricId.regularity => Routes.regularity(dayKey),
+  AllMetricId.hrv => Routes.hrvDetailFor(dayKey),
   _ => null,
 };
 

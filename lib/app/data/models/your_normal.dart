@@ -58,16 +58,20 @@ class YourNormalSignal {
 /// Where a reading sits against its usual band.
 enum NormalZone { low, normal, high }
 
-/// The usual band rule: below the band is low, on or inside it is normal and
-/// above it is high. A missing value or a band still building has no zone.
-NormalZone? normalZone(double? value, YourNormalSignal? signal) {
-  final low = signal?.low;
-  final high = signal?.high;
+/// Where [value] sits against a band: below [low] is low, above [high] is
+/// high, and a value on either edge or inside the band is normal.
+///
+/// A missing value or a band still building has no zone.
+NormalZone? zoneOf(double? value, double? low, double? high) {
   if (value == null || low == null || high == null) return null;
   if (value < low) return NormalZone.low;
   if (value > high) return NormalZone.high;
   return NormalZone.normal;
 }
+
+/// The usual band rule for one signal, read from its own edges.
+NormalZone? normalZone(double? value, YourNormalSignal? signal) =>
+    zoneOf(value, signal?.low, signal?.high);
 
 /// `GET /api/your-normal?date=YYYY-MM-DD`: each overnight signal against the
 /// user's own usual band, plus how far the baseline has been built.

@@ -1006,6 +1006,19 @@ class TodayController extends GetxController {
   /// `Mon 30 Nov` for the top bar.
   String get title => _formatDay(selectedDayKey.value, _titleFormat);
 
+  /// The title of the day a header swipe would land on: the day before for a
+  /// drag to the right, the day after for a drag to the left. Today has no day
+  /// after it, so a left drag keeps the title still.
+  String get swipeTargetTitle {
+    final dx = headerSwipe.value;
+    if (dx == 0) return title;
+    if (dx > 0) {
+      return _formatDay(shiftDayKey(selectedDayKey.value, -1), _titleFormat);
+    }
+    if (isTodaySelected) return title;
+    return _formatDay(shiftDayKey(selectedDayKey.value, 1), _titleFormat);
+  }
+
   /// `Sat 28` for the recovery card's day chip.
   String get displayedShortDay => _formatDay(displayedDayKey, _shortDayFormat);
 
@@ -1254,6 +1267,57 @@ class TodayController extends GetxController {
 
   /// Starts the same sync the strip's Sync now button runs.
   Future<void> pullToSync() => syncNow();
+
+  /// True while a sync run is going, so the page can show its progress and a
+  /// second pull starts nothing.
+  bool get syncRunning => _sync.run.value.isRunning;
+
+  /// How far the page has been pulled down for a sync, in logical pixels.
+  final syncPull = 0.0.obs;
+
+  /// Pull depth that arms the release, in logical pixels.
+  static const double pullSyncThreshold = 56;
+
+  /// True once a pull has gone deep enough for a release to sync.
+  bool get pullArmed => syncPull.value >= pullSyncThreshold;
+
+  /// Adds to the pull while the finger moves down.
+  void addSyncPull(double delta) {
+    if (delta <= 0) return;
+    syncPull.value = (syncPull.value + delta).clamp(0.0, 120.0);
+  }
+
+  /// Ends a pull: past the threshold it syncs, otherwise the page springs
+  /// back. A run already going keeps going and nothing starts twice.
+  Future<void> releaseSyncPull() async {
+    final pulled = syncPull.value;
+    syncPull.value = 0;
+    if (pulled < pullSyncThreshold || syncRunning) return;
+    await pullToSync();
+  }
+
+  /// The header swipe in progress, in logical pixels. Positive drags right,
+  /// toward the day before.
+  final headerSwipe = 0.0.obs;
+
+  /// Swipe length that changes the day, in logical pixels.
+  static const double headerSwipeThreshold = 40;
+
+  void startHeaderSwipe() => headerSwipe.value = 0;
+
+  void moveHeaderSwipe(double delta) => headerSwipe.value += delta;
+
+  /// Ends a header swipe: past the threshold it moves one day, and today has
+  /// no day after it.
+  Future<void> endHeaderSwipe() async {
+    final dx = headerSwipe.value;
+    headerSwipe.value = 0;
+    if (dx >= headerSwipeThreshold) {
+      await showPreviousDay();
+    } else if (dx <= -headerSwipeThreshold) {
+      await showNextDay();
+    }
+  }
 
   /// Retries a stopped sync through the same entry.
   Future<void> retrySync() => syncNow();

@@ -417,6 +417,12 @@ class TodayFixture {
   final MockAuth auth = MockAuth();
   final MockBand band = MockBand();
   final MockSync sync = MockSync();
+
+  /// The sync run the page reads; idle when null.
+  Rx<SyncRunSnapshot>? syncRun;
+
+  /// The strap state behind a stopped sync; disconnected when null.
+  Rx<BandSessionSnapshot>? bandState;
   final MockCache cache = MockCache();
   final MockConfig config = MockConfig();
   final MockWindDownReminder reminder = MockWindDownReminder();
@@ -526,10 +532,10 @@ class TodayFixture {
     ).thenAnswer((_) => radio?.stream ?? const Stream<BandRadioState>.empty());
     when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
-    when(() => sync.run).thenReturn(Rx(const SyncRunSnapshot()));
+    when(() => sync.run).thenReturn(syncRun ?? Rx(const SyncRunSnapshot()));
     when(
       () => band.snapshot,
-    ).thenReturn(Rx(const BandSessionSnapshot()));
+    ).thenReturn(bandState ?? Rx(const BandSessionSnapshot()));
     when(() => sleepService.fetchPlan()).thenAnswer((_) async {
       if (planCompleter != null) return planCompleter!.future;
       if (planFail) {

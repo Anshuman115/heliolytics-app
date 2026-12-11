@@ -11,6 +11,7 @@ abstract final class TdIcons {
   static const IconData alertCircle = LucideIcons.alertCircle;
   static const IconData armchair = LucideIcons.armchair;
   static const IconData arrowBigUp = LucideIcons.arrowBigUp;
+  static const IconData arrowDown = LucideIcons.arrowDown;
   static const IconData arrowDownRight = LucideIcons.arrowDownRight;
   static const IconData arrowLeft = LucideIcons.arrowLeft;
   static const IconData arrowRight = LucideIcons.arrowRight;
@@ -88,6 +89,7 @@ abstract final class TdIcons {
   static const IconData minus = LucideIcons.minus;
   static const IconData moon = LucideIcons.moon;
   static const IconData moonStar = LucideIcons.moonStar;
+  static const IconData moveHorizontal = LucideIcons.moveHorizontal;
   static const IconData mountain = LucideIcons.mountain;
   static const IconData mountainSnow = LucideIcons.mountainSnow;
   static const IconData music = LucideIcons.music;
