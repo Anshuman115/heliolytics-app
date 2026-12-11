@@ -65,11 +65,15 @@ import 'package:heliolytics/app/modules/goals/bindings/goals_and_bests_binding.d
 import 'package:heliolytics/app/modules/goals/bindings/goals_binding.dart';
 import 'package:heliolytics/app/modules/goals/views/goals_and_bests_view.dart';
 import 'package:heliolytics/app/modules/goals/views/goals_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/active_minutes_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/heart_points_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/floors_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/on_your_feet_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/active_minutes_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/heart_points_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
@@ -146,6 +150,16 @@ abstract final class AppPages {
       binding: EnergyBinding(),
     ),
     _page(Routes.healthSteps, () => const StepsView(), binding: StepsBinding()),
+    _page(
+      Routes.healthHeartPoints,
+      () => const HeartPointsView(),
+      binding: HeartPointsBinding(),
+    ),
+    _page(
+      Routes.healthActiveMinutes,
+      () => const ActiveMinutesView(),
+      binding: ActiveMinutesBinding(),
+    ),
     _page(
       Routes.healthFloors,
       () => const FloorsView(),
