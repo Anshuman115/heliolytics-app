@@ -1012,11 +1012,14 @@ class ReadyController extends GetxController {
     }
   }
 
-  /// Saves the setup and opens the live screen for this sport.
+  /// Saves the setup and opens the live screen for this sport. A distance
+  /// sport opens the distance live screen; every other family opens the
+  /// modes live screen.
   Future<void> beginWorkout() async {
     await start();
+    final distance = sport.family == SportFamily.distance;
     Get.toNamed<void>(
-      Routes.workoutLive,
+      distance ? Routes.workoutLive : Routes.workoutLiveModes,
       parameters: {Routes.sportParam: sport.id},
     );
   }

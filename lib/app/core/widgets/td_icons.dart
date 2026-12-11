@@ -17,6 +17,7 @@ abstract final class TdIcons {
   static const IconData arrowRightLeft = LucideIcons.arrowRightLeft;
   static const IconData arrowUpRight = LucideIcons.arrowUpRight;
   static const IconData audioWaveform = LucideIcons.audioWaveform;
+  static const IconData award = LucideIcons.award;
   static const IconData backpack = LucideIcons.backpack;
   static const IconData ban = LucideIcons.ban;
   static const IconData batteryFull = LucideIcons.batteryFull;
@@ -43,6 +44,7 @@ abstract final class TdIcons {
   static const IconData cloud = LucideIcons.cloud;
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData compass = LucideIcons.compass;
+  static const IconData database = LucideIcons.database;
   static const IconData delete = LucideIcons.delete;
   static const IconData dog = LucideIcons.dog;
   static const IconData download = LucideIcons.download;
@@ -72,6 +74,7 @@ abstract final class TdIcons {
   static const IconData layers = LucideIcons.layers;
   static const IconData layoutGrid = LucideIcons.layoutGrid;
   static const IconData leaf = LucideIcons.leaf;
+  static const IconData lifeBuoy = LucideIcons.lifeBuoy;
   static const IconData link = LucideIcons.link;
   static const IconData listChecks = LucideIcons.listChecks;
   static const IconData listFilter = LucideIcons.listFilter;
@@ -88,6 +91,7 @@ abstract final class TdIcons {
   static const IconData mountainSnow = LucideIcons.mountainSnow;
   static const IconData music = LucideIcons.music;
   static const IconData notebookPen = LucideIcons.notebookPen;
+  static const IconData palette = LucideIcons.palette;
   static const IconData pause = LucideIcons.pause;
   static const IconData pencil = LucideIcons.pencil;
   static const IconData personStanding = LucideIcons.personStanding;
@@ -111,16 +115,20 @@ abstract final class TdIcons {
   static const IconData share2 = LucideIcons.share2;
   static const IconData shieldAlert = LucideIcons.shieldAlert;
   static const IconData shuffle = LucideIcons.shuffle;
+  static const IconData skipForward = LucideIcons.skipForward;
+  static const IconData slidersHorizontal = LucideIcons.slidersHorizontal;
   static const IconData smartphone = LucideIcons.smartphone;
   static const IconData sparkles = LucideIcons.sparkles;
   static const IconData square = LucideIcons.square;
   static const IconData stethoscope = LucideIcons.stethoscope;
   static const IconData sun = LucideIcons.sun;
+  static const IconData sunMoon = LucideIcons.sunMoon;
   static const IconData sunset = LucideIcons.sunset;
   static const IconData tags = LucideIcons.tags;
   static const IconData target = LucideIcons.target;
   static const IconData thermometer = LucideIcons.thermometer;
   static const IconData timer = LucideIcons.timer;
+  static const IconData trash2 = LucideIcons.trash2;
   static const IconData trees = LucideIcons.trees;
   static const IconData trendingDown = LucideIcons.trendingDown;
   static const IconData trendingUp = LucideIcons.trendingUp;

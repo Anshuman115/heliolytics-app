@@ -23,6 +23,25 @@ class ActiveMinutesHour {
   Map<String, dynamic> toJson() => _$ActiveMinutesHourToJson(this);
 }
 
+/// One day's moderate and vigorous minutes in the seven-day bar row.
+@JsonSerializable()
+class ActiveMinutesDaySplit {
+  const ActiveMinutesDaySplit({
+    required this.dayKey,
+    this.moderate,
+    this.vigorous,
+  });
+
+  final String dayKey;
+  final int? moderate;
+  final int? vigorous;
+
+  factory ActiveMinutesDaySplit.fromJson(Map<String, dynamic> json) =>
+      _$ActiveMinutesDaySplitFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ActiveMinutesDaySplitToJson(this);
+}
+
 /// One day of the rolling seven-day weighted total.
 @JsonSerializable()
 class ActiveMinutesDayTotal {
@@ -48,6 +67,9 @@ class ActiveMinutesDay {
     this.hourly = const [],
     this.total7,
     this.aim = 150,
+    this.fromHrMin,
+    this.aimMetOn,
+    this.days7 = const [],
     this.series30 = const [],
   });
 
@@ -59,6 +81,19 @@ class ActiveMinutesDay {
   final int? total7;
   @JsonKey(defaultValue: 150)
   final int aim;
+
+  /// The minutes of the day that came from heart rate.
+  @JsonKey(includeIfNull: false)
+  final int? fromHrMin;
+
+  /// The day the rolling seven-day total reached the aim.
+  @JsonKey(includeIfNull: false)
+  final String? aimMetOn;
+
+  /// The moderate and vigorous minutes of each of the last seven days,
+  /// oldest first.
+  @JsonKey(defaultValue: <ActiveMinutesDaySplit>[])
+  final List<ActiveMinutesDaySplit> days7;
   @JsonKey(defaultValue: <ActiveMinutesDayTotal>[])
   final List<ActiveMinutesDayTotal> series30;
 

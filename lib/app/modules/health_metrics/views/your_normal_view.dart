@@ -15,6 +15,7 @@ import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_parts.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_parts.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 /// Health metrics › Your normal: each overnight signal against the user's own
 /// usual band, and the 30-night chart of one opened signal.
@@ -33,7 +34,10 @@ class YourNormalView extends GetView<YourNormalController> {
             const _BackBar(),
             ..._content(state),
             const Spacer(),
-            const TdNav(active: NavTab.trends),
+            TdNav(
+              active: NavTab.trends,
+              onTap: (tab) => Get.find<ShellNavController>().open(tab),
+            ),
           ],
         ),
       );

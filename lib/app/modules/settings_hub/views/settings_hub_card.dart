@@ -1,0 +1,94 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_controller.dart';
+import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_copy.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+
+/// The four area rows, in Pen's order: Preferences, Data, Help, About.
+class SettingsHubCard extends StatelessWidget {
+  const SettingsHubCard({
+    super.key,
+    required this.controller,
+    required this.state,
+  });
+
+  final SettingsHubController controller;
+  final SettingsHubPageState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final loading = state == SettingsHubPageState.loading;
+    final offline = state == SettingsHubPageState.offline;
+    final valueColor = offline ? colors.dim : colors.mut;
+    final preferencesFailed =
+        state == SettingsHubPageState.warning && controller.preferencesFailed;
+    final dataWarning =
+        state == SettingsHubPageState.warning && controller.additionalFixes > 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp6,
+        horizontal: TdSize.sp18,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        children: [
+          TdAreaRow(
+            icon: TdIcons.slidersHorizontal,
+            label: SettingsHubCopy.preferences,
+            value: loading
+                ? null
+                : SettingsHubCopy.preferencesValue(
+                    units: controller.units,
+                    timeFormat: controller.timeFormat,
+                    weekStart: controller.weekStart,
+                  ),
+            valueColor: preferencesFailed ? colors.acx : valueColor,
+            warning: preferencesFailed,
+            loading: loading,
+            skeletonWidth: 130,
+            first: true,
+            onTap: loading ? null : () => Get.toNamed<void>(Routes.preferences),
+          ),
+          TdAreaRow(
+            icon: TdIcons.database,
+            label: SettingsHubCopy.data,
+            value: SettingsHubCopy.dataValue,
+            valueColor: dataWarning ? colors.acx : valueColor,
+            warning: dataWarning,
+            loading: loading,
+            skeletonWidth: 100,
+          ),
+          TdAreaRow(
+            icon: TdIcons.lifeBuoy,
+            label: SettingsHubCopy.help,
+            value: SettingsHubCopy.helpValue,
+            valueColor: valueColor,
+            loading: loading,
+            skeletonWidth: 120,
+          ),
+          TdAreaRow(
+            icon: TdIcons.info,
+            label: SettingsHubCopy.about,
+            value: loading
+                ? null
+                : SettingsHubCopy.aboutValue(controller.version),
+            valueColor: valueColor,
+            loading: loading,
+            skeletonWidth: 90,
+          ),
+        ],
+      ),
+    );
+  }
+}

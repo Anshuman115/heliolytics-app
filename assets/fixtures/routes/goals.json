@@ -1,0 +1,21 @@
+{
+  "steps": 11000,
+  "sleepMin": 465,
+  "activeHours": 10,
+  "workoutsPerWeek": 4,
+  "activeKcal": 400,
+  "limits": {
+    "steps": { "min": 1000, "max": 50000, "step": 500 },
+    "sleepMin": { "min": 300, "max": 720, "step": 15 },
+    "activeHours": { "min": 1, "max": 24, "step": 1 },
+    "workoutsPerWeek": { "min": 1, "max": 14, "step": 1 },
+    "activeKcal": { "min": 100, "max": 2000, "step": 50 }
+  },
+  "suggested": {
+    "steps": 11000,
+    "sleepMin": 465,
+    "activeHours": 10,
+    "workoutsPerWeek": 4,
+    "activeKcal": 450
+  }
+}

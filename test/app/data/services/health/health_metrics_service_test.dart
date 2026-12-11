@@ -10,7 +10,9 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
@@ -154,6 +156,10 @@ final _cases = <_RouteCase>[
       'sources': [
         {'kind': 'workout', 'label': 'Outdoor run', 'points': 11},
       ],
+      'days7': [
+        {'dayKey': '2026-11-30', 'points': 12},
+        {'dayKey': _dayKey, 'points': 38},
+      ],
       'series30': [
         {'dayKey': '2026-11-07', 'total7': 74},
       ],
@@ -164,11 +170,16 @@ final _cases = <_RouteCase>[
       expect(day.points, 38);
       expect(day.total7, 86);
       expect(day.sources.single.points, 11);
+      expect(day.days7, hasLength(2));
+      expect(day.days7.last.dayKey, _dayKey);
+      expect(day.days7.last.points, 38);
     },
     checkFixture: (value) {
       final day = value as HeartPointsDay;
       expect(day.points, 14);
       expect(day.aim, 100);
+      expect(day.days7, hasLength(7));
+      expect(day.days7.last.points, 14);
     },
   ),
   _RouteCase(
@@ -184,6 +195,12 @@ final _cases = <_RouteCase>[
       ],
       'total7': 164,
       'aim': 150,
+      'fromHrMin': 9,
+      'aimMetOn': _dayKey,
+      'days7': [
+        {'dayKey': '2026-11-30', 'moderate': 20, 'vigorous': 4},
+        {'dayKey': _dayKey, 'moderate': 38, 'vigorous': 8},
+      ],
       'series30': [
         {'dayKey': '2026-11-07', 'total7': 140},
       ],
@@ -195,12 +212,18 @@ final _cases = <_RouteCase>[
       expect(day.vigorous, 8);
       expect(day.total7, 164);
       expect(day.hourly.single.hour, 7);
+      expect(day.fromHrMin, 9);
+      expect(day.aimMetOn, _dayKey);
+      expect(day.days7.last.vigorous, 8);
     },
     checkFixture: (value) {
       final day = value as ActiveMinutesDay;
       expect(day.moderate, 38);
       expect(day.vigorous, 12);
       expect(day.aim, 150);
+      expect(day.fromHrMin, 12);
+      expect(day.aimMetOn, '2026-12-05');
+      expect(day.days7, hasLength(7));
     },
   ),
   _RouteCase(
@@ -231,6 +254,88 @@ final _cases = <_RouteCase>[
       final day = value as DistanceDay;
       expect(day.totalM, 7340);
       expect(day.totals30, hasLength(2));
+    },
+  ),
+  _RouteCase(
+    name: 'on your feet',
+    path: HealthMetricsService.onYourFeetPath,
+    fixture: 'on-your-feet',
+    response: {
+      'dayKey': _dayKey,
+      'totals': {
+        'walkMin': 140,
+        'standMin': 420,
+        'runMin': 10,
+        'sitMin': 330,
+        'onFeetMin': 570,
+        'longestSitMin': 95,
+        'longestSitStartedAt': '2026-12-06T09:15:00Z',
+        'longSit': true,
+      },
+      'coverage': {'recordedMin': 900, 'offWristMin': 60},
+      'offWrist': [
+        {
+          'startedAt': '2026-12-06T07:00:00Z',
+          'endedAt': '2026-12-06T08:00:00Z',
+        },
+      ],
+      'hourly': [
+        {'hour': 7, 'runMin': 0, 'walkMin': 15, 'standMin': 30, 'sitMin': 0},
+      ],
+    },
+    fetch: (service) => service.fetchOnYourFeet(_dayKey),
+    checkServed: (value) {
+      final day = value as OnYourFeetDay;
+      expect(day.totals?.onFeetMin, 570);
+      expect(day.totals?.longestSitMin, 95);
+      expect(day.totals?.longSit, isTrue);
+      expect(day.coverage?.recordedMin, 900);
+      expect(day.offWrist.single.endedAt, DateTime.utc(2026, 12, 6, 8));
+      expect(day.hourly.single.standMin, 30);
+    },
+    checkFixture: (value) {
+      final day = value as OnYourFeetDay;
+      expect(day.totals?.walkMin, 130);
+      expect(day.totals?.longSit, isFalse);
+      expect(day.hourly, hasLength(24));
+      expect(day.offWrist.single.startedAt, DateTime.utc(2026, 11, 30, 7, 30));
+    },
+  ),
+  _RouteCase(
+    name: 'floors',
+    path: HealthMetricsService.floorsPath,
+    fixture: 'floors',
+    response: {
+      'dayKey': _dayKey,
+      'total': 3,
+      'goal': 10,
+      'goalMetAt': null,
+      'asOfAt': '2026-12-06T09:40:00Z',
+      'hourly': [
+        {'hour': 8, 'floors': 2},
+        {'hour': 9, 'floors': 1},
+      ],
+      'totals30': [
+        {'dayKey': '2026-11-07', 'floors': 9, 'classification': 'close'},
+      ],
+    },
+    fetch: (service) => service.fetchFloors(_dayKey),
+    checkServed: (value) {
+      final day = value as FloorsDay;
+      expect(day.total, 3);
+      expect(day.goal, 10);
+      expect(day.goalMetAt, isNull);
+      expect(day.asOfAt, DateTime.utc(2026, 12, 6, 9, 40));
+      expect(day.hourly, hasLength(2));
+      expect(day.totals30.single.classification, 'close');
+    },
+    checkFixture: (value) {
+      final day = value as FloorsDay;
+      expect(day.total, 12);
+      expect(day.goal, 10);
+      expect(day.goalMetAt, DateTime.utc(2026, 11, 30, 4, 12));
+      expect(day.hourly, hasLength(24));
+      expect(day.totals30, hasLength(4));
     },
   ),
 ];
@@ -332,6 +437,8 @@ const _assets = [
   'assets/fixtures/routes/heart-points.json',
   'assets/fixtures/routes/active-minutes.json',
   'assets/fixtures/routes/distance.json',
+  'assets/fixtures/routes/floors.json',
+  'assets/fixtures/routes/on-your-feet.json',
 ];
 
 class _MemoryBundle extends CachingAssetBundle {

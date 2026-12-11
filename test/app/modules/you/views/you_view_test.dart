@@ -280,9 +280,7 @@ void main() {
         getPages: [
           GetPage<void>(
             name: '/start',
-            page: () => Scaffold(
-              body: YouMenuCard(controller: controller),
-            ),
+            page: () => Scaffold(body: YouMenuCard(controller: controller)),
           ),
           GetPage<void>(
             name: Routes.authKey,
@@ -297,5 +295,35 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('auth key'), findsOneWidget);
+  });
+
+  testWidgets('the goals pill opens the goals sheet', (tester) async {
+    YouFixture.loaded().put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: '/start',
+        getPages: [
+          GetPage<void>(
+            name: '/start',
+            page: () => SizedBox.fromSize(
+              size: const Size(360, 760),
+              child: themed(TdMode.light, TdDayState.on, const YouView()),
+            ),
+          ),
+          GetPage<void>(name: Routes.goals, page: () => const Text('goals')),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Goals'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.goals);
+    expect(find.text('goals'), findsOneWidget);
   });
 }

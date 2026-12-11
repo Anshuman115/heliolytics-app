@@ -16,10 +16,10 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 class TodayTabView extends StatefulWidget {
   const TodayTabView({super.key, this.onOpenSettings, this.onOpenActivity});
 
-  /// The shell's way into Cloud API settings.
+  /// The shell's way into Cloud API settings: the You tab.
   final VoidCallback? onOpenSettings;
 
-  /// The shell's way into the activity tab.
+  /// The way to start a workout from an empty day: the sport chooser.
   final VoidCallback? onOpenActivity;
 
   @override

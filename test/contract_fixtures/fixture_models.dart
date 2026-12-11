@@ -3,14 +3,19 @@ import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
+import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
+import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
+import 'package:heliolytics/app/data/models/morning_summary.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
+import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
@@ -95,6 +100,10 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: SleepPlan.fromJson,
     toJson: (plan) => (plan as SleepPlan).toJson(),
   ),
+  'routes/morning-summary': (
+    fromJson: MorningSummary.fromJson,
+    toJson: (model) => (model as MorningSummary).toJson(),
+  ),
   'routes/profile': (
     fromJson: UserProfileDetails.fromJson,
     toJson: (model) => (model as UserProfileDetails).toJson(),
@@ -126,5 +135,21 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/distance': (
     fromJson: DistanceDay.fromJson,
     toJson: (model) => (model as DistanceDay).toJson(),
+  ),
+  'routes/goals': (
+    fromJson: Goals.fromJson,
+    toJson: (model) => (model as Goals).toJson(),
+  ),
+  'routes/rewards': (
+    fromJson: Rewards.fromJson,
+    toJson: (model) => (model as Rewards).toJson(),
+  ),
+  'routes/floors': (
+    fromJson: FloorsDay.fromJson,
+    toJson: (model) => (model as FloorsDay).toJson(),
+  ),
+  'routes/on-your-feet': (
+    fromJson: OnYourFeetDay.fromJson,
+    toJson: (model) => (model as OnYourFeetDay).toJson(),
   ),
 };

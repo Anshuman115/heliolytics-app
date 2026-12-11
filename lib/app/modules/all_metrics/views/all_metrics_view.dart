@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/all_metrics/controllers/all_metrics_controller.dart';
 import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_copy.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Today › All metrics: every metric for the day in five groups, with search,
@@ -20,26 +21,20 @@ class AllMetricsView extends GetView<AllMetricsController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(TdSize.rScreen),
-        child: ColoredBox(
-          color: context.td.bg,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp18,
-              TdSize.sp16,
-              TdSize.sp16,
-              TdSize.sp16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                _head(context, state),
-                Expanded(child: _body(context, state)),
-              ],
-            ),
-          ),
+      return TdScreen(
+        padding: const EdgeInsets.fromLTRB(
+          TdSize.sp18,
+          TdSize.sp16,
+          TdSize.sp16,
+          TdSize.sp16,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            _head(context, state),
+            Expanded(child: _body(context, state)),
+          ],
         ),
       );
     });
@@ -320,10 +315,11 @@ class AllMetricsView extends GetView<AllMetricsController> {
         controller.query.value.trim().isNotEmpty &&
         controller.visibleGroups.length == 1 &&
         controller.visibleGroups.first.rows.length == 1;
-    final route = _routeFor(id);
+    final route = allMetricsDayRoute(id, controller.selectedDayKey);
+    final trend = _trendId(id);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: route == null ? null : () => Get.toNamed<void>(route),
+      onTap: route == null && trend == null ? null : () => _open(id),
       child: SizedBox(
         height: TdSize.sp40,
         child: Row(
@@ -724,24 +720,48 @@ class AllMetricsView extends GetView<AllMetricsController> {
   Widget _keyboard(BuildContext context) =>
       _AllMetricsKeyboard(controller: controller);
 
-  String? _routeFor(AllMetricId id) => switch (id) {
-    AllMetricId.recovery ||
-    AllMetricId.recoveryTime => Routes.recovery(controller.selectedDayKey),
-    AllMetricId.sleep => Routes.metric(controller.selectedDayKey, 'sleep'),
-    AllMetricId.regularity => Routes.regularity(controller.selectedDayKey),
-    AllMetricId.calories => Routes.metric(controller.selectedDayKey, 'calories'),
-    AllMetricId.load => Routes.metric(controller.selectedDayKey, 'load'),
-    AllMetricId.heartRate =>
-      Routes.metric(controller.selectedDayKey, 'heartRate'),
-    AllMetricId.restingHr => Routes.metric(controller.selectedDayKey, 'rhr'),
-    AllMetricId.hrv => Routes.metric(controller.selectedDayKey, 'hrv'),
-    AllMetricId.spo2 => Routes.metric(controller.selectedDayKey, 'spo2'),
-    AllMetricId.skinTemp => Routes.metric(controller.selectedDayKey, 'temp'),
-    AllMetricId.breath => Routes.metric(controller.selectedDayKey, 'breath'),
-    AllMetricId.stress => Routes.stress(controller.selectedDayKey),
+  /// The Trends link id the old metric page used for the row.
+  String? _trendId(AllMetricId id) => switch (id) {
+    AllMetricId.sleep => 'sleep',
+    AllMetricId.calories => 'calories',
+    AllMetricId.load => 'load',
+    AllMetricId.heartRate => 'heartRate',
+    AllMetricId.restingHr => 'rhr',
+    AllMetricId.hrv => 'hrv',
+    AllMetricId.spo2 => 'spo2',
+    AllMetricId.skinTemp => 'temp',
+    AllMetricId.breath => 'breath',
     _ => null,
   };
+
+  void _open(AllMetricId id) {
+    final route = allMetricsDayRoute(id, controller.selectedDayKey);
+    if (route != null) {
+      Get.toNamed<void>(route);
+      return;
+    }
+    final trend = _trendId(id);
+    if (trend == null) return;
+    Get.find<ShellNavController>().open(
+      NavTab.trends,
+      metric: trend,
+      dayKey: controller.selectedDayKey,
+    );
+  }
 }
+
+/// The day page a row opens for [dayKey], or null when the row is a Trends
+/// link or has no detail page yet.
+String? allMetricsDayRoute(AllMetricId id, String dayKey) => switch (id) {
+  AllMetricId.recovery || AllMetricId.recoveryTime => Routes.recovery(dayKey),
+  AllMetricId.energy => Routes.energy(dayKey),
+  AllMetricId.steps => Routes.steps(dayKey),
+  AllMetricId.stress => Routes.stress(dayKey),
+  AllMetricId.heartPoints => Routes.heartPoints(dayKey),
+  AllMetricId.activeMinutes => Routes.activeMinutes(dayKey),
+  AllMetricId.regularity => Routes.regularity(dayKey),
+  _ => null,
+};
 
 TextStyle _sans(
   double size,

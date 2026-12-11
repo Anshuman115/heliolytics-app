@@ -1,11 +1,13 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
 import 'trends_copy.dart';
@@ -84,7 +86,9 @@ class TrendsUnknownMetric extends StatelessWidget {
                         ),
                         TdPill(
                           label: TrendsCopy.unknownPill(
-                            controller.initialMetric ?? TrendsCopy.unknownName,
+                            controller.unknownLinkName.value ??
+                                controller.initialMetric ??
+                                TrendsCopy.unknownName,
                           ),
                           tone: PillTone.well,
                         ),
@@ -98,7 +102,10 @@ class TrendsUnknownMetric extends StatelessWidget {
                   ),
                 ),
               ),
-              const TdNav(active: NavTab.trends),
+              TdNav(
+                active: NavTab.trends,
+                onTap: (tab) => Get.find<ShellNavController>().open(tab),
+              ),
             ],
           ),
         ),

@@ -34,6 +34,11 @@ abstract final class HealthMetricsCopy {
     'Steps',
     'Distance',
   ];
+  static const List<String> floorsSwitcher = [
+    'Calories',
+    'Floors',
+    'Distance',
+  ];
   static const int switcherSelected = 1;
 
   static const List<String> periods = ['Day', 'W', 'M', '6M', 'Y'];
@@ -42,6 +47,7 @@ abstract final class HealthMetricsCopy {
   // Hero captions.
   static const String energyLabel = 'ENERGY';
   static const String stepsLabel = 'STEPS';
+  static const String floorsLabel = 'FLOORS';
   static const String nowLabel = 'NOW';
   static const String atLabel = 'AT';
   static const String byLabel = 'BY';
@@ -60,6 +66,12 @@ abstract final class HealthMetricsCopy {
       clock == null ? stepsLabel : '$stepsLabel$dot$atLabel $clock';
 
   static String stepsTodayCaption() => '$stepsLabel$dot$todayLabel';
+
+  static String floorsCaption(String? clock) =>
+      clock == null ? floorsLabel : '$floorsLabel$dot$byLabel $clock';
+
+  /// The unit beside the floors number.
+  static const String floorsUnit = 'floors';
 
   static String dayHeader(String dayLabel) => '$dayOpen$dayLabel$dayClose';
 
@@ -108,7 +120,6 @@ abstract final class HealthMetricsCopy {
   static const String stressPart = 'Stress';
   static const String awakePart = 'Awake';
   static const String mostlyPrefix = 'Mostly ';
-  static const String gotIt = 'Got it';
 
   // Notices.
   static const String energyUnavailable = 'Energy unavailable';
@@ -122,6 +133,17 @@ abstract final class HealthMetricsCopy {
   static const String showingSyncPrefix = 'Showing the ';
   static const String showingSyncSuffix = ' sync';
   static const String lastSeenPrefix = 'last seen ';
+
+  // Floors body.
+  static const String flatDay = 'flat day';
+  static const String noFloorsRecorded = 'No floors counted yet';
+  static const String floorsUnavailable = 'Floors unavailable';
+
+  static String floorsCount(int floors) => _thousands(floors);
+
+  /// `12 of 10`, the day's total against its goal.
+  static String floorsOfGoal(int total, int goal) =>
+      '${_thousands(total)} of ${_thousands(goal)}';
 
   // Steps body.
   static const String noStepsRecorded = 'No steps recorded';
@@ -156,6 +178,90 @@ abstract final class HealthMetricsCopy {
   /// `−26`, the minus sign Pen uses for a drain figure.
   static String signedDown(int value) => '\u2212${value.abs()}';
 
+  // Heart points and Active minutes.
+  static const List<String> heartPointsSwitcher = [
+    'Steps',
+    'Heart pts',
+    'Active min',
+  ];
+  static const List<String> activeMinutesSwitcher = [
+    'Heart pts',
+    'Active min',
+    'VO2 max',
+  ];
+
+  /// The week tab the two rows open on; the day tab sits left of it.
+  static const int periodWeek = 1;
+  static const int periodDay = 0;
+
+  static const String heartPointsLabel = 'HEART POINTS';
+  static const String activeMinutesLabel = 'ACTIVE MIN';
+  static const String lastSevenDays = 'LAST 7 DAYS';
+  static const String pts = 'pts';
+  static const String min = 'min';
+  static const String byDay = 'BY DAY';
+
+  /// The chart legends: the two parts of an active minute bar, in the week
+  /// strip and in the day's hours.
+  static const String moderatePart = 'Moderate';
+  static const String vigorousTwiceLabel = 'Vigorous \u00d72';
+  static const String briskPart = 'Brisk';
+  static const String hardTwiceLabel = 'Hard \u00d72';
+
+  static const String hardMinutesCountTwice = 'Hard minutes count twice';
+  static const String noPointsInSevenDays = 'No points in 7 days';
+  static const String raiseHeartRate = 'Raise your heart rate to earn.';
+  static const String noActiveMinutes = 'No active minutes';
+  static const String moveToEarn = 'Move to earn them.';
+  static const String chipAimMet = 'Aim met';
+  static const String pointsUnavailable = 'Points unavailable';
+  static const String minutesUnavailable = 'Minutes unavailable';
+
+  // The sources sheet.
+  static const String sourcesTitle = 'Sources';
+  static const String harderMinutesEarnMore = 'Harder minutes earn more';
+  static const String gotIt = 'Got it';
+  static const String briskFigure = 'BRISK';
+  static const String hardFigure = 'HARD';
+  static const String fromHrFigure = 'FROM HR';
+
+  /// `86 · LAST 7 DAYS`, the week hero's caption.
+  static String weekCaption(String label) => '$label$dot$lastSevenDays';
+
+  static String todayCaption(String label) => '$label$dot$todayLabel';
+
+  /// `HEART POINTS · AT 09:40`, the saved copy's caption.
+  static String savedCaption(String label, String? clock) =>
+      clock == null ? label : '$label$dot$atLabel $clock';
+
+  /// `14 to go`, the points or minutes still needed for the aim.
+  static String toGo(int gap) => '$gap to go';
+
+  /// `Aim 100`, the chip on a week with nothing to measure yet.
+  static String aimChip(int aim) => 'Aim $aim';
+
+  /// `Aim 100 a week`, the chart's scale label.
+  static String aimLabel(int aim) => 'Aim $aim a week';
+
+  /// `86 of 100`, the week's progress.
+  static String of(int total, int aim) => '$total of $aim';
+
+  /// `Met on Sunday`.
+  static String metOn(String weekday) => 'Met on $weekday';
+
+  /// `Tue's 12 drop off tomorrow`.
+  static String dropOff(String weekday, int points) =>
+      "$weekday's $points drop off tomorrow";
+
+  /// `9 hard`, the day detail's vigorous chip.
+  static String hardChip(int minutes) => '$minutes hard';
+
+  /// `14 min`, a figure tile's value.
+  static String minutesValue(int minutes) => '$minutes $min';
+
+  /// `Aim for 100 every week`, the sources sheet's second line.
+  static String aimEveryWeek(int aim) => 'Aim for $aim every week';
+
   /// The saved copy is drawn lighter than a live read.
   static const double cachedFade = 0.5;
 
@@ -164,4 +270,48 @@ abstract final class HealthMetricsCopy {
   static final NumberFormat _grouped = NumberFormat.decimalPattern('en_US');
 
   static String _thousands(int value) => _grouped.format(value);
+}
+
+/// Every word and number format on the Health metrics › On your feet row.
+/// Pen's frames for `health-metrics/on-your-feet` carry the text; the
+/// controller carries the numbers and the rules.
+abstract final class OnYourFeetCopy {
+  /// The metric switcher: this row and the two neighbours Pen draws.
+  static const List<String> switcher = ['Floors', 'On your feet', 'VO2 max'];
+
+  static const String caption = 'TODAY';
+  static const String unit = 'on your feet';
+  static const String chipLongSit = 'Long sit';
+
+  // The four posture rows under the chart.
+  static const String rowWalking = 'Walking';
+  static const String rowStanding = 'Standing';
+  static const String rowRunning = 'Running';
+  static const String rowSitting = 'Sitting';
+
+  // The chart legend.
+  static const String legendRun = 'Run';
+  static const String legendWalk = 'Walk';
+  static const String legendStand = 'Stand';
+  static const String legendSit = 'Sit';
+
+  static const String unavailable = 'On your feet unavailable';
+  static const String empty = 'No posture data yet';
+
+  static const String longestSitPrefix = 'Longest sit ';
+  static const String offWristPrefix = 'Off wrist ';
+
+  /// `9h 40m`, `6h 05m`, `12m`, `0m`: the durations Pen writes.
+  static String duration(int minutes) {
+    if (minutes < 60) return '${minutes}m';
+    final hours = minutes ~/ 60;
+    final rest = (minutes % 60).toString().padLeft(2, '0');
+    return '${hours}h ${rest}m';
+  }
+
+  static String longestSit(String duration, String clock) =>
+      '$longestSitPrefix$duration${HealthMetricsCopy.dot}$clock';
+
+  static String offWrist(String start, String end) =>
+      '$offWristPrefix$start-$end';
 }

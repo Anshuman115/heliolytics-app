@@ -3,12 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
-import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
-import 'package:heliolytics/app/core/widgets/td_screen.dart';
-import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/regularity_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
@@ -25,24 +21,12 @@ class RegularityView extends GetView<RegularityController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return TdScreen(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: TdSize.sp10,
-          children: [
-            TdTopBar(
-              kind: TopBarKind.trends,
-              title: HealthMetricsCopy.pageTitle,
-              status: _status(state),
-              statusDotColor: _muted(state) ? context.td.dim : null,
-            ),
-            const MetricSwitcher(labels: RegularityCopy.switcher),
-            const MetricPeriodControl(selected: 1, dayLocked: true),
-            _content(state),
-            const Spacer(),
-            const TdNav(active: NavTab.trends),
-          ],
-        ),
+      return HealthMetricsShell(
+        status: _status(state),
+        statusMuted: _muted(state),
+        switcher: RegularityCopy.switcher,
+        period: const MetricPeriodControl(selected: 1, dayLocked: true),
+        content: _content(state),
       );
     });
   }

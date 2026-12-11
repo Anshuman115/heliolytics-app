@@ -25,6 +25,7 @@ void main() {
       final session = recording.session;
 
       expect(session.sportId, 'run');
+      expect(session.sportFamily, WorkoutSportFamily.distance);
       expect(session.state, WorkoutSessionState.recording);
       expect(
         session.startedAt,
@@ -104,6 +105,56 @@ void main() {
       expect(session.gps, isEmpty);
     });
 
+    test('seeds the mode values from the capability fixture', () async {
+      final clock = TestClock();
+      final recording = await _recorder(clock).start('strength');
+      final session = recording.session;
+      final startedAt = clock.now.subtract(const Duration(seconds: 1476));
+
+      expect(session.sportFamily, WorkoutSportFamily.strength);
+      expect(recording.startBpm, 76);
+      expect(recording.peakBpm, 176);
+      expect(recording.zoneMinutes, [1, 3, 12, 7, 2]);
+      expect(recording.exercise, 'Bench press');
+      expect(session.effort, 3);
+      expect(session.peakHrByRound.map((peak) => peak.bpm), [
+        162,
+        168,
+        172,
+        176,
+      ]);
+      expect(session.events.map((event) => event.type), [
+        WorkoutEventType.rep,
+        WorkoutEventType.rep,
+        WorkoutEventType.set,
+        WorkoutEventType.set,
+        WorkoutEventType.round,
+        WorkoutEventType.round,
+        WorkoutEventType.round,
+        WorkoutEventType.round,
+        WorkoutEventType.period,
+      ]);
+
+      final set = session.events[2];
+      expect(set.n, 1);
+      expect(set.reps, 10);
+      expect(set.kg, 60);
+      expect(set.durationSec, 48);
+      expect(set.at, startedAt.add(const Duration(seconds: 48)));
+    });
+
+    test('leaves out a mark the session has not reached yet', () async {
+      final clock = TestClock();
+      final recording = await _recorder(
+        clock,
+        fixture: recordingFixture(finding: true),
+      ).start('run');
+
+      expect(recording.session.events.map((event) => event.type), [
+        WorkoutEventType.period,
+      ]);
+    });
+
     test('throws when the capability fixture is missing', () async {
       final service = WorkoutRecorderService(
         fixtures: FixtureStore(bundle: MemoryBundle({})),
@@ -178,6 +229,86 @@ void main() {
 
       final lap = await service.lap();
       expect(lap?.session.laps, hasLength(3));
+    });
+  });
+
+  group('plan and marks', () {
+    test('sets the plan the session follows', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('strength');
+
+      final recording = await service.setPlan(
+        const WorkoutSessionPlan(sets: 4, restSec: 90, exercise: 'Bench press'),
+      );
+      final session = recording!.session;
+
+      expect(session.plan?.sets, 4);
+      expect(session.plan?.restSec, 90);
+      expect(session.plan?.exercise, 'Bench press');
+      expect(session.elapsedSec, 1476);
+      expect(session.state, WorkoutSessionState.recording);
+    });
+
+    test('a plan before start is not kept', () async {
+      final service = _recorder(TestClock());
+      expect(await service.setPlan(const WorkoutSessionPlan(sets: 3)), isNull);
+    });
+
+    test('numbers marks of each kind separately', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('strength');
+
+      await service.mark(WorkoutEventType.rep, at: clock.now);
+      final recording = await service.mark(
+        WorkoutEventType.round,
+        at: clock.now,
+      );
+      final session = recording!.session;
+
+      List<int> numbers(WorkoutEventType type) => [
+        for (final event in session.events)
+          if (event.type == type) event.n,
+      ];
+      expect(numbers(WorkoutEventType.rep), [1, 2, 3]);
+      expect(numbers(WorkoutEventType.round), [1, 2, 3, 4, 5]);
+      expect(numbers(WorkoutEventType.set), [1, 2]);
+      expect(session.events.last.n, 5);
+      expect(session.events.last.at, clock.now);
+    });
+
+    test('records a set with its reps, weight and length', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('strength');
+
+      final recording = await service.mark(
+        WorkoutEventType.set,
+        reps: 12,
+        kg: 62,
+        durationSec: 40,
+        at: clock.now,
+      );
+      final set = recording!.session.events.last;
+
+      expect(set.n, 3);
+      expect(set.reps, 12);
+      expect(set.kg, 62);
+      expect(set.durationSec, 40);
+      expect(set.at, clock.now);
+    });
+
+    test('a mark while paused is not recorded', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('strength');
+      await service.pause();
+      final before = service.session!.events.length;
+
+      await service.mark(WorkoutEventType.rep, at: clock.now);
+
+      expect(service.session!.events, hasLength(before));
     });
   });
 

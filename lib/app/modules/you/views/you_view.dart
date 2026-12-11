@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_baselines_card.dart';
 import 'package:heliolytics/app/modules/you/views/you_copy.dart';
@@ -15,6 +16,7 @@ import 'package:heliolytics/app/modules/you/views/you_menu_card.dart';
 import 'package:heliolytics/app/modules/you/views/you_profile_hero.dart';
 import 'package:heliolytics/app/modules/you/views/you_records_card.dart';
 import 'package:heliolytics/app/modules/you/views/you_strap_card.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// You & settings › You: the profile, the 30-day baselines and records, the
 /// two entries, the strap row and the settings list.
@@ -48,15 +50,21 @@ class YouView extends GetView<YouController> {
                     status: YouCopy.batteryPercent(
                       controller.batteryPercent.value,
                     ),
+                    onSettings: () => Get.toNamed<void>(Routes.settings),
                   ),
                   if (banner != null) banner,
                   YouProfileHero(controller: controller),
                   YouBaselinesCard(controller: controller),
                   YouRecordsCard(controller: controller),
-                  const YouEntryPills(),
+                  YouEntryPills(
+                    onGoals: () => Get.toNamed<void>(Routes.goals),
+                  ),
                   YouStrapCard(controller: controller),
                   YouMenuCard(controller: controller),
-                  const TdNav(active: NavTab.you),
+                  TdNav(
+                    active: NavTab.you,
+                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                  ),
                 ],
               ),
             ),

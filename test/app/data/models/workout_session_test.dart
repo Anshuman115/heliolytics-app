@@ -7,6 +7,7 @@ void main() {
     final session = WorkoutSession(
       id: 'act_01K',
       sportId: 'run',
+      sportFamily: WorkoutSportFamily.distance,
       state: WorkoutSessionState.paused,
       startedAt: DateTime.utc(2026, 12, 6, 17, 31),
       endedAt: DateTime.utc(2026, 12, 6, 17, 52),
@@ -14,6 +15,29 @@ void main() {
       paceSecPerKm: 348,
       elapsedSec: 432,
       steps: 3020,
+      plan: const WorkoutSessionPlan(
+        sets: 3,
+        reps: 10,
+        restSec: 90,
+        exercise: 'Bench press',
+      ),
+      events: [
+        WorkoutSessionEvent(
+          type: WorkoutEventType.set,
+          n: 1,
+          at: DateTime.utc(2026, 12, 6, 18, 2),
+          reps: 10,
+          kg: 40,
+          durationSec: 48,
+        ),
+        WorkoutSessionEvent(
+          type: WorkoutEventType.round,
+          n: 2,
+          at: DateTime.utc(2026, 12, 6, 18, 5),
+        ),
+      ],
+      peakHrByRound: const [WorkoutRoundPeak(round: 1, bpm: 162)],
+      effort: 3,
       laps: [
         WorkoutLap(
           n: 1,
@@ -55,14 +79,59 @@ void main() {
     final json = session.toJson();
 
     expect(json['id'], isNull);
+    expect(json['sportFamily'], isNull);
     expect(json['state'], 'recording');
     expect(json['startedAt'], '2026-12-06T17:31:00.000Z');
     expect(json['distanceM'], isNull);
     expect(json['elapsedSec'], isNull);
     expect(json['steps'], isNull);
+    expect(json['plan'], isNull);
+    expect(json['effort'], isNull);
+    expect(json['events'], isEmpty);
+    expect(json['peakHrByRound'], isEmpty);
     expect(json['laps'], isEmpty);
     expect(json['pauses'], isEmpty);
     expect(json['gps'], isEmpty);
+  });
+
+  test('the request body carries the plan, the events and the peaks', () {
+    final session = WorkoutSession(
+      id: 'act_01K',
+      sportId: 'strength',
+      sportFamily: WorkoutSportFamily.strength,
+      state: WorkoutSessionState.recording,
+      startedAt: DateTime.utc(2026, 12, 6, 18, 0),
+      plan: const WorkoutSessionPlan(sets: 3, reps: 10, restSec: 90),
+      events: [
+        WorkoutSessionEvent(
+          type: WorkoutEventType.set,
+          n: 1,
+          at: DateTime.utc(2026, 12, 6, 18, 2),
+          reps: 10,
+          kg: 40,
+        ),
+      ],
+      peakHrByRound: const [WorkoutRoundPeak(round: 1, bpm: 162)],
+      effort: 7,
+    );
+
+    final body = session.toRequestJson('w_01K');
+
+    expect(body['sportFamily'], 'strength');
+    expect(body['plan'], {'sets': 3, 'reps': 10, 'restSec': 90});
+    expect(body['events'], [
+      {
+        'type': 'set',
+        'n': 1,
+        'at': '2026-12-06T18:02:00.000Z',
+        'reps': 10,
+        'kg': 40,
+      },
+    ]);
+    expect(body['peakHrByRound'], [
+      {'round': 1, 'bpm': 162},
+    ]);
+    expect(body['effort'], 7);
   });
 
   test(
