@@ -24,6 +24,9 @@ ActivityMetric _$ActivityMetricFromJson(Map<String, dynamic> json) =>
       maxHr: (json['maxHr'] as num?)?.toInt(),
       minHr: (json['minHr'] as num?)?.toInt(),
       steps: (json['steps'] as num?)?.toInt(),
+      distanceM: (json['distanceM'] as num?)?.toDouble(),
+      sets: (json['sets'] as num?)?.toInt(),
+      sportId: json['sportId'] as String?,
     );
 
 Map<String, dynamic> _$ActivityMetricToJson(ActivityMetric instance) =>
@@ -42,6 +45,9 @@ Map<String, dynamic> _$ActivityMetricToJson(ActivityMetric instance) =>
       'maxHr': instance.maxHr,
       'minHr': instance.minHr,
       'steps': instance.steps,
+      'distanceM': ?instance.distanceM,
+      'sets': ?instance.sets,
+      'sportId': ?instance.sportId,
     };
 
 const _$ActivityKindEnumMap = {

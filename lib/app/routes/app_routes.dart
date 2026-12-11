@@ -28,7 +28,7 @@ abstract final class Routes {
   static const setupPermission = '/setup/permission';
   static const setupScan = '/setup/scan';
   static const setupConnect = '/setup/connect';
-  static const setupBackfillDays = '/setup/backfill-days';
+  static const setupFirstSync = '/setup/first-sync';
 
   static const trends = '/trends';
 
@@ -55,7 +55,7 @@ abstract final class SetupWizard {
     Routes.setupPermission,
     Routes.setupScan,
     Routes.setupConnect,
-    Routes.setupBackfillDays,
+    Routes.setupFirstSync,
     Routes.home,
   ];
 

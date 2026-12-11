@@ -101,6 +101,7 @@ void main() {
     expect(find.text('STEPS'), findsOneWidget);
     expect(find.text('412'), findsOneWidget);
     expect(find.text('6,120'), findsOneWidget);
+    expect(find.text('negative split'), findsOneWidget);
     expect(find.byIcon(TdIcons.pencil), findsOneWidget);
     expect(find.byType(ActivityView), findsOneWidget);
   });
@@ -112,6 +113,7 @@ void main() {
     expect(find.text('Auto session \u00b7 18:05\u201318:40'), findsOneWidget);
     expect(find.text('104'), findsOneWidget);
     expect(find.text('35:12'), findsOneWidget);
+    expect(find.text('the long way home'), findsOneWidget);
   });
 
   testWidgets('a yoga session keeps its own numbers', (tester) async {
@@ -123,6 +125,7 @@ void main() {
     expect(find.text('45:00'), findsOneWidget);
     expect(find.text('MIN 64'), findsOneWidget);
     expect(find.text('0%'), findsWidgets);
+    expect(find.text('breathe, hold, fold'), findsOneWidget);
   });
 
   testWidgets('a workout without heart rate shows the placeholder and card', (

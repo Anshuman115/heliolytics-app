@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
 import 'package:heliolytics/app/modules/day/views/day_activities_card.dart';
+import 'package:heliolytics/app/modules/day/views/day_copy.dart';
 import 'package:heliolytics/app/modules/day/views/day_hero_card.dart';
 import 'package:heliolytics/app/modules/day/views/day_weekly_card.dart';
 
@@ -20,7 +21,15 @@ class DayLoadedContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hrMissing = controller.pageState == DayPageState.hrMissing;
+    final state = controller.pageState;
+    final hrMissing = state == DayPageState.hrMissing;
+    final note = switch (state) {
+      DayPageState.needsProfile => DayCopy.needsProfileNote,
+      DayPageState.noActivities => DayCopy.noActivitiesNote,
+      DayPageState.noTrend => DayCopy.noTrendNote,
+      DayPageState.loaded || DayPageState.pastDay => controller.note,
+      _ => null,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: hrMissing ? TdSize.sp6 : TdSize.sp5,
@@ -31,6 +40,7 @@ class DayLoadedContent extends StatelessWidget {
         if (hrMissing) const _HrNote(),
         DayActivitiesCard(controller: controller),
         DayWeeklyCard(controller: controller),
+        if (note != null) TdHandNote(note),
       ],
     );
   }

@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
+import 'package:heliolytics/app/modules/activity/views/activity_copy.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_header.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_hr_chart_card.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_key_stats.dart';
@@ -29,6 +31,7 @@ class ActivityWorkoutContent extends StatelessWidget {
     final noHr = state == ActivityState.noHr;
     final noZones = state == ActivityState.noZones;
     final noKeyStats = state == ActivityState.noKeyStats;
+    final note = controller.note;
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -66,11 +69,15 @@ class ActivityWorkoutContent extends StatelessWidget {
           else
             ActivityKeyStats(stats: controller.stats),
           if (noHr)
-            const ActivityNote('no pulse, no zones')
+            const TdHandNote(ActivityCopy.noPulse)
           else if (noZones)
-            const ActivityNote('zones missed this one')
+            const TdHandNote(ActivityCopy.zonesMissed)
           else if (noKeyStats)
-            const ActivityNote('no extras saved'),
+            const TdHandNote(ActivityCopy.noExtras)
+          else if (controller.isYoga)
+            const TdHandNote(ActivityCopy.yoga)
+          else if (note != null)
+            TdHandNote(note),
         ],
       ),
     );

@@ -6,16 +6,19 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 
@@ -64,12 +67,14 @@ class DayController extends GetxController {
     required MetricSeriesService series,
     required UserProfileStorage profile,
     required AuthKeyStorage auth,
+    required NotesService notes,
     DateTime Function()? now,
   }) : _metrics = metrics,
        _activities = activities,
        _series = series,
        _profile = profile,
        _auth = auth,
+       _notes = notes,
        _now = now ?? DateTime.now;
 
   static final DateFormat _dayTitle = DateFormat('EEE d MMM');
@@ -84,12 +89,20 @@ class DayController extends GetxController {
   final MetricSeriesService _series;
   final UserProfileStorage _profile;
   final AuthKeyStorage _auth;
+  final NotesService _notes;
   final DateTime Function() _now;
+
+  /// The slot this row draws its handwritten line from.
+  static const String noteSlot = 'day-details.day';
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
 
   /// The selected day's daily metrics; null when the server has no row.
   final Rxn<DayMetric> day = Rxn<DayMetric>();
+
+  /// The server's handwritten notes for the selected day; null while loading
+  /// or when the notes request fails.
+  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
   /// The 30 days before [dayKey], for the baseline average.
   final RxList<DayMetric> history = <DayMetric>[].obs;
@@ -114,6 +127,8 @@ class DayController extends GetxController {
   Future<void> load() async {
     status.value = LoadStatus.loading;
     day.value = null;
+    dayNotes.value = null;
+    final notes = _readNotes();
     history.clear();
     activities.clear();
     hrMissing.value = true;
@@ -158,7 +173,11 @@ class DayController extends GetxController {
     } catch (_) {
       status.value = LoadStatus.failed;
     }
+    dayNotes.value = await notes;
   }
+
+  /// The handwritten line for this row, or null when the server has none.
+  String? get note => dayNotes.value?.text(noteSlot);
 
   /// The page state Pen names, from the loaded data.
   DayPageState get pageState {
@@ -313,6 +332,17 @@ class DayController extends GetxController {
     return hours > 0
         ? '${hours}h ${minutes.toString().padLeft(2, '0')}m'
         : '${minutes}m';
+  }
+
+  /// The notes for [dayKey]; a failed request logs and leaves the row blank
+  /// without failing the page.
+  Future<DayNotes?> _readNotes() async {
+    try {
+      return await _notes.fetchDay(dayKey);
+    } catch (error) {
+      AppLogger.instance.log('Day notes failed', tag: 'day', error: error);
+      return null;
+    }
   }
 
   Future<UserProfile?> _readProfile() async {

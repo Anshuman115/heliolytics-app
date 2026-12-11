@@ -11,8 +11,11 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/setup/controllers/connect_controller.dart';
 import 'package:heliolytics/app/modules/setup/controllers/find_strap_controller.dart';
+import 'package:heliolytics/app/modules/setup/controllers/first_sync_controller.dart';
 import 'package:heliolytics/app/modules/setup/controllers/permission_controller.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 
@@ -34,6 +37,10 @@ class MockBandSessionService extends Mock
 class MockProfileService extends Mock
     with _ServiceLifecycle
     implements ProfileService {}
+
+class MockSyncOrchestratorService extends Mock
+    with _ServiceLifecycle
+    implements SyncOrchestratorService {}
 
 /// A permission controller whose states the test sets directly, without the
 /// load read overwriting them.
@@ -118,6 +125,7 @@ class SetupTestServices {
   final MockProfileService profileService = MockProfileService();
   final MockSetupPermissions permissions = MockSetupPermissions();
   final MockBandLease lease = MockBandLease();
+  final MockSyncOrchestratorService sync = MockSyncOrchestratorService();
   final StreamController<BandRadioState> changes =
       StreamController<BandRadioState>.broadcast();
   final StreamController<List<BandScanHit>> hits =
@@ -175,6 +183,14 @@ class SetupTestServices {
   StagedConnectController stagedConnect() => StagedConnectController(band: band);
 
   ConnectController connectController() => ConnectController(band: band);
+
+  /// A first sync controller whose run finishes at once.
+  FirstSyncController firstSyncController() {
+    when(
+      () => sync.startSetupSync(),
+    ).thenAnswer((_) async => const SyncAccepted());
+    return FirstSyncController(sync: sync);
+  }
 
   Future<void> dispose() async {
     await changes.close();

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
@@ -20,6 +21,7 @@ class BodyBinding extends Bindings {
         metrics: Get.find<DailyMetricsService>(),
         series: Get.find<MetricSeriesService>(),
         normal: Get.find<YourNormalService>(),
+        notes: Get.find<NotesService>(),
         auth: Get.find<AuthKeyStorage>(),
         liveHr: Get.find<LiveHrService>(),
         sync: Get.find<SyncOrchestratorService>(),

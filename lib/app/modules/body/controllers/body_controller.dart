@@ -8,12 +8,14 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
@@ -72,6 +74,7 @@ class BodyController extends GetxController {
     required DailyMetricsService metrics,
     required MetricSeriesService series,
     required YourNormalService normal,
+    required NotesService notes,
     required AuthKeyStorage auth,
     required LiveHrService liveHr,
     required SyncOrchestratorService sync,
@@ -79,6 +82,7 @@ class BodyController extends GetxController {
   }) : _metrics = metrics,
        _series = series,
        _normal = normal,
+       _notes = notes,
        _auth = auth,
        _liveHr = liveHr,
        _sync = sync,
@@ -92,6 +96,9 @@ class BodyController extends GetxController {
   /// The ten-minute window a chart tap asks the server for.
   static const Duration windowLength = Duration(minutes: 10);
 
+  /// This screen's handwritten note slot.
+  static const String noteSlot = 'day-details.body';
+
   static final DateFormat _titleFormat = DateFormat('EEE d MMM');
 
   /// The day this page shows.
@@ -100,6 +107,7 @@ class BodyController extends GetxController {
   final DailyMetricsService _metrics;
   final MetricSeriesService _series;
   final YourNormalService _normal;
+  final NotesService _notes;
   final AuthKeyStorage _auth;
   final LiveHrService _liveHr;
   final SyncOrchestratorService _sync;
@@ -112,12 +120,16 @@ class BodyController extends GetxController {
   final RxList<DayMetric> nights = <DayMetric>[].obs;
 
   final Rxn<YourNormal> normal = Rxn<YourNormal>();
+  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
   final Rxn<HrDetail> detail = Rxn<HrDetail>();
   final RxBool detailMode = false.obs;
   final Rx<LiveHrState> live = Rx<LiveHrState>(const LiveHrState());
   final RxnString strapSuffix = RxnString();
   final Rxn<DateTime> syncedAt = Rxn<DateTime>();
   final RxnInt batteryPercent = RxnInt();
+
+  /// The handwritten note line for this screen's slot, or null.
+  String? get note => dayNotes.value?.text(noteSlot);
 
   DateTime? _detailFrom;
   bool _sawLiveSample = false;
@@ -147,6 +159,7 @@ class BodyController extends GetxController {
     day.value = null;
     nights.clear();
     normal.value = null;
+    dayNotes.value = null;
     detail.value = null;
     detailMode.value = false;
     _detailFrom = null;
@@ -164,12 +177,14 @@ class BodyController extends GetxController {
           _metrics.fetchRange(from: shiftDayKey(dayKey, -29), to: dayKey),
           _series.fetchHrDetail(dayKey),
           _normal.fetchDay(dayKey),
+          _fetchNotes(),
         ],
         eagerError: true,
       );
       final days = responses[0]! as List<DayMetric>;
       detail.value = responses[1]! as HrDetail;
       normal.value = responses[2] as YourNormal?;
+      dayNotes.value = responses[3] as DayNotes?;
       final byKey = <String, DayMetric>{
         for (final entry in days) entry.dayKey: entry,
       };
@@ -457,6 +472,17 @@ class BodyController extends GetxController {
   }) {
     final text = value.toStringAsFixed(decimals);
     return signed && value >= 0 ? '+$text' : text;
+  }
+
+  /// The day's note lines; a failed fetch logs and leaves the notes empty.
+  /// It never fails the screen.
+  Future<DayNotes?> _fetchNotes() async {
+    try {
+      return await _notes.fetchDay(dayKey);
+    } catch (error) {
+      AppLogger.instance.log('Body notes failed', tag: 'body', error: error);
+      return null;
+    }
   }
 
   Future<void> _loadDetail() async {

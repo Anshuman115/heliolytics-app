@@ -65,8 +65,7 @@ class SyncOrchestrator extends Notifier<String?> {
 
   Future<bool> connectForSetup() => _service.connectForSetup();
 
-  Future<SyncRunOutcome> startSetupSync(int backfillDays) =>
-      _service.startSetupSync(backfillDays);
+  Future<SyncRunOutcome> startSetupSync() => _service.startSetupSync();
 
   Future<void> scheduleAutoConnect() => _service.scheduleAutoConnect();
 

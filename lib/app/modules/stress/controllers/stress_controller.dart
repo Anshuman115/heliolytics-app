@@ -7,9 +7,11 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
@@ -30,11 +32,16 @@ class StressController extends GetxController {
   StressController({
     required this.dayKey,
     required TrendsService trends,
+    required NotesService notes,
     required AuthKeyStorage auth,
     required SyncOrchestratorService sync,
   }) : _trends = trends,
+       _notes = notes,
        _auth = auth,
        _sync = sync;
+
+  /// The slot for the hand note beside TODAY.
+  static const String noteSlot = 'day-details.stress';
 
   static final DateFormat _titleFormat = DateFormat('EEE d MMM');
 
@@ -42,13 +49,18 @@ class StressController extends GetxController {
   final String dayKey;
 
   final TrendsService _trends;
+  final NotesService _notes;
   final AuthKeyStorage _auth;
   final SyncOrchestratorService _sync;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<StressDaySummary> summary = Rxn<StressDaySummary>();
+  final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
   final RxnInt batteryPercent = RxnInt();
   final RxBool infoOpen = false.obs;
+
+  /// The server's hand note for this screen, or null when it has none.
+  String? get note => dayNotes.value?.text(noteSlot);
 
   @override
   void onInit() {
@@ -56,10 +68,11 @@ class StressController extends GetxController {
     unawaited(load());
   }
 
-  /// Reads the battery and then the day's stress summary.
+  /// Reads the battery and then the day's stress summary and hand note.
   Future<void> load() async {
     status.value = LoadStatus.loading;
     batteryPercent.value = await _readBattery();
+    final notes = _readNotes();
     try {
       summary.value = await _trends.stressDay(dayKey);
       status.value = LoadStatus.ready;
@@ -70,6 +83,7 @@ class StressController extends GetxController {
     } catch (_) {
       status.value = LoadStatus.failed;
     }
+    await notes;
   }
 
   /// The page state Pen names, from the loaded data.
@@ -139,6 +153,18 @@ class StressController extends GetxController {
   }
 
   void openTrends() => Get.toNamed('${Routes.trends}?metric=stress');
+
+  Future<void> _readNotes() async {
+    try {
+      dayNotes.value = await _notes.fetchDay(dayKey);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Stress notes failed',
+        tag: 'stress',
+        error: error,
+      );
+    }
+  }
 
   Future<int?> _readBattery() async {
     try {

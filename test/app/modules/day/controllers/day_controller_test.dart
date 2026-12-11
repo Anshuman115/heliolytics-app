@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
@@ -19,6 +20,7 @@ import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -45,12 +47,15 @@ class _MockProfileStorage extends Mock implements UserProfileStorage {}
 
 class _MockAuthStorage extends Mock implements AuthKeyStorage {}
 
+class _MockNotes extends Mock implements NotesService {}
+
 class _Mocks {
   final _MockDailyMetrics metrics = _MockDailyMetrics();
   final _MockActivities activitiesService = _MockActivities();
   final _MockSeries series = _MockSeries();
   final _MockProfileStorage profileStorage = _MockProfileStorage();
   final _MockAuthStorage authStorage = _MockAuthStorage();
+  final _MockNotes notesService = _MockNotes();
 
   void stub({
     required String dayKey,
@@ -60,7 +65,11 @@ class _Mocks {
     UserProfile? profile,
     bool noProfile = false,
     int? battery = 84,
+    DayNotes? notes,
   }) {
+    when(
+      () => notesService.fetchDay(dayKey),
+    ).thenAnswer((_) async => notes ?? DayNotes(dayKey: dayKey));
     when(
       () => metrics.fetchRange(from: shiftDayKey(dayKey, -30), to: dayKey),
     ).thenAnswer((_) async => days);
@@ -86,6 +95,15 @@ class _Mocks {
     );
   }
 
+  void failNotes(String dayKey) {
+    when(() => notesService.fetchDay(dayKey)).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: NotesService.path,
+      ),
+    );
+  }
+
   DayController controller({
     required String dayKey,
     DateTime Function()? now,
@@ -96,6 +114,7 @@ class _Mocks {
     series: series,
     profile: profileStorage,
     auth: authStorage,
+    notes: notesService,
     now: now,
   );
 }
@@ -227,6 +246,50 @@ void main() {
       expect(controller.activityRows.last.timeText, '18:05');
       expect(controller.activityRows.last.durationText, '35:12');
     });
+
+    test('notes are fetched for the day and the row reads its slot', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+        notes: const DayNotes(
+          dayKey: _today,
+          notes: {'day-details.day': 'a steady push'},
+        ),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      verify(() => mocks.notesService.fetchDay(_today)).called(1);
+      expect(controller.dayNotes.value?.dayKey, _today);
+      expect(controller.note, 'a steady push');
+    });
+
+    test(
+      'a failed notes request leaves the note null and the day loads',
+      () async {
+        final mocks = _Mocks();
+        mocks.stub(
+          dayKey: _today,
+          days: _days(_today),
+          heartRate: _zoneHeartRate(),
+          dayActivities: _todayActivities(),
+        );
+        mocks.failNotes(_today);
+        final controller = mocks.controller(dayKey: _today, now: _now);
+
+        await controller.load();
+
+        expect(controller.dayNotes.value, isNull);
+        expect(controller.note, isNull);
+        expect(controller.status.value, LoadStatus.ready);
+        expect(controller.pageState, DayPageState.loaded);
+        expect(controller.activityRows, hasLength(2));
+      },
+    );
 
     test('past day: saved caption and past activities', () async {
       final mocks = _Mocks();
@@ -483,6 +546,9 @@ void main() {
         () => mocks.profileStorage.readProfile(),
       ).thenAnswer((_) async => _completeProfile);
       when(() => mocks.authStorage.readBattery()).thenAnswer((_) async => 84);
+      when(
+        () => mocks.notesService.fetchDay(_today),
+      ).thenAnswer((_) async => const DayNotes(dayKey: _today));
       final controller = mocks.controller(dayKey: _today, now: _now);
 
       controller.onInit();
@@ -545,6 +611,9 @@ void main() {
         () => mocks.profileStorage.readProfile(),
       ).thenAnswer((_) async => _completeProfile);
       when(() => mocks.authStorage.readBattery()).thenAnswer((_) async => 84);
+      when(
+        () => mocks.notesService.fetchDay(todayDayKey()),
+      ).thenAnswer((_) async => DayNotes(dayKey: todayDayKey()));
       final controller = DayController(
         dayKey: todayDayKey(),
         metrics: DailyMetricsService(ApiConfigStorage(_MemoryStore()))
@@ -558,6 +627,7 @@ void main() {
           ..fixtures = _demoBundle('metrics-hr'),
         profile: mocks.profileStorage,
         auth: mocks.authStorage,
+        notes: mocks.notesService,
       );
 
       await controller.load();

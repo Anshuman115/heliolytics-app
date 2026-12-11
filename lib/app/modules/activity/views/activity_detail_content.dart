@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
+import 'package:heliolytics/app/modules/activity/views/activity_copy.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_header.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
 
@@ -95,7 +97,7 @@ class ActivityDetailContent extends StatelessWidget {
             title: 'Detail missing',
             body: 'The strap logged a session, not a trace.',
           ),
-          const ActivityNote('summary only'),
+          const TdHandNote(ActivityCopy.summaryOnly),
         ],
       ),
     );

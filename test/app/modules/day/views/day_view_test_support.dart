@@ -6,12 +6,14 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
@@ -37,6 +39,16 @@ class _MockProfileStorage extends Mock implements UserProfileStorage {}
 
 class _MockAuthStorage extends Mock implements AuthKeyStorage {}
 
+class _MockNotes extends Mock implements NotesService {}
+
+/// The server's handwritten line for each Day state that reads data. States
+/// without a data note get none.
+String? dayNoteFor(DayPageState state) => switch (state) {
+  DayPageState.loaded => 'a steady push',
+  DayPageState.pastDay => 'a hard saturday',
+  _ => null,
+};
+
 /// Puts a [DayController] over mock services for one Day Pen state.
 class DayViewFixture {
   final _MockDailyMetrics _metrics = _MockDailyMetrics();
@@ -44,6 +56,7 @@ class DayViewFixture {
   final _MockSeries _series = _MockSeries();
   final _MockProfileStorage _profile = _MockProfileStorage();
   final _MockAuthStorage _auth = _MockAuthStorage();
+  final _MockNotes _notes = _MockNotes();
 
   String _dayKey = dayToday;
   bool _strainSheet = false;
@@ -55,6 +68,7 @@ class DayViewFixture {
       days: _days(dayToday),
       heartRate: _zoneHeartRate(),
       activities: _todayActivities(),
+      note: dayNoteFor(DayPageState.loaded),
     );
   }
 
@@ -64,6 +78,7 @@ class DayViewFixture {
       days: _days(dayToday, selectedLoad: 30, baseline: 10),
       heartRate: _zoneHeartRate(),
       activities: _todayActivities(),
+      note: dayNoteFor(DayPageState.loaded),
     );
   }
 
@@ -79,6 +94,7 @@ class DayViewFixture {
       ),
       heartRate: _zoneHeartRate(moderate: 66, high: 32),
       activities: _pastActivities(),
+      note: dayNoteFor(DayPageState.pastDay),
     );
   }
 
@@ -113,6 +129,7 @@ class DayViewFixture {
 
   void error() {
     _dayKey = dayToday;
+    _stubNotes();
     when(
       () => _metrics.fetchRange(from: shiftDayKey(_dayKey, -30), to: _dayKey),
     ).thenThrow(
@@ -125,6 +142,7 @@ class DayViewFixture {
 
   void loading() {
     _dayKey = dayToday;
+    _stubNotes();
     final pending = Completer<List<DayMetric>>();
     when(
       () => _metrics.fetchRange(from: shiftDayKey(_dayKey, -30), to: _dayKey),
@@ -149,6 +167,7 @@ class DayViewFixture {
       series: _series,
       profile: _profile,
       auth: _auth,
+      notes: _notes,
       now: dayNow,
     );
     Get.put(controller);
@@ -161,7 +180,9 @@ class DayViewFixture {
     List<HeartRateSample> heartRate = const <HeartRateSample>[],
     List<ActivityMetric> activities = const <ActivityMetric>[],
     bool noProfile = false,
+    String? note,
   }) {
+    _stubNotes(note: note);
     when(
       () => _metrics.fetchRange(from: shiftDayKey(_dayKey, -30), to: _dayKey),
     ).thenAnswer((_) async => days);
@@ -175,6 +196,17 @@ class DayViewFixture {
       () => _profile.readProfile(),
     ).thenAnswer((_) async => noProfile ? null : dayCompleteProfile);
     when(() => _auth.readBattery()).thenAnswer((_) async => 84);
+  }
+
+  /// The server's notes for the fixture's day: one line for this row's slot
+  /// when the state has one.
+  void _stubNotes({String? note}) {
+    when(() => _notes.fetchDay(_dayKey)).thenAnswer(
+      (_) async => DayNotes(
+        dayKey: _dayKey,
+        notes: {if (note != null) DayController.noteSlot: note},
+      ),
+    );
   }
 }
 

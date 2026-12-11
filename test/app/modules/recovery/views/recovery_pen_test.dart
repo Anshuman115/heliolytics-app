@@ -8,22 +8,27 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/recovery_baseline.dart';
 import 'package:heliolytics/app/data/models/strap_readiness.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
 import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 
 import '../../../core/support/screen_harness.dart';
+import '../recovery_test_support.dart';
 
 class _MockDailyMetricsService extends Mock implements DailyMetricsService {}
+
+class _MockNotesService extends Mock implements NotesService {}
 
 /// A loaded page whose strap block is still reading, the second Pen row's
 /// loading frame. The controller itself only reports loading on a first load.
 class _StrapLoadingController extends RecoveryController {
-  _StrapLoadingController(super.metrics, {super.dayKey});
+  _StrapLoadingController(super.metrics, {required super.notes, super.dayKey});
 
   @override
   StrapReadState get strapState => StrapReadState.loading;
@@ -147,7 +152,7 @@ DayMetric _noHrv() => _day(
   sleepMins: null,
 );
 
-/// Builds the page for one Pen frame. The service never answers, so the
+/// Builds the page for one Pen frame. The services never answer, so the
 /// controller's own first load cannot overwrite the forced state.
 Widget _page(
   DayMetric? day, {
@@ -155,24 +160,32 @@ Widget _page(
   LoadStatus status = LoadStatus.ready,
   bool showStrap = false,
   bool strapLoading = false,
+  String? note,
 }) {
   final service = _MockDailyMetricsService();
   when(
     () => service.fetchDay(any()),
   ).thenAnswer((_) => Completer<DayMetric?>().future);
+  final notes = _MockNotesService();
+  when(
+    () => notes.fetchDay(any()),
+  ).thenAnswer((_) => Completer<DayNotes>().future);
   final controller = strapLoading
-      ? _StrapLoadingController(service, dayKey: dayKey)
-      : RecoveryController(service, dayKey: dayKey);
+      ? _StrapLoadingController(service, notes: notes, dayKey: dayKey)
+      : RecoveryController(service, notes: notes, dayKey: dayKey);
   Get.put<RecoveryController>(controller);
   controller.status.value = status;
   controller.day.value = day;
+  if (note != null) {
+    controller.dayNotes.value = recoveryNotes(note, dayKey: dayKey);
+  }
   return RecoveryView(showStrap: showStrap);
 }
 
 void main() {
   screenCaptureTests('day-details/t3-recovery', {
-    'high-78': () => _page(_high()),
-    'low-38': () => _page(_low(), dayKey: '2026-12-03'),
+    'high-78': () => _page(_high(), note: recoveryHighNote),
+    'low-38': () => _page(_low(), dayKey: '2026-12-03', note: recoveryLowNote),
     'calibrating': () => _page(_calibrating()),
     'no-baseline': () => _page(_noBaseline()),
     'no-hrv': () => _page(_noHrv()),
@@ -182,9 +195,10 @@ void main() {
   });
 
   screenCaptureTests('day-details/recovery-strap-s-read', {
-    'both': () => _page(_high(), showStrap: true),
+    'both': () => _page(_high(), showStrap: true, note: recoveryHighNote),
     'estimate-only': () => _page(_calibrating(), showStrap: true),
-    'none-today': () => _page(_high(strap: false), showStrap: true),
+    'none-today': () =>
+        _page(_high(strap: false), showStrap: true, note: recoveryHighNote),
     'loading': () => _page(_high(), showStrap: true, strapLoading: true),
   });
 }

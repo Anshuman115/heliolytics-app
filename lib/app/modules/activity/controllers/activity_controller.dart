@@ -5,14 +5,17 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The states Pen draws for one workout (`day-details/activity`).
@@ -63,9 +66,11 @@ class ActivityController extends GetxController {
     required this.dayKey,
     required ActivitiesService activities,
     required MetricSeriesService series,
+    required NotesService notes,
     this.activity,
   }) : _activities = activities,
-       _series = series;
+       _series = series,
+       _notes = notes;
 
   static final DateFormat _shortClock = DateFormat('H:mm');
   static final DateFormat _paddedClock = DateFormat('HH:mm');
@@ -79,8 +84,13 @@ class ActivityController extends GetxController {
 
   final ActivitiesService _activities;
   final MetricSeriesService _series;
+  final NotesService _notes;
 
   final status = LoadStatus.loading.obs;
+
+  /// The server's handwritten lines for the day. Null when the request failed
+  /// or has not answered yet; the screen still draws without them.
+  final dayNotes = Rxn<DayNotes>();
 
   /// The workout the page draws.
   final selected = Rxn<ActivityMetric>();
@@ -102,7 +112,9 @@ class ActivityController extends GetxController {
   Future<void> load() async {
     status.value = LoadStatus.loading;
     detail.value = null;
+    dayNotes.value = null;
     samples.clear();
+    final notesLoad = _loadNotes();
     try {
       final row = activity ?? _pick(await _activities.fetchDay(dayKey));
       selected.value = row;
@@ -126,6 +138,25 @@ class ActivityController extends GetxController {
           : LoadStatus.failed;
     } catch (_) {
       status.value = LoadStatus.failed;
+    } finally {
+      await notesLoad;
+    }
+  }
+
+  /// The server's line for this workout, or null when it sent none.
+  String? get note {
+    final id = selected.value?.id;
+    if (id == null) return null;
+    return dayNotes.value?.text('day-details.activity.$id');
+  }
+
+  /// Reads the day's notes beside the screen's own request. A failure is
+  /// logged and leaves the notes null, so it never fails the screen.
+  Future<void> _loadNotes() async {
+    try {
+      dayNotes.value = await _notes.fetchDay(dayKey);
+    } catch (error) {
+      AppLogger.instance.log('Notes did not load', tag: 'activity', error: error);
     }
   }
 
@@ -156,6 +187,9 @@ class ActivityController extends GetxController {
   String get title => detail.value?.title ?? selected.value?.title ?? '';
 
   ActivityKind? get kind => detail.value?.kind ?? selected.value?.kind;
+
+  /// True for a yoga session, which draws the fixed note whatever its data.
+  bool get isYoga => title.toLowerCase().contains('yoga');
 
   DateTime? get startedAt =>
       detail.value?.startedAt ?? selected.value?.startedAt;

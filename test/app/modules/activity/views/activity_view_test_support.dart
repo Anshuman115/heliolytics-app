@@ -1,14 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 
 /// Saturday 6 December 2026, the day the Pen frames draw.
@@ -36,15 +39,45 @@ class _MockActivities extends Mock implements ActivitiesService {}
 
 class _MockSeries extends Mock implements MetricSeriesService {}
 
+class _MockNotes extends Mock implements NotesService {}
+
+/// The workout slot the fixture notes answer.
+const String activitySlot = 'day-details.activity.act_01J';
+
+/// A [DayNotes] answer with [text] at the workout's slot, or no line.
+DayNotes notesWith(String? text) => DayNotes(
+  dayKey: activityDay,
+  notes: {if (text != null) activitySlot: text},
+);
+
 /// Puts an [ActivityController] over mock services for one Activity Pen
 /// state.
 class ActivityViewFixture {
   final _MockActivities _activities = _MockActivities();
   final _MockSeries _series = _MockSeries();
+  final _MockNotes _notesService = _MockNotes();
+
+  DayNotes _dayNotes = notesWith(null);
+  Object? _notesError;
 
   /// Opens the page for the workout of the day, the way the Activity tab does.
-  void daily() =>
-      _stub(activities: [_row()], detail: _runDetail(), samples: _samples());
+  void daily() => _stub(
+    activities: [_row()],
+    detail: _runDetail(),
+    samples: _samples(),
+    note: 'negative split',
+  );
+
+  /// Sets the server's line for the workout, or clears it with null.
+  void withNote(String? text) => _dayNotes = notesWith(text);
+
+  /// Makes the notes request fail; the screen still loads.
+  void failNotes(Object error) => _notesError = error;
+
+  /// Fails unless the page asked for the day's notes.
+  void verifyNotesFetched() => verify(
+    () => _notesService.fetchDay(activityDay),
+  ).called(greaterThanOrEqualTo(1));
 
   /// An auto-detected walking session.
   void autoWalking() => _stub(
@@ -82,6 +115,7 @@ class ActivityViewFixture {
       ],
     ),
     samples: _samples(),
+    note: 'the long way home',
   );
 
   /// A yoga session that barely left the low zones.
@@ -181,11 +215,17 @@ class ActivityViewFixture {
   void verifyNoDetailFetch() => verifyNever(() => _activities.fetchDetail(any()));
 
   ActivityController put({ActivityMetric? activity}) {
+    when(() => _notesService.fetchDay(activityDay)).thenAnswer((_) async {
+      final error = _notesError;
+      if (error != null) throw error;
+      return _dayNotes;
+    });
     final controller = ActivityController(
       dayKey: activityDay,
       activity: activity,
       activities: _activities,
       series: _series,
+      notes: _notesService,
     );
     Get.put(controller);
     return controller;
@@ -195,7 +235,9 @@ class ActivityViewFixture {
     required List<ActivityMetric> activities,
     ActivityDetail? detail,
     List<HeartRateSample> samples = const <HeartRateSample>[],
+    String? note,
   }) {
+    withNote(note);
     when(
       () => _activities.fetchDay(activityDay),
     ).thenAnswer((_) async => activities);

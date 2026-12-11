@@ -1,0 +1,27 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+
+/// Setup step 5: the first sync, which fetches everything the strap holds.
+///
+/// The run belongs to [SyncOrchestratorService]; this class only guards the
+/// button against a second tap while the run starts.
+class FirstSyncController extends GetxController {
+  FirstSyncController({required SyncOrchestratorService sync}) : _sync = sync;
+
+  final SyncOrchestratorService _sync;
+
+  /// True from the first tap until the run reports its outcome.
+  final starting = false.obs;
+
+  Future<void> start() async {
+    if (starting.value) return;
+    starting.value = true;
+    Get.offAllNamed(SetupWizard.after(Routes.setupFirstSync));
+    final outcome = await _sync.startSetupSync();
+    Get.snackbar('First sync', outcome.message);
+  }
+}

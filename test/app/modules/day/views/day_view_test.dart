@@ -100,6 +100,7 @@ void main() {
     expect(find.text('W'), findsNWidgets(2));
     expect(find.text('M'), findsNWidgets(2));
     expect(find.text('6M'), findsOneWidget);
+    expect(find.text('a steady push'), findsOneWidget);
   });
 
   testWidgets('the load chip reads BIG DAY above 1.5 times the average', (
@@ -138,6 +139,7 @@ void main() {
     expect(find.text('51:40'), findsOneWidget);
     expect(find.text('Auto · 17:40'), findsOneWidget);
     expect(find.text('28:05'), findsOneWidget);
+    expect(find.text('a hard saturday'), findsOneWidget);
   });
 
   testWidgets('no activities shows the empty block and the dash count', (
@@ -149,6 +151,7 @@ void main() {
     expect(find.text('Workouts and auto sessions land here.'), findsOneWidget);
     expect(find.text('—'), findsOneWidget);
     expect(find.text('1h 24m'), findsOneWidget);
+    expect(find.text('rest is data too'), findsOneWidget);
   });
 
   testWidgets('heart-rate missing outlines the zone tiles and shows the note', (
@@ -168,6 +171,7 @@ void main() {
     expect(find.text('Load builds over the week.'), findsOneWidget);
     expect(find.text('12.4'), findsOneWidget);
     expect(find.text('STEADY'), findsOneWidget);
+    expect(find.text('trend warming up'), findsOneWidget);
   });
 
   testWidgets('needs profile shows the prompt instead of the load', (
@@ -180,6 +184,7 @@ void main() {
     expect(find.text('Add birth date and sex.'), findsOneWidget);
     expect(find.text('30-DAY AVG'), findsOneWidget);
     expect(find.text('—'), findsOneWidget);
+    expect(find.text('load waits on you'), findsOneWidget);
   });
 
   testWidgets('loading shows the sync caption and skeletons', (tester) async {
@@ -198,6 +203,7 @@ void main() {
     expect(find.text('This day didn\'t load'), findsOneWidget);
     expect(find.text('The API didn\'t answer. Try again.'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('the day is offline'), findsOneWidget);
   });
 
   testWidgets('strain sheet opens over the page and closes', (tester) async {

@@ -884,7 +884,7 @@ void main() {
       final h = await _harness();
       h.repository.error = Exception('offline');
 
-      final outcome = await h.service.startSetupSync(7);
+      final outcome = await h.service.startSetupSync();
 
       expect(outcome, isA<SyncFailed>());
       expect((outcome as SyncFailed).hasPendingUpload, isTrue);
@@ -918,7 +918,7 @@ void main() {
       final h = await _harness();
       h.session.results = const {};
 
-      final outcome = await h.service.startSetupSync(7);
+      final outcome = await h.service.startSetupSync();
 
       expect(outcome, isA<SyncNothingNew>());
       expect(h.repository.requests, isEmpty);
@@ -930,7 +930,7 @@ void main() {
       final h = await _harness();
       h.session.failure = BandFailure.unreachable;
 
-      await h.service.startSetupSync(7);
+      await h.service.startSetupSync();
 
       expect(await h.auth.isSetupPending(), isTrue);
       expect(h.repository.requests, isEmpty);
@@ -940,7 +940,7 @@ void main() {
       final h = await _harness();
       h.coverage = () async => const SyncCoverage(hasData: false, types: {});
 
-      await h.service.startSetupSync(7);
+      await h.service.startSetupSync();
 
       expect(h.link.sinceByCode, isNotEmpty);
       for (final since in h.link.sinceByCode.values) {
@@ -954,12 +954,11 @@ void main() {
       expect(h.link.sinceByCode[0x48]!.isAtSameMomentAs(historyStart), isTrue);
     });
 
-    test('a failed first fetch keeps the setup range and the retry fetches all history', () async {
+    test('a failed first fetch keeps setup pending and the retry fetches all history', () async {
       final auth = AuthKeyStorage(store: MemoryStore());
       final first = await _harness(auth: auth);
       first.session.failure = BandFailure.unreachable;
-      await first.service.startSetupSync(7);
-      expect(await auth.readFirstSyncDays(), 7);
+      await first.service.startSetupSync();
       expect(await auth.isSetupPending(), isTrue);
 
       final second = await _harness(auth: auth);
@@ -973,9 +972,8 @@ void main() {
       }
     });
 
-    test('the chosen range is not used when coverage is unavailable', () async {
+    test('unavailable coverage falls back to the 20-day window', () async {
       final h = await _harness();
-      await h.auth.saveFirstSyncDays(7);
       await h.auth.markSetupPending();
 
       await h.service.connect();
@@ -989,14 +987,6 @@ void main() {
           lessThan(const Duration(minutes: 1)),
         );
       }
-    });
-
-    test('an accepted upload clears the stored range', () async {
-      final h = await _harness();
-
-      await h.service.startSetupSync(7);
-
-      expect(await h.auth.readFirstSyncDays(), isNull);
     });
 
     group('connectForSetup', () {

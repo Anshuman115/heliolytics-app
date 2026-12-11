@@ -95,6 +95,16 @@ void main() {
       expect(find.text('Includes sleep and activities.'), findsOneWidget);
     });
 
+    testWidgets('a calm day without a served note draws no note', (
+      tester,
+    ) async {
+      await _pump(tester, StressFixture.calm(note: null), mode: mode);
+
+      expect(find.text('32'), findsOneWidget);
+      expect(find.text('calm day'), findsNothing);
+      expect(find.text('ease off'), findsNothing);
+    });
+
     testWidgets('high shows the high hero and its day note', (tester) async {
       await _pump(tester, StressFixture.high(), mode: mode);
 
@@ -139,6 +149,7 @@ void main() {
       await _pump(tester, StressFixture.noSleepStress(), mode: mode);
 
       expect(find.text('no sleep split'), findsOneWidget);
+      expect(find.text('calm day'), findsNothing);
       expect(find.text('No sleep readings'), findsOneWidget);
       expect(find.text('See trends'), findsNothing);
       expect(find.text('Stress during sleep.'), findsNothing);
