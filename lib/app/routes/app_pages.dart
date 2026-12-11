@@ -31,6 +31,8 @@ import 'package:heliolytics/app/modules/day/bindings/day_binding.dart';
 import 'package:heliolytics/app/modules/day/views/day_view.dart';
 import 'package:heliolytics/app/modules/body/bindings/body_binding.dart';
 import 'package:heliolytics/app/modules/body/views/body_view.dart';
+import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_binding.dart';
+import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
 import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
@@ -54,6 +56,11 @@ abstract final class AppPages {
     _page(Routes.intro, () => const WelcomeView(), binding: SetupBinding()),
     _page(Routes.profile, () => const ProfileScreen()),
     _page(Routes.profileView, () => const ProfileOverviewScreen()),
+    _page(
+      Routes.profileEdit,
+      () => const ProfileEditView(),
+      binding: ProfileEditBinding(),
+    ),
     _page(Routes.strap, () => const StrapView(), binding: StrapBinding()),
     _page(Routes.home, () => const HelioShell()),
     _page(

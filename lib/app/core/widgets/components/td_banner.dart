@@ -31,6 +31,7 @@ class TdBanner extends StatelessWidget {
     this.tone = TdBannerTone.card,
     this.radius,
     this.actionAccent = false,
+    this.actionColor,
   });
 
   final IconData icon;
@@ -47,6 +48,9 @@ class TdBanner extends StatelessWidget {
   /// Fills the action pill with the accent colour instead of ink.
   final bool actionAccent;
 
+  /// Overrides the action label's colour. Null keeps the tone's colour.
+  final Color? actionColor;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
@@ -60,9 +64,9 @@ class TdBanner extends StatelessWidget {
     final tileColor = accent ? colors.onac : colors.ac;
     final tileIconColor = accent ? colors.ac : colors.onac;
     final actionFill = actionAccent ? colors.ac : colors.ink;
-    final actionTextColor = actionAccent
-        ? colors.onac
-        : (accent ? colors.card : colors.bg);
+    final actionTextColor =
+        actionColor ??
+        (actionAccent ? colors.onac : (accent ? colors.card : colors.bg));
     final tile = notice ? 36.0 : (compact ? 34.0 : (problem ? 44.0 : 42.0));
     return Container(
       padding: EdgeInsets.symmetric(

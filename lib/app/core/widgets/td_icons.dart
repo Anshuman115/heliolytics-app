@@ -101,6 +101,7 @@ abstract final class TdIcons {
   static const IconData unplug = LucideIcons.unplug;
   static const IconData upload = LucideIcons.upload;
   static const IconData user = LucideIcons.user;
+  static const IconData userRound = LucideIcons.userRound;
   static const IconData vibrate = LucideIcons.vibrate;
   static const IconData watch = LucideIcons.watch;
   static const IconData waves = LucideIcons.waves;
