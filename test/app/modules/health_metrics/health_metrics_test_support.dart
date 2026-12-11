@@ -3,19 +3,24 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
+import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/heart_points_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
 
 /// The day every fixture draws: Monday 30 November 2026 in Pen.
@@ -46,6 +51,8 @@ class MockSleepService extends Mock implements SleepService {}
 class MockNotesService extends Mock implements NotesService {}
 
 class MockDailyMetricsService extends Mock implements DailyMetricsService {}
+
+class MockHealthMetricsService extends Mock implements HealthMetricsService {}
 
 DayNotes healthNotes(String? note, {String slot = EnergyController.noteSlot}) =>
     DayNotes(
@@ -546,3 +553,329 @@ class StepsFixture {
 List<int> _hours(Map<int, int> values) => [
   for (var hour = 0; hour < 24; hour++) values[hour] ?? 0,
 ];
+/// The seven day keys ending on [healthDayKey], oldest first.
+List<String> _lastSevenDays() => [
+  for (var offset = 6; offset >= 0; offset--) _dayKeyAt(29 - offset),
+];
+
+List<HeartPointsDayTotal> _heartTotals30(int todayTotal) => [
+  for (var index = 0; index < 30; index++)
+    HeartPointsDayTotal(
+      dayKey: _dayKeyAt(index),
+      total7: index == 29 ? todayTotal : 20 + (index * 7) % 95,
+    ),
+];
+
+List<HeartPointsPerDay> _heartDays7(List<int> points) {
+  final days = _lastSevenDays();
+  return [
+    for (var index = 0; index < days.length; index++)
+      HeartPointsPerDay(dayKey: days[index], points: points[index]),
+  ];
+}
+
+/// The week Pen draws: 86 of 100, 14 to go, four sources, seven bars.
+HeartPointsDay _heartDay() => HeartPointsDay(
+  dayKey: healthDayKey,
+  points: 14,
+  total7: 86,
+  aim: 100,
+  sources: const [
+    HeartPointsSource(
+      kind: 'workout',
+      label: 'Outdoor Running',
+      points: 38,
+      refId: 'act_01J',
+    ),
+    HeartPointsSource(kind: 'walking', label: 'Walking', points: 21),
+    HeartPointsSource(
+      kind: 'workout',
+      label: 'Yoga',
+      points: 9,
+      refId: 'act_02J',
+    ),
+    HeartPointsSource(kind: 'everyday', label: 'Everyday', points: 18),
+  ],
+  days7: _heartDays7(const [12, 9, 8, 14, 11, 18, 14]),
+  series30: _heartTotals30(86),
+);
+
+/// Builds the Heart points data for one Pen state over mock services.
+class HeartPointsFixture {
+  HeartPointsFixture._({
+    this.day,
+    this.note,
+    this.failing = false,
+    this.pending = false,
+    this.offlineAt,
+    this.notesFail = false,
+    this.sourcesOpen = false,
+  });
+
+  factory HeartPointsFixture.sevenDayTotal({String? note = 'nearly there'}) =>
+      HeartPointsFixture._(day: _heartDay(), note: note);
+
+  /// The same week with the sources sheet open.
+  factory HeartPointsFixture.detail({String? note = 'nearly there'}) =>
+      HeartPointsFixture._(day: _heartDay(), note: note, sourcesOpen: true);
+
+  /// No points in the last seven days.
+  factory HeartPointsFixture.noneYet({String? note = 'a brisk walk counts'}) =>
+      HeartPointsFixture._(
+        day: HeartPointsDay(
+          dayKey: healthDayKey,
+          points: 0,
+          total7: 0,
+          aim: 100,
+          series30: _heartTotals30(0),
+        ),
+        note: note,
+      );
+
+  factory HeartPointsFixture.failed() => HeartPointsFixture._(failing: true);
+
+  factory HeartPointsFixture.loading() => HeartPointsFixture._(pending: true);
+
+  /// The saved copy from 09:40: 74 of 100 with 26 to go.
+  factory HeartPointsFixture.offline() => HeartPointsFixture._(
+    day: HeartPointsDay(
+      dayKey: healthDayKey,
+      points: 6,
+      total7: 74,
+      aim: 100,
+      days7: _heartDays7(const [8, 10, 6, 12, 9, 23, 6]),
+      series30: _heartTotals30(74),
+    ),
+    offlineAt: healthIst(9, 40),
+  );
+
+  /// A failed note read on an otherwise loaded week.
+  factory HeartPointsFixture.notesFail() =>
+      HeartPointsFixture._(day: _heartDay(), notesFail: true);
+
+  final HeartPointsDay? day;
+  final String dayKey = healthDayKey;
+  final String? note;
+  final bool failing;
+  final bool pending;
+  final DateTime? offlineAt;
+  final bool notesFail;
+  final bool sourcesOpen;
+
+  final MockHealthMetricsService metrics = MockHealthMetricsService();
+  final MockNotesService notes = MockNotesService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  HeartPointsController put() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: HeartPointsController.noteSlot);
+    });
+    if (pending) {
+      when(
+        () => metrics.fetchHeartPoints(dayKey),
+      ).thenAnswer((_) => Completer<HeartPointsDay>().future);
+    } else if (failing) {
+      when(() => metrics.fetchHeartPoints(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: HealthMetricsService.heartPointsPath,
+        ),
+      );
+    } else {
+      when(() => metrics.fetchHeartPoints(any())).thenAnswer((_) async => day!);
+    }
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final controller = HeartPointsController(
+      dayKey: dayKey,
+      metrics: metrics,
+      notes: notes,
+      connectivity: connectivity,
+    );
+    Get.put(controller);
+    if (sourcesOpen) controller.openSources();
+    return controller;
+  }
+}
+
+List<ActiveMinutesDayTotal> _activeTotals30(int todayTotal) => [
+  for (var index = 0; index < 30; index++)
+    ActiveMinutesDayTotal(
+      dayKey: _dayKeyAt(index),
+      total7: index == 29 ? todayTotal : 90 + (index * 11) % 90,
+    ),
+];
+
+List<ActiveMinutesDaySplit> _activeDays7(List<(int, int)> minutes) {
+  final days = _lastSevenDays();
+  return [
+    for (var index = 0; index < days.length; index++)
+      ActiveMinutesDaySplit(
+        dayKey: days[index],
+        moderate: minutes[index].$1,
+        vigorous: minutes[index].$2,
+      ),
+  ];
+}
+
+/// A week of moderate and vigorous minutes summing to 164 minutes weighted.
+const List<(int, int)> _penMinuteWeek = [
+  (14, 0),
+  (18, 2),
+  (10, 0),
+  (20, 4),
+  (6, 1),
+  (16, 2),
+  (38, 12),
+];
+
+/// A week summing to 118 minutes weighted.
+const List<(int, int)> _steadyMinuteWeek = [
+  (10, 0),
+  (12, 1),
+  (8, 0),
+  (14, 2),
+  (6, 0),
+  (10, 1),
+  (38, 6),
+];
+
+/// Builds the Active minutes data for one Pen state over mock services.
+class ActiveMinutesFixture {
+  ActiveMinutesFixture._({
+    this.day,
+    this.note,
+    this.failing = false,
+    this.pending = false,
+    this.period = ActiveMinutesPeriod.week,
+    this.offlineAt,
+    this.notesFail = false,
+  });
+
+  /// 118 of 150 with 32 to go and no met day.
+  factory ActiveMinutesFixture.weekVs150({String? note = 'steady week'}) =>
+      ActiveMinutesFixture._(
+        day: _activeWeek(_steadyMinuteWeek, total7: 118),
+        note: note,
+      );
+
+  /// 164 of 150, met on the Sunday before the frame's day.
+  factory ActiveMinutesFixture.aimMet({String? note = 'met this week'}) =>
+      ActiveMinutesFixture._(
+        day: _activeWeek(_penMinuteWeek, total7: 164, aimMetOn: '2026-11-29'),
+        note: note,
+      );
+
+  /// 32 minutes in the selected day, 14 brisk, 9 hard, 12 from heart rate.
+  factory ActiveMinutesFixture.dayDetail({String? note = 'the run did most'}) =>
+      ActiveMinutesFixture._(
+        day: ActiveMinutesDay(
+          dayKey: healthDayKey,
+          moderate: 14,
+          vigorous: 9,
+          hourly: const [ActiveMinutesHour(hour: 7, moderate: 14, vigorous: 9)],
+          total7: 164,
+          aim: 150,
+          fromHrMin: 12,
+          aimMetOn: '2026-11-29',
+          days7: _activeDays7(_penMinuteWeek),
+          series30: _activeTotals30(164),
+        ),
+        note: note,
+        period: ActiveMinutesPeriod.day,
+      );
+
+  factory ActiveMinutesFixture.failed() =>
+      ActiveMinutesFixture._(failing: true);
+
+  factory ActiveMinutesFixture.loading() =>
+      ActiveMinutesFixture._(pending: true);
+
+  /// The saved copy from 09:40: 109 of 150 with 41 to go.
+  factory ActiveMinutesFixture.offline() => ActiveMinutesFixture._(
+    day: _activeWeek(_steadyMinuteWeek, total7: 109),
+    offlineAt: healthIst(9, 40),
+  );
+
+  /// A failed note read on an otherwise loaded week.
+  factory ActiveMinutesFixture.notesFail() => ActiveMinutesFixture._(
+    day: _activeWeek(_steadyMinuteWeek, total7: 118),
+    notesFail: true,
+  );
+
+  final ActiveMinutesDay? day;
+  final String dayKey = healthDayKey;
+  final String? note;
+  final bool failing;
+  final bool pending;
+  final ActiveMinutesPeriod period;
+  final DateTime? offlineAt;
+  final bool notesFail;
+
+  final MockHealthMetricsService metrics = MockHealthMetricsService();
+  final MockNotesService notes = MockNotesService();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  ActiveMinutesController put() {
+    when(() => notes.fetchDay(any())).thenAnswer((_) async {
+      if (notesFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/notes',
+        );
+      }
+      return healthNotes(note, slot: ActiveMinutesController.noteSlot);
+    });
+    if (pending) {
+      when(
+        () => metrics.fetchActiveMinutes(dayKey),
+      ).thenAnswer((_) => Completer<ActiveMinutesDay>().future);
+    } else if (failing) {
+      when(() => metrics.fetchActiveMinutes(any())).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: HealthMetricsService.activeMinutesPath,
+        ),
+      );
+    } else {
+      when(
+        () => metrics.fetchActiveMinutes(any()),
+      ).thenAnswer((_) async => day!);
+    }
+    final saved = offlineAt;
+    if (saved != null) connectivity.markSavedCopy(saved);
+    final controller = ActiveMinutesController(
+      dayKey: dayKey,
+      metrics: metrics,
+      notes: notes,
+      connectivity: connectivity,
+    );
+    Get.put(controller);
+    if (period != ActiveMinutesPeriod.week) controller.selectPeriod(period);
+    return controller;
+  }
+}
+
+ActiveMinutesDay _activeWeek(
+  List<(int, int)> days, {
+  required int total7,
+  String? aimMetOn,
+}) => ActiveMinutesDay(
+  dayKey: healthDayKey,
+  moderate: days.last.$1,
+  vigorous: days.last.$2,
+  hourly: [
+    ActiveMinutesHour(hour: 7, moderate: days.last.$1, vigorous: days.last.$2),
+  ],
+  total7: total7,
+  aim: 150,
+  aimMetOn: aimMetOn,
+  days7: _activeDays7(days),
+  series30: _activeTotals30(total7),
+);
