@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
+import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/models/workout_recording_seed.dart';
@@ -31,6 +32,10 @@ typedef FixtureModel = ({
 /// fixture root without `.json` (for example `routes/daily-metrics`). Screen
 /// tickets register entries here as they add fixtures.
 final Map<String, FixtureModel> fixtureModels = {
+  'capabilities/strap-wake-alarm': (
+    fromJson: StrapWakeAlarm.fromJson,
+    toJson: (alarm) => (alarm as StrapWakeAlarm).toJson(),
+  ),
   'routes/activities-id': (
     fromJson: ActivityDetail.fromJson,
     toJson: (detail) => (detail as ActivityDetail).toJson(),

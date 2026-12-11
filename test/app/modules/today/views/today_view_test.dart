@@ -91,6 +91,11 @@ final List<GetPage<void>> _routeTargets = [
   GetPage<void>(name: Routes.stressPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.nightPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.activityDayPattern, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.sleepPlan, page: () => const Text('plan page')),
+  GetPage<void>(
+    name: Routes.windDown,
+    page: () => const Text('wind down page'),
+  ),
 ];
 
 Future<void> _pumpRouted(WidgetTester tester, TodayFixture fixture) async {
@@ -428,6 +433,46 @@ void main() {
     expect(find.text('84%'), findsOneWidget);
   });
 
+  testWidgets('the evening plan pill opens the sleep plan', (tester) async {
+    await _pumpRouted(tester, penEveningWindDownSoon());
+
+    await tester.tap(find.text('Plan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('plan page'), findsOneWidget);
+  });
+
+  testWidgets('the empty evening plan entry opens the sleep plan', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, penEveningNoData());
+
+    await tester.tap(find.text('Plan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('plan page'), findsOneWidget);
+  });
+
+  testWidgets('the evening skeleton plan entry opens the sleep plan', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, penEveningLoading());
+
+    await tester.tap(find.text('Plan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('plan page'), findsOneWidget);
+  });
+
+  testWidgets('the offline plan action opens the sleep plan', (tester) async {
+    await _pumpRouted(tester, penEveningOffline());
+
+    await tester.tap(find.text('Plan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('plan page'), findsOneWidget);
+  });
+
   testWidgets('a low strap draws the battery notice over the day', (
     tester,
   ) async {
@@ -665,6 +710,17 @@ void main() {
     expect(find.text('All normal'), findsNothing);
     expect(find.text('HRV'), findsNothing);
     expect(find.text('STRESS'), findsOneWidget);
+  });
+
+  testWidgets('the sleep debt reminder chip opens the wind down page', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, penEveningWindDownNow());
+
+    await tester.tap(find.text('Off'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.windDown);
   });
 
   testWidgets('the low battery notice opens the strap page', (tester) async {

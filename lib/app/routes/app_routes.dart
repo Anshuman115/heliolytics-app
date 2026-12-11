@@ -23,6 +23,12 @@ abstract final class Routes {
   static const profileEdit = '/you/profile';
   static const strap = '/strap';
 
+  /// Sleep plan: the need, the wake times, the week's mask and the learning
+  /// grid behind Tonight's lights-out line.
+  static const sleepPlan = '/sleep/plan';
+
+  /// Wind-down reminder: lead time, the buzz pattern and its test.
+  static const windDown = '/sleep/wind-down';
   static const cloudApi = '/you/cloud-api';
 
   /// You & settings › Auth key, opened from the You menu and the Strap page.

@@ -21,6 +21,22 @@ class SleepPlanNights {
   Map<String, dynamic> toJson() => _$SleepPlanNightsToJson(this);
 }
 
+/// One finished night of the plan, for the plan's week dots.
+@JsonSerializable()
+class SleepPlanNight {
+  const SleepPlanNight({required this.dayKey, required this.result});
+
+  final String dayKey;
+
+  /// `hit`, `near` or `miss` against the plan for that night.
+  final String result;
+
+  factory SleepPlanNight.fromJson(Map<String, dynamic> json) =>
+      _$SleepPlanNightFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SleepPlanNightToJson(this);
+}
+
 /// `GET /api/sleep-plan`: the plan the server computes from the profile's
 /// sleep need and the chosen wake times. Every field is null while the plan
 /// is not set; times are local `HH:MM` strings.
@@ -34,6 +50,7 @@ class SleepPlan {
     this.windDownLeadMin,
     this.bedtime,
     this.nightsWorn,
+    this.nights,
     this.updatedAt,
   });
 
@@ -59,6 +76,10 @@ class SleepPlan {
   final String? bedtime;
   @JsonKey(includeIfNull: false)
   final SleepPlanNights? nightsWorn;
+
+  /// The finished nights the plan's week dots draw, newest last.
+  @JsonKey(includeIfNull: false)
+  final List<SleepPlanNight>? nights;
   @UtcDateTimeConverter()
   @JsonKey(includeIfNull: false)
   final DateTime? updatedAt;
@@ -105,4 +126,35 @@ class SleepPlan {
       _$SleepPlanFromJson(json);
 
   Map<String, dynamic> toJson() => _$SleepPlanToJson(this);
+}
+
+/// `PUT /api/sleep-plan`: the plan fields the wake time sheet spends. The
+/// server keeps the sleep need on the profile, recomputes the bedtime and
+/// answers with the stored plan.
+@JsonSerializable()
+class SleepPlanUpdate {
+  const SleepPlanUpdate({
+    required this.wakeWeekday,
+    required this.wakeWeekend,
+    required this.daysMask,
+    this.windDownLeadMin,
+  });
+
+  /// Local `HH:MM`.
+  final String wakeWeekday;
+
+  /// Local `HH:MM`.
+  final String wakeWeekend;
+
+  /// Seven flags, Monday first, for the nights the plan runs.
+  final String daysMask;
+
+  /// Sent only when the wind down lead changes.
+  @JsonKey(includeIfNull: false)
+  final int? windDownLeadMin;
+
+  factory SleepPlanUpdate.fromJson(Map<String, dynamic> json) =>
+      _$SleepPlanUpdateFromJson(json);
+
+  Map<String, dynamic> toJson() => _$SleepPlanUpdateToJson(this);
 }
