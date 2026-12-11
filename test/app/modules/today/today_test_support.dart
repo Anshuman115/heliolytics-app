@@ -44,6 +44,7 @@ import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
@@ -525,6 +526,10 @@ class TodayFixture {
     ).thenAnswer((_) => radio?.stream ?? const Stream<BandRadioState>.empty());
     when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => sync.run).thenReturn(Rx(const SyncRunSnapshot()));
+    when(
+      () => band.snapshot,
+    ).thenReturn(Rx(const BandSessionSnapshot()));
     when(() => sleepService.fetchPlan()).thenAnswer((_) async {
       if (planCompleter != null) return planCompleter!.future;
       if (planFail) {

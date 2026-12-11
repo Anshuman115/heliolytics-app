@@ -55,6 +55,20 @@ class YourNormalSignal {
   Map<String, dynamic> toJson() => _$YourNormalSignalToJson(this);
 }
 
+/// Where a reading sits against its usual band.
+enum NormalZone { low, normal, high }
+
+/// The usual band rule: below the band is low, on or inside it is normal and
+/// above it is high. A missing value or a band still building has no zone.
+NormalZone? normalZone(double? value, YourNormalSignal? signal) {
+  final low = signal?.low;
+  final high = signal?.high;
+  if (value == null || low == null || high == null) return null;
+  if (value < low) return NormalZone.low;
+  if (value > high) return NormalZone.high;
+  return NormalZone.normal;
+}
+
 /// `GET /api/your-normal?date=YYYY-MM-DD`: each overnight signal against the
 /// user's own usual band, plus how far the baseline has been built.
 @JsonSerializable()
