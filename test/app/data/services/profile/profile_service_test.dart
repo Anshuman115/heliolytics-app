@@ -212,6 +212,92 @@ void main() {
     expect(decoded['sleepNeedMin'], isNull);
   });
 
+  test('the extras write sends the four keys and no others', () async {
+    final adapter = _RecordingAdapter(
+      (options, body) => ResponseBody.fromString('', 204),
+    );
+    final client = _client(adapter);
+
+    await client.submitProfileExtras(
+      activityLevel: 'mid',
+      onBetaBlockers: true,
+      pregnant: false,
+      sleepNeedMin: 450,
+    );
+
+    final request = adapter.requests.single;
+    expect(request.options.method, 'PUT');
+    expect(request.options.uri.path, '/api/profile');
+    final decoded =
+        jsonDecode(utf8.decode(request.body)) as Map<String, dynamic>;
+    expect(decoded, {
+      'activityLevel': 'mid',
+      'onBetaBlockers': true,
+      'pregnant': false,
+      'sleepNeedMin': 450,
+    });
+  });
+
+  test('the extras write sends an unset level and the age default as null',
+      () async {
+    final adapter = _RecordingAdapter(
+      (options, body) => ResponseBody.fromString('', 204),
+    );
+    final client = _client(adapter);
+
+    await client.submitProfileExtras(
+      activityLevel: null,
+      onBetaBlockers: false,
+      pregnant: false,
+      sleepNeedMin: null,
+    );
+
+    final decoded =
+        jsonDecode(utf8.decode(adapter.requests.single.body))
+            as Map<String, dynamic>;
+    expect(decoded.keys.toSet(), {
+      'activityLevel',
+      'onBetaBlockers',
+      'pregnant',
+      'sleepNeedMin',
+    });
+    expect(decoded['activityLevel'], isNull);
+    expect(decoded['sleepNeedMin'], isNull);
+  });
+
+  test('a rejected extras write keeps the server message', () async {
+    final adapter = _RecordingAdapter(
+      (options, body) => ResponseBody.fromString(
+        '{"error":{"code":"invalid_activity_level","message":"Activity level '
+        'must be none, light, low, mid or high"}}',
+        422,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      ),
+    );
+    final client = _client(adapter);
+
+    await expectLater(
+      client.submitProfileExtras(
+        activityLevel: 'extreme',
+        onBetaBlockers: false,
+        pregnant: false,
+        sleepNeedMin: 450,
+      ),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.statusCode, 'statusCode', 422)
+            .having((e) => e.code, 'code', 'invalid_activity_level')
+            .having(
+              (e) => e.message,
+              'message',
+              'Activity level must be none, light, low, mid or high',
+            ),
+      ),
+    );
+  });
+
   test('a rejected need keeps the server message', () async {
     final adapter = _RecordingAdapter(
       (options, body) => ResponseBody.fromString(

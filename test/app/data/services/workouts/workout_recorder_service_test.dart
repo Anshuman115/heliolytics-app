@@ -355,4 +355,120 @@ void main() {
       expect(stopped?.session.elapsedSec, 1536);
     });
   });
+
+  group('live clock and still question', () {
+    test('elapsed at a time follows the clock and excludes pauses', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      clock.advance(const Duration(seconds: 30));
+      expect(service.elapsedSecAt(clock.now), 1506);
+
+      await service.pause();
+      clock.advance(const Duration(seconds: 10));
+      expect(service.elapsedSecAt(clock.now), 1506);
+
+      await service.resume();
+      clock.advance(const Duration(seconds: 5));
+      expect(service.elapsedSecAt(clock.now), 1511);
+    });
+
+    test('no recording has no elapsed time', () {
+      final service = _recorder(TestClock());
+      expect(service.elapsedSecAt(DateTime.utc(2026)), 0);
+    });
+
+    test('the still question waits for the still window', () async {
+      final clock = TestClock();
+      final service = _recorder(
+        clock,
+        fixture: recordingFixture(stillSinceSec: 300),
+      );
+      await service.start('run');
+      expect(service.asksStillAt(clock.now), isFalse);
+
+      clock.advance(const Duration(seconds: 181));
+      expect(service.asksStillAt(clock.now), isTrue);
+    });
+
+    test('a paused workout is not asked about', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      await service.pause();
+
+      expect(service.asksStillAt(clock.now), isFalse);
+    });
+
+    test('dismissing the question keeps the workout going', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      expect(service.asksStillAt(clock.now), isTrue);
+
+      service.dismissStill();
+      expect(service.stillDismissed.value, isTrue);
+      expect(service.asksStillAt(clock.now), isFalse);
+
+      await service.start('run');
+      expect(service.stillDismissed.value, isFalse);
+      expect(service.asksStillAt(clock.now), isTrue);
+    });
+
+    test('end at still stops where movement stopped', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      clock.advance(const Duration(seconds: 60));
+      final stillSince = service.current?.stillSince;
+
+      final stopped = await service.stopAtStill();
+
+      expect(stopped?.session.endedAt, stillSince);
+      expect(stopped?.session.elapsedSec, 994);
+      expect(stopped?.session.state, WorkoutSessionState.finished);
+    });
+  });
+
+  group('ordering', () {
+    test('a second pause before the first lands is ignored', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+
+      final first = service.pause();
+      final second = service.pause();
+      await Future.wait<WorkoutRecording?>([first, second]);
+
+      expect(service.session!.state, WorkoutSessionState.paused);
+      expect(service.session!.pauses, hasLength(1));
+    });
+
+    test('end at still after a pause still ends the workout', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+
+      final pausing = service.pause();
+      clock.advance(const Duration(seconds: 5));
+      final stopping = service.stopAtStill();
+      await Future.wait<WorkoutRecording?>([pausing, stopping]);
+
+      expect(service.session!.state, WorkoutSessionState.finished);
+      expect(service.session!.pauses.single.endedAt, isNotNull);
+    });
+
+    test('a second end at still keeps the first', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('run');
+      clock.advance(const Duration(seconds: 60));
+
+      final first = await service.stopAtStill();
+      final second = await service.stopAtStill();
+
+      expect(second?.session.endedAt, first?.session.endedAt);
+      expect(second?.session.elapsedSec, first?.session.elapsedSec);
+    });
+  });
 }

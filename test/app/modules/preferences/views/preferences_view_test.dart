@@ -2,12 +2,15 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
+import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/modules/preferences/controllers/preferences_controller.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_copy.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -102,5 +105,35 @@ void main() {
     expect(find.text(PreferencesCopy.reading), findsOneWidget);
     expect(find.text(PreferencesCopy.appearance), findsOneWidget);
     expect(find.text(PreferencesCopy.metric), findsNothing);
+  });
+
+  testWidgets('the Profile extras row opens /profile/extras', (tester) async {
+    PreferencesFixture.unitsMetric().put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: Routes.preferences,
+        getPages: [
+          GetPage<void>(
+            name: Routes.preferences,
+            page: () => const PreferencesView(),
+          ),
+          GetPage<void>(
+            name: Routes.profileExtras,
+            page: () => const Text('profile extras page'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(PreferencesCopy.profileExtras));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.profileExtras);
+    expect(find.text('profile extras page'), findsOneWidget);
   });
 }

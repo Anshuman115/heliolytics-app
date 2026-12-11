@@ -592,6 +592,7 @@ class HealthMetricsBanner extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onRetry,
+    this.icon,
   });
 
   /// The accent notice of a failed request; false draws the saved-copy one.
@@ -600,6 +601,9 @@ class HealthMetricsBanner extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onRetry;
+
+  /// Overrides the notice icon; null keeps the failure or wifi icon.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -624,7 +628,7 @@ class HealthMetricsBanner extends StatelessWidget {
               borderRadius: BorderRadius.circular(TdSize.rTile),
             ),
             child: Icon(
-              failed ? TdIcons.triangleAlert : TdIcons.wifiOff,
+              icon ?? (failed ? TdIcons.triangleAlert : TdIcons.wifiOff),
               size: 22,
               color: failed ? td.ac : td.onac,
             ),

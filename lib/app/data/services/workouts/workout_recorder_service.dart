@@ -94,10 +94,18 @@ class WorkoutRecorderService extends GetxService {
   /// The capability fixture that stands in for the missing phone sources.
   static const String capability = 'workout-recording';
 
+  /// A GPS fix worse than this many metres is weak, so distance and pace come
+  /// from steps instead.
+  static const int weakAccuracyM = 25;
+
   final FixtureStore _fixtures;
   final DateTime Function() _now;
 
   final Rx<WorkoutRecording?> recording = Rxn<WorkoutRecording>();
+
+  /// True once the user kept the workout going after the still question, so
+  /// every live screen stops asking. Cleared by the next [start].
+  final RxBool stillDismissed = false.obs;
 
   WorkoutRecordingSeed? _seed;
 
@@ -105,6 +113,33 @@ class WorkoutRecorderService extends GetxService {
   WorkoutRecording? get current => recording.value;
 
   WorkoutSession? get session => recording.value?.session;
+
+  /// True when the newest fix is weaker than [weakAccuracyM].
+  bool get weakFix {
+    final value = current;
+    if (value == null) return false;
+    final accuracy = value.gpsAccuracyM;
+    return accuracy != null && accuracy > weakAccuracyM;
+  }
+
+  /// True when no fix has arrived yet or the newest one is weak, so distance
+  /// and pace have to come from steps.
+  bool get needsSteps => (current?.findingGps ?? false) || weakFix;
+
+  /// The distance the live screens draw: the steps estimate when [steps] is
+  /// set, otherwise the fix's distance.
+  int? distanceFor({required bool steps}) {
+    final value = current;
+    if (value == null) return null;
+    return steps ? value.estimateDistanceM : value.session.distanceM;
+  }
+
+  /// The pace the live screens draw, on the same rule as [distanceFor].
+  int? paceFor({required bool steps}) {
+    final value = current;
+    if (value == null) return null;
+    return steps ? value.estimatePaceSecPerKm : value.session.paceSecPerKm;
+  }
 
   /// Reads the capability fixture once.
   Future<void> load() async {
@@ -117,6 +152,7 @@ class WorkoutRecorderService extends GetxService {
   /// Starts a workout for [sportId] from the fixture snapshot.
   Future<WorkoutRecording> start(String sportId) async {
     await load();
+    stillDismissed.value = false;
     final seed = _seed!;
     final now = _now();
     final finding = seed.gps.finding;
@@ -220,6 +256,32 @@ class WorkoutRecorderService extends GetxService {
     );
     return _emit(value.copyWith(session: next));
   }
+
+  /// The seconds the workout has run at [now], pauses excluded.
+  int elapsedSecAt(DateTime now) {
+    final value = current;
+    if (value == null) return 0;
+    return _elapsed(now, value.session);
+  }
+
+  /// True when the phone should ask whether the workout is still going: the
+  /// recording runs, the phone has seen no movement for
+  /// [WorkoutRecording.autoPauseAfter], and the question was not dismissed.
+  bool asksStillAt(DateTime now) {
+    final value = current;
+    if (value == null) return false;
+    if (stillDismissed.value) return false;
+    if (value.session.state != WorkoutSessionState.recording) return false;
+    final since = value.stillSince;
+    if (since == null) return false;
+    return now.difference(since) >= value.autoPauseAfter;
+  }
+
+  /// Keeps the workout going after the still question.
+  void dismissStill() => stillDismissed.value = true;
+
+  /// Ends the workout at the moment the phone last saw movement.
+  Future<WorkoutRecording?> stopAtStill() => stop(at: current?.stillSince);
 
   /// Sets the plan the running session follows, keeping every live value.
   Future<WorkoutRecording?> setPlan(WorkoutSessionPlan? plan) async {

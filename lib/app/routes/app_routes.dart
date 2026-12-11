@@ -1,3 +1,5 @@
+import 'package:heliolytics/app/data/models/sport.dart';
+
 abstract final class Routes {
   static const dayKeyParam = 'dayKey';
   static const sportParam = 'sport';
@@ -21,6 +23,9 @@ abstract final class Routes {
 
   /// You & settings › Profile edit, opened from the You profile row.
   static const profileEdit = '/you/profile';
+
+  /// You & settings › Profile extras, opened from the Profile edit extras row.
+  static const profileExtras = '/profile/extras';
   static const strap = '/strap';
 
   /// Sleep plan: the need, the wake times, the week's mask and the learning
@@ -94,12 +99,18 @@ abstract final class Routes {
   /// cardio, strength, HIIT, mind and body, and games.
   static const workoutLiveModes = '/workouts/live-modes';
 
+  /// The live screen a workout of [family] opens: distance sports open the
+  /// distance screen, every other family opens the modes screen.
+  static String liveFor(SportFamily family) =>
+      family == SportFamily.distance ? workoutLive : workoutLiveModes;
+
   static const dayPattern = '/day/:$dayKeyParam';
   static const activityDayPattern = '/activity-day/:$dayKeyParam';
   static const recoveryPattern = '/recovery/:$dayKeyParam';
   static const bodyPattern = '/body/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
   static const nightPattern = '/night/:$dayKeyParam';
+  static const hrvPattern = '/hrv/:$dayKeyParam';
 
   /// Health metrics › Energy. The day rides in the query so the row can open
   /// on any day: /health/energy?dayKey=2026-11-30.
@@ -126,6 +137,9 @@ abstract final class Routes {
   /// Health metrics › Your normal, with the same day query.
   static const healthYourNormal = '/health/your-normal';
 
+  /// Health metrics › Habit Age, with the same day query.
+  static const healthHabitAge = '/health/habit-age';
+
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
@@ -147,7 +161,10 @@ abstract final class Routes {
       '$healthRegularity?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String yourNormal(String dayKey) =>
       '$healthYourNormal?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String habitAge(String dayKey) =>
+      '$healthHabitAge?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
+  static String hrvDetailFor(String dayKey) => '/hrv/$dayKey';
 
   /// A link to Sleep times for one session, e.g.
   /// /sleep/adjust?id=sleep_01&dayKey=2026-11-30.

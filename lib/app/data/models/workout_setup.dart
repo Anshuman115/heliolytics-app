@@ -71,6 +71,9 @@ class WorkoutSetup {
   /// The distance goal in metres, when [goal] is [DistanceGoal.distance].
   final int? distanceM;
 
+  /// The distance goal in metres, or null when the setup has no distance goal.
+  int? get distanceGoalM => goal == DistanceGoal.distance ? distanceM : null;
+
   /// The time goal in seconds, when [goal] is [DistanceGoal.time].
   final int? timeSec;
 

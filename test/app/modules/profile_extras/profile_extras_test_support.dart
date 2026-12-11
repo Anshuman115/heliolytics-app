@@ -1,0 +1,145 @@
+import 'dart:async';
+
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/modules/profile_extras/controllers/profile_extras_controller.dart';
+
+mixin _ServiceLifecycle {
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
+class MockProfileService extends Mock
+    with _ServiceLifecycle
+    implements ProfileService {}
+
+/// The extras values the Pen frames hold, in one profile.
+UserProfileDetails extrasProfile({
+  String? activityLevel,
+  bool? onBetaBlockers,
+  bool? pregnant,
+  int? sleepNeedMin,
+  String? sleepNeedSource = 'profile',
+}) => UserProfileDetails(
+  activityLevel: activityLevel,
+  onBetaBlockers: onBetaBlockers,
+  pregnant: pregnant,
+  sleepNeedMin: sleepNeedMin,
+  sleepNeedSource: sleepNeedSource,
+);
+
+/// A Profile extras screen with its profile service stubbed.
+class ProfileExtrasFixture {
+  ProfileExtrasFixture._({
+    required this.details,
+    this.pending = false,
+    this.failing = false,
+  });
+
+  /// A profile with none of the extras chosen.
+  factory ProfileExtrasFixture.defaults() =>
+      ProfileExtrasFixture._(details: const UserProfileDetails());
+
+  /// The Pen edited frame's values: mid aerobic, beta blockers, 7h 30m.
+  factory ProfileExtrasFixture.filled() => ProfileExtrasFixture._(
+    details: extrasProfile(
+      activityLevel: 'mid',
+      onBetaBlockers: true,
+      pregnant: false,
+      sleepNeedMin: 450,
+    ),
+  );
+
+  /// The load that never arrives.
+  factory ProfileExtrasFixture.loading() =>
+      ProfileExtrasFixture._(details: null, pending: true);
+
+  /// The failed load.
+  factory ProfileExtrasFixture.failed() =>
+      ProfileExtrasFixture._(details: null, failing: true);
+
+  final UserProfileDetails? details;
+  final bool pending;
+  final bool failing;
+
+  final MockProfileService profile = MockProfileService();
+
+  void stubExtrasSave() {
+    when(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    ).thenAnswer((_) async {});
+  }
+
+  ProfileExtrasController put() {
+    stubExtrasSave();
+    if (pending) {
+      when(
+        () => profile.fetchProfile(),
+      ).thenAnswer((_) => Completer<UserProfileDetails>().future);
+    } else if (failing) {
+      when(() => profile.fetchProfile()).thenAnswer(
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: ProfileService.profilePath,
+        ),
+      );
+    } else {
+      when(() => profile.fetchProfile()).thenAnswer((_) async => details!);
+    }
+    final controller = ProfileExtrasController(profile: profile);
+    Get.put(controller);
+    return controller;
+  }
+}
+
+/// The six Pen frames of the row, filled with Pen's own values.
+class ProfileExtrasPenFixture {
+  final MockProfileService profile = MockProfileService();
+
+  /// Builds the controller for [state] and puts it for the view. The load is
+  /// left pending so the frame's own values stay on screen.
+  ProfileExtrasController put({
+    bool loading = false,
+    bool failed = false,
+    ProfileExtrasSaveStatus saveStatus = ProfileExtrasSaveStatus.idle,
+    bool betaBlockers = false,
+    bool pregnant = false,
+    String? level,
+    int? need,
+  }) {
+    when(
+      () => profile.fetchProfile(),
+    ).thenAnswer((_) => Completer<UserProfileDetails>().future);
+    when(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    ).thenAnswer((_) async {});
+    final controller = ProfileExtrasController(profile: profile);
+    Get.put(controller);
+    controller.activityLevel.value = level;
+    controller.onBetaBlockers.value = betaBlockers;
+    controller.pregnant.value = pregnant;
+    controller.sleepNeedMin.value = need;
+    controller.saveStatus.value = saveStatus;
+    if (failed) {
+      controller.loadStatus.value = LoadStatus.failed;
+    } else if (!loading) {
+      controller.loadStatus.value = LoadStatus.ready;
+    }
+    return controller;
+  }
+}

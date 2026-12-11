@@ -7,6 +7,8 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/modules/live_glance/views/live_glance_capsule.dart';
+import 'package:heliolytics/app/modules/live_glance/views/live_glance_visibility.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_baselines_card.dart';
@@ -39,39 +41,76 @@ class YouView extends GetView<YouController> {
               TdSize.sp16,
               TdSize.sp16,
             ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: banner == null ? TdSize.sp8 : TdSize.sp7,
-                children: [
-                  TdTopBar(
-                    kind: TopBarKind.youSettings,
-                    title: YouCopy.title,
-                    status: YouCopy.batteryPercent(
-                      controller.batteryPercent.value,
-                    ),
-                    onSettings: () => Get.toNamed<void>(Routes.settings),
-                  ),
-                  if (banner != null) banner,
-                  YouProfileHero(controller: controller),
-                  YouBaselinesCard(controller: controller),
-                  YouRecordsCard(controller: controller),
-                  YouEntryPills(
-                    onGoals: () => Get.toNamed<void>(Routes.goals),
-                  ),
-                  YouStrapCard(controller: controller),
-                  YouMenuCard(controller: controller),
-                  TdNav(
-                    active: NavTab.you,
-                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
-                  ),
-                ],
-              ),
-            ),
+            child: _page(context, banner),
           ),
         ),
       );
     });
+  }
+
+  /// The page rows, all but the tab bar.
+  List<Widget> _rows(BuildContext context, Widget? banner) => [
+    TdTopBar(
+      kind: TopBarKind.youSettings,
+      title: YouCopy.title,
+      status: YouCopy.batteryPercent(controller.batteryPercent.value),
+      onSettings: () => Get.toNamed<void>(Routes.settings),
+    ),
+    if (banner != null) banner,
+    YouProfileHero(controller: controller),
+    YouBaselinesCard(controller: controller),
+    YouRecordsCard(controller: controller),
+    YouEntryPills(
+      onGoals: () => Get.toNamed<void>(Routes.goals),
+      onHabitAge: () => Get.toNamed<void>(Routes.habitAge(controller.todayKey)),
+    ),
+    YouStrapCard(controller: controller),
+    YouMenuCard(controller: controller),
+  ];
+
+  Widget _tabBar() => TdTabBar(
+    nav: TdNav(
+      active: NavTab.you,
+      onTap: (tab) => Get.find<ShellNavController>().open(tab),
+    ),
+    capsule: const LiveGlanceCapsule(gap: TdSize.sp8),
+  );
+
+  /// A live workout grows the page past the screen. Then the rows scroll and
+  /// the capsule and the tab bar stay pinned; otherwise the bar closes the
+  /// column exactly where Pen draws it.
+  Widget _page(BuildContext context, Widget? banner) {
+    final gap = banner == null ? TdSize.sp8 : TdSize.sp7;
+    return LiveGlanceVisibility(
+      builder: (context, showing) {
+        if (!showing) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: gap,
+              children: [..._rows(context, banner), _tabBar()],
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              fit: FlexFit.loose,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: gap,
+                  children: _rows(context, banner),
+                ),
+              ),
+            ),
+            SizedBox(height: gap),
+            _tabBar(),
+          ],
+        );
+      },
+    );
   }
 
   /// The setup strip Pen adds above the hero for the two blocked states.

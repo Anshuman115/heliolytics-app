@@ -1017,9 +1017,8 @@ class ReadyController extends GetxController {
   /// modes live screen.
   Future<void> beginWorkout() async {
     await start();
-    final distance = sport.family == SportFamily.distance;
     Get.toNamed<void>(
-      distance ? Routes.workoutLive : Routes.workoutLiveModes,
+      Routes.liveFor(sport.family),
       parameters: {Routes.sportParam: sport.id},
     );
   }

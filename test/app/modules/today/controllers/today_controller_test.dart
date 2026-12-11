@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -16,6 +17,8 @@ import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 
 import '../today_test_support.dart';
@@ -1048,6 +1051,129 @@ void main() {
 
       expect(controller.mainSleep!.stages, isEmpty);
       expect(controller.wakeCount, isNull);
+    });
+  });
+
+  group('gestures', () {
+    test('the previous day loads and the next day returns to today', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+
+      await controller.showPreviousDay();
+      expect(controller.selectedDayKey.value, yesterdayKey);
+      expect(controller.isTodaySelected, isFalse);
+
+      await controller.showNextDay();
+      expect(controller.selectedDayKey.value, todayKey);
+      expect(controller.isTodaySelected, isTrue);
+    });
+
+    test('the next day stops at today', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+
+      await controller.showNextDay();
+
+      expect(controller.selectedDayKey.value, todayKey);
+      verify(() => fixture.metrics.fetchDay(todayKey)).called(1);
+    });
+
+    test('a pull starts the strip sync and reloads the day', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+
+      await controller.pullToSync();
+
+      expect(controller.bluetoothState.value, BandRadioState.ready);
+      verify(() => fixture.sync.connect()).called(1);
+      verify(() => fixture.metrics.fetchDay(todayKey)).called(2);
+    });
+
+    test('progress fills one dot per ten per cent', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+
+      when(
+        () => fixture.sync.run,
+      ).thenReturn(Rx(const SyncRunSnapshot(progressPct: 61)));
+      expect(controller.syncProgressPct, 61);
+      expect(controller.syncDots, 6);
+
+      when(
+        () => fixture.sync.run,
+      ).thenReturn(Rx(const SyncRunSnapshot(progressPct: 0)));
+      expect(controller.syncDots, 0);
+
+      when(
+        () => fixture.sync.run,
+      ).thenReturn(Rx(const SyncRunSnapshot(progressPct: 100)));
+      expect(controller.syncDots, 10);
+    });
+
+    test('an unreachable or lost strap is out of range', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      when(
+        () => fixture.sync.run,
+      ).thenReturn(Rx(const SyncRunSnapshot(outcome: SyncFailed('stopped'))));
+
+      when(() => fixture.band.snapshot).thenReturn(
+        Rx(const BandSessionSnapshot(failure: BandFailure.unreachable)),
+      );
+      expect(controller.syncFailed, TodaySyncFailure.outOfRange);
+
+      when(() => fixture.band.snapshot).thenReturn(
+        Rx(const BandSessionSnapshot(failure: BandFailure.linkLost)),
+      );
+      expect(controller.syncFailed, TodaySyncFailure.outOfRange);
+    });
+
+    test('every other failure is other', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      when(
+        () => fixture.sync.run,
+      ).thenReturn(Rx(const SyncRunSnapshot(outcome: SyncFailed('stopped'))));
+
+      when(() => fixture.band.snapshot).thenReturn(
+        Rx(const BandSessionSnapshot(failure: BandFailure.bluetoothOff)),
+      );
+      expect(controller.syncFailed, TodaySyncFailure.other);
+
+      when(
+        () => fixture.band.snapshot,
+      ).thenReturn(Rx(const BandSessionSnapshot()));
+      expect(controller.syncFailed, TodaySyncFailure.other);
+    });
+
+    test('a run that did not fail has no reason', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+      expect(controller.syncFailed, isNull);
+
+      when(
+        () => fixture.sync.run,
+      ).thenReturn(Rx(const SyncRunSnapshot(outcome: SyncAccepted())));
+      expect(controller.syncFailed, isNull);
+    });
+
+    test('retry runs the same sync entry again', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      await controller.load();
+
+      await controller.pullToSync();
+      verify(() => fixture.sync.connect()).called(1);
+
+      await controller.retrySync();
+      verify(() => fixture.sync.connect()).called(1);
     });
   });
 }

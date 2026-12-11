@@ -31,6 +31,8 @@ import 'package:heliolytics/app/modules/body/bindings/body_binding.dart';
 import 'package:heliolytics/app/modules/body/views/body_view.dart';
 import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_binding.dart';
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
+import 'package:heliolytics/app/modules/profile_extras/bindings/profile_extras_binding.dart';
+import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_view.dart';
 import 'package:heliolytics/app/modules/cloud_api/bindings/cloud_api_binding.dart';
 import 'package:heliolytics/app/modules/cloud_api/views/cloud_api_view.dart';
 import 'package:heliolytics/app/modules/auth_key/bindings/auth_key_binding.dart';
@@ -41,6 +43,8 @@ import 'package:heliolytics/app/modules/preferences/bindings/preferences_binding
 import 'package:heliolytics/app/modules/preferences/views/preferences_view.dart';
 import 'package:heliolytics/app/modules/appearance/bindings/appearance_binding.dart';
 import 'package:heliolytics/app/modules/appearance/views/appearance_view.dart';
+import 'package:heliolytics/app/modules/hrv_detail/bindings/hrv_detail_binding.dart';
+import 'package:heliolytics/app/modules/hrv_detail/views/hrv_detail_view.dart';
 import 'package:heliolytics/app/modules/night/bindings/night_binding.dart';
 import 'package:heliolytics/app/modules/night/views/night_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
@@ -68,6 +72,7 @@ import 'package:heliolytics/app/modules/goals/views/goals_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/active_minutes_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/floors_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/habit_age_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/heart_points_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/on_your_feet_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/regularity_binding.dart';
@@ -76,6 +81,7 @@ import 'package:heliolytics/app/modules/health_metrics/bindings/your_normal_bind
 import 'package:heliolytics/app/modules/health_metrics/views/active_minutes_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/habit_age_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/heart_points_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/regularity_view.dart';
@@ -108,6 +114,11 @@ abstract final class AppPages {
       Routes.profileEdit,
       () => const ProfileEditView(),
       binding: ProfileEditBinding(),
+    ),
+    _page(
+      Routes.profileExtras,
+      () => const ProfileExtrasView(),
+      binding: ProfileExtrasBinding(),
     ),
     _page(Routes.strap, () => const StrapView(), binding: StrapBinding()),
     _page(
@@ -169,6 +180,11 @@ abstract final class AppPages {
       binding: NightBinding(),
     ),
     _page(
+      Routes.hrvPattern,
+      () => const HrvDetailView(),
+      binding: HrvDetailBinding(),
+    ),
+    _page(
       Routes.stressPattern,
       () => const StressView(),
       binding: StressBinding(),
@@ -208,6 +224,11 @@ abstract final class AppPages {
       Routes.healthYourNormal,
       () => const YourNormalView(),
       binding: YourNormalBinding(),
+    ),
+    _page(
+      Routes.healthHabitAge,
+      () => const HabitAgeView(),
+      binding: HabitAgeBinding(),
     ),
     _page(
       Routes.editToday,

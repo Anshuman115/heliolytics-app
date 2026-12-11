@@ -73,7 +73,8 @@ const Set<String> _penFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
 
 bool _penFontsLoaded = false;
 
-Future<void> _loadPenFonts() async {
+/// Loads the fonts the Pen exports use, so text measures like the design.
+Future<void> loadPenFonts() async {
   if (_penFontsLoaded) {
     return;
   }
@@ -102,7 +103,7 @@ void penCaptureTests(
   String component,
   Map<String, Widget Function()> variantsBySlug,
 ) {
-  setUpAll(_loadPenFonts);
+  setUpAll(loadPenFonts);
   for (final entry in variantsBySlug.entries) {
     for (final (mode, state) in tdThemes) {
       final suffix = themeSuffix(mode, state);

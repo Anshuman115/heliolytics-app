@@ -8,6 +8,7 @@ import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/floors_day.dart';
+import 'package:heliolytics/app/data/models/habit_age_week.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
@@ -129,6 +130,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/regularity': (
     fromJson: RegularityDay.fromJson,
     toJson: (model) => (model as RegularityDay).toJson(),
+  ),
+  'routes/habit-age': (
+    fromJson: HabitAgeWeek.fromJson,
+    toJson: (model) => (model as HabitAgeWeek).toJson(),
   ),
   'routes/breathing': (
     fromJson: BreathingDay.fromJson,

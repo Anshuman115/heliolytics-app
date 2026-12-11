@@ -60,6 +60,28 @@ class ProfileService extends ApiService {
     if (response.statusCode == 204) return;
     throw ApiException.forResponse(path: profilePath, response: response);
   }
+
+  /// Stores the four Profile extras fields, alone, so the other profile
+  /// fields are untouched: the activity level, the beta blocker and pregnant
+  /// flags, and the sleep need. A null activity level clears the choice and a
+  /// null sleep need hands the need back to the age default. A 4xx throws
+  /// with the server code and message.
+  Future<void> submitProfileExtras({
+    required String? activityLevel,
+    required bool onBetaBlockers,
+    required bool pregnant,
+    required int? sleepNeedMin,
+  }) async {
+    final request = await buildJsonPut(profilePath, {
+      'activityLevel': activityLevel,
+      'onBetaBlockers': onBetaBlockers,
+      'pregnant': pregnant,
+      'sleepNeedMin': sleepNeedMin,
+    });
+    final response = await send(request, await requireApiKey());
+    if (response.statusCode == 204) return;
+    throw ApiException.forResponse(path: profilePath, response: response);
+  }
 }
 
 final profileServiceProvider = Provider<ProfileService>((ref) {
