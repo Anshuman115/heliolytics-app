@@ -110,8 +110,8 @@ void main() {
     expect(bars.last.weekday, DateTime.monday);
     expect(bars.where((bar) => bar.isLatest), hasLength(1));
     expect(bars.last.isLatest, isTrue);
-    expect(bars.last.fromMinute, 215);
-    expect(bars.last.toMinute, 680);
+    expect(bars.last.fromMinute, 119);
+    expect(bars.last.toMinute, 584);
     expect(bars.last.hasSleep, isTrue);
   });
 
@@ -132,8 +132,8 @@ void main() {
     expect(dots, hasLength(30));
     expect(dots[0], RegularityBand.fair);
     expect(dots[1], RegularityBand.regular);
-    expect(dots[2], RegularityBand.irregular);
-    expect(dots[3], RegularityBand.fair);
+    expect(dots[2], RegularityBand.fair);
+    expect(dots[3], RegularityBand.regular);
     expect(dots[4], RegularityBand.regular);
     expect(dots[29], RegularityBand.regular);
   });
@@ -144,8 +144,8 @@ void main() {
 
     expect(dots, hasLength(30));
     expect(dots.take(27).every((band) => band == null), isTrue);
-    expect(dots[27], RegularityBand.irregular);
-    expect(dots[28], RegularityBand.fair);
+    expect(dots[27], RegularityBand.regular);
+    expect(dots[28], RegularityBand.regular);
     expect(dots[29], RegularityBand.regular);
   });
 

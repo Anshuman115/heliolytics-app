@@ -48,7 +48,7 @@ enum RegularityBand {
   }
 }
 
-/// One row of the bed-and-wake chart: a night's place on the 19:30 to 09:30
+/// One row of the bed-and-wake chart: a night's place on the 21:00 to 09:00
 /// axis, in minutes from the axis start.
 class RegularityBar {
   const RegularityBar({
@@ -93,11 +93,11 @@ class RegularityController extends GetxController {
   /// The hand note slot for this row.
   static const String noteSlot = 'health-metrics.regularity';
 
-  /// The chart's first minute, 19:30.
-  static const int axisStartMinute = 19 * 60 + 30;
+  /// The chart's first minute, 21:00.
+  static const int axisStartMinute = 21 * 60;
 
-  /// The chart's length, 19:30 to 09:30.
-  static const int axisLengthMinutes = 14 * 60;
+  /// The chart's length, 21:00 to 09:00.
+  static const int axisLengthMinutes = 12 * 60;
 
   static final DateFormat _clock = DateFormat('HH:mm');
 
@@ -152,6 +152,12 @@ class RegularityController extends GetxController {
   String? get usualOnset => regularity.value?.usual?.onset;
 
   String? get usualWake => regularity.value?.usual?.wake;
+
+  /// Where the usual onset and wake sit on the chart axis, in minutes from
+  /// [axisStartMinute]; null when the server sends no time.
+  int? get usualOnsetMinute => _axisMinute(usualOnset, beforeStart: true);
+
+  int? get usualWakeMinute => _axisMinute(usualWake, beforeStart: false);
 
   List<RegularityNight> get nights =>
       regularity.value?.nights ?? const <RegularityNight>[];

@@ -564,19 +564,19 @@ List<int> _hours(Map<int, int> values) => [
 ];
 
 
-/// The seven nights the Regularity chart draws, newest last, ending on
-/// [healthDayKey].
+/// The seven nights Pen's chart draws, newest last, ending on [healthDayKey]:
+/// 22:59 to 23:55 the evening before, up between 06:39 and 07:11.
 List<RegularityNight> _regularityNights({int count = 7}) {
   const onsets = [
+    '22:59',
+    '23:10',
+    '23:55',
+    '23:41',
+    '23:21',
+    '22:51',
     '23:05',
-    '23:02',
-    '23:20',
-    '22:55',
-    '00:40',
-    '23:15',
-    '23:08',
   ];
-  const wakes = ['06:50', '06:31', '06:48', '07:02', '06:20', '06:44', '06:52'];
+  const wakes = ['06:44', '06:55', '07:11', '06:52', '06:41', '06:39', '06:50'];
   return [
     for (var offset = count - 1; offset >= 0; offset--)
       RegularityNight(
@@ -588,14 +588,62 @@ List<RegularityNight> _regularityNights({int count = 7}) {
   ];
 }
 
-/// One night of the 30-night strip per day, oldest first: regular, fair and
-/// irregular in turn.
-List<RegularityNightScore> _regularitySeries(int count) => [
-  for (var offset = count - 1; offset >= 0; offset--)
+/// One night of the 30-night strip per day, oldest first: Pen's own mix of
+/// regular, fair and irregular scores, 70 and up being regular.
+List<RegularityNightScore> _regularitySeries(int count) => _seriesFrom(
+  healthDayKey,
+  count >= 30 ? _penScores : List<int>.filled(count, 78),
+);
+
+/// A strip of [scores] (oldest first) ending on [dayKey].
+List<RegularityNightScore> _seriesFrom(String dayKey, List<int> scores) => [
+  for (var index = 0; index < scores.length; index++)
     RegularityNightScore(
-      dayKey: shiftDayKey(healthDayKey, -offset),
-      score: const [78, 65, 45, 71, 52][offset % 5],
+      dayKey: shiftDayKey(dayKey, index - scores.length + 1),
+      score: scores[index],
     ),
+];
+
+/// The 30 cells of Pen's index frame, oldest first: 78 regular, 52 fair and
+/// 41 irregular.
+const List<int> _penScores = [
+  52, 78, 52, 78, 78, 52, 52, 52, 78, 78, //
+  52, 41, 52, 78, 78, 78, 52, 52, 78, 52, //
+  52, 78, 78, 78, 52, 52, 78, 78, 52, 78, //
+];
+
+/// The day the irregular frame ends on: a Thursday, as its labels read.
+const String _irregularDayKey = '2026-12-10';
+
+/// The nights Pen's irregular frame draws, newest first: the second half of
+/// the week moves by hours.
+List<RegularityNight> _irregularNights() {
+  const onsets = [
+    '00:47',
+    '21:50',
+    '00:47',
+    '02:10',
+    '22:31',
+    '01:20',
+    '23:10',
+  ];
+  const wakes = ['06:50', '06:11', '08:30', '09:00', '06:49', '08:40', '06:50'];
+  return [
+    for (var offset = 6; offset >= 0; offset--)
+      RegularityNight(
+        dayKey: shiftDayKey(_irregularDayKey, -offset),
+        onset: onsets[offset],
+        wake: wakes[offset],
+        score: 41,
+      ),
+  ];
+}
+
+/// The 30 cells of Pen's irregular frame, oldest first.
+const List<int> _irregularScores = [
+  52, 78, 52, 78, 78, 52, 52, 52, 78, 78, //
+  52, 41, 52, 78, 52, 52, 52, 41, 52, 41, //
+  52, 41, 52, 41, 52, 52, 41, 41, 41, 78, //
 ];
 
 /// Builds the Regularity data for one Pen state over mock services.
@@ -628,15 +676,15 @@ class RegularityFixture {
   /// 41, the irregular band, with the night that moved.
   factory RegularityFixture.irregular({String? note = 'bedtime moved 3h'}) =>
       RegularityFixture._(
-        dayKey: '2026-12-06',
+        dayKey: _irregularDayKey,
         day: RegularityDay(
-          dayKey: '2026-12-06',
+          dayKey: _irregularDayKey,
           index: 41,
           nightsUsed: 28,
           minNights: 5,
           usual: const RegularityUsual(onset: '23:05', wake: '06:50'),
-          nights: _regularityNights(),
-          series30: _regularitySeries(30),
+          nights: _irregularNights(),
+          series30: _seriesFrom(_irregularDayKey, _irregularScores),
         ),
         note: note,
       );
@@ -742,7 +790,7 @@ List<YourNormalSignal> _penSignals() => const [
     high: 58,
     previousLow: 50,
     previousHigh: 59,
-    nightsCounted: 27,
+    nightsCounted: 28,
   ),
   YourNormalSignal(
     id: 'breath',
@@ -763,7 +811,7 @@ List<YourNormalSignal> _penSignals() => const [
     high: 0.3,
     previousLow: -0.32,
     previousHigh: 0.38,
-    nightsCounted: 26,
+    nightsCounted: 28,
   ),
 ];
 
@@ -792,6 +840,7 @@ class YourNormalFixture {
     this.pending = false,
     this.offlineAt,
     this.trendFails = false,
+    this.expandId,
   });
 
   /// The settled bands: 4 of 4 inside, the 30-night grid shared.
@@ -822,6 +871,13 @@ class YourNormalFixture {
     offlineAt: healthIst(9, 40),
   );
 
+  /// The settled bands with the HRV chart open, as a tap on its row leaves
+  /// them.
+  factory YourNormalFixture.rangeExpanded() {
+    final fixture = YourNormalFixture.ranges();
+    return YourNormalFixture._(data: fixture.data, expandId: 'hrv');
+  }
+
   factory YourNormalFixture.failed() => YourNormalFixture._(failing: true);
 
   factory YourNormalFixture.loading() => YourNormalFixture._(pending: true);
@@ -837,6 +893,9 @@ class YourNormalFixture {
   final bool pending;
   final DateTime? offlineAt;
   final bool trendFails;
+
+  /// The signal whose row the page opens as the widget mounts.
+  final String? expandId;
 
   final MockYourNormalService normal = MockYourNormalService();
   final MockTrendsService trends = MockTrendsService();
@@ -890,6 +949,10 @@ class YourNormalFixture {
       connectivity: connectivity,
     );
     Get.put(controller);
+    final open = expandId;
+    if (open != null) {
+      unawaited(controller.load().then((_) => controller.expand(open)));
+    }
     return controller;
   }
 

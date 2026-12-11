@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
@@ -148,7 +149,17 @@ class _Arrow extends StatelessWidget {
 /// The Day/W/M/6M/Y tiles. Both rows are day-only pages, so Day stays
 /// selected and the range tiles are drawn but do nothing.
 class MetricPeriodControl extends StatelessWidget {
-  const MetricPeriodControl({super.key});
+  const MetricPeriodControl({
+    super.key,
+    this.selected = HealthMetricsCopy.periodSelected,
+    this.dayLocked = false,
+  });
+
+  /// The selected tile's index in [HealthMetricsCopy.periods].
+  final int selected;
+
+  /// Draws the 10 px lock on the Day tile for a row that only reads one day.
+  final bool dayLocked;
 
   @override
   Widget build(BuildContext context) {
@@ -174,23 +185,32 @@ class MetricPeriodControl extends StatelessWidget {
 
   Widget _tile(BuildContext context, String label, int index) {
     final td = context.td;
-    final selected = index == HealthMetricsCopy.periodSelected;
+    final chosen = index == selected;
+    final locked = index == 0 && dayLocked;
+    final foreground = chosen ? td.card : td.mut;
     return Container(
       height: TdSize.sp32,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: selected ? td.ink : null,
+        color: chosen ? td.ink : null,
         borderRadius: BorderRadius.circular(TdSize.rMd),
       ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: TextStyle(
-          fontFamily: TdFont.fontSans,
-          fontSize: TdSize.fsBody,
-          fontWeight: TdWeight.fwBold,
-          color: selected ? td.card : td.mut,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: TdSize.sp3,
+        children: [
+          if (locked) Icon(TdIcons.lock, size: TdSize.fsXs, color: foreground),
+          Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsBody,
+              fontWeight: TdWeight.fwBold,
+              color: foreground,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -203,12 +223,15 @@ enum MetricChipTone { accent, well }
 class MetricChipSpec {
   const MetricChipSpec({
     required this.label,
-    required this.icon,
+    this.icon,
     required this.tone,
   });
 
   final String label;
-  final IconData icon;
+
+  /// The 13 px icon before the label; null for a chip of words alone.
+  final IconData? icon;
+
   final MetricChipTone tone;
 }
 
@@ -245,6 +268,12 @@ class HealthMetricsHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
+    // The hero spans the page, so the shortest screen edge minus the page
+    // padding is its width. Measuring with a LayoutBuilder here would break
+    // TdScreen's intrinsic size.
+    final width =
+        MediaQuery.sizeOf(context).width - TdScreen.screenPadding.horizontal;
+    final size = _fits(width, value ?? '', chip) ? _bigValue : _smallValue;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp2,
@@ -289,62 +318,54 @@ class HealthMetricsHero extends StatelessWidget {
             ),
           )
         else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final label = value ?? '';
-              final size = _fits(constraints.maxWidth, label, chip)
-                  ? _bigValue
-                  : _smallValue;
-              return SizedBox(
-                height: size,
-                width: constraints.maxWidth,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          SizedBox(
+            height: size,
+            width: width,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: TdSize.sp5,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: TdSize.sp5,
-                      children: [
-                        // Pen hangs the digits just under the box top; the
-                        // font metrics here sit a little higher.
-                        Transform.translate(
-                          offset: Offset(0, size * _numberDrop),
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: size,
-                              fontWeight: TdWeight.fwBold,
-                              color: td.ink,
-                              height: 1,
-                              letterSpacing: _numberTracking,
-                            ),
-                          ),
+                    // Pen hangs the digits just under the box top; the
+                    // font metrics here sit a little higher.
+                    Transform.translate(
+                      offset: Offset(0, size * _numberDrop),
+                      child: Text(
+                        value ?? '',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: size,
+                          fontWeight: TdWeight.fwBold,
+                          color: td.ink,
+                          height: 1,
+                          letterSpacing: _numberTracking,
                         ),
-                        if (unit != null)
-                          Text(
-                            unit!,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: TdSize.fsBody,
-                              fontWeight: TdWeight.fwSemibold,
-                              color: td.mut,
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
-                    if (chip != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: TdSize.sp5),
-                        child: MetricPill(chip: chip!),
+                    if (unit != null)
+                      Text(
+                        unit!,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsBody,
+                          fontWeight: TdWeight.fwSemibold,
+                          color: td.mut,
+                        ),
                       ),
                   ],
                 ),
-              );
-            },
+                if (chip != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: TdSize.sp5),
+                    child: MetricPill(chip: chip!),
+                  ),
+              ],
+            ),
           ),
       ],
     );
@@ -444,12 +465,20 @@ class MetricPill extends StatelessWidget {
 
 /// The 30 small dots under a row, ten to a line, with their legend.
 class MetricDotsCard extends StatelessWidget {
-  const MetricDotsCard({super.key, required this.legend, required this.dots});
+  const MetricDotsCard({
+    super.key,
+    required this.legend,
+    required this.dots,
+    this.caption = HealthMetricsCopy.lastThirtyDays,
+  });
 
   /// The three keys above the grid: a 10 px dot and its word.
   final List<({String label, DotKind kind})> legend;
 
   final List<DotKind> dots;
+
+  /// The card's head, e.g. `LAST 30 NIGHTS`.
+  final String caption;
 
   static const int _perLine = 10;
 
@@ -473,13 +502,14 @@ class MetricDotsCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
-                HealthMetricsCopy.lastThirtyDays,
+                caption,
                 style: TextStyle(
                   fontFamily: TdFont.fontSans,
                   fontSize: TdSize.fsCaption,
                   fontWeight: TdWeight.fwMedium,
                   color: td.mut,
                   letterSpacing: 1,
+                  height: 14 / TdSize.fsCaption,
                 ),
               ),
               const Spacer(),
@@ -494,6 +524,7 @@ class MetricDotsCard extends StatelessWidget {
                     fontSize: TdSize.fsSm,
                     fontWeight: TdWeight.fwRegular,
                     color: td.mut,
+                    height: 15 / TdSize.fsSm,
                   ),
                 ),
               ],

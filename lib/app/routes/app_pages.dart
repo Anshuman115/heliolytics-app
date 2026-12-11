@@ -53,9 +53,13 @@ import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_view.dart'
 import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/regularity_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/your_normal_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/regularity_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
 import 'package:heliolytics/app/modules/trends/bindings/trends_binding.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
@@ -123,6 +127,16 @@ abstract final class AppPages {
       Routes.healthSteps,
       () => const StepsView(),
       binding: StepsBinding(),
+    ),
+    _page(
+      Routes.healthRegularity,
+      () => const RegularityView(),
+      binding: RegularityBinding(),
+    ),
+    _page(
+      Routes.healthYourNormal,
+      () => const YourNormalView(),
+      binding: YourNormalBinding(),
     ),
     _page(Routes.trends, () => const TrendsView(), binding: TrendsBinding()),
     _page(

@@ -66,7 +66,7 @@ void main() {
     () async {
       final controller = await _load(YourNormalFixture.ranges());
 
-      expect(controller.countedNights, 26);
+      expect(controller.countedNights, 28);
       expect(controller.partialNights, 2);
     },
   );

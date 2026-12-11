@@ -728,6 +728,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
     AllMetricId.recovery ||
     AllMetricId.recoveryTime => Routes.recovery(controller.selectedDayKey),
     AllMetricId.sleep => Routes.metric(controller.selectedDayKey, 'sleep'),
+    AllMetricId.regularity => Routes.regularity(controller.selectedDayKey),
     AllMetricId.calories => Routes.metric(controller.selectedDayKey, 'calories'),
     AllMetricId.load => Routes.metric(controller.selectedDayKey, 'load'),
     AllMetricId.heartRate =>
