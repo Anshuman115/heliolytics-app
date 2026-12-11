@@ -2,6 +2,7 @@
 
 import 'package:dotted_border/dotted_border.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -11,7 +12,9 @@ import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 /// The page both health metric rows share: the top bar, the metric switcher,
 /// the period control, the row's own content and the bottom nav.
@@ -36,34 +39,25 @@ class HealthMetricsShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(TdSize.rScreen),
-      child: ColoredBox(
-        color: context.td.bg,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            TdSize.sp16,
-            TdSize.sp18,
-            TdSize.sp16,
-            TdSize.sp16,
+    return TdScreen(
+      bottom: TdNav(
+        active: NavTab.trends,
+        onTap: (tab) => Get.find<ShellNavController>().open(tab),
+      ),
+      child: Column(
+        spacing: TdSize.sp10,
+        children: [
+          TdTopBar(
+            kind: TopBarKind.trends,
+            title: HealthMetricsCopy.pageTitle,
+            status: status,
+            statusDotColor: statusMuted ? context.td.dim : null,
+            onInfo: onInfo,
           ),
-          child: Column(
-            spacing: TdSize.sp10,
-            children: [
-              TdTopBar(
-                kind: TopBarKind.trends,
-                title: HealthMetricsCopy.pageTitle,
-                status: status,
-                statusDotColor: statusMuted ? context.td.dim : null,
-                onInfo: onInfo,
-              ),
-              MetricSwitcher(labels: switcher),
-              const MetricPeriodControl(),
-              Expanded(child: content),
-              const TdNav(active: NavTab.trends),
-            ],
-          ),
-        ),
+          MetricSwitcher(labels: switcher),
+          const MetricPeriodControl(),
+          content,
+        ],
       ),
     );
   }
@@ -223,6 +217,7 @@ class HealthMetricsHero extends StatelessWidget {
     this.unit,
     this.chip,
     this.dashed = false,
+    this.measure = true,
   });
 
   final String caption;
@@ -236,6 +231,11 @@ class HealthMetricsHero extends StatelessWidget {
 
   /// Draws six dashes in place of a number the server does not have yet.
   final bool dashed;
+
+  /// Whether the number and the chip are measured to pick the text size. A
+  /// row whose number is always short can skip it, which keeps its page free
+  /// of layout callbacks for the screen's intrinsic measurement.
+  final bool measure;
 
   /// The two number sizes Pen picks: the display size while the number and
   /// its pill fit the 328 px row, the smaller one when they would not.
@@ -288,89 +288,99 @@ class HealthMetricsHero extends StatelessWidget {
               ],
             ),
           )
+        else if (!measure)
+          _valueRow(td, _bigValue)
         else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final label = value ?? '';
-              final size = _fits(constraints.maxWidth, label, chip)
+          Builder(
+            builder: (context) {
+              final width = MediaQuery.sizeOf(context).width - _pagePadding;
+              final size = _fits(width, value ?? '', chip, unit)
                   ? _bigValue
                   : _smallValue;
-              return SizedBox(
-                height: size,
-                width: constraints.maxWidth,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: TdSize.sp5,
-                      children: [
-                        // Pen hangs the digits just under the box top; the
-                        // font metrics here sit a little higher.
-                        Transform.translate(
-                          offset: Offset(0, size * _numberDrop),
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: size,
-                              fontWeight: TdWeight.fwBold,
-                              color: td.ink,
-                              height: 1,
-                              letterSpacing: _numberTracking,
-                            ),
-                          ),
-                        ),
-                        if (unit != null)
-                          Text(
-                            unit!,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: TdSize.fsBody,
-                              fontWeight: TdWeight.fwSemibold,
-                              color: td.mut,
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (chip != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: TdSize.sp5),
-                        child: MetricPill(chip: chip!),
-                      ),
-                  ],
-                ),
-              );
+              return _valueRow(td, size);
             },
           ),
       ],
     );
   }
 
+  Widget _valueRow(TdColors td, double size) => SizedBox(
+    height: size,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: TdSize.sp5,
+          children: [
+            // Pen hangs the digits just under the box top; the font metrics
+            // here sit a little higher.
+            Transform.translate(
+              offset: Offset(0, size * _numberDrop),
+              child: Text(
+                value ?? '',
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: size,
+                  fontWeight: TdWeight.fwBold,
+                  color: td.ink,
+                  height: 1,
+                  letterSpacing: _numberTracking,
+                ),
+              ),
+            ),
+            if (unit != null)
+              Text(
+                unit!,
+                maxLines: 1,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsBody,
+                  fontWeight: TdWeight.fwSemibold,
+                  color: td.mut,
+                ),
+              ),
+          ],
+        ),
+        if (chip != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: TdSize.sp5),
+            child: MetricPill(chip: chip!),
+          ),
+      ],
+    ),
+  );
+
   /// Pen tracks the big number tight; the fit check measures that width.
   static const double _numberTracking = -4;
+
+  /// The page's left and right padding, taken out of the screen width.
+  static const double _pagePadding = TdSize.sp32;
 
   /// How far the digits hang below the box top, as a share of the size.
   static const double _numberDrop = 0.08;
 
-  /// Whether the number and the pill fit the row at the big size.
-  bool _fits(double width, String label, MetricChipSpec? chip) {
+  /// Whether the number, its unit and the pill fit the row at the big size.
+  bool _fits(double width, String label, MetricChipSpec? chip, String? unit) {
     final valueWidth = _textWidth(
       label,
       _bigValue,
       FontWeight.w700,
       letterSpacing: _numberTracking,
     );
+    final unitWidth = unit == null
+        ? 0.0
+        : TdSize.sp5 +
+              _textWidth(unit, TdSize.fsBody, FontWeight.w600);
     final chipWidth = chip == null
         ? 0.0
         : TdSize.sp12 * 2 +
               TdSize.sp13 +
               TdSize.sp5 +
               _textWidth(chip.label, TdSize.fsSm, FontWeight.w700);
-    return valueWidth + TdSize.sp12 + chipWidth <= width;
+    return valueWidth + TdSize.sp12 + unitWidth + chipWidth <= width;
   }
 
   static double _textWidth(
@@ -609,12 +619,14 @@ class HealthMetricsDashedBox extends StatelessWidget {
     super.key,
     required this.height,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
   });
 
   final double height;
   final String title;
-  final String subtitle;
+
+  /// The second line, or null when Pen draws only the title.
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -658,15 +670,16 @@ class HealthMetricsDashedBox extends StatelessWidget {
                   color: td.ink,
                 ),
               ),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsSm,
-                  fontWeight: TdWeight.fwRegular,
-                  color: td.mut,
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsSm,
+                    fontWeight: TdWeight.fwRegular,
+                    color: td.mut,
+                  ),
                 ),
-              ),
             ],
           ),
         ),

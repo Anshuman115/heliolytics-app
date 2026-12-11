@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:heliolytics/app/modules/shell/bindings/shell_binding.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
 import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_apps_screen.dart';
@@ -29,8 +30,6 @@ import 'package:heliolytics/app/modules/day/views/day_view.dart';
 import 'package:heliolytics/app/modules/body/bindings/body_binding.dart';
 import 'package:heliolytics/app/modules/body/views/body_view.dart';
 import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_binding.dart';
-import 'package:heliolytics/app/modules/you/bindings/you_binding.dart';
-import 'package:heliolytics/app/modules/you/views/you_view.dart';
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
 import 'package:heliolytics/app/modules/cloud_api/bindings/cloud_api_binding.dart';
 import 'package:heliolytics/app/modules/cloud_api/views/cloud_api_view.dart';
@@ -53,11 +52,13 @@ import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_view.dart'
 import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/floors_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/on_your_feet_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
-import 'package:heliolytics/app/modules/trends/bindings/trends_binding.dart';
-import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/sport_chooser_binding.dart';
@@ -74,7 +75,6 @@ abstract final class AppPages {
     _page(Routes.auth, () => const AuthKeyView(), binding: SetupBinding()),
     _page(Routes.intro, () => const WelcomeView(), binding: SetupBinding()),
     _page(Routes.profile, () => const ProfileScreen()),
-    _page(Routes.you, () => const YouView(), binding: YouBinding()),
     _page(
       Routes.profileEdit,
       () => const ProfileEditView(),
@@ -91,7 +91,7 @@ abstract final class AppPages {
       () => const WindDownReminderView(),
       binding: WindDownReminderBinding(),
     ),
-    _page(Routes.home, () => const HelioShell()),
+    _page(Routes.home, () => const HelioShell(), binding: ShellBinding()),
     _page(
       Routes.recoveryPattern,
       () => const RecoveryView(),
@@ -124,7 +124,16 @@ abstract final class AppPages {
       () => const StepsView(),
       binding: StepsBinding(),
     ),
-    _page(Routes.trends, () => const TrendsView(), binding: TrendsBinding()),
+    _page(
+      Routes.healthFloors,
+      () => const FloorsView(),
+      binding: FloorsBinding(),
+    ),
+    _page(
+      Routes.healthOnYourFeet,
+      () => const OnYourFeetView(),
+      binding: OnYourFeetBinding(),
+    ),
     _page(
       Routes.editToday,
       () => EditTodayView(onClose: () => Get.back<void>()),

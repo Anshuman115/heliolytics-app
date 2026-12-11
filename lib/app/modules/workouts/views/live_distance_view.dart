@@ -3,11 +3,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_banner.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_distance_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_distance_controls.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_distance_copy.dart';
@@ -27,59 +27,51 @@ class LiveDistanceView extends GetView<LiveDistanceController> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     return Obx(() {
       final state = controller.state;
       final banner = _banner(state);
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(TdSize.rScreen),
-        child: ColoredBox(
-          color: colors.bg,
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  TdSize.sp16,
-                  TdSize.sp18,
-                  TdSize.sp16,
-                  TdSize.sp16,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: TdSize.sp10,
-                  children: [
-                    LiveDistanceHeader(controller: controller),
-                    if (banner != null) banner,
-                    LiveDistanceHero(controller: controller),
-                    if (_showProgress(state))
-                      LiveDistanceProgress(controller: controller),
-                    if (state == LiveDistanceState.lapMarked)
-                      LiveDistanceLaps(controller: controller),
-                    if (state == LiveDistanceState.mapView)
-                      LiveDistanceMapCard(controller: controller),
-                    if (state == LiveDistanceState.findingGps)
-                      const LiveDistanceFindingCard(),
-                    if (_showSignals(state))
-                      LiveDistanceSignals(controller: controller),
-                    if (_showMapHint(state))
-                      LiveDistanceMapHint(controller: controller),
-                    if (state == LiveDistanceState.mapView)
-                      const LiveDistanceViewDots(),
-                    const Spacer(),
-                    if (state == LiveDistanceState.holdToStop)
-                      LiveDistanceHoldBar(controller: controller)
-                    else ...[
+      return Stack(
+        children: [
+          TdScreen(
+            bottom: state == LiveDistanceState.holdToStop
+                ? LiveDistanceHoldBar(controller: controller)
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: TdSize.sp10,
+                    children: [
                       if (state == LiveDistanceState.lapMarked) _lapToast(),
                       LiveDistanceControls(controller: controller),
                     ],
-                  ],
-                ),
-              ),
-              if (state == LiveDistanceState.autoPaused)
-                LiveDistanceStopSheet(controller: controller),
-            ],
+                  ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp10,
+              children: [
+                LiveDistanceHeader(controller: controller),
+                if (banner != null) banner,
+                LiveDistanceHero(controller: controller),
+                if (_showProgress(state))
+                  LiveDistanceProgress(controller: controller),
+                if (state == LiveDistanceState.lapMarked)
+                  LiveDistanceLaps(controller: controller),
+                if (state == LiveDistanceState.mapView)
+                  LiveDistanceMapCard(controller: controller),
+                if (state == LiveDistanceState.findingGps)
+                  const LiveDistanceFindingCard(),
+                if (_showSignals(state))
+                  LiveDistanceSignals(controller: controller),
+                if (_showMapHint(state))
+                  LiveDistanceMapHint(controller: controller),
+                if (state == LiveDistanceState.mapView)
+                  const LiveDistanceViewDots(),
+                const Spacer(),
+              ],
+            ),
           ),
-        ),
+          if (state == LiveDistanceState.autoPaused)
+            LiveDistanceStopSheet(controller: controller),
+        ],
       );
     });
   }

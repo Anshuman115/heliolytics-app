@@ -2,22 +2,10 @@ abstract final class Routes {
   static const dayKeyParam = 'dayKey';
   static const sportParam = 'sport';
 
-  /// Optional query parameter of /trends naming the metric, e.g.
-  /// /trends?metric=spo2. The Trends controller maps the old health page ids
-  /// to a TrendsMetric and treats an unmapped id as unknown.
-  static const trendsMetricParam = 'metric';
-
-  /// Optional query parameter of /trends naming the day the frame ends on,
-  /// e.g. /trends?metric=hrv&day=2026-11-30.
-  static const trendsDayParam = 'day';
-
   static const home = '/';
   static const auth = '/auth';
   static const intro = '/intro';
   static const profile = '/profile';
-
-  /// You & settings › You, opened from the shell orb and the More account tile.
-  static const you = '/you';
 
   /// You & settings › Profile edit, opened from the You profile row.
   static const profileEdit = '/you/profile';
@@ -49,8 +37,6 @@ abstract final class Routes {
   static const setupConnect = '/setup/connect';
   static const setupFirstSync = '/setup/first-sync';
 
-  static const trends = '/trends';
-
   /// Today › Edit Today, opened from the Today Edit entries.
   static const editToday = '/today/edit';
 
@@ -75,6 +61,12 @@ abstract final class Routes {
   /// Health metrics › Steps, with the same day query.
   static const healthSteps = '/health/steps';
 
+  /// Health metrics › Floors, with the same day query.
+  static const healthFloors = '/health/floors';
+
+  /// Health metrics › On your feet, with the same day query.
+  static const healthOnYourFeet = '/health/on-your-feet';
+
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
@@ -84,13 +76,11 @@ abstract final class Routes {
       '$healthEnergy?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String steps(String dayKey) =>
       '$healthSteps?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String floors(String dayKey) =>
+      '$healthFloors?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String onYourFeet(String dayKey) =>
+      '$healthOnYourFeet?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
-
-  /// A link to the Trends frame for [metricId] on [dayKey]. The old metric ids
-  /// from the health pages are accepted and mapped by the Trends controller.
-  static String metric(String dayKey, String metricId) =>
-      '$trends?$trendsMetricParam=${Uri.encodeQueryComponent(metricId)}'
-      '&$trendsDayParam=${Uri.encodeQueryComponent(dayKey)}';
 }
 
 /// The first-run strap setup flow, in order. The last entry is where setup ends.
