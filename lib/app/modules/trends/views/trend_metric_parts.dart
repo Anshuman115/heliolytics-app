@@ -525,14 +525,13 @@ class TrendLineChart extends StatelessWidget {
   }
 }
 
-/// The bars of a range frame: one bar per value, oldest first, each with its
-/// own colour, and the tallest bar leaving the headroom the Pen frames draw.
 class TrendBarChart extends StatelessWidget {
   const TrendBarChart({
     super.key,
     required this.values,
     required this.colors,
     required this.gap,
+    this.maxY,
   });
 
   final List<double?> values;
@@ -543,6 +542,10 @@ class TrendBarChart extends StatelessWidget {
   /// The space between two bars.
   final double gap;
 
+  /// A fixed domain top, for the frames whose Pen bars share one scale across
+  /// periods. Null lets the tallest bar set the domain.
+  final double? maxY;
+
   /// The Pen's tallest bar fills 95 of the 112 px chart, so the bar domain
   /// runs the tallest value up to the rest of the height.
   static const double _filledShare = 0.85;
@@ -552,7 +555,7 @@ class TrendBarChart extends StatelessWidget {
     if (values.isEmpty) return const SizedBox.shrink();
     final drawn = [for (final value in values) value ?? 0.0];
     final tallest = drawn.fold(0.0, (a, b) => b > a ? b : a);
-    final maxY = tallest == 0 ? 1.0 : tallest / _filledShare;
+    final domain = maxY ?? (tallest == 0 ? 1.0 : tallest / _filledShare);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width =
@@ -560,7 +563,7 @@ class TrendBarChart extends StatelessWidget {
         return BarChart(
           BarChartData(
             minY: 0,
-            maxY: maxY,
+            maxY: domain,
             alignment: BarChartAlignment.spaceBetween,
             barGroups: [
               for (var index = 0; index < values.length; index++)
