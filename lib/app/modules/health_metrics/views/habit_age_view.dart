@@ -1,0 +1,70 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_screen.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/habit_age_controller.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/habit_age_info_sheet.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/habit_age_parts.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+
+/// Health metrics › Habit Age: the week's age estimate, its pace, the six
+/// habits behind it and the coverage that withholds it.
+class HabitAgeView extends GetView<HabitAgeController> {
+  const HabitAgeView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final state = controller.pageState;
+      return Stack(
+        children: [
+          TdScreen(
+            top: Padding(
+              padding: const EdgeInsets.only(top: TdSize.sp18),
+              child: HabitAgeBackBar(onInfo: controller.openInfo),
+            ),
+            padding: const EdgeInsets.fromLTRB(
+              TdSize.sp16,
+              TdSize.sp10,
+              TdSize.sp16,
+              TdSize.sp16,
+            ),
+            child: _page(state),
+          ),
+          if (controller.infoOpen.value)
+            HabitAgeInfoSheet(onClose: controller.closeInfo),
+        ],
+      );
+    });
+  }
+
+  Widget _page(HabitAgePageState state) => switch (state) {
+    HabitAgePageState.loading => const HabitAgeLoading(),
+    HabitAgePageState.failed => HabitAgeFailed(onRetry: controller.retry),
+    HabitAgePageState.offline => HabitAgeOffline(
+      controller: controller,
+      onRetry: controller.retry,
+    ),
+    HabitAgePageState.building => HabitAgeBuilding(controller: controller),
+    HabitAgePageState.notEnoughData => HabitAgeNotEnoughData(
+      controller: controller,
+    ),
+    HabitAgePageState.needsProfile => HabitAgeNeedsProfile(
+      controller: controller,
+      onOpenProfile: _openProfile,
+    ),
+    HabitAgePageState.estimate => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp10,
+      children: [
+        HabitAgeEstimate(controller: controller),
+        HabitAgeHabits(controller: controller),
+      ],
+    ),
+  };
+
+  void _openProfile() => Get.toNamed<void>(Routes.profileEdit);
+}
