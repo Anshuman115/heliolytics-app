@@ -1,3 +1,4 @@
+export '../td_screen.dart';
 export 'td_banner.dart';
 export 'td_button.dart';
 export 'td_dot.dart';
