@@ -24,7 +24,7 @@ class TodayLoading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp6,
       children: [
-        TodayHero(controller: controller, loading: true),
+        TodayHero(controller: controller, mode: TodayHeroMode.loading),
         Row(
           spacing: TdSize.sp8,
           children: [

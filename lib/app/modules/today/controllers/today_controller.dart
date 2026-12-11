@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
@@ -23,6 +24,7 @@ import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -78,6 +80,17 @@ class TodayVitalRead {
   final TodayVitalStatus status;
 }
 
+/// One bar of the stress strip: that hour's mean reading and its zone, both
+/// null when the hour had no reading.
+class TodayStressBar {
+  const TodayStressBar({this.value, this.zone});
+
+  final double? value;
+  final StressZone? zone;
+
+  bool get isEmpty => value == null;
+}
+
 /// Today: the selected day's recovery, sleep, load, body, stress and
 /// activities, plus the phone's strap state for the top bar.
 class TodayController extends GetxController {
@@ -87,6 +100,7 @@ class TodayController extends GetxController {
     required ActivitiesService activities,
     required YourNormalService normal,
     required NotesService notes,
+    required TrendsService trends,
     required AuthKeyStorage auth,
     required BandSessionService band,
     required SyncOrchestratorService sync,
@@ -99,6 +113,7 @@ class TodayController extends GetxController {
        _activities = activities,
        _normal = normal,
        _notes = notes,
+       _trends = trends,
        _auth = auth,
        _band = band,
        _sync = sync,
@@ -113,8 +128,11 @@ class TodayController extends GetxController {
   /// The hand note slot this row reads from the notes route.
   static const String noteSlot = 'today.today';
 
-  /// The 30 days the recovery dots cover.
-  static const int dotCount = 30;
+  /// The 29 dots: the 28 days before the shown day plus the shown day.
+  static const int dotCount = 29;
+
+  /// The stress strip's bars, ending at the latest reading's hour.
+  static const int stressBarCount = 14;
 
   /// The days the load bars cover, the selected day last.
   static const int loadDayCount = 7;
@@ -136,6 +154,7 @@ class TodayController extends GetxController {
   final ActivitiesService _activities;
   final YourNormalService _normal;
   final NotesService _notes;
+  final TrendsService _trends;
   final AuthKeyStorage _auth;
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
@@ -164,6 +183,10 @@ class TodayController extends GetxController {
 
   /// The server's hand note lines for the loaded day.
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
+
+  /// The selected day's hourly stress, for the strip. It loads beside the
+  /// page and fails on its own, so the strip draws empty bars instead.
+  final Rxn<StressDaySummary> stressDay = Rxn<StressDaySummary>();
 
   /// The 30 days ending on the loaded day, oldest first.
   final RxList<DayMetric> history = <DayMetric>[].obs;
@@ -211,6 +234,7 @@ class TodayController extends GetxController {
     activities.clear();
     normal.value = null;
     dayNotes.value = null;
+    stressDay.value = null;
     history.clear();
 
     _listenToBluetooth();
@@ -234,6 +258,7 @@ class TodayController extends GetxController {
     final bands = _fetchNormal(target);
     final range = _fetchRange(target);
     final bundle = _fetchBundle(target);
+    final stress = _fetchStress(target, generation);
     _settleLater(bands);
     _settleLater(range);
 
@@ -282,6 +307,7 @@ class TodayController extends GetxController {
     }
 
     dayNotes.value = await notes;
+    await stress;
   }
 
   /// Loads only the body card again after its own failure.
@@ -411,7 +437,7 @@ class TodayController extends GetxController {
   ReadinessStatus? get readinessStatus =>
       day.value?.readinessComponents?.status;
 
-  /// The 30 dots: one `readinessBand` per day ending on the shown day, the
+  /// The 29 dots: one `readinessBand` per day ending on the shown day, the
   /// shown day last. A day without a band is null.
   List<ReadinessBand?> get dots {
     final byKey = {for (final entry in history) entry.dayKey: entry};
@@ -467,6 +493,35 @@ class TodayController extends GetxController {
   StressZone? get stressZone {
     final value = stressAvg;
     return value == null ? null : stressZoneOf(value);
+  }
+
+  /// The strip's 14 bars, oldest first: the hourly means ending at the latest
+  /// reading's hour. An hour with no reading is an empty bar.
+  List<TodayStressBar> get stressBars {
+    final values = <int, double?>{
+      for (final point in stressDay.value?.hours ?? const <StressHourPoint>[])
+        point.hour: point.value,
+    };
+    final end = _stressEndHour(values);
+    return [
+      for (var offset = stressBarCount - 1; offset >= 0; offset--)
+        _stressBar(values[(end - offset) % 24]),
+    ];
+  }
+
+  TodayStressBar _stressBar(double? value) => value == null
+      ? const TodayStressBar()
+      : TodayStressBar(value: value, zone: stressZoneOf(value));
+
+  /// The hour the strip ends on: the latest reading's IST hour, else the last
+  /// hour with a reading, else the current hour.
+  int _stressEndHour(Map<int, double?> values) {
+    final latest = stressDay.value?.latestAt;
+    if (latest != null) return istWallClock(latest).hour;
+    for (var hour = 23; hour >= 0; hour--) {
+      if (values[hour] != null) return hour;
+    }
+    return istWallClock(_now()).hour;
   }
 
   SleepSession? get mainSleep => sleep.value?.main;
@@ -721,6 +776,20 @@ class TodayController extends GetxController {
   );
 
   Future<YourNormal?> _fetchNormal(String dayKey) => _normal.fetchDay(dayKey);
+
+  /// Reads the day's hourly stress for the strip. A failure keeps the page
+  /// loaded and draws the strip's bars empty.
+  Future<void> _fetchStress(String dayKey, int generation) async {
+    try {
+      final summary = await _trends.stressDay(dayKey);
+      if (generation != _generation) return;
+      stressDay.value = summary;
+    } catch (error) {
+      if (generation != _generation) return;
+      AppLogger.instance.log('Today stress failed', tag: 'today', error: error);
+      stressDay.value = null;
+    }
+  }
 
   Future<DayNotes?> _fetchNotes(String dayKey) async {
     try {

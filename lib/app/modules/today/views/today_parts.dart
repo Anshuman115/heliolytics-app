@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 
 /// A sans line at one of Pen's sizes.
 TextStyle todaySans({
@@ -35,6 +36,7 @@ class TodayCard extends StatelessWidget {
     this.height,
     this.spaceBetween = false,
     this.stretch = true,
+    this.radius = TdSize.rCard,
   });
 
   final List<Widget> children;
@@ -46,6 +48,8 @@ class TodayCard extends StatelessWidget {
   /// Fills the card's width; false lets each child keep its own width.
   final bool stretch;
 
+  final double radius;
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -53,7 +57,7 @@ class TodayCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
+        borderRadius: BorderRadius.circular(radius),
       ),
       child: Column(
         mainAxisSize: height == null ? MainAxisSize.min : MainAxisSize.max,
@@ -109,5 +113,25 @@ class TodaySkeletonBar extends StatelessWidget {
       color: context.td.dl,
       borderRadius: BorderRadius.circular(radius),
     ),
+  );
+}
+
+/// The day grid with no data at all: 30 empty slots, 10 per row.
+class TodayEmptyDots extends StatelessWidget {
+  const TodayEmptyDots({super.key});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      for (var row = 0; row < 3; row++)
+        Row(
+          spacing: TdSize.sp8,
+          children: [
+            for (var column = 0; column < 10; column++)
+              const TdDot(kind: DotKind.empty),
+          ],
+        ),
+    ],
   );
 }

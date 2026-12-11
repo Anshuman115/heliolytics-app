@@ -152,6 +152,85 @@ void main() {
     expect(find.text('All normal'), findsNothing);
   });
 
+  testWidgets('a failed load draws the error and last good day cards', (
+    tester,
+  ) async {
+    await _pump(tester, penFailedToLoad());
+
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text("Couldn't load today"), findsOneWidget);
+    expect(find.text('Check your connection.'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Cloud API settings'), findsOneWidget);
+    expect(find.text('WAITING FOR SYNC'), findsOneWidget);
+    expect(find.text('2 days'), findsOneWidget);
+    expect(find.text('Last good day'), findsOneWidget);
+    expect(find.text('Sat 28'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsNothing);
+    expect(find.text('STRESS'), findsNothing);
+  });
+
+  testWidgets('a missing Cloud API draws the strip over the day', (tester) async {
+    await _pump(tester, penCloudApiNotSet());
+
+    expect(find.text('84%'), findsOneWidget);
+    expect(find.text('Cloud API not set'), findsOneWidget);
+    expect(find.text('Add URL and key'), findsOneWidget);
+    expect(find.text('Set up'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsOneWidget);
+    expect(find.text('84'), findsOneWidget);
+    expect(find.text('STRESS'), findsNothing);
+    expect(find.text('DAY'), findsOneWidget);
+  });
+
+  testWidgets('an empty day draws the sync card and its preview', (
+    tester,
+  ) async {
+    await _pump(tester, penNoData());
+
+    expect(find.text('Mon 30 Nov'), findsOneWidget);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('no data'), findsOneWidget);
+    expect(find.text('No data yet'), findsOneWidget);
+    expect(find.text('Sync to fill this day.'), findsOneWidget);
+    expect(find.text('Sync now'), findsOneWidget);
+    expect(find.text('AFTER SYNC'), findsOneWidget);
+    expect(find.text('3 cards'), findsOneWidget);
+    expect(find.text('Sleep'), findsOneWidget);
+    expect(find.text('Recovery'), findsOneWidget);
+    expect(find.text('Body'), findsOneWidget);
+    expect(find.text('RECOVERY'), findsOneWidget);
+    expect(find.text('SLEEP'), findsNothing);
+  });
+
+  testWidgets('a learning baseline draws the nights and the chip', (
+    tester,
+  ) async {
+    await _pump(tester, penBaselineLearning());
+
+    expect(find.text('3 of 14'), findsOneWidget);
+    expect(find.text('Learning'), findsOneWidget);
+    expect(find.text('Calibrating'), findsOneWidget);
+    expect(find.text('Baseline · 14 nights'), findsOneWidget);
+    expect(find.text('learning you'), findsOneWidget);
+    expect(find.text('SLEEP'), findsOneWidget);
+    expect(find.text('STRESS'), findsOneWidget);
+  });
+
+  testWidgets('a withheld score draws the placeholder and the chip', (
+    tester,
+  ) async {
+    await _pump(tester, penNoReadiness());
+
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('No score'), findsOneWidget);
+    expect(find.text('no score'), findsOneWidget);
+    expect(find.text('Good'), findsOneWidget);
+    expect(find.text('SLEEP'), findsOneWidget);
+    expect(find.text('STRESS'), findsOneWidget);
+    expect(find.text('Low · 32'), findsOneWidget);
+  });
+
   testWidgets('the dark mode draws the same page', (tester) async {
     await _pump(tester, penGoodMorning(), mode: TdMode.dark);
 

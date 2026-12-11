@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
@@ -18,6 +19,7 @@ import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -161,6 +163,24 @@ DayNotes defaultNotes() => const DayNotes(
   notes: {TodayController.noteSlot: 'you today'},
 );
 
+/// A calm served day of hourly stress for tests that do not read the strip.
+StressDaySummary defaultStress() => _penStress(const [
+  7,
+  8,
+  6,
+  9,
+  12,
+  15,
+  11,
+  9,
+  13,
+  18,
+  14,
+  10,
+  8,
+  7,
+], average: 32);
+
 class MockMetrics extends Mock implements DailyMetricsService {}
 
 class MockSleep extends Mock implements SleepService {}
@@ -170,6 +190,8 @@ class MockActivities extends Mock implements ActivitiesService {}
 class MockNormal extends Mock implements YourNormalService {}
 
 class MockNotes extends Mock implements NotesService {}
+
+class MockTrends extends Mock implements TrendsService {}
 
 class MockAuth extends Mock implements AuthKeyStorage {}
 
@@ -190,8 +212,10 @@ class TodayFixture {
   List<ActivityMetric> activities = defaultActivities();
   YourNormal? normal = defaultNormal();
   DayNotes? notes = defaultNotes();
+  StressDaySummary? stress = defaultStress();
 
   bool apiMissing = false;
+  bool stressFail = false;
   bool pending = false;
   int battery = 84;
   bool failing = false;
@@ -210,6 +234,7 @@ class TodayFixture {
   final MockActivities activitiesService = MockActivities();
   final MockNormal normalService = MockNormal();
   final MockNotes notesService = MockNotes();
+  final MockTrends trendsService = MockTrends();
   final MockAuth auth = MockAuth();
   final MockBand band = MockBand();
   final MockSync sync = MockSync();
@@ -280,6 +305,17 @@ class TodayFixture {
       }
       return notes!;
     });
+    when(() => trendsService.stressDay(any())).thenAnswer((_) {
+      if (stressFail) {
+        return Future<StressDaySummary>.error(
+          const ApiException(
+            type: ApiFailureType.serverError,
+            path: '/api/trends/stress',
+          ),
+        );
+      }
+      return Future.value(stress ?? defaultStress());
+    });
     when(() => auth.readBattery()).thenAnswer((_) async => battery);
     when(() => auth.readLastFetchAt()).thenAnswer((_) async {
       return lastSyncedAt ?? _now;
@@ -304,6 +340,7 @@ class TodayFixture {
       activities: activitiesService,
       normal: normalService,
       notes: notesService,
+      trends: trendsService,
       auth: auth,
       band: band,
       sync: sync,
@@ -441,9 +478,36 @@ YourNormal _penTightNormal({
   ],
 );
 
+/// Hourly stress from [values], one per hour from 08:00, ending at 21:30 IST
+/// on the fixture day. The other hours have no reading.
+StressDaySummary _penStress(
+  List<double> values, {
+  required double average,
+}) {
+  const startHour = 8;
+  return StressDaySummary(
+    dayKey: todayKey,
+    average: average,
+    latestAt: _ist(30, startHour + values.length - 1, 30),
+    latestValue: values.last,
+    hours: [
+      for (var hour = 0; hour < 24; hour++)
+        StressHourPoint(
+          hour: hour,
+          value: hour >= startHour && hour - startHour < values.length
+              ? values[hour - startHour]
+              : null,
+        ),
+    ],
+  );
+}
+
 TodayFixture _penFixture({
-  required int readiness,
-  required Verdict verdict,
+  required int? readiness,
+  Verdict? verdict,
+  ReadinessStatus status = ReadinessStatus.scored,
+  int baselineNights = 30,
+  List<double>? stressHours,
   required double hrv,
   required double rhr,
   required double temp,
@@ -462,6 +526,9 @@ TodayFixture _penFixture({
 }) {
   final loads = _penLoads(loadHeights);
   final fixture = TodayFixture()
+    ..stress = stressHours == null
+        ? null
+        : _penStress(stressHours, average: stress)
     ..battery = battery
     ..sleep = sleep
     ..activities = activities
@@ -476,6 +543,8 @@ TodayFixture _penFixture({
     return dayMetric(
       key,
       readiness: key == todayKey ? readiness : 70,
+      status: key == todayKey ? status : ReadinessStatus.scored,
+      baselineNights: key == todayKey ? baselineNights : 30,
       band: _penBandFor(key),
       verdict: key == todayKey ? verdict : null,
       hrv: key == todayKey ? hrv : 52,
@@ -492,6 +561,62 @@ TodayFixture _penFixture({
   return fixture;
 }
 
+/// The calm day's hourly means: all in the low zone, so each bar draws pale,
+/// and the tallest fills the strip like Pen's 18.
+const List<double> _penStressCalm = [
+  7,
+  8,
+  6,
+  9,
+  12,
+  15,
+  11,
+  9,
+  13,
+  18,
+  14,
+  10,
+  8,
+  7,
+];
+
+/// The off day's hourly means: all in the medium zone, so each bar draws the
+/// firmer grey, kept in proportion to Pen's bar heights.
+const List<double> _penStressOff = [
+  48.6,
+  52.4,
+  41,
+  60,
+  67.6,
+  56.2,
+  63.8,
+  79,
+  67.6,
+  52.4,
+  48.6,
+  60,
+  44.8,
+  41,
+];
+
+/// The moderate day's hourly means: medium zone, proportional to Pen's bars.
+const List<double> _penStressModerate = [
+  44.2,
+  47.3,
+  41,
+  50.5,
+  60,
+  69.5,
+  56.8,
+  50.5,
+  63.2,
+  79,
+  66.3,
+  53.7,
+  47.3,
+  44.2,
+];
+
 TodayFixture penGoodMorning() => _penFixture(
   readiness: 84,
   verdict: Verdict.push,
@@ -502,6 +627,7 @@ TodayFixture penGoodMorning() => _penFixture(
   spo2: 97,
   loadHeights: const [7, 11, 4, 15, 10, 20, 13],
   stress: 32,
+  stressHours: _penStressCalm,
   kcal: 2480,
   battery: 84,
   steps: 11240,
@@ -548,6 +674,7 @@ TodayFixture penOffMorning() => _penFixture(
   spo2: 96,
   loadHeights: const [4, 4, 7, 4, 6, 4, 5],
   stress: 41,
+  stressHours: _penStressOff,
   kcal: 1910,
   battery: 61,
   steps: 3410,
@@ -582,6 +709,7 @@ TodayFixture penModerate() => _penFixture(
   spo2: 97,
   loadHeights: const [11, 7, 13, 9, 18, 11, 15],
   stress: 37,
+  stressHours: _penStressModerate,
   kcal: 2210,
   battery: 84,
   steps: 8420,
@@ -609,5 +737,124 @@ TodayFixture penModerate() => _penFixture(
       metres: 12000,
     ),
     _penActivity(name: 'Walking', hour: 8, minute: 5, minutes: 22),
+  ],
+);
+
+/// 04: every call fails, two days after the last good day.
+TodayFixture penFailedToLoad() => TodayFixture()
+  ..failing = true
+  ..stressFail = true
+  ..battery = 61
+  ..newestSaved = savedKey
+  ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2));
+
+/// 05: no Cloud API configured, the cached day still draws.
+TodayFixture penCloudApiNotSet() => penGoodMorning()
+  ..apiMissing = true
+  ..stressFail = true;
+
+/// 06: the day exists but carries no data.
+TodayFixture penNoData() => TodayFixture()
+  ..metric = ((key) => DayMetric(dayKey: key))
+  ..sleep = null
+  ..activities = []
+  ..notes = const DayNotes(dayKey: todayKey, notes: {})
+  ..stressFail = true;
+
+/// 07: the baseline is still learning.
+TodayFixture penBaselineLearning() => _penFixture(
+  readiness: null,
+  verdict: null,
+  status: ReadinessStatus.calibrating,
+  baselineNights: 3,
+  hrv: 52,
+  rhr: 54,
+  temp: 0.1,
+  breath: 14.2,
+  spo2: 97,
+  loadHeights: const [7, 11, 4, 15, 10, 20, 13],
+  stress: 32,
+  stressHours: _penStressModerate,
+  kcal: 2480,
+  battery: 84,
+  steps: 11240,
+  todayLoad: 12.4,
+  note: 'steady',
+  sleep: _penSleep(
+    startDay: 29,
+    startHour: 22,
+    startMinute: 58,
+    endHour: 6,
+    endMinute: 44,
+    score: 86,
+    total: 466,
+    light: 231,
+    rem: 112,
+    deep: 97,
+    wake: 26,
+  ),
+  activities: [
+    _penActivity(
+      name: 'Running',
+      hour: 7,
+      minute: 10,
+      minutes: 42,
+      metres: 6100,
+    ),
+    _penActivity(
+      name: 'Walking',
+      hour: 18,
+      minute: 5,
+      minutes: 35,
+      metres: 1200,
+    ),
+  ],
+);
+
+/// 08: the day has no score, its bands still draw.
+TodayFixture penNoReadiness() => _penFixture(
+  readiness: null,
+  verdict: null,
+  hrv: 52,
+  rhr: 54,
+  temp: 0.1,
+  breath: 14.2,
+  spo2: 97,
+  loadHeights: const [7, 11, 4, 15, 10, 20, 13],
+  stress: 32,
+  stressHours: _penStressModerate,
+  kcal: 2480,
+  battery: 84,
+  steps: 11240,
+  todayLoad: 12.4,
+  note: 'steady',
+  sleep: _penSleep(
+    startDay: 29,
+    startHour: 22,
+    startMinute: 58,
+    endHour: 6,
+    endMinute: 44,
+    score: 86,
+    total: 466,
+    light: 231,
+    rem: 112,
+    deep: 97,
+    wake: 26,
+  ),
+  activities: [
+    _penActivity(
+      name: 'Running',
+      hour: 7,
+      minute: 10,
+      minutes: 42,
+      metres: 6100,
+    ),
+    _penActivity(
+      name: 'Walking',
+      hour: 18,
+      minute: 5,
+      minutes: 35,
+      metres: 1200,
+    ),
   ],
 );

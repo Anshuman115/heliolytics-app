@@ -25,5 +25,10 @@ void main() {
     '01-off-morning': () => _screen(penOffMorning()),
     '02-moderate': () => _screen(penModerate()),
     '03-loading': () => _screen(TodayFixture()..pending = true),
+    '04-failed-to-load': () => _screen(penFailedToLoad()),
+    '05-cloud-api-not-set': () => _screen(penCloudApiNotSet()),
+    '06-no-data-for-day': () => _screen(penNoData()),
+    '07-baseline-learning': () => _screen(penBaselineLearning()),
+    '08-no-readiness-score': () => _screen(penNoReadiness()),
   });
 }

@@ -12,26 +12,40 @@ import 'package:heliolytics/app/modules/today/controllers/today_controller.dart'
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 
-/// The recovery hero: the score and its verdict, the 30-day dots, the legend
-/// and the day's hand note.
+/// The recovery card's variants: the scored hero, the baseline in progress,
+/// the withheld score, the empty day and the loading skeleton.
+enum TodayHeroMode { score, learning, noScore, empty, loading }
+
+/// The recovery hero: the score and its verdict, the day dots, the legend and
+/// the day's hand note.
 class TodayHero extends StatelessWidget {
-  const TodayHero({super.key, required this.controller, this.loading = false});
+  const TodayHero({
+    super.key,
+    required this.controller,
+    this.mode = TodayHeroMode.score,
+  });
 
   final TodayController controller;
+  final TodayHeroMode mode;
 
-  /// Draws the skeleton value and dots of the loading frame.
-  final bool loading;
+  bool get _learning => mode == TodayHeroMode.learning;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final note = loading ? TodayCopy.syncing : controller.note;
+    final note = switch (mode) {
+      TodayHeroMode.score => controller.note,
+      TodayHeroMode.learning => TodayCopy.learningNote,
+      TodayHeroMode.noScore => TodayCopy.noScoreNote,
+      TodayHeroMode.empty => TodayCopy.noDataNote,
+      TodayHeroMode.loading => TodayCopy.syncing,
+    };
     return TodayCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp12,
         horizontal: TdSize.sp16,
       ),
-      gap: TdSize.sp6,
+      gap: _learning ? TdSize.sp7 : TdSize.sp6,
       children: [
         SizedBox(
           height: TdSize.sp22,
@@ -41,7 +55,12 @@ class TodayHero extends StatelessWidget {
             children: [
               const TodayCaption(TodayCopy.recovery),
               Text(
-                controller.isTodaySelected
+                _learning
+                    ? TodayCopy.baselineOf(
+                        controller.calibrationNights,
+                        controller.calibrationTarget,
+                      )
+                    : controller.isTodaySelected
                     ? TodayCopy.today
                     : controller.displayedShortDay,
                 style: todaySans(
@@ -56,11 +75,22 @@ class TodayHero extends StatelessWidget {
         ),
         SizedBox(
           height: TdSize.sp64,
-          child: loading ? const _ValueSkeleton() : _value(context),
+          child: switch (mode) {
+            TodayHeroMode.loading => const _ValueSkeleton(),
+            TodayHeroMode.noScore => _placeholderValue(context),
+            TodayHeroMode.empty => _placeholderValue(context),
+            _ => _value(context),
+          },
         ),
         SizedBox(
-          height: TdSize.sp64 + TdSize.sp12,
-          child: loading ? const _DotsSkeleton() : _dots(context),
+          height: _learning ? TdSize.sp16 : TdSize.sp64 + TdSize.sp12,
+          child: switch (mode) {
+            TodayHeroMode.loading => const _DotsSkeleton(),
+            TodayHeroMode.learning => _nights(context),
+            TodayHeroMode.noScore => _dots(context),
+            TodayHeroMode.empty => const TodayEmptyDots(),
+            _ => _dots(context),
+          },
         ),
         SizedBox(
           height: TdSize.sp20 + TdSize.sp10,
@@ -68,7 +98,13 @@ class TodayHero extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const _Legend(),
+              if (_learning)
+                Text(
+                  TodayCopy.baselineNightsLine(controller.calibrationTarget),
+                  style: todaySans(size: TdSize.fsXs, color: td.mut),
+                )
+              else
+                const _Legend(),
               if (note != null)
                 Flexible(child: TdHandNote(note, size: TdHandNoteSize.compact)),
               const TdPill(label: TodayCopy.tag, tone: PillTone.well),
@@ -81,6 +117,25 @@ class TodayHero extends StatelessWidget {
 
   Widget _value(BuildContext context) {
     final td = context.td;
+    if (_learning) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            TodayCopy.learning,
+            style: todaySans(
+              size: TdSize.fsDisplayXs,
+              weight: TdWeight.fwBold,
+              color: td.ink,
+              letterSpacing: -1.6,
+              height: 0.95,
+            ),
+          ),
+          _chip(context, TodayCopy.calibrating),
+        ],
+      );
+    }
     final score = controller.readiness;
     final verdict = controller.verdict;
     return Row(
@@ -105,6 +160,76 @@ class TodayHero extends StatelessWidget {
     );
   }
 
+  /// The withheld score's value row: the placeholder dashes sit on the row's
+  /// bottom edge beside the chip that says why.
+  Widget _placeholderValue(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Row(
+          spacing: TdSize.sp5,
+          children: [
+            for (var index = 0; index < 7; index++)
+              const TodaySkeletonBar(width: TdSize.sp20, height: TdSize.sp7),
+          ],
+        ),
+        if (mode == TodayHeroMode.noScore)
+          _chip(context, TodayCopy.noScore)
+        else
+          const SizedBox.shrink(),
+      ],
+    );
+  }
+
+  /// The Calibrating and No score chips: `well` fill, `fs-xs` bold.
+  Widget _chip(BuildContext context, String label) => Container(
+    padding: const EdgeInsets.symmetric(
+      vertical: TdSize.sp3,
+      horizontal: TdSize.sp8,
+    ),
+    decoration: BoxDecoration(
+      color: context.td.well,
+      borderRadius: BorderRadius.circular(TdSize.rPill),
+    ),
+    child: Text(
+      label,
+      style: todaySans(
+        size: TdSize.fsXs,
+        weight: TdWeight.fwBold,
+        color: context.td.ink,
+      ),
+    ),
+  );
+
+  /// The 14 nights of the baseline: filled nights accent, pending nights a
+  /// hollow ring.
+  Widget _nights(BuildContext context) {
+    final td = context.td;
+    final learned = controller.calibrationNights;
+    return Row(
+      spacing: TdSize.sp5,
+      children: [
+        for (var index = 0; index < controller.calibrationTarget; index++)
+          Container(
+            width: TdSize.sp13,
+            height: TdSize.sp13,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: index < learned ? td.ac : null,
+              border: index < learned
+                  ? null
+                  : Border.all(
+                      color: td.df,
+                      width: TdSize.rHair,
+                      strokeAlign: BorderSide.strokeAlignCenter,
+                    ),
+            ),
+          ),
+      ],
+    );
+  }
+
   static IconData _verdictIcon(Verdict verdict) => switch (verdict) {
     Verdict.push => TdIcons.arrowUpRight,
     Verdict.train => TdIcons.dumbbell,
@@ -113,13 +238,8 @@ class TodayHero extends StatelessWidget {
   };
 
   Widget _dots(BuildContext context) {
-    // The 28 days before the selected day plus the selected day's dot, laid
-    // out 10 per row.
-    final dots = controller.dots
-        .skip(1)
-        .take(TodayController.dotCount - 2)
-        .toList(growable: false);
-    final today = dots.length;
+    final dots = controller.dots;
+    final today = dots.length - 1;
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -128,7 +248,7 @@ class TodayHero extends StatelessWidget {
             spacing: TdSize.sp8,
             children: [
               for (var column = 0; column < 10; column++)
-                if (row * 10 + column <= today)
+                if (row * 10 + column < dots.length)
                   if (row * 10 + column == today)
                     const TdDot(kind: DotKind.today)
                   else
@@ -187,10 +307,7 @@ class _Legend extends StatelessWidget {
                 ),
         ),
       ),
-      Text(
-        label,
-        style: todaySans(size: TdSize.fsSm, color: context.td.mut),
-      ),
+      Text(label, style: todaySans(size: TdSize.fsSm, color: context.td.mut)),
     ],
   );
 }

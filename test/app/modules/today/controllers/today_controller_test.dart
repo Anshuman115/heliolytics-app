@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -402,7 +403,7 @@ void main() {
       );
     });
 
-    test('30 dots end on the shown day and keep missing days null', () async {
+    test('29 dots end on the shown day and keep missing days null', () async {
       final fixture = TodayFixture()
         ..metric = (dayKey) => dayKey == todayKey
             ? defaultDayMetric(dayKey)
@@ -412,8 +413,68 @@ void main() {
       await controller.load();
 
       expect(controller.dots, hasLength(TodayController.dotCount));
+      expect(TodayController.dotCount, 29);
       expect(controller.dots.first, isNull);
       expect(controller.dots.last, bandFor(todayKey));
+    });
+
+    test('the stress strip slices 14 hours ending at the latest reading', () async {
+      const values = <double>[35, 40, 30, 45, 60, 75, 55, 45, 65, 90, 70, 50, 40, 35];
+      final fixture = TodayFixture()
+        ..stress = StressDaySummary(
+          dayKey: todayKey,
+          average: 55,
+          latestAt: DateTime.utc(2026, 11, 30, 16),
+          hours: [
+            for (var hour = 0; hour < 24; hour++)
+              StressHourPoint(
+                hour: hour,
+                value: hour >= 8 && hour < 22 ? values[hour - 8] : null,
+              ),
+          ],
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      final bars = controller.stressBars;
+      expect(bars, hasLength(TodayController.stressBarCount));
+      expect(bars.first.value, 35);
+      expect(bars.first.zone, StressZone.low);
+      expect(bars[1].zone, StressZone.medium);
+      expect(bars[9].zone, StressZone.high);
+      expect(bars.last.value, 35);
+    });
+
+    test('an hour with no reading is an empty bar', () async {
+      final fixture = TodayFixture()
+        ..stress = StressDaySummary(
+          dayKey: todayKey,
+          average: 32,
+          latestAt: fixedNow(),
+          hours: const [StressHourPoint(hour: 4, value: 55)],
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      final bars = controller.stressBars;
+      expect(bars, hasLength(TodayController.stressBarCount));
+      expect(bars.where((bar) => !bar.isEmpty), hasLength(1));
+      expect(bars[7].value, 55);
+      expect(bars.last.isEmpty, isTrue);
+    });
+
+    test('a failed stress read empties the strip and keeps the page', () async {
+      final fixture = TodayFixture()..stressFail = true;
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.stressDay.value, isNull);
+      expect(controller.stressBars, hasLength(TodayController.stressBarCount));
+      expect(controller.stressBars.every((bar) => bar.isEmpty), isTrue);
+      expect(controller.state, TodayPageState.goodMorning);
     });
 
     test('7 load bars end on the shown day', () async {

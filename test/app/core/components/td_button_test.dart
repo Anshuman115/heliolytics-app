@@ -71,6 +71,34 @@ void main() {
     expect(taps, 1);
   });
 
+  testWidgets('the quiet 44 px button keeps its height and corner', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        const TdButton(
+          label: 'Cloud API settings',
+          icon: TdIcons.cloud,
+          kind: ButtonKind.secondary,
+          height: 44,
+          radius: TdSize.rXl,
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(TdButton)).height, 44);
+    final container = tester.widget<Container>(
+      find
+          .descendant(
+            of: find.byType(TdButton),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    final decoration = container.decoration! as BoxDecoration;
+    expect(decoration.borderRadius, BorderRadius.circular(TdSize.rXl));
+  });
+
   testWidgets('TdButton without onPressed ignores taps', (tester) async {
     await tester.pumpWidget(app(const TdButton(label: 'Save')));
 

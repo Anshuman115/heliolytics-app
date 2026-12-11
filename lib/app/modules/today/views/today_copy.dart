@@ -34,6 +34,47 @@ abstract final class TodayCopy {
   static const String syncing = 'syncing';
   static const String ellipsis = '\u2026';
 
+  // The recovery card's other states.
+  static const String learning = 'Learning';
+  static const String learningNote = 'learning you';
+  static const String calibrating = 'Calibrating';
+  static const String noScore = 'No score';
+  static const String noScoreNote = 'no score';
+  static const String noDataNote = 'no data';
+  static const String baseline = 'Baseline';
+
+  // The page's own states.
+  static const String offline = 'Offline';
+  static const String cloudApiNotSet = 'Cloud API not set';
+  static const String addUrlAndKey = 'Add URL and key';
+  static const String setUp = 'Set up';
+  static const String couldNotLoad = "Couldn't load today";
+  static const String checkConnection = 'Check your connection.';
+  static const String retry = 'Retry';
+  static const String cloudApiSettings = 'Cloud API settings';
+  static const String waitingForSync = 'WAITING FOR SYNC';
+  static const String lastGoodDay = 'Last good day';
+  static const String noDataYet = 'No data yet';
+  static const String syncToFill = 'Sync to fill this day.';
+  static const String syncNow = 'Sync now';
+  static const String afterSync = 'AFTER SYNC';
+  static const String previewSleep = 'Sleep';
+  static const String previewRecovery = 'Recovery';
+  static const String previewBody = 'Body';
+
+  /// `3 of 14`: the learned nights of the baseline.
+  static String baselineOf(int learned, int total) => '$learned of $total';
+
+  /// `Baseline · 14 nights`.
+  static String baselineNightsLine(int nights) =>
+      '$baseline$separator$nights nights';
+
+  /// `2 days`.
+  static String days(int count) => count == 1 ? '1 day' : '$count days';
+
+  /// `3 cards`.
+  static String cards(int count) => count == 1 ? '1 card' : '$count cards';
+
   static String off(int count) => '$count off';
 
   static String missing(int count) => '$count missing';

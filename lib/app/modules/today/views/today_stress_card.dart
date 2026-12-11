@@ -4,45 +4,33 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 
-/// The stress strip: the day's word and average over its 14 half-day bars.
+/// The stress strip: the day's word and average over its 14 hourly bars.
 class TodayStressCard extends StatelessWidget {
   const TodayStressCard({super.key, required this.controller});
 
   final TodayController controller;
 
-  /// The bar heights Pen draws, oldest first. The server serves one average
-  /// for the day, not a half-day series, so the motif is fixed.
-  static const List<double> _heights = [
-    7,
-    8,
-    6,
-    9,
-    12,
-    15,
-    11,
-    9,
-    13,
-    18,
-    14,
-    10,
-    8,
-    7,
-  ];
-
-  /// A day at or above 35 draws the firmer bars, as Pen draws the 37 and 41
-  /// averages; a calmer day draws the pale ones.
-  static const double _firmAbove = 35;
+  /// The strip is a sparkline of the day's hours: its tallest bar fills 18
+  /// of the 22 px slot and the other bars keep their share of that peak. The
+  /// head carries the day's absolute average.
+  static const double _barMax = TdSize.sp18;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
     final average = controller.stressAvg;
-    final firm = average != null && average >= _firmAbove;
+    final bars = controller.stressBars;
+    var peak = 0.0;
+    for (final bar in bars) {
+      final value = bar.value;
+      if (value != null && value > peak) peak = value;
+    }
     return TodayCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp9,
@@ -79,15 +67,19 @@ class TodayStressCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: TdSize.sp3,
             children: [
-              for (final height in _heights)
+              for (final bar in bars)
                 Expanded(
-                  child: Container(
-                    height: height,
-                    decoration: BoxDecoration(
-                      color: firm ? td.df : td.dl,
-                      borderRadius: BorderRadius.circular(TdSize.rHair),
-                    ),
-                  ),
+                  child: bar.isEmpty
+                      ? const SizedBox.shrink()
+                      : Container(
+                          height: peak <= 0
+                              ? 0
+                              : bar.value! / peak * _barMax,
+                          decoration: BoxDecoration(
+                            color: _barColor(td, bar.zone),
+                            borderRadius: BorderRadius.circular(TdSize.rHair),
+                          ),
+                        ),
                 ),
             ],
           ),
@@ -95,4 +87,11 @@ class TodayStressCard extends StatelessWidget {
       ],
     );
   }
+
+  static Color _barColor(TdColors td, StressZone? zone) => switch (zone) {
+    StressZone.high => td.ac,
+    StressZone.medium => td.df,
+    StressZone.low => td.dl,
+    null => td.dl,
+  };
 }
