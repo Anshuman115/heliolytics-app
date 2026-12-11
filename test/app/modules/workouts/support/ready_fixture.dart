@@ -8,28 +8,49 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
 
-class MockReadyActivities extends Mock implements ActivitiesService {}
+mixin ReadyServiceLifecycle {
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
 
-class MockReadyPlans extends Mock implements WorkoutPlansService {}
+class MockReadyActivities extends Mock
+    with ReadyServiceLifecycle
+    implements ActivitiesService {}
+
+class MockReadyPlans extends Mock
+    with ReadyServiceLifecycle
+    implements WorkoutPlansService {}
 
 class MockReadySetupStorage extends Mock implements WorkoutSetupStorage {}
 
-class MockReadyNotes extends Mock implements NotesService {}
+class MockReadyNotes extends Mock
+    with ReadyServiceLifecycle
+    implements NotesService {}
 
-class MockReadyLiveHr extends Mock implements LiveHrService {}
+class MockReadyLiveHr extends Mock
+    with ReadyServiceLifecycle
+    implements LiveHrService {}
 
-class MockReadyBand extends Mock implements BandSessionService {}
+class MockReadyBand extends Mock
+    with ReadyServiceLifecycle
+    implements BandSessionService {}
+
+class MockReadyProfile extends Mock
+    with ReadyServiceLifecycle
+    implements ProfileService {}
 
 /// 11 December 2026, 06:00 UTC, which is 11:30 IST.
 DateTime readyNow() => DateTime.utc(2026, 12, 11, 6);
@@ -118,6 +139,10 @@ IntervalPlan readyPlan({
   sportId: sportId,
 );
 
+/// A 24-year-old on 11 December 2026, so the Pen zone edges hold.
+UserProfileDetails readyProfile() =>
+    UserProfileDetails(birthDate: DateTime.utc(2002, 05, 20));
+
 WorkoutSetup readySetup(Sport sport, {WorkoutSetup? withValues}) =>
     withValues ?? WorkoutSetup.defaultsFor(sport);
 
@@ -141,8 +166,11 @@ class ReadyHarness {
     this.plansGate,
     this.saveGate,
     this.saveFail = false,
+    UserProfileDetails? profile,
+    this.profileFail = false,
     ConnectivityState? connectivity,
   }) : connectivity = connectivity ?? ConnectivityState(),
+       profile = profile ?? readyProfile(),
        activities = activities ?? const [],
        plans = plans ?? const [],
        notes = notes ?? const {} {
@@ -217,6 +245,15 @@ class ReadyHarness {
       return DayNotes(dayKey: readyDayKey, notes: this.notes);
     });
     when(() => band.savedBattery()).thenAnswer((_) async => battery);
+    when(() => readProfile.fetchProfile()).thenAnswer((_) async {
+      if (profileFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: ProfileService.profilePath,
+        );
+      }
+      return this.profile;
+    });
     when(() => liveHr.state).thenReturn(
       (live ?? const LiveHrState(phase: LiveHrPhase.fresh, bpm: 64)).obs,
     );
@@ -235,6 +272,8 @@ class ReadyHarness {
   final int detailRounds;
   final bool detailFail;
   final bool saveFail;
+  final UserProfileDetails profile;
+  final bool profileFail;
   final bool locationAllowed;
   final bool locationAfterRequest;
   final Completer<List<ActivityMetric>>? activitiesGate;
@@ -248,6 +287,7 @@ class ReadyHarness {
   final readNotes = MockReadyNotes();
   final liveHr = MockReadyLiveHr();
   final band = MockReadyBand();
+  final readProfile = MockReadyProfile();
 
   WorkoutSetup? savedSetup;
   IntervalPlan? sentPlan;
@@ -262,6 +302,7 @@ class ReadyHarness {
       liveHr: liveHr,
       band: band,
       connectivity: connectivity,
+      profile: readProfile,
       now: () => now ?? readyNow(),
       locationAllowed: () async => locationAllowed,
       requestLocationPermission: () async => locationAfterRequest,

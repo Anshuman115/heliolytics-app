@@ -15,6 +15,7 @@ import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
@@ -88,6 +89,7 @@ class ReadyController extends GetxController {
     required LiveHrService liveHr,
     required BandSessionService band,
     required ConnectivityState connectivity,
+    required ProfileService profile,
     DateTime Function()? now,
     Future<bool> Function()? locationAllowed,
     Future<bool> Function()? requestLocationPermission,
@@ -98,6 +100,7 @@ class ReadyController extends GetxController {
        _liveHr = liveHr,
        _band = band,
        _connectivity = connectivity,
+       _profile = profile,
        _now = now ?? DateTime.now,
        _locationAllowed = locationAllowed ?? _defaultLocationAllowed,
        _requestLocationPermission =
@@ -170,6 +173,7 @@ class ReadyController extends GetxController {
   final LiveHrService _liveHr;
   final BandSessionService _band;
   final ConnectivityState _connectivity;
+  final ProfileService _profile;
   final DateTime Function() _now;
   final Future<bool> Function() _locationAllowed;
   final Future<bool> Function() _requestLocationPermission;
@@ -195,6 +199,8 @@ class ReadyController extends GetxController {
 
   final saveStage = ReadySaveStage.closed.obs;
   final planName = ''.obs;
+
+  int? _maxHr;
 
   Worker? _liveWorker;
   String _fromKey = '';
@@ -244,6 +250,7 @@ class ReadyController extends GetxController {
       _loadNotes(dayKey),
       _loadBattery(),
       _loadLocationPermission(),
+      _loadMaxHr(),
     ]);
     status.value = LoadStatus.ready;
   }
@@ -532,11 +539,24 @@ class ReadyController extends GetxController {
 
   int get zoneHigh => setup.value.zoneHigh ?? 3;
 
+  /// The estimated maximum heart rate, from the profile's age when the
+  /// profile is served, else [defaultMaxHrFallback].
+  int get maxHr => _maxHr ?? defaultMaxHrFallback;
+
   /// The six zone lower bounds from the app's rest plus five zone model.
-  List<int> get zoneLowerBounds => [
-    for (final fraction in hrZoneLowerFractions)
-      (defaultMaxHrFallback * fraction).round(),
-  ];
+  ///
+  /// The Pen bands are continuous whole-bpm ranges: Z1 starts at 50 % of max
+  /// HR, and each later zone starts one bpm above the previous band's end.
+  List<int> get zoneLowerBounds {
+    final bounds = <int>[0, (maxHr * hrZoneLowerFractions[1]).round()];
+    for (var zone = 1; zone <= 4; zone++) {
+      final end = zone == 1
+          ? (maxHr * hrZoneLowerFractions[2]).round() - 1
+          : (maxHr * hrZoneLowerFractions[zone + 1]).round();
+      bounds.add(end + 1);
+    }
+    return bounds;
+  }
 
   /// The bpm range of [zone], 1 to 5. The top zone is open ended.
   ({int low, int high}) zoneRange(int zone) {
@@ -1112,6 +1132,27 @@ class ReadyController extends GetxController {
     if (meters == null || pace == null) return null;
     final repSec = meters / 1000 * pace;
     return (reps * (repSec + rest)).round();
+  }
+
+  Future<void> _loadMaxHr() async {
+    try {
+      final profile = await _profile.fetchProfile();
+      final birthDate = profile.birthDate;
+      if (birthDate == null) return;
+      final today = _now();
+      var age = today.year - birthDate.year;
+      if (today.month < birthDate.month ||
+          (today.month == birthDate.month && today.day < birthDate.day)) {
+        age -= 1;
+      }
+      if (age > 0) _maxHr = 220 - age;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Ready profile read failed',
+        tag: 'workouts',
+        error: error,
+      );
+    }
   }
 
   Future<void> _loadPlans() async {

@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -685,9 +686,26 @@ void main() {
         ),
       );
 
+      expect(controller.maxHr, 196);
+      expect(controller.zoneRange(1), (low: 98, high: 117));
+      expect(controller.zoneRange(2), (low: 118, high: 137));
+      expect(controller.zoneRange(3), (low: 138, high: 157));
+      expect(controller.zoneRange(5), (low: 177, high: 177));
+    });
+
+    test('a profile without an age falls back to 190', () async {
+      final controller = await _loaded(
+        ReadyHarness(profile: const UserProfileDetails()),
+      );
+
+      expect(controller.maxHr, 190);
       expect(controller.zoneRange(1), (low: 95, high: 113));
-      expect(controller.zoneRange(3), (low: 133, high: 151));
-      expect(controller.zoneRange(5), (low: 171, high: 171));
+    });
+
+    test('a failed profile read falls back to 190', () async {
+      final controller = await _loaded(ReadyHarness(profileFail: true));
+
+      expect(controller.maxHr, 190);
     });
 
     test('interval steppers use Pen step sizes', () async {
