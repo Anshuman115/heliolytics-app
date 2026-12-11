@@ -221,6 +221,45 @@ class WorkoutRecorderService extends GetxService {
     return _emit(value.copyWith(session: next));
   }
 
+  /// Sets the plan the running session follows, keeping every live value.
+  Future<WorkoutRecording?> setPlan(WorkoutSessionPlan? plan) async {
+    final value = recording.value;
+    if (value == null) return null;
+    return _emit(
+      value.copyWith(session: value.session.copyWith(plan: plan)),
+    );
+  }
+
+  /// Records one set, rep, round or period mark at [at], or now, and numbers
+  /// it after the marks of the same kind.
+  Future<WorkoutRecording?> mark(
+    WorkoutEventType type, {
+    int? reps,
+    int? kg,
+    int? durationSec,
+    DateTime? at,
+  }) async {
+    final value = recording.value;
+    if (value == null) return null;
+    final session = value.session;
+    if (session.state != WorkoutSessionState.recording) return value;
+    final now = at ?? _now();
+    final n = session.events.where((event) => event.type == type).length + 1;
+    final event = WorkoutSessionEvent(
+      type: type,
+      n: n,
+      at: now,
+      reps: reps,
+      kg: kg,
+      durationSec: durationSec,
+    );
+    final next = session.copyWith(
+      events: [...session.events, event],
+      elapsedSec: _elapsed(now, session),
+    );
+    return _emit(value.copyWith(session: next));
+  }
+
   /// Ends the workout at [at], or now, closing any open pause.
   Future<WorkoutRecording?> stop({DateTime? at}) async {
     final value = recording.value;

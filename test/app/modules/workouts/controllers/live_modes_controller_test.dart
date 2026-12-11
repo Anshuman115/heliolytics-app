@@ -1,0 +1,621 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/data/models/workout_setup.dart';
+import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/modules/workouts/controllers/live_modes_controller.dart';
+
+import '../live_distance_test_support.dart';
+import '../live_modes_test_support.dart';
+
+/// A strength fixture with the last set 30 s ago, so a 90 s rest still runs.
+String _restFixture() => recordingFixture(
+  elapsedSec: 1476,
+  events: const [
+    {
+      'type': 'set',
+      'n': 1,
+      'reps': 10,
+      'kg': 60,
+      'durationSec': 48,
+      'atSec': 1446,
+    },
+  ],
+);
+
+/// A strength fixture with the last set 126 s ago, so its rest is over.
+String _setFixture() => recordingFixture(
+  elapsedSec: 1476,
+  events: const [
+    {
+      'type': 'set',
+      'n': 1,
+      'reps': 10,
+      'kg': 60,
+      'durationSec': 48,
+      'atSec': 1350,
+    },
+  ],
+);
+
+Future<LiveModesFixture> _loaded({
+  String sportId = 'strength',
+  String? fixture,
+  WorkoutSetup? setup,
+  int? bpm = 152,
+  LiveHrPhase phase = LiveHrPhase.fresh,
+  bool uploadFails = false,
+  bool notesFail = false,
+  bool batteryFails = false,
+  TestClock? clock,
+}) async {
+  final harness = LiveModesFixture.create(
+    sportId: sportId,
+    fixture: fixture,
+    setup: setup,
+    bpm: bpm,
+    phase: phase,
+    uploadFails: uploadFails,
+    notesFail: notesFail,
+    batteryFails: batteryFails,
+    clock: clock,
+  );
+  await harness.controller.load();
+  return harness;
+}
+
+void main() {
+  setUpAll(() => registerFallbackValue(liveFallbackSession()));
+
+  group('load', () {
+    test(
+      'starts the workout on the fixture values and the setup plan',
+      () async {
+        final harness = await _loaded();
+        final controller = harness.controller;
+
+        expect(controller.status.value, LoadStatus.ready);
+        expect(controller.session?.sportId, 'strength');
+        expect(controller.session?.sportFamily, WorkoutSportFamily.strength);
+        expect(controller.session?.plan?.sets, 4);
+        expect(controller.session?.plan?.restSec, 90);
+        expect(controller.session?.plan?.exercise, 'Bench press');
+        expect(controller.clientId, startsWith('w_'));
+        expect(controller.elapsedSec, 1476);
+        expect(controller.steps, 3020);
+        expect(controller.kcal, 238);
+        expect(controller.averageBpm, 148);
+        expect(controller.peakBpm, 176);
+        expect(controller.startBpm, 76);
+        expect(controller.zoneMinutes, [1, 3, 12, 7, 2]);
+        expect(controller.exercise, 'Bench press');
+        expect(controller.batteryPercent.value, 84);
+        expect(controller.maxHr, 186);
+        expect(controller.zone, 4);
+        expect(controller.zoneRange, (low: 150, high: 167));
+        expect(controller.note, 'steady');
+        verify(() => harness.uploader.upsert(any(), any())).called(1);
+        verify(() => harness.liveHr.startMonitoring()).called(1);
+      },
+    );
+
+    test('a recording that cannot start leaves the page failed', () async {
+      final harness = await _loaded(fixture: '{}');
+      final controller = harness.controller;
+
+      expect(controller.status.value, LoadStatus.failed);
+      expect(controller.session, isNull);
+      verifyNever(() => harness.uploader.upsert(any(), any()));
+    });
+
+    test('a notes failure keeps the page ready with no note', () async {
+      final harness = await _loaded(notesFail: true);
+      final controller = harness.controller;
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.dayNotes.value, isNull);
+      expect(controller.note, isNull);
+    });
+
+    test('a battery failure keeps the page ready with no battery', () async {
+      final harness = await _loaded(batteryFails: true);
+      final controller = harness.controller;
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.batteryPercent.value, isNull);
+    });
+  });
+
+  group('mode and state', () {
+    test('a distance sport runs the interval frame', () async {
+      final harness = await _loaded(sportId: 'run');
+      final controller = harness.controller;
+
+      expect(controller.mode, LiveMode.runIntervals);
+      expect(controller.state, LiveModesState.runIntervals);
+      expect(controller.note, 'hold it');
+    });
+
+    test('an indoor machine runs the heart-rate frame', () async {
+      final harness = await _loaded(
+        sportId: 'elliptical',
+        setup: const WorkoutSetup(
+          goal: DistanceGoal.zone,
+          zoneLow: 3,
+          zoneHigh: 3,
+          timeSec: 1200,
+        ),
+      );
+      final controller = harness.controller;
+
+      expect(controller.mode, LiveMode.indoorCardio);
+      expect(controller.state, LiveModesState.indoorCardio);
+      expect(controller.targetZoneLow, 3);
+      expect(controller.targetZoneHigh, 3);
+      expect(controller.inZoneMinutes, 12);
+      expect(controller.zoneGoalMinutes, 20);
+      expect(controller.note, 'in the zone');
+    });
+
+    test('a strength plan starts on its rests', () async {
+      final harness = await _loaded();
+      expect(harness.controller.mode, LiveMode.strengthRest);
+    });
+
+    test('strength without a plan runs the set frame', () async {
+      final harness = await _loaded(
+        setup: const WorkoutSetup(strengthMode: StrengthMode.open),
+      );
+      expect(harness.controller.mode, LiveMode.strengthSet);
+    });
+
+    test('the hiit sport runs the rounds frame', () async {
+      final harness = await _loaded(sportId: 'hiit');
+      final controller = harness.controller;
+
+      expect(controller.mode, LiveMode.hiit);
+      expect(controller.state, LiveModesState.hiit);
+      expect(controller.hiitRounds, 8);
+      expect(controller.hiitCycleSec, 30);
+      expect(controller.hiitRound, 8);
+      expect(controller.hiitWorkLeftSec, 14);
+      expect(controller.hiitRestLeftSec, 0);
+      expect(controller.lastRoundPeakBpm, 176);
+      expect(controller.roundPeaks.map((peak) => peak.bpm), [
+        162,
+        168,
+        172,
+        176,
+      ]);
+      expect(controller.note, 'last push');
+    });
+
+    test('a mind and body session lights and dims', () async {
+      final harness = await _loaded(
+        sportId: 'yoga',
+        bpm: 62,
+        setup: const WorkoutSetup(
+          mindMode: MindBodyMode.time,
+          mindTimeSec: 2700,
+          quietStrap: true,
+        ),
+      );
+      final controller = harness.controller;
+
+      expect(controller.mode, LiveMode.mindBody);
+      expect(controller.state, LiveModesState.mindBody);
+      expect(controller.note, 'settling');
+      expect(controller.mindTargetMinutes, 45);
+      expect(controller.quietStrap, isTrue);
+      expect(controller.bpmDownFromStart, 14);
+
+      controller.dim();
+      expect(controller.state, LiveModesState.mindBodyDimmed);
+      expect(controller.note, isNull);
+
+      controller.wake();
+      expect(controller.state, LiveModesState.mindBody);
+    });
+
+    test('a game runs the period frame', () async {
+      final harness = await _loaded(sportId: 'football');
+      final controller = harness.controller;
+
+      expect(controller.mode, LiveMode.games);
+      expect(controller.state, LiveModesState.games);
+      expect(controller.note, 'in it');
+      expect(controller.periodCount, 2);
+      expect(controller.periodMinutes, 45);
+      expect(controller.currentPeriod, 1);
+      expect(controller.periodLeftSec, 1224);
+      expect(controller.effort, 3);
+      expect(controller.hardMinutes, 9);
+    });
+
+    test('the other family falls back to the indoor frame', () async {
+      final harness = await _loaded(sportId: 'martial_arts');
+      expect(harness.controller.mode, LiveMode.indoorCardio);
+    });
+
+    test('a period split without a fixed count has no period count', () async {
+      final harness = await _loaded(
+        sportId: 'football',
+        setup: const WorkoutSetup(
+          gameMode: GameMode.periods,
+          gameSplit: PeriodSplit.periods,
+          periodMin: 12,
+        ),
+      );
+
+      expect(harness.controller.periodCount, isNull);
+    });
+  });
+
+  group('strap away', () {
+    test('a strap that is not streaming shows the strap frame', () async {
+      final harness = await _loaded(phase: LiveHrPhase.idle, bpm: null);
+      final controller = harness.controller;
+
+      expect(controller.strapAway, isTrue);
+      expect(controller.state, LiveModesState.strapAway);
+      expect(controller.note, 'fills in later');
+      expect(controller.bpm, isNull);
+      expect(controller.zone, isNull);
+    });
+
+    test('a stale strap shows the strap frame', () async {
+      final harness = await _loaded(phase: LiveHrPhase.stale);
+      expect(harness.controller.state, LiveModesState.strapAway);
+    });
+
+    test('the strap frame wins over every mode frame', () async {
+      final harness = await _loaded(
+        fixture: _restFixture(),
+        phase: LiveHrPhase.idle,
+      );
+
+      expect(harness.controller.state, LiveModesState.strapAway);
+    });
+  });
+
+  group('strength', () {
+    test('a running rest counts down from the last set', () async {
+      final harness = await _loaded(fixture: _restFixture());
+      final controller = harness.controller;
+
+      expect(controller.state, LiveModesState.strengthRest);
+      expect(controller.restLeftSec, 60);
+      expect(controller.setsDone, 1);
+      expect(controller.currentSet, 2);
+      expect(controller.setsTotal, 4);
+      expect(controller.setRestSec, 90);
+      expect(controller.setRows.single.n, 1);
+      expect(controller.setRows.single.durationSec, 48);
+      expect(controller.setRows.single.reps, 10);
+      expect(controller.setRows.single.kg, 60);
+      expect(controller.lastSetReps, 10);
+      expect(controller.lastSetKg, 60);
+      expect(controller.downFromPeakBpm, 24);
+    });
+
+    test('the rest button adds thirty seconds', () async {
+      final harness = await _loaded(fixture: _restFixture());
+      final controller = harness.controller;
+
+      controller.extendRest();
+
+      expect(controller.restLeftSec, 90);
+      expect(controller.state, LiveModesState.strengthRest);
+    });
+
+    test('a rest that is over shows the set frame', () async {
+      final harness = await _loaded(fixture: _restFixture());
+      final controller = harness.controller;
+
+      harness.clock.advance(const Duration(seconds: 60));
+
+      expect(controller.restLeftSec, 0);
+      expect(controller.state, LiveModesState.strengthSet);
+    });
+
+    test('the set clock runs from the rest after the last set', () async {
+      final harness = await _loaded(fixture: _setFixture());
+      final controller = harness.controller;
+
+      expect(controller.state, LiveModesState.strengthSet);
+      expect(controller.restLeftSec, 0);
+      expect(controller.setElapsedSec, 36);
+      expect(controller.exercise, 'Bench press');
+    });
+
+    test('the sheet opens over the rest with the last set values', () async {
+      final harness = await _loaded(fixture: _restFixture());
+      final controller = harness.controller;
+
+      controller.openLog();
+
+      expect(controller.state, LiveModesState.strengthLog);
+      expect(controller.logReps.value, 10);
+      expect(controller.logKg.value, 60);
+
+      controller.setLogReps(11);
+      controller.setLogKg(62);
+      expect(controller.logReps.value, 11);
+      expect(controller.logKg.value, 62);
+
+      controller.closeLog();
+      expect(controller.state, LiveModesState.strengthRest);
+    });
+
+    test('saving the sheet records a finished set', () async {
+      final harness = await _loaded(fixture: _setFixture());
+      final controller = harness.controller;
+
+      controller.openLog();
+      controller.setLogReps(11);
+      controller.saveSet();
+      await Future<void>.delayed(Duration.zero);
+
+      final sets = controller.session!.events
+          .where((event) => event.type == WorkoutEventType.set)
+          .toList();
+      expect(sets, hasLength(2));
+      expect(sets.last.n, 2);
+      expect(sets.last.reps, 11);
+      expect(sets.last.kg, 60);
+      expect(sets.last.durationSec, 36);
+      expect(controller.logOpen.value, isFalse);
+      expect(controller.currentSet, 3);
+      verify(
+        () => harness.uploader.upsert(any(), any()),
+      ).called(greaterThan(1));
+    });
+  });
+
+  group('interval plan', () {
+    test(
+      'reads the reps done and the metres left of the current rep',
+      () async {
+        final harness = await _loaded(
+          sportId: 'run',
+          fixture: recordingFixture(elapsedSec: 1476, distanceM: 1040),
+        );
+        final controller = harness.controller;
+
+        expect(controller.session?.plan?.reps, 6);
+        expect(controller.session?.plan?.restSec, 90);
+        expect(controller.repCount, 6);
+        expect(controller.repDistanceM, 400);
+        expect(controller.intervalRestSec, 90);
+        expect(controller.repsDone, 2);
+        expect(controller.currentRep, 3);
+        expect(controller.repDistanceLeftM, 160);
+        expect(controller.distanceKm, 1.04);
+        expect(controller.repPaceSecPerKm, 342);
+        expect(controller.repAvgPaceSecPerKm, 341);
+      },
+    );
+
+    test('skipping a rep marks it', () async {
+      final harness = await _loaded(sportId: 'run');
+      final controller = harness.controller;
+
+      await controller.markRep();
+
+      expect(controller.repsDone, 3);
+      expect(controller.currentRep, 4);
+    });
+  });
+
+  group('games periods', () {
+    test('ending a half starts the next period', () async {
+      final harness = await _loaded(sportId: 'football');
+      final controller = harness.controller;
+
+      await controller.endPeriod();
+
+      expect(controller.currentPeriod, 2);
+      expect(controller.periodStart, harness.clock.now);
+      expect(controller.session?.state, WorkoutSessionState.recording);
+    });
+
+    test('ending the last period stops the workout', () async {
+      final harness = await _loaded(sportId: 'football');
+      final controller = harness.controller;
+
+      await controller.endPeriod();
+      await controller.endPeriod();
+
+      expect(controller.session?.state, WorkoutSessionState.finished);
+    });
+  });
+
+  group('controls and upload', () {
+    test('pause, lap, resume and stop change the session', () async {
+      final harness = await _loaded(
+        sportId: 'elliptical',
+        fixture: recordingFixture(lapSecs: const []),
+      );
+      final controller = harness.controller;
+
+      await controller.lap();
+      expect(controller.session!.laps, hasLength(1));
+
+      await controller.pause();
+      expect(controller.sessionState, WorkoutSessionState.paused);
+
+      await controller.resume();
+      expect(controller.sessionState, WorkoutSessionState.recording);
+
+      await controller.stop();
+      expect(controller.sessionState, WorkoutSessionState.finished);
+    });
+
+    test('a failed upload is kept for a retry', () async {
+      final harness = await _loaded(uploadFails: true);
+      final controller = harness.controller;
+
+      expect(controller.notSaved.value, isTrue);
+
+      when(() => harness.uploader.upsert(any(), any())).thenAnswer(
+        (invocation) async =>
+            invocation.positionalArguments[1] as WorkoutSession,
+      );
+      await controller.retry();
+
+      expect(controller.notSaved.value, isFalse);
+    });
+  });
+
+  group('timer helpers', () {
+    final now = DateTime.utc(2026, 12, 11, 9);
+
+    test('a rest counts down from its start', () {
+      expect(
+        LiveModesController.restLeftSecAt(
+          now,
+          restStart: now.subtract(const Duration(seconds: 30)),
+          restSec: 90,
+        ),
+        60,
+      );
+      expect(
+        LiveModesController.restLeftSecAt(
+          now,
+          restStart: now.subtract(const Duration(seconds: 30)),
+          restSec: 90,
+          addedSec: 30,
+        ),
+        90,
+      );
+      expect(
+        LiveModesController.restLeftSecAt(now, restStart: null, restSec: 90),
+        0,
+      );
+      expect(
+        LiveModesController.restLeftSecAt(
+          now,
+          restStart: now.subtract(const Duration(seconds: 90)),
+          restSec: 90,
+        ),
+        0,
+      );
+    });
+
+    test('a set runs from the rest that follows the last set', () {
+      expect(
+        LiveModesController.setElapsedSecAt(
+          now,
+          startedAt: now.subtract(const Duration(seconds: 600)),
+          lastSetAt: null,
+          restSec: 90,
+        ),
+        600,
+      );
+      expect(
+        LiveModesController.setElapsedSecAt(
+          now,
+          startedAt: now.subtract(const Duration(seconds: 600)),
+          lastSetAt: now.subtract(const Duration(seconds: 126)),
+          restSec: 90,
+        ),
+        36,
+      );
+      expect(
+        LiveModesController.setElapsedSecAt(
+          now,
+          startedAt: now.subtract(const Duration(seconds: 600)),
+          lastSetAt: now.subtract(const Duration(seconds: 30)),
+          restSec: 90,
+        ),
+        0,
+      );
+    });
+
+    test('the hiit round, work and rest follow the cycle', () {
+      expect(LiveModesController.hiitRoundAt(0, cycleSec: 30, rounds: 8), 1);
+      expect(LiveModesController.hiitRoundAt(29, cycleSec: 30, rounds: 8), 1);
+      expect(LiveModesController.hiitRoundAt(30, cycleSec: 30, rounds: 8), 2);
+      expect(LiveModesController.hiitRoundAt(1476, cycleSec: 30, rounds: 8), 8);
+      expect(
+        LiveModesController.hiitWorkLeftSecAt(0, cycleSec: 30, workSec: 20),
+        20,
+      );
+      expect(
+        LiveModesController.hiitWorkLeftSecAt(6, cycleSec: 30, workSec: 20),
+        14,
+      );
+      expect(
+        LiveModesController.hiitWorkLeftSecAt(20, cycleSec: 30, workSec: 20),
+        0,
+      );
+      expect(
+        LiveModesController.hiitRestLeftSecAt(20, cycleSec: 30, workSec: 20),
+        10,
+      );
+      expect(
+        LiveModesController.hiitRestLeftSecAt(29, cycleSec: 30, workSec: 20),
+        1,
+      );
+      expect(
+        LiveModesController.hiitRestLeftSecAt(0, cycleSec: 30, workSec: 20),
+        0,
+      );
+    });
+
+    test('a period counts down from its start', () {
+      expect(
+        LiveModesController.periodLeftSecAt(
+          now,
+          periodStart: now.subtract(const Duration(minutes: 32, seconds: 10)),
+          periodSec: 2700,
+        ),
+        770,
+      );
+      expect(
+        LiveModesController.periodLeftSecAt(
+          now,
+          periodStart: null,
+          periodSec: 2700,
+        ),
+        0,
+      );
+    });
+
+    test('a drop never goes below zero and needs both readings', () {
+      expect(LiveModesController.dropFrom(118, 80), 38);
+      expect(LiveModesController.dropFrom(118, 130), 0);
+      expect(LiveModesController.dropFrom(null, 130), isNull);
+      expect(LiveModesController.dropFrom(118, null), isNull);
+    });
+
+    test('zone minutes add the zones inside the range', () {
+      expect(
+        LiveModesController.zoneMinutesIn(
+          const [1, 3, 12, 7, 2],
+          low: 3,
+          high: 3,
+        ),
+        12,
+      );
+      expect(
+        LiveModesController.zoneMinutesIn(
+          const [1, 3, 12, 7, 2],
+          low: 4,
+          high: 5,
+        ),
+        9,
+      );
+      expect(
+        LiveModesController.zoneMinutesIn(const [1, 3], low: null, high: 3),
+        0,
+      );
+      expect(
+        LiveModesController.zoneMinutesIn(const [1, 3, 12], low: 2, high: 9),
+        15,
+      );
+    });
+  });
+}

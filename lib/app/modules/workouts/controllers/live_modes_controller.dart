@@ -1,0 +1,801 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/workout_session.dart';
+import 'package:heliolytics/app/data/models/workout_setup.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+
+/// The mode a live workout runs, from the sport family and its setup.
+enum LiveMode {
+  /// A distance sport started on an interval plan.
+  runIntervals,
+
+  /// A gym or home cardio machine: heart rate against a target zone.
+  indoorCardio,
+
+  /// Strength with rests between sets, so the frame shows the rest left.
+  strengthRest,
+
+  /// Strength without a set plan, so the frame shows the running set.
+  strengthSet,
+
+  /// Rounds of work and rest.
+  hiit,
+
+  /// A quiet session timed in minutes.
+  mindBody,
+
+  /// A game split into periods.
+  games,
+}
+
+/// The Live · modes frames Pen draws, highest priority first:
+///
+/// 1. [strapAway] while the strap is not connected.
+/// 2. [mindBodyDimmed] while a mind and body session has dimmed the screen.
+/// 3. [strengthLog] while the reps and weight sheet is open.
+/// 4. [strengthRest] while a strength plan's rest runs.
+/// 5. [strengthSet] while a strength set runs.
+/// 6. [runIntervals], [indoorCardio], [hiit], [games] and [mindBody] by mode.
+enum LiveModesState {
+  strapAway,
+  mindBodyDimmed,
+  strengthLog,
+  strengthRest,
+  strengthSet,
+  runIntervals,
+  indoorCardio,
+  hiit,
+  mindBody,
+  games,
+}
+
+/// Workouts › Live · modes: a workout in progress of any mode but distance.
+///
+/// Live heart rate comes from the strap, the plan from the Ready setup and the
+/// phone values from [WorkoutRecorderService], the same recorder the Live ·
+/// distance screen runs. Every workout change is uploaded with
+/// [WorkoutSessionService.upsert]; a failed upload shows [notSaved] until
+/// [retry] succeeds.
+class LiveModesController extends GetxController {
+  LiveModesController({
+    required this.sport,
+    required WorkoutRecorderService recorder,
+    required LiveHrService liveHr,
+    required WorkoutSessionService uploader,
+    required BandSessionService band,
+    required WorkoutSetupStorage setupStorage,
+    required NotesService notes,
+    required ProfileService profile,
+    DateTime Function()? now,
+  }) : _recorder = recorder,
+       _liveHr = liveHr,
+       _uploader = uploader,
+       _band = band,
+       _setupStorage = setupStorage,
+       _notes = notes,
+       _profile = profile,
+       _now = now ?? DateTime.now {
+    setup = Rx<WorkoutSetup>(WorkoutSetup.defaultsFor(sport));
+    live = Rx<LiveHrState>(_liveHr.state.value);
+    dayKey = todayDayKey(now: _now());
+  }
+
+  /// How often the countdowns recompute.
+  static const Duration tickInterval = Duration(seconds: 1);
+
+  /// Seconds one tap on the rest button adds.
+  static const int restExtensionSec = 30;
+
+  /// The lowest zone Pen counts as Hard.
+  static const int hardZoneLow = 4;
+
+  /// The sport this workout records.
+  final Sport sport;
+
+  final WorkoutRecorderService _recorder;
+  final LiveHrService _liveHr;
+  final WorkoutSessionService _uploader;
+  final BandSessionService _band;
+  final WorkoutSetupStorage _setupStorage;
+  final NotesService _notes;
+  final ProfileService _profile;
+  final DateTime Function() _now;
+
+  late final Rx<WorkoutSetup> setup;
+  late final Rx<LiveHrState> live;
+  late final String dayKey;
+
+  final status = LoadStatus.loading.obs;
+  final dayNotes = Rxn<DayNotes>();
+  final batteryPercent = RxnInt();
+  final notSaved = false.obs;
+  final dimmed = false.obs;
+  final logOpen = false.obs;
+  final logReps = RxnInt();
+  final logKg = RxnInt();
+  final restAddedSec = 0.obs;
+
+  /// Bumped every [tickInterval] so the countdowns redraw.
+  final tick = 0.obs;
+
+  Worker? _liveWorker;
+  Timer? _ticker;
+  String _clientId = '';
+  int? _maxHr;
+
+  @override
+  void onInit() {
+    super.onInit();
+    _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _ticker = Timer.periodic(tickInterval, (_) => tick.value++);
+    unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    _liveWorker?.dispose();
+    _ticker?.cancel();
+    unawaited(_liveHr.stopMonitoring());
+    super.onClose();
+  }
+
+  /// Starts or restarts the live heart-rate run.
+  Future<void> startLive() async {
+    try {
+      await _liveHr.startMonitoring();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Live workout heart rate failed',
+        tag: 'workouts',
+        error: error,
+      );
+    }
+  }
+
+  /// Starts the recording, reads the setup, then the strap battery, the
+  /// profile's max heart rate and the day's notes in parallel.
+  Future<void> load() async {
+    status.value = LoadStatus.loading;
+    setup.value = await _readSetup();
+    final WorkoutRecording started;
+    try {
+      started = await _recorder.start(sport.id);
+      _clientId = 'w_${started.session.startedAt.millisecondsSinceEpoch}';
+      await _recorder.setPlan(_sessionPlan(started));
+    } catch (error) {
+      AppLogger.instance.log(
+        'Live workout recording failed',
+        tag: 'workouts',
+        error: error,
+      );
+      status.value = LoadStatus.failed;
+      return;
+    }
+    await Future.wait<void>([
+      startLive(),
+      _loadBattery(),
+      _loadMaxHr(),
+      _loadNotes(),
+      _push(),
+    ]);
+    status.value = LoadStatus.ready;
+  }
+
+  /// The mode this workout runs, from the sport family and its setup.
+  LiveMode get mode => switch (sport.family) {
+    SportFamily.distance => LiveMode.runIntervals,
+    SportFamily.indoorCardio => LiveMode.indoorCardio,
+    SportFamily.strengthIntervals =>
+      sport.id == 'hiit'
+          ? LiveMode.hiit
+          : setup.value.strengthMode == StrengthMode.plan
+          ? LiveMode.strengthRest
+          : LiveMode.strengthSet,
+    SportFamily.mindBody => LiveMode.mindBody,
+    SportFamily.games => LiveMode.games,
+    SportFamily.other => LiveMode.indoorCardio,
+  };
+
+  /// The page state Pen names, in the documented priority order.
+  LiveModesState get state {
+    if (strapAway) return LiveModesState.strapAway;
+    switch (mode) {
+      case LiveMode.runIntervals:
+        return LiveModesState.runIntervals;
+      case LiveMode.indoorCardio:
+        return LiveModesState.indoorCardio;
+      case LiveMode.hiit:
+        return LiveModesState.hiit;
+      case LiveMode.games:
+        return LiveModesState.games;
+      case LiveMode.mindBody:
+        return dimmed.value
+            ? LiveModesState.mindBodyDimmed
+            : LiveModesState.mindBody;
+      case LiveMode.strengthRest:
+      case LiveMode.strengthSet:
+        if (logOpen.value) return LiveModesState.strengthLog;
+        return restLeftSec > 0
+            ? LiveModesState.strengthRest
+            : LiveModesState.strengthSet;
+    }
+  }
+
+  /// The hand-note slot of the current frame, when the server computes it.
+  ///
+  /// The dimmed, log sheet and strap frames are fixed copies in the view.
+  String? get noteSlot => switch (state) {
+    LiveModesState.runIntervals => 'workouts.live-modes.00-run-intervals',
+    LiveModesState.indoorCardio => 'workouts.live-modes.01-indoor-cardio',
+    LiveModesState.strengthRest => 'workouts.live-modes.02-strength-rest-timer',
+    LiveModesState.hiit => 'workouts.live-modes.04-hiit-timer',
+    LiveModesState.games => 'workouts.live-modes.06-games-periods',
+    LiveModesState.strapAway => 'workouts.live-modes.07-strap-away',
+    LiveModesState.strengthSet => 'workouts.live-modes.08-strength-set-clock',
+    LiveModesState.mindBody => 'workouts.live-modes.09-mind-and-body-lit',
+    LiveModesState.mindBodyDimmed || LiveModesState.strengthLog => null,
+  };
+
+  /// The server's hand note for the current frame, or null when it has none.
+  String? get note {
+    final slot = noteSlot;
+    return slot == null ? null : dayNotes.value?.text(slot);
+  }
+
+  WorkoutRecording? get recording => _recorder.current;
+
+  WorkoutSession? get session => _recorder.session;
+
+  /// The id the workout is stored under; empty until the recording starts.
+  String get clientId => _clientId;
+
+  WorkoutSessionState? get sessionState => session?.state;
+
+  /// True when the strap is not streaming, so the screen shows the strap
+  /// away frame and pauses every heart-rate value.
+  bool get strapAway =>
+      live.value.phase == LiveHrPhase.idle ||
+      live.value.phase == LiveHrPhase.stale;
+
+  /// True when the sport records a route.
+  bool get usesGps => sport.gps && setup.value.outdoor;
+
+  int? get gpsAccuracyM => recording?.gpsAccuracyM;
+
+  int? get elapsedSec => session?.elapsedSec;
+
+  int? get distanceM => session?.distanceM;
+
+  double? get distanceKm {
+    final metres = distanceM;
+    return metres == null ? null : metres / 1000;
+  }
+
+  int? get paceSecPerKm => session?.paceSecPerKm;
+
+  int? get avgPaceSecPerKm => recording?.avgPaceSecPerKm;
+
+  int? get steps => session?.steps;
+
+  int? get kcal => recording?.kcal;
+
+  int? get averageBpm => recording?.avgBpm;
+
+  /// The workout's peak heart rate so far.
+  int? get peakBpm => recording?.peakBpm;
+
+  /// The heart rate when the workout started.
+  int? get startBpm => recording?.startBpm;
+
+  /// Minutes spent in zones 1 to 5, in order.
+  List<int> get zoneMinutes => recording?.zoneMinutes ?? const <int>[];
+
+  /// The newest strap heart rate, kept after it ages.
+  int? get bpm => live.value.bpm;
+
+  /// The estimated maximum heart rate from the profile's age when served,
+  /// else [defaultMaxHrFallback].
+  int get maxHr => _maxHr ?? defaultMaxHrFallback;
+
+  /// The six zone lower bounds from the app's rest plus five zone model.
+  List<int> get zoneLowerBounds => hrZoneLowerBounds(maxHr);
+
+  /// The zone the newest heart rate sits in; null without a reading.
+  int? get zone {
+    final value = bpm;
+    return value == null ? null : hrZoneFor(value, zoneLowerBounds);
+  }
+
+  /// The bpm range of [zone], 1 to 5. The top zone is open ended.
+  ({int low, int high})? get zoneRange {
+    final index = zone;
+    if (index == null) return null;
+    final bounds = zoneLowerBounds;
+    final low = bounds[index];
+    final high = index >= 5 ? low : bounds[index + 1] - 1;
+    return (low: low, high: high);
+  }
+
+  /// The exercise the strength plan runs.
+  String? get exercise => session?.plan?.exercise ?? recording?.exercise;
+
+  /// The drops [toBpm] from [fromBpm]; null when either is missing.
+  static int? dropFrom(int? fromBpm, int? toBpm) {
+    if (fromBpm == null || toBpm == null) return null;
+    final drop = fromBpm - toBpm;
+    return drop < 0 ? 0 : drop;
+  }
+
+  /// Minutes spent in zones [low] to [high], both from 1.
+  static int zoneMinutesIn(
+    List<int> zoneMinutes, {
+    required int? low,
+    required int? high,
+  }) {
+    if (low == null || high == null || zoneMinutes.isEmpty) return 0;
+    final from = low < 1 ? 1 : low;
+    final to = high > zoneMinutes.length ? zoneMinutes.length : high;
+    var total = 0;
+    for (var zone = from; zone <= to; zone++) {
+      total += zoneMinutes[zone - 1];
+    }
+    return total;
+  }
+
+  // Interval plan.
+
+  int? get repCount => setup.value.intervalReps;
+
+  int? get repDistanceM => setup.value.intervalRepDistanceM;
+
+  int? get repSec => setup.value.intervalRepSec;
+
+  int? get intervalRestSec => setup.value.intervalRestSec;
+
+  /// The reps already marked, from the rep events.
+  int get repsDone => _eventsOf(WorkoutEventType.rep).length;
+
+  /// The rep in progress, from 1.
+  int get currentRep => repsDone + 1;
+
+  /// The metres left of the rep in progress, from the plan's rep distance.
+  int? get repDistanceLeftM {
+    final target = repDistanceM;
+    if (target == null || target <= 0) return null;
+    final into = (distanceM ?? 0) - repsDone * target;
+    final left = target - into;
+    return left < 0 ? 0 : (left > target ? target : left);
+  }
+
+  /// The pace of the rep in progress.
+  int? get repPaceSecPerKm => session?.paceSecPerKm;
+
+  /// The average pace of the workout so far.
+  int? get repAvgPaceSecPerKm => recording?.avgPaceSecPerKm;
+
+  // Indoor cardio plan.
+
+  /// The lowest zone the session targets.
+  int? get targetZoneLow => setup.value.zoneLow;
+
+  /// The highest zone the session targets.
+  int? get targetZoneHigh => setup.value.zoneHigh;
+
+  /// Minutes so far inside the target zone range.
+  int get inZoneMinutes =>
+      zoneMinutesIn(zoneMinutes, low: targetZoneLow, high: targetZoneHigh);
+
+  /// The target time in whole minutes.
+  int get zoneGoalMinutes => (setup.value.timeSec ?? 0) ~/ 60;
+
+  // Strength plan.
+
+  int? get setsTotal => session?.plan?.sets ?? setup.value.strengthSets;
+
+  int? get setRestSec => session?.plan?.restSec ?? setup.value.strengthRestSec;
+
+  int get setsDone => _eventsOf(WorkoutEventType.set).length;
+
+  /// The set in progress or next, from 1.
+  int get currentSet => setsDone + 1;
+
+  List<WorkoutSessionEvent> get _setEvents => _eventsOf(WorkoutEventType.set);
+
+  /// Each finished set's number, length, reps and weight, oldest first.
+  List<({int n, int? durationSec, int? reps, int? kg})> get setRows => [
+    for (final event in _setEvents)
+      (
+        n: event.n,
+        durationSec: event.durationSec,
+        reps: event.reps,
+        kg: event.kg,
+      ),
+  ];
+
+  /// Reps in the last saved set.
+  int? get lastSetReps => _setEvents.isEmpty ? null : _setEvents.last.reps;
+
+  /// Weight of the last saved set.
+  int? get lastSetKg => _setEvents.isEmpty ? null : _setEvents.last.kg;
+
+  /// When the rest after the last set started, or null before any set.
+  DateTime? get restStart => _setEvents.isEmpty ? null : _setEvents.last.at;
+
+  /// Seconds left of the rest after the last set, 0 when none runs.
+  int get restLeftSec => restLeftSecAt(
+    _now(),
+    restStart: restStart,
+    restSec: setRestSec,
+    addedSec: restAddedSec.value,
+  );
+
+  /// Adds [restExtensionSec] to the running rest.
+  void extendRest() => restAddedSec.value += restExtensionSec;
+
+  /// Seconds the current set has run, from the rest that follows the last set
+  /// or from the workout start.
+  int get setElapsedSec => setElapsedSecAt(
+    _now(),
+    startedAt: session?.startedAt,
+    lastSetAt: restStart,
+    restSec: setRestSec,
+  );
+
+  /// The drop from the last recorded set or round peak, else the workout's
+  /// peak.
+  int? get downFromPeakBpm => dropFrom(lastRoundPeakBpm ?? peakBpm, bpm);
+
+  /// Opens the reps and weight sheet with the last set's values.
+  void openLog() {
+    final reps = lastSetReps ?? session?.plan?.reps;
+    final kg = lastSetKg;
+    logReps.value = reps;
+    logKg.value = kg;
+    logOpen.value = true;
+  }
+
+  /// Closes the sheet without saving.
+  void closeLog() => logOpen.value = false;
+
+  void setLogReps(int reps) {
+    if (reps >= 0) logReps.value = reps;
+  }
+
+  void setLogKg(int kg) {
+    if (kg >= 0) logKg.value = kg;
+  }
+
+  // HIIT plan.
+
+  int? get hiitRounds => setup.value.hiitRounds;
+
+  int? get hiitWorkSec => setup.value.hiitWorkSec;
+
+  int? get hiitRestSec => setup.value.hiitRestSec;
+
+  /// One work plus rest round in seconds, at least one.
+  int get hiitCycleSec => math.max(1, (hiitWorkSec ?? 0) + (hiitRestSec ?? 0));
+
+  /// The round in progress, from 1, capped at [hiitRounds].
+  int get hiitRound =>
+      hiitRoundAt(elapsedSec ?? 0, cycleSec: hiitCycleSec, rounds: hiitRounds);
+
+  /// Seconds left of the work interval, 0 during a rest.
+  int get hiitWorkLeftSec => hiitWorkLeftSecAt(
+    elapsedSec ?? 0,
+    cycleSec: hiitCycleSec,
+    workSec: hiitWorkSec,
+  );
+
+  /// Seconds left of the rest interval, 0 during work.
+  int get hiitRestLeftSec => hiitRestLeftSecAt(
+    elapsedSec ?? 0,
+    cycleSec: hiitCycleSec,
+    workSec: hiitWorkSec,
+  );
+
+  /// The peak heart rate of each finished round, oldest first.
+  List<WorkoutRoundPeak> get roundPeaks =>
+      session?.peakHrByRound ?? const <WorkoutRoundPeak>[];
+
+  /// The peak of the last finished round.
+  int? get lastRoundPeakBpm => roundPeaks.isEmpty ? null : roundPeaks.last.bpm;
+
+  // Mind and body plan.
+
+  /// The target session time in whole minutes.
+  int get mindTargetMinutes => (setup.value.mindTimeSec ?? 0) ~/ 60;
+
+  /// The drop since the workout started.
+  int? get bpmDownFromStart => dropFrom(startBpm, bpm);
+
+  bool get quietStrap => setup.value.quietStrap;
+
+  /// Dims the screen for the rest of the session.
+  void dim() => dimmed.value = true;
+
+  /// Lights the screen again after a tap.
+  void wake() => dimmed.value = false;
+
+  // Games plan.
+
+  PeriodSplit? get periodSplit => setup.value.gameSplit;
+
+  int? get periodMinutes => setup.value.periodMin;
+
+  int? get breakMinutes => setup.value.breakMin;
+
+  /// Periods in the session, or null when the split does not fix a count.
+  int? get periodCount => switch (periodSplit) {
+    PeriodSplit.halves => 2,
+    PeriodSplit.quarters => 4,
+    PeriodSplit.periods || null => null,
+  };
+
+  DateTime? get periodStart {
+    final periods = _eventsOf(WorkoutEventType.period);
+    return periods.isEmpty ? null : periods.last.at;
+  }
+
+  /// The period in progress, from 1.
+  int get currentPeriod {
+    final periods = _eventsOf(WorkoutEventType.period);
+    return periods.isEmpty ? 1 : periods.last.n;
+  }
+
+  /// Seconds left of the period in progress.
+  int get periodLeftSec => periodLeftSecAt(
+    _now(),
+    periodStart: periodStart ?? session?.startedAt,
+    periodSec: (periodMinutes ?? 0) * 60,
+  );
+
+  /// The session's effort score.
+  int? get effort => session?.effort;
+
+  /// Minutes spent in the hard zones.
+  int get hardMinutes =>
+      zoneMinutesIn(zoneMinutes, low: hardZoneLow, high: zoneMinutes.length);
+
+  /// Seconds left of the rest that started at [restStart].
+  static int restLeftSecAt(
+    DateTime now, {
+    required DateTime? restStart,
+    required int? restSec,
+    int addedSec = 0,
+  }) {
+    if (restStart == null || restSec == null || restSec <= 0) return 0;
+    final left = restSec + addedSec - now.difference(restStart).inSeconds;
+    return left < 0 ? 0 : left;
+  }
+
+  /// Seconds the set after [lastSetAt] and its rest has run.
+  static int setElapsedSecAt(
+    DateTime now, {
+    required DateTime? startedAt,
+    required DateTime? lastSetAt,
+    required int? restSec,
+  }) {
+    final DateTime? start;
+    if (lastSetAt != null) {
+      start = lastSetAt.add(Duration(seconds: restSec ?? 0));
+    } else {
+      start = startedAt;
+    }
+    if (start == null) return 0;
+    final elapsed = now.difference(start).inSeconds;
+    return elapsed < 0 ? 0 : elapsed;
+  }
+
+  /// The round a HIIT session is in at [elapsedSec], from 1.
+  static int hiitRoundAt(int elapsedSec, {required int cycleSec, int? rounds}) {
+    final round = elapsedSec ~/ cycleSec + 1;
+    if (rounds != null && round > rounds) return rounds;
+    return round;
+  }
+
+  /// Seconds left of a HIIT work interval at [elapsedSec], 0 during rest.
+  static int hiitWorkLeftSecAt(
+    int elapsedSec, {
+    required int cycleSec,
+    required int? workSec,
+  }) {
+    if (workSec == null || workSec <= 0) return 0;
+    final into = elapsedSec % cycleSec;
+    return into >= workSec ? 0 : workSec - into;
+  }
+
+  /// Seconds left of a HIIT rest interval at [elapsedSec], 0 during work.
+  static int hiitRestLeftSecAt(
+    int elapsedSec, {
+    required int cycleSec,
+    required int? workSec,
+  }) {
+    final into = elapsedSec % cycleSec;
+    if (into < (workSec ?? 0)) return 0;
+    return cycleSec - into;
+  }
+
+  /// Seconds left of a period that started at [periodStart].
+  static int periodLeftSecAt(
+    DateTime now, {
+    required DateTime? periodStart,
+    required int? periodSec,
+  }) {
+    if (periodStart == null || periodSec == null || periodSec <= 0) return 0;
+    final left = periodSec - now.difference(periodStart).inSeconds;
+    return left < 0 ? 0 : left;
+  }
+
+  /// Pauses the workout.
+  Future<void> pause() async {
+    logOpen.value = false;
+    final value = await _recorder.pause();
+    await _push(value?.session);
+  }
+
+  /// Resumes a paused workout.
+  Future<void> resume() async {
+    final value = await _recorder.resume();
+    await _push(value?.session);
+  }
+
+  /// Marks a lap.
+  Future<void> lap() async {
+    final value = await _recorder.lap();
+    await _push(value?.session);
+  }
+
+  /// Ends the workout.
+  Future<void> stop() async {
+    final value = await _recorder.stop();
+    await _push(value?.session);
+  }
+
+  /// Marks a finished rep in an interval plan.
+  Future<void> markRep() async {
+    final value = await _recorder.mark(WorkoutEventType.rep);
+    await _push(value?.session);
+  }
+
+  /// Saves the sheet's reps and weight as a finished set.
+  Future<void> saveSet() async {
+    final durationSec = setElapsedSec;
+    final value = await _recorder.mark(
+      WorkoutEventType.set,
+      reps: logReps.value,
+      kg: logKg.value,
+      durationSec: durationSec > 0 ? durationSec : null,
+    );
+    logOpen.value = false;
+    restAddedSec.value = 0;
+    await _push(value?.session);
+  }
+
+  /// Ends the period in progress and starts the next one, or ends the workout
+  /// after the last period.
+  Future<void> endPeriod() async {
+    final count = periodCount;
+    if (count != null && currentPeriod >= count) {
+      await stop();
+      return;
+    }
+    final value = await _recorder.mark(WorkoutEventType.period);
+    await _push(value?.session);
+  }
+
+  /// Uploads the current session again after a failed upload.
+  Future<void> retry() => _push();
+
+  List<WorkoutSessionEvent> get _events =>
+      session?.events ?? const <WorkoutSessionEvent>[];
+
+  List<WorkoutSessionEvent> _eventsOf(WorkoutEventType type) => [
+    for (final event in _events)
+      if (event.type == type) event,
+  ];
+
+  /// The plan the session follows, built from the mode and the setup.
+  WorkoutSessionPlan? _sessionPlan(WorkoutRecording recording) {
+    final value = setup.value;
+    return switch (mode) {
+      LiveMode.strengthRest || LiveMode.strengthSet => WorkoutSessionPlan(
+        sets: value.strengthSets,
+        restSec: value.strengthRestSec,
+        exercise: recording.exercise,
+      ),
+      LiveMode.runIntervals => WorkoutSessionPlan(
+        reps: value.intervalReps,
+        restSec: value.intervalRestSec,
+      ),
+      LiveMode.indoorCardio ||
+      LiveMode.hiit ||
+      LiveMode.mindBody ||
+      LiveMode.games => null,
+    };
+  }
+
+  Future<void> _push([WorkoutSession? value]) async {
+    final current = value ?? session;
+    if (current == null || _clientId.isEmpty) return;
+    try {
+      await _uploader.upsert(_clientId, current);
+      notSaved.value = false;
+    } catch (error) {
+      notSaved.value = true;
+      AppLogger.instance.log(
+        'Live workout upload failed',
+        tag: 'workouts',
+        error: error,
+      );
+    }
+  }
+
+  Future<WorkoutSetup> _readSetup() async {
+    try {
+      return await _setupStorage.read(sport.id) ??
+          WorkoutSetup.defaultsFor(sport);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Live workout setup read failed',
+        tag: 'workouts',
+        error: error,
+      );
+      return WorkoutSetup.defaultsFor(sport);
+    }
+  }
+
+  Future<void> _loadBattery() async {
+    try {
+      batteryPercent.value = await _band.savedBattery();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Live workout battery read failed',
+        tag: 'workouts',
+        error: error,
+      );
+    }
+  }
+
+  Future<void> _loadMaxHr() async {
+    try {
+      final profile = await _profile.fetchProfile();
+      final birthDate = profile.birthDate;
+      if (birthDate == null) return;
+      _maxHr = maxHrFromBirthDate(birthDate, today: _now());
+    } catch (error) {
+      AppLogger.instance.log(
+        'Live workout profile read failed',
+        tag: 'workouts',
+        error: error,
+      );
+    }
+  }
+
+  Future<void> _loadNotes() async {
+    try {
+      dayNotes.value = await _notes.fetchDay(dayKey);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Live workout notes failed',
+        tag: 'workouts',
+        error: error,
+      );
+    }
+  }
+}

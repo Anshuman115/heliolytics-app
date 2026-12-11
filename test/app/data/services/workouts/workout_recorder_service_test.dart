@@ -232,6 +232,86 @@ void main() {
     });
   });
 
+  group('plan and marks', () {
+    test('sets the plan the session follows', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('strength');
+
+      final recording = await service.setPlan(
+        const WorkoutSessionPlan(sets: 4, restSec: 90, exercise: 'Bench press'),
+      );
+      final session = recording!.session;
+
+      expect(session.plan?.sets, 4);
+      expect(session.plan?.restSec, 90);
+      expect(session.plan?.exercise, 'Bench press');
+      expect(session.elapsedSec, 1476);
+      expect(session.state, WorkoutSessionState.recording);
+    });
+
+    test('a plan before start is not kept', () async {
+      final service = _recorder(TestClock());
+      expect(await service.setPlan(const WorkoutSessionPlan(sets: 3)), isNull);
+    });
+
+    test('numbers marks of each kind separately', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('strength');
+
+      await service.mark(WorkoutEventType.rep, at: clock.now);
+      final recording = await service.mark(
+        WorkoutEventType.round,
+        at: clock.now,
+      );
+      final session = recording!.session;
+
+      List<int> numbers(WorkoutEventType type) => [
+        for (final event in session.events)
+          if (event.type == type) event.n,
+      ];
+      expect(numbers(WorkoutEventType.rep), [1, 2, 3]);
+      expect(numbers(WorkoutEventType.round), [1, 2, 3, 4, 5]);
+      expect(numbers(WorkoutEventType.set), [1, 2]);
+      expect(session.events.last.n, 5);
+      expect(session.events.last.at, clock.now);
+    });
+
+    test('records a set with its reps, weight and length', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('strength');
+
+      final recording = await service.mark(
+        WorkoutEventType.set,
+        reps: 12,
+        kg: 62,
+        durationSec: 40,
+        at: clock.now,
+      );
+      final set = recording!.session.events.last;
+
+      expect(set.n, 3);
+      expect(set.reps, 12);
+      expect(set.kg, 62);
+      expect(set.durationSec, 40);
+      expect(set.at, clock.now);
+    });
+
+    test('a mark while paused is not recorded', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      await service.start('strength');
+      await service.pause();
+      final before = service.session!.events.length;
+
+      await service.mark(WorkoutEventType.rep, at: clock.now);
+
+      expect(service.session!.events, hasLength(before));
+    });
+  });
+
   group('stop', () {
     test('ends the workout now', () async {
       final clock = TestClock();
