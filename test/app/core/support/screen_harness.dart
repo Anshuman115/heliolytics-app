@@ -149,10 +149,13 @@ void screenCaptureTests(String pageRow, Map<String, Widget Function()> states) {
               key: boundaryKey,
               child: SizedBox.fromSize(
                 size: capture.size,
-                child: themed(
-                  capture.mode,
-                  capture.state,
-                  states[capture.stem]!(),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(TdSize.rScreen),
+                  child: themed(
+                    capture.mode,
+                    capture.state,
+                    states[capture.stem]!(),
+                  ),
                 ),
               ),
             ),

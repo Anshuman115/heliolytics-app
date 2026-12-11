@@ -373,3 +373,119 @@ Color todayZoneBarColor(TdColors td, StressZone? zone) => switch (zone) {
   StressZone.low => td.dl,
   null => td.dl,
 };
+
+/// The page with every card but Recovery hidden: the empty card and the way
+/// to show the cards again.
+class TodayAllHiddenCard extends StatelessWidget {
+  const TodayAllHiddenCard({super.key, required this.onShowCards});
+
+  final VoidCallback onShowCards;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return CustomPaint(
+      painter: _DashedCardPainter(color: td.line),
+      child: SizedBox(
+        height: TdSize.sp64 * 3 + TdSize.sp15,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: TdSize.sp22,
+            horizontal: TdSize.sp20,
+          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: TdSize.sp40 + TdSize.sp4,
+              height: TdSize.sp40 + TdSize.sp4,
+              decoration: BoxDecoration(
+                color: td.ac,
+                borderRadius: BorderRadius.circular(TdSize.rTile),
+              ),
+              child: Icon(TdIcons.eyeOff, size: 22, color: td.onac),
+            ),
+            const SizedBox(height: TdSize.sp10),
+            Text(
+              TodayCopy.allHidden,
+              style: todaySans(
+                size: TdSize.fsValue,
+                weight: TdWeight.fwBold,
+                color: td.ink,
+              ),
+            ),
+            const SizedBox(height: TdSize.sp10),
+            Text(
+              TodayCopy.onlyRecoveryShows,
+              style: todaySans(size: TdSize.fsLabel, color: td.mut),
+            ),
+            const SizedBox(height: TdSize.sp10),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onShowCards,
+              child: Container(
+                height: TdSize.sp40 + TdSize.sp8,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: td.well,
+                  borderRadius: BorderRadius.circular(TdSize.rButton),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: TdSize.sp8,
+                  children: [
+                    Icon(TdIcons.eye, size: 18, color: td.ink),
+                    Text(
+                      TodayCopy.showCards,
+                      style: todaySans(
+                        size: TdSize.fsTitleSm,
+                        weight: TdWeight.fwBold,
+                        color: td.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      ),
+    );
+  }
+}
+
+/// The dashed edge of a card with no fill.
+class _DashedCardPainter extends CustomPainter {
+  const _DashedCardPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          const Radius.circular(TdSize.rCard),
+        ),
+      );
+    const dash = 5.0;
+    const gap = 4.0;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        canvas.drawPath(metric.extractPath(distance, distance + dash), paint);
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedCardPainter oldDelegate) =>
+      oldDelegate.color != color;
+}

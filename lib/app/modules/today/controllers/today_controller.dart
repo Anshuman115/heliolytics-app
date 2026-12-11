@@ -19,6 +19,7 @@ import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
@@ -44,6 +45,7 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
@@ -193,6 +195,7 @@ class TodayController extends GetxController {
     required ApiConfigStorage config,
     required ConnectivityState connectivity,
     required WindDownReminderStorage reminder,
+    required TodayLayoutStorage layout,
     required EnergyService energy,
     required StepsService dailySteps,
     required RecoveryTimeService recovery,
@@ -215,6 +218,7 @@ class TodayController extends GetxController {
        _config = config,
        _connectivity = connectivity,
        _reminder = reminder,
+       _layout = layout,
        _energy = energy,
        _dailySteps = dailySteps,
        _recovery = recovery,
@@ -286,6 +290,7 @@ class TodayController extends GetxController {
   final ApiConfigStorage _config;
   final ConnectivityState _connectivity;
   final WindDownReminderStorage _reminder;
+  final TodayLayoutStorage _layout;
   final EnergyService _energy;
   final StepsService _dailySteps;
   final RecoveryTimeService _recovery;
@@ -635,6 +640,25 @@ class TodayController extends GetxController {
   /// The hand note for this row on the loaded day, or null when the server
   /// has none. The state's own line is drawn from the state, not from here.
   String? get note => dayNotes.value?.text(noteSlot);
+
+  /// The hand note the Edit Today row reads from the same notes payload.
+  String? get editNote => dayNotes.value?.text('today.edit-today');
+
+  /// The cards below the recovery hero, pinned first in their saved order,
+  /// then the rest by time of day. Hidden cards are left out.
+  List<TodayCardId> get visibleCards {
+    final pinned = _layout.pinned;
+    final hidden = _layout.hidden;
+    return [
+      for (final id in pinned)
+        if (!hidden.contains(id)) id,
+      for (final id in TodayCardId.values)
+        if (!pinned.contains(id) && !hidden.contains(id)) id,
+    ];
+  }
+
+  /// Shows every card again while keeping the pins.
+  Future<void> showAllCards() => _layout.showAll();
 
   /// True when the selected day is the local today.
   bool get isTodaySelected => selectedDayKey.value == todayKey;
