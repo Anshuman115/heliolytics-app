@@ -1,0 +1,13 @@
+{
+  "sleepNeedMin": 480,
+  "wakeWeekday": "06:30",
+  "wakeWeekend": "07:30",
+  "daysMask": "1111111",
+  "windDownLeadMin": 45,
+  "bedtime": "22:30",
+  "nightsWorn": {
+    "n": 9,
+    "of": 14
+  },
+  "updatedAt": "2026-12-05T21:10:00Z"
+}

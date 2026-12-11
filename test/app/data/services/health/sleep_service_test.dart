@@ -1,9 +1,15 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -11,6 +17,7 @@ import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-08-01';
 const _route = '$_baseUrl/api/sleep?from=$_dayKey&to=$_dayKey';
+const _planRoute = '$_baseUrl/api/sleep-plan';
 const _apiKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
@@ -119,6 +126,61 @@ void main() {
         ),
       );
     });
+
+    test('parses the served sleep plan', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_planRoute, (server) {
+        server.reply(200, {
+          'sleepNeedMin': 480,
+          'wakeWeekday': '06:30',
+          'wakeWeekend': '07:30',
+          'daysMask': '1111111',
+          'windDownLeadMin': 35,
+          'bedtime': '22:45',
+          'nightsWorn': {'n': 9, 'of': 14},
+          'updatedAt': '2026-12-05T21:10:00Z',
+        });
+      });
+
+      final plan = await _service(mocked.dio).fetchPlan();
+
+      expect(plan.sleepNeedMin, 480);
+      expect(plan.bedtime, '22:45');
+      expect(plan.windDownTime, '22:10');
+      expect(plan.nightsWorn!.isLearning, isTrue);
+      expect(plan.updatedAt, DateTime.utc(2026, 12, 5, 21, 10));
+    });
+
+    test('a plan 404 without a code reads the route fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_planRoute, (server) => server.reply(404, null));
+
+      final plan = await _service(mocked.dio).fetchPlan();
+
+      expect(plan.bedtime, '22:30');
+      expect(plan.windDownLeadMin, 45);
+      expect(plan.windDownTime, '21:45');
+      expect(plan.wakeWeekend, '07:30');
+    });
+
+    test('a plan server error is not replaced by the fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        _planRoute,
+        (server) => server.reply(500, null),
+      );
+
+      await expectLater(
+        _service(mocked.dio).fetchPlan(),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
   });
 }
 
@@ -141,7 +203,31 @@ _MockedDio _mockDio() {
 }
 
 SleepService _service(Dio dio) =>
-    SleepService(_config(), dio: dio, signer: _fixedSigner());
+    SleepService(_config(), dio: dio, signer: _fixedSigner())
+      ..fixtures = _fixtures();
+
+FixtureStore _fixtures() => FixtureStore(
+  bundle: _MemoryBundle({
+    for (final path in _assets) path: File(path).readAsStringSync(),
+  }),
+);
+
+const _assets = ['assets/fixtures/routes/sleep-plan.json'];
+
+class _MemoryBundle extends CachingAssetBundle {
+  _MemoryBundle(this.values);
+
+  final Map<String, String> values;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = values[key];
+    if (value == null) {
+      throw FlutterError('Unable to load asset: $key');
+    }
+    return ByteData.sublistView(utf8.encode(value));
+  }
+}
 
 class _MemoryStore implements AuthKeyStore {
   _MemoryStore(this.values);

@@ -61,4 +61,22 @@ void main() {
     expect(text.style?.fontSize, TdSize.fsH2);
     expect(text.style?.height, 33 / TdSize.fsH2);
   });
+
+  testWidgets('the card foot uses the 17 px note size', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: themed(
+          TdMode.light,
+          TdDayState.on,
+          const TdHandNote('catch up', size: TdHandNoteSize.title),
+        ),
+      ),
+    );
+
+    final text = tester.widget<Text>(find.text('catch up'));
+    expect(text.style?.fontFamily, TdFont.fontHand);
+    expect(text.style?.fontSize, TdSize.fsTitle);
+    expect(text.style?.height, 21 / TdSize.fsTitle);
+  });
 }

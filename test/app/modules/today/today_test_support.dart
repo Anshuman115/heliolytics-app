@@ -1,14 +1,17 @@
 import 'dart:async';
 
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
@@ -22,6 +25,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
@@ -35,6 +39,12 @@ const String savedKey = '2026-11-28';
 
 /// 10:00 on Monday 30 November 2026, IST.
 DateTime fixedNow() => DateTime.utc(2026, 11, 30, 4, 30);
+
+/// The UTC instant for [hour]:[minute] IST on [day] of [month] 2026.
+DateTime istAt(int hour, int minute, {int month = 11, int day = 30}) =>
+    DateTime.utc(2026, month, day, hour, minute).subtract(
+      const Duration(hours: 5, minutes: 30),
+    );
 
 DateTime _ist(int day, int hour, int minute) => DateTime.utc(
   2026,
@@ -70,6 +80,8 @@ DayMetric dayMetric(
   int? dayCaloriesKcal = 2480,
   int? workoutCalories = 900,
   double? stressAvg = 32,
+  int? sleepDebtMin,
+  int? sleepEfficiencyPct,
 }) {
   return DayMetric(
     dayKey: dayKey,
@@ -84,6 +96,8 @@ DayMetric dayMetric(
     skinTempDeviationC: temp,
     sleepScore: 86,
     sleepMins: 466,
+    sleepDebtMin: sleepDebtMin,
+    sleepEfficiencyPct: sleepEfficiencyPct,
     workoutCount: 1,
     autoActivityCount: 1,
     workoutCalories: workoutCalories,
@@ -148,6 +162,17 @@ List<ActivityMetric> defaultActivities() => [
   ),
 ];
 
+/// The plan Pen's Evening frames count down to: lights out 22:45 with a
+/// 35 minute wind down from 22:10.
+SleepPlan defaultSleepPlan() => const SleepPlan(
+  sleepNeedMin: 480,
+  wakeWeekday: '06:30',
+  wakeWeekend: '07:30',
+  daysMask: '1111111',
+  windDownLeadMin: 35,
+  bedtime: '22:45',
+);
+
 YourNormal defaultNormal() => const YourNormal(
   dayKey: todayKey,
   baseline: YourNormalBaseline(nights: 30, of: 30),
@@ -204,6 +229,8 @@ class MockCache extends Mock implements DailyBundleCacheStorage {}
 
 class MockConfig extends Mock implements ApiConfigStorage {}
 
+class MockWindDownReminder extends Mock implements WindDownReminderStorage {}
+
 /// Stubs every service Today reads and builds the controller over them.
 class TodayFixture {
   TodayFixture();
@@ -214,6 +241,8 @@ class TodayFixture {
   YourNormal? normal = defaultNormal();
   DayNotes? notes = defaultNotes();
   StressDaySummary? stress = defaultStress();
+  SleepPlan? plan = defaultSleepPlan();
+  bool planFail = false;
 
   bool apiMissing = false;
   bool offline = false;
@@ -221,6 +250,7 @@ class TodayFixture {
   bool stressFail = false;
   bool pending = false;
   int battery = 84;
+  bool reminderOn = false;
   bool failing = false;
   bool notesFail = false;
   bool bodyFail = false;
@@ -247,6 +277,7 @@ class TodayFixture {
   final MockSync sync = MockSync();
   final MockCache cache = MockCache();
   final MockConfig config = MockConfig();
+  final MockWindDownReminder reminder = MockWindDownReminder();
   final ConnectivityState connectivity = ConnectivityState();
 
   TodayController? _controller;
@@ -343,6 +374,16 @@ class TodayFixture {
     ).thenAnswer((_) => radio?.stream ?? const Stream<BandRadioState>.empty());
     when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
     when(() => sync.connect()).thenAnswer((_) async => const SyncNothingNew());
+    when(() => sleepService.fetchPlan()).thenAnswer((_) async {
+      if (planFail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/sleep-plan',
+        );
+      }
+      return plan ?? const SleepPlan();
+    });
+    when(() => reminder.enabled).thenReturn(reminderOn.obs);
     connectivity.offline.value = offline;
     final controller = TodayController(
       metrics: metrics,
@@ -357,6 +398,7 @@ class TodayFixture {
       cache: cache,
       config: config,
       connectivity: connectivity,
+      reminder: reminder,
       initialDayKey: initialDayKey,
       now: () => _now,
     );
@@ -442,17 +484,20 @@ SleepDay _penSleep({
   required int rem,
   required int deep,
   required int wake,
+  int endDay = 30,
+  List<SleepStagePoint> stages = const [],
 }) => SleepDay(
   dayKey: dayKey,
   main: SleepSession(
     startedAt: _ist(startDay, startHour, startMinute),
-    endedAt: _ist(30, endHour, endMinute),
+    endedAt: _ist(endDay, endHour, endMinute),
     score: score,
     totalMins: total,
     deepMins: deep,
     remMins: rem,
     lightMins: light,
     wakeMins: wake,
+    stages: stages,
     stagesTruncated: false,
   ),
   naps: const [],
@@ -497,6 +542,8 @@ YourNormal _penTightNormal({
 StressDaySummary _penStress(
   List<double> values, {
   required double average,
+  List<double>? halfHours,
+  double? sleepAverage,
 }) {
   const startHour = 8;
   return StressDaySummary(
@@ -504,6 +551,14 @@ StressDaySummary _penStress(
     average: average,
     latestAt: _ist(30, startHour + values.length - 1, 30),
     latestValue: values.last,
+    halfHours: _penHalfHours(halfHours),
+    duringSleep: sleepAverage == null
+        ? const StressZoneBreakdown.empty()
+        : StressZoneBreakdown(
+            minutes: {StressZone.low: 18},
+            percent: {StressZone.low: 100},
+            average: sleepAverage,
+          ),
     hours: [
       for (var hour = 0; hour < 24; hour++)
         StressHourPoint(
@@ -515,6 +570,18 @@ StressDaySummary _penStress(
     ],
   );
 }
+
+/// The 30 half hours Pen's Evening stress bars cover, 07:00 to 21:30, laid
+/// into the full 48-slot day.
+List<StressHourPoint> _penHalfHours(List<double>? bars) => [
+  for (var index = 0; index < 48; index++)
+    StressHourPoint(
+      hour: index,
+      value: bars != null && index >= 14 && index < 44
+          ? bars[index - 14]
+          : null,
+    ),
+];
 
 TodayFixture _penFixture({
   String dayKey = todayKey,
@@ -538,12 +605,21 @@ TodayFixture _penFixture({
   required int steps,
   double? todayLoad,
   YourNormal? normal,
+  List<double>? eveningStress,
+  double? sleepStressAvg,
+  int? efficiency,
+  int? sleepDebt,
 }) {
   final loads = _penLoads(loadHeights);
   final fixture = TodayFixture()
     ..stress = stressHours == null
         ? null
-        : _penStress(stressHours, average: stress)
+        : _penStress(
+            stressHours,
+            average: stress,
+            halfHours: eveningStress,
+            sleepAverage: sleepStressAvg,
+          )
     ..battery = battery
     ..sleep = sleep
     ..activities = activities
@@ -571,6 +647,8 @@ TodayFixture _penFixture({
       stressAvg: key == dayKey ? stress : 30,
       steps: key == dayKey ? steps : 9000,
       dayCaloriesKcal: key == dayKey ? kcal : 2000,
+      sleepEfficiencyPct: key == dayKey ? efficiency : null,
+      sleepDebtMin: key == dayKey ? sleepDebt : null,
     );
   };
   return fixture;
@@ -614,26 +692,17 @@ const List<double> _penStressOff = [
   41,
 ];
 
-/// The moderate day's hourly means: medium zone, proportional to Pen's bars.
-const List<double> _penStressModerate = [
-  44.2,
-  47.3,
-  41,
-  50.5,
-  60,
-  69.5,
-  56.8,
-  50.5,
-  63.2,
-  79,
-  66.3,
-  53.7,
-  47.3,
-  44.2,
-];
+/// The moderate day's hourly means: the low zone, matching Pen's bar heights.
+const List<double> _penStressModerate = [7, 8, 6, 9, 12, 15, 11, 9, 13, 18, 14, 10, 8, 7];
 
-TodayFixture penGoodMorning() => _penFixture(
-  readiness: 84,
+TodayFixture penGoodMorning({
+  int readiness = 84,
+  int battery = 84,
+  int? efficiency,
+  List<double>? eveningStress,
+  double? sleepStressAvg,
+}) => _penFixture(
+  readiness: readiness,
   verdict: Verdict.push,
   hrv: 52,
   rhr: 54,
@@ -644,10 +713,13 @@ TodayFixture penGoodMorning() => _penFixture(
   stress: 32,
   stressHours: _penStressCalm,
   kcal: 2480,
-  battery: 84,
+  battery: battery,
   steps: 11240,
   todayLoad: 12.4,
   note: 'you today',
+  efficiency: efficiency,
+  eveningStress: eveningStress,
+  sleepStressAvg: sleepStressAvg,
   sleep: _penSleep(
     startDay: 29,
     startHour: 22,
@@ -678,6 +750,154 @@ TodayFixture penGoodMorning() => _penFixture(
     ),
   ],
 );
+
+/// Pen's Evening bar heights, 07:00 to 21:30, on the calm day.
+const List<double> _penEveningCalm = [
+  9,
+  10,
+  7,
+  12,
+  17,
+  22,
+  15,
+  12,
+  19,
+  26,
+  20,
+  14,
+  10,
+  9,
+  10,
+  15,
+  12,
+  19,
+  24,
+  17,
+  14,
+  10,
+  12,
+  10,
+  9,
+  10,
+  14,
+  12,
+  9,
+  7,
+];
+
+/// Pen's Evening bar heights, 07:00 to 21:30, on the off day.
+const List<double> _penEveningOff = [
+  12,
+  14,
+  10,
+  15,
+  19,
+  24,
+  20,
+  17,
+  22,
+  27,
+  24,
+  19,
+  15,
+  14,
+  15,
+  19,
+  17,
+  22,
+  26,
+  20,
+  17,
+  14,
+  15,
+  12,
+  14,
+  15,
+  17,
+  14,
+  12,
+  10,
+];
+
+/// The four awakenings the Evening debt frame counts.
+List<SleepStagePoint> _penWakes(int count) => [
+  for (var index = 0; index < count; index++)
+    SleepStagePoint(
+      start: _ist(30, 1 + index, 30),
+      end: _ist(30, 1 + index, 40),
+      type: 7,
+    ),
+];
+
+/// The strap's low level and the offline phone: the good morning page under
+/// one banner, at the numbers Pen's edge frames draw.
+TodayFixture penBatteryLow() => penGoodMorning(readiness: 78, battery: 15);
+
+TodayFixture penOffline() => penGoodMorning(readiness: 78)..offline = true;
+
+/// The Evening from three hours out: the wind down in 35 minutes.
+TodayFixture penEveningWindDownSoon() {
+  final fixture = penGoodMorning(
+    efficiency: 95,
+    eveningStress: _penEveningCalm,
+    sleepStressAvg: 18,
+  );
+  fixture.now = istAt(21, 35);
+  return fixture;
+}
+
+/// The Evening at lights out: the wind down now, with the night's debt.
+TodayFixture penEveningWindDownNow() {
+  final fixture = _penFixture(
+    dayKey: '2026-12-03',
+    readiness: 28,
+    verdict: Verdict.rest,
+    hrv: 31,
+    rhr: 62,
+    temp: 0.7,
+    breath: 16.1,
+    spo2: 96,
+    loadHeights: const [4, 4, 7, 4, 6, 4, 5],
+    stress: 41,
+    stressHours: _penStressOff,
+    eveningStress: _penEveningOff,
+    sleepStressAvg: 18,
+    kcal: 1910,
+    battery: 61,
+    steps: 3410,
+    todayLoad: 3.2,
+    note: 'woke 4\u00d7',
+    sleepDebt: 115,
+    sleep: _penSleep(
+      dayKey: '2026-12-03',
+      startDay: 3,
+      startHour: 0,
+      startMinute: 48,
+      endHour: 6,
+      endMinute: 50,
+      endDay: 3,
+      score: 58,
+      total: 362,
+      light: 169,
+      rem: 75,
+      deep: 83,
+      wake: 35,
+      stages: _penWakes(4),
+    ),
+    activities: [
+      _penActivity(
+        name: 'Walking',
+        hour: 12,
+        minute: 40,
+        minutes: 20,
+        metres: 2100,
+      ),
+    ],
+  );
+  fixture.now = istAt(22, 45, month: 12, day: 3);
+  fixture.initialDayKey = '2026-12-03';
+  return fixture;
+}
 
 TodayFixture penOffMorning() => _penFixture(
   readiness: 28,

@@ -17731,6 +17731,7 @@
    "sleepWakeMins": 19,
    "timeInBedMins": 509,
    "sleepEfficiencyPct": 93,
+   "sleepDebtMin": 115,
    "workoutCount": 0,
    "autoActivityCount": 2,
    "workoutCalories": null,

@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -39,6 +40,39 @@ void main() {
       await tester.tap(find.text('Edit'));
 
       expect(calls, ['bell', 'tag', 'edit']);
+    });
+
+    testWidgets('the edge states colour the status and keep an ink dot', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _host(
+          SizedBox(
+            width: 328,
+            child: Builder(
+              builder: (context) => TdTopBar(
+                kind: TopBarKind.todayBell,
+                title: 'Mon 30 Nov',
+                status: 'Offline',
+                statusColor: context.td.acx,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final td = tester.element(find.byType(TdTopBar)).td;
+      final status = tester.widget<Text>(find.text('Offline'));
+      expect(status.style?.color, td.acx);
+      final dot = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(TdTopBar),
+              matching: find.byType(Container),
+            )
+            .last,
+      );
+      expect((dot.decoration! as BoxDecoration).color, td.ink);
     });
   });
 

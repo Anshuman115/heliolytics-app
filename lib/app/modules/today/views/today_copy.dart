@@ -163,6 +163,72 @@ abstract final class TodayCopy {
     StressZone.high => 'High',
   };
 
+  // The Evening layout.
+  static const String windDown = 'WIND DOWN';
+  static const String windDownValue = 'Wind down';
+  static const String minuteShort = 'min';
+  static const String toLightsOut = 'to lights out';
+  static const String now = 'Now';
+  static const String lightsOutNow = 'Lights out now';
+  static const String stressToday = 'STRESS TODAY';
+  static const String todayCaption = 'TODAY';
+  static const String loadTile = 'Load';
+  static const String stepsTile = 'Steps';
+  static const String kcalTile = 'Kcal';
+  static const String duringSleep = 'During sleep';
+  static const String lastNight = 'LAST NIGHT';
+  static const String sleepDebt = 'SLEEP DEBT';
+  static const String behind = 'behind';
+  static const String switchOff = 'Off';
+  static const String switchOn = 'On';
+  static const String light = 'LIGHT';
+  static const String rem = 'REM';
+  static const String deep = 'DEEP';
+  static const String awake = 'AWAKE';
+  static const String windDownNote = 'wind down';
+  static const String debtPendingNote = 'debt pending';
+  static const String catchUpNote = 'catch up';
+
+  // The phone edges.
+  static const String batteryLow = 'Battery low';
+  static const String battery = 'Battery';
+  static const String showingSavedDay = 'Showing your saved day.';
+
+  /// `Lights out 22:45`.
+  static String lightsOut(String time) => 'Lights out $time';
+
+  /// `95% efficient`, or the dash until the server sends a share.
+  static String efficient(int? percent) =>
+      percent == null ? dash : '$percent$percentSuffix efficient';
+
+  /// `2 activities`.
+  static String activities(int count) =>
+      count == 1 ? '1 activity' : '$count activities';
+
+  /// `Sleep 6h 02m` with `woke 4×` when the stage timeline knows the count.
+  static String sleepLine(String duration, int? wake) {
+    final base = 'Sleep $duration';
+    return wake == null ? base : '$base${separator}woke $wake\u00d7';
+  }
+
+  /// `18 · calm`: the night's mean stress and its word.
+  static String sleepStress(double? average, StressZone? zone) {
+    if (average == null) return dash;
+    return '${average.round()}$separator${calmWord(zone)}';
+  }
+
+  /// The stress words the Evening card uses; low reads `calm`.
+  static String calmWord(StressZone? zone) => switch (zone) {
+    StressZone.low => 'calm',
+    StressZone.medium => 'medium',
+    StressZone.high => 'high',
+    null => dash,
+  };
+
+  /// `15% on the strap.`
+  static String batteryLine(int? percent) =>
+      percent == null ? '$dash on the strap.' : '$percent$percentSuffix on the strap.';
+
   static final NumberFormat _spaced = NumberFormat.decimalPattern();
 
   static String zoneReading(StressZone? zone, double? average) =>

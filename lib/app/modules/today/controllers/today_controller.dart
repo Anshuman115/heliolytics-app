@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
@@ -30,10 +31,12 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
 
-/// The Today page states Pen draws (`today/today`).
+/// The Today page states Pen draws (`today/today`, `today/evening` and
+/// `today/today-edges`).
 enum TodayPageState {
   goodMorning,
   offMorning,
@@ -53,7 +56,14 @@ enum TodayPageState {
   bluetoothOff,
   bodySectionLoading,
   bodySectionError,
+  eveningWindDownSoon,
+  eveningWindDownNow,
+  batteryLow,
+  offline,
 }
+
+/// The Evening layout's two Pen states (`today/evening`).
+enum TodayEveningPhase { windDownSoon, windDownNow }
 
 /// The body card's own load: Pen draws it loading (16) and failed (17) while
 /// the rest of the page is loaded.
@@ -93,7 +103,8 @@ class TodayStressBar {
 }
 
 /// Today: the selected day's recovery, sleep, load, body, stress and
-/// activities, plus the phone's strap state for the top bar.
+/// activities, the phone's strap state for the top bar, and the Evening
+/// countdown from the sleep plan.
 class TodayController extends GetxController {
   TodayController({
     required DailyMetricsService metrics,
@@ -108,6 +119,7 @@ class TodayController extends GetxController {
     required DailyBundleCacheStorage cache,
     required ApiConfigStorage config,
     required ConnectivityState connectivity,
+    required WindDownReminderStorage reminder,
     String? initialDayKey,
     DateTime Function()? now,
   }) : _metrics = metrics,
@@ -122,10 +134,12 @@ class TodayController extends GetxController {
        _cache = cache,
        _config = config,
        _connectivity = connectivity,
+       _reminder = reminder,
        _now = now ?? DateTime.now {
     final start = _validDayKey(initialDayKey) ?? todayDayKey(now: _now());
     selectedDayKey = start.obs;
     calendarMonth = _monthOf(dayKeyToDate(start)).obs;
+    clock = _now().obs;
   }
 
   /// The hand note slot this row reads from the notes route.
@@ -164,7 +178,17 @@ class TodayController extends GetxController {
   final DailyBundleCacheStorage _cache;
   final ApiConfigStorage _config;
   final ConnectivityState _connectivity;
+  final WindDownReminderStorage _reminder;
   final DateTime Function() _now;
+
+  /// The saved strap level at or below which the edges banner draws.
+  static const int lowBatteryPercent = 20;
+
+  /// How long before the wind down the evening layout starts, and how long
+  /// after lights out it ends. Both in minutes.
+  static const int eveningLeadMin = 180;
+
+  static const int _dayMinutes = 24 * 60;
 
   /// The day the page opens on. The hero and calendar change it.
   late final RxString selectedDayKey;
@@ -192,6 +216,14 @@ class TodayController extends GetxController {
   /// page and fails on its own, so the strip draws empty bars instead.
   final Rxn<StressDaySummary> stressDay = Rxn<StressDaySummary>();
 
+  /// The sleep plan the Evening layout counts down to. It loads beside the
+  /// page; a failure or no plan leaves the morning layout all day.
+  final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
+
+  /// The wall clock the Evening layout reads. The timer below moves it once a
+  /// minute, so an Obx that draws the evening redraws on its own.
+  late final Rx<DateTime> clock;
+
   /// The 30 days ending on the loaded day, oldest first.
   final RxList<DayMetric> history = <DayMetric>[].obs;
 
@@ -214,20 +246,33 @@ class TodayController extends GetxController {
   final Rx<BandRadioState?> bluetoothState = Rx<BandRadioState?>(null);
 
   StreamSubscription<BandRadioState>? _radio;
+  Timer? _clockTimer;
   bool _syncOnRadioReady = false;
   int _generation = 0;
 
   @override
   void onInit() {
     super.onInit();
+    _startClock();
     unawaited(load());
   }
 
   @override
   void onClose() {
     _generation++;
+    _clockTimer?.cancel();
+    _clockTimer = null;
     unawaited(_radio?.cancel());
     super.onClose();
+  }
+
+  /// Re-reads the clock every minute so the Evening layout starts and ends
+  /// on time while the page stays open.
+  void _startClock() {
+    clock.value = _now();
+    _clockTimer ??= Timer.periodic(const Duration(minutes: 1), (_) {
+      clock.value = _now();
+    });
   }
 
   /// Reads the loaded day and everything its cards draw, in parallel. The
@@ -243,6 +288,7 @@ class TodayController extends GetxController {
     normal.value = null;
     dayNotes.value = null;
     stressDay.value = null;
+    plan.value = null;
     history.clear();
 
     _listenToBluetooth();
@@ -272,6 +318,7 @@ class TodayController extends GetxController {
     final stress = online
         ? _fetchStress(target, generation)
         : Future<void>.value();
+    final planRead = online ? _fetchPlan() : Future<SleepPlan?>.value();
     _settleLater(bands);
     _settleLater(range);
 
@@ -321,6 +368,9 @@ class TodayController extends GetxController {
 
     dayNotes.value = await notes;
     await stress;
+    final loadedPlan = await planRead;
+    if (generation != _generation) return;
+    plan.value = loadedPlan;
   }
 
   /// Loads only the body card again after its own failure.
@@ -342,10 +392,17 @@ class TodayController extends GetxController {
 
   /// The page state Pen names, from the loaded data. Priority: the page's own
   /// load, then the two overlays, then the config and failed states, then the
-  /// day's emptiness, staleness and past selection, then the body card's own
-  /// load, then the recovery, sleep, body and activity states, and last the
-  /// verdict's morning variant.
-  TodayPageState get state {
+  /// day's emptiness, then the phone banners (offline carries Retry), then
+  /// staleness, then the low battery banner, then the past selection, then the
+  /// clock's Evening layout, then the body card's own load, then the recovery,
+  /// sleep, body and activity states, and last the verdict's morning variant.
+  TodayPageState get state => _state(edges: true);
+
+  /// The page under the phone banners: the same list without the offline and
+  /// low battery notices, so the view can draw what the banner sits over.
+  TodayPageState get baseState => _state(edges: false);
+
+  TodayPageState _state({required bool edges}) {
     if (status.value == LoadStatus.loading) return TodayPageState.loading;
     if (calendarOpen.value) return TodayPageState.calendarSheet;
     if (bluetoothPromptOpen.value) return TodayPageState.bluetoothOff;
@@ -355,8 +412,17 @@ class TodayController extends GetxController {
       return TodayPageState.failedToLoad;
     }
     if (!hasDayData) return TodayPageState.noDataForDay;
+    if (edges && offline) return TodayPageState.offline;
     if (isStale) return TodayPageState.stale;
+    if (edges && batteryLow) return TodayPageState.batteryLow;
     if (!isTodaySelected) return TodayPageState.pastDaySelected;
+    final phase = eveningPhase;
+    if (phase == TodayEveningPhase.windDownNow) {
+      return TodayPageState.eveningWindDownNow;
+    }
+    if (phase == TodayEveningPhase.windDownSoon) {
+      return TodayPageState.eveningWindDownSoon;
+    }
     if (bodyStatus.value == TodayBodyStatus.loading) {
       return TodayPageState.bodySectionLoading;
     }
@@ -383,6 +449,88 @@ class TodayController extends GetxController {
 
   /// True when the selected day is the local today.
   bool get isTodaySelected => selectedDayKey.value == todayKey;
+
+  /// The plan the Evening layout counts down to; null when none is set or
+  /// the route failed.
+  SleepPlan? get sleepPlan => plan.value;
+
+  /// True from three hours before the wind down until three hours after
+  /// lights out, on the local today. Past midnight stays in the window.
+  bool get isEvening => eveningPhase != null;
+
+  /// The Evening state Pen names, null while the morning layout applies.
+  ///
+  /// The window runs on the IST wall clock from the wind down minus the
+  /// evening lead to lights out plus the lead, and wraps past midnight.
+  TodayEveningPhase? get eveningPhase {
+    final wind = _windDownMin;
+    final bed = plan.value?.bedtimeMin;
+    if (wind == null || bed == null || !isTodaySelected) return null;
+    final offset = (_wallMinutes - wind) % _dayMinutes;
+    final windDownSpan = (bed - wind) % _dayMinutes;
+    if (offset >= _dayMinutes - eveningLeadMin) {
+      return TodayEveningPhase.windDownSoon;
+    }
+    if (offset < windDownSpan + eveningLeadMin) {
+      return TodayEveningPhase.windDownNow;
+    }
+    return null;
+  }
+
+  /// Whole minutes to the wind-down start; 0 once it has passed.
+  int? get minutesToWindDown {
+    final phase = eveningPhase;
+    if (phase == null) return null;
+    if (phase == TodayEveningPhase.windDownNow) return 0;
+    final wind = _windDownMin;
+    if (wind == null) return null;
+    return (wind - _wallMinutes) % _dayMinutes;
+  }
+
+  /// The clock time the wind down starts, `22:10` in Pen.
+  String? get windDownTime => plan.value?.windDownTime;
+
+  /// The lights-out time the plan computes, `22:45` in Pen.
+  String? get bedtime => plan.value?.bedtime;
+
+  /// How far the wind down runs: 0 before it starts, then the share of the
+  /// way to lights out, and 1 from lights out on.
+  double get windDownProgress {
+    final wind = _windDownMin;
+    final bed = plan.value?.bedtimeMin;
+    if (wind == null || bed == null) return 0;
+    final span = (bed - wind) % _dayMinutes;
+    if (span == 0) return 1;
+    final offset = (_wallMinutes - wind) % _dayMinutes;
+    if (offset >= _dayMinutes - eveningLeadMin) return 0;
+    return (offset / span).clamp(0.0, 1.0);
+  }
+
+  /// The sleep debt for the coming night in minutes; null until served.
+  int? get sleepDebtMin => day.value?.sleepDebtMin;
+
+  /// The night's efficiency share, as the server computes it.
+  int? get sleepEfficiency => day.value?.sleepEfficiencyPct;
+
+  /// The times the shown night woke; null without a full stage timeline.
+  int? get wakeCount => TrendsService.wakeEventsOf(mainSleep);
+
+  /// The saved strap level is at or below the edges banner's threshold.
+  bool get batteryLow {
+    final level = batteryPercent.value;
+    return level != null && level <= lowBatteryPercent;
+  }
+
+  /// The phone's wind-down reminder switch, off until the user turns it on.
+  bool get reminderOn => _reminder.enabled.value;
+
+  int? get _windDownMin => plan.value?.windDownMin;
+
+  /// The IST wall clock the evening reads, as minutes after midnight.
+  int get _wallMinutes {
+    final wall = istWallClock(clock.value);
+    return wall.hour * 60 + wall.minute;
+  }
 
   /// True when the selected day is after the local today.
   bool isFutureDay(String dayKey) => dayKey.compareTo(todayKey) > 0;
@@ -805,6 +953,17 @@ class TodayController extends GetxController {
   }
 
   Future<YourNormal?> _fetchNormal(String dayKey) => _normal.fetchDay(dayKey);
+
+  /// Reads the sleep plan. A failure logs and leaves the morning layout all
+  /// day; the page keeps its own state.
+  Future<SleepPlan?> _fetchPlan() async {
+    try {
+      return await _sleep.fetchPlan();
+    } catch (error) {
+      AppLogger.instance.log('Today plan failed', tag: 'today', error: error);
+      return null;
+    }
+  }
 
   /// Reads the day's hourly stress for the strip. A failure keeps the page
   /// loaded and draws the strip's bars empty.

@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 
 import '../../../core/support/screen_harness.dart';
@@ -13,6 +14,7 @@ import '../today_test_support.dart';
 
 Widget _screen(TodayFixture fixture) {
   Get.put(fixture.put());
+  addTearDown(() => Get.delete<TodayController>(force: true));
   return const TodayView();
 }
 
@@ -39,5 +41,13 @@ void main() {
     '15-bluetooth-off': () => _screen(penBluetoothOff()),
     '16-body-section-loading': () => _screen(penBodyLoading()),
     '17-body-section-error': () => _screen(penBodyError()),
+  });
+  screenCaptureTests('today/evening', {
+    '00-wind-down-in-35-min': () => _screen(penEveningWindDownSoon()),
+    '01-wind-down-now': () => _screen(penEveningWindDownNow()),
+  });
+  screenCaptureTests('today/today-edges', {
+    '00-battery-low': () => _screen(penBatteryLow()),
+    '01-offline': () => _screen(penOffline()),
   });
 }

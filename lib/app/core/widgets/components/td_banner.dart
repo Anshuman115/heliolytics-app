@@ -13,10 +13,12 @@ enum TdBannerTone { card, accent }
 ///
 /// [problem] is the 68 px strip the Trends failed and offline frames draw:
 /// 44 px icon, 12/14 padding, 16 px title and a compact action pill.
-enum TdBannerSize { regular, compact, problem }
+/// [notice] is the short edge strip the Today battery-low and offline banners
+/// sit under.
+enum TdBannerSize { regular, compact, problem, notice }
 
 /// The problem strip at the top of a screen: an accent icon tile, a title over
-/// a caption, and an ink action pill.
+/// a caption, and an action pill.
 class TdBanner extends StatelessWidget {
   const TdBanner({
     super.key,
@@ -28,6 +30,7 @@ class TdBanner extends StatelessWidget {
     this.size = TdBannerSize.regular,
     this.tone = TdBannerTone.card,
     this.radius,
+    this.actionAccent = false,
   });
 
   final IconData icon;
@@ -41,50 +44,69 @@ class TdBanner extends StatelessWidget {
   /// Overrides the strip's corner radius. Null keeps the size's radius.
   final double? radius;
 
+  /// Fills the action pill with the accent colour instead of ink.
+  final bool actionAccent;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     final compact = size == TdBannerSize.compact;
     final problem = size == TdBannerSize.problem;
+    final notice = size == TdBannerSize.notice;
     final accent = tone == TdBannerTone.accent;
     final background = accent ? colors.ac : colors.card;
     final titleColor = accent ? colors.onac : colors.ink;
     final subtitleColor = accent ? colors.onac : colors.mut;
     final tileColor = accent ? colors.onac : colors.ac;
     final tileIconColor = accent ? colors.ac : colors.onac;
-    final actionTextColor = accent ? colors.card : colors.bg;
+    final actionFill = actionAccent ? colors.ac : colors.ink;
+    final actionTextColor = actionAccent
+        ? colors.onac
+        : (accent ? colors.card : colors.bg);
+    final tile = notice ? 36.0 : (compact ? 34.0 : (problem ? 44.0 : 42.0));
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: problem ? TdSize.sp12 : TdSize.sp10,
-        horizontal: compact
-            ? TdSize.sp12
-            : (problem ? TdSize.sp14 : TdSize.sp13),
+        vertical: notice
+            ? TdSize.sp8
+            : (problem ? TdSize.sp12 : TdSize.sp10),
+        horizontal: notice
+            ? TdSize.sp9
+            : (compact
+                  ? TdSize.sp12
+                  : (problem ? TdSize.sp14 : TdSize.sp13)),
       ),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(
-          radius ?? (compact || problem ? TdSize.r22 : TdSize.r24),
+          radius ??
+              (notice
+                  ? TdSize.rButton
+                  : (compact || problem ? TdSize.r22 : TdSize.r24)),
         ),
       ),
       child: Row(
         children: [
           Container(
-            width: compact ? 34 : (problem ? 44 : 42),
-            height: compact ? 34 : (problem ? 44 : 42),
+            width: tile,
+            height: tile,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: tileColor,
               borderRadius: BorderRadius.circular(
-                compact ? TdSize.rLg : (problem ? TdSize.rTile : TdSize.r15),
+                notice || compact
+                    ? TdSize.rLg
+                    : (problem ? TdSize.rTile : TdSize.r15),
               ),
             ),
             child: Icon(
               icon,
-              size: compact ? 18 : (problem ? 24 : 22),
+              size: notice ? 19 : (compact ? 18 : (problem ? 24 : 22)),
               color: tileIconColor,
             ),
           ),
-          SizedBox(width: compact ? TdSize.sp10 : TdSize.sp12),
+          SizedBox(
+            width: notice ? TdSize.sp9 : (compact ? TdSize.sp10 : TdSize.sp12),
+          ),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -94,17 +116,17 @@ class TdBanner extends StatelessWidget {
                   title,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
-                    fontSize: compact
+                    fontSize: compact || notice
                         ? TdSize.fsLabel
                         : (problem ? TdSize.fsTitleSm : TdSize.fsBody),
                     fontWeight: TdWeight.fwBold,
                     color: titleColor,
-                    height: compact
+                    height: compact || notice
                         ? 17 / TdSize.fsLabel
                         : (problem ? 20 / TdSize.fsTitleSm : null),
                   ),
                 ),
-                SizedBox(height: problem ? TdSize.sp2 : TdSize.sp1),
+                SizedBox(height: problem || notice ? TdSize.sp2 : TdSize.sp1),
                 Text(
                   subtitle,
                   style: TextStyle(
@@ -114,9 +136,11 @@ class TdBanner extends StatelessWidget {
                         : (problem ? TdSize.fsSm : TdSize.fsCaption),
                     fontWeight: TdWeight.fwRegular,
                     color: subtitleColor,
-                    height: compact
-                        ? 13 / TdSize.fsXs
-                        : (problem ? 15 / TdSize.fsSm : null),
+                    height: notice
+                        ? 14 / TdSize.fsCaption
+                        : (compact
+                              ? 13 / TdSize.fsXs
+                              : (problem ? 15 / TdSize.fsSm : null)),
                   ),
                 ),
               ],
@@ -131,11 +155,11 @@ class TdBanner extends StatelessWidget {
                 padding: EdgeInsets.symmetric(
                   vertical: compact
                       ? TdSize.sp7
-                      : (problem ? TdSize.sp6 : TdSize.sp8),
+                      : (problem || notice ? TdSize.sp6 : TdSize.sp8),
                   horizontal: compact ? TdSize.sp11 : TdSize.sp12,
                 ),
                 decoration: BoxDecoration(
-                  color: colors.ink,
+                  color: actionFill,
                   borderRadius: BorderRadius.circular(TdSize.rPill),
                 ),
                 child: Text(

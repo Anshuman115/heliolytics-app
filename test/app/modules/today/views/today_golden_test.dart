@@ -11,6 +11,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -51,6 +52,7 @@ void main() {
       skip: !Platform.isLinux && !File(master).existsSync(),
       (tester) async {
         Get.put(penGoodMorning().put());
+        addTearDown(() => Get.delete<TodayController>(force: true));
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(360, 760);
         addTearDown(tester.view.reset);

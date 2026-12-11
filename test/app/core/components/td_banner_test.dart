@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/widgets/components/td_banner.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
@@ -48,6 +49,36 @@ void main() {
     await tester.tap(find.text('Set up'));
 
     expect(taps, 1);
+  });
+
+  testWidgets('the notice size draws the short edge strip', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const TdBanner(
+          icon: TdIcons.batteryLow,
+          title: 'Battery low',
+          subtitle: '15% on the strap.',
+          actionLabel: 'Battery',
+          size: TdBannerSize.notice,
+          actionAccent: true,
+        ),
+      ),
+    );
+
+    final td = tester.element(find.byType(TdBanner)).td;
+    final title = tester.widget<Text>(find.text('Battery low'));
+    expect(title.style?.fontSize, TdSize.fsLabel);
+    final subtitle = tester.widget<Text>(find.text('15% on the strap.'));
+    expect(subtitle.style?.fontSize, TdSize.fsCaption);
+    final action = tester.widget<Text>(find.text('Battery'));
+    expect(action.style?.fontSize, TdSize.fsSm);
+    expect(action.style?.color, td.onac);
+    final pill = tester.widget<Container>(
+      find
+          .ancestor(of: find.text('Battery'), matching: find.byType(Container))
+          .first,
+    );
+    expect((pill.decoration! as BoxDecoration).color, td.ac);
   });
 
   testWidgets('TdBanner without onAction ignores taps', (tester) async {

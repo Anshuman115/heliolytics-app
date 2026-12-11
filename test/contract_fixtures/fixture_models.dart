@@ -2,6 +2,7 @@ import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 
@@ -42,6 +43,10 @@ final Map<String, FixtureModel> fixtureModels = {
         for (final plan in model as List<IntervalPlan>) plan.toJson(),
       ],
     },
+  ),
+  'routes/sleep-plan': (
+    fromJson: SleepPlan.fromJson,
+    toJson: (plan) => (plan as SleepPlan).toJson(),
   ),
   'routes/profile': (
     fromJson: UserProfileDetails.fromJson,

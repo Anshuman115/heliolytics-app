@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
@@ -38,6 +39,7 @@ class TodayBinding extends Bindings {
         cache: Get.find<DailyBundleCacheStorage>(),
         config: Get.find<ApiConfigStorage>(),
         connectivity: Get.find<ConnectivityState>(),
+        reminder: Get.find<WindDownReminderStorage>(),
       ),
     );
   }
