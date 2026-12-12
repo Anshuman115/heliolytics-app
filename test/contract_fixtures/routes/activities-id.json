@@ -14,7 +14,7 @@
   "calories": 412,
   "trainingLoad": 86,
   "trainingEffect": 3.4,
-  "recoveryHours": 18,
+  "recoveryHours": 22,
   "hasDetail": true,
   "zones": [
     { "zone": 0, "sec": 60 },

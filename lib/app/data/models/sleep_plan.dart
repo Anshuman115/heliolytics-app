@@ -4,6 +4,15 @@ import 'package:heliolytics/app/data/models/json_converters.dart';
 
 part 'sleep_plan.g.dart';
 
+/// Where the plan's target came from: the Goals sleep target or the
+/// profile's need.
+enum SleepTargetSource {
+  @JsonValue('goal')
+  goal,
+  @JsonValue('need')
+  need,
+}
+
 /// How many nights of the plan have been worn, out of how many settle it.
 @JsonSerializable()
 class SleepPlanNights {
@@ -44,6 +53,8 @@ class SleepPlanNight {
 class SleepPlan {
   const SleepPlan({
     this.sleepNeedMin,
+    this.targetMin,
+    this.targetSource,
     this.wakeWeekday,
     this.wakeWeekend,
     this.daysMask,
@@ -57,6 +68,18 @@ class SleepPlan {
   /// The sleep need read from the profile. The plan keeps no second copy.
   @JsonKey(includeIfNull: false)
   final int? sleepNeedMin;
+
+  /// The minutes the plan counts back from the wake time: the Goals sleep
+  /// target once one is set, else the need.
+  @JsonKey(includeIfNull: false)
+  final int? targetMin;
+
+  /// Whether [targetMin] is the goal or the need. Null while unknown.
+  @JsonKey(
+    includeIfNull: false,
+    unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
+  )
+  final SleepTargetSource? targetSource;
   @JsonKey(includeIfNull: false)
   final String? wakeWeekday;
   @JsonKey(includeIfNull: false)

@@ -1,0 +1,126 @@
+import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart';
+
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/compare_series.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
+
+/// Every word and number format on Health metrics › Compare. Pen's frames for
+/// `health-metrics/compare` carry the text; the controller carries the numbers
+/// and the rules.
+abstract final class CompareCopy {
+  static const String title = 'Compare';
+
+  /// The hero caption over a live count.
+  static const String heroCaption = 'DAYS THAT MOVED TOGETHER';
+
+  /// The hero caption over the saved copy, which adds its clock.
+  static const String savedHeroLabel = 'MOVED TOGETHER';
+
+  static const String chartCaption = 'OVERLAID';
+
+  /// The word between the two picker pills.
+  static const String versus = 'vs';
+
+  /// `MOVED TOGETHER · 09:40`, the saved copy's hero caption.
+  static String savedHeroCaption(String? clock) => clock == null
+      ? savedHeroLabel
+      : '$savedHeroLabel${HealthMetricsCopy.dot}$clock';
+
+  /// `/30`, the shared days beside the count.
+  static String heroUnit(int sharedDays) => '/$sharedDays';
+
+  // Link labels.
+  static const String linkStrong = 'Strong link';
+  static const String linkSome = 'Some link';
+  static const String linkWeak = 'Weak link';
+
+  /// The pill's words, or null when the server sends no link.
+  static String? linkLabel(CompareLink? link) => switch (link) {
+    CompareLink.strong => linkStrong,
+    CompareLink.some => linkSome,
+    CompareLink.weak => linkWeak,
+    null => null,
+  };
+
+  // The dots card legends.
+  static const String legendTogether = 'Together';
+  static const String legendMixed = 'Mixed';
+  static const String legendApart = 'Apart';
+  static const String legendBoth = 'Both';
+  static const String legendOneOnly = 'One only';
+
+  // A range with no shared day.
+  static const String noOverlap = 'No overlap';
+  static const String noDaysWithBoth = 'No days with both';
+  static const String tryLongerRange = 'Try a longer range.';
+  static const String showSixMonths = 'Show 6M';
+
+  // Notices.
+  static const String unavailable = 'Compare unavailable';
+
+  // The picker sheet.
+  static const String pickerCaptionPrefix = 'COMPARE ';
+  static const String pickerCaptionSuffix = ' WITH';
+  static const String pickHeading = 'Pick a metric';
+  static const String searchHint = 'Search metrics';
+  static const String compareButton = 'Compare';
+
+  /// `COMPARE HRV WITH`, the sheet's caption over its heading.
+  static String pickerCaption(String metric) =>
+      '$pickerCaptionPrefix${metric.toUpperCase()}$pickerCaptionSuffix';
+
+  /// The metric's name in a picker pill, the picker sheet and the top bar.
+  static String metricName(String id) => switch (id) {
+    'hrv' => 'HRV',
+    'sleepScore' => 'Sleep',
+    'restingHr' => 'Resting HR',
+    'stressAvg' => 'Stress',
+    'steps' => 'Steps',
+    'energy' => 'Energy',
+    'regularity' => 'Regularity',
+    'vo2max' => 'VO2 max',
+    _ => id,
+  };
+
+  /// The chart legend's name, with the unit that clarifies the line. Pen draws
+  /// only HRV and Sleep score; the other pairs reuse the picker's words.
+  static String legendName(String id) => switch (id) {
+    'hrv' => 'HRV ms',
+    'sleepScore' => 'Sleep score',
+    'restingHr' => 'Resting HR bpm',
+    'stressAvg' => 'Stress',
+    'steps' => 'Steps',
+    'energy' => 'Energy',
+    'regularity' => 'Regularity',
+    'vo2max' => 'VO2 max',
+    _ => metricName(id),
+  };
+
+  /// The picker row's icon for a metric id.
+  static IconData metricIcon(String id) => switch (id) {
+    'sleepScore' => TdIcons.moon,
+    'restingHr' => TdIcons.heart,
+    'stressAvg' => TdIcons.activity,
+    'steps' => TdIcons.footprints,
+    'energy' => TdIcons.batteryFull,
+    'regularity' => TdIcons.repeat,
+    'hrv' => TdIcons.audioWaveform,
+    'vo2max' => TdIcons.wind,
+    _ => TdIcons.activity,
+  };
+
+  /// `54 bpm`, `11,240`, `32`: the reading a picker row shows beside its name.
+  static String pickerValue(String id, num value) => switch (id) {
+    'restingHr' => '${value.round()} bpm',
+    'steps' => HealthMetricsCopy.stepsCount(value.round()),
+    _ => value.round().toString(),
+  };
+
+  static final DateFormat _axisFormat = DateFormat('MMM d');
+
+  /// `NOV 1`, the axis label of one day.
+  static String axisDay(String dayKey) =>
+      _axisFormat.format(dayKeyToDate(dayKey)).toUpperCase();
+}

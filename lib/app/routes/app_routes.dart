@@ -1,6 +1,11 @@
+import 'package:heliolytics/app/data/models/sport.dart';
+
 abstract final class Routes {
   static const dayKeyParam = 'dayKey';
   static const sportParam = 'sport';
+
+  /// A route's record id, e.g. the sleep session the Sleep times page trims.
+  static const idParam = 'id';
 
   /// Optional query parameter of /trends naming the metric, e.g.
   /// /trends?metric=spo2. The Trends controller maps the old health page ids
@@ -16,23 +21,58 @@ abstract final class Routes {
   static const intro = '/intro';
   static const profile = '/profile';
 
-  /// You & settings › You, opened from the shell orb and the More account tile.
-  static const you = '/you';
-
   /// You & settings › Profile edit, opened from the You profile row.
   static const profileEdit = '/you/profile';
+
+  /// You & settings › Profile extras, opened from the Profile edit extras row.
+  static const profileExtras = '/profile/extras';
   static const strap = '/strap';
 
   /// Sleep plan: the need, the wake times, the week's mask and the learning
   /// grid behind Tonight's lights-out line.
   static const sleepPlan = '/sleep/plan';
 
+  /// Sleep › Sleep times (Adjust sleep), with the session id and its day.
+  static const sleepAdjust = '/sleep/adjust';
+
+  /// Sleep › Delete sleep: the confirm sheet over the Night page.
+  static const sleepDelete = '/sleep/delete';
+
+  /// Sleep › Deleted sleep: the sessions inside their seven day hold.
+  static const sleepDeleted = '/sleep/deleted';
+
   /// Wind-down reminder: lead time, the buzz pattern and its test.
   static const windDown = '/sleep/wind-down';
+
+  /// Sleep › Wake buzz, opened from the sleep plan's wake buzz row.
+  static const sleepWakeBuzz = '/sleep/wake-buzz';
+
+  /// Sleep › Morning summary, with the night in the query:
+  /// /sleep/morning?dayKey=2026-11-30.
+  static const sleepMorning = '/sleep/morning';
+
+  /// Sleep › Sleep goal: the goal sheet drawn over the Sleep plan page.
+  static const sleepGoal = '/sleep/goal';
+
+  /// Sleep › Sleep score, with the night in the path:
+  /// /sleep/score/2026-11-30.
+  static const sleepScore = '/sleep/score/:$dayKeyParam';
   static const cloudApi = '/you/cloud-api';
 
   /// You & settings › Auth key, opened from the You menu and the Strap page.
   static const authKey = '/you/auth-key';
+
+  /// You & settings › Settings hub, opened from the You menu.
+  static const settings = '/you/settings';
+
+  /// You & settings › Preferences, opened from the Settings hub.
+  static const preferences = '/you/settings/preferences';
+
+  /// You & settings › Appearance, opened from Preferences.
+  static const appearance = '/you/settings/appearance';
+
+  /// You & settings › Backup, opened from the Settings hub's Data row.
+  static const backup = '/you/settings/backup';
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';
   static const settingsAbout = '/settings/about';
@@ -49,8 +89,6 @@ abstract final class Routes {
   static const setupConnect = '/setup/connect';
   static const setupFirstSync = '/setup/first-sync';
 
-  static const trends = '/trends';
-
   /// Today › Edit Today, opened from the Today Edit entries.
   static const editToday = '/today/edit';
 
@@ -61,9 +99,24 @@ abstract final class Routes {
   /// /today/week?dayKey=2026-11-30.
   static const yourWeek = '/today/week';
 
+  /// Goals & recaps › Goals, the goal sheet drawn over the current page.
+  static const goals = '/goals';
+
+  /// Goals & recaps › Goals and bests.
+  static const goalsBests = '/goals/bests';
+
   static const workoutSportChooser = '/workouts/sport';
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';
+
+  /// Live workout for every sport family but distance: intervals, indoor
+  /// cardio, strength, HIIT, mind and body, and games.
+  static const workoutLiveModes = '/workouts/live-modes';
+
+  /// The live screen a workout of [family] opens: distance sports open the
+  /// distance screen, every other family opens the modes screen.
+  static String liveFor(SportFamily family) =>
+      family == SportFamily.distance ? workoutLive : workoutLiveModes;
 
   static const dayPattern = '/day/:$dayKeyParam';
   static const activityDayPattern = '/activity-day/:$dayKeyParam';
@@ -71,6 +124,7 @@ abstract final class Routes {
   static const bodyPattern = '/body/:$dayKeyParam';
   static const stressPattern = '/stress/:$dayKeyParam';
   static const nightPattern = '/night/:$dayKeyParam';
+  static const hrvPattern = '/hrv/:$dayKeyParam';
 
   /// Health metrics › Energy. The day rides in the query so the row can open
   /// on any day: /health/energy?dayKey=2026-11-30.
@@ -78,6 +132,49 @@ abstract final class Routes {
 
   /// Health metrics › Steps, with the same day query.
   static const healthSteps = '/health/steps';
+
+  /// Health metrics › Heart points, with the same day query.
+  static const healthHeartPoints = '/health/heart-points';
+
+  /// Health metrics › Active minutes, with the same day query.
+  static const healthActiveMinutes = '/health/active-minutes';
+
+  /// Health metrics › Floors, with the same day query.
+  static const healthFloors = '/health/floors';
+
+  /// Health metrics › On your feet, with the same day query.
+  static const healthOnYourFeet = '/health/on-your-feet';
+
+  /// Health metrics › Regularity, with the same day query.
+  static const healthRegularity = '/health/regularity';
+
+  /// Health metrics › VO2 max, with the same day query.
+  static const healthVo2Max = '/health/vo2-max';
+
+  /// Health metrics › Distance, with the same day query.
+  static const healthDistance = '/health/distance';
+
+  /// Health metrics › Your normal, with the same day query.
+  static const healthYourNormal = '/health/your-normal';
+
+  /// Health metrics › Compare, with the first metric and the day query.
+  static const healthCompare = '/health/compare';
+
+  /// Health metrics › Time to recover, with the same day query.
+  static const healthTimeToRecover = '/health/time-to-recover';
+
+  /// Optional query parameter of /health/compare naming the metric the page
+  /// compares from, e.g. /health/compare?metricA=hrv&dayKey=2026-11-30.
+  static const compareMetricParam = 'metricA';
+
+  /// Health metrics › Recovery contributors, with the same day query.
+  static const healthRecoveryContributors = '/health/recovery-contributors';
+
+  /// Health metrics › Night vitals, with the same day query.
+  static const healthNightVitals = '/health/night-vitals';
+
+  /// Health metrics › Habit Age, with the same day query.
+  static const healthHabitAge = '/health/habit-age';
 
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
@@ -88,17 +185,53 @@ abstract final class Routes {
       '$healthEnergy?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String steps(String dayKey) =>
       '$healthSteps?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String heartPoints(String dayKey) =>
+      '$healthHeartPoints?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String activeMinutes(String dayKey) =>
+      '$healthActiveMinutes?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String floors(String dayKey) =>
+      '$healthFloors?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String onYourFeet(String dayKey) =>
+      '$healthOnYourFeet?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String regularity(String dayKey) =>
+      '$healthRegularity?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String vo2Max(String dayKey) =>
+      '$healthVo2Max?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String distance(String dayKey) =>
+      '$healthDistance?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String yourNormal(String dayKey) =>
+      '$healthYourNormal?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String compare(String metricA, String dayKey) =>
+      '$healthCompare?$compareMetricParam=${Uri.encodeQueryComponent(metricA)}'
+      '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String timeToRecover(String dayKey) =>
+      '$healthTimeToRecover?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String recoveryContributors(String dayKey) =>
+      '$healthRecoveryContributors?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String nightVitals(String dayKey) =>
+      '$healthNightVitals?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String habitAge(String dayKey) =>
+      '$healthHabitAge?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
+  static String hrvDetailFor(String dayKey) => '/hrv/$dayKey';
 
   /// A link to the week story page for the week [dayKey] falls in.
   static String yourWeekFor(String dayKey) =>
       '$yourWeek?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
 
-  /// A link to the Trends frame for [metricId] on [dayKey]. The old metric ids
-  /// from the health pages are accepted and mapped by the Trends controller.
-  static String metric(String dayKey, String metricId) =>
-      '$trends?$trendsMetricParam=${Uri.encodeQueryComponent(metricId)}'
-      '&$trendsDayParam=${Uri.encodeQueryComponent(dayKey)}';
+  /// A link to What shaped the score for one night.
+  static String sleepScoreFor(String dayKey) => '/sleep/score/$dayKey';
+
+  /// A link to Sleep times for one session, e.g.
+  /// /sleep/adjust?id=sleep_01&dayKey=2026-11-30.
+  static String adjustSleep(String id, String dayKey) =>
+      '$sleepAdjust?$idParam=${Uri.encodeQueryComponent(id)}'
+      '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+
+  /// A link to the delete sheet of one session, with the same query.
+  static String deleteSleep(String id, String dayKey) =>
+      '$sleepDelete?$idParam=${Uri.encodeQueryComponent(id)}'
+      '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
 }
 
 /// The first-run strap setup flow, in order. The last entry is where setup ends.

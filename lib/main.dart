@@ -7,9 +7,11 @@ import 'package:http_cache_hive_store/http_cache_hive_store.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
+import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
+import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
@@ -27,6 +29,10 @@ import 'package:heliolytics/app/data/services/health/cache_box_bootstrap.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/backup/backup_capabilities_service.dart';
+import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
+import 'package:heliolytics/app/data/services/backup/export_service.dart';
+import 'package:heliolytics/app/data/services/backup/import_service.dart';
 import 'package:heliolytics/app/core/build_config.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
@@ -37,17 +43,21 @@ import 'package:heliolytics/app/data/services/health/all_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
+import 'package:heliolytics/app/data/services/health/goals_service.dart';
 import 'package:heliolytics/app/data/services/health/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
+import 'package:heliolytics/app/data/services/health/rewards_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
@@ -124,6 +134,18 @@ Future<void> main() async {
   Get.put(NudgesService(apiConfig), permanent: true);
   Get.put(CheckInsService(apiConfig), permanent: true);
   Get.put(RecoveryTimeService(apiConfig), permanent: true);
+  Get.put(
+    RecoveryTimeSummaryService(
+      recoveryTime: Get.find<RecoveryTimeService>(),
+      activities: Get.find<ActivitiesService>(),
+    ),
+    permanent: true,
+  );
+  Get.put(GoalsService(apiConfig), permanent: true);
+  Get.put(RewardsService(apiConfig), permanent: true);
+  Get.put(ExportService(apiConfig), permanent: true);
+  Get.put(ImportService(apiConfig), permanent: true);
+  Get.put(BackupCapabilitiesService(apiConfig), permanent: true);
   Get.put(WorkoutPlansService(apiConfig), permanent: true);
   Get.put(ZeppSignInService(apiConfig), permanent: true);
   Get.put(HealthMetricsService(apiConfig), permanent: true);
@@ -137,9 +159,13 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(WorkoutSessionService(apiConfig), permanent: true);
-  Get.put(WorkoutRecorderService(), permanent: true);
+  Get.put(
+    WorkoutRecorderService(uploader: Get.find<WorkoutSessionService>()),
+    permanent: true,
+  );
   Get.put(container.read(profileServiceProvider), permanent: true);
   Get.put(container.read(userProfileStorageProvider), permanent: true);
+  Get.put(await AppVersionService().init(), permanent: true);
   Get.put(container.read(sportHistoryStorageProvider), permanent: true);
   Get.put(
     WorkoutSetupStorage(container.read(authKeyStoreProvider)),
@@ -149,6 +175,16 @@ Future<void> main() async {
     await WindDownReminderStorage(
       container.read(authKeyStoreProvider),
     ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await BackupSettingsStorage(
+      container.read(authKeyStoreProvider),
+    ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await WakeBuzzStorage(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(
@@ -165,6 +201,12 @@ Future<void> main() async {
   );
   Get.put(
     await ThemeService(
+      container.read(authKeyStoreProvider),
+    ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await NumberStyleStorage(
       container.read(authKeyStoreProvider),
     ).init(),
     permanent: true,

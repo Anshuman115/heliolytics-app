@@ -1,0 +1,8 @@
+{
+  "dayKey": "2026-12-06",
+  "plan": { "bed": "22:30", "wake": "06:30", "sleepNeedMin": 480 },
+  "actual": { "bed": "23:04", "wake": "06:41", "asleepMin": 462 },
+  "deltas": { "bedMin": 34, "wakeMin": 11 },
+  "alarm": { "firedAt": "2026-12-06T06:30:00Z", "skipped": false, "stoppedAt": "2026-12-06T06:31:00Z", "stopTaps": 1 },
+  "streak": 3
+}

@@ -9,10 +9,10 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/views/strap_alert_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
-import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The icon a strap alert kind draws.
 IconData strapAlertIcon(StrapAlertState state) => switch (state) {
@@ -295,7 +295,11 @@ class _AllAlertsSheet extends StatelessWidget {
     final metric = link?.metric;
     if (metric == null) return;
     controller.closeSheet();
-    Get.toNamed<void>(Routes.metric(link?.dayKey ?? controller.dayKey, metric));
+    Get.find<ShellNavController>().open(
+      NavTab.trends,
+      metric: metric,
+      dayKey: link?.dayKey ?? controller.dayKey,
+    );
   }
 }
 

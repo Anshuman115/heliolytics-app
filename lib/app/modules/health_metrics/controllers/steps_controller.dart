@@ -245,10 +245,7 @@ class StepsController extends GetxController {
             hour: hour,
             height: math.min(
               chartHeight,
-              math.max(
-                zeroBarHeight,
-                values[hour] / scale * chartHeight,
-              ),
+              math.max(zeroBarHeight, values[hour] / scale * chartHeight),
             ),
             tone: hour == last
                 ? StepsBarTone.current

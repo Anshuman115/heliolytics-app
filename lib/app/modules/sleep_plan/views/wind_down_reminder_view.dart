@@ -27,31 +27,25 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
           state == WindDownPageState.strapDisconnected;
       return DayTone(
         state: warning ? TdDayState.off : TdDayState.on,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(TdSize.rScreen),
-          child: ColoredBox(
-            color: context.td.bg,
-            child: Stack(
-              children: [
-                _page(context, state),
-                if (state == WindDownPageState.patternChosen)
-                  WindDownPatternSheet(controller: controller),
-                if (state == WindDownPageState.saved)
-                  Positioned(
-                    left: TdSize.sp16,
-                    right: TdSize.sp16,
-                    bottom: TdSize.sp16,
-                    child: TdToast(
-                      icon: TdIcons.check,
-                      label: WindDownCopy.saved(
-                        controller.buzzAt ?? WindDownCopy.missing,
-                      ),
-                      iconColor: context.td.acx,
-                    ),
+        child: Stack(
+          children: [
+            TdScreen(child: _page(context, state)),
+            if (state == WindDownPageState.patternChosen)
+              WindDownPatternSheet(controller: controller),
+            if (state == WindDownPageState.saved)
+              Positioned(
+                left: TdSize.sp16,
+                right: TdSize.sp16,
+                bottom: TdSize.sp16,
+                child: TdToast(
+                  icon: TdIcons.check,
+                  label: WindDownCopy.saved(
+                    controller.buzzAt ?? WindDownCopy.missing,
                   ),
-              ],
-            ),
-          ),
+                  iconColor: context.td.acx,
+                ),
+              ),
+          ],
         ),
       );
     });
@@ -62,58 +56,30 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
     final note = _note(state);
     final banner = _banner(context, state);
     final dimmed = state == WindDownPageState.off;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp16,
-        TdSize.sp18,
-        TdSize.sp16,
-        TdSize.sp16,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          const _Header(),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _Hero(
-                    state: state,
-                    buzz: buzz,
-                    lead: controller.leadMin.value.toString(),
-                  ),
-                  const SizedBox(height: TdSize.sp10),
-                  if (banner != null) ...[
-                    banner,
-                    const SizedBox(height: TdSize.sp10),
-                  ],
-                  _SwitchRow(controller: controller, buzz: buzz),
-                  const SizedBox(height: TdSize.sp10),
-                  Opacity(
-                    opacity: dimmed ? 0.55 : 1,
-                    child: _BuzzCard(controller: controller),
-                  ),
-                  const SizedBox(height: TdSize.sp10),
-                  Opacity(
-                    opacity: dimmed ? 0.55 : 1,
-                    child: _LeadCard(controller: controller),
-                  ),
-                  if (state != WindDownPageState.off) ...[
-                    const SizedBox(height: TdSize.sp10),
-                    _EveningLine(controller: controller),
-                  ],
-                  if (note != null) ...[
-                    const SizedBox(height: TdSize.sp10),
-                    TdHandNote(note, size: TdHandNoteSize.h3),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp10,
+      children: [
+        const _Header(),
+        _Hero(
+          state: state,
+          buzz: buzz,
+          lead: controller.leadMin.value.toString(),
+        ),
+        if (banner != null) banner,
+        _SwitchRow(controller: controller, buzz: buzz),
+        Opacity(
+          opacity: dimmed ? 0.55 : 1,
+          child: _BuzzCard(controller: controller),
+        ),
+        Opacity(
+          opacity: dimmed ? 0.55 : 1,
+          child: _LeadCard(controller: controller),
+        ),
+        if (state != WindDownPageState.off)
+          _EveningLine(controller: controller),
+        if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
+      ],
     );
   }
 

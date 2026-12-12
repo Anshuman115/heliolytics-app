@@ -1,0 +1,226 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+
+import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/data/models/sleep_score.dart';
+import 'package:heliolytics/app/modules/sleep_score/controllers/sleep_score_controller.dart';
+import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_copy.dart';
+import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_style.dart';
+
+/// The night the strap was not worn: the missing score, the factors without a
+/// rating and the note that asks for tonight.
+class SleepScoreNoScore extends StatelessWidget {
+  const SleepScoreNoScore({super.key, required this.controller});
+
+  final SleepScoreController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = controller.note;
+    final factors = controller.factors.isEmpty
+        ? _emptyFactors
+        : controller.factors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp10,
+      children: [
+        const _Hero(),
+        _Factors(factors: factors),
+        if (note != null) TdHandNote(note),
+      ],
+    );
+  }
+
+  static const List<SleepScoreFactor> _emptyFactors = [
+    SleepScoreFactor(
+      key: SleepScoreCopy.asleepKey,
+      label: SleepScoreCopy.asleepLabel,
+    ),
+    SleepScoreFactor(
+      key: SleepScoreCopy.awakeKey,
+      label: SleepScoreCopy.awakeLabel,
+    ),
+  ];
+}
+
+class _Hero extends StatelessWidget {
+  const _Hero();
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp6, TdSize.sp4, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: TdSize.sp6,
+        children: [
+          SizedBox(
+            height: TdSize.fsHero,
+            child: Text(
+              SleepScoreCopy.dash,
+              style: scoreSans(
+                size: TdSize.fsHero,
+                weight: TdWeight.fwBold,
+                color: td.dim,
+                height: 1,
+                letterSpacing: -3.5,
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 27,
+            child: Row(
+              spacing: TdSize.sp10,
+              children: [
+                Flexible(
+                  child: Text(
+                    SleepScoreCopy.strapNotWorn,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: scoreSans(
+                      size: TdSize.fsBody,
+                      color: td.mut,
+                      height: 18 / TdSize.fsBody,
+                    ),
+                  ),
+                ),
+                const TdPill(
+                  label: SleepScoreCopy.noScore,
+                  tone: PillTone.accent,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Factors extends StatelessWidget {
+  const _Factors({required this.factors});
+
+  final List<SleepScoreFactor> factors;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp18,
+        horizontal: TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: td.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp14,
+        children: [
+          Text(SleepScoreCopy.whatShapedIt, style: scoreCaption(context)),
+          for (final factor in factors) _Factor(factor: factor),
+        ],
+      ),
+    );
+  }
+}
+
+class _Factor extends StatelessWidget {
+  const _Factor({required this.factor});
+
+  final SleepScoreFactor factor;
+
+  @override
+  Widget build(BuildContext context) {
+    final td = context.td;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp8,
+      children: [
+        SizedBox(
+          height: 27,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Text(
+                  factor.label ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: scoreSans(
+                    size: TdSize.fsBodyLg,
+                    weight: TdWeight.fwBold,
+                    color: td.dim,
+                    height: 19 / TdSize.fsBodyLg,
+                  ),
+                ),
+              ),
+              TdPill(
+                label: SleepScoreCopy.noRating,
+                tone: PillTone.well,
+                labelColor: td.mut,
+              ),
+            ],
+          ),
+        ),
+        Text(
+          SleepScoreCopy.noNightFound,
+          style: scoreSans(
+            size: TdSize.fsLabel,
+            color: td.mut,
+            height: 17 / TdSize.fsLabel,
+          ),
+        ),
+        const _DashedBar(),
+      ],
+    );
+  }
+}
+
+/// The dashed empty meter Pen draws under a factor with no night.
+class _DashedBar extends StatelessWidget {
+  const _DashedBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 10,
+      child: CustomPaint(painter: _DashedPillPainter(color: context.td.line)),
+    );
+  }
+}
+
+class _DashedPillPainter extends CustomPainter {
+  const _DashedPillPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final radius = Radius.circular(size.height / 2);
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, radius));
+    const dash = 6.0;
+    const gap = 4.0;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        canvas.drawPath(metric.extractPath(distance, distance + dash), paint);
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedPillPainter oldDelegate) =>
+      oldDelegate.color != color;
+}

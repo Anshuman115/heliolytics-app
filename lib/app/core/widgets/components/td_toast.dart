@@ -17,6 +17,7 @@ class TdToast extends StatelessWidget {
     required this.label,
     this.size = TdToastSize.regular,
     this.iconColor,
+    this.action,
   });
 
   final IconData icon;
@@ -25,6 +26,10 @@ class TdToast extends StatelessWidget {
 
   /// Overrides the icon's colour; null keeps the accent.
   final Color? iconColor;
+
+  /// An action at the far end of the pill, e.g. the Undo of a delete; null
+  /// keeps the label full width.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +61,8 @@ class TdToast extends StatelessWidget {
             color: iconColor ?? colors.ac,
           ),
           const SizedBox(width: TdSize.sp8),
-          Text(
+          if (action == null)
+            Text(
             label,
             style: TextStyle(
               fontFamily: TdFont.fontSans,
@@ -67,7 +73,26 @@ class TdToast extends StatelessWidget {
                   ? 15 / fontSize
                   : (card ? 17 / fontSize : 18 / fontSize),
             ),
-          ),
+          )
+          else ...[
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: fontSize,
+                  fontWeight: TdWeight.fwBold,
+                  color: colors.bg,
+                  height: compact
+                      ? 15 / fontSize
+                      : (card ? 17 / fontSize : 18 / fontSize),
+                ),
+              ),
+            ),
+            action!,
+          ],
         ],
       ),
     );

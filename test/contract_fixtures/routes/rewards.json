@@ -1,0 +1,62 @@
+{
+  "week": {
+    "count": 3,
+    "goal": 4,
+    "days": ["2026-11-30", "2026-12-02", "2026-12-04"]
+  },
+  "streak": {
+    "current": 6,
+    "best": 9,
+    "weeks": [
+      "2026-09-14",
+      "2026-09-21",
+      "2026-10-05",
+      "2026-10-19",
+      "2026-10-26",
+      "2026-11-02",
+      "2026-11-09",
+      "2026-11-16",
+      "2026-11-23"
+    ]
+  },
+  "bests": [
+    {
+      "kind": "fastest1k",
+      "value": 298,
+      "unit": "s",
+      "dayKey": "2026-12-02",
+      "activityId": "act_00Z"
+    },
+    {
+      "kind": "fastest5k",
+      "value": 1600,
+      "unit": "s",
+      "dayKey": "2026-11-12",
+      "activityId": "act_00Y"
+    },
+    {
+      "kind": "longestRun",
+      "value": 8200,
+      "unit": "m",
+      "dayKey": "2026-11-21",
+      "activityId": "act_00X"
+    },
+    {
+      "kind": "heaviestLift",
+      "value": 80,
+      "unit": "kg",
+      "dayKey": "2026-11-28",
+      "activityId": "act_00W",
+      "label": "Squat"
+    },
+    {
+      "kind": "mostSteps",
+      "value": 18420,
+      "unit": "steps",
+      "dayKey": "2026-11-14",
+      "activityId": "act_00V"
+    }
+  ],
+  "nextBadge": { "id": "runs50", "have": 42, "need": 50, "unit": "workouts" },
+  "badges": { "earned": 9, "total": 24 }
+}

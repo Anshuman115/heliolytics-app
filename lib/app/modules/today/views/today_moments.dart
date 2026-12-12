@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
@@ -90,7 +91,10 @@ class TodayMomentsView extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const TdNav(active: NavTab.today),
+                  TdNav(
+                    active: NavTab.today,
+                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                  ),
                 ],
               ),
             ),

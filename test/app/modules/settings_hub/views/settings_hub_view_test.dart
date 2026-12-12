@@ -1,0 +1,81 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_copy.dart';
+import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_view.dart';
+
+import '../../../core/support/component_harness.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../settings_hub_test_support.dart';
+
+Future<void> _pump(WidgetTester tester, SettingsHubFixture fixture) async {
+  fixture.put();
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 760);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: SizedBox.fromSize(
+        size: const Size(360, 760),
+        child: themed(TdMode.light, TdDayState.on, const SettingsHubView()),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  tearDown(resetGetx);
+
+  testWidgets('the list draws the rows, the version and the all-set note', (
+    tester,
+  ) async {
+    await _pump(tester, SettingsHubFixture.list());
+
+    expect(find.text(SettingsHubCopy.allSet), findsOneWidget);
+    expect(
+      find.text(
+        SettingsHubCopy.preferencesValue(
+          units: 'metric',
+          timeFormat: '24h',
+          weekStart: 'monday',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('v1.0.2'), findsOneWidget);
+    expect(find.text(SettingsHubCopy.helpValue), findsOneWidget);
+    expect(find.text(SettingsHubCopy.noteAllSet), findsOneWidget);
+    expect(find.text(SettingsHubCopy.noteLoading), findsNothing);
+  });
+
+  testWidgets('a pending profile draws the loading skeletons', (tester) async {
+    await _pump(tester, SettingsHubFixture.loading());
+
+    expect(find.text(SettingsHubCopy.subReading), findsOneWidget);
+    expect(find.text(SettingsHubCopy.preferences), findsOneWidget);
+    expect(find.text(SettingsHubCopy.about), findsOneWidget);
+    expect(find.text(SettingsHubCopy.noteLoading), findsOneWidget);
+  });
+
+  testWidgets('a pending fix draws the warning word and note', (tester) async {
+    await _pump(tester, SettingsHubFixture.warning());
+
+    expect(find.text(SettingsHubCopy.fixOne), findsOneWidget);
+    expect(find.text(SettingsHubCopy.data), findsWidgets);
+    expect(find.text(SettingsHubCopy.noteOneFix), findsOneWidget);
+  });
+
+  testWidgets('a saved copy draws the offline banner and note', (tester) async {
+    await _pump(tester, SettingsHubFixture.offline());
+
+    expect(find.text(SettingsHubCopy.saved), findsOneWidget);
+    expect(find.text(SettingsHubCopy.offlineTitle), findsOneWidget);
+    expect(find.text(SettingsHubCopy.offlineSub), findsOneWidget);
+    expect(find.text(SettingsHubCopy.retry), findsOneWidget);
+    expect(find.text(SettingsHubCopy.noteOffline), findsOneWidget);
+  });
+}

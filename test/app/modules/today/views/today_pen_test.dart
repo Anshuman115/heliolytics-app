@@ -5,7 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 
@@ -15,6 +18,27 @@ import '../today_test_support.dart';
 Widget _screen(TodayFixture fixture) {
   Get.put(fixture.put());
   addTearDown(() => Get.delete<TodayController>(force: true));
+  return const TodayView();
+}
+
+/// The good morning page with one gesture on screen: a header swipe, a pull,
+/// a running sync or a stopped one.
+Widget _gesture({
+  double swipe = 0,
+  double pull = 0,
+  SyncRunSnapshot? run,
+  BandFailure? failure,
+}) {
+  final fixture = penGoodMorning();
+  if (run != null) fixture.syncRun = Rx(run);
+  if (failure != null) {
+    fixture.bandState = Rx(BandSessionSnapshot(failure: failure));
+  }
+  final controller = fixture.put();
+  Get.put(controller);
+  addTearDown(() => Get.delete<TodayController>(force: true));
+  if (swipe != 0) controller.headerSwipe.value = swipe;
+  if (pull != 0) controller.addSyncPull(pull);
   return const TodayView();
 }
 
@@ -41,6 +65,19 @@ void main() {
     '15-bluetooth-off': () => _screen(penBluetoothOff()),
     '16-body-section-loading': () => _screen(penBodyLoading()),
     '17-body-section-error': () => _screen(penBodyError()),
+  });
+  // Pen draws every gesture frame on a good day, though the sync failed
+  // export's theme metadata says off: the frame itself uses the on palette.
+  screenCaptureTests('today/gestures', dayState: TdDayState.on, {
+    '00-swipe-header': () => _gesture(swipe: 60),
+    '01-pull-to-sync': () => _gesture(pull: 60),
+    '04-pull-syncing': () => _gesture(
+      run: const SyncRunSnapshot(phase: SyncPhase.fetching, progressPct: 61),
+    ),
+    '05-sync-failed': () => _gesture(
+      run: const SyncRunSnapshot(outcome: SyncFailed('Strap out of range.')),
+      failure: BandFailure.unreachable,
+    ),
   });
   screenCaptureTests('today/evening', {
     '00-wind-down-in-35-min': () => _screen(penEveningWindDownSoon()),

@@ -1,0 +1,153 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/modules/sleep_edit/views/adjust_sleep_view.dart';
+
+import '../../../core/support/component_harness.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../sleep_edit_test_support.dart';
+
+Future<void> _pump(
+  WidgetTester tester,
+  AdjustSleepFixture fixture, {
+  TdMode mode = TdMode.light,
+  bool settle = true,
+}) async {
+  fixture.put();
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 864);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: SizedBox.fromSize(
+        size: const Size(360, 864),
+        child: themed(mode, TdDayState.on, const AdjustSleepView()),
+      ),
+    ),
+  );
+  if (settle) await tester.pumpAndSettle();
+}
+
+bool _saveDisabled(WidgetTester tester) {
+  final button = tester.widget<TdButton>(
+    find.widgetWithText(TdButton, 'Save').last,
+  );
+  return button.disabled;
+}
+
+Future<void> _loadAppFonts() async {
+  final manifest =
+      json.decode(await rootBundle.loadString('FontManifest.json'))
+          as List<dynamic>;
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final family = entry['family'] as String;
+    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
+      continue;
+    }
+    final loader = FontLoader(family);
+    for (final font
+        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
+void main() {
+  setUpAll(_loadAppFonts);
+  setUpAll(registerSleepEditFallbacks);
+  tearDown(resetGetx);
+
+  for (final mode in [TdMode.light, TdMode.dark]) {
+    testWidgets('the strap night shows its length and both handles (${mode.name})', (
+      tester,
+    ) async {
+      await _pump(tester, AdjustSleepFixture.trimBar(), mode: mode);
+
+      expect(find.text('7h 46m'), findsOneWidget);
+      expect(find.text('22:58 \u2192 06:44 asleep'), findsOneWidget);
+      expect(find.text('DRAG THE ENDS'), findsOneWidget);
+      expect(find.text('edited'), findsNothing);
+      expect(_saveDisabled(tester), isTrue);
+    });
+  }
+
+  testWidgets('a moved handle offers the save and names the strap times', (
+    tester,
+  ) async {
+    await _pump(tester, AdjustSleepFixture.trimming());
+
+    expect(find.text('edited'), findsOneWidget);
+    expect(find.text("Use the strap's times"), findsOneWidget);
+    expect(_saveDisabled(tester), isFalse);
+  });
+
+  testWidgets('a nap trims with its own pill and a shorter duration', (
+    tester,
+  ) async {
+    await _pump(tester, AdjustSleepFixture.nap());
+
+    expect(find.text('42m'), findsOneWidget);
+    expect(find.text('nap'), findsOneWidget);
+    expect(find.text('heart rate barely dropped'), findsOneWidget);
+  });
+
+  testWidgets('a wake before bed asks for the handles, not the length', (
+    tester,
+  ) async {
+    await _pump(tester, AdjustSleepFixture.invalid());
+
+    expect(find.text('Up is before bed'), findsOneWidget);
+    expect(find.text('check times'), findsOneWidget);
+    expect(find.text('Wake is before bed'), findsOneWidget);
+    expect(find.text('Move a handle to fix it.'), findsOneWidget);
+    expect(_saveDisabled(tester), isTrue);
+  });
+
+  testWidgets('a failed save keeps the edits and offers the retry', (
+    tester,
+  ) async {
+    await _pump(tester, AdjustSleepFixture.saveFailed());
+
+    expect(find.text("Couldn't save times"), findsOneWidget);
+    expect(find.text('No cloud. Edits kept.'), findsOneWidget);
+    expect(find.text('not saved'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('a saved night reports the score and stops offering the save', (
+    tester,
+  ) async {
+    await _pump(tester, AdjustSleepFixture.saved());
+
+    expect(find.textContaining('Times saved'), findsOneWidget);
+    expect(find.textContaining('85'), findsWidgets);
+    expect(find.text('edited'), findsOneWidget);
+    expect(_saveDisabled(tester), isTrue);
+  });
+
+  testWidgets('a night that did not arrive offers the retry', (tester) async {
+    await _pump(tester, AdjustSleepFixture.failed());
+
+    expect(find.text('Could not load'), findsOneWidget);
+    expect(find.text("Sleep times didn't arrive."), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('a waiting read draws the skeleton, not the handles', (
+    tester,
+  ) async {
+    await _pump(tester, AdjustSleepFixture.loading(), settle: false);
+    await tester.pump();
+
+    expect(find.text('7h 46m'), findsNothing);
+    expect(find.text('DRAG THE ENDS'), findsNothing);
+  });
+}

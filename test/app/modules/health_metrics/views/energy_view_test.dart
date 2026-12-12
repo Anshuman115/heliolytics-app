@@ -149,7 +149,9 @@ void main() {
 
       await tester.tap(find.text('Retry'));
       await tester.pump();
-      verify(() => fixture.energy.fetchDay(healthDayKey)).called(greaterThan(0));
+      verify(
+        () => fixture.energy.fetchDay(healthDayKey),
+      ).called(greaterThan(0));
     });
 
     testWidgets('${mode.name}: the saved copy says when it was saved', (

@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/app/modules/night/views/night_copy.dart';
+import 'package:heliolytics/app/modules/night/views/night_deleted.dart';
 import 'package:heliolytics/app/modules/night/views/night_empty.dart';
 import 'package:heliolytics/app/modules/night/views/night_error.dart';
 import 'package:heliolytics/app/modules/night/views/night_header.dart';
@@ -23,54 +24,41 @@ import 'package:heliolytics/app/modules/night/views/night_timeline.dart';
 /// Day details › Night: the sleep score, the stage timeline, the stage
 /// minutes, the night's signals, sleep stress and any naps.
 class NightView extends GetView<NightController> {
-  const NightView({super.key});
+  const NightView({super.key, String? tag}) : _tag = tag;
+
+  final String? _tag;
+
+  /// The tag of the Night controller this page draws; null finds the route's
+  /// own.
+  @override
+  String? get tag => _tag;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     return Obx(() {
       final state = controller.pageState;
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(TdSize.rScreen),
-        child: ColoredBox(
-          color: colors.bg,
-          child: DayTone(
-            state: controller.onState ? TdDayState.on : TdDayState.off,
-            child: _page(state),
-          ),
+      return TdScreen(
+        child: DayTone(
+          state: controller.onState ? TdDayState.on : TdDayState.off,
+          child: _page(state),
         ),
       );
     });
   }
 
-  Widget _page(NightPageState state) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      TdSize.sp16,
-      TdSize.sp18,
-      TdSize.sp16,
-      TdSize.sp16,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        NightHeader(controller: controller),
-        Expanded(
-          child: switch (state) {
-            NightPageState.loading => const SingleChildScrollView(
-              child: NightLoading(),
-            ),
-            NightPageState.error => SingleChildScrollView(
-              child: NightError(controller: controller),
-            ),
-            NightPageState.notWorn => SingleChildScrollView(
-              child: _empty(),
-            ),
-            _ => SingleChildScrollView(child: _night(state)),
-          },
-        ),
-      ],
-    ),
+  Widget _page(NightPageState state) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: TdSize.sp10,
+    children: [
+      NightHeader(controller: controller),
+      switch (state) {
+        NightPageState.loading => const NightLoading(),
+        NightPageState.error => NightError(controller: controller),
+        NightPageState.notWorn => _empty(),
+        NightPageState.deleted => NightDeleted(controller: controller),
+        _ => _night(state),
+      },
+    ],
   );
 
   Widget _empty() => Column(

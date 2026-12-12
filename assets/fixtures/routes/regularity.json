@@ -7,5 +7,9 @@
   "nights": [
     { "dayKey": "2026-12-05", "onset": "23:02", "wake": "06:31", "score": 78 },
     { "dayKey": "2026-12-04", "onset": "23:20", "wake": "06:48", "score": 70 }
+  ],
+  "series30": [
+    { "dayKey": "2026-11-07", "score": 74 },
+    { "dayKey": "2026-11-08", "score": 81 }
   ]
 }

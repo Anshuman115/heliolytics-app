@@ -3,9 +3,19 @@
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 
 /// The six states of the 20 px day dot.
 enum DotKind { good, fair, low, empty, today, pending }
+
+/// The dot a readiness band draws: good filled, fair ringed, low haloed and
+/// no band hollow.
+DotKind dotKindForBand(ReadinessBand? band) => switch (band) {
+  ReadinessBand.good => DotKind.good,
+  ReadinessBand.fair => DotKind.fair,
+  ReadinessBand.low => DotKind.low,
+  null => DotKind.empty,
+};
 
 /// The 30-day grid motif: a filled, ringed, haloed or hollow day dot.
 class TdDot extends StatelessWidget {

@@ -1,5 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import 'package:heliolytics/app/data/models/workout_session.dart';
+
 part 'workout_recording_seed.g.dart';
 
 /// One track point of the recording capability, at [atSec] seconds after the
@@ -84,12 +86,53 @@ class WorkoutRecordingLap {
   Map<String, dynamic> toJson() => _$WorkoutRecordingLapToJson(this);
 }
 
+/// One set, rep, round or period the recording capability has already
+/// marked, at [atSec] seconds after the workout started.
+@JsonSerializable()
+class WorkoutRecordingEvent {
+  const WorkoutRecordingEvent({
+    required this.type,
+    required this.n,
+    required this.atSec,
+    this.reps,
+    this.kg,
+    this.durationSec,
+  });
+
+  /// The kind of mark.
+  @JsonKey(fromJson: WorkoutEventType.fromWire)
+  final WorkoutEventType type;
+
+  /// The mark's ordinal, from 1.
+  final int n;
+
+  /// Seconds after the workout started when the mark was placed.
+  final int atSec;
+
+  /// Reps in the set, for a set event.
+  @JsonKey(includeIfNull: false)
+  final int? reps;
+
+  /// Weight in kilograms, for a set event.
+  @JsonKey(includeIfNull: false)
+  final int? kg;
+
+  /// How long the set or period ran, in seconds.
+  @JsonKey(includeIfNull: false)
+  final int? durationSec;
+
+  factory WorkoutRecordingEvent.fromJson(Map<String, dynamic> json) =>
+      _$WorkoutRecordingEventFromJson(json);
+
+  Map<String, dynamic> toJson() => _$WorkoutRecordingEventToJson(this);
+}
+
 /// `assets/fixtures/capabilities/workout-recording.json`: the phone values a
-/// live distance workout shows.
+/// live workout shows.
 ///
 /// This is a capability fixture, not a server route. Ticket 136 replaces the
-/// source with real GPS, pedometer, timer and energy readings; until then the
-/// recorder seeds every live workout from this file.
+/// source with real GPS, pedometer, timer, energy and heart-rate readings;
+/// until then the recorder seeds every live workout from this file.
 @JsonSerializable()
 class WorkoutRecordingSeed {
   const WorkoutRecordingSeed({
@@ -105,7 +148,14 @@ class WorkoutRecordingSeed {
     required this.stillSinceSec,
     required this.gps,
     required this.stepsEstimate,
+    this.startBpm,
+    this.peakBpm,
+    this.zoneMinutes = const <int>[],
+    this.exercise,
     this.laps = const <WorkoutRecordingLap>[],
+    this.events = const <WorkoutRecordingEvent>[],
+    this.peakHrByRound = const <WorkoutRoundPeak>[],
+    this.effort,
   });
 
   final int elapsedSec;
@@ -127,9 +177,37 @@ class WorkoutRecordingSeed {
   final WorkoutRecordingGps gps;
   final WorkoutRecordingSteps stepsEstimate;
 
+  /// The heart rate when the workout started, for the drop since then.
+  @JsonKey(includeIfNull: false)
+  final int? startBpm;
+
+  /// The workout's peak heart rate so far.
+  @JsonKey(includeIfNull: false)
+  final int? peakBpm;
+
+  /// Minutes spent in zones 1 to 5, in order.
+  @JsonKey(defaultValue: <int>[])
+  final List<int> zoneMinutes;
+
+  /// The exercise the demo strength plan runs, for example `Bench press`.
+  @JsonKey(includeIfNull: false)
+  final String? exercise;
+
   /// The completed laps, oldest first.
   @JsonKey(defaultValue: <WorkoutRecordingLap>[])
   final List<WorkoutRecordingLap> laps;
+
+  /// The sets, reps, rounds and periods already marked, oldest first.
+  @JsonKey(defaultValue: <WorkoutRecordingEvent>[])
+  final List<WorkoutRecordingEvent> events;
+
+  /// The peak heart rate of each round already finished, in order.
+  @JsonKey(defaultValue: <WorkoutRoundPeak>[])
+  final List<WorkoutRoundPeak> peakHrByRound;
+
+  /// The effort score the phone has computed so far.
+  @JsonKey(includeIfNull: false)
+  final int? effort;
 
   factory WorkoutRecordingSeed.fromJson(Map<String, dynamic> json) =>
       _$WorkoutRecordingSeedFromJson(json);

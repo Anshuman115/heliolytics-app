@@ -1,0 +1,145 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
+import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+
+const _day = '2026-12-01';
+
+class _MockTrendsService extends Mock implements TrendsService {}
+
+class _MockNotesService extends Mock implements NotesService {}
+
+NotesService _notes() {
+  final notes = _MockNotesService();
+  when(
+    () => notes.fetchDay(any()),
+  ).thenAnswer((_) async => const DayNotes(dayKey: _day));
+  return notes;
+}
+
+/// The shell route and a pushed page, so `open` has a stack to return to.
+Widget _app() => GetMaterialApp(
+  initialRoute: Routes.home,
+  getPages: [
+    GetPage<void>(name: Routes.home, page: () => const Text('shell')),
+    GetPage<void>(name: '/detail', page: () => const Text('detail')),
+  ],
+);
+
+TrendsController _putTrends(TrendsService service) {
+  final controller = TrendsController(
+    service,
+    notes: _notes(),
+    today: () => _day,
+    initialMetric: 'hrv',
+  );
+  Get.put<TrendsController>(controller, tag: ShellNavController.trendsTag);
+  return controller;
+}
+
+void main() {
+  tearDown(Get.reset);
+
+  test('go selects the tab in place', () {
+    final nav = ShellNavController();
+    expect(nav.tab.value, NavTab.today);
+
+    nav.go(NavTab.trends);
+    expect(nav.tab.value, NavTab.trends);
+
+    nav.go(NavTab.you);
+    expect(nav.tab.value, NavTab.you);
+  });
+
+  testWidgets('open from a pushed page returns to the shell and selects', (
+    tester,
+  ) async {
+    final nav = Get.put<ShellNavController>(ShellNavController());
+    await tester.pumpWidget(_app());
+
+    Get.toNamed<void>('/detail');
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, '/detail');
+
+    await nav.open(NavTab.you);
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.home);
+    expect(nav.tab.value, NavTab.you);
+  });
+
+  testWidgets('open Trends hands the metric and day to the tab controller', (
+    tester,
+  ) async {
+    final nav = Get.put<ShellNavController>(ShellNavController());
+    final service = _MockTrendsService();
+    when(
+      () => service.hrvDay(any()),
+    ).thenAnswer((_) async => const MetricDaySummary(dayKey: _day, value: 52));
+    when(
+      () => service.heartRateDay(any()),
+    ).thenAnswer((_) async => const MetricDaySummary(dayKey: _day, value: 68));
+    final trends = _putTrends(service);
+    await tester.pumpWidget(_app());
+
+    await nav.open(
+      NavTab.trends,
+      metric: 'continuous_hr',
+      dayKey: '2026-11-20',
+    );
+    await tester.pump();
+
+    expect(nav.tab.value, NavTab.trends);
+    expect(trends.metric.value, TrendsMetric.heartRate);
+    expect(trends.dayKey.value, '2026-11-20');
+    verify(() => service.heartRateDay('2026-11-20')).called(1);
+  });
+
+  testWidgets('an unknown metric id opens the unknown-metric frame', (
+    tester,
+  ) async {
+    final nav = Get.put<ShellNavController>(ShellNavController());
+    final service = _MockTrendsService();
+    when(
+      () => service.hrvDay(any()),
+    ).thenAnswer((_) async => const MetricDaySummary(dayKey: _day, value: 52));
+    final trends = _putTrends(service);
+    await tester.pumpWidget(_app());
+
+    await nav.open(NavTab.trends, metric: 'skin_temp_v2');
+
+    expect(trends.unknownMetric.value, isTrue);
+    expect(trends.unknownLinkName.value, 'skin_temp_v2');
+    expect(trends.screenState, TrendsScreenState.unknownMetric);
+  });
+
+  testWidgets('a trends link with no metric keeps the selection', (
+    tester,
+  ) async {
+    final nav = Get.put<ShellNavController>(ShellNavController());
+    final service = _MockTrendsService();
+    when(
+      () => service.hrvDay(any()),
+    ).thenAnswer((_) async => const MetricDaySummary(dayKey: _day, value: 52));
+    final trends = _putTrends(service);
+    await tester.pumpWidget(_app());
+    clearInteractions(service);
+
+    await nav.open(NavTab.trends);
+
+    expect(nav.tab.value, NavTab.trends);
+    expect(trends.metric.value, TrendsMetric.hrv);
+    verifyNever(() => service.hrvDay(any()));
+  });
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:heliolytics/app/modules/shell/bindings/shell_binding.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
 import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_apps_screen.dart';
@@ -29,13 +30,23 @@ import 'package:heliolytics/app/modules/day/views/day_view.dart';
 import 'package:heliolytics/app/modules/body/bindings/body_binding.dart';
 import 'package:heliolytics/app/modules/body/views/body_view.dart';
 import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_binding.dart';
-import 'package:heliolytics/app/modules/you/bindings/you_binding.dart';
-import 'package:heliolytics/app/modules/you/views/you_view.dart';
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
+import 'package:heliolytics/app/modules/profile_extras/bindings/profile_extras_binding.dart';
+import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_view.dart';
 import 'package:heliolytics/app/modules/cloud_api/bindings/cloud_api_binding.dart';
 import 'package:heliolytics/app/modules/cloud_api/views/cloud_api_view.dart';
 import 'package:heliolytics/app/modules/auth_key/bindings/auth_key_binding.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_settings_view.dart';
+import 'package:heliolytics/app/modules/settings_hub/bindings/settings_hub_binding.dart';
+import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_view.dart';
+import 'package:heliolytics/app/modules/preferences/bindings/preferences_binding.dart';
+import 'package:heliolytics/app/modules/preferences/views/preferences_view.dart';
+import 'package:heliolytics/app/modules/appearance/bindings/appearance_binding.dart';
+import 'package:heliolytics/app/modules/appearance/views/appearance_view.dart';
+import 'package:heliolytics/app/modules/hrv_detail/bindings/hrv_detail_binding.dart';
+import 'package:heliolytics/app/modules/hrv_detail/views/hrv_detail_view.dart';
+import 'package:heliolytics/app/modules/backup/bindings/backup_binding.dart';
+import 'package:heliolytics/app/modules/backup/views/backup_view.dart';
 import 'package:heliolytics/app/modules/night/bindings/night_binding.dart';
 import 'package:heliolytics/app/modules/night/views/night_view.dart';
 import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart';
@@ -43,9 +54,17 @@ import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_plan_binding.dart';
+import 'package:heliolytics/app/modules/sleep_plan/bindings/wake_buzz_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wind_down_reminder_binding.dart';
+import 'package:heliolytics/app/modules/sleep_plan/bindings/morning_summary_binding.dart';
+import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_goal_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_view.dart';
+import 'package:heliolytics/app/modules/sleep_plan/views/wake_buzz_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wind_down_reminder_view.dart';
+import 'package:heliolytics/app/modules/sleep_plan/views/morning_summary_view.dart';
+import 'package:heliolytics/app/modules/sleep_plan/views/sleep_goal_view.dart';
+import 'package:heliolytics/app/modules/sleep_score/bindings/sleep_score_binding.dart';
+import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_view.dart';
 import 'package:heliolytics/app/modules/stress/bindings/stress_binding.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
 import 'package:heliolytics/app/modules/all_metrics/bindings/all_metrics_binding.dart';
@@ -54,18 +73,54 @@ import 'package:heliolytics/app/modules/today/bindings/your_week_binding.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_view.dart';
 import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
+import 'package:heliolytics/app/modules/goals/bindings/goals_and_bests_binding.dart';
+import 'package:heliolytics/app/modules/goals/bindings/goals_binding.dart';
+import 'package:heliolytics/app/modules/goals/views/goals_and_bests_view.dart';
+import 'package:heliolytics/app/modules/goals/views/goals_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/active_minutes_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/energy_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/floors_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/habit_age_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/heart_points_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/on_your_feet_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/compare_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/regularity_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/time_to_recover_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/distance_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/night_vitals_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/recovery_contributors_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/vo2_max_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/your_normal_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/active_minutes_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/energy_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/floors_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/habit_age_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/heart_points_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/on_your_feet_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/compare_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/regularity_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/time_to_recover_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/distance_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/night_vitals_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/recovery_contributors_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/vo2_max_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
-import 'package:heliolytics/app/modules/trends/bindings/trends_binding.dart';
-import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
+import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/sport_chooser_binding.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_distance_view.dart';
+import 'package:heliolytics/app/modules/workouts/views/live_modes_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
+import 'package:heliolytics/app/modules/sleep_edit/bindings/adjust_sleep_binding.dart';
+import 'package:heliolytics/app/modules/sleep_edit/bindings/delete_sleep_binding.dart';
+import 'package:heliolytics/app/modules/sleep_edit/views/adjust_sleep_view.dart';
+import 'package:heliolytics/app/modules/sleep_edit/views/delete_sleep_view.dart';
+import 'package:heliolytics/app/modules/sleep_edit/views/deleted_sleep_view.dart';
+import 'package:heliolytics/app/routes/middlewares/route_params_middleware.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -76,11 +131,15 @@ abstract final class AppPages {
     _page(Routes.auth, () => const AuthKeyView(), binding: SetupBinding()),
     _page(Routes.intro, () => const WelcomeView(), binding: SetupBinding()),
     _page(Routes.profile, () => const ProfileScreen()),
-    _page(Routes.you, () => const YouView(), binding: YouBinding()),
     _page(
       Routes.profileEdit,
       () => const ProfileEditView(),
       binding: ProfileEditBinding(),
+    ),
+    _page(
+      Routes.profileExtras,
+      () => const ProfileExtrasView(),
+      binding: ProfileExtrasBinding(),
     ),
     _page(Routes.strap, () => const StrapView(), binding: StrapBinding()),
     _page(
@@ -89,11 +148,62 @@ abstract final class AppPages {
       binding: SleepPlanBinding(),
     ),
     _page(
+      Routes.sleepAdjust,
+      () => const AdjustSleepView(),
+      binding: AdjustSleepBinding(),
+    ),
+    // The delete sheet is drawn over the Night page it was opened from, so
+    // the route keeps the page beneath it alive and adds no transition.
+    GetPage<void>(
+      name: Routes.sleepDelete,
+      page: () => const DeleteSleepView(),
+      binding: DeleteSleepBinding(),
+      opaque: false,
+      transition: Transition.noTransition,
+      middlewares: [
+        SetupGateMiddleware(),
+        RouteParamsMiddleware(Routes.sleepDelete),
+      ],
+    ),
+    _page(
+      Routes.sleepDeleted,
+      () => const DeletedSleepView(),
+      binding: DeleteSleepBinding(),
+    ),
+    _page(
       Routes.windDown,
       () => const WindDownReminderView(),
       binding: WindDownReminderBinding(),
     ),
-    _page(Routes.home, () => const HelioShell()),
+    _page(
+      Routes.sleepWakeBuzz,
+      () => const WakeBuzzView(),
+      binding: WakeBuzzBinding(),
+    ),
+    _page(
+      Routes.sleepMorning,
+      () => const MorningSummaryView(),
+      binding: MorningSummaryBinding(),
+    ),
+    // The goal sheet is drawn over the Sleep plan page it was opened from,
+    // so the route keeps the page beneath it alive and adds no transition.
+    GetPage<void>(
+      name: Routes.sleepGoal,
+      page: () => const SleepGoalView(),
+      binding: SleepGoalBinding(),
+      opaque: false,
+      transition: Transition.noTransition,
+      middlewares: [
+        SetupGateMiddleware(),
+        RouteParamsMiddleware(Routes.sleepGoal),
+      ],
+    ),
+    _page(
+      Routes.sleepScore,
+      () => const SleepScoreView(),
+      binding: SleepScoreBinding(),
+    ),
+    _page(Routes.home, () => const HelioShell(), binding: ShellBinding()),
     _page(
       Routes.recoveryPattern,
       () => const RecoveryView(),
@@ -112,6 +222,11 @@ abstract final class AppPages {
       binding: NightBinding(),
     ),
     _page(
+      Routes.hrvPattern,
+      () => const HrvDetailView(),
+      binding: HrvDetailBinding(),
+    ),
+    _page(
       Routes.stressPattern,
       () => const StressView(),
       binding: StressBinding(),
@@ -121,12 +236,72 @@ abstract final class AppPages {
       () => const EnergyView(),
       binding: EnergyBinding(),
     ),
+    _page(Routes.healthSteps, () => const StepsView(), binding: StepsBinding()),
     _page(
-      Routes.healthSteps,
-      () => const StepsView(),
-      binding: StepsBinding(),
+      Routes.healthHeartPoints,
+      () => const HeartPointsView(),
+      binding: HeartPointsBinding(),
     ),
-    _page(Routes.trends, () => const TrendsView(), binding: TrendsBinding()),
+    _page(
+      Routes.healthActiveMinutes,
+      () => const ActiveMinutesView(),
+      binding: ActiveMinutesBinding(),
+    ),
+    _page(
+      Routes.healthFloors,
+      () => const FloorsView(),
+      binding: FloorsBinding(),
+    ),
+    _page(
+      Routes.healthOnYourFeet,
+      () => const OnYourFeetView(),
+      binding: OnYourFeetBinding(),
+    ),
+    _page(
+      Routes.healthRegularity,
+      () => const RegularityView(),
+      binding: RegularityBinding(),
+    ),
+    _page(
+      Routes.healthVo2Max,
+      () => const Vo2MaxView(),
+      binding: Vo2MaxBinding(),
+    ),
+    _page(
+      Routes.healthDistance,
+      () => const DistanceView(),
+      binding: DistanceBinding(),
+    ),
+    _page(
+      Routes.healthYourNormal,
+      () => const YourNormalView(),
+      binding: YourNormalBinding(),
+    ),
+    _page(
+      Routes.healthCompare,
+      () => const CompareView(),
+      binding: CompareBinding(),
+    ),
+    _page(
+      Routes.healthTimeToRecover,
+      () => const TimeToRecoverView(),
+      binding: TimeToRecoverBinding(),
+    ),
+    _page(
+      Routes.healthRecoveryContributors,
+      () => const RecoveryContributorsView(),
+      binding: RecoveryContributorsBinding(),
+    ),
+    _page(
+      Routes.healthNightVitals,
+      () => const NightVitalsView(),
+      binding: NightVitalsBinding(),
+    ),
+    _page(
+      Routes.healthHabitAge,
+      () => const HabitAgeView(),
+      binding: HabitAgeBinding(),
+    ),
     _page(
       Routes.editToday,
       () => EditTodayView(onClose: () => Get.back<void>()),
@@ -141,6 +316,18 @@ abstract final class AppPages {
       Routes.yourWeek,
       () => const YourWeekView(),
       binding: YourWeekBinding(),
+    ),
+    _page(
+      Routes.goals,
+      () => const GoalsView(),
+      binding: GoalsBinding(),
+      opaque: false,
+      transition: Transition.noTransition,
+    ),
+    _page(
+      Routes.goalsBests,
+      () => const GoalsAndBestsView(),
+      binding: GoalsAndBestsBinding(),
     ),
     _page(
       Routes.workoutSportChooser,
@@ -158,6 +345,11 @@ abstract final class AppPages {
       binding: LiveDistanceBinding(),
     ),
     _page(
+      Routes.workoutLiveModes,
+      () => const LiveModesView(),
+      binding: LiveModesBinding(),
+    ),
+    _page(
       Routes.cloudApi,
       () => const CloudApiView(),
       binding: CloudApiBinding(),
@@ -167,6 +359,22 @@ abstract final class AppPages {
       () => const AuthKeySettingsView(),
       binding: AuthKeyBinding(),
     ),
+    _page(
+      Routes.settings,
+      () => const SettingsHubView(),
+      binding: SettingsHubBinding(),
+    ),
+    _page(
+      Routes.preferences,
+      () => const PreferencesView(),
+      binding: PreferencesBinding(),
+    ),
+    _page(
+      Routes.appearance,
+      () => const AppearanceView(),
+      binding: AppearanceBinding(),
+    ),
+    _page(Routes.backup, () => const BackupView(), binding: BackupBinding()),
     _page(Routes.settingsLogs, () => const AppLogsScreen()),
     _page(Routes.settingsBandAlerts, () => const BandAlertsSettingsScreen()),
     _page(Routes.settingsDiagnostics, () => const DiagnosticsScreen()),
@@ -218,10 +426,14 @@ abstract final class AppPages {
     String name,
     Widget Function() page, {
     Bindings? binding,
+    bool opaque = true,
+    Transition? transition,
   }) => GetPage(
     name: name,
     page: page,
     binding: binding,
-    middlewares: [SetupGateMiddleware()],
+    opaque: opaque,
+    transition: transition,
+    middlewares: [SetupGateMiddleware(), RouteParamsMiddleware(name)],
   );
 }

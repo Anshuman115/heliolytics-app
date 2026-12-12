@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
@@ -15,7 +16,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
-import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 /// The Stress page states Pen draws.
 enum StressPageState {
@@ -152,7 +153,8 @@ class StressController extends GetxController {
     await load();
   }
 
-  void openTrends() => Get.toNamed('${Routes.trends}?metric=stress');
+  void openTrends() =>
+      Get.find<ShellNavController>().open(NavTab.trends, metric: 'stress');
 
   Future<void> _readNotes() async {
     try {

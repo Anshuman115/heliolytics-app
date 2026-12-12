@@ -7,6 +7,15 @@
     { "kind": "workout", "label": "Outdoor run", "points": 11, "refId": "act_01J" },
     { "kind": "walking", "label": "Walking", "points": 3 }
   ],
+  "days7": [
+    { "dayKey": "2026-11-30", "points": 12 },
+    { "dayKey": "2026-12-01", "points": 9 },
+    { "dayKey": "2026-12-02", "points": 8 },
+    { "dayKey": "2026-12-03", "points": 14 },
+    { "dayKey": "2026-12-04", "points": 11 },
+    { "dayKey": "2026-12-05", "points": 18 },
+    { "dayKey": "2026-12-06", "points": 14 }
+  ],
   "series30": [
     { "dayKey": "2026-11-07", "total7": 74 },
     { "dayKey": "2026-11-08", "total7": 79 }

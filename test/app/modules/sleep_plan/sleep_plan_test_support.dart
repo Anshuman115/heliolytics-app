@@ -3,10 +3,12 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/morning_summary.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/goals_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
@@ -16,6 +18,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 
 /// The day both controllers run on: a Saturday, so today's night has no
@@ -26,6 +29,8 @@ const String sleepToday = '2026-12-05';
 const String sleepFriday = '2026-12-04';
 
 class MockSleepService extends Mock implements SleepService {}
+
+class MockGoalsService extends Mock implements GoalsService {}
 
 class MockProfileService extends Mock implements ProfileService {}
 
@@ -61,6 +66,8 @@ class MemoryKeyStore implements AuthKeyStore {
 SleepPlan planFixture({
   bool set = true,
   int? sleepNeedMin = 480,
+  int? targetMin,
+  SleepTargetSource? targetSource,
   String? wakeWeekday = '06:30',
   String? wakeWeekend = '08:00',
   String? daysMask = '1111100',
@@ -70,6 +77,8 @@ SleepPlan planFixture({
   String? bedtime = '22:45',
 }) => SleepPlan(
   sleepNeedMin: sleepNeedMin,
+  targetMin: targetMin,
+  targetSource: targetSource,
   wakeWeekday: wakeWeekday,
   wakeWeekend: wakeWeekend,
   daysMask: daysMask,
@@ -93,18 +102,65 @@ UserProfileDetails profileFixture({
   DateTime? birthDate,
   int? sleepNeedMin = 480,
   String? sleepNeedSource = 'age',
+  int? sleepNeedAgeRangeMin,
+  int? sleepNeedAgeRangeMax,
 }) => UserProfileDetails(
   birthDate: birthDate ?? DateTime.utc(1990, 4, 12),
   sleepNeedMin: sleepNeedMin,
   sleepNeedSource: sleepNeedSource,
+  sleepNeedAgeRangeMin: sleepNeedAgeRangeMin,
+  sleepNeedAgeRangeMax: sleepNeedAgeRangeMax,
 );
 
 DayNotes notesFixture([String? line]) => DayNotes(
   dayKey: sleepToday,
   notes: line == null
       ? const {}
-      : {'sleep.sleep-plan': line, 'sleep.wind-down-reminder': line},
+      : {
+          'sleep.sleep-plan': line,
+          'sleep.wind-down-reminder': line,
+          'sleep.wake-buzz': line,
+          'sleep.morning-summary': line,
+        },
 );
+
+/// A night as the morning summary route serves it; Pen's hit the plan frame
+/// by default.
+MorningSummary morningSummaryFixture({
+  String dayKey = sleepToday,
+  String? bedPlan = '22:45',
+  String? wakePlan = '06:30',
+  int? needMin = 450,
+  String? bedActual = '22:52',
+  String? wakeActual = '06:44',
+  int? asleepMin = 466,
+  int? bedDeltaMin = 7,
+  int? wakeDeltaMin = 14,
+  MorningSummaryAlarm? alarm,
+  int? streak = 3,
+}) => MorningSummary(
+  dayKey: dayKey,
+  plan: MorningSummaryPlan(bed: bedPlan, wake: wakePlan, sleepNeedMin: needMin),
+  actual: MorningSummaryActual(
+    bed: bedActual,
+    wake: wakeActual,
+    asleepMin: asleepMin,
+  ),
+  deltas: MorningSummaryDeltas(bedMin: bedDeltaMin, wakeMin: wakeDeltaMin),
+  alarm:
+      alarm ??
+      MorningSummaryAlarm(
+        firedAt: DateTime.utc(2026, 12, 5, 1, 0),
+        skipped: false,
+        stoppedAt: DateTime.utc(2026, 12, 5, 1, 1),
+        stopTaps: 1,
+      ),
+  streak: streak,
+);
+
+/// A wake buzz storage over an in-memory key store.
+Future<WakeBuzzStorage> wakeBuzzStorage([MemoryKeyStore? store]) =>
+    WakeBuzzStorage(store ?? MemoryKeyStore()).init();
 
 DayMetric dayMetricFixture(
   String dayKey, {

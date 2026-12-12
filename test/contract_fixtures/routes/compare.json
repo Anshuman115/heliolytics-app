@@ -1,0 +1,192 @@
+{
+  "range": "month",
+  "metrics": [
+    "hrv",
+    "sleepScore"
+  ],
+  "sharedDays": 30,
+  "movedTogetherDays": 23,
+  "link": "strong",
+  "series": [
+    {
+      "dayKey": "2026-11-01",
+      "a": 40,
+      "b": 62,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-02",
+      "a": 47,
+      "b": 75,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-03",
+      "a": 54,
+      "b": 88,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-04",
+      "a": null,
+      "b": 74,
+      "state": "mixed"
+    },
+    {
+      "dayKey": "2026-11-05",
+      "a": null,
+      "b": 87,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-06",
+      "a": 41,
+      "b": 73,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-07",
+      "a": 48,
+      "b": 86,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-08",
+      "a": 55,
+      "b": null,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-09",
+      "a": 45,
+      "b": 85,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-10",
+      "a": 52,
+      "b": 71,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-11",
+      "a": 42,
+      "b": 84,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-12",
+      "a": 49,
+      "b": null,
+      "state": "mixed"
+    },
+    {
+      "dayKey": "2026-11-13",
+      "a": 56,
+      "b": 83,
+      "state": "apart"
+    },
+    {
+      "dayKey": "2026-11-14",
+      "a": null,
+      "b": 69,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-15",
+      "a": 53,
+      "b": 82,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-16",
+      "a": 43,
+      "b": 68,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-17",
+      "a": 50,
+      "b": 81,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-18",
+      "a": 40,
+      "b": null,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-19",
+      "a": 47,
+      "b": 80,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-20",
+      "a": 54,
+      "b": 66,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-21",
+      "a": 44,
+      "b": 79,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-22",
+      "a": 51,
+      "b": 65,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-23",
+      "a": null,
+      "b": 78,
+      "state": "mixed"
+    },
+    {
+      "dayKey": "2026-11-24",
+      "a": 48,
+      "b": 64,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-25",
+      "a": 55,
+      "b": 77,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-26",
+      "a": 45,
+      "b": 63,
+      "state": "apart"
+    },
+    {
+      "dayKey": "2026-11-27",
+      "a": 52,
+      "b": 76,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-28",
+      "a": 42,
+      "b": null,
+      "state": "mixed"
+    },
+    {
+      "dayKey": "2026-11-29",
+      "a": 49,
+      "b": 75,
+      "state": "together"
+    },
+    {
+      "dayKey": "2026-11-30",
+      "a": 51,
+      "b": 70,
+      "state": "together"
+    }
+  ]
+}

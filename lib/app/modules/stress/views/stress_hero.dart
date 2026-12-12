@@ -242,10 +242,10 @@ class _ZoneLabels extends StatelessWidget {
       color: colors.dim,
       height: 11 / TdSize.fsTiny,
     );
-    return LayoutBuilder(
-      builder: (context, constraints) => SizedBox(
-        height: 12,
-        child: Stack(
+    return SizedBox(
+      height: 12,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Stack(
           children: [
             Positioned(
               left: 0,

@@ -20,8 +20,10 @@ import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dar
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
+import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_distance_view.dart';
+import 'package:heliolytics/app/modules/workouts/views/live_modes_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -141,6 +143,45 @@ void main() {
 
     expect(live.binding, isA<LiveDistanceBinding>());
     expect(live.page(), isA<LiveDistanceView>());
+  });
+
+  test('the live modes route draws the modes view over its own binding', () {
+    final live = page(Routes.workoutLiveModes);
+
+    expect(live.binding, isA<LiveModesBinding>());
+    expect(live.page(), isA<LiveModesView>());
+  });
+
+  testWidgets('a sport that is not a distance one opens the modes route', (
+    tester,
+  ) async {
+    start();
+    await tester.pumpWidget(
+      app(
+        initialRoute: '/start',
+        pages: [
+          page(Routes.workoutReady),
+          GetPage<void>(
+            name: Routes.workoutLiveModes,
+            page: () => const Text('modes stub'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Get.toNamed<void>(
+      Routes.workoutReady,
+      parameters: {Routes.sportParam: 'rowing_machine'},
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Start rowing'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('modes stub'), findsOneWidget);
+    expect(Get.parameters[Routes.sportParam], 'rowing_machine');
+    expect(harness.savedSetup, isNotNull);
   });
 
   testWidgets('the sport pill opens the chooser in change mode', (

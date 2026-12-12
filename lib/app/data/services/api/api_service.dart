@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get/get.dart' hide Response;
 
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
@@ -95,29 +96,30 @@ class ApiService extends GetxService {
     return SignedRequest.get(_policy.resolve(origin, path, query: query));
   }
 
-  Future<SignedRequest> buildJsonPut(
-    String path,
-    Map<String, dynamic> body,
-  ) async {
+  /// A signed write with [method] and its JSON [body], or with no body at all
+  /// when [body] is null. PUT, POST and PATCH send their edit as JSON; DELETE
+  /// sends none.
+  Future<SignedRequest> buildWrite(
+    String path, {
+    required String method,
+    Map<String, dynamic>? body,
+  }) async {
     final origin = await requireOrigin();
-    return SignedRequest.json(
-      _policy.resolve(origin, path),
-      utf8.encode(jsonEncode(body)),
+    return SignedRequest(
+      method: method,
+      uri: _policy.resolve(origin, path),
+      body: body == null ? Uint8List(0) : utf8.encode(jsonEncode(body)),
+      contentType: body == null ? '' : 'application/json',
     );
   }
 
+  Future<SignedRequest> buildJsonPut(String path, Map<String, dynamic> body) =>
+      buildWrite(path, method: 'PUT', body: body);
+
   Future<SignedRequest> buildJsonPost(
     String path,
-    Map<String, dynamic> body,
-  ) async {
-    final origin = await requireOrigin();
-    return SignedRequest(
-      method: 'POST',
-      uri: _policy.resolve(origin, path),
-      body: utf8.encode(jsonEncode(body)),
-      contentType: 'application/json',
-    );
-  }
+    Map<String, dynamic>? body,
+  ) => buildWrite(path, method: 'POST', body: body);
 
   Future<SignedRequest> buildMultipart(
     String path, {
@@ -225,7 +227,11 @@ class ApiService extends GetxService {
   }
 
   /// Reads a required JSON list under [key], or reports a malformed response.
-  List<dynamic> requireList(Map<String, dynamic> data, String key, String path) {
+  List<dynamic> requireList(
+    Map<String, dynamic> data,
+    String key,
+    String path,
+  ) {
     final value = data[key];
     if (value is List) return List<dynamic>.from(value);
     throw ApiException.malformed(
@@ -253,14 +259,54 @@ class ApiService extends GetxService {
   /// replace this.
   bool demo = demoMode;
 
+  /// Route and capability fixtures exist only in debug builds and tests.
+  /// Tests set this to false to model a release or profile build.
+  bool fixturesAllowed = kDebugMode;
+
   /// Like [getJsonObject], but a route the server has not registered (404 with
-  /// no error body) returns the bundled [fixture] instead. Every other failure
-  /// is rethrown unchanged. In demo mode a route without demo data uses the
-  /// same [fixture].
+  /// no error object) returns the bundled [fixture] instead. Every other
+  /// failure is rethrown unchanged. In demo mode a route without demo data
+  /// uses the same [fixture].
   Future<Map<String, dynamic>> getJsonObjectOrFixture(
     String path, {
     Map<String, String>? query,
     required String fixture,
+  }) => readOrFixture(
+    path,
+    query: query,
+    fixture: fixture,
+    read: () => getJsonObject(path, query: query),
+  );
+
+  /// The same demo rule for a POST, but a POST never falls back to the
+  /// bundled [fixture] outside demo mode: a write must not report a success
+  /// the server did not send.
+  Future<Map<String, dynamic>> postJsonObjectOrFixture(
+    String path, {
+    Map<String, dynamic>? body,
+    required String fixture,
+  }) => readOrFixture(
+    path,
+    fixture: fixture,
+    write: true,
+    read: () async {
+      final request = await buildJsonPost(path, body);
+      return decodeJsonObject(path, await send(request, await requireApiKey()));
+    },
+  );
+
+  /// The fixture rule every route the server does not serve yet follows: in
+  /// demo mode the demo file for [path] is read first, then a 404 without an
+  /// error object returns the bundled [fixture]. Every other failure is
+  /// rethrown unchanged. Outside demo mode a fixture is only allowed for a
+  /// read in a build where [fixturesAllowed] is true, and only for a bare 404
+  /// with no structured error object; a [write] never falls back.
+  Future<Map<String, dynamic>> readOrFixture(
+    String path, {
+    Map<String, String>? query,
+    required String fixture,
+    required Future<Map<String, dynamic>> Function() read,
+    bool write = false,
   }) async {
     if (demo) {
       try {
@@ -270,9 +316,13 @@ class ApiService extends GetxService {
       }
     }
     try {
-      return await getJsonObject(path, query: query);
+      return await read();
     } on ApiException catch (error) {
-      if (error.type == ApiFailureType.notFound && error.code == null) {
+      if (error.type == ApiFailureType.notFound &&
+          error.code == null &&
+          error.message == null &&
+          fixturesAllowed &&
+          !write) {
         return fixtures.route(fixture);
       }
       rethrow;
@@ -319,5 +369,5 @@ class ApiService extends GetxService {
   }
 
   Future<Map<String, dynamic>> capabilityFixture(String name) =>
-      fixtures.capability(name);
+      gatedCapability(fixtures, name, allowed: fixturesAllowed);
 }

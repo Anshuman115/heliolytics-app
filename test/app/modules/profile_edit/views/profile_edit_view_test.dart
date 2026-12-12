@@ -6,14 +6,21 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/profile_edit/controllers/profile_edit_controller.dart';
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_copy.dart';
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
+import 'package:heliolytics/app/modules/profile_extras/bindings/profile_extras_binding.dart';
+import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -220,5 +227,38 @@ void main() {
 
     expect(find.text(ProfileEditCopy.nameHint), findsOneWidget);
     expect(find.text('?'), findsOneWidget);
+  });
+
+  testWidgets('the extras row opens Profile extras', (tester) async {
+    ProfileEditFixture.filled().put();
+    final extras = MockProfileService();
+    when(
+      () => extras.fetchProfile(),
+    ).thenAnswer((_) async => const UserProfileDetails());
+    Get.put<ProfileService>(extras);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: '/start',
+        getPages: [
+          GetPage<void>(name: '/start', page: () => const ProfileEditView()),
+          GetPage<void>(
+            name: Routes.profileExtras,
+            page: () => const ProfileExtrasView(),
+            binding: ProfileExtrasBinding(),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(ProfileEditCopy.extras));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.profileExtras);
+    expect(find.byType(ProfileExtrasView), findsOneWidget);
   });
 }

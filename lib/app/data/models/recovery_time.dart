@@ -17,6 +17,7 @@ class RecoveryTime {
     this.readyAt,
     this.workoutId,
     this.recovered,
+    this.windowHours,
   });
 
   /// The Asia/Kolkata day the values are read for.
@@ -34,6 +35,10 @@ class RecoveryTime {
   /// The workout whose recovery sets the current value.
   @JsonKey(includeIfNull: false)
   final String? workoutId;
+
+  /// Length of the window in hours, which is the workout's recovery hours.
+  @JsonKey(includeIfNull: false)
+  final int? windowHours;
 
   /// True when the newest workout no longer needs recovery time; null when no
   /// workout sets a recovery.

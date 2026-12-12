@@ -45,12 +45,14 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
 
 /// The Today page states Pen draws (`today/today`, `today/evening` and
@@ -95,6 +97,10 @@ enum TodayVitalStatus { missing, low, high, within }
 
 /// The body card caption: a missing value wins over an off value.
 enum TodayBodySummary { allNormal, off, missing }
+
+/// Why a pull to sync stopped: the strap could not be reached, or another
+/// failure. The view picks its copy from it.
+enum TodaySyncFailure { outOfRange, other }
 
 /// One body card cell: the vital, its number as Pen writes it and where it
 /// sits against the user's band.
@@ -415,6 +421,15 @@ class TodayController extends GetxController {
   Timer? _clockTimer;
   bool _syncOnRadioReady = false;
   int _generation = 0;
+
+  /// True from the moment a sync entry claims it until its run ends. A pull,
+  /// a button tap and Retry share it, so only one Bluetooth read and one run
+  /// start.
+  bool _syncEntryBusy = false;
+
+  /// True when the last run threw instead of publishing an outcome, so the
+  /// page still shows its failed state.
+  bool _syncThrew = false;
 
   @override
   void onInit() {
@@ -1000,6 +1015,19 @@ class TodayController extends GetxController {
   /// `Mon 30 Nov` for the top bar.
   String get title => _formatDay(selectedDayKey.value, _titleFormat);
 
+  /// The title of the day a header swipe would land on: the day before for a
+  /// drag to the right, the day after for a drag to the left. Today has no day
+  /// after it, so a left drag keeps the title still.
+  String get swipeTargetTitle {
+    final dx = headerSwipe.value;
+    if (dx == 0) return title;
+    if (dx > 0) {
+      return _formatDay(shiftDayKey(selectedDayKey.value, -1), _titleFormat);
+    }
+    if (isTodaySelected) return title;
+    return _formatDay(shiftDayKey(selectedDayKey.value, 1), _titleFormat);
+  }
+
   /// `Sat 28` for the recovery card's day chip.
   String get displayedShortDay => _formatDay(displayedDayKey, _shortDayFormat);
 
@@ -1216,24 +1244,133 @@ class TodayController extends GetxController {
 
   Future<void> goToToday() => selectDay(todayKey);
 
-  /// Syncs when Bluetooth is on; otherwise opens the Bluetooth dialog.
+  /// Moves the page one day back. The header swipe and arrow use it.
+  Future<void> showPreviousDay() =>
+      selectDay(shiftDayKey(selectedDayKey.value, -1));
+
+  /// Moves the page one day forward. Today has no next day, so it stays.
+  Future<void> showNextDay() async {
+    if (isTodaySelected) return;
+    await selectDay(shiftDayKey(selectedDayKey.value, 1));
+  }
+
+  /// Syncs when Bluetooth is on; otherwise opens the Bluetooth dialog. The
+  /// entry is claimed before the radio is asked, so a second pull, a button
+  /// tap or Retry while it is in flight does nothing.
   Future<void> syncNow() async {
-    BandRadioState? radio;
+    if (!_claimSyncEntry()) return;
     try {
-      radio = await _band.bluetoothState();
-    } catch (error) {
-      AppLogger.instance.log(
-        'Today Bluetooth read failed',
-        tag: 'today',
-        error: error,
-      );
+      BandRadioState? radio;
+      try {
+        radio = await _band.bluetoothState();
+      } catch (error) {
+        AppLogger.instance.log(
+          'Today Bluetooth read failed',
+          tag: 'today',
+          error: error,
+        );
+      }
+      bluetoothState.value = radio;
+      if (radio == BandRadioState.off) {
+        bluetoothPromptOpen.value = true;
+        return;
+      }
+      await _runSync();
+    } finally {
+      _releaseSyncEntry();
     }
-    bluetoothState.value = radio;
-    if (radio == BandRadioState.off) {
-      bluetoothPromptOpen.value = true;
-      return;
+  }
+
+  /// Starts the same sync the strip's Sync now button runs.
+  Future<void> pullToSync() => syncNow();
+
+  /// True while a sync run is going, so the page can show its progress and a
+  /// second pull starts nothing.
+  bool get syncRunning => _sync.run.value.isRunning;
+
+  /// Claims the one sync entry. False when a pull, a tap or Retry already
+  /// holds it.
+  bool _claimSyncEntry() {
+    if (_syncEntryBusy) return false;
+    _syncEntryBusy = true;
+    return true;
+  }
+
+  void _releaseSyncEntry() => _syncEntryBusy = false;
+
+  /// How far the page has been pulled down for a sync, in logical pixels.
+  final syncPull = 0.0.obs;
+
+  /// Pull depth that arms the release, in logical pixels.
+  static const double pullSyncThreshold = 56;
+
+  /// True once a pull has gone deep enough for a release to sync.
+  bool get pullArmed => syncPull.value >= pullSyncThreshold;
+
+  /// Adds to the pull while the finger moves down.
+  void addSyncPull(double delta) {
+    if (delta <= 0) return;
+    syncPull.value = (syncPull.value + delta).clamp(0.0, 120.0);
+  }
+
+  /// Ends a pull: past the threshold it syncs, otherwise the page springs
+  /// back. A run already going keeps going and nothing starts twice.
+  Future<void> releaseSyncPull() async {
+    final pulled = syncPull.value;
+    syncPull.value = 0;
+    if (pulled < pullSyncThreshold || syncRunning) return;
+    await pullToSync();
+  }
+
+  /// The header swipe in progress, in logical pixels. Positive drags right,
+  /// toward the day before.
+  final headerSwipe = 0.0.obs;
+
+  /// Swipe length that changes the day, in logical pixels.
+  static const double headerSwipeThreshold = 40;
+
+  void startHeaderSwipe() => headerSwipe.value = 0;
+
+  void moveHeaderSwipe(double delta) => headerSwipe.value += delta;
+
+  /// Ends a header swipe: past the threshold it moves one day, and today has
+  /// no day after it.
+  Future<void> endHeaderSwipe() async {
+    final dx = headerSwipe.value;
+    headerSwipe.value = 0;
+    if (dx >= headerSwipeThreshold) {
+      await showPreviousDay();
+    } else if (dx <= -headerSwipeThreshold) {
+      await showNextDay();
     }
-    await _runSync();
+  }
+
+  /// Retries a stopped sync through the same entry.
+  Future<void> retrySync() => syncNow();
+
+  /// How far the current run has got, 0 to 100.
+  int get syncProgressPct => _sync.run.value.progressPct;
+
+  /// Dots Pen fills of the ten under the syncing card, one per ten per cent.
+  static const int syncDotCount = 10;
+
+  /// Filled dots of [syncDotCount] for the current progress.
+  int get syncDots =>
+      (syncProgressPct ~/ 10).clamp(0, syncDotCount);
+
+  /// Why the last run failed, or null when it did not. A strap that could not
+  /// be reached is outOfRange; every other failure is other. A run that threw
+  /// before the service published an outcome is other too.
+  TodaySyncFailure? get syncFailed {
+    final outcome = _sync.run.value.outcome;
+    if (outcome is! SyncFailed) {
+      return _syncThrew ? TodaySyncFailure.other : null;
+    }
+    final failure = _band.snapshot.value.failure;
+    if (failure == BandFailure.unreachable || failure == BandFailure.linkLost) {
+      return TodaySyncFailure.outOfRange;
+    }
+    return TodaySyncFailure.other;
   }
 
   void dismissBluetoothPrompt() => bluetoothPromptOpen.value = false;
@@ -1256,12 +1393,27 @@ class TodayController extends GetxController {
   }
 
   Future<void> _runSync() async {
+    _syncThrew = false;
     try {
       await _sync.connect();
     } catch (error) {
+      // The service logs its own failures; this catch covers one thrown before
+      // it published an outcome, so the page still draws its failed state.
+      _syncThrew = true;
       AppLogger.instance.log('Today sync failed', tag: 'today', error: error);
     }
     await load();
+  }
+
+  /// Starts the sync the radio's ready signal asked for, through the same
+  /// single entry as a pull and the button.
+  Future<void> _runSyncWhenReady() async {
+    if (!_claimSyncEntry()) return;
+    try {
+      await _runSync();
+    } finally {
+      _releaseSyncEntry();
+    }
   }
 
   void _listenToBluetooth() {
@@ -1272,7 +1424,7 @@ class TodayController extends GetxController {
           bluetoothState.value = state;
           if (state == BandRadioState.ready && _syncOnRadioReady) {
             _syncOnRadioReady = false;
-            unawaited(_runSync());
+            unawaited(_runSyncWhenReady());
           }
         },
         onError: (Object error) {

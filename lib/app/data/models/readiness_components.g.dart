@@ -12,6 +12,23 @@ ReadinessContributor _$ReadinessContributorFromJson(
   name: json['name'] as String,
   value: (json['value'] as num?)?.toDouble(),
   delta: (json['delta'] as num?)?.toDouble(),
+  x: (json['x'] as num?)?.toDouble(),
+  center: (json['center'] as num?)?.toDouble(),
+  sd: (json['sd'] as num?)?.toDouble(),
+  n: (json['n'] as num?)?.toInt(),
+  nights: (json['nights'] as num?)?.toInt(),
+  z: (json['z'] as num?)?.toDouble(),
+  sub: (json['sub'] as num?)?.toDouble(),
+  weight: (json['weight'] as num?)?.toDouble(),
+  points: (json['points'] as num?)?.toDouble(),
+  series7: (json['series7'] as List<dynamic>?)
+      ?.map((e) => (e as num?)?.toDouble())
+      .toList(),
+  effect: $enumDecodeNullable(
+    _$ContributorEffectEnumMap,
+    json['effect'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
 );
 
 Map<String, dynamic> _$ReadinessContributorToJson(
@@ -20,6 +37,24 @@ Map<String, dynamic> _$ReadinessContributorToJson(
   'name': instance.name,
   'value': instance.value,
   'delta': instance.delta,
+  'x': ?instance.x,
+  'center': ?instance.center,
+  'sd': ?instance.sd,
+  'n': ?instance.n,
+  'nights': ?instance.nights,
+  'z': ?instance.z,
+  'sub': ?instance.sub,
+  'weight': ?instance.weight,
+  'points': ?instance.points,
+  'series7': ?instance.series7,
+  'effect': ?_$ContributorEffectEnumMap[instance.effect],
+};
+
+const _$ContributorEffectEnumMap = {
+  ContributorEffect.helping: 'helping',
+  ContributorEffect.normal: 'normal',
+  ContributorEffect.holdingBackALittle: 'holdingBackALittle',
+  ContributorEffect.holdingBack: 'holdingBack',
 };
 
 ReadinessComponents _$ReadinessComponentsFromJson(Map<String, dynamic> json) {

@@ -37,8 +37,22 @@ class RegularityNight {
   Map<String, dynamic> toJson() => _$RegularityNightToJson(this);
 }
 
+/// One night of the 30-night score strip: the night and its regularity score.
+@JsonSerializable()
+class RegularityNightScore {
+  const RegularityNightScore({required this.dayKey, this.score});
+
+  final String dayKey;
+  final int? score;
+
+  factory RegularityNightScore.fromJson(Map<String, dynamic> json) =>
+      _$RegularityNightScoreFromJson(json);
+
+  Map<String, dynamic> toJson() => _$RegularityNightScoreToJson(this);
+}
+
 /// `GET /api/regularity?date=YYYY-MM-DD`: the Sleep Regularity Index for the
-/// last seven nights and the nights it was built from.
+/// last seven nights, the nights behind it and the 30-night score strip.
 @JsonSerializable()
 class RegularityDay {
   const RegularityDay({
@@ -48,6 +62,7 @@ class RegularityDay {
     this.minNights = 5,
     this.usual,
     this.nights = const [],
+    this.series30 = const [],
   });
 
   final String dayKey;
@@ -59,8 +74,14 @@ class RegularityDay {
   @JsonKey(defaultValue: 5)
   final int minNights;
   final RegularityUsual? usual;
+
+  /// The seven nights the bed-and-wake chart draws.
   @JsonKey(defaultValue: <RegularityNight>[])
   final List<RegularityNight> nights;
+
+  /// The last 30 nights' scores, oldest first, for the 30-night strip.
+  @JsonKey(defaultValue: <RegularityNightScore>[])
+  final List<RegularityNightScore> series30;
 
   factory RegularityDay.fromJson(Map<String, dynamic> json) =>
       _$RegularityDayFromJson(json);

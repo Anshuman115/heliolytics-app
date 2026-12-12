@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart';
 
 /// Demo data for screen review without a server, from
 /// `--dart-define=HELIO_DEMO=true`: every API read comes from
-/// `assets/fixtures/demo/`. Never on in a release build.
-const bool demoMode = bool.fromEnvironment('HELIO_DEMO') && !kReleaseMode;
+/// `assets/fixtures/demo/`. Never on in a release or profile build.
+const bool demoMode = bool.fromEnvironment('HELIO_DEMO') && kDebugMode;
 
 /// Optional API origin seed from `--dart-define=API_URL=...` at build time.
 /// The API key is never seeded: it is entered through secure settings.

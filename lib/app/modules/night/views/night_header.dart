@@ -10,13 +10,25 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/app/modules/night/views/night_copy.dart';
 import 'package:heliolytics/app/modules/night/views/night_style.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Night page's title bar: back, the screen name, the calendar and info
 /// buttons, and the adjust sleep entry.
+///
+/// Pen names Adjust sleep as the night's one entry, so the pencil opens Sleep
+/// times with the main session's id; a night whose id did not arrive keeps
+/// the pencil inert.
 class NightHeader extends StatelessWidget {
   const NightHeader({super.key, required this.controller});
 
   final NightController controller;
+
+  /// Opens Sleep times on the night's main session.
+  void _openAdjust(BuildContext context) {
+    final id = controller.sessionId;
+    if (id == null) return;
+    Get.toNamed<void>(Routes.adjustSleep(id, controller.dayKey));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +69,7 @@ class NightHeader extends StatelessWidget {
           TdIconButton(icon: TdIcons.info, onPressed: () {}),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () {},
+            onTap: () => _openAdjust(context),
             child: Container(
               width: TdSize.sp32,
               height: TdSize.sp32,

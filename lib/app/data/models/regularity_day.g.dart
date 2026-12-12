@@ -31,6 +31,17 @@ Map<String, dynamic> _$RegularityNightToJson(RegularityNight instance) =>
       'score': instance.score,
     };
 
+RegularityNightScore _$RegularityNightScoreFromJson(
+  Map<String, dynamic> json,
+) => RegularityNightScore(
+  dayKey: json['dayKey'] as String,
+  score: (json['score'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$RegularityNightScoreToJson(
+  RegularityNightScore instance,
+) => <String, dynamic>{'dayKey': instance.dayKey, 'score': instance.score};
+
 RegularityDay _$RegularityDayFromJson(Map<String, dynamic> json) =>
     RegularityDay(
       dayKey: json['dayKey'] as String,
@@ -45,6 +56,13 @@ RegularityDay _$RegularityDayFromJson(Map<String, dynamic> json) =>
               ?.map((e) => RegularityNight.fromJson(e as Map<String, dynamic>))
               .toList() ??
           [],
+      series30:
+          (json['series30'] as List<dynamic>?)
+              ?.map(
+                (e) => RegularityNightScore.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          [],
     );
 
 Map<String, dynamic> _$RegularityDayToJson(RegularityDay instance) =>
@@ -55,4 +73,5 @@ Map<String, dynamic> _$RegularityDayToJson(RegularityDay instance) =>
       'minNights': instance.minNights,
       'usual': instance.usual?.toJson(),
       'nights': instance.nights.map((e) => e.toJson()).toList(),
+      'series30': instance.series30.map((e) => e.toJson()).toList(),
     };

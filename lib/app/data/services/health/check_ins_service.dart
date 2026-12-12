@@ -1,5 +1,6 @@
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// The day's check-in from `GET /api/check-ins` and its answer write.
@@ -26,7 +27,7 @@ class CheckInsService extends ApiService {
   /// Stores [score] as the answer for [dayKey]. The same call edits an answer
   /// already stored. Any 2xx outcome counts as saved.
   Future<void> save(String dayKey, int score) async {
-    final writePath = '$path/$dayKey';
+    final writePath = '$path/${ApiPath.day(dayKey)}';
     final request = await buildJsonPut(writePath, {'score': score});
     final response = await send(request, await requireApiKey());
     final status = response.statusCode;

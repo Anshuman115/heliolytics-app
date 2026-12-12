@@ -35,6 +35,7 @@ class ReadyView extends GetView<ReadyController> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.td;
     return Obx(() {
       final state = controller.state;
       final frame = _frame(state);
@@ -45,52 +46,34 @@ class ReadyView extends GetView<ReadyController> {
       final banner = _banner(state);
       Widget page = Stack(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(TdSize.rScreen),
-            child: Builder(
-              builder: (context) {
-                final colors = context.td;
-                return ColoredBox(
-                  color: colors.bg,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      TdSize.sp16,
-                      TdSize.sp18,
-                      TdSize.sp16,
-                      TdSize.sp16,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: TdSize.sp10,
-                      children: [
-                        ReadyHeader(controller: controller),
-                        if (banner != null) banner,
-                        _tabs(state),
-                        if (frame == ReadyPageState.gamePeriods) _periodTabs(),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: TdSize.sp10,
-                              children: _content(state),
-                            ),
-                          ),
-                        ),
-                        if (state == ReadyPageState.intervalsSaved)
-                          const TdToast(
-                            icon: TdIcons.check,
-                            label: ReadyCopy.intervalsSaved,
-                          ),
-                        TdButton(
-                          label: _startLabel(state),
-                          icon: TdIcons.play,
-                          onPressed: controller.beginWorkout,
-                        ),
-                      ],
-                    ),
+          TdScreen(
+            bottom: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp10,
+              children: [
+                if (state == ReadyPageState.intervalsSaved)
+                  const TdToast(
+                    icon: TdIcons.check,
+                    label: ReadyCopy.intervalsSaved,
                   ),
-                );
-              },
+                TdButton(
+                  label: _startLabel(state),
+                  icon: TdIcons.play,
+                  onPressed: controller.beginWorkout,
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp10,
+              children: [
+                ReadyHeader(controller: controller),
+                if (banner != null) banner,
+                _tabs(state),
+                if (frame == ReadyPageState.gamePeriods) _periodTabs(),
+                ..._content(state),
+              ],
             ),
           ),
           if (showSheet)
@@ -98,10 +81,8 @@ class ReadyView extends GetView<ReadyController> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: controller.closeSaveSheet,
-                child: Builder(
-                  builder: (context) => ColoredBox(
-                    color: context.td.onac.withValues(alpha: 0.45),
-                  ),
+                child: ColoredBox(
+                  color: colors.onac.withValues(alpha: 0.45),
                 ),
               ),
             ),

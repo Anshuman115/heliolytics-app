@@ -68,6 +68,35 @@ Map<String, dynamic> _$WorkoutRecordingLapToJson(
   WorkoutRecordingLap instance,
 ) => <String, dynamic>{'sec': instance.sec};
 
+WorkoutRecordingEvent _$WorkoutRecordingEventFromJson(
+  Map<String, dynamic> json,
+) => WorkoutRecordingEvent(
+  type: WorkoutEventType.fromWire(json['type']),
+  n: (json['n'] as num).toInt(),
+  atSec: (json['atSec'] as num).toInt(),
+  reps: (json['reps'] as num?)?.toInt(),
+  kg: (json['kg'] as num?)?.toInt(),
+  durationSec: (json['durationSec'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$WorkoutRecordingEventToJson(
+  WorkoutRecordingEvent instance,
+) => <String, dynamic>{
+  'type': _$WorkoutEventTypeEnumMap[instance.type]!,
+  'n': instance.n,
+  'atSec': instance.atSec,
+  'reps': ?instance.reps,
+  'kg': ?instance.kg,
+  'durationSec': ?instance.durationSec,
+};
+
+const _$WorkoutEventTypeEnumMap = {
+  WorkoutEventType.set: 'set',
+  WorkoutEventType.rep: 'rep',
+  WorkoutEventType.round: 'round',
+  WorkoutEventType.period: 'period',
+};
+
 WorkoutRecordingSeed _$WorkoutRecordingSeedFromJson(
   Map<String, dynamic> json,
 ) => WorkoutRecordingSeed(
@@ -85,11 +114,32 @@ WorkoutRecordingSeed _$WorkoutRecordingSeedFromJson(
   stepsEstimate: WorkoutRecordingSteps.fromJson(
     json['stepsEstimate'] as Map<String, dynamic>,
   ),
+  startBpm: (json['startBpm'] as num?)?.toInt(),
+  peakBpm: (json['peakBpm'] as num?)?.toInt(),
+  zoneMinutes:
+      (json['zoneMinutes'] as List<dynamic>?)
+          ?.map((e) => (e as num).toInt())
+          .toList() ??
+      [],
+  exercise: json['exercise'] as String?,
   laps:
       (json['laps'] as List<dynamic>?)
           ?.map((e) => WorkoutRecordingLap.fromJson(e as Map<String, dynamic>))
           .toList() ??
       [],
+  events:
+      (json['events'] as List<dynamic>?)
+          ?.map(
+            (e) => WorkoutRecordingEvent.fromJson(e as Map<String, dynamic>),
+          )
+          .toList() ??
+      [],
+  peakHrByRound:
+      (json['peakHrByRound'] as List<dynamic>?)
+          ?.map((e) => WorkoutRoundPeak.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
+  effort: (json['effort'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$WorkoutRecordingSeedToJson(
@@ -107,5 +157,12 @@ Map<String, dynamic> _$WorkoutRecordingSeedToJson(
   'stillSinceSec': instance.stillSinceSec,
   'gps': instance.gps.toJson(),
   'stepsEstimate': instance.stepsEstimate.toJson(),
+  'startBpm': ?instance.startBpm,
+  'peakBpm': ?instance.peakBpm,
+  'zoneMinutes': instance.zoneMinutes,
+  'exercise': ?instance.exercise,
   'laps': instance.laps.map((e) => e.toJson()).toList(),
+  'events': instance.events.map((e) => e.toJson()).toList(),
+  'peakHrByRound': instance.peakHrByRound.map((e) => e.toJson()).toList(),
+  'effort': ?instance.effort,
 };

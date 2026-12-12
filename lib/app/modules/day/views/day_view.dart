@@ -12,6 +12,7 @@ import 'package:heliolytics/app/modules/day/views/day_error_content.dart';
 import 'package:heliolytics/app/modules/day/views/day_loaded_content.dart';
 import 'package:heliolytics/app/modules/day/views/day_loading_content.dart';
 import 'package:heliolytics/app/modules/day/views/day_strain_sheet.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 /// Day details › Day: the load hero, the day's signals and activities, the
 /// weekly load, and the strain sheet over the loaded page.
@@ -26,37 +27,27 @@ class DayView extends GetView<DayController> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(TdSize.rScreen),
-            child: ColoredBox(
-              color: colors.bg,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  TdSize.sp16,
-                  TdSize.sp18,
-                  TdSize.sp16,
-                  TdSize.sp16,
+          TdScreen(
+            child: Column(
+              spacing: TdSize.sp10,
+              children: [
+                TdTopBar(
+                  kind: TopBarKind.dayStart,
+                  title: controller.title,
+                  status: _statusText(controller),
+                  statusMuted: controller.statusKind == DayStatusKind.syncing,
+                  statusDotColor: switch (controller.pageState) {
+                    DayPageState.loading => colors.dim,
+                    DayPageState.error => colors.ac,
+                    _ => null,
+                  },
                 ),
-                child: Column(
-                  spacing: TdSize.sp10,
-                  children: [
-                    TdTopBar(
-                      kind: TopBarKind.dayStart,
-                      title: controller.title,
-                      status: _statusText(controller),
-                      statusMuted:
-                          controller.statusKind == DayStatusKind.syncing,
-                      statusDotColor: switch (controller.pageState) {
-                        DayPageState.loading => colors.dim,
-                        DayPageState.error => colors.ac,
-                        _ => null,
-                      },
-                    ),
-                    Expanded(child: _content(controller)),
-                    const TdNav(active: NavTab.today),
-                  ],
+                Expanded(child: _content(controller)),
+                TdNav(
+                  active: NavTab.today,
+                  onTap: (tab) => Get.find<ShellNavController>().open(tab),
                 ),
-              ),
+              ],
             ),
           ),
           if (open) ...[

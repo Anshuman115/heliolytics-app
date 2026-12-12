@@ -1,0 +1,370 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart' show ThemeMode;
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/unit_formatters.dart';
+import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/distance_day.dart';
+import 'package:heliolytics/app/data/models/number_style.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
+import 'package:heliolytics/app/data/services/storage/theme_service.dart';
+
+/// The Preferences states Pen draws, in priority order.
+enum PreferencesPageState {
+  loading,
+  unitsMetric,
+  unitsImperial,
+  timeFormat,
+  weekStart,
+  saved,
+  saveFailed,
+}
+
+/// Which section's chips the hero describes.
+enum PreferencesSection { units, timeFormat, weekStart }
+
+/// What the last save reported.
+enum PreferencesSaveStatus { idle, saving, saved, failed }
+
+/// You & settings › Preferences: the units, clock and week start chips, their
+/// previews and the save back to the profile.
+///
+/// The page state priority is: loading, the draft's section, saved (the
+/// transient report of a save), save failed (Retry offered). The section
+/// follows the chip the user last tapped, and starts on UNITS.
+class PreferencesController extends GetxController {
+  PreferencesController({
+    required ProfileService profile,
+    required HealthMetricsService metrics,
+    required DailyMetricsService daily,
+    required SleepService sleep,
+    required NumberStyleStorage numberStyle,
+    required ThemeService theme,
+    DateTime Function()? now,
+    String Function()? today,
+  }) : _profile = profile,
+       _metrics = metrics,
+       _daily = daily,
+       _sleep = sleep,
+       _numberStyle = numberStyle,
+       _theme = theme,
+       _now = now ?? DateTime.now,
+       _today = today ?? todayDayKey;
+
+  /// The days the WEEK STARTS strip draws, Pen's one-week window.
+  static const int weekLength = 7;
+
+  /// The units the chips offer, in frame order.
+  static const List<String> unitOptions = ['metric', 'imperial'];
+
+  /// The clock formats the chips offer. `24h` comes first, as Pen draws it.
+  static const List<String> timeFormatOptions = ['24h', '12h'];
+
+  /// The week starts the chips offer, Monday first.
+  static const List<String> weekStartOptions = ['monday', 'sunday', 'saturday'];
+
+  final ProfileService _profile;
+  final HealthMetricsService _metrics;
+  final DailyMetricsService _daily;
+  final SleepService _sleep;
+  final NumberStyleStorage _numberStyle;
+  final ThemeService _theme;
+  final DateTime Function() _now;
+  final String Function() _today;
+
+  final Rx<LoadStatus> loadStatus = LoadStatus.loading.obs;
+  final Rx<PreferencesSaveStatus> saveStatus = PreferencesSaveStatus.idle.obs;
+
+  /// The draft the chips edit; Save sends exactly these three values.
+  final RxString units = unitOptions.first.obs;
+  final RxString timeFormat = timeFormatOptions.first.obs;
+  final RxString weekStart = weekStartOptions.first.obs;
+
+  final Rx<PreferencesSection> section = PreferencesSection.units.obs;
+
+  final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
+  final Rxn<DistanceDay> distance = Rxn<DistanceDay>();
+  final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
+
+  /// The last week's daily summaries, read for the WEEK STARTS strip.
+  final RxList<DayMetric> weekHistory = <DayMetric>[].obs;
+
+  @override
+  void onInit() {
+    super.onInit();
+    unawaited(load());
+  }
+
+  /// Reads the profile choices, today's distance and the plan's wake time.
+  ///
+  /// Only the profile decides whether the choices loaded; the distance and
+  /// the plan fill their previews and log a failure without failing the
+  /// screen. A failed profile read leaves the draft on its defaults so the
+  /// chips can still be edited.
+  Future<void> load() async {
+    loadStatus.value = LoadStatus.loading;
+    saveStatus.value = PreferencesSaveStatus.idle;
+    await Future.wait([
+      _readProfile(),
+      _readDistance(),
+      _readPlan(),
+      _readWeek(),
+    ]);
+  }
+
+  Future<void> _readProfile() async {
+    try {
+      final details = await _profile.fetchProfile();
+      profile.value = details;
+      units.value = _known(details.units, unitOptions) ?? unitOptions.first;
+      timeFormat.value =
+          _known(details.timeFormat, timeFormatOptions) ??
+          timeFormatOptions.first;
+      weekStart.value =
+          _known(details.weekStart, weekStartOptions) ?? weekStartOptions.first;
+      loadStatus.value = LoadStatus.ready;
+    } on ApiException catch (error) {
+      loadStatus.value = error.type == ApiFailureType.notConfigured
+          ? LoadStatus.notConfigured
+          : LoadStatus.failed;
+      AppLogger.instance.log(
+        'Preferences load failed',
+        tag: 'preferences',
+        error: error,
+      );
+    } catch (error) {
+      loadStatus.value = LoadStatus.failed;
+      AppLogger.instance.log(
+        'Preferences load failed',
+        tag: 'preferences',
+        error: error,
+      );
+    }
+  }
+
+  Future<void> _readDistance() async {
+    try {
+      distance.value = await _metrics.fetchDistance(_today());
+    } catch (error) {
+      AppLogger.instance.log(
+        'Preferences distance failed',
+        tag: 'preferences',
+        error: error,
+      );
+    }
+  }
+
+  Future<void> _readPlan() async {
+    try {
+      plan.value = await _sleep.fetchPlan();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Preferences plan failed',
+        tag: 'preferences',
+        error: error,
+      );
+    }
+  }
+
+  Future<void> _readWeek() async {
+    try {
+      weekHistory.assignAll(
+        await _daily.fetchRange(
+          from: shiftDayKey(_today(), -(weekLength - 1)),
+          to: _today(),
+        ),
+      );
+    } catch (error) {
+      AppLogger.instance.log(
+        'Preferences week failed',
+        tag: 'preferences',
+        error: error,
+      );
+    }
+  }
+
+  /// The seven day keys of the draft week that holds today, starting at the
+  /// draft week start. Future days are included with no summary.
+  List<String> get weekDayKeys {
+    final today = _today();
+    final int shift;
+    try {
+      shift = _daysSinceStart(dayKeyToDate(today).weekday);
+    } on FormatException {
+      return const [];
+    }
+    final keys = <String>[];
+    var key = shiftDayKey(today, -shift);
+    for (var i = 0; i < weekLength; i++) {
+      keys.add(key);
+      key = shiftDayKey(key, 1);
+    }
+    return keys;
+  }
+
+  /// Today's position in [weekDayKeys], or -1 when the key cannot be read.
+  int get weekTodayIndex => weekDayKeys.indexOf(_today());
+
+  /// The readiness band the strip fills for [dayKey], or null when the day is
+  /// in the future or has no reading.
+  ReadinessBand? bandFor(String dayKey) {
+    for (final day in weekHistory) {
+      if (day.dayKey == dayKey) return day.readinessBand;
+    }
+    return null;
+  }
+
+  /// The page state Pen names, in a fixed priority order: the save report
+  /// first, then the load, then the section the chips last changed.
+  PreferencesPageState get pageState {
+    if (saveStatus.value == PreferencesSaveStatus.saved) {
+      return PreferencesPageState.saved;
+    }
+    if (saveStatus.value == PreferencesSaveStatus.failed) {
+      return PreferencesPageState.saveFailed;
+    }
+    if (loadStatus.value == LoadStatus.loading) {
+      return PreferencesPageState.loading;
+    }
+    return switch (section.value) {
+      PreferencesSection.units =>
+        imperial
+            ? PreferencesPageState.unitsImperial
+            : PreferencesPageState.unitsMetric,
+      PreferencesSection.timeFormat => PreferencesPageState.timeFormat,
+      PreferencesSection.weekStart => PreferencesPageState.weekStart,
+    };
+  }
+
+  bool get imperial => units.value == 'imperial';
+
+  bool get hour24 => timeFormat.value != '12h';
+
+  bool get saving => saveStatus.value == PreferencesSaveStatus.saving;
+
+  /// Save is offered after a load and never twice at once.
+  bool get canSave => loadStatus.value != LoadStatus.loading && !saving;
+
+  /// The style the Appearance row summarises; the choice itself is edited on
+  /// the Appearance screen.
+  NumberStyle get numberStyle => _numberStyle.style.value;
+
+  /// The theme the Appearance row summarises.
+  ThemeMode get themeMode => _theme.mode.value;
+
+  /// The UNITS section's line: `cm · kg · km` or `ft · lb · mi`.
+  String get unitsSummaryLine => unitsSummary(imperial: imperial);
+
+  /// The hero's preview of the profile in the draft units, such as
+  /// `178 cm · 72 kg · 4.2 km`. Missing values and a missing distance leave
+  /// their part out.
+  String get unitsPreview {
+    final parts = [
+      formatHeight(profile.value?.heightCm, imperial: imperial),
+      formatWeight(profile.value?.weightKg, imperial: imperial),
+      formatDistance(distance.value?.totalM, imperial: imperial),
+    ].where((part) => part != '—');
+    return parts.isEmpty ? '—' : parts.join(' · ');
+  }
+
+  /// The phone clock now in the draft format: `22:58` or `10:58 pm`.
+  String get clockPreview => formatClock(_now(), hour24: hour24);
+
+  /// The plan's wake time for today's day type, or null without a plan.
+  String? get wakeTime {
+    final plan = this.plan.value;
+    if (plan == null) return null;
+    final DateTime day;
+    try {
+      day = dayKeyToDate(_today());
+    } on FormatException {
+      return plan.wakeWeekday;
+    }
+    return day.weekday >= DateTime.saturday
+        ? plan.wakeWeekend
+        : plan.wakeWeekday;
+  }
+
+  /// The plan's wake time in the draft format: `6:44 am` or `06:44`.
+  String get wakePreview => formatPlanClock(wakeTime, hour24: hour24);
+
+  void selectUnits(String value) {
+    final known = _known(value, unitOptions);
+    if (known == null) return;
+    units.value = known;
+    section.value = PreferencesSection.units;
+    _clearSaveStatus();
+  }
+
+  void selectTimeFormat(String value) {
+    final known = _known(value, timeFormatOptions);
+    if (known == null) return;
+    timeFormat.value = known;
+    section.value = PreferencesSection.timeFormat;
+    _clearSaveStatus();
+  }
+
+  void selectWeekStart(String value) {
+    final known = _known(value, weekStartOptions);
+    if (known == null) return;
+    weekStart.value = known;
+    section.value = PreferencesSection.weekStart;
+    _clearSaveStatus();
+  }
+
+  /// Sends the draft to the profile. A failure keeps the draft as it is and
+  /// offers [retry].
+  Future<void> save() async {
+    if (!canSave) return;
+    saveStatus.value = PreferencesSaveStatus.saving;
+    try {
+      await _profile.submitPreferences(
+        units: units.value,
+        timeFormat: timeFormat.value,
+        weekStart: weekStart.value,
+      );
+      saveStatus.value = PreferencesSaveStatus.saved;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Preferences save failed',
+        tag: 'preferences',
+        error: error,
+      );
+      saveStatus.value = PreferencesSaveStatus.failed;
+    }
+  }
+
+  /// Re-sends the kept draft after a failed save.
+  Future<void> retry() async {
+    if (saveStatus.value != PreferencesSaveStatus.failed) return;
+    await save();
+  }
+
+  void _clearSaveStatus() {
+    if (saveStatus.value != PreferencesSaveStatus.saving) {
+      saveStatus.value = PreferencesSaveStatus.idle;
+    }
+  }
+
+  /// Days from the draft week start to [weekday].
+  int _daysSinceStart(int weekday) => switch (weekStart.value) {
+    'sunday' => weekday % 7,
+    'saturday' => (weekday + 1) % 7,
+    _ => weekday - 1,
+  };
+
+  static String? _known(String? value, List<String> options) =>
+      options.contains(value) ? value : null;
+}

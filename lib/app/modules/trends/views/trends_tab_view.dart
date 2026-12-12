@@ -12,11 +12,12 @@ import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
-/// The Trends page as the shell's Health tab shows it.
+/// The Trends page as the shell's Trends tab shows it.
 ///
-/// The route owns an untagged controller; this tab keeps its own under a tag
-/// so a trends page opened later never picks it up.
+/// The tab keeps its own controller under the shell's trends tag, so a link
+/// from another screen reaches this selection.
 class TrendsTabView extends StatefulWidget {
   const TrendsTabView({super.key});
 
@@ -25,7 +26,7 @@ class TrendsTabView extends StatefulWidget {
 }
 
 class _TrendsTabViewState extends State<TrendsTabView> {
-  static const String _tag = 'trends-tab';
+  static const String _tag = ShellNavController.trendsTag;
 
   final TrendsController _controller = TrendsController(
     TrendsService(

@@ -7,10 +7,12 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -21,6 +23,9 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 enum NightPageState {
   loading,
   error,
+
+  /// Pen draws a deleted night as dashes and a note, not as the night.
+  deleted,
   notWorn,
   cutTimeline,
   noTimeline,
@@ -31,15 +36,43 @@ enum NightPageState {
 
 /// One stage bar on the night timeline, as fractions of the track width.
 class NightBar {
-  const NightBar({
-    required this.kind,
-    required this.left,
-    required this.width,
-  });
+  const NightBar({required this.kind, required this.left, required this.width});
 
   final SleepStageKind kind;
   final double left;
   final double width;
+}
+
+/// One load's request and its timeout. The timer belongs to the load that
+/// started it, so a reply or a timeout from an older load never cancels a
+/// newer load's timer.
+class _NightRead {
+  _NightRead(Duration timeout) {
+    _timer = Timer(timeout, () {
+      if (!_waiting.isCompleted) {
+        _waiting.completeError(TimeoutException('night load timed out'));
+      }
+    });
+  }
+
+  final Completer<SleepDaySummary> _waiting = Completer<SleepDaySummary>();
+  late final Timer _timer;
+
+  Future<SleepDaySummary> get future => _waiting.future;
+
+  /// Settles this load with [night], cancelling only its own timer.
+  void complete(SleepDaySummary night) {
+    _timer.cancel();
+    if (!_waiting.isCompleted) _waiting.complete(night);
+  }
+
+  /// Settles this load with [error], cancelling only its own timer.
+  void fail(Object error, StackTrace stack) {
+    _timer.cancel();
+    if (!_waiting.isCompleted) _waiting.completeError(error, stack);
+  }
+
+  void cancel() => _timer.cancel();
 }
 
 /// Day details › Night: the night's score, its stage timeline, the stage
@@ -49,9 +82,13 @@ class NightController extends GetxController {
     required this.dayKey,
     required TrendsService trends,
     required NotesService notes,
+    required SleepService sleep,
+    DateTime Function()? now,
     this.timeout = const Duration(seconds: 15),
   }) : _trends = trends,
-       _notes = notes;
+       _notes = notes,
+       _sleep = sleep,
+       _now = now ?? DateTime.now;
 
   /// The slot for the broken night hand note.
   static const String noteSlot = 'day-details.t4-night';
@@ -66,12 +103,24 @@ class NightController extends GetxController {
 
   final TrendsService _trends;
   final NotesService _notes;
+  final SleepService _sleep;
+  final DateTime Function() _now;
+
+  StreamSubscription<String>? _changes;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
 
-  Timer? _guard;
+  _NightRead? _read;
   final Rxn<SleepDaySummary> summary = Rxn<SleepDaySummary>();
+
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
+
+  /// This day's entry in the deleted list while its restore window is open.
+  final Rxn<DeletedSleep> deletedSleep = Rxn<DeletedSleep>();
+
+  /// The id of the night's main session, as the sleep routes name it. It
+  /// comes from the same read as the summary; null when the server sent none.
+  String? get sessionId => summary.value?.mainSession?.id;
 
   /// The server's broken night note, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
@@ -79,53 +128,83 @@ class NightController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _changes = _sleep.changes.listen((dayKey) {
+      if (dayKey != this.dayKey) return;
+      unawaited(load());
+    });
     unawaited(load());
   }
 
-  /// Reads the night's summary and its hand note.
+  /// Bumped by every [load]; a read that finishes after a newer one started
+  /// writes nothing, so two quick edits can never leave the older night shown.
+  int _generation = 0;
+
+  /// Reads the night's summary and its hand note. The deleted list is read
+  /// only when the night has no main session, the one case it can change.
   Future<void> load() async {
+    final generation = ++_generation;
     status.value = LoadStatus.loading;
-    final notes = _readNotes();
+    final notes = _readNotes(generation);
+    final read = _NightRead(timeout);
+    _read = read;
     try {
-      summary.value = await _guarded();
+      unawaited(
+        _trends.sleepDay(dayKey).then(read.complete, onError: read.fail),
+      );
+      final night = await read.future;
+      if (generation != _generation) return;
+      if (night.mainSession == null) {
+        await _readDeleted(generation);
+        if (generation != _generation) return;
+      } else {
+        deletedSleep.value = null;
+      }
+      summary.value = night;
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
+      if (generation != _generation) return;
       status.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
     } catch (_) {
+      if (generation != _generation) return;
       status.value = LoadStatus.failed;
+    } finally {
+      read.cancel();
+      await notes;
     }
-    await notes;
   }
 
-  /// Reads the night, giving up after [timeout]. The wait timer is cancelled
-  /// when the night arrives and when the controller closes, so a page that
-  /// leaves mid request leaves no timer behind.
-  Future<SleepDaySummary> _guarded() {
-    final waiting = Completer<SleepDaySummary>();
-    _guard?.cancel();
-    _guard = Timer(timeout, () {
-      if (!waiting.isCompleted) {
-        waiting.completeError(TimeoutException('night load timed out'));
+  /// Reads this day's place in the deleted list; a failure leaves the night
+  /// shown as it was.
+  Future<void> _readDeleted(int generation) async {
+    try {
+      final list = await _sleep.fetchDeleted();
+      if (generation != _generation) return;
+      final now = _now().toUtc();
+      DeletedSleep? mine;
+      for (final item in list.items) {
+        if (item.dayKey != dayKey) continue;
+        if (!item.restoreUntil.isAfter(now)) continue;
+        mine = item;
+        break;
       }
-    });
-    _trends.sleepDay(dayKey).then(
-      (night) {
-        _guard?.cancel();
-        if (!waiting.isCompleted) waiting.complete(night);
-      },
-      onError: (Object error, StackTrace stack) {
-        _guard?.cancel();
-        if (!waiting.isCompleted) waiting.completeError(error, stack);
-      },
-    );
-    return waiting.future;
+      deletedSleep.value = mine;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Night deleted read failed',
+        tag: 'night',
+        error: error,
+      );
+    }
   }
 
   @override
   void onClose() {
-    _guard?.cancel();
+    // A read that lands after the page closes writes nothing.
+    _generation++;
+    _read?.cancel();
+    unawaited(_changes?.cancel());
     super.onClose();
   }
 
@@ -141,6 +220,9 @@ class NightController extends GetxController {
         break;
     }
     final data = summary.value;
+    if (deletedSleep.value != null && data?.mainSession == null) {
+      return NightPageState.deleted;
+    }
     if (data == null || data.startedAt == null) return NightPageState.notWorn;
     if (data.stagesTruncated) return NightPageState.cutTimeline;
     if (data.stages.isEmpty) return NightPageState.noTimeline;
@@ -253,25 +335,21 @@ class NightController extends GetxController {
       final from = left.clamp(0.0, 1.0);
       final to = right.clamp(from, 1.0);
       if (to <= from) continue;
-      bars.add(
-        NightBar(kind: stage.kind, left: from, width: to - from),
-      );
+      bars.add(NightBar(kind: stage.kind, left: from, width: to - from));
     }
     return bars;
   }
 
-  /// Opens today's Vitals page for this night's day.
-  void openVitals() => Get.toNamed<void>(Routes.body(dayKey));
+  /// Opens the Night vitals row for this night's day.
+  void openVitals() => Get.toNamed<void>(Routes.nightVitals(dayKey));
 
-  Future<void> _readNotes() async {
+  Future<void> _readNotes(int generation) async {
     try {
-      dayNotes.value = await _notes.fetchDay(dayKey);
+      final notes = await _notes.fetchDay(dayKey);
+      if (generation != _generation) return;
+      dayNotes.value = notes;
     } catch (error) {
-      AppLogger.instance.log(
-        'Night notes failed',
-        tag: 'night',
-        error: error,
-      );
+      AppLogger.instance.log('Night notes failed', tag: 'night', error: error);
     }
   }
 }
