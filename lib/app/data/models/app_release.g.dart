@@ -14,6 +14,7 @@ AppRelease _$AppReleaseFromJson(Map<String, dynamic> json) => AppRelease(
   sizeBytes: (json['sizeBytes'] as num?)?.toInt(),
   sha256: json['sha256'] as String?,
   signingCert: json['signingCert'] as String?,
+  pageUrl: json['pageUrl'] as String?,
 );
 
 Map<String, dynamic> _$AppReleaseToJson(AppRelease instance) =>
@@ -24,4 +25,5 @@ Map<String, dynamic> _$AppReleaseToJson(AppRelease instance) =>
       'sizeBytes': ?instance.sizeBytes,
       'sha256': ?instance.sha256,
       'signingCert': ?instance.signingCert,
+      'pageUrl': ?instance.pageUrl,
     };

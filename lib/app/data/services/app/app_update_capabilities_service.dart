@@ -34,14 +34,35 @@ class AppUpdateCapabilitiesService extends ApiService {
 
   /// Downloads the APK of [release] and checks its sha256 and signature.
   ///
-  /// The sample reports a full download that checks out; outside demo it
-  /// throws [CapabilityUnavailable] instead.
-  Future<AppUpdateCapability> download(AppRelease release) async {
+  /// [onProgress] receives the bytes on the phone as the download runs; the
+  /// sample calls it once with its own count before it returns. The sample
+  /// reports a full download that checks out; outside demo this throws
+  /// [CapabilityUnavailable] instead.
+  Future<AppUpdateCapability> download(
+    AppRelease release, {
+    void Function(int downloadedBytes)? onProgress,
+  }) async {
     final data = await _capability(downloadCapability);
-    return parseModel(
+    final found = parseModel(
       downloadCapability,
       () => AppUpdateCapability.fromJson(data),
     );
+    onProgress?.call(found.downloadedBytes);
+    return found;
+  }
+
+  /// True when Android lets this app install packages.
+  ///
+  /// Read from the same install sample as [install]; outside demo it throws
+  /// [CapabilityUnavailable]. The real answer is
+  /// `Permission.requestInstallPackages.status` from `permission_handler`.
+  Future<bool> installAllowed() async {
+    final data = await _capability(installCapability);
+    final found = parseModel(
+      installCapability,
+      () => AppUpdateCapability.fromJson(data),
+    );
+    return found.installAllowed;
   }
 
   /// Installs the downloaded APK.

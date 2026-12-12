@@ -31,14 +31,33 @@ void main() {
 
     await first.setDaily(false);
     await first.recordCheck(
-      UpdateCheckStorage.availableResult,
+      UpdateCheckResult.available,
       at: DateTime.utc(2026, 12, 12, 7, 30),
     );
 
     final restarted = await UpdateCheckStorage(store).init();
     expect(restarted.daily.value, isFalse);
     expect(restarted.lastCheckedAt.value, DateTime.utc(2026, 12, 12, 7, 30));
-    expect(restarted.lastResult.value, UpdateCheckStorage.availableResult);
+    expect(restarted.lastResult.value, UpdateCheckResult.available);
+  });
+
+  test('an unknown stored result reads as null', () async {
+    final store = _MemoryKeyStore()
+      ..values[UpdateCheckStorage.lastResultKey] = 'maybe-later';
+
+    final settings = await UpdateCheckStorage(store).init();
+
+    expect(settings.lastResult.value, isNull);
+  });
+
+  test('the result is stored by name', () async {
+    final store = _MemoryKeyStore();
+    final settings = await UpdateCheckStorage(store).init();
+
+    await settings.recordCheck(UpdateCheckResult.failed);
+
+    expect(store.values[UpdateCheckStorage.lastResultKey], 'failed');
+    expect(settings.lastResult.value, UpdateCheckResult.failed);
   });
 
   test('an unreadable instant reads as no check', () async {
@@ -55,7 +74,7 @@ void main() {
     final settings = await UpdateCheckStorage(store).init();
 
     await settings.recordCheck(
-      UpdateCheckStorage.offlineResult,
+      UpdateCheckResult.offline,
       at: DateTime(2026, 12, 12, 7, 30),
     );
 

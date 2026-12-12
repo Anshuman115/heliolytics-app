@@ -13,9 +13,9 @@ part 'app_update_capability.g.dart';
 class AppUpdateCapability {
   const AppUpdateCapability({
     this.downloadedBytes = 0,
-    this.checksumMatches = true,
-    this.signatureMatches = true,
-    this.installAllowed = true,
+    this.checksumMatches = false,
+    this.signatureMatches = false,
+    this.installAllowed = false,
     this.installed = false,
     this.error,
   });
@@ -24,17 +24,20 @@ class AppUpdateCapability {
   @JsonKey(defaultValue: 0)
   final int downloadedBytes;
 
-  /// False when the downloaded APK's sha256 differs from the release's.
-  @JsonKey(defaultValue: true)
+  /// True only when the downloaded APK's sha256 matches the release's; a
+  /// reply that leaves it out reads false, so an unknown check never passes.
+  @JsonKey(defaultValue: false)
   final bool checksumMatches;
 
-  /// False when the APK is not signed by the release's certificate.
-  @JsonKey(defaultValue: true)
+  /// True only when the APK is signed by the release's certificate; a reply
+  /// that leaves it out reads false.
+  @JsonKey(defaultValue: false)
   final bool signatureMatches;
 
-  /// False when Android does not let this app install packages, so the owner
-  /// has to allow it in settings.
-  @JsonKey(defaultValue: true)
+  /// True only when Android lets this app install packages; a reply that
+  /// leaves it out reads false, so the owner is sent to allow installs
+  /// instead of an install being tried.
+  @JsonKey(defaultValue: false)
   final bool installAllowed;
 
   /// True once the install finished.

@@ -80,6 +80,39 @@ void main() {
       expect(found.isReady, isFalse);
     });
 
+    test('a reply without the checks reads false', () {
+      final found = AppUpdateCapability.fromJson({'downloadedBytes': 10});
+
+      expect(found.checksumMatches, isFalse);
+      expect(found.signatureMatches, isFalse);
+      expect(found.installAllowed, isFalse);
+      expect(found.isReady, isFalse);
+    });
+
+    test('a demo download reports its progress once', () async {
+      final service = _service()..demo = true;
+      final seen = <int>[];
+
+      await service.download(_release, onProgress: seen.add);
+
+      expect(seen, [24300000]);
+    });
+
+    test('installAllowed reads the install sample', () async {
+      final service = _service()..demo = true;
+
+      expect(await service.installAllowed(), isTrue);
+    });
+
+    test('installAllowed outside demo is unavailable, not true', () async {
+      final service = _service();
+
+      await expectLater(
+        service.installAllowed(),
+        throwsA(isA<CapabilityUnavailable>()),
+      );
+    });
+
     test('a checksum mismatch is a failure, not a ready install', () {
       final found = AppUpdateCapability.fromJson({
         'downloadedBytes': 7000000,
@@ -97,6 +130,8 @@ void main() {
     test('a phone that blocks installs is not ready', () {
       final found = AppUpdateCapability.fromJson({
         'downloadedBytes': 24300000,
+        'checksumMatches': true,
+        'signatureMatches': true,
         'installAllowed': false,
       });
 
