@@ -89,7 +89,12 @@ class ActivityRound {
 /// The last similar workout this workout is compared with.
 @JsonSerializable()
 class ActivityCompare {
-  const ActivityCompare({this.id, this.distanceM, this.paceDeltaSec});
+  const ActivityCompare({
+    this.id,
+    this.distanceM,
+    this.paceDeltaSec,
+    this.label,
+  });
 
   @JsonKey(includeIfNull: false)
   final String? id;
@@ -102,6 +107,11 @@ class ActivityCompare {
   /// kilometre; negative means this workout ran faster.
   @JsonKey(includeIfNull: false)
   final int? paceDeltaSec;
+
+  /// The server's word for [paceDeltaSec], for example `8 s/km faster`. The
+  /// app keeps no threshold for it.
+  @JsonKey(includeIfNull: false)
+  final String? label;
 
   factory ActivityCompare.fromJson(Map<String, dynamic> json) =>
       _$ActivityCompareFromJson(json);
@@ -163,6 +173,8 @@ class ActivityDetail {
     this.mindfulWeek,
     this.avgRestSec,
     this.avgRestDropBpm,
+    this.trainingEffectLabel,
+    this.hrDropLabel,
   });
 
   /// The server's row id; null until the route serves it.
@@ -266,6 +278,18 @@ class ActivityDetail {
   /// sent as a positive number; null when there are no rounds.
   @JsonKey(includeIfNull: false)
   final int? avgRestDropBpm;
+
+  /// The server's word for [trainingEffect], for example `Builds`. The app
+  /// keeps no threshold for it, and the word is absent when the server sends
+  /// none.
+  @JsonKey(includeIfNull: false)
+  final String? trainingEffectLabel;
+
+  /// The server's word for [hrDropBpm], for example `faster than usual`. The
+  /// app keeps no threshold for it, and the word is absent when the server
+  /// sends none.
+  @JsonKey(includeIfNull: false)
+  final String? hrDropLabel;
 
   String get title => sportName.isEmpty ? sportLabel(sportType) : sportName;
 

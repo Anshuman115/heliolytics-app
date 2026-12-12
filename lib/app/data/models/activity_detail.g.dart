@@ -72,6 +72,7 @@ ActivityCompare _$ActivityCompareFromJson(Map<String, dynamic> json) =>
       id: json['id'] as String?,
       distanceM: (json['distanceM'] as num?)?.toInt(),
       paceDeltaSec: (json['paceDeltaSec'] as num?)?.toInt(),
+      label: json['label'] as String?,
     );
 
 Map<String, dynamic> _$ActivityCompareToJson(ActivityCompare instance) =>
@@ -79,6 +80,7 @@ Map<String, dynamic> _$ActivityCompareToJson(ActivityCompare instance) =>
       'id': ?instance.id,
       'distanceM': ?instance.distanceM,
       'paceDeltaSec': ?instance.paceDeltaSec,
+      'label': ?instance.label,
     };
 
 ActivityMindfulWeek _$ActivityMindfulWeekFromJson(Map<String, dynamic> json) =>
@@ -144,6 +146,8 @@ ActivityDetail _$ActivityDetailFromJson(
         ),
   avgRestSec: (json['avgRestSec'] as num?)?.toInt(),
   avgRestDropBpm: (json['avgRestDropBpm'] as num?)?.toInt(),
+  trainingEffectLabel: json['trainingEffectLabel'] as String?,
+  hrDropLabel: json['hrDropLabel'] as String?,
 );
 
 Map<String, dynamic> _$ActivityDetailToJson(ActivityDetail instance) =>
@@ -182,6 +186,8 @@ Map<String, dynamic> _$ActivityDetailToJson(ActivityDetail instance) =>
       'mindfulWeek': ?instance.mindfulWeek?.toJson(),
       'avgRestSec': ?instance.avgRestSec,
       'avgRestDropBpm': ?instance.avgRestDropBpm,
+      'trainingEffectLabel': ?instance.trainingEffectLabel,
+      'hrDropLabel': ?instance.hrDropLabel,
     };
 
 const _$ActivityKindEnumMap = {
