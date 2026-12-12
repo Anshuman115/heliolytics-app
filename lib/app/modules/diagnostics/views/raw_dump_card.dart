@@ -5,7 +5,6 @@ import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
 import 'package:heliolytics/app/modules/diagnostics/controllers/strap_dump_provider.dart';
-import 'package:heliolytics/app/data/services/strap/dump/strap_dump_service.dart';
 import 'package:heliolytics/app/modules/diagnostics/views/raw_dump_body.dart';
 
 class RawDumpCard extends ConsumerWidget {
@@ -43,10 +42,10 @@ class RawDumpCard extends ConsumerWidget {
   }
 
   String _subtitle(DumpState dump) => switch (dump.phase) {
-        DumpPhase.idle => 'Fetch all type codes ($dumpWindowDays days)',
+        DumpPhase.idle => 'Full history as one zip',
         DumpPhase.connecting => 'Connecting to strap…',
         DumpPhase.fetching =>
-          'Fetching ${dump.currentCode} (${dump.currentIndex + 1}/${dump.totalCodes})',
+          'Fetching ${dump.currentCode} (${dump.currentIndex}/${dump.totalCodes})',
         DumpPhase.done => '${dump.codeBytes.length} types dumped',
         DumpPhase.error => 'Error — tap to retry',
       };

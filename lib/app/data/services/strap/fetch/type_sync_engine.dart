@@ -65,10 +65,14 @@ class TypeSyncEngine {
   final Future<void> Function(List<int>) writeControl;
   final void Function(String)? log;
 
+  /// Called with the type code, the round number and the byte length of each
+  /// page the engine accepts. The data dump draws its progress from it.
+  final void Function(int code, int round, int bytes)? onPageAccepted;
+
   _FetchJob? _job;
   bool _lost = false;
 
-  TypeSyncEngine(this.writeControl, {this.log});
+  TypeSyncEngine(this.writeControl, {this.log, this.onPageAccepted});
 
   /// Fetches [code] in rounds until the strap has nothing newer or [timeout]
   /// passes. On timeout the strap is told we are done so it is ready for the
@@ -412,6 +416,7 @@ class TypeSyncEngine {
       job.segments.add(_anchorFor(job, wireLength));
     }
     job.allRaw.add(page);
+    onPageAccepted?.call(job.code, job.rounds, page.length);
     log?.call(
       job.compressed
           ? '  round ${job.rounds}: ${wireLength}B compressed -> '

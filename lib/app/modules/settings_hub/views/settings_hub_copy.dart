@@ -15,7 +15,7 @@ abstract final class SettingsHubCopy {
 
   static String fixes(int count) => count == 1 ? fixOne : '$count to fix';
 
-  static const String subAllSet = 'Four areas, all in sync';
+  static const String subAllSet = 'Five areas, all in sync';
   static const String subBackup = 'Your backup needs a folder';
   static const String subReading = 'Reading your settings';
   static const String subStale = 'Labels may be out of date';
@@ -69,6 +69,9 @@ abstract final class SettingsHubCopy {
     final stale = status?.stale ?? false;
     return stale ? '$withSaved$separator$dataStale' : withSaved;
   }
+
+  static const String dataDump = 'Data dump';
+  static const String dataDumpValue = 'Private strap copy · phone only';
 
   static const String help = 'Help';
   static const String helpValue = 'Read the dots · FAQ';

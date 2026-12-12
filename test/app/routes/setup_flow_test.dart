@@ -169,7 +169,46 @@ void main() {
     verify(() => services.profileService.submitProfile(any())).called(1);
   });
 
-  testWidgets('saving a valid key leaves Auth key', (tester) async {
+  testWidgets('first run goes Welcome, About you, Auth key, Bluetooth', (
+    tester,
+  ) async {
+    size(tester);
+    start(onboarded: false, key: false);
+    await container.read(authKeyStatusProvider.future);
+    await tester.pumpWidget(app(Routes.intro));
+    await tester.pumpAndSettle();
+    final visited = <String>[Get.currentRoute];
+
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    visited.add(Get.currentRoute);
+
+    final controller = Get.find<SetupController>();
+    controller.setName('Ada');
+    controller.setBirthDate('1990-01-01');
+    controller.setSex(UserProfile.female);
+    controller.setHeight('170');
+    controller.setWeight('65');
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    visited.add(Get.currentRoute);
+
+    Get.find<SetupController>().setAuthKey('4a9f22b1c0d38e7f5a162c9b44de10f2');
+    await tester.pump();
+    await tester.tap(find.text('Save key'));
+    await tester.pumpAndSettle();
+    visited.add(Get.currentRoute);
+
+    expect(visited, [
+      Routes.intro,
+      Routes.setupAboutYou,
+      Routes.auth,
+      Routes.setupBluetooth,
+    ]);
+  });
+
+  testWidgets('saving a valid key leaves Auth key for Bluetooth', (tester) async {
     size(tester);
     start(onboarded: true, key: false);
     await container.read(authKeyStatusProvider.future);
@@ -187,8 +226,8 @@ void main() {
     verify(
       () => pairing.saveAuthKey('4a9f22b1c0d38e7f5a162c9b44de10f2'),
     ).called(1);
-    expect(Get.currentRoute, Routes.home);
-    expect(find.text('home'), findsOneWidget);
+    expect(Get.currentRoute, Routes.setupBluetooth);
+    expect(find.text('STEP 2 OF 5'), findsOneWidget);
   });
 
   testWidgets('permission, scan and connect carry setup to the first sync step', (

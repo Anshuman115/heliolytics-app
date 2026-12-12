@@ -39,6 +39,40 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Save a data dump first opens the dump from setup', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.firstSyncController();
+    Get.put(controller);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    controller.openDataDump();
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.dataDump);
+    expect(Get.arguments, DataDumpOrigin.setup);
+    verifyNever(() => services.sync.startSetupSync());
+  });
+
+  testWidgets('the dump option is closed once syncing has started', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.firstSyncController()..starting.value = true;
+    Get.put(controller);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    controller.openDataDump();
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.setupFirstSync);
+  });
+
   testWidgets('a second tap while starting runs nothing more', (tester) async {
     final services = SetupTestServices();
     addTearDown(services.dispose);
@@ -72,6 +106,7 @@ Widget _app() => GetMaterialApp(
   getPages: [
     GetPage(name: Routes.setupFirstSync, page: () => const Text('first sync')),
     GetPage(name: Routes.home, page: () => const Text('home')),
+    GetPage(name: Routes.dataDump, page: () => const Text('data dump')),
   ],
   initialRoute: Routes.setupFirstSync,
 );

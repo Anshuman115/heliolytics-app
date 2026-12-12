@@ -40,9 +40,9 @@ void main() {
       expect(go(Routes.auth, hasKey: false), isNull);
     });
 
-    test('auth leaves to home once a key exists or before storage is read', () {
-      expect(go(Routes.auth), Routes.home);
-      expect(go(Routes.auth, hasKey: null), Routes.home);
+    test('auth leaves to the strap steps once a key exists or storage is unread', () {
+      expect(go(Routes.auth), Routes.setupBluetooth);
+      expect(go(Routes.auth, hasKey: null), Routes.setupBluetooth);
       expect(go(Routes.home, hasKey: null), isNull);
     });
   });

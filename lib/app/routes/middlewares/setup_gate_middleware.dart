@@ -5,9 +5,10 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Where the app must go instead of [location], or null to stay.
 ///
-/// Profile setup comes first; then a strap auth key is required. [hasKey] is
-/// null until storage has been read, so the auth screen never flashes on cold
-/// start.
+/// Profile setup comes first; then a strap auth key is required. Once the key
+/// is saved, Auth key hands over to the strap steps ([SetupWizard.first]); the
+/// wizard ends at Home. [hasKey] is null until storage has been read, so the
+/// auth screen never flashes on cold start.
 String? setupRedirect({
   required String location,
   required bool onboardingComplete,
@@ -23,7 +24,7 @@ String? setupRedirect({
   }
   final onAuth = location == Routes.auth;
   if (hasKey == false && !onAuth) return Routes.auth;
-  if (hasKey != false && onAuth) return Routes.home;
+  if (hasKey != false && onAuth) return SetupWizard.first;
   return null;
 }
 

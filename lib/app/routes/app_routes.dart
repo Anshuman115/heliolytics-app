@@ -99,6 +99,10 @@ abstract final class Routes {
   static const setupConnect = '/setup/connect';
   static const setupFirstSync = '/setup/first-sync';
 
+  /// Data dump: the private full-history capture. Opened from First sync
+  /// (step 5) and from the Settings hub; the argument is a [DataDumpOrigin].
+  static const dataDump = '/setup/data-dump';
+
   /// Today › Edit Today, opened from the Today Edit entries.
   static const editToday = '/today/edit';
 
@@ -257,6 +261,16 @@ abstract final class Routes {
   static String deleteSleep(String id, String dayKey) =>
       '$sleepDelete?$idParam=${Uri.encodeQueryComponent(id)}'
       '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+}
+
+/// The route argument of [Routes.dataDump]: where the page was opened from,
+/// which picks its header and its way back.
+enum DataDumpOrigin {
+  /// First sync, step 5 of setup: the wizard header, Skip, Continue setup.
+  setup,
+
+  /// The Settings hub Data dump row: the back bar and no setup actions.
+  settings,
 }
 
 /// The first-run strap setup flow, in order. The last entry is where setup ends.

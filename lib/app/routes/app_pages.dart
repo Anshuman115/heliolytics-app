@@ -6,6 +6,8 @@ import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_apps_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_call_pattern_screen.dart';
 import 'package:heliolytics/band_alerts/band_alerts_settings_screen.dart';
+import 'package:heliolytics/app/modules/data_dump/bindings/data_dump_binding.dart';
+import 'package:heliolytics/app/modules/data_dump/views/data_dump_view.dart';
 import 'package:heliolytics/app/modules/setup/bindings/connect_binding.dart';
 import 'package:heliolytics/app/modules/setup/bindings/find_strap_binding.dart';
 import 'package:heliolytics/app/modules/setup/bindings/first_sync_binding.dart';
@@ -453,6 +455,11 @@ abstract final class AppPages {
       Routes.setupFirstSync,
       () => const FirstSyncView(),
       binding: FirstSyncBinding(),
+    ),
+    _page(
+      Routes.dataDump,
+      () => const DataDumpView(),
+      binding: DataDumpBinding(),
     ),
   ];
 

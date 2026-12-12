@@ -2,10 +2,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
+import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_copy.dart';
 import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -36,6 +39,9 @@ void main() {
     await _pump(tester, SettingsHubFixture.list());
 
     expect(find.text(SettingsHubCopy.allSet), findsOneWidget);
+    expect(find.text('Five areas, all in sync'), findsOneWidget);
+    expect(find.text(SettingsHubCopy.dataDump), findsOneWidget);
+    expect(find.text(SettingsHubCopy.dataDumpValue), findsOneWidget);
     expect(
       find.text(
         SettingsHubCopy.preferencesValue(
@@ -77,5 +83,32 @@ void main() {
     expect(find.text(SettingsHubCopy.offlineSub), findsOneWidget);
     expect(find.text(SettingsHubCopy.retry), findsOneWidget);
     expect(find.text(SettingsHubCopy.noteOffline), findsOneWidget);
+  });
+
+  testWidgets('the Data dump row opens the page from Settings', (tester) async {
+    SettingsHubFixture.list().put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: Routes.settings,
+        getPages: [
+          GetPage<void>(
+            name: Routes.settings,
+            page: () => const SettingsHubView(),
+          ),
+          GetPage<void>(name: Routes.dataDump, page: () => const Text('dump')),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(SettingsHubCopy.dataDump));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.dataDump);
+    expect(Get.arguments, DataDumpOrigin.settings);
   });
 }

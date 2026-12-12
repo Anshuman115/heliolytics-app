@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 
 /// One faint ring of a setup hero.
 class SetupRing {
@@ -353,6 +354,151 @@ class SetupCaption extends StatelessWidget {
         fontWeight: TdWeight.fwRegular,
         height: 14 / TdSize.fsCaption,
         color: colors.mut,
+      ),
+    );
+  }
+}
+
+/// One muted 12 px line of a setup body.
+class SetupLine extends StatelessWidget {
+  const SetupLine(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Text(
+      text,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsSm,
+        fontWeight: TdWeight.fwRegular,
+        height: 15 / TdSize.fsSm,
+        color: colors.mut,
+      ),
+    );
+  }
+}
+
+/// One figure over its label, as the three tiles of First sync and the data
+/// dump draw them.
+typedef SetupTileFigure = ({String value, String label});
+
+/// A row of equal tiles, each a bold figure over a muted label.
+class SetupTiles extends StatelessWidget {
+  const SetupTiles(this.tiles, {super.key});
+
+  final List<SetupTileFigure> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Row(
+      spacing: TdSize.sp8,
+      children: [
+        for (final tile in tiles)
+          Expanded(
+            child: Container(
+              height: 62,
+              decoration: BoxDecoration(
+                color: colors.well,
+                borderRadius: BorderRadius.circular(TdSize.rXl),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: TdSize.sp1,
+                children: [
+                  Text(
+                    tile.value,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsH3,
+                      fontWeight: TdWeight.fwBold,
+                      letterSpacing: -0.6,
+                      height: 28 / TdSize.fsH3,
+                      color: colors.ink,
+                    ),
+                  ),
+                  Text(
+                    tile.label,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsXs,
+                      fontWeight: TdWeight.fwRegular,
+                      height: 13 / TdSize.fsXs,
+                      color: colors.mut,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The card listing the four areas of data the strap holds, under a caps
+/// caption.
+class SetupAreasCard extends StatelessWidget {
+  const SetupAreasCard(this.caption, {super.key});
+
+  final String caption;
+
+  static const _rows = [
+    (icon: TdIcons.moon, label: 'Nights and sleep stages'),
+    (icon: TdIcons.heartPulse, label: 'Heart rate, HRV and SpO2'),
+    (icon: TdIcons.footprints, label: 'Workouts and steps'),
+    (icon: TdIcons.waves, label: 'Stress and breathing'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp14,
+        horizontal: TdSize.sp16,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: TdSize.sp8,
+        children: [
+          Text(
+            caption,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsCaption,
+              fontWeight: TdWeight.fwMedium,
+              letterSpacing: TdSize.lsCaps,
+              height: 14 / TdSize.fsCaption,
+              color: colors.mut,
+            ),
+          ),
+          for (final row in _rows)
+            Row(
+              spacing: TdSize.sp6,
+              children: [
+                Icon(row.icon, size: TdSize.sp16, color: colors.acx),
+                Text(
+                  row.label,
+                  style: TextStyle(
+                    fontFamily: TdFont.fontSans,
+                    fontSize: TdSize.fsSm,
+                    fontWeight: TdWeight.fwRegular,
+                    height: 15 / TdSize.fsSm,
+                    color: colors.mut,
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
     );
   }
