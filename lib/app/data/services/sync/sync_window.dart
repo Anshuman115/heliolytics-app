@@ -60,14 +60,15 @@ class SyncWindow {
     final perType = <String, DateTime>{};
     const overlap = Duration(minutes: syncCoverageOverlapMinutes);
     for (final type in productionRecordTypes) {
-      // A measured type resumes from its coverage mark, a raw-only type from
-      // its cursor row (ticket 126). No row: the first-sync floor.
-      final row = cov.types[type.key];
+      // A measured type resumes from its coverage mark, a raw-only type and
+      // 0x46 from the server's `cursors` (ticket 126). No row: the first-sync
+      // floor.
+      final row = cov.markFor(type.key);
       perType[type.key] = switch (type.code) {
         // Daily types: the first START is local midnight of the cursor's day
         // (ticket 116). 0x3D without a row of its own takes the 0x01 row's day.
         0x3A => _localMidnight(row),
-        0x3D => _localMidnight(row ?? cov.types[strapRecordKey(0x01)]),
+        0x3D => _localMidnight(row ?? cov.markFor(strapRecordKey(0x01))),
         0x3B => _effectStart(row, clock),
         // 0x4A: cursor - 1 s; 0x27: cursor + 1 s (ticket 117).
         0x4A => row?.subtract(const Duration(seconds: 1)) ?? historyStart,
@@ -80,7 +81,7 @@ class SyncWindow {
     }
     final perJob = {
       for (final part in jobParts)
-        part: switch (cov.types[part]) {
+        part: switch (cov.cursors[part]) {
           null => historyStart,
           final row => row.subtract(overlap),
         },
@@ -89,7 +90,8 @@ class SyncWindow {
       perTypeSince: perType,
       perJobSince: perJob,
       logLines: [
-        'Fetch: per-type backend coverage (${cov.types.length} types)',
+        'Fetch: backend coverage (${cov.types.length} types, '
+        '${cov.cursors.length} cursors)',
         ..._perTypeLogLines({...perType, ...perJob}),
       ],
       backendDataThrough: cov.dataThrough,

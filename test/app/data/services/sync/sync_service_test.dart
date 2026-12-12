@@ -33,9 +33,12 @@ void main() {
       expect(coverage.hasData, isTrue);
       expect(
         coverage.types.keys,
-        unorderedEquals([...SyncCoverage.measuredTypeCodes, '0x26']),
+        unorderedEquals(SyncCoverage.measuredTypeCodes),
       );
-      expect(coverage.types['0x26'], DateTime.utc(2026, 10, 1, 8));
+      expect(coverage.types['0x46'], isNull);
+      expect(coverage.cursors['0x26'], DateTime.utc(2026, 10, 1, 8));
+      expect(coverage.cursors['0x46'], DateTime.utc(2026, 10, 1, 9));
+      expect(coverage.cursors['ch0049_08'], DateTime.utc(2026, 10, 1, 10));
       expect(coverage.lastIngestAt, DateTime.utc(2026, 10, 1, 12));
       expect(adapter.requests.single.options.uri.path, '/api/metrics/coverage');
     });
@@ -315,7 +318,11 @@ Map<String, dynamic> _coverage() => {
   'dataThrough': null,
   'types': {
     for (final code in SyncCoverage.measuredTypeCodes) code: null,
+  },
+  'cursors': {
     '0x26': '2026-10-01T08:00:00Z',
+    '0x46': '2026-10-01T09:00:00Z',
+    'ch0049_08': '2026-10-01T10:00:00Z',
   },
 };
 
