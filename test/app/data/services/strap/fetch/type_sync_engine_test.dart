@@ -916,6 +916,13 @@ void main() {
         expect(anchor.toJson(), {
           'byteOffset': 0,
           'roundStart': '2026-06-21T11:16:00',
+          'status': 1,
+          'size': 3,
+          'headerTime': '2026-06-21T05:46:00.000Z',
+          'tzQuarterHours': 22,
+          'expansionHex': '',
+          'compressed': false,
+          'wireSize': 12,
         });
       });
     });

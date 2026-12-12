@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/session.dart';
 import 'package:heliolytics/app/data/services/sync/session_catalog.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
@@ -48,6 +49,36 @@ void main() {
     expect(text, contains('name="0x25_raw.bin"'));
     expect(text, contains('filename="0x25_raw.bin"'));
     expect(encoded.sessionId, 'sess-0001');
+  });
+
+  test('uploads probe_raw.bin with every entry, and none when empty', () async {
+    final withProbe = _payload().withProbe([
+      ProbeEntry(
+        kind: 'history_version',
+        receivedAt: DateTime.utc(2026, 12, 13, 8),
+        bytes: Uint8List(0),
+      ),
+      ProbeEntry(
+        kind: 'battery',
+        receivedAt: DateTime.utc(2026, 12, 13, 8, 0, 1),
+        bytes: Uint8List.fromList([0x04, 0x0f]),
+        endpoint: 0x29,
+      ),
+    ]);
+
+    final text = latin1.decode((await encoder.encode(withProbe)).body);
+    final plain = latin1.decode((await encoder.encode(_payload())).body);
+
+    expect(text, contains('name="probe_raw.bin"'));
+    expect(
+      text,
+      contains(
+        '[{"kind":"history_version","receivedAt":"2026-12-13T08:00:00.000Z",'
+        '"hex":""},{"kind":"battery","receivedAt":"2026-12-13T08:00:01.000Z",'
+        '"hex":"040f","endpoint":41}]',
+      ),
+    );
+    expect(plain, isNot(contains('probe_raw.bin')));
   });
 
   test('keeps binary bytes, CRLF and non-ASCII JSON intact', () async {

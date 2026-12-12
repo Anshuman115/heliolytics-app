@@ -222,7 +222,8 @@ class SyncOrchestratorService extends GetxService {
                 _setProgress(total == 0 ? 80 : (finished * 80 / total).round()),
           );
           await link.writeClock();
-          return session;
+          // The clock replies of this write belong to this upload too.
+          return session.withProbe(link.probeEntries);
         });
       } on BandUnavailable catch (e) {
         return _finish(SyncFailed(e.message));

@@ -6,6 +6,7 @@ import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_b
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/dump_status.dart';
 import 'package:heliolytics/app/data/services/sync/sync_fetcher.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
@@ -22,7 +23,11 @@ class FakeBand implements BandLinkPort {
     this.onFetch,
     this.featureBits,
     this.advertised,
+    this.probeEntries = const [],
   });
+
+  @override
+  final List<ProbeEntry> probeEntries;
 
   @override
   StrapFeatureBits? featureBits;
@@ -299,6 +304,71 @@ void main() {
       payload.catalog.chunked.first.roundSegments.map((s) => s.byteOffset),
       [66],
     );
+  });
+
+  test('the payload carries the probe entries in receipt order', () async {
+    final entries = [
+      ProbeEntry(
+        kind: 'feature_blob',
+        receivedAt: DateTime.utc(2026, 12, 13, 8),
+        bytes: Uint8List.fromList([2, 1, 1, 1, 0xff]),
+      ),
+      ProbeEntry(
+        kind: 'history_version',
+        receivedAt: DateTime.utc(2026, 12, 13, 8, 0, 1),
+        bytes: Uint8List(0),
+      ),
+    ];
+    final payload = await fetchSession(
+      client: FakeBand(bytes: const [1, 2, 3], probeEntries: entries),
+      deviceMac: null,
+      plan: plan,
+    );
+
+    expect(payload.probe.map((e) => e.kind), [
+      'feature_blob',
+      'history_version',
+    ]);
+    expect(payload.probe.last.bytes, isEmpty);
+  });
+
+  test('catalog json carries every page fact of an anchor', () async {
+    final headerTime = DateTime.utc(2026, 12, 13, 2, 30, 15);
+    final payload = await fetchSession(
+      client: FakeBand(
+        bytes: const [1, 2, 3],
+        segments: [
+          SyncPageAnchor(
+            byteOffset: 66,
+            roundStart: headerTime,
+            status: 1,
+            size: 66,
+            headerTime: headerTime,
+            tzQuarterHours: -4,
+            expansionHex: '01ab',
+            compressed: true,
+            wireSize: 20,
+          ),
+        ],
+      ),
+      deviceMac: null,
+      plan: plan,
+    );
+
+    final segment =
+        (payload.catalog.chunked.first.toJson()['roundSegments'] as List)
+            .single;
+    expect(segment, {
+      'byteOffset': 66,
+      'roundStart': '2026-12-13T08:00:15',
+      'status': 1,
+      'size': 66,
+      'headerTime': '2026-12-13T02:30:15.000Z',
+      'tzQuarterHours': -4,
+      'expansionHex': '01ab',
+      'compressed': true,
+      'wireSize': 20,
+    });
   });
 
   test('a strap that drops mid-fetch aborts the fetch', () async {

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 
 /// Raised when a session cannot be encoded as a C2 upload.
@@ -72,7 +73,8 @@ class IngestRequestEncoder {
         'This session has no data to upload.',
       );
     }
-    if (files.length + 2 > maxParts) {
+    final probePart = payload.probe.isEmpty ? 0 : 1;
+    if (files.length + 2 + probePart > maxParts) {
       throw const IngestEncodingException(
         'Too many upload parts for one session.',
       );
@@ -104,6 +106,18 @@ class IngestRequestEncoder {
           MultipartFile.fromBytes(
             file.value,
             filename: file.key.rawFileName,
+          ),
+        ),
+      );
+    }
+
+    if (probePart == 1) {
+      form.files.add(
+        MapEntry(
+          'probe_raw.bin',
+          MultipartFile.fromBytes(
+            encodeProbePart(payload.probe),
+            filename: 'probe_raw.bin',
           ),
         ),
       );

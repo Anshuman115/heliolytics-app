@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
-import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/sync/dump_entry.dart';
 import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/app/data/services/sync/session.dart';
@@ -128,10 +127,7 @@ List<_PartFile> _cut(
     final pieceSegments = [
       for (final segment in segments)
         if (segment.byteOffset >= startOffset && segment.byteOffset < endOffset)
-          SyncPageAnchor(
-            byteOffset: segment.byteOffset - startOffset,
-            roundStart: segment.roundStart,
-          ),
+          segment.withByteOffset(segment.byteOffset - startOffset),
     ];
     files.add(
       _PartFile(
@@ -195,6 +191,8 @@ SyncPayload _partPayload(SyncPayload source, _Part part, int index) {
       for (final file in part.files) file.type.key: file.bytes,
     }),
     incompleteTypes: source.incompleteTypes,
+    // The probe replies belong to the session, so the first part carries them.
+    probe: index == 1 ? source.probe : const [],
   );
 }
 

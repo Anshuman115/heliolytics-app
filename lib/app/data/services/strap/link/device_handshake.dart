@@ -18,6 +18,10 @@ class DeviceHandshake {
   final Uint8List authKey;
   final Future<void> Function(Uint8List chunk) writeChunk;
   final void Function(String msg)? log;
+
+  /// Receives every 0x0082 message that is not the public key reply or the
+  /// session reply, so the app can keep its bytes (ticket 125).
+  final void Function(Uint8List payload)? onUnknownFrame;
   void Function()? onSuccess;
   void Function(String reason)? onFailure;
 
@@ -36,6 +40,7 @@ class DeviceHandshake {
     required this.authKey,
     required this.writeChunk,
     this.log,
+    this.onUnknownFrame,
     this.onSuccess,
     this.onFailure,
   }) {
@@ -68,6 +73,7 @@ class DeviceHandshake {
     final p = frame.payload;
     if (p.length < 3 || p[0] != 0x10) {
       log?.call('auth: unexpected frame ${_hex(p)}');
+      onUnknownFrame?.call(p);
       return;
     }
     final cmd = p[1];
@@ -76,6 +82,8 @@ class DeviceHandshake {
       _handlePubKeyReply(status, p);
     } else if (cmd == 0x05) {
       _handleSessionReply(status);
+    } else {
+      onUnknownFrame?.call(p);
     }
   }
 
