@@ -221,4 +221,55 @@ void main() {
       });
     });
   }
+
+  // Ticket 117: 0x4A nightly record and 0x27 events.
+  test('0x4A pages 2896-byte records; next START is belongTime + 60 s', () {
+    fakeAsync((async) {
+      final run = _Run(async, 0x4A, since);
+      final night = [..._u32(at(0)), ...List.filled(2892, 3)];
+      final night2 = [..._u32(at(86400)), ...List.filled(2892, 4)];
+
+      run.page(since, [...night, ...night2]);
+      run.empty(at(86460));
+
+      expect(run.rounds.last, endsWith('from ${at(86460).toIso8601String()}'));
+    });
+  });
+
+  group('0x27 events', () {
+    List<int> event(int sec) => [..._u32(at(sec)), ...List.filled(481, 5)];
+
+    test('pages 485-byte records; next START is the last ts + 30 s', () {
+      fakeAsync((async) {
+        final run = _Run(async, 0x27, since);
+        run.page(since, [...event(0), ...event(100)]);
+        run.empty(at(130));
+
+        expect(run.result!.outcome, TypeFetchOutcome.complete);
+        expect(run.rounds.last, endsWith('from ${at(130).toIso8601String()}'));
+      });
+    });
+
+    test('a version byte on each page is detected, kept and anchored per '
+        'page', () {
+      fakeAsync((async) {
+        final run = _Run(async, 0x27, since);
+        final first = [0x02, ...event(0)];
+        final second = [0x02, ...event(100)];
+
+        run.page(since, first);
+        run.page(at(130), second);
+        run.empty(at(130));
+
+        final result = run.result!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, [...first, ...second]);
+        expect(result.roundSegments.map((a) => a.byteOffset), [
+          0,
+          first.length,
+        ]);
+        expect(run.rounds[1], endsWith('from ${at(30).toIso8601String()}'));
+      });
+    });
+  });
 }

@@ -64,6 +64,9 @@ class SyncWindow {
         // (ticket 116). 0x3D without a row of its own takes the 0x01 row's day.
         0x3A => _localMidnight(row),
         0x3D => _localMidnight(row ?? cov.types[strapRecordKey(0x01)]),
+        // 0x4A: cursor - 1 s; 0x27: cursor + 1 s (ticket 117).
+        0x4A => row?.subtract(const Duration(seconds: 1)) ?? historyStart,
+        0x27 => row?.add(const Duration(seconds: 1)) ?? historyStart,
         _ =>
           row == null
               ? historyStart
