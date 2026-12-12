@@ -101,6 +101,7 @@ class StrapRecordType {
     this.stride = 0,
     this.wideStride,
     this.header,
+    this.headerOptional = false,
     this.failedExchangeBudget = defaultFailedExchangeBudget,
   }) : key = strapRecordKey(code);
 
@@ -122,6 +123,10 @@ class StrapRecordType {
 
   /// Byte that opens an epoch-stamped stream, when it has one.
   final int? header;
+
+  /// A page may start with one version byte of any value. Present when the
+  /// page length leaves a remainder of 1 against [stride].
+  final bool headerOptional;
 
   /// Failed exchanges one fetch of this type may spend, shared across pages.
   /// Each failure but the last re-requests the same cursor.
@@ -212,7 +217,14 @@ final List<StrapRecordType> strapRecordTypes = [
     stride: 30,
     header: 0x02,
   ),
-  StrapRecordType(0x27, 'Accelerometer — not fetched (raw wrist XYZ)'),
+  StrapRecordType(
+    0x27,
+    'Desaturation events - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 485,
+    headerOptional: true,
+  ),
   StrapRecordType(0x3B, 'Training-load snapshot - not ingested'),
   StrapRecordType(0x0D, 'PAI scores', use: RecordUse.measured),
   StrapRecordType(
@@ -231,7 +243,13 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.epochStamped,
     stride: 6,
   ),
-  StrapRecordType(0x4A, 'HRV trend — not fetched'),
+  StrapRecordType(
+    0x4A,
+    'Sleep oxygen summary - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 2896,
+  ),
   StrapRecordType(
     0x4C,
     'Per-second HR, 5 B records - raw only',

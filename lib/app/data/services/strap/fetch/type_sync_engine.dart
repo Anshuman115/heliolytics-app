@@ -346,14 +346,28 @@ class TypeSyncEngine {
   String? _sizeProblem(_FetchJob job, Uint8List page) {
     if (job.expected <= 0) return null;
     if (startSizeExemptTypes.contains(job.code)) return null;
+    final type = strapRecordType(job.code);
     final count = job.code == 0x01
-        ? page.length ~/ strapRecordType(0x01)!.strideFor(page.length)
+        ? page.length ~/ type!.strideFor(page.length)
         : page.length;
-    if (count < job.expected) {
-      return 'payload $count below START size ${job.expected}';
+    // A version byte on a page may or may not be counted in the START size.
+    final lenient =
+        type != null && type.headerOptional && page.length % type.stride == 1;
+    final problem = _countProblem(count, job.expected);
+    if (problem != null &&
+        lenient &&
+        _countProblem(count - 1, job.expected) == null) {
+      return null;
     }
-    if (count % job.expected != 0) {
-      return 'START size ${job.expected} does not divide payload $count';
+    return problem;
+  }
+
+  static String? _countProblem(int count, int expected) {
+    if (count < expected) {
+      return 'payload $count below START size $expected';
+    }
+    if (count % expected != 0) {
+      return 'START size $expected does not divide payload $count';
     }
     return null;
   }
@@ -394,9 +408,7 @@ class TypeSyncEngine {
     job.lastAcceptedHeader = job.roundStart;
     job.firstRoundStart ??= job.roundStart;
     if (page.isNotEmpty) {
-      job.segments.add(
-        _anchorFor(job, wireLength),
-      );
+      job.segments.add(_anchorFor(job, wireLength));
     }
     job.allRaw.add(page);
     log?.call(

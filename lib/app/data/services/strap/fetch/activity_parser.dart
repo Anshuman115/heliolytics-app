@@ -28,6 +28,7 @@ class ActivityParser {
         page,
         type.stride,
         header: type.header,
+        headerOptional: type.headerOptional,
       ),
       RecordLayout.perSecondBlocks => _lastBlockSample(page),
       RecordLayout.opaque => null,
@@ -44,9 +45,16 @@ class ActivityParser {
     return roundStart.add(Duration(minutes: count - 1));
   }
 
-  static DateTime? _lastEpochStride(Uint8List raw, int stride, {int? header}) {
+  static DateTime? _lastEpochStride(
+    Uint8List raw,
+    int stride, {
+    int? header,
+    bool headerOptional = false,
+  }) {
     var start = 0;
-    if (header != null) {
+    if (headerOptional) {
+      start = raw.length % stride == 1 ? 1 : 0;
+    } else if (header != null) {
       if (raw.isEmpty || raw[0] != header) return null;
       start = 1;
     }

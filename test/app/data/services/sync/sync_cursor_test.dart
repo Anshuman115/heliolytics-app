@@ -370,6 +370,64 @@ void main() {
     });
   });
 
+  group('sleep oxygen first STARTs (ticket 117)', () {
+    final row = DateTime.utc(2026, 7, 26, 9, 30, 42);
+
+    test('0x4A starts 1 s before its row, 0x27 1 s after, no overlap', () {
+      final plan = SyncWindow.plan(
+        coverage: coverage({'0x4A': row, '0x27': row}),
+        now: now,
+      );
+
+      expect(
+        SyncWindow.sinceForType(plan, '0x4A'),
+        row.subtract(const Duration(seconds: 1)),
+      );
+      expect(
+        SyncWindow.sinceForType(plan, '0x27'),
+        row.add(const Duration(seconds: 1)),
+      );
+    });
+
+    test('no row is the first-sync floor', () {
+      final plan = SyncWindow.plan(coverage: coverage({}), now: now);
+
+      expect(SyncWindow.sinceForType(plan, '0x4A'), historyStart);
+      expect(SyncWindow.sinceForType(plan, '0x27'), historyStart);
+    });
+
+    test('cursors: 0x4A belongTime + 60 s; 0x27 ts + 30 s with or without a '
+        'version byte', () {
+      final t = DateTime.utc(2026, 7, 26, 8);
+      final sec = t.millisecondsSinceEpoch ~/ 1000;
+      final ts = [for (var i = 0; i < 4; i++) (sec >> (8 * i)) & 0xff];
+      final anchors = [SyncPageAnchor(byteOffset: 0, roundStart: t)];
+      List<int> rec(int size) => [...ts, ...List.filled(size - 4, 1)];
+
+      expect(
+        nextCursorFor(
+          strapRecordType(0x4A)!,
+          Uint8List.fromList(rec(2896)),
+          anchors,
+        ),
+        t.add(const Duration(minutes: 1)),
+      );
+      for (final raw in [
+        rec(485),
+        [0x02, ...rec(485)],
+      ]) {
+        expect(
+          nextCursorFor(
+            strapRecordType(0x27)!,
+            Uint8List.fromList(raw),
+            anchors,
+          ),
+          t.add(const Duration(seconds: 30)),
+        );
+      }
+    });
+  });
+
   test('keep-cursor and single-START types never produce a cursor', () {
     for (final code in [...keepCursorTypes, ...singleStartTypes]) {
       expect(
