@@ -36,6 +36,9 @@ const Duration typeTimeLimit = Duration(hours: 2);
 /// type is read to its end (each type still gets [typeTimeLimit]). A sync keeps
 /// the default of [syncTimeLimit].
 ///
+/// [onType] receives each type's key as the fetch reaches it, skipped types
+/// included.
+///
 /// [onInterrupted] receives what was read up to the drop, the type being read
 /// included, just before that exception is thrown. A sync discards it; the
 /// data dump keeps it.
@@ -47,6 +50,7 @@ Future<SyncPayload> fetchSession({
   DateTime Function()? now,
   Duration? timeLimit = syncTimeLimit,
   void Function(int finished, int total)? onProgress,
+  void Function(String typeKey)? onType,
   void Function(SyncPayload partial)? onInterrupted,
 }) async {
   final clock = now ?? DateTime.now;
@@ -148,6 +152,7 @@ Future<SyncPayload> fetchSession({
     final type = order[i];
     // 0x06 is fetched with 0x05 as one pair at one cursor.
     if (type.code == WorkoutPairFetcher.detailCode) continue;
+    onType?.call(type.key);
     // The PAI channel job runs just before type 0x0D, each on its own cursor.
     if (type.code == 0x0D) {
       await _paiChannelJob(

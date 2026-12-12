@@ -106,37 +106,39 @@ class StrapSpo2Card extends StatelessWidget {
             const _Skeleton(height: 36, radius: TdSize.rTile)
           else
             _Segment(controller: controller, dimmed: applying),
-          if (loading)
-            const SizedBox(
-              height: 9,
-              child: _Skeleton(height: 9, radius: TdSize.rPill),
-            )
-          else
-            SizedBox(
-              height: 14,
-              child: caption == null
-                  ? const SizedBox.shrink()
-                  : Row(
-                      spacing: TdSize.sp6,
-                      children: [
-                        if (icon != null)
-                          Icon(icon, size: 13, color: colors.acx),
-                        Expanded(
-                          child: Text(
-                            caption,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontFamily: TdFont.fontSans,
-                              fontSize: TdSize.fsCaption,
-                              fontWeight: TdWeight.fwRegular,
-                              color: colors.mut,
-                              height: 14 / TdSize.fsCaption,
+          if (!controller.kindsHero) ...[
+            if (loading)
+              const SizedBox(
+                height: 9,
+                child: _Skeleton(height: 9, radius: TdSize.rPill),
+              )
+            else
+              SizedBox(
+                height: 14,
+                child: caption == null
+                    ? const SizedBox.shrink()
+                    : Row(
+                        spacing: TdSize.sp6,
+                        children: [
+                          if (icon != null)
+                            Icon(icon, size: 13, color: colors.acx),
+                          Expanded(
+                            child: Text(
+                              caption,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontFamily: TdFont.fontSans,
+                                fontSize: TdSize.fsCaption,
+                                fontWeight: TdWeight.fwRegular,
+                                color: colors.mut,
+                                height: 14 / TdSize.fsCaption,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-            ),
+                        ],
+                      ),
+              ),
+          ],
         ],
       ),
     );

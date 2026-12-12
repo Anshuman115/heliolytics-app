@@ -12,7 +12,10 @@ import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
 
 /// The Strap page's back bar: back, the title and the Bluetooth action.
 class StrapHeader extends StatelessWidget {
-  const StrapHeader({super.key});
+  const StrapHeader({super.key, this.title = StrapCopy.title});
+
+  /// The page title; Sync details shares this bar.
+  final String title;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +36,7 @@ class StrapHeader extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              StrapCopy.title,
+              title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

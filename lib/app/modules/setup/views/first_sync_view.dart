@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/setup/controllers/first_sync_controller.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_parts.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Setup step 5: the first sync, which fetches everything the strap holds.
 class FirstSyncView extends GetView<FirstSyncController> {
@@ -53,7 +54,11 @@ class FirstSyncView extends GetView<FirstSyncController> {
                   onPressed: () => unawaited(controller.start()),
                 ),
           footer: starting
-              ? const TdPill(label: 'Sync details', tone: PillTone.well)
+              ? TdPill(
+                  label: 'Sync details',
+                  tone: PillTone.well,
+                  onTap: () => unawaited(Get.toNamed<void>(Routes.syncKinds)),
+                )
               : TdPill(
                   label: 'Save a data dump first',
                   tone: PillTone.well,

@@ -26,6 +26,7 @@ import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload_store.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_service.dart';
@@ -1889,6 +1890,196 @@ void main() {
         ),
         isTrue,
       );
+    });
+  });
+
+  group('last sync per kind', () {
+    SyncKindEntry entryOf(_Harness h, SyncKind kind) =>
+        h.service.kinds.value.entryOf(kind);
+
+    test('an accepted upload marks the kinds done with the server rows', () async {
+      final h = await _harness();
+      h.session.results = {_stress: _result(List.filled(8, 2))};
+      h.repository.respond = (request) => IngestResult(
+        sessionId: request.sessionId,
+        complete: true,
+        types: const {
+          _stressKey: IngestTypeResult(
+            code: _stressKey,
+            status: IngestStatus.accepted,
+            dropped: 0,
+            rows: 1440,
+          ),
+        },
+      );
+
+      await h.service.connect();
+
+      final stress = entryOf(h, SyncKind.stress);
+      expect(stress.status, SyncKindStatus.done);
+      expect(stress.rows, 1440);
+      expect(stress.lastGoodAt, h.now);
+      expect(entryOf(h, SyncKind.sleep).status, SyncKindStatus.done);
+      expect(h.service.kinds.value.doneCount, SyncKind.values.length);
+    });
+
+    test('a type the strap did not finish fails its kind and no other', () async {
+      final h = await _harness();
+      h.session.results = {
+        _stress: _result(const [], outcome: TypeFetchOutcome.refused),
+      };
+
+      await h.service.connect();
+
+      final stress = entryOf(h, SyncKind.stress);
+      expect(stress.status, SyncKindStatus.failed);
+      expect(stress.fetchOutcome, TypeFetchOutcome.refused);
+      expect(h.service.kinds.value.failedCount, 1);
+    });
+
+    test('a structural rejection fails the kind after the upload', () async {
+      final h = await _harness();
+      h.session.results = {
+        _hr: _result(List.filled(8, 1)),
+        _stress: _result(List.filled(8, 2)),
+      };
+      h.repository.respond = (request) => IngestResult(
+        sessionId: request.sessionId,
+        complete: false,
+        types: const {
+          _hrKey: IngestTypeResult(
+            code: _hrKey,
+            status: IngestStatus.accepted,
+            dropped: 0,
+            rows: 7,
+          ),
+          _stressKey: IngestTypeResult(
+            code: _stressKey,
+            status: IngestStatus.partial,
+            dropped: 0,
+            warnings: ['type_rejected reason=bad_record_size'],
+          ),
+        },
+      );
+
+      await h.service.connect();
+
+      final stress = entryOf(h, SyncKind.stress);
+      expect(stress.status, SyncKindStatus.failed);
+      expect(stress.rejected, isTrue);
+      expect(entryOf(h, SyncKind.heartRate).rows, 7);
+      expect(entryOf(h, SyncKind.heartRate).status, SyncKindStatus.done);
+    });
+
+    test('a refused upload leaves the kinds fetched with no rows', () async {
+      final h = await _harness();
+      h.repository.error = TimeoutException('no answer');
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.hasPendingUpload, isTrue);
+      expect(entryOf(h, SyncKind.heartRate).status, SyncKindStatus.done);
+      expect(entryOf(h, SyncKind.heartRate).rows, isNull);
+      expect(entryOf(h, SyncKind.heartRate).lastGoodAt, isNull);
+    });
+
+    test('a new run keeps the last good time and clears the rest', () async {
+      final h = await _harness();
+      h.repository.respond = (request) => IngestResult(
+        sessionId: request.sessionId,
+        complete: true,
+        types: const {
+          _hrKey: IngestTypeResult(
+            code: _hrKey,
+            status: IngestStatus.accepted,
+            dropped: 0,
+            rows: 3,
+          ),
+        },
+      );
+      await h.service.connect();
+      final first = h.now;
+      h.now = h.now.add(const Duration(hours: 1));
+      h.link.results[_hr] = _result(
+        const [],
+        outcome: TypeFetchOutcome.timedOut,
+      );
+
+      await h.service.connect();
+
+      final heart = entryOf(h, SyncKind.heartRate);
+      expect(heart.status, SyncKindStatus.failed);
+      expect(heart.lastGoodAt, first);
+    });
+
+    test('the kinds pass from waiting to pulling to done during the fetch', () async {
+      final h = await _harness();
+      final seen = <String>[];
+      h.service.kinds.listen((kinds) {
+        final current = kinds.current;
+        if (current != null && (seen.isEmpty || seen.last != current.name)) {
+          seen.add(current.name);
+        }
+      });
+
+      await h.service.connect();
+
+      // The strap is read in fetch order: daily resting HR first, then sleep,
+      // then the per-minute heart rate.
+      expect(seen.first, SyncKind.restingHr.name);
+      expect(
+        seen.indexOf(SyncKind.sleep.name),
+        lessThan(seen.indexOf(SyncKind.heartRate.name)),
+      );
+    });
+
+    test('a strap drop fails the kind being pulled and says so', () async {
+      final h = await _harness();
+      final drop = _everyType(TypeFetchOutcome.complete);
+      drop[0x2C] = _result(const [], outcome: TypeFetchOutcome.disconnected);
+      h.session.results = drop;
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.cause, SyncFailureCause.linkDropped);
+      final kinds = h.service.kinds.value;
+      expect(entryOf(h, SyncKind.strapStats).status, SyncKindStatus.failed);
+      expect(
+        entryOf(h, SyncKind.strapStats).fetchOutcome,
+        TypeFetchOutcome.disconnected,
+      );
+      expect(kinds.doneCount, greaterThan(0));
+      expect(entryOf(h, SyncKind.otherData).status, SyncKindStatus.waiting);
+    });
+
+    test('missing Cloud API settings say so and open settings', () async {
+      final h = await _harness();
+      h.apiConfigured = false;
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.cause, SyncFailureCause.cloudNotConfigured);
+      expect(outcome.recovery, SyncRecovery.openSettings);
+      expect(h.service.kinds.value.started, isFalse);
+    });
+
+    test('a workout on the strap is a busy strap', () async {
+      final h = await _harness();
+      h.session.failure = BandFailure.workoutRunning;
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.cause, SyncFailureCause.bandBusy);
+    });
+
+    test('a health settings failure says so', () async {
+      final h = await _harness();
+      h.reconcile = (_) async =>
+          throw const HealthConfigError('read failed', requiresReconnect: true);
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.cause, SyncFailureCause.strapSettings);
     });
   });
 }

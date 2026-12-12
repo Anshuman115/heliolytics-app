@@ -9,9 +9,11 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 
+import '../../sync_kinds/sync_kinds_test_support.dart';
 import '../strap_test_support.dart';
 
 void main() {
@@ -690,5 +692,172 @@ void main() {
         expect(controller.syncEstimateMinutes, 0);
       },
     );
+  });
+
+  group('sync by kind and sync failures', () {
+    SyncRunSnapshot failed(
+      SyncFailureCause cause, {
+      bool pending = false,
+      ApiFailureType? type,
+    }) => stopped(
+      SyncFailed(
+        'Sync failed',
+        cause: cause,
+        hasPendingUpload: pending,
+        canRetryUpload: pending,
+        failureType: type,
+      ),
+    );
+
+    Future<StrapController> load({
+      SyncRunSnapshot run = const SyncRunSnapshot(),
+      SyncKindsSnapshot? kinds,
+    }) => StrapFixture(
+      runState: run,
+      kindsState: kinds,
+      initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+      healthState: healthReady(reported: 85, choice: 85),
+    ).putAndLoad();
+
+    test('a run open with no kind reached is preparing', () async {
+      final controller = await load(
+        run: running(phase: SyncPhase.connecting),
+        kinds: kindsWith(),
+      );
+
+      expect(controller.state, StrapPageState.preparing);
+      expect(controller.kindsHero, isTrue);
+      expect(controller.kinds.position, 0);
+    });
+
+    test('a run open with a kind pulling is syncing with the kind dots', () async {
+      final controller = await load(
+        run: running(progress: 61),
+        kinds: kindsWith(
+          done: [SyncKind.activity, SyncKind.heartRate],
+          pulling: SyncKind.sleep,
+        ),
+      );
+
+      expect(controller.state, StrapPageState.syncing);
+      expect(controller.kindsHero, isTrue);
+      expect(controller.kinds.current, SyncKind.sleep);
+      expect(controller.kinds.position, 3);
+    });
+
+    test('a run with no per-kind data keeps the progress bar card', () async {
+      final controller = await load(run: running(progress: 61));
+
+      expect(controller.state, StrapPageState.syncing);
+      expect(controller.kindsHero, isFalse);
+    });
+
+    test('an accepted run with kinds is done and draws the dots', () async {
+      final controller = await load(
+        run: stopped(const SyncAccepted()),
+        kinds: kindsWith(done: SyncKind.values),
+      );
+
+      expect(controller.state, StrapPageState.uploadComplete);
+      expect(controller.kindsHero, isTrue);
+    });
+
+    test('a drop after six kinds is a dropped link with the count', () async {
+      final controller = await load(
+        run: failed(SyncFailureCause.linkDropped),
+        kinds: kindsWith(
+          done: firstKinds(6),
+          failed: [SyncKind.hrRecovery],
+        ),
+      );
+
+      expect(controller.state, StrapPageState.linkDropped);
+      expect(controller.kindsHero, isTrue);
+      expect(controller.kinds.doneCount, 6);
+    });
+
+    test('a drop before any kind is an interrupted sync', () async {
+      final controller = await load(
+        run: failed(SyncFailureCause.linkDropped),
+        kinds: kindsWith(),
+      );
+
+      expect(controller.state, StrapPageState.syncInterrupted);
+      expect(controller.kindsHero, isFalse);
+    });
+
+    test('a held upload with no server answer waits for the network', () async {
+      final controller = await load(
+        run: failed(SyncFailureCause.other, pending: true),
+        kinds: kindsWith(done: SyncKind.values),
+      );
+
+      expect(controller.state, StrapPageState.uploadWaiting);
+      expect(controller.kindsHero, isTrue);
+    });
+
+    test('a held upload the server refused is an upload failure', () async {
+      final controller = await load(
+        run: failed(
+          SyncFailureCause.other,
+          pending: true,
+          type: ApiFailureType.serverBusy,
+        ),
+        kinds: kindsWith(done: SyncKind.values),
+      );
+
+      expect(controller.state, StrapPageState.uploadFailed);
+    });
+
+    test('a held upload with no kinds, after a restart, is an upload failure', () async {
+      final controller = await load(
+        run: failed(SyncFailureCause.other, pending: true),
+      );
+
+      expect(controller.state, StrapPageState.uploadFailed);
+    });
+
+    test('each typed cause has its own page state', () async {
+      final states = {
+        SyncFailureCause.cloudNotConfigured: StrapPageState.cloudNotSet,
+        SyncFailureCause.bandBusy: StrapPageState.strapBusy,
+        SyncFailureCause.strapSettings: StrapPageState.settingsFailed,
+      };
+      for (final entry in states.entries) {
+        final controller = await load(run: failed(entry.key));
+        expect(controller.state, entry.value, reason: entry.key.name);
+        Get.reset();
+      }
+    });
+
+    test('an untyped stop with no server answer is a generic failure', () async {
+      final controller = await load(run: failed(SyncFailureCause.other));
+
+      expect(controller.state, StrapPageState.syncFailed);
+    });
+
+    test('an untyped stop the server answered is the cloud error', () async {
+      final controller = await load(
+        run: failed(SyncFailureCause.other, type: ApiFailureType.clientError),
+      );
+
+      expect(controller.state, StrapPageState.syncError);
+    });
+
+    test('the page follows the kinds as the orchestrator publishes them', () async {
+      final fixture = StrapFixture(
+        runState: running(phase: SyncPhase.fetching),
+        kindsState: kindsWith(),
+        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+        healthState: healthReady(reported: 85, choice: 85),
+      );
+      final controller = await fixture.putAndLoad();
+      expect(controller.state, StrapPageState.preparing);
+
+      fixture.kindsRx.value = kindsWith(pulling: SyncKind.restingHr);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.state, StrapPageState.syncing);
+    });
   });
 }

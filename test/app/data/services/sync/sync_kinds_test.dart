@@ -1,0 +1,242 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:heliolytics/app/data/models/ingest_result.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
+import 'package:heliolytics/app/data/services/sync/dump_entry.dart';
+import 'package:heliolytics/app/data/services/sync/dump_status.dart';
+import 'package:heliolytics/app/data/services/sync/session.dart';
+import 'package:heliolytics/app/data/services/sync/session_catalog.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
+import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
+
+final DateTime _at = DateTime.utc(2026, 12, 10, 9);
+
+SyncPayload _payload({
+  Map<String, int> bytes = const {},
+  Map<String, TypeFetchOutcome> incomplete = const {},
+}) => SyncPayload(
+  session: Session(sessionId: '1', startedAt: _at, endedAt: _at),
+  catalog: SessionCatalog(
+    chunked: [
+      for (final entry in bytes.entries)
+        DumpEntry(
+          code: entry.key,
+          status: DumpStatus.ok,
+          samples: entry.value ~/ 4,
+          bytes: entry.value,
+        ),
+    ],
+  ),
+  rawByCode: {
+    for (final entry in bytes.entries)
+      if (entry.value > 0) entry.key: Uint8List(entry.value),
+  },
+  incompleteTypes: incomplete,
+);
+
+IngestTypeResult _row(
+  String code,
+  int rows, {
+  List<String> warnings = const [],
+}) => IngestTypeResult(
+  code: code,
+  status: warnings.isEmpty ? IngestStatus.accepted : IngestStatus.partial,
+  dropped: 0,
+  rows: rows,
+  warnings: warnings,
+);
+
+void main() {
+  test('every type a production sync fetches belongs to a kind', () {
+    final grouped = {for (final kind in SyncKind.values) ...kind.typeKeys};
+
+    for (final type in productionRecordTypes) {
+      expect(grouped, contains(type.key), reason: type.label);
+    }
+    expect(grouped, contains(paiChannelJobPart));
+  });
+
+  test('Pen lists sixteen kinds', () {
+    expect(SyncKind.values, hasLength(16));
+    expect(SyncKindsSnapshot.initial().total, 16);
+  });
+
+  group('fetch progress', () {
+    test('reaching a type finishes the kinds before it and starts its own', () {
+      final kinds = SyncKindsSnapshot.initial().begin().reached('0x48');
+
+      expect(kinds.entryOf(SyncKind.restingHr).status, SyncKindStatus.done);
+      expect(kinds.entryOf(SyncKind.sleep).status, SyncKindStatus.pulling);
+      expect(kinds.entryOf(SyncKind.stress).status, SyncKindStatus.waiting);
+      expect(kinds.current, SyncKind.sleep);
+      expect(kinds.started, isTrue);
+    });
+
+    test('a kind with two types is pulling until its last type passes', () {
+      final kinds = SyncKindsSnapshot.initial().begin().reached('0x48');
+
+      // 0x42 comes before 0x48 and 0x48 is its last type, so it is pulling.
+      expect(kinds.entryOf(SyncKind.sleep).status, SyncKindStatus.pulling);
+      expect(
+        kinds.reached('0x01').entryOf(SyncKind.sleep).status,
+        SyncKindStatus.done,
+      );
+    });
+
+    test('a type outside the table changes nothing', () {
+      final kinds = SyncKindsSnapshot.initial().begin();
+
+      expect(identical(kinds.reached('0x99'), kinds), isTrue);
+    });
+
+    test('a drop fails only the kind being pulled', () {
+      final kinds = SyncKindsSnapshot.initial()
+          .begin()
+          .reached('0x48')
+          .interrupted();
+
+      expect(kinds.entryOf(SyncKind.sleep).status, SyncKindStatus.failed);
+      expect(
+        kinds.entryOf(SyncKind.sleep).fetchOutcome,
+        TypeFetchOutcome.disconnected,
+      );
+      expect(kinds.entryOf(SyncKind.restingHr).status, SyncKindStatus.done);
+      expect(kinds.entryOf(SyncKind.stress).status, SyncKindStatus.waiting);
+    });
+  });
+
+  group('after the fetch', () {
+    test('an unfinished type fails its kind with the strap outcome', () {
+      final kinds = SyncKindsSnapshot.initial().begin().fetched(
+        _payload(
+          bytes: {'0x48': 594},
+          incomplete: {'0x38': TypeFetchOutcome.timedOut},
+        ),
+        _at,
+      );
+
+      final rate = kinds.entryOf(SyncKind.breathingRate);
+      expect(rate.status, SyncKindStatus.failed);
+      expect(rate.fetchOutcome, TypeFetchOutcome.timedOut);
+      expect(kinds.entryOf(SyncKind.sleep).bytes, 594);
+      expect(kinds.entryOf(SyncKind.sleep).status, SyncKindStatus.done);
+      expect(kinds.failedCount, 1);
+      expect(kinds.doneCount, 15);
+    });
+
+    test('with nothing to upload a done kind is good now', () {
+      final kinds = SyncKindsSnapshot.initial().begin().fetched(
+        _payload(),
+        _at,
+      );
+
+      expect(kinds.entryOf(SyncKind.sleep).lastGoodAt, _at);
+    });
+
+    test('with bytes to upload only the upload makes a kind good', () {
+      final kinds = SyncKindsSnapshot.initial().begin().fetched(
+        _payload(bytes: {'0x48': 594}),
+        _at,
+      );
+
+      expect(kinds.entryOf(SyncKind.sleep).lastGoodAt, isNull);
+    });
+  });
+
+  group('after the upload', () {
+    SyncKindsSnapshot fetched() => SyncKindsSnapshot.initial().begin().fetched(
+      _payload(bytes: {'0x48': 594, '0x13': 60}),
+      _at,
+    );
+
+    test('rows and the good time come from the server answer', () {
+      final later = _at.add(const Duration(minutes: 1));
+      final kinds = fetched().uploaded(
+        IngestResult(
+          sessionId: '1',
+          complete: true,
+          types: {'0x48': _row('0x48', 2), '0x13': _row('0x13', 1440)},
+        ),
+        later,
+      );
+
+      expect(kinds.entryOf(SyncKind.stress).rows, 1440);
+      expect(kinds.entryOf(SyncKind.stress).lastGoodAt, later);
+      expect(kinds.entryOf(SyncKind.sleep).uploadStatus, IngestStatus.accepted);
+    });
+
+    test('rows add up over upload parts', () {
+      final first = fetched().uploaded(
+        IngestResult(
+          sessionId: '1',
+          complete: true,
+          types: {'0x13': _row('0x13', 100)},
+        ),
+        _at,
+      );
+      final second = first.uploaded(
+        IngestResult(
+          sessionId: '2',
+          complete: true,
+          types: {'0x13': _row('0x13', 40)},
+        ),
+        _at,
+      );
+
+      expect(second.entryOf(SyncKind.stress).rows, 140);
+    });
+
+    test('a structural rejection fails the kind and keeps no good time', () {
+      final kinds = fetched().uploaded(
+        IngestResult(
+          sessionId: '1',
+          complete: false,
+          types: {
+            '0x13': _row('0x13', 0, warnings: ['type_rejected reason=x']),
+          },
+        ),
+        _at,
+      );
+
+      final stress = kinds.entryOf(SyncKind.stress);
+      expect(stress.status, SyncKindStatus.failed);
+      expect(stress.rejected, isTrue);
+      expect(stress.lastGoodAt, isNull);
+    });
+
+    test('a rejected workout summary fails the detail kind with it', () {
+      final kinds = SyncKindsSnapshot.initial()
+          .begin()
+          .fetched(_payload(bytes: {'0x05': 40, '0x06': 40}), _at)
+          .uploaded(
+            IngestResult(
+              sessionId: '1',
+              complete: false,
+              types: {
+                '0x05': _row('0x05', 0, warnings: ['type_rejected x']),
+                '0x06': _row('0x06', 9),
+              },
+            ),
+            _at,
+          );
+
+      final workouts = kinds.entryOf(SyncKind.workouts);
+      expect(workouts.status, SyncKindStatus.failed);
+      expect(workouts.rows, 0);
+    });
+  });
+
+  test('a new run keeps the last good time and clears the status', () {
+    final good = SyncKindsSnapshot.initial()
+        .begin()
+        .fetched(_payload(), _at)
+        .begin();
+
+    expect(good.entryOf(SyncKind.sleep).status, SyncKindStatus.waiting);
+    expect(good.entryOf(SyncKind.sleep).lastGoodAt, _at);
+    expect(good.hasRun, isTrue);
+  });
+}
