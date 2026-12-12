@@ -11,7 +11,8 @@ import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_co
 import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The four area rows, in Pen's order: Preferences, Data, Help, About.
+/// The five area rows, in Pen's order: Preferences, Data, Data dump, Help,
+/// About.
 class SettingsHubCard extends StatelessWidget {
   const SettingsHubCard({
     super.key,
@@ -83,6 +84,20 @@ class SettingsHubCard extends StatelessWidget {
             loading: loading,
             skeletonWidth: 100,
             onTap: loading ? null : () => _openBackup(),
+          ),
+          TdAreaRow(
+            icon: TdIcons.database,
+            label: SettingsHubCopy.dataDump,
+            value: SettingsHubCopy.dataDumpValue,
+            valueColor: valueColor,
+            loading: loading,
+            skeletonWidth: 150,
+            onTap: loading
+                ? null
+                : () => Get.toNamed<void>(
+                    Routes.dataDump,
+                    arguments: DataDumpOrigin.settings,
+                  ),
           ),
           TdAreaRow(
             icon: TdIcons.lifeBuoy,

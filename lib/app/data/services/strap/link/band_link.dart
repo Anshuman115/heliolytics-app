@@ -45,6 +45,10 @@ class BandLink implements BandLinkPort {
   /// exported log carries auth, paging and timeout details.
   void Function(String)? logTap;
 
+  /// Called for every page the fetch accepts: type code, round and bytes. The
+  /// data dump sets it for its progress and clears it when it ends.
+  void Function(int code, int round, int bytes)? onPageAccepted;
+
   void log(String message) {
     _log(message);
     logTap?.call(message);
@@ -281,6 +285,8 @@ class BandLink implements BandLinkPort {
     _fetcher = TypeSyncEngine(
       (cmd) => _control!.write(cmd, withoutResponse: true),
       log: log,
+      onPageAccepted: (code, round, bytes) =>
+          onPageAccepted?.call(code, round, bytes),
     );
     await _control!.setNotifyValue(true);
     _controlSub = _control!.onValueReceived.listen((v) {
@@ -366,14 +372,6 @@ class BandLink implements BandLinkPort {
       singleExchange: true,
     );
   }
-
-  /// Fetches one type code for the raw dump diagnostic: no practical round
-  /// limit, and a silent code ends after 10 minutes.
-  Future<TypeFetchResult> dumpCode(int code, DateTime since) => _fetch(
-    code,
-    since,
-    timeout: const Duration(minutes: 10),
-  );
 
   Future<TypeFetchResult> _fetch(
     int code,

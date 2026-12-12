@@ -16,5 +16,6 @@ void main() {
     '01-warning': () => _screen(SettingsHubFixture.warning()),
     '02-loading': () => _screen(SettingsHubFixture.loading()),
     '03-offline': () => _screen(SettingsHubFixture.offline()),
+    '04-list-with-data-dump': () => _screen(SettingsHubFixture.list()),
   });
 }

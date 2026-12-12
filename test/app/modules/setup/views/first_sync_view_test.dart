@@ -46,6 +46,7 @@ void main() {
     expect(find.text('Stress and breathing'), findsOneWidget);
     expect(find.text('worth the wait'), findsOneWidget);
     expect(find.text('Start syncing'), findsOneWidget);
+    expect(find.text('Save a data dump first'), findsOneWidget);
     expect(find.text('Sync details'), findsNothing);
     expect(find.byIcon(TdIcons.moon), findsOneWidget);
     expect(find.byIcon(TdIcons.heartPulse), findsOneWidget);
@@ -68,6 +69,7 @@ void main() {
     expect(find.text('Start syncing'), findsNothing);
     expect(find.byIcon(TdIcons.loader), findsOneWidget);
     expect(find.text('Sync details'), findsOneWidget);
+    expect(find.text('Save a data dump first'), findsNothing);
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
   });
 }

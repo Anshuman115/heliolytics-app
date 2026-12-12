@@ -16,7 +16,7 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 /// The Settings hub states Pen draws, in priority order.
 enum SettingsHubPageState { loading, offline, warning, list }
 
-/// You & settings › Settings hub: the four area rows and the number that
+/// You & settings › Settings hub: the five area rows and the number that
 /// need fixing.
 ///
 /// The Preferences row reads the profile and the Data row reads the backup

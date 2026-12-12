@@ -19,6 +19,12 @@ void main() {
       Get.put(services.firstSyncController());
       return const FirstSyncView();
     },
+    'ready-dump-option': () {
+      final services = SetupTestServices();
+      addTearDown(services.dispose);
+      Get.put(services.firstSyncController());
+      return const FirstSyncView();
+    },
     'starting': () {
       final services = SetupTestServices();
       addTearDown(services.dispose);

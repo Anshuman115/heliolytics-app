@@ -17,6 +17,15 @@ class FirstSyncController extends GetxController {
   /// True from the first tap until the run reports its outcome.
   final starting = false.obs;
 
+  /// Opens the data dump from setup; its Skip and Continue setup come back
+  /// here.
+  void openDataDump() {
+    if (starting.value) return;
+    unawaited(
+      Get.toNamed<void>(Routes.dataDump, arguments: DataDumpOrigin.setup),
+    );
+  }
+
   Future<void> start() async {
     if (starting.value) return;
     starting.value = true;

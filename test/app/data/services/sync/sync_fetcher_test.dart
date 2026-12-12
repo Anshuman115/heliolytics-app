@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/dump_status.dart';
 import 'package:heliolytics/app/data/services/sync/sync_fetcher.dart';
+import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 
 class FakeBand implements BandLinkPort {
@@ -383,6 +384,31 @@ void main() {
     );
   });
 
+  test('a drop mid-fetch hands what was read, the cut type included, to '
+      'onInterrupted before it throws', () async {
+    SyncPayload? partial;
+    await expectLater(
+      fetchSession(
+        client: FakeBand(
+          bytesByCode: {
+            0x01: [1, 2, 3, 4],
+            0x49: [9, 9],
+          },
+          outcomeByCode: {0x49: TypeFetchOutcome.disconnected},
+        ),
+        deviceMac: null,
+        plan: plan,
+        onInterrupted: (payload) => partial = payload,
+      ),
+      throwsA(isA<BandLinkDisconnectedException>()),
+    );
+
+    expect(partial!.rawByCode['0x01'], [1, 2, 3, 4]);
+    expect(partial!.rawByCode['0x49'], [9, 9]);
+    expect(partial!.incompleteTypes['0x49'], TypeFetchOutcome.disconnected);
+    expect(partial!.incompleteTypes.containsKey('0x01'), isFalse);
+  });
+
   group('workout pairs', () {
     final pairStart = DateTime.utc(2026, 1, 2);
 
@@ -683,6 +709,28 @@ void main() {
         isTrue,
       );
       expect(payload.rawByCode.keys, ['0x3A', '0x48', '0x01']);
+    });
+
+    test('with no overall limit every type is read past 30 minutes', () async {
+      var clock = DateTime.utc(2026, 1, 1);
+      final client = FakeBand(
+        bytes: const [1, 2, 3, 4],
+        onFetch: (_) => clock = clock.add(const Duration(minutes: 31)),
+      );
+      final payload = await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: plan,
+        now: () => clock,
+        timeLimit: null,
+      );
+
+      expect(payload.incompleteTypes, isEmpty);
+      expect(
+        payload.catalog.chunked.map((entry) => entry.code),
+        productionRecordTypes.map((type) => type.key),
+      );
+      expect(client.requested.length, greaterThan(3));
     });
 
     test('a fast-charging strap stops the fetch', () async {

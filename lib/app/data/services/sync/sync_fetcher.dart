@@ -21,20 +21,37 @@ import 'package:heliolytics/app/data/services/sync/workout_pair_fetcher.dart';
 /// incomplete (ticket 123).
 const Duration syncTimeLimit = Duration(minutes: 30);
 
+/// The longest one type may take when the run has no overall limit. It only
+/// stops a type that never finishes from holding the strap; a transfer that
+/// keeps receiving pages ends long before it.
+const Duration typeTimeLimit = Duration(hours: 2);
+
 /// Fetches every production record type over a connected [client] and returns
 /// the finished session in memory. Throws [BandLinkDisconnectedException] when
 /// the strap drops mid-fetch; any other per-type failure is recorded in the
 /// catalog and the fetch continues.
+///
+/// The whole fetch stops at [timeLimit]; null sets no overall limit, so every
+/// type is read to its end (each type still gets [typeTimeLimit]). A sync keeps
+/// the default of [syncTimeLimit].
+///
+/// [onInterrupted] receives what was read up to the drop, the type being read
+/// included, just before that exception is thrown. A sync discards it; the
+/// data dump keeps it.
 Future<SyncPayload> fetchSession({
   required BandLinkPort client,
   required String? deviceMac,
   required SyncWindowPlan plan,
   HealthConfigSnapshot? strapConfig,
   DateTime Function()? now,
+  Duration? timeLimit = syncTimeLimit,
   void Function(int finished, int total)? onProgress,
+  void Function(SyncPayload partial)? onInterrupted,
 }) async {
   final clock = now ?? DateTime.now;
-  final deadline = clock().add(syncTimeLimit);
+  final overall = timeLimit == null ? null : clock().add(timeLimit);
+  Duration timeLeft() =>
+      overall == null ? typeTimeLimit : overall.difference(clock());
   final startedAt = clock().toUtc();
   final entries = <DumpEntry>[];
   final rawByCode = <String, Uint8List>{};
@@ -66,6 +83,23 @@ Future<SyncPayload> fetchSession({
     if (!isRequested(type)) continue;
     requestedTotal += type.code == WorkoutPairFetcher.summaryCode ? 2 : 1;
   }
+  SyncPayload buildPayload() => SyncPayload(
+    session: Session(
+      sessionId: startedAt.microsecondsSinceEpoch.toString(),
+      startedAt: startedAt,
+      endedAt: clock().toUtc(),
+      deviceMac: deviceMac,
+      batteryPercent: client.batteryPercent,
+    ),
+    catalog: SessionCatalog(
+      chunked: List.unmodifiable(entries),
+      strapConfig: strapConfig,
+    ),
+    rawByCode: Map.unmodifiable(rawByCode),
+    incompleteTypes: Map.unmodifiable(incompleteTypes),
+    probe: List.unmodifiable(client.probeEntries),
+  );
+
   var finishedTypes = 0;
   void reportProgress() => onProgress?.call(finishedTypes, requestedTotal);
   reportProgress();
@@ -84,7 +118,7 @@ Future<SyncPayload> fetchSession({
       }
       continue;
     }
-    final left = deadline.difference(clock());
+    final left = timeLeft();
     if (left <= Duration.zero) {
       syncLog('  ✗ ${type.key}: timed out');
       entries.add(_unfetched(type));
@@ -104,6 +138,7 @@ Future<SyncPayload> fetchSession({
             await WorkoutPairFetcher(
               fetchExchange: client.fetchExchange,
               log: syncLog,
+              now: clock,
             ).fetch(
               // Both types share one cursor from this ticket on, so the earlier
               // server mark is the only start that loses no workout.
@@ -111,11 +146,8 @@ Future<SyncPayload> fetchSession({
                 SyncWindow.sinceForType(plan, type.key),
                 SyncWindow.sinceForType(plan, detailType.key),
               ),
-              deadline: deadline,
+              deadline: overall ?? clock().add(typeTimeLimit),
             );
-        if (job.outcome == TypeFetchOutcome.disconnected) {
-          throw const BandLinkDisconnectedException();
-        }
         entries.addAll(_workoutEntries(job, type, detailType));
         if (!job.failed && job.incomplete == null) {
           _withCursor(entries, type, job.summaryRaw, job.summarySegments);
@@ -134,6 +166,9 @@ Future<SyncPayload> fetchSession({
           incompleteTypes[type.key] = job.incomplete!;
           incompleteTypes[detailType.key] = job.incomplete!;
         }
+        if (job.outcome == TypeFetchOutcome.disconnected) {
+          throw const BandLinkDisconnectedException();
+        }
         finishedTypes += 2;
         reportProgress();
         if (job.outcome == TypeFetchOutcome.fastCharge) {
@@ -151,6 +186,14 @@ Future<SyncPayload> fetchSession({
         SyncWindow.sinceForType(plan, type.key),
         timeLeft: left,
       );
+      if (fetched.outcome == TypeFetchOutcome.disconnected) {
+        incompleteTypes[type.key] = fetched.outcome;
+        entries.add(
+          fetched.raw.isEmpty ? _unfetched(type) : _okEntry(type, fetched),
+        );
+        if (fetched.raw.isNotEmpty) rawByCode[type.key] = fetched.raw;
+        throw const BandLinkDisconnectedException();
+      }
       final entry = _entryFor(type, fetched);
       if (fetched.outcome != TypeFetchOutcome.complete) {
         incompleteTypes[type.key] = fetched.outcome;
@@ -170,6 +213,7 @@ Future<SyncPayload> fetchSession({
         break;
       }
     } on BandLinkDisconnectedException {
+      onInterrupted?.call(buildPayload());
       rethrow;
     } catch (e) {
       syncLog('  ✗ ${type.key}: ERROR — $e');
@@ -192,23 +236,7 @@ Future<SyncPayload> fetchSession({
     '${count(DumpStatus.empty)} empty  ${count(DumpStatus.rejected)} rejected',
   );
 
-  final sessionId = startedAt.microsecondsSinceEpoch.toString();
-  return SyncPayload(
-    session: Session(
-      sessionId: sessionId,
-      startedAt: startedAt,
-      endedAt: clock().toUtc(),
-      deviceMac: deviceMac,
-      batteryPercent: client.batteryPercent,
-    ),
-    catalog: SessionCatalog(
-      chunked: List.unmodifiable(entries),
-      strapConfig: strapConfig,
-    ),
-    rawByCode: Map.unmodifiable(rawByCode),
-    incompleteTypes: Map.unmodifiable(incompleteTypes),
-    probe: List.unmodifiable(client.probeEntries),
-  );
+  return buildPayload();
 }
 
 /// The START the next sync takes for [type] after a complete transfer of
@@ -265,7 +293,7 @@ DumpEntry _entryFor(StrapRecordType type, TypeFetchResult fetched) {
   final raw = fetched.raw;
   switch (fetched.outcome) {
     case TypeFetchOutcome.disconnected:
-      throw const BandLinkDisconnectedException();
+      return _unfetched(type);
     case TypeFetchOutcome.timedOut:
       syncLog('  ✗ ${type.key}: timed out');
       return _unfetched(type);

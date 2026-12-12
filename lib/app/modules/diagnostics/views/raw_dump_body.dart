@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/ui/tokens/helio_spacing.dart';
 import 'package:heliolytics/ui/tokens/helio_typography.dart';
-import 'package:heliolytics/app/data/services/strap/dump/strap_dump_service.dart';
 import 'package:heliolytics/app/modules/diagnostics/controllers/strap_dump_provider.dart';
 import 'package:heliolytics/ui/components/settings_action_button.dart';
 
@@ -24,9 +23,8 @@ class RawDumpBody extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Fetches all $dumpTypeCodeCount type codes (0x01→0xFF) for the last '
-            '$dumpWindowDays days from the '
-            'strap and saves raw bytes for analysis.',
+            'Reads the strap\'s full history with the sync reader and saves one '
+            'zip of the raw bytes on this phone.',
             style: HelioTypography.bodyMuted.copyWith(fontSize: 11),
           ),
           const SizedBox(height: HelioSpacing.md),
@@ -57,7 +55,7 @@ class RawDumpBody extends ConsumerWidget {
           Text(
             dump.phase == DumpPhase.connecting
                 ? 'Connecting…'
-                : '${dump.currentCode} (${dump.currentIndex + 1}/${dump.totalCodes})',
+                : '${dump.currentCode} (${dump.currentIndex}/${dump.totalCodes})',
             style: HelioTypography.capsLabel.copyWith(fontSize: 10),
           ),
         ],
@@ -110,7 +108,7 @@ class RawDumpBody extends ConsumerWidget {
           onTap: fetching ? null : notifier.startDump,
         ),
       ),
-      if (dump.phase == DumpPhase.done) ...[
+      if (dump.dumpDir != null) ...[
         const SizedBox(width: HelioSpacing.sm),
         Expanded(
           child: SettingsActionButton(

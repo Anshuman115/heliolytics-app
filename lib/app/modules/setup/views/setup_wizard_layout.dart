@@ -11,15 +11,29 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 class SetupWizardLayout extends StatelessWidget {
   const SetupWizardLayout({
     super.key,
-    required this.stepLabel,
+    required String this.stepLabel,
     required this.activeSegment,
     required this.titleLines,
     required this.body,
     required this.action,
-  });
+  }) : backBar = null;
 
-  /// `SETUP` on Welcome, `STEP 1 OF 5` on About you.
-  final String stepLabel;
+  /// The same frame for a page opened outside setup: [backBar] takes the place
+  /// of the wizard header and the progress segments.
+  const SetupWizardLayout.backBar({
+    super.key,
+    required Widget this.backBar,
+    required this.titleLines,
+    required this.body,
+    required this.action,
+  }) : stepLabel = null,
+       activeSegment = 0;
+
+  /// `SETUP` on Welcome, `STEP 1 OF 5` on About you. Null with [backBar].
+  final String? stepLabel;
+
+  /// The back bar of a page opened outside setup; null in the wizard.
+  final Widget? backBar;
 
   /// How many progress segments are filled; zero on Welcome.
   final int activeSegment;
@@ -34,8 +48,12 @@ class SetupWizardLayout extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          _WizardHeader(stepLabel: stepLabel),
-          _Progress(activeSegment: activeSegment),
+          if (backBar case final bar?)
+            bar
+          else ...[
+            _WizardHeader(stepLabel: stepLabel!),
+            _Progress(activeSegment: activeSegment),
+          ],
           _Title(lines: titleLines),
           Expanded(
             child: Padding(
