@@ -88,4 +88,47 @@ void main() {
       );
     }
   });
+
+  test('every label says what the type is (ticket 130)', () {
+    const labels = {
+      0x27: 'Oxygen-desaturation event',
+      0x46: 'Recovery HR after a workout',
+      0x4A: 'Sleep oxygen-desaturation summary',
+      0x4E: 'HRV SDNN',
+      0x57: 'Per-second HR v2',
+      0x55: 'Per-second HR (older)',
+      0x58: 'Per-minute activity',
+      0x39: 'Sleep respiratory events',
+      0x3B: 'Workout training effect and recovery',
+      0x26: 'Sleep SpO2',
+      0x2C: 'Device statistics',
+      0x3A: 'Daily resting HR',
+      0x3D: 'Daily max exercise HR',
+      0x42: 'Sleep plan',
+      0x4C: 'Per-second HR (oldest form)',
+      0x02: 'Manual HR',
+      0x07: 'Firmware log',
+      0x08: 'PPG/RR (AF RR)',
+      0x0B: 'AF PPG',
+      0x11: 'AF result',
+      0x1E: 'AF ACC',
+      0x30: 'Body temperature',
+      0x3F: 'Type 0x3F',
+      0x40: 'Type 0x40',
+    };
+    final actual = {for (final type in strapRecordTypes) type.code: type.label};
+
+    for (final entry in labels.entries) {
+      expect(
+        actual[entry.key],
+        entry.value,
+        reason: '0x${entry.key.toRadixString(16)}',
+      );
+    }
+    for (final type in strapRecordTypes) {
+      expect(type.label, isNot(contains('not fetched')));
+      expect(type.label, isNot(contains('rejected')));
+      expect(type.label, isNot(contains('raw only')));
+    }
+  });
 }
