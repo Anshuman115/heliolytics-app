@@ -1,6 +1,18 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import 'package:heliolytics/app/data/models/json_converters.dart';
+
 part 'rewards.g.dart';
+
+/// The groups the badge page draws, in its order.
+enum BadgeGroup {
+  @JsonValue('firsts')
+  firsts,
+  @JsonValue('milestones')
+  milestones,
+  @JsonValue('streaks')
+  streaks,
+}
 
 /// The six personal bests the Goals and bests page draws, in its order.
 enum BestKind {
@@ -15,7 +27,10 @@ enum BestKind {
   @JsonValue('heaviestLift')
   heaviestLift,
   @JsonValue('mostSteps')
-  mostSteps,
+  mostSteps;
+
+  /// The value the API carries for this kind, the same one JSON uses.
+  String get wire => _$BestKindEnumMap[this]!;
 }
 
 /// This week's workouts against the weekly goal.
@@ -79,6 +94,7 @@ class PersonalBest {
     this.dayKey,
     this.activityId,
     this.label,
+    this.how,
   });
 
   /// Which best this is; null for a kind the app does not draw yet.
@@ -108,6 +124,10 @@ class PersonalBest {
   @JsonKey(includeIfNull: false)
   final String? label;
 
+  /// One line on how the best is measured, as its sheet draws it.
+  @JsonKey(includeIfNull: false)
+  final String? how;
+
   /// True when this best has a value to show.
   bool get isSet => value != null;
 
@@ -115,6 +135,119 @@ class PersonalBest {
       _$PersonalBestFromJson(json);
 
   Map<String, dynamic> toJson() => _$PersonalBestToJson(this);
+}
+
+/// One badge of `GET /api/badges`: its catalog id, group, progress and the
+/// time it was earned.
+@JsonSerializable()
+class Badge {
+  const Badge({
+    required this.id,
+    required this.group,
+    this.earnedAt,
+    this.have,
+    this.need,
+    this.unit,
+    this.name,
+    this.how,
+    this.icon,
+    this.label,
+    this.measuredBy,
+  });
+
+  /// The badge's catalog id.
+  final String id;
+
+  /// The group it is drawn under, such as firsts; null for a group the app
+  /// does not draw yet, so one unknown group never fails the whole list.
+  @JsonKey(
+    unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
+    includeIfNull: false,
+  )
+  final BadgeGroup? group;
+
+  /// When it was earned; null while it is still locked.
+  @UtcDateTimeConverter()
+  @JsonKey(includeIfNull: false)
+  final DateTime? earnedAt;
+
+  /// The count already reached; null when the badge is earned.
+  @JsonKey(includeIfNull: false)
+  final int? have;
+
+  /// The count the badge asks for; null when the badge is earned.
+  @JsonKey(includeIfNull: false)
+  final int? need;
+
+  /// What is counted, such as runs.
+  @JsonKey(includeIfNull: false)
+  final String? unit;
+
+  /// The badge's catalog name, such as "First 5 km run".
+  @JsonKey(includeIfNull: false)
+  final String? name;
+
+  /// One line on how the badge is earned.
+  @JsonKey(includeIfNull: false)
+  final String? how;
+
+  /// The lucide icon key drawn on the chip, such as `footprints`.
+  @JsonKey(includeIfNull: false)
+  final String? icon;
+
+  /// Chip text drawn instead of an icon, such as `100×`.
+  @JsonKey(includeIfNull: false)
+  final String? label;
+
+  /// How the badge is measured, such as "Measured by phone GPS"; only badges
+  /// that need the phone's GPS carry one.
+  @JsonKey(includeIfNull: false)
+  final String? measuredBy;
+
+  /// True once the badge was earned.
+  bool get isEarned => earnedAt != null;
+
+  /// How the badge chip is drawn: earned for an earned badge, close for one
+  /// started but not reached, locked for everything else.
+  BadgeChipState get chipState {
+    if (isEarned) return BadgeChipState.earned;
+    final have = this.have;
+    final need = this.need;
+    if (have != null && need != null && have > 0 && have < need) {
+      return BadgeChipState.close;
+    }
+    return BadgeChipState.locked;
+  }
+
+  factory Badge.fromJson(Map<String, dynamic> json) => _$BadgeFromJson(json);
+
+  Map<String, dynamic> toJson() => _$BadgeToJson(this);
+}
+
+/// How a badge chip is drawn, as the badge page legend names it.
+enum BadgeChipState { earned, close, locked }
+
+/// `GET /api/badges`: every badge with its group and progress.
+@JsonSerializable()
+class Badges {
+  const Badges({this.badges = const []});
+
+  final List<Badge> badges;
+
+  /// The badges of [group], in the order the server sent them; badges of a
+  /// group the app does not draw are left to [progress].
+  List<Badge> inGroup(BadgeGroup group) =>
+      badges.where((badge) => badge.group == group).toList();
+
+  /// How many badges are earned out of all of them.
+  BadgeProgress get progress => BadgeProgress(
+    earned: badges.where((badge) => badge.isEarned).length,
+    total: badges.length,
+  );
+
+  factory Badges.fromJson(Map<String, dynamic> json) => _$BadgesFromJson(json);
+
+  Map<String, dynamic> toJson() => _$BadgesToJson(this);
 }
 
 /// The badge closest to being earned.

@@ -36,6 +36,10 @@ abstract final class GoalsAndBestsCopy {
   static const String offlineTitle = 'Offline';
   static const String retry = 'Retry';
 
+  static const String personalBest = 'PERSONAL BEST';
+  static const String done = 'Done';
+  static const String carryPhone = 'Carry your phone on runs';
+
   static const String aboutTitle = 'Goals and bests';
   static const String aboutWorkouts = 'Workouts of 10 min or more';
   static const String aboutTwoADay = 'Two a day at most';
@@ -97,6 +101,25 @@ abstract final class GoalsAndBestsCopy {
     BestKind.heaviestLift => heaviestLift,
     BestKind.mostSteps => mostSteps,
   };
+
+  /// The best's name as its sheet writes it: `Fastest 5 km`.
+  static String bestName(BestKind kind) => switch (kind) {
+    BestKind.fastest1k => 'Fastest 1 km',
+    BestKind.fastest5k => 'Fastest 5 km',
+    BestKind.fastest10k => 'Fastest 10 km',
+    BestKind.longestRun => 'Longest run',
+    BestKind.heaviestLift => 'Heaviest lift',
+    BestKind.mostSteps => 'Most steps',
+  };
+
+  /// The day and the served label under a best's value: `12 Nov · morning run`.
+  static String bestMoment(PersonalBest best) {
+    final day = bestDay(best.dayKey);
+    final label = best.label;
+    if (day.isEmpty) return label ?? '';
+    if (label == null || label.isEmpty) return day;
+    return '$day \u00b7 $label';
+  }
 
   /// A best in its tile's own shape: `4:58`, `8.2 km`, `80 kg`, `18,420`.
   static String bestValue(int value, String? unit) => switch (unit) {

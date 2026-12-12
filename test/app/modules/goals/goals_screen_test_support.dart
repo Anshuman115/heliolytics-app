@@ -128,6 +128,8 @@ class BestsScreen {
     bool pending = false,
     bool fails = false,
     DateTime? savedCopyAt,
+    BestKind? bestKind,
+    PersonalBest? bestValue,
   }) {
     if (pending) {
       when(
@@ -157,6 +159,11 @@ class BestsScreen {
       ),
     );
     if (savedCopyAt != null) connectivity.markSavedCopy(savedCopyAt);
+    if (bestKind != null) {
+      when(() => rewardsService.fetchBest(bestKind)).thenAnswer(
+        (_) async => bestValue ?? PersonalBest(kind: bestKind),
+      );
+    }
     controller = GoalsAndBestsController(
       rewards: rewardsService,
       goals: goalsService,

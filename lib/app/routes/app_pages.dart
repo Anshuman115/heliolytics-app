@@ -77,8 +77,10 @@ import 'package:heliolytics/app/modules/today/bindings/your_week_binding.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_view.dart';
 import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
+import 'package:heliolytics/app/modules/goals/bindings/badges_binding.dart';
 import 'package:heliolytics/app/modules/goals/bindings/goals_and_bests_binding.dart';
 import 'package:heliolytics/app/modules/goals/bindings/goals_binding.dart';
+import 'package:heliolytics/app/modules/goals/views/badges_view.dart';
 import 'package:heliolytics/app/modules/goals/views/goals_and_bests_view.dart';
 import 'package:heliolytics/app/modules/goals/views/goals_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/active_minutes_binding.dart';
@@ -346,6 +348,11 @@ abstract final class AppPages {
       Routes.goalsBests,
       () => const GoalsAndBestsView(),
       binding: GoalsAndBestsBinding(),
+    ),
+    _page(
+      Routes.goalsBadges,
+      () => const BadgesView(),
+      binding: BadgesBinding(),
     ),
     _page(
       Routes.workoutSportChooser,

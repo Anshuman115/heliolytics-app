@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -246,5 +248,101 @@ void main() {
 
     expect(controller.note, 'six weeks steady');
     verify(() => notesService.fetchDay(goalsToday)).called(1);
+  });
+
+  group('best sheet', () {
+    test(
+      'opens with the tile value, then replaces it with the fetched best',
+      () async {
+        final fetched = bestEntry(
+          BestKind.fastest5k,
+          1590,
+          unit: 's',
+          dayKey: '2026-11-12',
+          label: 'morning run',
+        );
+        when(
+          () => rewardsService.fetchBest(BestKind.fastest5k),
+        ).thenAnswer((_) async => fetched);
+        final controller = await loaded(rewards());
+
+        controller.openBest(BestKind.fastest5k);
+        expect(controller.bestSheetKind.value, BestKind.fastest5k);
+        expect(controller.bestSheet.value?.value, 1600);
+        expect(controller.bestSheetStatus.value, LoadStatus.loading);
+        expect(controller.bestNotSet, isFalse);
+
+        await pumpEventQueue();
+
+        expect(controller.bestSheet.value?.value, 1590);
+        expect(controller.bestSheet.value?.label, 'morning run');
+        expect(controller.bestSheetStatus.value, LoadStatus.ready);
+      },
+    );
+
+    test('a not set best reads bestNotSet', () async {
+      when(
+        () => rewardsService.fetchBest(BestKind.fastest10k),
+      ).thenAnswer((_) async => bestEntry(BestKind.fastest10k, 0));
+      final controller = await loaded(rewards());
+
+      controller.openBest(BestKind.fastest10k);
+
+      expect(controller.bestSheet.value, isNull);
+      expect(controller.bestNotSet, isTrue);
+    });
+
+    test('a stale kind reply is dropped', () async {
+      final fast = Completer<PersonalBest>();
+      final slow = Completer<PersonalBest>();
+      when(
+        () => rewardsService.fetchBest(BestKind.fastest1k),
+      ).thenAnswer((_) => fast.future);
+      when(
+        () => rewardsService.fetchBest(BestKind.longestRun),
+      ).thenAnswer((_) => slow.future);
+      final controller = await loaded(rewards());
+
+      controller.openBest(BestKind.fastest1k);
+      controller.openBest(BestKind.longestRun);
+      fast.complete(bestEntry(BestKind.fastest1k, 290, unit: 's'));
+      slow.complete(bestEntry(BestKind.longestRun, 9000, unit: 'm'));
+      await pumpEventQueue();
+
+      expect(controller.bestSheetKind.value, BestKind.longestRun);
+      expect(controller.bestSheet.value?.value, 9000);
+    });
+
+    test('a failed fetch keeps the tile value', () async {
+      when(() => rewardsService.fetchBest(BestKind.fastest1k)).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/bests/fastest1k',
+        ),
+      );
+      final controller = await loaded(rewards());
+
+      controller.openBest(BestKind.fastest1k);
+      await pumpEventQueue();
+
+      expect(controller.bestSheet.value?.value, 298);
+      expect(controller.bestSheetStatus.value, LoadStatus.failed);
+    });
+
+    test('closing the sheet drops a running read', () async {
+      final pending = Completer<PersonalBest>();
+      when(
+        () => rewardsService.fetchBest(BestKind.fastest1k),
+      ).thenAnswer((_) => pending.future);
+      final controller = await loaded(rewards());
+
+      controller.openBest(BestKind.fastest1k);
+      controller.closeBest();
+      pending.complete(bestEntry(BestKind.fastest1k, 290, unit: 's'));
+      await pumpEventQueue();
+
+      expect(controller.bestSheetKind.value, isNull);
+      expect(controller.bestSheet.value, isNull);
+    });
   });
 }

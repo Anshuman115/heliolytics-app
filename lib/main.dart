@@ -6,6 +6,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http_cache_hive_store/http_cache_hive_store.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:heliolytics/app/data/services/storage/badge_seen_storage.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/app/data/services/storage/feedback_pending_storage.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
@@ -206,6 +207,10 @@ Future<void> main() async {
     await FeedbackPendingStorage(
       container.read(authKeyStoreProvider),
     ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await BadgeSeenStorage(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(

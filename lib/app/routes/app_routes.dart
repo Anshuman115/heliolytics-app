@@ -112,6 +112,9 @@ abstract final class Routes {
   /// Goals & recaps › Goals and bests.
   static const goalsBests = '/goals/bests';
 
+  /// Goals & recaps › Badges, opened from the All badges row.
+  static const goalsBadges = '/goals/badges';
+
   static const workoutSportChooser = '/workouts/sport';
   static const workoutReady = '/workouts/ready';
   static const workoutLive = '/workouts/live';
