@@ -147,6 +147,9 @@ List<_PartFile> _cut(
               ? pieceSegments.first.roundStart
               : entry.roundStart,
           roundSegments: pieceSegments,
+          // Only the last piece may move the cursor: an earlier piece alone
+          // has not delivered the pages after it.
+          cursor: end == bounds.length - 1 ? entry.cursor : null,
         ),
       ),
     );

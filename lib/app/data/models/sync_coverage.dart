@@ -20,6 +20,9 @@ class SyncCoverage {
 
   /// Display-only overall watermark. Never a per-type fetch cursor.
   final DateTime? dataThrough;
+
+  /// Per-type rows: every measured type, plus the cursor of each raw-only type
+  /// and channel job part the server holds a row for (ticket 126).
   final Map<String, DateTime?> types;
 
   factory SyncCoverage.fromJson(Map<String, dynamic> j) {
@@ -32,16 +35,25 @@ class SyncCoverage {
       throw const ProtocolException('Coverage response has no types map');
     }
     final keys = rawTypes.keys.map((k) => k.toString()).toSet();
-    final expected = measuredTypeCodes.toSet();
-    if (keys.length != expected.length || !keys.containsAll(expected)) {
+    final measured = measuredTypeCodes.toSet();
+    final optional = {
+      for (final type in productionRecordTypes)
+        if (!type.isMeasured) type.key,
+    };
+    if (!keys.containsAll(measured) ||
+        keys.any(
+          (k) =>
+              !measured.contains(k) &&
+              !optional.contains(k) &&
+              !channelJobPartPattern.hasMatch(k),
+        )) {
       throw const ProtocolException(
         'Coverage response has an unexpected type set',
       );
     }
-    final types = <String, DateTime?>{};
-    for (final code in measuredTypeCodes) {
-      types[code] = _timestamp(rawTypes[code], code);
-    }
+    final types = <String, DateTime?>{
+      for (final code in keys) code: _timestamp(rawTypes[code], code),
+    };
     return SyncCoverage(
       hasData: hasData,
       types: types,

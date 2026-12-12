@@ -4,8 +4,7 @@ enum RecordUse {
   measured,
 
   /// Fetched and uploaded as raw bytes only. The server stores no measurement
-  /// for it and reports no coverage, so it always refetches the full backfill
-  /// window.
+  /// for it; its resume point is the cursor in the coverage response.
   rawOnly,
 
   /// Known to the raw dump tool; never part of a production sync.
@@ -70,6 +69,20 @@ const Set<int> keepCursorTypes = {
   0x3F,
   0x40,
 };
+
+/// Part name of a channel job: `ch<endpoint 4 hex>_<job 2 hex>` (ticket 122).
+String channelJobPartName(int endpoint, int job) =>
+    'ch${endpoint.toRadixString(16).padLeft(4, '0').toUpperCase()}_'
+    '${job.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+
+/// Shape of a [channelJobPartName] as the server keys its coverage row.
+final RegExp channelJobPartPattern = RegExp(
+  r'^ch[0-9A-Fa-f]{4}_[0-9A-Fa-f]{2}$',
+);
+
+/// Every channel job a production sync runs, by part name. Ticket 122 adds
+/// the readiness and PAI jobs here; the plan reads a cursor for each.
+const List<String> channelJobParts = [];
 
 /// Failed exchanges allowed per type per sync, including codes the table does
 /// not know.

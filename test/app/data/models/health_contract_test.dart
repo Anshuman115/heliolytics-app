@@ -150,7 +150,7 @@ void main() {
     expect(withDay.day, isNotNull);
   });
 
-  test('coverage requires exactly the eleven measured codes', () {
+  test('coverage requires the eleven measured codes and accepts raw-only cursors', () {
     const codes = [
       '0x01', '0x05', '0x06', '0x0D', '0x13', '0x25',
       '0x2E', '0x38', '0x46', '0x48', '0x49',
@@ -165,9 +165,15 @@ void main() {
     expect(coverage.types.keys, unorderedEquals(codes));
     expect(coverage.hasData, isFalse);
 
-    final withRawOnly = {...types, '0x26': null};
+    final withRawOnly = {...types, '0x26': '2026-07-26T09:30:42Z'};
     expect(
-      () => SyncCoverage.fromJson({'hasData': true, 'types': withRawOnly}),
+      SyncCoverage.fromJson({'hasData': true, 'types': withRawOnly}).types['0x26'],
+      DateTime.utc(2026, 7, 26, 9, 30, 42),
+    );
+
+    final unknown = {...types, '0xEE': null};
+    expect(
+      () => SyncCoverage.fromJson({'hasData': true, 'types': unknown}),
       throwsA(isA<ProtocolException>()),
     );
 
