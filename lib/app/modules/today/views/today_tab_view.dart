@@ -5,7 +5,9 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/modules/today/bindings/today_binding.dart';
 import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
+import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
+import 'package:heliolytics/app/modules/today/controllers/your_week_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -31,6 +33,9 @@ class _TodayTabViewState extends State<TodayTabView> {
 
   final TodayController _controller = TodayBinding.create();
 
+  /// Keeps the strap alert row on the day the tab shows.
+  Worker? _alertDay;
+
   @override
   void initState() {
     super.initState();
@@ -38,10 +43,21 @@ class _TodayTabViewState extends State<TodayTabView> {
     if (!Get.isRegistered<CheckInController>()) {
       Get.put<CheckInController>(TodayBinding.createCheckIn());
     }
+    if (!Get.isRegistered<StrapAlertController>()) {
+      Get.put<StrapAlertController>(TodayBinding.createStrapAlert());
+    }
+    if (!Get.isRegistered<YourWeekController>()) {
+      Get.put<YourWeekController>(TodayBinding.createYourWeek());
+    }
+    _alertDay = ever<String>(
+      _controller.selectedDayKey,
+      (day) => Get.find<StrapAlertController>().selectDay(day),
+    );
   }
 
   @override
   void dispose() {
+    _alertDay?.dispose();
     Get.delete<TodayController>(tag: _tag, force: true);
     super.dispose();
   }

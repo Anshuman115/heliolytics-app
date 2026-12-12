@@ -1176,4 +1176,52 @@ void main() {
       verify(() => fixture.sync.connect()).called(1);
     });
   });
+
+  group('check-in and week rules', () {
+    bool checkInAt(int hour, int minute, {String? initialDayKey}) {
+      final fixture = TodayFixture()..now = istAt(hour, minute);
+      if (initialDayKey != null) fixture.initialDayKey = initialDayKey;
+      final controller = fixture.put();
+      return controller.showsCheckIn;
+    }
+
+    test('showsCheckIn covers 05:00 to 11:59 on today only', () {
+      expect(checkInAt(4, 59), isFalse);
+      expect(checkInAt(5, 0), isTrue);
+      expect(checkInAt(11, 59), isTrue);
+      expect(checkInAt(12, 0), isFalse);
+      expect(checkInAt(6, 52, initialDayKey: yesterdayKey), isFalse);
+    });
+
+    Future<bool> yourWeekAt(
+      int hour,
+      int minute, {
+      required String dayKey,
+      bool weekFails = false,
+    }) async {
+      final fixture = TodayFixture()
+        ..now = istAt(hour, minute, day: int.parse(dayKey.substring(8)))
+        ..initialDayKey = dayKey;
+      final controller = fixture.put();
+      if (weekFails) {
+        when(
+          () => fixture.weekService.fetchWeek(any()),
+        ).thenThrow(StateError('week failed'));
+      }
+      await controller.load();
+      return controller.showsYourWeek;
+    }
+
+    test('showsYourWeek needs the Sunday evening and a loaded week', () async {
+      // 21:35 is the Evening on the selected day.
+      expect(await yourWeekAt(21, 35, dayKey: '2026-11-29'), isTrue);
+      expect(await yourWeekAt(21, 35, dayKey: '2026-11-30'), isFalse);
+      expect(await yourWeekAt(21, 35, dayKey: '2026-11-28'), isFalse);
+      expect(await yourWeekAt(9, 0, dayKey: '2026-11-29'), isFalse);
+      expect(
+        await yourWeekAt(21, 35, dayKey: '2026-11-29', weekFails: true),
+        isFalse,
+      );
+    });
+  });
 }

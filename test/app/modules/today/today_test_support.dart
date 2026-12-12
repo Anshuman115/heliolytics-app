@@ -5,20 +5,15 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
-import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
-import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
-import 'package:heliolytics/app/data/models/recovery_time.dart';
-import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
-import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
@@ -30,10 +25,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/energy_service.dart';
-import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
@@ -45,7 +37,6 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
-import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
@@ -101,6 +92,7 @@ DayMetric dayMetric(
   double? stressAvg = 32,
   int? sleepDebtMin,
   int? sleepEfficiencyPct,
+  int? sleepMins,
 }) {
   return DayMetric(
     dayKey: dayKey,
@@ -114,7 +106,7 @@ DayMetric dayMetric(
     stressAvg: stressAvg,
     skinTempDeviationC: temp,
     sleepScore: 86,
-    sleepMins: 466,
+    sleepMins: sleepMins ?? 466,
     sleepDebtMin: sleepDebtMin,
     sleepEfficiencyPct: sleepEfficiencyPct,
     workoutCount: 1,
@@ -194,30 +186,10 @@ SleepPlan defaultSleepPlan() => const SleepPlan(
   bedtime: '22:45',
 );
 
-EnergyDay defaultEnergy() => const EnergyDay(
-  dayKey: todayKey,
-  now: 58,
-  recharged: 54,
-  drained: 26,
-  rechargeSplit: EnergyRechargeSplit(sleep: 48, calmRest: 6),
-  drainSplit: EnergyDrainSplit(movement: 14, stress: 8, awake: 4),
-  workoutProjection: EnergyWorkoutProjection(
-    sportId: 'run',
-    steps: 5000,
-    workoutsCounted: 12,
-  ),
-);
-
 StepsDay defaultSteps() => const StepsDay(
   dayKey: todayKey,
   goal: 8000,
   usualByNow: 6100,
-);
-
-RecoveryTime defaultRecovery() => const RecoveryTime(
-  dayKey: todayKey,
-  hoursLeft: 18,
-  recovered: false,
 );
 
 WeekSummary defaultWeek() => const WeekSummary(
@@ -238,54 +210,6 @@ WeekSummary defaultWeek() => const WeekSummary(
     activeMin: 380,
     workouts: 5,
   ),
-);
-
-RegularityDay defaultRegularity() => const RegularityDay(
-  dayKey: todayKey,
-  index: 86,
-  nightsUsed: 7,
-  usual: RegularityUsual(onset: '22:45', wake: '06:45'),
-);
-
-MetricDaySummary defaultHeartRate() => MetricDaySummary(
-  dayKey: todayKey,
-  value: 56,
-  average: 62,
-  points: 1200,
-  latestAt: _ist(30, 13, 10),
-);
-
-/// Twelve runs at 17:45, so Running is the usual sport and its start.
-List<ActivityMetric> defaultRecentActivities() => [
-  for (var i = 0; i < 12; i++)
-    ActivityMetric(
-      kind: ActivityKind.workout,
-      dayKey: dayKeyFor(_ist(30 - i * 2, 17, 45)),
-      startedAt: _ist(30 - i * 2, 17, 45),
-      endedAt: _ist(30 - i * 2, 18, 30),
-      durationSec: 2700,
-      sportType: 2,
-      sportName: 'Running',
-      hasDetail: true,
-      distanceM: 6100,
-    ),
-];
-
-/// The newest workout's detail, with most of its time in zone 3.
-ActivityDetail defaultWorkoutDetail() => ActivityDetail(
-  kind: ActivityKind.workout,
-  dayKey: todayKey,
-  startedAt: _ist(30, 18, 5),
-  endedAt: _ist(30, 18, 40),
-  durationSec: 2100,
-  sportType: 1,
-  sportName: 'Walking',
-  hasDetail: true,
-  zones: const [
-    ActivityZone(zone: 2, sec: 300),
-    ActivityZone(zone: 3, sec: 1500),
-    ActivityZone(zone: 4, sec: 300),
-  ],
 );
 
 YourNormal defaultNormal() => const YourNormal(
@@ -346,17 +270,9 @@ class MockConfig extends Mock implements ApiConfigStorage {}
 
 class MockWindDownReminder extends Mock implements WindDownReminderStorage {}
 
-class MockEnergy extends Mock implements EnergyService {}
-
 class MockDailySteps extends Mock implements StepsService {}
 
-class MockRecovery extends Mock implements RecoveryTimeService {}
-
 class MockWeek extends Mock implements WeekSummaryService {}
-
-class MockHealth extends Mock implements HealthMetricsService {}
-
-class MockLiveHr extends Mock implements LiveHrService {}
 
 class MockRecorder extends Mock implements WorkoutRecorderService {}
 
@@ -374,17 +290,9 @@ class TodayFixture {
   bool planFail = false;
   Completer<SleepPlan>? planCompleter;
 
-  EnergyDay? energy = defaultEnergy();
   StepsDay? stepsDay = defaultSteps();
-  RecoveryTime? recovery = defaultRecovery();
   WeekSummary? week = defaultWeek();
-  RegularityDay? regularity = defaultRegularity();
-  MetricDaySummary? heartRate = defaultHeartRate();
-  List<ActivityMetric> recent = defaultRecentActivities();
-  ActivityDetail? detail = defaultWorkoutDetail();
-  int? liveBpm;
   WorkoutRecording? liveRecording;
-  bool momentsFail = false;
 
   bool apiMissing = false;
   bool offline = false;
@@ -426,12 +334,8 @@ class TodayFixture {
   final MockCache cache = MockCache();
   final MockConfig config = MockConfig();
   final MockWindDownReminder reminder = MockWindDownReminder();
-  final MockEnergy energyService = MockEnergy();
   final MockDailySteps stepsService = MockDailySteps();
-  final MockRecovery recoveryService = MockRecovery();
   final MockWeek weekService = MockWeek();
-  final MockHealth healthService = MockHealth();
-  final MockLiveHr liveHr = MockLiveHr();
   final MockRecorder recorder = MockRecorder();
   final ConnectivityState connectivity = ConnectivityState();
   final MemoryStore layoutStore = MemoryStore();
@@ -547,88 +451,13 @@ class TodayFixture {
       return plan ?? const SleepPlan();
     });
     when(() => reminder.enabled).thenReturn(reminderOn.obs);
-    when(() => energyService.fetchDay(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/energy',
-        );
-      }
-      return energy!;
-    });
-    when(() => stepsService.fetchDay(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/steps',
-        );
-      }
-      return stepsDay!;
-    });
-    when(() => recoveryService.fetchDay(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/recovery-time',
-        );
-      }
-      return recovery!;
-    });
-    when(() => weekService.fetchWeek(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/week-summary',
-        );
-      }
-      return week!;
-    });
-    when(() => healthService.fetchRegularity(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/regularity',
-        );
-      }
-      return regularity!;
-    });
-    when(() => trendsService.heartRateDay(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/trends/heart-rate',
-        );
-      }
-      return heartRate!;
-    });
     when(
-      () => activitiesService.fetchRange(any(), any()),
-    ).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/activities',
-        );
-      }
-      return recent;
-    });
-    when(() => activitiesService.fetchDetail(any())).thenAnswer((_) async {
-      final loaded = detail;
-      if (loaded == null) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/activities/1',
-        );
-      }
-      return loaded;
-    });
+      () => stepsService.fetchDay(any()),
+    ).thenAnswer((_) async => stepsDay!);
+    when(
+      () => weekService.fetchWeek(any()),
+    ).thenAnswer((_) async => week!);
     when(() => recorder.recording).thenReturn(Rxn(liveRecording));
-    when(() => liveHr.state).thenReturn(
-      LiveHrState(
-        phase: liveBpm == null ? LiveHrPhase.idle : LiveHrPhase.fresh,
-        bpm: liveBpm,
-      ).obs,
-    );
     connectivity.offline.value = offline;
     layout.pinned.assignAll(initialLayout.pinned);
     layout.hidden.assignAll(initialLayout.hidden);
@@ -647,12 +476,8 @@ class TodayFixture {
       connectivity: connectivity,
       reminder: reminder,
       layout: layout,
-      energy: energyService,
       dailySteps: stepsService,
-      recovery: recoveryService,
       week: weekService,
-      health: healthService,
-      liveHr: liveHr,
       recorder: recorder,
       initialDayKey: initialDayKey,
       now: () => _now,

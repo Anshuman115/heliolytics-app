@@ -12,17 +12,29 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
+import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
+import 'package:heliolytics/app/data/services/health/nudges_service.dart';
+import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
+import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
+import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
+import 'package:heliolytics/app/modules/today/views/strap_alert_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
+import 'package:heliolytics/app/modules/today/views/today_check_in_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_hero.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 import 'package:heliolytics/app/modules/today/views/today_sleep_load.dart';
+import 'package:heliolytics/app/modules/today/views/today_strap_alert.dart';
 import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/modules/today/views/your_week_card.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -78,6 +90,12 @@ Future<void> _pump(
   );
   await tester.pumpAndSettle();
 }
+
+class MockNudges extends Mock implements NudgesService {}
+
+class MockCheckIns extends Mock implements CheckInsService {}
+
+class MockPending extends Mock implements CheckInPendingStorage {}
 
 Future<void> _systemBack(WidgetTester tester) async {
   await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
@@ -923,5 +941,223 @@ void main() {
 
     expect(fixture.controller.syncFailed, TodaySyncFailure.other);
     expect(find.text(TodayCopy.syncFailed), findsOneWidget);
+  });
+
+  group('conditional cards', () {
+    Future<void> pumpWithControllers(
+      WidgetTester tester,
+      TodayFixture fixture, {
+      List<Nudge> alerts = const [],
+      CheckIn? checkIn,
+      bool checkInRegistered = true,
+      bool strapAlertRegistered = true,
+      bool editing = false,
+    }) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      Get.put(fixture.put());
+      addTearDown(() => Get.delete<TodayController>(force: true));
+      if (strapAlertRegistered) {
+        final nudges = MockNudges();
+        when(
+          () => nudges.fetchHealthDay(any()),
+        ).thenAnswer((_) async => Nudges(items: alerts));
+        final notes = MockNotes();
+        when(() => notes.fetchDay(any())).thenAnswer(
+          (_) async => const DayNotes(dayKey: todayKey, notes: {}),
+        );
+        Get.put<StrapAlertController>(
+          StrapAlertController(
+            nudges: nudges,
+            notes: notes,
+            now: () => fixture.now ?? fixedNow(),
+          ),
+        );
+        addTearDown(() => Get.delete<StrapAlertController>(force: true));
+      }
+      if (checkInRegistered) {
+        final service = MockCheckIns();
+        final pending = MockPending();
+        when(() => pending.read()).thenAnswer((_) async => null);
+        when(() => pending.clear()).thenAnswer((_) async {});
+        when(
+          () => service.fetchDay(any()),
+        ).thenAnswer((_) async => checkIn ?? const CheckIn(dayKey: todayKey));
+        Get.put<CheckInController>(
+          CheckInController(
+            service: service,
+            connectivity: fixture.connectivity,
+            pending: pending,
+            now: () => fixture.now ?? fixedNow(),
+          ),
+        );
+        addTearDown(() => Get.delete<CheckInController>(force: true));
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SizedBox.fromSize(
+            size: const Size(360, 760),
+            child: themed(
+              TdMode.light,
+              TdDayState.on,
+              TodayView(editing: editing),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    double top(WidgetTester tester, Finder finder) =>
+        tester.getTopLeft(finder).dy;
+
+    testWidgets('the check-in sits between the hero and the sleep card', (
+      tester,
+    ) async {
+      final fixture = penGoodMorning()..now = istAt(6, 52);
+      await pumpWithControllers(tester, fixture);
+
+      expect(find.byType(TodayCheckInCard), findsOneWidget);
+      expect(
+        top(tester, find.byType(TodayCheckInCard)),
+        greaterThan(top(tester, find.byType(TodayHero))),
+      );
+      expect(
+        top(tester, find.byType(TodayCheckInCard)),
+        lessThan(top(tester, find.text('SLEEP'))),
+      );
+    });
+
+    testWidgets('no check-in card after noon', (tester) async {
+      final fixture = penGoodMorning()..now = istAt(13, 0);
+      await pumpWithControllers(tester, fixture);
+      expect(find.byType(TodayCheckInCard), findsNothing);
+    });
+
+    testWidgets('no check-in card on a past day', (tester) async {
+      final fixture = penPastDay()..now = istAt(6, 52);
+      await pumpWithControllers(tester, fixture);
+      expect(find.byType(TodayCheckInCard), findsNothing);
+    });
+
+    testWidgets('the strap alert draws above the check-in', (tester) async {
+      final fixture = penGoodMorning()..now = istAt(6, 52);
+      await pumpWithControllers(
+        tester,
+        fixture,
+        alerts: [
+          Nudge(
+            id: 'ndg_hr',
+            type: 'highHeartRate',
+            at: istAt(6, 40),
+            value: 128,
+            unit: 'bpm',
+            atRest: true,
+          ),
+        ],
+      );
+
+      expect(find.byType(StrapAlertCard), findsOneWidget);
+      expect(find.text('High heart rate, 128 bpm'), findsOneWidget);
+      expect(
+        top(tester, find.byType(StrapAlertCard)),
+        lessThan(top(tester, find.byType(TodayCheckInCard))),
+      );
+    });
+
+    testWidgets('no alerts draws no strap alert row', (tester) async {
+      final fixture = penGoodMorning()..now = istAt(6, 52);
+      await pumpWithControllers(tester, fixture);
+      // The row draws the shield line when the day has no alerts.
+      expect(find.text(StrapAlertCopy.noneTitle), findsOneWidget);
+      expect(find.text('High heart rate, 128 bpm'), findsNothing);
+    });
+
+    testWidgets('editing hides both cards', (tester) async {
+      final fixture = penGoodMorning()..now = istAt(6, 52);
+      await pumpWithControllers(
+        tester,
+        fixture,
+        editing: true,
+        alerts: [
+          Nudge(
+            id: 'ndg_hr',
+            type: 'highHeartRate',
+            at: istAt(6, 40),
+            value: 128,
+            unit: 'bpm',
+          ),
+        ],
+      );
+
+      expect(find.byType(TodayCheckInCard), findsNothing);
+      expect(find.byType(StrapAlertCard), findsNothing);
+    });
+  });
+
+  group('your week on the evening', () {
+    Future<void> pumpEvening(
+      WidgetTester tester,
+      TodayFixture fixture,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      Get.put(fixture.put());
+      addTearDown(() => Get.delete<TodayController>(force: true));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SizedBox.fromSize(
+            size: const Size(360, 760),
+            child: themed(TdMode.light, TdDayState.on, const TodayView()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    TodayFixture sundayEvening() =>
+        penEveningWindDownSoon()
+          ..now = istAt(21, 35, day: 29)
+          ..initialDayKey = '2026-11-29';
+
+    testWidgets('a Sunday evening draws Your week above Last night', (
+      tester,
+    ) async {
+      await pumpEvening(tester, sundayEvening());
+
+      expect(find.byType(YourWeekCard), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(YourWeekCard)).dy,
+        lessThan(tester.getTopLeft(find.text('LAST NIGHT')).dy),
+      );
+    });
+
+    testWidgets('a Monday evening draws no Your week', (tester) async {
+      await pumpEvening(
+        tester,
+        penEveningWindDownSoon()
+          ..now = istAt(21, 35, day: 30)
+          ..initialDayKey = '2026-11-30',
+      );
+      expect(find.byType(YourWeekCard), findsNothing);
+    });
+
+    testWidgets('a Sunday without a week summary draws no Your week', (
+      tester,
+    ) async {
+      final fixture = sundayEvening();
+      await pumpEvening(tester, fixture);
+      expect(find.byType(YourWeekCard), findsOneWidget);
+
+      final controller = fixture.weekService;
+      when(
+        () => controller.fetchWeek(any()),
+      ).thenThrow(StateError('week failed'));
+      await fixture.controller.load();
+      await tester.pumpAndSettle();
+      expect(find.byType(YourWeekCard), findsNothing);
+    });
   });
 }

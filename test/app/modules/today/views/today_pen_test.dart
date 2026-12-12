@@ -6,18 +6,77 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/nudges.dart';
+import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
+import 'package:heliolytics/app/data/services/health/nudges_service.dart';
+import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
+import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 
 import '../../../core/support/screen_harness.dart';
 import '../today_test_support.dart';
 
+class MockNudges extends Mock implements NudgesService {}
+
+class MockCheckIns extends Mock implements CheckInsService {}
+
+class MockPending extends Mock implements CheckInPendingStorage {}
+
 Widget _screen(TodayFixture fixture) {
   Get.put(fixture.put());
   addTearDown(() => Get.delete<TodayController>(force: true));
+  return const TodayView();
+}
+
+/// The page with a check-in card and, when [alerts] has rows, the strap alert
+/// row over them.
+Widget _conditional(
+  TodayFixture fixture, {
+  CheckIn? answer,
+  List<Nudge> alerts = const [],
+}) {
+  Get.put(fixture.put());
+  addTearDown(() => Get.delete<TodayController>(force: true));
+  final now = fixture.now ?? fixedNow();
+  final checkIns = MockCheckIns();
+  final pending = MockPending();
+  when(() => pending.read()).thenAnswer((_) async => null);
+  when(() => pending.save(any(), any())).thenAnswer((_) async {});
+  when(() => pending.clear()).thenAnswer((_) async {});
+  when(() => checkIns.fetchDay(any())).thenAnswer(
+    (_) async => answer ?? const CheckIn(dayKey: todayKey),
+  );
+  when(() => checkIns.save(any(), any())).thenAnswer((_) async {});
+  Get.put<CheckInController>(
+    CheckInController(
+      service: checkIns,
+      connectivity: fixture.connectivity,
+      pending: pending,
+      now: () => now,
+    ),
+  );
+  addTearDown(() => Get.delete<CheckInController>(force: true));
+  if (alerts.isNotEmpty) {
+    final nudges = MockNudges();
+    when(
+      () => nudges.fetchHealthDay(any()),
+    ).thenAnswer((_) async => Nudges(items: alerts));
+    final notes = MockNotes();
+    when(
+      () => notes.fetchDay(any()),
+    ).thenAnswer((_) async => const DayNotes(dayKey: todayKey, notes: {}));
+    Get.put<StrapAlertController>(
+      StrapAlertController(nudges: nudges, notes: notes, now: () => now),
+    );
+    addTearDown(() => Get.delete<StrapAlertController>(force: true));
+  }
   return const TodayView();
 }
 
@@ -65,6 +124,33 @@ void main() {
     '15-bluetooth-off': () => _screen(penBluetoothOff()),
     '16-body-section-loading': () => _screen(penBodyLoading()),
     '17-body-section-error': () => _screen(penBodyError()),
+    '18-morning-check-in': () => _conditional(
+      penGoodMorning()..now = istAt(6, 52),
+    ),
+    '19-strap-alert-checked-in': () => _conditional(
+      penGoodMorning()..now = istAt(11, 50),
+      answer: CheckIn(
+        dayKey: todayKey,
+        score: 4,
+        answeredAt: istAt(6, 55),
+      ),
+      alerts: [
+        Nudge(
+          id: 'ndg_hr',
+          type: 'highHeartRate',
+          at: istAt(11, 42),
+          value: 128,
+          unit: 'bpm',
+          atRest: true,
+        ),
+        Nudge(
+          id: 'ndg_stress',
+          type: 'highStress',
+          at: istAt(11, 20),
+          value: 82,
+        ),
+      ],
+    ),
   });
   // Pen draws every gesture frame on a good day, though the sync failed
   // export's theme metadata says off: the frame itself uses the on palette.
@@ -82,6 +168,11 @@ void main() {
   screenCaptureTests('today/evening', {
     '00-wind-down-in-35-min': () => _screen(penEveningWindDownSoon()),
     '01-wind-down-now': () => _screen(penEveningWindDownNow()),
+    '02-sunday-your-week': () => _screen(
+      penEveningWindDownSoon()
+        ..now = istAt(21, 35, day: 29)
+        ..initialDayKey = '2026-11-29',
+    ),
   });
   screenCaptureTests('today/today-edges', {
     '00-battery-low': () => _screen(penBatteryLow()),
