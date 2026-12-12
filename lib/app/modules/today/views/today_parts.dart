@@ -28,6 +28,23 @@ TextStyle todaySans({
   height: height,
 );
 
+/// Pen's big number: the display size, bold, with the tight tracking and the
+/// 0.9 line height the frames draw.
+Widget todayHeroNumber(String text, {double size = TdSize.fsDisplaySm}) {
+  return Builder(
+    builder: (context) => Text(
+      text,
+      style: todaySans(
+        size: size,
+        weight: TdWeight.fwBold,
+        color: context.td.ink,
+        letterSpacing: -2.4,
+        height: 0.9,
+      ),
+    ),
+  );
+}
+
 /// A card surface of the page: the card fill, the card radius and its
 /// padding.
 class TodayCard extends StatelessWidget {

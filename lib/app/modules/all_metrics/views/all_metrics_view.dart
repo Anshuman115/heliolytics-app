@@ -767,6 +767,7 @@ String? allMetricsDayRoute(AllMetricId id, String dayKey) => switch (id) {
   AllMetricId.vo2Max => Routes.vo2Max(dayKey),
   AllMetricId.distance => Routes.distance(dayKey),
   AllMetricId.hrv => Routes.hrvDetailFor(dayKey),
+  AllMetricId.disturbances => Routes.breathing(dayKey),
   _ => null,
 };
 

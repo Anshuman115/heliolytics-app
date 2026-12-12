@@ -32,6 +32,38 @@ abstract final class LiveGlanceCopy {
 
   static const String retry = 'Retry';
 
+  /// The value a signal tile shows when the workout has no reading.
+  static const String dash = '\u2014';
+
+  /// The Today hero's opening line: `Recording since 07:10`.
+  static const String recordingSinceLabel = 'Recording since';
+
+  static const String paceLabel = 'Pace';
+
+  static const String avgHrLabel = 'Avg HR';
+
+  static const String kcalLabel = 'kcal';
+
+  static const String kmCaption = 'KM';
+
+  static const String ofGoal = 'OF';
+
+  static const String backToRun = 'Back to run';
+
+  /// `Recording since 07:10`.
+  static String recordingSince(DateTime startedAt) =>
+      '$recordingSinceLabel ${formatChartTime(startedAt)}';
+
+  /// The big clock: `24:36`.
+  static String clock(int sec) => formatClockDuration(sec);
+
+  /// `KM 4 OF 8`.
+  static String kmOf(int done, int goal) => '$kmCaption $done $ofGoal $goal';
+
+  /// `3.7 km to go`.
+  static String kmLeft(int metres) =>
+      '${(metres / 1000).toStringAsFixed(1)} $kmUnit $toGo';
+
   /// The sport name the capsule starts its first line with, the run fallback
   /// for an id the catalog does not know.
   static String sportName(String? sportId) =>
