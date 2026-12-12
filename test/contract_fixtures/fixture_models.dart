@@ -1,4 +1,6 @@
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
+import 'package:heliolytics/app/data/models/app_release.dart';
+import 'package:heliolytics/app/data/models/app_update_capability.dart';
 import 'package:heliolytics/app/data/models/backup_folder.dart';
 import 'package:heliolytics/app/data/models/backup_save_status.dart';
 import 'package:heliolytics/app/data/models/backup_schedule_status.dart';
@@ -61,6 +63,14 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: BackupScheduleStatus.fromJson,
     toJson: (model) => (model as BackupScheduleStatus).toJson(),
   ),
+  'capabilities/app-update-download': (
+    fromJson: AppUpdateCapability.fromJson,
+    toJson: (model) => (model as AppUpdateCapability).toJson(),
+  ),
+  'capabilities/app-update-install': (
+    fromJson: AppUpdateCapability.fromJson,
+    toJson: (model) => (model as AppUpdateCapability).toJson(),
+  ),
   'capabilities/backup-zip': (
     fromJson: BackupZip.fromJson,
     toJson: (model) => (model as BackupZip).toJson(),
@@ -100,6 +110,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/your-normal': (
     fromJson: YourNormal.fromJson,
     toJson: (model) => (model as YourNormal).toJson(),
+  ),
+  'routes/releases-latest': (
+    fromJson: AppRelease.fromJson,
+    toJson: (model) => (model as AppRelease).toJson(),
   ),
   'routes/notes': (
     fromJson: DayNotes.fromJson,

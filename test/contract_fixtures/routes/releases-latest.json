@@ -1,0 +1,8 @@
+{
+  "version": "1.9.2",
+  "notes": ["Fix sleep editing", "Faster sync"],
+  "apkUrl": "https://example.invalid/app-1.9.2.apk",
+  "sizeBytes": 24300000,
+  "sha256": "9f2c4e8a1b3d5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcd",
+  "signingCert": "sha256:11aa22bb33cc"
+}
