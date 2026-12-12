@@ -73,6 +73,17 @@ void main() {
     );
   });
 
+  test('0x3B needs bit 50', () {
+    expect(
+      shouldRequestType(0x3B, bits: _bits(_group2Blob(const []))),
+      isFalse,
+    );
+    expect(
+      shouldRequestType(0x3B, bits: _bits(_group2Blob(const [50]))),
+      isTrue,
+    );
+  });
+
   test('bit 10 set skips 0x3B even when bit 50 is set', () {
     final skip = _bits(_group2Blob(const [skip0x3bBit, 50]));
 

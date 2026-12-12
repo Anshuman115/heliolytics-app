@@ -428,8 +428,111 @@ void main() {
     });
   });
 
+  group('workout effect 0x3B (ticket 118)', () {
+    final clock = DateTime.utc(2026, 7, 26, 12);
+    SyncWindowPlan planAt(DateTime? row) =>
+        SyncWindow.plan(coverage: coverage({'0x3B': row}), now: clock);
+
+    test('starts at the stored cursor when it is older than 12 hours', () {
+      final row = DateTime.utc(2026, 7, 20, 8);
+
+      expect(SyncWindow.sinceForType(planAt(row), '0x3B'), row);
+    });
+
+    test('a cursor inside the last 12 hours is floored to now - 12 h', () {
+      final row = DateTime.utc(2026, 7, 26, 9);
+
+      expect(
+        SyncWindow.sinceForType(planAt(row), '0x3B'),
+        clock.subtract(const Duration(hours: 12)),
+      );
+    });
+
+    test('a cursor in the future goes back one month', () {
+      final row = DateTime.utc(2026, 7, 28);
+
+      expect(
+        SyncWindow.sinceForType(planAt(row), '0x3B'),
+        DateTime.utc(2026, 6, 26),
+      );
+    });
+
+    test('no row is the first-sync floor', () {
+      expect(SyncWindow.sinceForType(planAt(null), '0x3B'), historyStart);
+    });
+
+    final header = DateTime.utc(2026, 7, 26, 8);
+    final anchors = [SyncPageAnchor(byteOffset: 0, roundStart: header)];
+    List<int> varint(int v) {
+      final out = <int>[];
+      while (v >= 0x80) {
+        out.add((v & 0x7f) | 0x80);
+        v >>= 7;
+      }
+      return [...out, v];
+    }
+
+    // Fields 4 (max HR), 6 (float), 26 (end), 27 (nested bytes).
+    Uint8List message(int? end) => Uint8List.fromList([
+      0x20,
+      ...varint(191),
+      0x35,
+      0,
+      0,
+      0xd2,
+      0x40,
+      if (end != null) ...[0xd0, 0x01, ...varint(end)],
+      0xda,
+      0x01,
+      3,
+      0x1a,
+      0x1a,
+      0x1a,
+    ]);
+
+    test('cursor: field 26 when later than the header, plus 1 s', () {
+      final end = header.add(const Duration(minutes: 19));
+
+      expect(
+        nextCursorFor(
+          strapRecordType(0x3B)!,
+          message(end.millisecondsSinceEpoch ~/ 1000),
+          anchors,
+        ),
+        end.add(const Duration(seconds: 1)),
+      );
+    });
+
+    test('cursor: no field 26, or one before the header, is header + 1 s', () {
+      final expected = header.add(const Duration(seconds: 1));
+
+      expect(
+        nextCursorFor(strapRecordType(0x3B)!, message(null), anchors),
+        expected,
+      );
+      expect(
+        nextCursorFor(
+          strapRecordType(0x3B)!,
+          message(header.millisecondsSinceEpoch ~/ 1000 - 600),
+          anchors,
+        ),
+        expected,
+      );
+    });
+
+    test('an empty transfer sends no cursor', () {
+      expect(
+        nextCursorFor(strapRecordType(0x3B)!, Uint8List(0), anchors),
+        isNull,
+      );
+    });
+  });
+
   test('keep-cursor and single-START types never produce a cursor', () {
-    for (final code in [...keepCursorTypes, ...singleStartTypes]) {
+    for (final code in [
+      ...keepCursorTypes,
+      ...singleStartTypes.where((code) => code != 0x3B),
+    ]) {
       expect(
         nextCursorFor(
           strapRecordType(code) ?? StrapRecordType(code, 'x'),

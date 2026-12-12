@@ -272,4 +272,18 @@ void main() {
       });
     });
   });
+
+  test('0x3B is one round: the page is kept and no second START is sent', () {
+    fakeAsync((async) {
+      final run = _Run(async, 0x3B, since);
+      final message = [0x20, 0xbf, 0x01, ..._u32(at(0))];
+
+      run.page(since, message);
+      async.flushMicrotasks();
+
+      expect(run.result!.outcome, TypeFetchOutcome.complete);
+      expect(run.result!.raw, message);
+      expect(run.rounds, hasLength(1));
+    });
+  });
 }
