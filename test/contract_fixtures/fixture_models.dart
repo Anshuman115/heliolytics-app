@@ -196,6 +196,14 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: Rewards.fromJson,
     toJson: (model) => (model as Rewards).toJson(),
   ),
+  'routes/badges': (
+    fromJson: Badges.fromJson,
+    toJson: (model) => (model as Badges).toJson(),
+  ),
+  'routes/bests-kind': (
+    fromJson: PersonalBest.fromJson,
+    toJson: (model) => (model as PersonalBest).toJson(),
+  ),
   'routes/floors': (
     fromJson: FloorsDay.fromJson,
     toJson: (model) => (model as FloorsDay).toJson(),

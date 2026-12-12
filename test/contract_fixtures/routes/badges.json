@@ -1,0 +1,6 @@
+{
+  "badges": [
+    { "id": "firstRun", "group": "firsts", "earnedAt": "2026-10-02T07:10:00Z", "have": 1, "need": 1, "unit": "run" },
+    { "id": "runs10", "group": "milestones", "earnedAt": null, "have": 7, "need": 10, "unit": "runs" }
+  ]
+}

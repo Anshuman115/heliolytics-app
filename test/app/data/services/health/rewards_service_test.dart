@@ -74,6 +74,87 @@ void main() {
       expect(rewards.badges.total, 24);
     });
 
+    test('parses the badge list with its groups and progress', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/badges',
+        (server) => server.reply(200, {
+          'badges': [
+            {
+              'id': 'firstRun',
+              'group': 'firsts',
+              'earnedAt': '2026-10-02T07:10:00Z',
+            },
+            {
+              'id': 'runs10',
+              'group': 'milestones',
+              'earnedAt': null,
+              'have': 7,
+              'need': 10,
+              'unit': 'runs',
+            },
+          ],
+        }),
+      );
+
+      final badges = await _service(dio).fetchBadges();
+
+      expect(badges.badges.first.isEarned, isTrue);
+      expect(badges.badges.first.earnedAt, DateTime.utc(2026, 10, 2, 7, 10));
+      expect(badges.inGroup(BadgeGroup.milestones).single.need, 10);
+      expect(badges.progress.earned, 1);
+      expect(badges.progress.total, 2);
+    });
+
+    test('a 404 without a body reads the badges fixture', () async {
+      final dio = _dio();
+      DioAdapter(
+        dio: dio,
+      ).onGet('$_baseUrl/api/badges', (server) => server.reply(404, null));
+
+      final badges = await _service(dio).fetchBadges();
+
+      expect(badges.badges, hasLength(2));
+      expect(badges.inGroup(BadgeGroup.firsts).single.unit, 'run');
+      expect(badges.inGroup(BadgeGroup.milestones).single.have, 7);
+    });
+
+    test('a 404 without a body reads the best fixture for the kind', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/bests/longestRun',
+        (server) => server.reply(404, null),
+      );
+
+      final best = await _service(dio).fetchBest(BestKind.longestRun);
+
+      expect(best.kind, BestKind.longestRun);
+      expect(best.value, 10200);
+      expect(best.unit, 'm');
+      expect(best.dayKey, '2026-12-04');
+      expect(best.activityId, 'act_00Z');
+      expect(best.isSet, isTrue);
+    });
+
+    test('a server error is not replaced by the best fixture', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/bests/longestRun',
+        (server) => server.reply(500, null),
+      );
+
+      await expectLater(
+        _service(dio).fetchBest(BestKind.longestRun),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
+
     test('a server error is not replaced by the fixture', () async {
       final dio = _dio();
       DioAdapter(
@@ -113,7 +194,11 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = ['assets/fixtures/routes/rewards.json'];
+const _assets = [
+  'assets/fixtures/routes/rewards.json',
+  'assets/fixtures/routes/badges.json',
+  'assets/fixtures/routes/bests-kind.json',
+];
 
 class _MemoryBundle extends CachingAssetBundle {
   _MemoryBundle(this.values);

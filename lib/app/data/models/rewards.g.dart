@@ -69,6 +69,58 @@ const _$BestKindEnumMap = {
   BestKind.mostSteps: 'mostSteps',
 };
 
+Badge _$BadgeFromJson(Map<String, dynamic> json) => Badge(
+  id: json['id'] as String,
+  group: $enumDecode(_$BadgeGroupEnumMap, json['group']),
+  earnedAt: _$JsonConverterFromJson<String, DateTime>(
+    json['earnedAt'],
+    const UtcDateTimeConverter().fromJson,
+  ),
+  have: (json['have'] as num?)?.toInt(),
+  need: (json['need'] as num?)?.toInt(),
+  unit: json['unit'] as String?,
+);
+
+Map<String, dynamic> _$BadgeToJson(Badge instance) => <String, dynamic>{
+  'id': instance.id,
+  'group': _$BadgeGroupEnumMap[instance.group]!,
+  'earnedAt': ?_$JsonConverterToJson<String, DateTime>(
+    instance.earnedAt,
+    const UtcDateTimeConverter().toJson,
+  ),
+  'have': ?instance.have,
+  'need': ?instance.need,
+  'unit': ?instance.unit,
+};
+
+const _$BadgeGroupEnumMap = {
+  BadgeGroup.firsts: 'firsts',
+  BadgeGroup.milestones: 'milestones',
+  BadgeGroup.streaks: 'streaks',
+};
+
+Value? _$JsonConverterFromJson<Json, Value>(
+  Object? json,
+  Value? Function(Json json) fromJson,
+) => json == null ? null : fromJson(json as Json);
+
+Json? _$JsonConverterToJson<Json, Value>(
+  Value? value,
+  Json? Function(Value value) toJson,
+) => value == null ? null : toJson(value);
+
+Badges _$BadgesFromJson(Map<String, dynamic> json) => Badges(
+  badges:
+      (json['badges'] as List<dynamic>?)
+          ?.map((e) => Badge.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
+);
+
+Map<String, dynamic> _$BadgesToJson(Badges instance) => <String, dynamic>{
+  'badges': instance.badges.map((e) => e.toJson()).toList(),
+};
+
 NextBadge _$NextBadgeFromJson(Map<String, dynamic> json) => NextBadge(
   id: json['id'] as String,
   have: (json['have'] as num).toInt(),

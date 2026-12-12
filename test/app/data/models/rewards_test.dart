@@ -80,5 +80,71 @@ void main() {
 
       expect(Rewards.fromJson(rewards.toJson()).toJson(), rewards.toJson());
     });
+
+    test('a kind carries its API value', () {
+      expect(BestKind.fastest5k.wire, 'fastest5k');
+      expect(BestKind.mostSteps.wire, 'mostSteps');
+    });
+  });
+
+  group('Badges', () {
+    late Map<String, dynamic> json;
+
+    setUp(() {
+      json =
+          jsonDecode(
+                File('assets/fixtures/routes/badges.json').readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+    });
+
+    test('parses an earned badge and a locked one', () {
+      final badges = Badges.fromJson(json);
+      final earned = badges.inGroup(BadgeGroup.firsts).single;
+      final locked = badges.inGroup(BadgeGroup.milestones).single;
+
+      expect(earned.id, 'firstRun');
+      expect(earned.isEarned, isTrue);
+      expect(earned.earnedAt, DateTime.utc(2026, 10, 2, 7, 10));
+      expect(locked.isEarned, isFalse);
+      expect(locked.earnedAt, isNull);
+      expect(locked.have, 7);
+      expect(locked.need, 10);
+      expect(locked.unit, 'runs');
+    });
+
+    test('counts the earned badges against all of them', () {
+      final progress = Badges.fromJson(json).progress;
+
+      expect(progress.earned, 1);
+      expect(progress.total, 2);
+    });
+
+    test('round trips the fixture without losing a key', () {
+      final badges = Badges.fromJson(json);
+
+      expect(Badges.fromJson(badges.toJson()).toJson(), badges.toJson());
+    });
+  });
+
+  group('PersonalBest route', () {
+    test('parses the single best fixture', () {
+      final json =
+          jsonDecode(
+                File(
+                  'assets/fixtures/routes/bests-kind.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+
+      final best = PersonalBest.fromJson(json);
+
+      expect(best.kind, BestKind.longestRun);
+      expect(best.value, 10200);
+      expect(best.unit, 'm');
+      expect(best.dayKey, '2026-12-04');
+      expect(best.activityId, 'act_00Z');
+      expect(best.isSet, isTrue);
+    });
   });
 }
