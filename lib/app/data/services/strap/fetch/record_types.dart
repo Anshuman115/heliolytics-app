@@ -174,14 +174,14 @@ class StrapRecordType {
 final List<StrapRecordType> strapRecordTypes = [
   StrapRecordType(
     0x3A,
-    'Daily resting HR - raw only',
+    'Daily resting HR',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 6,
   ),
   StrapRecordType(
     0x42,
-    'Sleep plan - raw only',
+    'Sleep plan',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 59,
@@ -232,7 +232,7 @@ final List<StrapRecordType> strapRecordTypes = [
   ),
   StrapRecordType(
     0x12,
-    'Stress manual - raw only',
+    'Stress manual',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 5,
@@ -248,7 +248,7 @@ final List<StrapRecordType> strapRecordTypes = [
   ),
   StrapRecordType(
     0x26,
-    'Sleep-breathing placeholders - raw only',
+    'Sleep SpO2',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 30,
@@ -256,7 +256,7 @@ final List<StrapRecordType> strapRecordTypes = [
   ),
   StrapRecordType(
     0x27,
-    'Desaturation events - raw only',
+    'Oxygen-desaturation event',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 485,
@@ -264,7 +264,7 @@ final List<StrapRecordType> strapRecordTypes = [
   ),
   StrapRecordType(
     0x3B,
-    'Workout training effect and recovery - raw only',
+    'Workout training effect and recovery',
     use: RecordUse.rawOnly,
     layout: RecordLayout.workoutEffect,
   ),
@@ -283,49 +283,49 @@ final List<StrapRecordType> strapRecordTypes = [
   ),
   StrapRecordType(
     0x39,
-    'Sleep respiratory events - raw only',
+    'Sleep respiratory events',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 569,
   ),
 
-  StrapRecordType(0x46, 'Continuous HR (PPG session)', use: RecordUse.measured),
+  StrapRecordType(0x46, 'Recovery HR after a workout', use: RecordUse.measured),
   StrapRecordType(
     0x3D,
-    'Daily max exercise HR - raw only',
+    'Daily max exercise HR',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 6,
   ),
   StrapRecordType(
     0x4A,
-    'Sleep oxygen summary - raw only',
+    'Sleep oxygen-desaturation summary',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 2896,
   ),
   StrapRecordType(
     0x4C,
-    'Per-second HR, 5 B records - raw only',
+    'Per-second HR (oldest form)',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 5,
   ),
   StrapRecordType(
     0x57,
-    'Per-second HR blocks - raw only',
+    'Per-second HR v2',
     use: RecordUse.rawOnly,
     layout: RecordLayout.perSecondBlocks,
   ),
-  StrapRecordType(0x58, 'Raw PPG dump — not fetched'),
+  StrapRecordType(0x58, 'Per-minute activity'),
   StrapRecordType(
     0x4E,
-    'SDNN - raw only',
+    'HRV SDNN',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 9,
   ),
-  StrapRecordType(0x2C, 'Device statistics - raw only', use: RecordUse.rawOnly),
+  StrapRecordType(0x2C, 'Device statistics', use: RecordUse.rawOnly),
 
   StrapRecordType(
     0x2E,
@@ -336,7 +336,7 @@ final List<StrapRecordType> strapRecordTypes = [
   ),
   StrapRecordType(
     0x02,
-    'Manual HR - raw only',
+    'Manual HR',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 6,
@@ -344,51 +344,19 @@ final List<StrapRecordType> strapRecordTypes = [
 
   StrapRecordType(
     0x55,
-    'Per-second HR, older form - raw only',
+    'Per-second HR (older)',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 5,
   ),
-  StrapRecordType(
-    0x08,
-    'Unknown layout 0x08 - raw only',
-    use: RecordUse.rawOnly,
-  ),
-  StrapRecordType(
-    0x0B,
-    'Unknown layout 0x0B - raw only',
-    use: RecordUse.rawOnly,
-  ),
-  StrapRecordType(
-    0x11,
-    'Unknown layout 0x11 - raw only',
-    use: RecordUse.rawOnly,
-  ),
-  StrapRecordType(
-    0x1E,
-    'Unknown layout 0x1E - raw only',
-    use: RecordUse.rawOnly,
-  ),
-  StrapRecordType(
-    0x30,
-    'Unknown layout 0x30 - raw only',
-    use: RecordUse.rawOnly,
-  ),
-  StrapRecordType(
-    0x3F,
-    'Unknown layout 0x3F - raw only',
-    use: RecordUse.rawOnly,
-  ),
-  StrapRecordType(
-    0x40,
-    'Unknown layout 0x40 - raw only',
-    use: RecordUse.rawOnly,
-  ),
-  StrapRecordType(
-    0x07,
-    'Firmware log - raw only (about 21 MB)',
-    use: RecordUse.rawOnly,
-  ),
+  StrapRecordType(0x08, 'PPG/RR (AF RR)', use: RecordUse.rawOnly),
+  StrapRecordType(0x0B, 'AF PPG', use: RecordUse.rawOnly),
+  StrapRecordType(0x11, 'AF result', use: RecordUse.rawOnly),
+  StrapRecordType(0x1E, 'AF ACC', use: RecordUse.rawOnly),
+  StrapRecordType(0x30, 'Body temperature', use: RecordUse.rawOnly),
+  StrapRecordType(0x3F, 'Type 0x3F', use: RecordUse.rawOnly),
+  StrapRecordType(0x40, 'Type 0x40', use: RecordUse.rawOnly),
+  StrapRecordType(0x07, 'Firmware log', use: RecordUse.rawOnly),
 ];
 
 final Map<int, StrapRecordType> _byCode = {
@@ -412,8 +380,3 @@ String strapRecordKey(int code) =>
     '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
 
 String strapRawFileName(int code) => '${strapRecordKey(code)}_raw.bin';
-
-/// Label for logs. Codes the app has no knowledge of are probed blind by the
-/// dump tool and labelled by number.
-String strapRecordLabel(int code) =>
-    _byCode[code]?.label ?? 'probe-${strapRecordKey(code).substring(2)}';
