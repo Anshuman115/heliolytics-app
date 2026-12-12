@@ -38,13 +38,33 @@ class ActivitySplit {
 /// One strength set, shaped like the live session's `set` event.
 @JsonSerializable()
 class ActivitySet {
-  const ActivitySet({this.n, this.reps, this.kg, this.at});
+  const ActivitySet({
+    this.n,
+    this.reps,
+    this.kg,
+    this.at,
+    this.exercise,
+    this.done,
+  });
 
+  @JsonKey(includeIfNull: false)
   final int? n;
+  @JsonKey(includeIfNull: false)
   final int? reps;
+  @JsonKey(includeIfNull: false)
   final double? kg;
+  @JsonKey(includeIfNull: false)
   @UtcDateTimeConverter()
   final DateTime? at;
+
+  /// The exercise the sets belong to, for example `Squat`.
+  @JsonKey(includeIfNull: false)
+  final String? exercise;
+
+  /// False for the set the workout skipped; sets that carry no value count
+  /// as done, so older payloads stay readable.
+  @JsonKey(includeIfNull: false)
+  final bool? done;
 
   factory ActivitySet.fromJson(Map<String, dynamic> json) =>
       _$ActivitySetFromJson(json);
@@ -64,6 +84,45 @@ class ActivityRound {
       _$ActivityRoundFromJson(json);
 
   Map<String, dynamic> toJson() => _$ActivityRoundToJson(this);
+}
+
+/// The last similar workout this workout is compared with.
+@JsonSerializable()
+class ActivityCompare {
+  const ActivityCompare({this.id, this.distanceM, this.paceDeltaSec});
+
+  @JsonKey(includeIfNull: false)
+  final String? id;
+
+  /// The other workout's distance, in metres.
+  @JsonKey(includeIfNull: false)
+  final int? distanceM;
+
+  /// This workout's average pace minus the other workout's, in seconds per
+  /// kilometre; negative means this workout ran faster.
+  @JsonKey(includeIfNull: false)
+  final int? paceDeltaSec;
+
+  factory ActivityCompare.fromJson(Map<String, dynamic> json) =>
+      _$ActivityCompareFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ActivityCompareToJson(this);
+}
+
+/// Mindful sessions this week as a `done` and `total` pair.
+@JsonSerializable()
+class ActivityMindfulWeek {
+  const ActivityMindfulWeek({this.done, this.total});
+
+  @JsonKey(includeIfNull: false)
+  final int? done;
+  @JsonKey(includeIfNull: false)
+  final int? total;
+
+  factory ActivityMindfulWeek.fromJson(Map<String, dynamic> json) =>
+      _$ActivityMindfulWeekFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ActivityMindfulWeekToJson(this);
 }
 
 /// One workout with its recorded detail, from `GET /api/activities/{id}`.
@@ -92,6 +151,18 @@ class ActivityDetail {
     this.sets,
     this.rounds,
     this.source,
+    this.steps,
+    this.loadUsual,
+    this.hrDropBpm,
+    this.compareToLast,
+    this.vo2Max,
+    this.elevationGainM,
+    this.workSec,
+    this.restSec,
+    this.breathRpm,
+    this.mindfulWeek,
+    this.avgRestSec,
+    this.avgRestDropBpm,
   });
 
   /// The server's row id; null until the route serves it.
@@ -142,6 +213,59 @@ class ActivityDetail {
 
   /// Where the workout came from: `recorded` or `auto`.
   final String? source;
+
+  /// Steps taken during the workout; null when the workout has none.
+  @JsonKey(includeIfNull: false)
+  final int? steps;
+
+  /// Load usual, the 30-day average load in the app's units. [trainingLoad]
+  /// is only the workout's own load, so the usual range comes from here.
+  @JsonKey(includeIfNull: false)
+  final int? loadUsual;
+
+  /// Heart rate drop in bpm from one minute before the end to one minute
+  /// after it, sent as a positive number; null when there is no heart rate
+  /// after the end.
+  @JsonKey(includeIfNull: false)
+  final int? hrDropBpm;
+
+  /// The last similar workout this one compares with, for the `VS` row.
+  @JsonKey(includeIfNull: false)
+  final ActivityCompare? compareToLast;
+
+  /// The estimate VO2 max (ml/kg/min) carried by the workout; null when the
+  /// workout carries none.
+  @JsonKey(includeIfNull: false)
+  final double? vo2Max;
+
+  /// Climb in metres up, when the workout has an elevation gain.
+  @JsonKey(includeIfNull: false)
+  final int? elevationGainM;
+
+  /// Work seconds of one interval round, for a HIIT workout.
+  @JsonKey(includeIfNull: false)
+  final int? workSec;
+
+  /// Rest seconds between rounds, for a HIIT workout.
+  @JsonKey(includeIfNull: false)
+  final int? restSec;
+
+  /// Average breathing rate in breaths per minute, for a mind workout.
+  @JsonKey(includeIfNull: false)
+  final double? breathRpm;
+
+  /// Mindful sessions this week as `done of total`, for a mind workout.
+  @JsonKey(includeIfNull: false)
+  final ActivityMindfulWeek? mindfulWeek;
+
+  /// Average rest between sets in seconds, as the server measures it.
+  @JsonKey(includeIfNull: false)
+  final int? avgRestSec;
+
+  /// Average heart rate drop across one rest between HIIT rounds, in bpm,
+  /// sent as a positive number; null when there are no rounds.
+  @JsonKey(includeIfNull: false)
+  final int? avgRestDropBpm;
 
   String get title => sportName.isEmpty ? sportLabel(sportType) : sportName;
 

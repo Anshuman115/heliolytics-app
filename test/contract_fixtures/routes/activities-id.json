@@ -7,7 +7,7 @@
   "startedAt": "2026-12-06T01:40:00Z",
   "endedAt": "2026-12-06T02:22:18Z",
   "durationSec": 2538,
-  "distanceM": 5120,
+  "distanceM": 6000,
   "avgHr": 148,
   "maxHr": 176,
   "minHr": 98,
@@ -15,6 +15,12 @@
   "trainingLoad": 86,
   "trainingEffect": 3.4,
   "recoveryHours": 22,
+  "steps": 6120,
+  "loadUsual": 74,
+  "hrDropBpm": 24,
+  "compareToLast": { "id": "act_00Z", "distanceM": 5000, "paceDeltaSec": -8 },
+  "vo2Max": 46,
+  "elevationGainM": 42,
   "hasDetail": true,
   "zones": [
     { "zone": 0, "sec": 60 },
@@ -25,11 +31,12 @@
     { "zone": 5, "sec": 180 }
   ],
   "splits": [
-    { "km": 1, "sec": 352 },
-    { "km": 2, "sec": 348 },
-    { "km": 3, "sec": 341 },
-    { "km": 4, "sec": 336 },
-    { "km": 5, "sec": 329 }
+    { "km": 1, "sec": 440 },
+    { "km": 2, "sec": 432 },
+    { "km": 3, "sec": 425 },
+    { "km": 4, "sec": 418 },
+    { "km": 5, "sec": 412 },
+    { "km": 6, "sec": 406 }
   ],
   "sets": null,
   "rounds": null,
