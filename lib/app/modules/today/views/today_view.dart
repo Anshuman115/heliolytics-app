@@ -9,6 +9,8 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/modules/live_glance/views/live_glance_hero.dart';
+import 'package:heliolytics/app/modules/live_glance/views/live_glance_visibility.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
@@ -707,10 +709,21 @@ class TodayView extends GetView<TodayController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: gap,
       children: [
-        TodayHero(
-          controller: controller,
-          mode: hero,
-          onTap: _openRecovery,
+        // The live hero sits above the Recovery hero in one column, so no
+        // workout leaves no gap above the page.
+        LiveGlanceVisibility(
+          builder: (context, showing) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: gap,
+            children: [
+              if (showing && !editing) const LiveGlanceHero(),
+              TodayHero(
+                controller: controller,
+                mode: hero,
+                onTap: _openRecovery,
+              ),
+            ],
+          ),
         ),
         if (!editing) ..._conditionalCards(),
         ..._cards(),

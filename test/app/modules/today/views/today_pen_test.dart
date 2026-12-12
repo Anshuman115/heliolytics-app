@@ -21,6 +21,7 @@ import 'package:heliolytics/app/modules/today/controllers/today_controller.dart'
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 
 import '../../../core/support/screen_harness.dart';
+import '../../live_glance/live_glance_test_support.dart';
 import '../today_test_support.dart';
 
 class MockNudges extends Mock implements NudgesService {}
@@ -151,6 +152,26 @@ void main() {
         ),
       ],
     ),
+    // A distance run started at 07:10, now 07:34:36: 4.3 km of an 8 km goal
+    // at 5:42 /km, 152 bpm now and 148 average, 238 kcal, and a day with no
+    // activities.
+    '20-live-workout': () {
+      final clock = GlanceClock(istAt(7, 34, second: 36));
+      final fixture = penNoActivities()..now = clock.now;
+      fixture.liveGlance = LiveGlanceFixture.create(
+        clock: clock,
+        recording: glanceRecording(
+          clock: clock,
+          elapsedSec: 1476,
+          distanceM: 4300,
+          paceSecPerKm: 342,
+          avgBpm: 148,
+          kcal: 238,
+        ),
+      );
+      addTearDown(fixture.liveGlance!.dispose);
+      return _screen(fixture);
+    },
   });
   // Pen draws every gesture frame on a good day, though the sync failed
   // export's theme metadata says off: the frame itself uses the on palette.
