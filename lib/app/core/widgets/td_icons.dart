@@ -60,11 +60,13 @@ abstract final class TdIcons {
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
   static const IconData fileArchive = LucideIcons.fileArchive;
+  static const IconData fileSpreadsheet = LucideIcons.fileSpreadsheet;
   static const IconData fileX = LucideIcons.fileX;
   static const IconData flag = LucideIcons.flag;
   static const IconData flame = LucideIcons.flame;
   static const IconData flower2 = LucideIcons.flower2;
   static const IconData folder = LucideIcons.folder;
+  static const IconData folderDown = LucideIcons.folderDown;
   static const IconData folderCheck = LucideIcons.folderCheck;
   static const IconData folderOpen = LucideIcons.folderOpen;
   static const IconData folderPlus = LucideIcons.folderPlus;
@@ -94,6 +96,7 @@ abstract final class TdIcons {
   static const IconData locateFixed = LucideIcons.locateFixed;
   static const IconData lock = LucideIcons.lock;
   static const IconData mapPin = LucideIcons.mapPin;
+  static const IconData messagesSquare = LucideIcons.messagesSquare;
   static const IconData mapPinOff = LucideIcons.mapPinOff;
   static const IconData maximize2 = LucideIcons.maximize2;
   static const IconData minus = LucideIcons.minus;
@@ -107,6 +110,7 @@ abstract final class TdIcons {
   static const IconData palette = LucideIcons.palette;
   static const IconData pause = LucideIcons.pause;
   static const IconData pencil = LucideIcons.pencil;
+  static const IconData paperclip = LucideIcons.paperclip;
   static const IconData personStanding = LucideIcons.personStanding;
   static const IconData pin = LucideIcons.pin;
   static const IconData play = LucideIcons.play;
@@ -122,6 +126,7 @@ abstract final class TdIcons {
   static const IconData ruler = LucideIcons.ruler;
   static const IconData satellite = LucideIcons.satellite;
   static const IconData scrollText = LucideIcons.scrollText;
+  static const IconData sendHorizontal = LucideIcons.sendHorizontal;
   static const IconData search = LucideIcons.search;
   static const IconData searchX = LucideIcons.searchX;
   static const IconData settings = LucideIcons.settings;
