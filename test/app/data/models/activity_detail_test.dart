@@ -8,9 +8,21 @@ void main() {
       final detail = ActivityDetail.fromJson(_json);
 
       expect(detail.steps, 6120);
-      expect(detail.loadUsual, 74);
+      expect(detail.loadUsual, 8.9);
+      expect(detail.trainingLoad, 9.6);
       expect(detail.hrDropBpm, 24);
       expect(detail.compareToLast?.paceDeltaSec, -8);
+      expect(detail.compareToLast?.dayKey, '2026-11-27');
+      expect(detail.compareToLast?.avgHrDelta, -4);
+      expect(detail.compareToLast?.liftedKgDelta, 140);
+      expect(detail.intensityLabel, 'Steady');
+      expect(detail.loadLabel, 'About usual');
+      expect(detail.caloriesEstimated, isFalse);
+      expect(detail.weekSessions, 3);
+      expect(detail.avgRestLabel, '9 s faster');
+      expect(detail.splits!.single.zone, 3);
+      expect(detail.rounds!.single.restDropBpm, 14);
+      expect(detail.sets!.single.restSec, 72);
       expect(detail.vo2Max, 46);
       expect(detail.elevationGainM, 42);
       expect(detail.workSec, 40);
@@ -24,7 +36,13 @@ void main() {
 
       final json = detail.toJson();
       expect(json['steps'], 6120);
-      expect(json['loadUsual'], 74);
+      expect(json['loadUsual'], 8.9);
+      expect(json['trainingLoad'], 9.6);
+      expect(json['intensityLabel'], 'Steady');
+      expect(json['loadLabel'], 'About usual');
+      expect(json['caloriesEstimated'], isFalse);
+      expect(json['weekSessions'], 3);
+      expect(json['avgRestLabel'], '9 s faster');
       expect(json['hrDropBpm'], 24);
       expect(json['vo2Max'], 46);
       expect(json['elevationGainM'], 42);
@@ -40,6 +58,9 @@ void main() {
       expect(reread.compareToLast?.distanceM, 5000);
       expect(reread.mindfulWeek?.total, 4);
       expect(reread.sets!.single.exercise, 'Squat');
+      expect(reread.sets!.single.restSec, 72);
+      expect(reread.rounds!.single.restDropBpm, 14);
+      expect(reread.splits!.single.zone, 3);
     });
 
     test('absent optional fields stay out of the json', () {
@@ -63,6 +84,12 @@ void main() {
         'mindfulWeek': null,
         'avgRestSec': null,
         'avgRestDropBpm': null,
+        'intensityLabel': null,
+        'loadLabel': null,
+        'caloriesEstimated': null,
+        'weekSessions': null,
+        'avgRestLabel': null,
+        'trainingLoad': null,
       });
       expect(bare.steps, isNull);
       expect(bare.compareToLast, isNull);
@@ -80,6 +107,12 @@ void main() {
       expect(bareJson.containsKey('mindfulWeek'), isFalse);
       expect(bareJson.containsKey('avgRestSec'), isFalse);
       expect(bareJson.containsKey('avgRestDropBpm'), isFalse);
+      expect(bareJson.containsKey('intensityLabel'), isFalse);
+      expect(bareJson.containsKey('loadLabel'), isFalse);
+      expect(bareJson.containsKey('caloriesEstimated'), isFalse);
+      expect(bareJson.containsKey('weekSessions'), isFalse);
+      expect(bareJson.containsKey('avgRestLabel'), isFalse);
+      expect(bareJson.containsKey('trainingLoad'), isFalse);
     });
 
     test('a set without an exercise omits the key', () {
@@ -115,13 +148,25 @@ const Map<String, dynamic> _json = {
   'maxHr': 176,
   'minHr': 98,
   'calories': 412,
-  'trainingLoad': 86,
+  'trainingLoad': 9.6,
   'trainingEffect': 3.4,
   'recoveryHours': 22,
   'steps': 6120,
-  'loadUsual': 74,
+  'loadUsual': 8.9,
+  'intensityLabel': 'Steady',
+  'loadLabel': 'About usual',
+  'caloriesEstimated': false,
+  'weekSessions': 3,
+  'avgRestLabel': '9 s faster',
   'hrDropBpm': 24,
-  'compareToLast': {'id': 'act_00Z', 'distanceM': 5000, 'paceDeltaSec': -8},
+  'compareToLast': {
+    'id': 'act_00Z',
+    'distanceM': 5000,
+    'paceDeltaSec': -8,
+    'dayKey': '2026-11-27',
+    'avgHrDelta': -4,
+    'liftedKgDelta': 140,
+  },
   'vo2Max': 46,
   'elevationGainM': 42,
   'workSec': 40,
@@ -135,7 +180,7 @@ const Map<String, dynamic> _json = {
     {'zone': 0, 'sec': 60},
   ],
   'splits': [
-    {'km': 1, 'sec': 440},
+    {'km': 1, 'sec': 440, 'zone': 3},
   ],
   'sets': [
     {
@@ -144,11 +189,12 @@ const Map<String, dynamic> _json = {
       'kg': 60,
       'exercise': 'Squat',
       'done': false,
+      'restSec': 72,
       'at': '2026-12-06T01:50:00Z',
     },
   ],
   'rounds': [
-    {'round': 1, 'bpm': 158},
+    {'round': 1, 'bpm': 158, 'restDropBpm': 14},
   ],
   'source': 'recorded',
 };

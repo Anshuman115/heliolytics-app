@@ -24,10 +24,14 @@ class ActivityZone {
 /// One kilometre split.
 @JsonSerializable()
 class ActivitySplit {
-  const ActivitySplit({required this.km, required this.sec});
+  const ActivitySplit({required this.km, required this.sec, this.zone});
 
   final int km;
   final int sec;
+
+  /// The heart-rate zone the split belongs to, 1 to 5, for its dot.
+  @JsonKey(includeIfNull: false)
+  final int? zone;
 
   factory ActivitySplit.fromJson(Map<String, dynamic> json) =>
       _$ActivitySplitFromJson(json);
@@ -45,6 +49,7 @@ class ActivitySet {
     this.at,
     this.exercise,
     this.done,
+    this.restSec,
   });
 
   @JsonKey(includeIfNull: false)
@@ -66,19 +71,28 @@ class ActivitySet {
   @JsonKey(includeIfNull: false)
   final bool? done;
 
+  /// The rest the workout took after this set, in seconds.
+  @JsonKey(includeIfNull: false)
+  final int? restSec;
+
   factory ActivitySet.fromJson(Map<String, dynamic> json) =>
       _$ActivitySetFromJson(json);
 
   Map<String, dynamic> toJson() => _$ActivitySetToJson(this);
 }
 
-/// One round's peak heart rate.
+/// One round's peak heart rate and the drop during its rest.
 @JsonSerializable()
 class ActivityRound {
-  const ActivityRound({this.round, this.bpm});
+  const ActivityRound({this.round, this.bpm, this.restDropBpm});
 
   final int? round;
   final int? bpm;
+
+  /// Heart rate drop during the rest after this round, in bpm, sent as a
+  /// positive number.
+  @JsonKey(includeIfNull: false)
+  final int? restDropBpm;
 
   factory ActivityRound.fromJson(Map<String, dynamic> json) =>
       _$ActivityRoundFromJson(json);
@@ -94,6 +108,9 @@ class ActivityCompare {
     this.distanceM,
     this.paceDeltaSec,
     this.label,
+    this.dayKey,
+    this.avgHrDelta,
+    this.liftedKgDelta,
   });
 
   @JsonKey(includeIfNull: false)
@@ -112,6 +129,18 @@ class ActivityCompare {
   /// app keeps no threshold for it.
   @JsonKey(includeIfNull: false)
   final String? label;
+
+  /// The compared workout's day, for the `VS` card's date.
+  @JsonKey(includeIfNull: false)
+  final String? dayKey;
+
+  /// This workout's average heart rate minus the other workout's, in bpm.
+  @JsonKey(includeIfNull: false)
+  final int? avgHrDelta;
+
+  /// This workout's lifted kilograms minus the other workout's.
+  @JsonKey(includeIfNull: false)
+  final int? liftedKgDelta;
 
   factory ActivityCompare.fromJson(Map<String, dynamic> json) =>
       _$ActivityCompareFromJson(json);
@@ -175,6 +204,11 @@ class ActivityDetail {
     this.avgRestDropBpm,
     this.trainingEffectLabel,
     this.hrDropLabel,
+    this.intensityLabel,
+    this.loadLabel,
+    this.caloriesEstimated,
+    this.weekSessions,
+    this.avgRestLabel,
   });
 
   /// The server's row id; null until the route serves it.
@@ -201,8 +235,9 @@ class ActivityDetail {
   /// `MIN` label; the server example leaves it out, so it is optional.
   final int? minHr;
 
-  /// Load in the app's units, as the Load metric shows it.
-  final int? trainingLoad;
+  /// Load in the app's units, as the Load metric shows it, e.g. 9.6.
+  @JsonKey(includeIfNull: false)
+  final double? trainingLoad;
 
   /// Training effect, 0 to 5.
   final double? trainingEffect;
@@ -233,7 +268,7 @@ class ActivityDetail {
   /// Load usual, the 30-day average load in the app's units. [trainingLoad]
   /// is only the workout's own load, so the usual range comes from here.
   @JsonKey(includeIfNull: false)
-  final int? loadUsual;
+  final double? loadUsual;
 
   /// Heart rate drop in bpm from one minute before the end to one minute
   /// after it, sent as a positive number; null when there is no heart rate
@@ -290,6 +325,27 @@ class ActivityDetail {
   /// sends none.
   @JsonKey(includeIfNull: false)
   final String? hrDropLabel;
+
+  /// The workout's intensity word, for example `Steady` or `Very hard`.
+  @JsonKey(includeIfNull: false)
+  final String? intensityLabel;
+
+  /// The server's word for the load against the usual, for example
+  /// `About usual`. The app keeps no threshold for it.
+  @JsonKey(includeIfNull: false)
+  final String? loadLabel;
+
+  /// True when [calories] is an estimate rather than a reading.
+  @JsonKey(includeIfNull: false)
+  final bool? caloriesEstimated;
+
+  /// The sessions of this workout's sport in its week, for the HIIT tile.
+  @JsonKey(includeIfNull: false)
+  final int? weekSessions;
+
+  /// The server's word for the rest after sets, for example `9 s faster`.
+  @JsonKey(includeIfNull: false)
+  final String? avgRestLabel;
 
   String get title => sportName.isEmpty ? sportLabel(sportType) : sportName;
 

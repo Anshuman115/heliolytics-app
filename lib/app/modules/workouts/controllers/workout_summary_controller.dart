@@ -200,8 +200,24 @@ class WorkoutSummaryController extends GetxController {
   int? get durationSec => detail.value?.durationSec;
   int? get distanceM => detail.value?.distanceM;
   List<ActivitySplit>? get splits => detail.value?.splits;
-  int? get trainingLoad => detail.value?.trainingLoad;
-  int? get loadUsual => detail.value?.loadUsual;
+  double? get trainingLoad => detail.value?.trainingLoad;
+
+  double? get loadUsual => detail.value?.loadUsual;
+
+  /// The server's intensity word for the header chip, e.g. `Steady`.
+  String? get intensityLabel => detail.value?.intensityLabel;
+
+  /// The server's band word for the load, e.g. `About usual`.
+  String? get loadLabel => detail.value?.loadLabel;
+
+  /// True when [calories] is an estimate.
+  bool get caloriesEstimated => detail.value?.caloriesEstimated ?? false;
+
+  /// Sessions of this sport in the workout's week.
+  int? get weekSessions => detail.value?.weekSessions;
+
+  /// The server's word for the rest after sets, e.g. `9 s faster`.
+  String? get avgRestLabel => detail.value?.avgRestLabel;
   double? get trainingEffect => detail.value?.trainingEffect;
 
   /// The server's word for the training effect; null when none was served.
@@ -226,6 +242,15 @@ class WorkoutSummaryController extends GetxController {
   int? get maxHr => detail.value?.maxHr;
   int? get elevationGainM => detail.value?.elevationGainM;
   int? get avgRestSec => detail.value?.avgRestSec;
+
+  /// The server's date for the compared workout.
+  String? get compareDayKey => detail.value?.compareToLast?.dayKey;
+
+  /// This workout's average heart rate minus the compared workout's.
+  int? get compareAvgHrDelta => detail.value?.compareToLast?.avgHrDelta;
+
+  /// This workout's lifted kilograms minus the compared workout's.
+  int? get compareLiftedKgDelta => detail.value?.compareToLast?.liftedKgDelta;
 
   // --- Strength ----------------------------------------------------------
 

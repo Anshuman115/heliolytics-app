@@ -12,17 +12,25 @@
   "maxHr": 176,
   "minHr": 98,
   "calories": 412,
-  "trainingLoad": 86,
+  "trainingLoad": 9.6,
   "trainingEffect": 3.4,
   "recoveryHours": 22,
   "steps": 6120,
-  "loadUsual": 74,
+  "loadUsual": 8.9,
+  "intensityLabel": "Steady",
+  "loadLabel": "About usual",
+  "caloriesEstimated": false,
+  "weekSessions": 3,
+  "avgRestLabel": "9 s faster",
   "hrDropBpm": 24,
   "compareToLast": {
     "id": "act_00Z",
     "distanceM": 5000,
     "paceDeltaSec": -8,
-    "label": "8 s/km faster"
+    "label": "8 s/km faster",
+    "dayKey": "2026-11-27",
+    "avgHrDelta": -4,
+    "liftedKgDelta": 140
   },
   "vo2Max": 46,
   "elevationGainM": 42,
@@ -56,27 +64,33 @@
   "splits": [
     {
       "km": 1,
-      "sec": 440
+      "sec": 440,
+      "zone": 3
     },
     {
       "km": 2,
-      "sec": 432
+      "sec": 432,
+      "zone": 3
     },
     {
       "km": 3,
-      "sec": 425
+      "sec": 425,
+      "zone": 3
     },
     {
       "km": 4,
-      "sec": 418
+      "sec": 418,
+      "zone": 4
     },
     {
       "km": 5,
-      "sec": 412
+      "sec": 412,
+      "zone": 4
     },
     {
       "km": 6,
-      "sec": 406
+      "sec": 406,
+      "zone": 5
     }
   ],
   "sets": null,

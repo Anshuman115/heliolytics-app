@@ -185,8 +185,8 @@ void main() {
       expect(controller.distanceM, 6000);
       expect(controller.durationSec, 2538);
       expect(controller.splits, hasLength(2));
-      expect(controller.trainingLoad, 86);
-      expect(controller.loadUsual, 74);
+      expect(controller.trainingLoad, 8.6);
+      expect(controller.loadUsual, 7.4);
       expect(controller.trainingEffect, 3.4);
       expect(controller.trainingEffectLabel, 'Builds');
       expect(controller.recoveryHours, 22);

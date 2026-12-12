@@ -81,9 +81,7 @@ class ReadyView extends GetView<ReadyController> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: controller.closeSaveSheet,
-                child: ColoredBox(
-                  color: colors.onac.withValues(alpha: 0.45),
-                ),
+                child: ColoredBox(color: colors.onac.withValues(alpha: 0.45)),
               ),
             ),
           if (showSheet)
