@@ -20,6 +20,8 @@ import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
+import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
+import 'package:heliolytics/app/modules/live_glance/views/live_glance_hero.dart';
 import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
@@ -38,6 +40,7 @@ import 'package:heliolytics/app/modules/today/views/your_week_card.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../../app/core/support/component_harness.dart';
+import '../../live_glance/live_glance_test_support.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../today_test_support.dart';
 
@@ -1093,6 +1096,96 @@ void main() {
 
       expect(find.byType(TodayCheckInCard), findsNothing);
       expect(find.byType(StrapAlertCard), findsNothing);
+    });
+  });
+
+  group('live workout hero', () {
+    Future<void> pumpLive(
+      WidgetTester tester,
+      TodayFixture fixture,
+      LiveGlanceFixture glance, {
+      bool editing = false,
+    }) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      Get.put(fixture.put());
+      addTearDown(() => Get.delete<TodayController>(force: true));
+      Get.put<LiveGlanceController>(glance.controller);
+      addTearDown(glance.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SizedBox.fromSize(
+            size: const Size(360, 760),
+            child: themed(
+              TdMode.light,
+              TdDayState.on,
+              TodayView(editing: editing),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    double top(WidgetTester tester, Finder finder) =>
+        tester.getTopLeft(finder).dy;
+
+    testWidgets('the hero sits above the Recovery hero while recording', (
+      tester,
+    ) async {
+      final clock = GlanceClock(istAt(7, 34, second: 36));
+      final glance = LiveGlanceFixture.create(
+        clock: clock,
+        recording: glanceRecording(clock: clock),
+      );
+      await pumpLive(tester, penGoodMorning(), glance);
+
+      expect(find.byType(LiveGlanceHero), findsOneWidget);
+      expect(
+        top(tester, find.byType(LiveGlanceHero)),
+        lessThan(top(tester, find.byType(TodayHero))),
+      );
+    });
+
+    testWidgets('the hero disappears when the workout is gone', (
+      tester,
+    ) async {
+      final clock = GlanceClock(istAt(7, 34, second: 36));
+      final glance = LiveGlanceFixture.create(
+        clock: clock,
+        recording: glanceRecording(clock: clock),
+      );
+      await pumpLive(tester, penGoodMorning(), glance);
+      expect(find.byType(LiveGlanceHero), findsOneWidget);
+
+      glance.recording.value = null;
+      await tester.pump();
+
+      expect(find.byType(LiveGlanceHero), findsNothing);
+      expect(find.byType(TodayHero), findsOneWidget);
+    });
+
+    testWidgets('editing draws no live hero', (tester) async {
+      final clock = GlanceClock(istAt(7, 34, second: 36));
+      final glance = LiveGlanceFixture.create(
+        clock: clock,
+        recording: glanceRecording(clock: clock),
+      );
+      await pumpLive(tester, penGoodMorning(), glance, editing: true);
+
+      expect(find.byType(LiveGlanceHero), findsNothing);
+    });
+
+    testWidgets('the evening draws no live hero', (tester) async {
+      final clock = GlanceClock(istAt(21, 35));
+      final glance = LiveGlanceFixture.create(
+        clock: clock,
+        recording: glanceRecording(clock: clock),
+      );
+      await pumpLive(tester, penEveningWindDownSoon(), glance);
+
+      expect(find.byType(LiveGlanceHero), findsNothing);
     });
   });
 

@@ -39,9 +39,11 @@ import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 
 import '../../../support/memory_store.dart';
+import '../live_glance/live_glance_test_support.dart';
 
 const String todayKey = '2026-11-30';
 const String yesterdayKey = '2026-11-29';
@@ -51,10 +53,15 @@ const String savedKey = '2026-11-28';
 DateTime fixedNow() => DateTime.utc(2026, 11, 30, 4, 30);
 
 /// The UTC instant for [hour]:[minute] IST on [day] of [month] 2026.
-DateTime istAt(int hour, int minute, {int month = 11, int day = 30}) =>
-    DateTime.utc(2026, month, day, hour, minute).subtract(
-      const Duration(hours: 5, minutes: 30),
-    );
+DateTime istAt(
+  int hour,
+  int minute, {
+  int second = 0,
+  int month = 11,
+  int day = 30,
+}) => DateTime.utc(2026, month, day, hour, minute, second).subtract(
+  const Duration(hours: 5, minutes: 30),
+);
 
 DateTime _ist(int day, int hour, int minute) => DateTime.utc(
   2026,
@@ -294,6 +301,9 @@ class TodayFixture {
   WeekSummary? week = defaultWeek();
   WorkoutRecording? liveRecording;
 
+  /// The live glance controller the page reads; mounted by [put] when set.
+  LiveGlanceFixture? liveGlance;
+
   bool apiMissing = false;
   bool offline = false;
   final Map<String, DayBundle> savedBundles = {};
@@ -458,6 +468,8 @@ class TodayFixture {
       () => weekService.fetchWeek(any()),
     ).thenAnswer((_) async => week!);
     when(() => recorder.recording).thenReturn(Rxn(liveRecording));
+    final glance = liveGlance;
+    if (glance != null) Get.put<LiveGlanceController>(glance.controller);
     connectivity.offline.value = offline;
     layout.pinned.assignAll(initialLayout.pinned);
     layout.hidden.assignAll(initialLayout.hidden);
