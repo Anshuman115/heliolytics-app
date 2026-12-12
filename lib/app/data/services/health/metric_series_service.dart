@@ -1,10 +1,12 @@
 import 'package:heliolytics/app/data/models/compact_series_packet.dart';
+import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/temp_sample.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// Continuous metrics from `/api/metrics/series`, `/hr` and `/temperature`,
@@ -16,9 +18,28 @@ class MetricSeriesService extends ApiService {
   /// body.
   static const String yearTrendFixture = 'metrics-year-trend';
 
+  /// Route fixture for [fetchCompare], used only on a 404 without an error
+  /// body.
+  static const String compareFixture = 'compare';
+
+  /// The days two metrics share and how often they moved together.
+  Future<CompareSeries> fetchCompare({
+    required String metricA,
+    required String metricB,
+    required CompareRange range,
+  }) async {
+    const path = '/api/compare';
+    final data = await getJsonObjectOrFixture(
+      path,
+      query: {'metrics': '$metricA,$metricB', 'range': range.wire},
+      fixture: compareFixture,
+    );
+    return parseModel(path, () => CompareSeries.fromJson(data));
+  }
+
   /// The 52 weekly averages for one metric over the last 12 months.
   Future<YearTrend> fetchYearTrend(String metricId) async {
-    final path = '/api/metrics/$metricId/trend';
+    final path = '/api/metrics/${ApiPath.segment(metricId)}/trend';
     final data = await getJsonObjectOrFixture(
       path,
       query: {'range': 'year'},

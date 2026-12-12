@@ -50,6 +50,13 @@ abstract final class Routes {
   /// Sleep › Morning summary, with the night in the query:
   /// /sleep/morning?dayKey=2026-11-30.
   static const sleepMorning = '/sleep/morning';
+
+  /// Sleep › Sleep goal: the goal sheet drawn over the Sleep plan page.
+  static const sleepGoal = '/sleep/goal';
+
+  /// Sleep › Sleep score, with the night in the path:
+  /// /sleep/score/2026-11-30.
+  static const sleepScore = '/sleep/score/:$dayKeyParam';
   static const cloudApi = '/you/cloud-api';
 
   /// You & settings › Auth key, opened from the You menu and the Strap page.
@@ -63,6 +70,9 @@ abstract final class Routes {
 
   /// You & settings › Appearance, opened from Preferences.
   static const appearance = '/you/settings/appearance';
+
+  /// You & settings › Backup, opened from the Settings hub's Data row.
+  static const backup = '/you/settings/backup';
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';
   static const settingsAbout = '/settings/about';
@@ -134,8 +144,30 @@ abstract final class Routes {
   /// Health metrics › Regularity, with the same day query.
   static const healthRegularity = '/health/regularity';
 
+  /// Health metrics › VO2 max, with the same day query.
+  static const healthVo2Max = '/health/vo2-max';
+
+  /// Health metrics › Distance, with the same day query.
+  static const healthDistance = '/health/distance';
+
   /// Health metrics › Your normal, with the same day query.
   static const healthYourNormal = '/health/your-normal';
+
+  /// Health metrics › Compare, with the first metric and the day query.
+  static const healthCompare = '/health/compare';
+
+  /// Health metrics › Time to recover, with the same day query.
+  static const healthTimeToRecover = '/health/time-to-recover';
+
+  /// Optional query parameter of /health/compare naming the metric the page
+  /// compares from, e.g. /health/compare?metricA=hrv&dayKey=2026-11-30.
+  static const compareMetricParam = 'metricA';
+
+  /// Health metrics › Recovery contributors, with the same day query.
+  static const healthRecoveryContributors = '/health/recovery-contributors';
+
+  /// Health metrics › Night vitals, with the same day query.
+  static const healthNightVitals = '/health/night-vitals';
 
   /// Health metrics › Habit Age, with the same day query.
   static const healthHabitAge = '/health/habit-age';
@@ -159,12 +191,28 @@ abstract final class Routes {
       '$healthOnYourFeet?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String regularity(String dayKey) =>
       '$healthRegularity?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String vo2Max(String dayKey) =>
+      '$healthVo2Max?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String distance(String dayKey) =>
+      '$healthDistance?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String yourNormal(String dayKey) =>
       '$healthYourNormal?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String compare(String metricA, String dayKey) =>
+      '$healthCompare?$compareMetricParam=${Uri.encodeQueryComponent(metricA)}'
+      '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String timeToRecover(String dayKey) =>
+      '$healthTimeToRecover?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String recoveryContributors(String dayKey) =>
+      '$healthRecoveryContributors?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String nightVitals(String dayKey) =>
+      '$healthNightVitals?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String habitAge(String dayKey) =>
       '$healthHabitAge?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
   static String hrvDetailFor(String dayKey) => '/hrv/$dayKey';
+
+  /// A link to What shaped the score for one night.
+  static String sleepScoreFor(String dayKey) => '/sleep/score/$dayKey';
 
   /// A link to Sleep times for one session, e.g.
   /// /sleep/adjust?id=sleep_01&dayKey=2026-11-30.

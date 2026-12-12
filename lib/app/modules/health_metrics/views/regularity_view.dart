@@ -94,7 +94,7 @@ class RegularityView extends GetView<RegularityController> {
             RegularityChartCard(controller: controller, learning: true),
             _dots(state),
           ],
-          RegularityPageState.scored || RegularityPageState.irregular => [
+          RegularityPageState.scored => [
             _hero(state),
             RegularityChartCard(controller: controller),
             _dots(state),
@@ -122,34 +122,20 @@ class RegularityView extends GetView<RegularityController> {
     );
   }
 
-  MetricChipSpec? _chip(RegularityPageState state) => switch (state) {
-    RegularityPageState.notEnoughNights => MetricChipSpec(
-      label: RegularityCopy.nightsCount(
-        controller.nightsUsed,
-        controller.minNights,
-      ),
-      icon: TdIcons.moon,
-      tone: MetricChipTone.well,
-    ),
-    _ => switch (controller.band) {
-      RegularityBand.regular => const MetricChipSpec(
-        label: RegularityCopy.chipRegular,
-        icon: TdIcons.repeat,
-        tone: MetricChipTone.accent,
-      ),
-      RegularityBand.fair => const MetricChipSpec(
-        label: RegularityCopy.chipFair,
-        icon: TdIcons.repeat,
-        tone: MetricChipTone.accent,
-      ),
-      RegularityBand.irregular => const MetricChipSpec(
-        label: RegularityCopy.chipIrregular,
-        icon: TdIcons.shuffle,
-        tone: MetricChipTone.accent,
-      ),
-      null => null,
-    },
-  };
+  /// The learning chip on a short day; a scored day shows no band word,
+  /// because the server sends no hero band yet.
+  MetricChipSpec? _chip(RegularityPageState state) =>
+      switch (state) {
+        RegularityPageState.notEnoughNights => MetricChipSpec(
+          label: RegularityCopy.nightsCount(
+            controller.nightsUsed,
+            controller.minNights,
+          ),
+          icon: TdIcons.moon,
+          tone: MetricChipTone.well,
+        ),
+        _ => null,
+      };
 
   Widget _dots(RegularityPageState state) {
     final bands = controller.dots;

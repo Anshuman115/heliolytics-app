@@ -24,21 +24,9 @@ abstract final class HealthMetricsCopy {
   static const String statusLearning = 'learning';
 
   // Metric switcher: this row plus the two neighbours Pen draws beside it.
-  static const List<String> energySwitcher = [
-    'Recovery',
-    'Energy',
-    'Sleep',
-  ];
-  static const List<String> stepsSwitcher = [
-    'Calories',
-    'Steps',
-    'Distance',
-  ];
-  static const List<String> floorsSwitcher = [
-    'Calories',
-    'Floors',
-    'Distance',
-  ];
+  static const List<String> energySwitcher = ['Recovery', 'Energy', 'Sleep'];
+  static const List<String> stepsSwitcher = ['Calories', 'Steps', 'Distance'];
+  static const List<String> floorsSwitcher = ['Calories', 'Floors', 'Distance'];
   static const int switcherSelected = 1;
 
   static const List<String> periods = ['Day', 'W', 'M', '6M', 'Y'];
@@ -160,8 +148,7 @@ abstract final class HealthMetricsCopy {
 
   static String metAtLabel(String clock) => '$metAtPrefix$clock';
 
-  static String percentOfGoal(int percent) =>
-      '$percent$ofGoalSuffix';
+  static String percentOfGoal(int percent) => '$percent$ofGoalSuffix';
 
   static String showingSync(String clock) =>
       '$showingSyncPrefix$clock$showingSyncSuffix';

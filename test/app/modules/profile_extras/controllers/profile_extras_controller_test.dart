@@ -436,4 +436,144 @@ void main() {
     expect(controller.activityLevel.value, 'mid');
     expect(controller.isDirty, isFalse);
   });
+
+  test('an age need stays a default when another field is saved', () async {
+    when(() => profile.fetchProfile()).thenAnswer(
+      (_) async => const UserProfileDetails(
+        activityLevel: 'mid',
+        onBetaBlockers: false,
+        pregnant: false,
+        sleepNeedMin: 450,
+        sleepNeedSource: 'age',
+      ),
+    );
+    final controller = newController();
+    await controller.load();
+
+    expect(controller.sleepNeedMin.value, isNull);
+    expect(controller.needMin, 450);
+    expect(controller.needIsDefault, isTrue);
+
+    controller.setBetaBlockers(true);
+    await controller.save();
+
+    verify(
+      () => profile.submitProfileExtras(
+        activityLevel: 'mid',
+        onBetaBlockers: true,
+        pregnant: false,
+        sleepNeedMin: null,
+      ),
+    ).called(1);
+  });
+
+  test('a field edited during the save stays dirty', () async {
+    final pending = Completer<void>();
+    when(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    ).thenAnswer((_) => pending.future);
+    final controller = newController();
+    await controller.load();
+    controller.selectActivityLevel('high');
+
+    final save = controller.save();
+    controller.selectActivityLevel('low');
+    pending.complete();
+    await save;
+
+    verify(
+      () => profile.submitProfileExtras(
+        activityLevel: 'high',
+        onBetaBlockers: false,
+        pregnant: false,
+        sleepNeedMin: 450,
+      ),
+    ).called(1);
+    expect(controller.activityLevel.value, 'low');
+    expect(controller.isDirty, isTrue);
+    expect(controller.state, ProfileExtrasState.view);
+    expect(controller.canSave, isTrue);
+  });
+
+  test('an older load never replaces a newer one', () async {
+    final first = Completer<UserProfileDetails>();
+    final second = Completer<UserProfileDetails>();
+    var calls = 0;
+    when(
+      () => profile.fetchProfile(),
+    ).thenAnswer((_) => (calls++ == 0 ? first : second).future);
+    final controller = newController();
+
+    final firstLoad = controller.load();
+    final secondLoad = controller.load();
+
+    second.complete(
+      const UserProfileDetails(
+        activityLevel: 'high',
+        sleepNeedMin: 480,
+        sleepNeedSource: 'profile',
+      ),
+    );
+    await secondLoad;
+    first.complete(_served);
+    await firstLoad;
+
+    expect(controller.activityLevel.value, 'high');
+    expect(controller.sleepNeedMin.value, 480);
+    expect(controller.isDirty, isFalse);
+    expect(controller.state, ProfileExtrasState.view);
+  });
+
+  test('Retry sends the values the failed write sent', () async {
+    final pending = Completer<void>();
+    when(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    ).thenAnswer((_) => pending.future);
+    final controller = newController();
+    await controller.load();
+    controller.selectActivityLevel('high');
+
+    final save = controller.save();
+    controller.setBetaBlockers(true);
+    pending.completeError(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/profile',
+      ),
+    );
+    await save;
+    expect(controller.state, ProfileExtrasState.saveFailed);
+
+    clearInteractions(profile);
+    when(
+      () => profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    ).thenAnswer((_) async {});
+    await controller.retry();
+
+    verify(
+      () => profile.submitProfileExtras(
+        activityLevel: 'high',
+        onBetaBlockers: false,
+        pregnant: false,
+        sleepNeedMin: 450,
+      ),
+    ).called(1);
+    expect(controller.onBetaBlockers.value, isTrue);
+    expect(controller.isDirty, isTrue);
+  });
 }

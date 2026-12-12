@@ -115,7 +115,7 @@ void main() {
       expect(stored.gps.single.accM, 6);
     });
 
-    test('a 404 without a body reads the route fixture', () async {
+    test('a 404 without a body throws notFound, never the fixture', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onPut(
         '$_baseUrl/api/workouts/$_clientId',
@@ -123,8 +123,37 @@ void main() {
         data: Matchers.any,
       );
 
-      final stored = await _service(dio).upsert(_clientId, _session());
+      await expectLater(
+        _service(dio).upsert(_clientId, _session()),
+        throwsA(
+          isA<ApiException>().having((e) => e.type, 'type', ApiFailureType.notFound),
+        ),
+      );
+    });
 
+    test('demo returns the fixture session and sends no request', () async {
+      final dio = _dio();
+      var sent = 0;
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            sent++;
+            handler.next(options);
+          },
+        ),
+      );
+      DioAdapter(dio: dio).onPut(
+        '$_baseUrl/api/workouts/$_clientId',
+        (server) => server.reply(500, null),
+        data: Matchers.any,
+      );
+
+      final stored = await _service(dio, demo: true).upsert(
+        _clientId,
+        _session(),
+      );
+
+      expect(sent, 0);
       expect(stored.id, 'act_01K');
       expect(stored.sportId, 'run');
       expect(stored.sportFamily, WorkoutSportFamily.distance);
@@ -187,16 +216,20 @@ void main() {
 
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
-WorkoutSessionService _service(Dio dio) => WorkoutSessionService(
-  ApiConfigStorage(
-    _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-  ),
-  dio: dio,
-  signer: RequestSigner(
-    now: () => 1760000000,
-    nonce: () => '00112233445566778899aabbccddeeff',
-  ),
-)..fixtures = _fixtures();
+WorkoutSessionService _service(Dio dio, {bool demo = false}) =>
+    WorkoutSessionService(
+      ApiConfigStorage(
+        _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
+      ),
+      dio: dio,
+      signer: RequestSigner(
+        now: () => 1760000000,
+        nonce: () => '00112233445566778899aabbccddeeff',
+      ),
+    )
+      ..fixtures = _fixtures()
+      ..fixturesAllowed = true
+      ..demo = demo;
 
 FixtureStore _fixtures() => FixtureStore(
   bundle: _MemoryBundle({

@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
 import 'package:heliolytics/app/modules/recovery/views/recovery_copy.dart';
 import 'package:heliolytics/app/modules/recovery/views/recovery_strap_read.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Recovery page of one day: our score and what built it, the 30-day
 /// baseline, and the strap's own reading underneath.
@@ -32,7 +33,7 @@ class RecoveryView extends GetView<RecoveryController> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          const _BackBar(title: _title),
+          _BackBar(title: _title, dayKey: controller.dayKey),
           ..._body(context, controller),
         ],
       ),
@@ -171,9 +172,10 @@ TextStyle _sans({
 
 /// The page title bar: back, the screen name, and this day's entries.
 class _BackBar extends StatelessWidget {
-  const _BackBar({required this.title});
+  const _BackBar({required this.title, required this.dayKey});
 
   final String title;
+  final String dayKey;
 
   @override
   Widget build(BuildContext context) {
@@ -206,7 +208,7 @@ class _BackBar extends StatelessWidget {
           const SizedBox(width: TdSize.sp10),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () {},
+            onTap: () => Get.toNamed<void>(Routes.recoveryContributors(dayKey)),
             child: Container(
               width: TdSize.sp32,
               height: TdSize.sp32,

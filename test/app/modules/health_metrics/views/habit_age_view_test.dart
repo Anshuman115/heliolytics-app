@@ -156,6 +156,28 @@ void main() {
       expect(find.text('two quick adds'), findsOneWidget);
     });
 
+    testWidgets('${mode.name}: one field gap with no note draws one Add', (
+      tester,
+    ) async {
+      await _pump(tester, HabitAgeFixture.oneFieldGap(), mode: mode);
+
+      expect(find.text(HabitAgeCopy.needsProfileChip), findsOneWidget);
+      expect(find.text(HabitAgeCopy.sexLabel), findsOneWidget);
+      expect(find.text(HabitAgeCopy.birthDateLabel), findsNothing);
+      expect(find.text(HabitAgeCopy.addLabel), findsOneWidget);
+      expect(find.text('one quick add'), findsNothing);
+      expect(find.text('two quick adds'), findsNothing);
+    });
+
+    testWidgets('${mode.name}: the served vo2max habit draws the gauge icon', (
+      tester,
+    ) async {
+      await _pump(tester, HabitAgeFixture.estimate(), mode: mode);
+
+      expect(find.text('VO2 max'), findsOneWidget);
+      expect(find.byIcon(TdIcons.gauge), findsOneWidget);
+    });
+
     testWidgets('${mode.name}: a failed read shows the notice and a retry', (
       tester,
     ) async {

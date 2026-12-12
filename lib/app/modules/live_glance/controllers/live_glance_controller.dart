@@ -65,7 +65,16 @@ class LiveGlanceController extends GetxController {
   Worker? _liveWorker;
   Worker? _recordingWorker;
   Timer? _ticker;
-  String? _setupSportId;
+
+  /// Bumped when the workout changes or the controller closes, so a pending
+  /// setup read can never publish an older workout's goal.
+  int _setupGeneration = 0;
+
+  /// The workout whose goal was read, by client id.
+  String? _setupLoadedFor;
+
+  /// The workout a setup read is in flight for, by client id.
+  String? _setupReadingFor;
 
   @override
   void onInit() {
@@ -81,6 +90,7 @@ class LiveGlanceController extends GetxController {
 
   @override
   void onClose() {
+    _setupGeneration++;
     _ticker?.cancel();
     _ticker = null;
     _liveWorker?.dispose();
@@ -93,15 +103,20 @@ class LiveGlanceController extends GetxController {
     await Future.wait<void>([_readSetup(), _loadBattery()]);
   }
 
+  /// True while a workout runs or is paused, without reading the clock.
+  ///
+  /// A page lays itself out from this, so the one-second tick never reaches it.
+  bool get active {
+    final current = session;
+    return current != null && current.state != WorkoutSessionState.finished;
+  }
+
   /// The page state Pen names, in the documented priority order.
   LiveGlanceState get state {
     tick.value;
-    final current = session;
-    if (current == null || current.state == WorkoutSessionState.finished) {
-      return LiveGlanceState.none;
-    }
+    if (!active) return LiveGlanceState.none;
     if (_recorder.asksStillAt(_now())) return LiveGlanceState.stillQuestion;
-    if (current.state == WorkoutSessionState.paused) {
+    if (session?.state == WorkoutSessionState.paused) {
       return LiveGlanceState.paused;
     }
     return LiveGlanceState.recording;
@@ -119,13 +134,16 @@ class LiveGlanceController extends GetxController {
   bool get _isDistance => family == SportFamily.distance;
 
   /// The live screen the workout opens, or null without a workout.
-  String? get liveRoute {
-    final current = session;
-    if (current == null || current.state == WorkoutSessionState.finished) {
-      return null;
-    }
-    return Routes.liveFor(family ?? SportFamily.other);
-  }
+  String? get liveRoute =>
+      active ? Routes.liveFor(family ?? SportFamily.other) : null;
+
+  /// True while the server holds an older copy than the phone.
+  bool get notSaved => _recorder.notSaved.value;
+
+  /// True while the capsule draws anything: a running or paused workout, or
+  /// the Retry row of a finished workout the server has not stored. Reads no
+  /// clock, so the one-second tick never reaches a page's layout.
+  bool get showing => active || notSaved;
 
   DateTime? get startedAt => session?.startedAt;
 
@@ -218,6 +236,9 @@ class LiveGlanceController extends GetxController {
     await _recorder.stopAtStill();
   }
 
+  /// Sends the finished session again after a failed upload.
+  Future<void> retry() => _recorder.retryUpload();
+
   /// Keeps the workout going after the still question.
   void keepGoing() => _recorder.dismissStill();
 
@@ -231,19 +252,37 @@ class LiveGlanceController extends GetxController {
     }
   }
 
+  /// Reads the goal the workout was started with.
+  ///
+  /// The read is keyed by the workout's client id, so a later workout never
+  /// takes an older workout's goal, and two runs of the same sport each read
+  /// their own setup. Only a successful read marks the workout loaded, so a
+  /// failed read is retried on the next recording change.
   Future<void> _readSetup() async {
-    final id = session?.sportId;
-    if (id == null) {
-      _setupSportId = null;
+    final value = _recorder.current;
+    if (value == null) {
+      _setupGeneration++;
+      _setupLoadedFor = null;
+      _setupReadingFor = null;
       _setup.value = null;
       return;
     }
-    if (id == _setupSportId) return;
-    _setupSportId = id;
+    final id = value.clientId;
+    if (id == _setupLoadedFor) return;
+    if (id == _setupReadingFor) return;
+    final generation = ++_setupGeneration;
+    _setupReadingFor = id;
+    _setupLoadedFor = null;
+    _setup.value = null;
     try {
-      _setup.value = await _setupStorage.read(id);
+      final setup = await _setupStorage.read(value.session.sportId);
+      if (generation != _setupGeneration) return;
+      _setup.value = setup;
+      _setupLoadedFor = id;
+      _setupReadingFor = null;
     } catch (error) {
-      _setup.value = null;
+      if (generation != _setupGeneration) return;
+      _setupReadingFor = null;
       AppLogger.instance.log(
         'Live glance setup read failed',
         tag: 'workouts',

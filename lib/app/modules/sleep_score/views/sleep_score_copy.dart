@@ -1,0 +1,108 @@
+import 'package:intl/intl.dart';
+
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/sleep_score.dart';
+
+/// The words the What shaped the score screen puts around its numbers.
+abstract final class SleepScoreCopy {
+  static const String title = 'Sleep score';
+  static const String whatShapedIt = 'WHAT SHAPED IT';
+  static const String readingTheNight = 'READING THE NIGHT';
+  static const String loading = 'loading';
+  static const String noScore = 'No score';
+  static const String noRating = 'no rating';
+  static const String strapNotWorn = "Strap wasn't worn";
+  static const String noNightFound = 'No night found';
+  static const String dash = '\u2013';
+  static const String adjustTimes = 'Adjust times';
+  static const String delete = 'Delete';
+  static const String awakeAfterSleep = 'awake after falling asleep';
+  static const String awakeAfterSleepCaption = 'AWAKE AFTER SLEEP';
+  static const String minutes = 'm';
+  static const String hourAxisStart = '0h';
+  static const String hourAxisEnd = '9h';
+  static const String minuteAxisStart = '0m';
+  static const String minuteAxisEnd = '60m';
+  static const String couldNotLoad = 'Could not load';
+  static const String scoreDidNotArrive = "Sleep score didn't arrive.";
+  static const String retry = 'Retry';
+
+  static const String asleepKey = 'asleep';
+  static const String awakeKey = 'awakeAfterOnset';
+  static const String asleepLabel = 'Time asleep';
+  static const String awakeLabel = 'Staying asleep';
+
+  static final DateFormat _day = DateFormat('EEE d MMM');
+  static final DateFormat _clock = DateFormat('HH:mm');
+
+  static String day(String dayKey) => _day.format(dayKeyToDate(dayKey));
+
+  static String dayCaption(String dayKey) => day(dayKey).toUpperCase();
+
+  static String clock(DateTime instant) => _clock.format(istWallClock(instant));
+
+  static String band(ReadinessBand band) => switch (band) {
+    ReadinessBand.good => 'Good',
+    ReadinessBand.fair => 'Fair',
+    ReadinessBand.low => 'Low',
+  };
+
+  static String rating(SleepFactorRating rating) => switch (rating) {
+    SleepFactorRating.helping => 'Helping',
+    SleepFactorRating.onTrack => 'On track',
+    SleepFactorRating.holdingBackALittle => 'Holding back a little',
+    SleepFactorRating.holdingBack => 'Holding back',
+  };
+
+  static String woke(int count) => 'woke $count\u00d7';
+
+  /// The factor's value line under its rating.
+  static String factorValue(SleepScoreFactor factor) {
+    final value = factor.value;
+    if (value == null) return noNightFound;
+    if (factor.key == awakeKey) return '${value}m $awakeAfterSleep';
+    final need = factor.need;
+    if (need == null) return hoursMinutes(value);
+    return '${hoursMinutes(value)} of ${hoursMinutes(need)}';
+  }
+
+  /// The line under the detail hero.
+  static String factorLine(SleepScoreFactor factor) =>
+      factor.key == awakeKey ? awakeAfterSleep : (factor.label ?? '');
+
+  /// The detail hero's value, e.g. `40m` or `7h 46m`.
+  static String duration(int minutes) =>
+      minutes < 60 ? '${minutes}m' : hoursMinutes(minutes);
+
+  /// The number each rating fills on the four-dot scale.
+  static int ratingDots(SleepFactorRating? rating) => switch (rating) {
+    SleepFactorRating.helping => 4,
+    SleepFactorRating.onTrack => 3,
+    SleepFactorRating.holdingBackALittle => 2,
+    SleepFactorRating.holdingBack => 1,
+    null => 0,
+  };
+
+  /// The awake-minute bound of one rung on the staying asleep scale.
+  static String rung(
+    SleepFactorRating rating,
+    SleepScoreAwakeThresholds thresholds,
+  ) {
+    final helping = thresholds.helpingMaxMin;
+    final onTrack = thresholds.onTrackMaxMin;
+    final holding = thresholds.holdingBackMaxMin;
+    return switch (rating) {
+      SleepFactorRating.helping => helping == null ? '' : 'under ${helping}m',
+      SleepFactorRating.onTrack => onTrack == null ? '' : 'to ${onTrack}m',
+      SleepFactorRating.holdingBackALittle =>
+        holding == null ? '' : 'to ${holding}m',
+      SleepFactorRating.holdingBack =>
+        holding == null ? '' : 'over ${holding}m',
+    };
+  }
+
+  static String hoursMinutes(int minutes) =>
+      '${minutes ~/ 60}h ${(minutes % 60).toString().padLeft(2, '0')}m';
+}

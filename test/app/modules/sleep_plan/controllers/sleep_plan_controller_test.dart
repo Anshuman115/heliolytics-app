@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -193,16 +194,19 @@ void main() {
     expect(controller.draftWake.value, '07:00');
   });
 
-  test('todayOnPlan reads the mask bit for the day, weekends included', () async {
-    final controller = await loaded(plan: planFixture(daysMask: '1111110'));
-    final sunday = await loaded(
-      plan: planFixture(daysMask: '1111110'),
-      today: '2026-12-06',
-    );
+  test(
+    'todayOnPlan reads the mask bit for the day, weekends included',
+    () async {
+      final controller = await loaded(plan: planFixture(daysMask: '1111110'));
+      final sunday = await loaded(
+        plan: planFixture(daysMask: '1111110'),
+        today: '2026-12-06',
+      );
 
-    expect(controller.todayOnPlan, isTrue);
-    expect(sunday.todayOnPlan, isFalse);
-  });
+      expect(controller.todayOnPlan, isTrue);
+      expect(sunday.todayOnPlan, isFalse);
+    },
+  );
 
   test('every day copies the weekday wake to the weekend', () async {
     SleepPlanUpdate? sent;
@@ -365,6 +369,43 @@ void main() {
     verifyNever(() => profile.submitSleepNeed(any()));
   });
 
+  test('the plan target is the goal once one is stored', () async {
+    when(() => sleep.fetchPlan()).thenAnswer(
+      (_) async =>
+          planFixture(targetMin: 480, targetSource: SleepTargetSource.goal),
+    );
+    final controller = newController();
+    await controller.load();
+
+    expect(controller.targetMin, 480);
+    expect(controller.targetSource, SleepTargetSource.goal);
+  });
+
+  test(
+    'a saved goal reports the minutes, reads the plan and clears on edit',
+    () async {
+      var reads = 0;
+      when(() => sleep.fetchPlan()).thenAnswer((_) async {
+        reads += 1;
+        return planFixture(
+          targetMin: 480,
+          targetSource: SleepTargetSource.goal,
+        );
+      });
+      final controller = newController();
+      await controller.load();
+
+      await controller.onGoalSaved(480);
+
+      expect(reads, 2);
+      expect(controller.goalSavedMin.value, 480);
+      expect(controller.saved.value, isFalse);
+
+      controller.openEditWake();
+      expect(controller.goalSavedMin.value, isNull);
+    },
+  );
+
   test('the need save writes the profile and reads the plan again', () async {
     var reads = 0;
     when(() => sleep.fetchPlan()).thenAnswer((_) async {
@@ -482,7 +523,10 @@ void main() {
       ReadinessBand.good,
     ];
     when(
-      () => daily.fetchRange(from: any(named: 'from'), to: any(named: 'to')),
+      () => daily.fetchRange(
+        from: any(named: 'from'),
+        to: any(named: 'to'),
+      ),
     ).thenAnswer(
       (_) async => [
         for (var index = 0; index < bands.length; index++)
@@ -502,26 +546,35 @@ void main() {
     expect(controller.learningTodayCell, 9);
     expect(controller.learningGrid.take(9), bands);
     expect(controller.learningGrid[9], isNull);
-    expect(controller.learningGrid.skip(10).every((band) => band == null), isTrue);
+    expect(
+      controller.learningGrid.skip(10).every((band) => band == null),
+      isTrue,
+    );
   });
 
-  test('a worn night without a sleep score leaves its grid cell empty', () async {
-    when(
-      () => daily.fetchRange(from: any(named: 'from'), to: any(named: 'to')),
-    ).thenAnswer(
-      (_) async => [
-        dayMetricFixture(
-          shiftDayKey(sleepToday, -1),
-          band: ReadinessBand.good,
+  test(
+    'a worn night without a sleep score leaves its grid cell empty',
+    () async {
+      when(
+        () => daily.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
         ),
-      ],
-    );
-    final controller = await loaded(
-      plan: planFixture(nightsWorn: const SleepPlanNights(n: 1, of: 14)),
-    );
+      ).thenAnswer(
+        (_) async => [
+          dayMetricFixture(
+            shiftDayKey(sleepToday, -1),
+            band: ReadinessBand.good,
+          ),
+        ],
+      );
+      final controller = await loaded(
+        plan: planFixture(nightsWorn: const SleepPlanNights(n: 1, of: 14)),
+      );
 
-    expect(controller.learningGrid.first, isNull);
-  });
+      expect(controller.learningGrid.first, isNull);
+    },
+  );
 
   test('the wake alarm switch comes from the capability read', () async {
     when(
@@ -601,4 +654,60 @@ void main() {
 
     expect(controller.note, 'learning you');
   });
+
+  test(
+    'an older load never replaces the newer plan or its side reads',
+    () async {
+      final firstPlan = Completer<SleepPlan>();
+      final secondPlan = Completer<SleepPlan>();
+      final firstProfile = Completer<UserProfileDetails>();
+      final secondProfile = Completer<UserProfileDetails>();
+      final firstHistory = Completer<List<DayMetric>>();
+      final secondHistory = Completer<List<DayMetric>>();
+      var plans = 0;
+      var profiles = 0;
+      var histories = 0;
+      when(
+        () => sleep.fetchPlan(),
+      ).thenAnswer((_) => (plans++ == 0 ? firstPlan : secondPlan).future);
+      when(() => profile.fetchProfile()).thenAnswer(
+        (_) => (profiles++ == 0 ? firstProfile : secondProfile).future,
+      );
+      when(
+        () => daily.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      ).thenAnswer(
+        (_) => (histories++ == 0 ? firstHistory : secondHistory).future,
+      );
+      final controller = newController();
+
+      final first = controller.load();
+      final second = controller.load();
+
+      secondPlan.complete(planFixture(bedtime: '07:00'));
+      secondProfile.complete(profileFixture(sleepNeedMin: 500));
+      secondHistory.complete([
+        dayMetricFixture(sleepToday, sleepScore: 88, band: ReadinessBand.good),
+      ]);
+      await second;
+      expect(controller.bedtime, '07:00');
+
+      firstPlan.complete(planFixture(bedtime: '06:00'));
+      firstProfile.complete(profileFixture(sleepNeedMin: 450));
+      firstHistory.complete([
+        dayMetricFixture(
+          '2026-11-06',
+          sleepScore: 71,
+          band: ReadinessBand.fair,
+        ),
+      ]);
+      await first;
+
+      expect(controller.bedtime, '07:00');
+      expect(controller.profile.value?.sleepNeedMin, 500);
+      expect(controller.history.single.sleepScore, 88);
+    },
+  );
 }

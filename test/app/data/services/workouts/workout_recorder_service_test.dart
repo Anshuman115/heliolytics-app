@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
@@ -6,17 +9,23 @@ import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.
 
 import '../../../modules/workouts/live_distance_test_support.dart';
 
-WorkoutRecorderService _recorder(TestClock clock, {String? fixture}) =>
-    WorkoutRecorderService(
-      fixtures: FixtureStore(
-        bundle: fixture == null
-            ? bundledCapability()
-            : MemoryBundle({liveCapabilityAsset: fixture}),
-      ),
-      now: () => clock.now,
-    );
+WorkoutRecorderService _recorder(
+  TestClock clock, {
+  String? fixture,
+  MockWorkoutSessionService? uploader,
+}) => WorkoutRecorderService(
+  uploader: uploader ?? acceptingUploader(),
+  fixtures: FixtureStore(
+    bundle: fixture == null
+        ? bundledCapability()
+        : MemoryBundle({liveCapabilityAsset: fixture}),
+  ),
+  now: () => clock.now,
+);
 
 void main() {
+  setUpAll(() => registerFallbackValue(liveFallbackSession()));
+
   group('start', () {
     test('seeds the workout from the capability fixture', () async {
       final clock = TestClock();
@@ -157,6 +166,7 @@ void main() {
 
     test('throws when the capability fixture is missing', () async {
       final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
         fixtures: FixtureStore(bundle: MemoryBundle({})),
         now: () => DateTime.utc(2026, 12, 11, 9),
       );
@@ -469,6 +479,130 @@ void main() {
 
       expect(second?.session.endedAt, first?.session.endedAt);
       expect(second?.session.elapsedSec, first?.session.elapsedSec);
+    });
+  });
+
+  group('one workout identity', () {
+    test('start or attach keeps the running workout', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      final started = await service.start('run');
+
+      final attached = await service.startOrAttach('run');
+
+      expect(attached.session.startedAt, started.session.startedAt);
+      expect(service.clientId, started.clientId);
+      expect(service.recording.value, same(attached));
+    });
+
+    test('start or attach starts another sport', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      final started = await service.start('run');
+      clock.advance(const Duration(seconds: 1));
+
+      final other = await service.startOrAttach('strength');
+
+      expect(other.session.sportId, 'strength');
+      expect(other.clientId, isNot(started.clientId));
+    });
+
+    test('start or attach starts again after a finished workout', () async {
+      final clock = TestClock();
+      final service = _recorder(clock);
+      final started = await service.start('run');
+      await service.stop();
+      clock.advance(const Duration(seconds: 1));
+
+      final again = await service.startOrAttach('run');
+
+      expect(again.session.state, WorkoutSessionState.recording);
+      expect(again.clientId, isNot(started.clientId));
+    });
+  });
+
+  group('upload path', () {
+    test('every state change reaches the server with one client id', () async {
+      final clock = TestClock();
+      final uploader = acceptingUploader();
+      final service = _recorder(clock, uploader: uploader);
+      final started = await service.start('run');
+
+      clock.advance(const Duration(seconds: 30));
+      await service.lap();
+      await service.pause();
+      await service.resume();
+      await service.stopAtStill();
+
+      final calls = verify(
+        () => uploader.upsert(captureAny(), captureAny()),
+      ).captured;
+      final ids = calls.whereType<String>().toList();
+      final sessions = calls.whereType<WorkoutSession>().toList();
+      expect(ids, everyElement(started.clientId));
+      expect(ids, hasLength(4));
+      expect(sessions.map((session) => session.state), [
+        WorkoutSessionState.recording,
+        WorkoutSessionState.paused,
+        WorkoutSessionState.recording,
+        WorkoutSessionState.finished,
+      ]);
+    });
+
+    test('a failed end is kept for a retry with the same id', () async {
+      final clock = TestClock();
+      final uploader = acceptingUploader();
+      final service = _recorder(clock, uploader: uploader);
+      final started = await service.start('run');
+      clearInteractions(uploader);
+      when(
+        () => uploader.upsert(any(), any()),
+      ).thenThrow(StateError('upload unavailable'));
+
+      await service.stopAtStill();
+
+      expect(service.notSaved.value, isTrue);
+      expect(service.session?.state, WorkoutSessionState.finished);
+
+      final ids = <String>[];
+      when(() => uploader.upsert(captureAny(), any())).thenAnswer((
+        invocation,
+      ) async {
+        ids.add(invocation.positionalArguments[0] as String);
+        return invocation.positionalArguments[1] as WorkoutSession;
+      });
+      await service.retryUpload();
+
+      expect(service.notSaved.value, isFalse);
+      expect(ids, [started.clientId]);
+    });
+
+    test('two quick pushes upload in call order', () async {
+      final clock = TestClock();
+      final uploader = acceptingUploader();
+      final service = _recorder(clock, uploader: uploader);
+      await service.start('run');
+      final first = Completer<WorkoutSession>();
+      final second = Completer<WorkoutSession>();
+      var calls = 0;
+      when(() => uploader.upsert(any(), any())).thenAnswer((_) {
+        calls++;
+        return calls == 1 ? first.future : second.future;
+      });
+
+      final one = service.push();
+      final two = service.push();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(calls, 1);
+
+      first.complete(service.session!);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(calls, 2);
+
+      second.complete(service.session!);
+      await Future.wait<void>([one, two]);
     });
   });
 }

@@ -3,6 +3,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
+import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
@@ -147,6 +148,43 @@ void main() {
       expect(harness.controller.session, isNull);
       expect(harness.controller.state, LiveDistanceState.recording);
       verifyNever(() => harness.uploader.upsert(any(), any()));
+    });
+
+    test('reopening the page attaches to the running workout', () async {
+      final harness = await _loaded();
+      final first = harness.controller;
+      harness.clock.advance(const Duration(seconds: 60));
+      await first.lap();
+      await first.pause();
+      final startedAt = first.startedAt;
+      final clientId = first.clientId;
+
+      final reopened = LiveDistanceController(
+        sport: sportById('run')!,
+        recorder: harness.recorder,
+        liveHr: harness.liveHr,
+        band: harness.band,
+        setupStorage: harness.setupStorage,
+        connectivity: harness.connectivity,
+        notes: harness.notes,
+        profile: harness.profile,
+        now: () => harness.clock.now,
+        locationAllowed: () async => true,
+        requestLocationPermission: () async => true,
+      );
+      await reopened.load();
+
+      expect(reopened.startedAt, startedAt);
+      expect(reopened.clientId, clientId);
+      expect(reopened.sessionState, WorkoutSessionState.paused);
+      expect(reopened.laps, hasLength(first.laps.length));
+      expect(reopened.session!.pauses, hasLength(1));
+      expect(reopened.status.value, LoadStatus.ready);
+
+      final ids = verify(
+        () => harness.uploader.upsert(captureAny(), any()),
+      ).captured.whereType<String>();
+      expect(ids, everyElement(clientId));
     });
   });
 

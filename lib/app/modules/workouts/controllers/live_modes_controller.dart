@@ -16,7 +16,6 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
-import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 
 /// The mode a live workout runs, from the sport family and its setup.
@@ -68,15 +67,14 @@ enum LiveModesState {
 ///
 /// Live heart rate comes from the strap, the plan from the Ready setup and the
 /// phone values from [WorkoutRecorderService], the same recorder the Live ·
-/// distance screen runs. Every workout change is uploaded with
-/// [WorkoutSessionService.upsert]; a failed upload shows [notSaved] until
-/// [retry] succeeds.
+/// distance screen runs. The recorder owns the workout and its upload path:
+/// reopening this page attaches to the running workout instead of starting a
+/// new one, and a failed upload shows [notSaved] until [retry] succeeds.
 class LiveModesController extends GetxController {
   LiveModesController({
     required this.sport,
     required WorkoutRecorderService recorder,
     required LiveHrService liveHr,
-    required WorkoutSessionService uploader,
     required BandSessionService band,
     required WorkoutSetupStorage setupStorage,
     required NotesService notes,
@@ -84,7 +82,6 @@ class LiveModesController extends GetxController {
     DateTime Function()? now,
   }) : _recorder = recorder,
        _liveHr = liveHr,
-       _uploader = uploader,
        _band = band,
        _setupStorage = setupStorage,
        _notes = notes,
@@ -109,7 +106,6 @@ class LiveModesController extends GetxController {
 
   final WorkoutRecorderService _recorder;
   final LiveHrService _liveHr;
-  final WorkoutSessionService _uploader;
   final BandSessionService _band;
   final WorkoutSetupStorage _setupStorage;
   final NotesService _notes;
@@ -123,7 +119,6 @@ class LiveModesController extends GetxController {
   final status = LoadStatus.loading.obs;
   final dayNotes = Rxn<DayNotes>();
   final batteryPercent = RxnInt();
-  final notSaved = false.obs;
   final dimmed = false.obs;
   final logOpen = false.obs;
   final logReps = RxnInt();
@@ -134,7 +129,6 @@ class LiveModesController extends GetxController {
   final tick = 0.obs;
 
   Worker? _liveWorker;
-  String _clientId = '';
   int? _maxHr;
   DateTime? _restSkippedAt;
   int _hiitSkippedSec = 0;
@@ -173,8 +167,7 @@ class LiveModesController extends GetxController {
     setup.value = await _readSetup();
     final WorkoutRecording started;
     try {
-      started = await _recorder.start(sport.id);
-      _clientId = 'w_${started.session.startedAt.millisecondsSinceEpoch}';
+      started = await _recorder.startOrAttach(sport.id);
       await _recorder.setPlan(_sessionPlan(started));
     } catch (error) {
       AppLogger.instance.log(
@@ -190,7 +183,7 @@ class LiveModesController extends GetxController {
       _loadBattery(),
       _loadMaxHr(),
       _loadNotes(),
-      _push(),
+      _recorder.push(),
     ]);
     status.value = LoadStatus.ready;
   }
@@ -261,7 +254,7 @@ class LiveModesController extends GetxController {
   WorkoutSession? get session => _recorder.session;
 
   /// The id the workout is stored under; empty until the recording starts.
-  String get clientId => _clientId;
+  String get clientId => _recorder.clientId ?? '';
 
   WorkoutSessionState? get sessionState => session?.state;
 
@@ -671,38 +664,33 @@ class LiveModesController extends GetxController {
   /// Pauses the workout.
   Future<void> pause() async {
     logOpen.value = false;
-    final value = await _recorder.pause();
-    await _push(value?.session);
+    await _recorder.pause();
   }
 
   /// Resumes a paused workout.
   Future<void> resume() async {
-    final value = await _recorder.resume();
-    await _push(value?.session);
+    await _recorder.resume();
   }
 
   /// Marks a lap.
   Future<void> lap() async {
-    final value = await _recorder.lap();
-    await _push(value?.session);
+    await _recorder.lap();
   }
 
   /// Ends the workout.
   Future<void> stop() async {
-    final value = await _recorder.stop();
-    await _push(value?.session);
+    await _recorder.stop();
   }
 
   /// Marks a finished rep in an interval plan.
   Future<void> markRep() async {
-    final value = await _recorder.mark(WorkoutEventType.rep);
-    await _push(value?.session);
+    await _recorder.mark(WorkoutEventType.rep);
   }
 
   /// Saves the sheet's reps and weight as a finished set.
   Future<void> saveSet() async {
     final durationSec = setElapsedSec;
-    final value = await _recorder.mark(
+    await _recorder.mark(
       WorkoutEventType.set,
       reps: logReps.value,
       kg: logKg.value,
@@ -711,20 +699,18 @@ class LiveModesController extends GetxController {
     logOpen.value = false;
     restAddedSec.value = 0;
     _restSkippedAt = null;
-    await _push(value?.session);
   }
 
   /// Records a set finished without logging its reps.
   Future<void> skipSet() async {
     final durationSec = setElapsedSec;
-    final value = await _recorder.mark(
+    await _recorder.mark(
       WorkoutEventType.set,
       durationSec: durationSec > 0 ? durationSec : null,
     );
     logOpen.value = false;
     restAddedSec.value = 0;
     _restSkippedAt = null;
-    await _push(value?.session);
   }
 
   /// Ends the period in progress and starts the next one, or ends the workout
@@ -735,12 +721,11 @@ class LiveModesController extends GetxController {
       await stop();
       return;
     }
-    final value = await _recorder.mark(WorkoutEventType.period);
-    await _push(value?.session);
+    await _recorder.mark(WorkoutEventType.period);
   }
 
   /// Uploads the current session again after a failed upload.
-  Future<void> retry() => _push();
+  Future<void> retry() => _recorder.retryUpload();
 
   List<WorkoutSessionEvent> get _events =>
       session?.events ?? const <WorkoutSessionEvent>[];
@@ -770,21 +755,8 @@ class LiveModesController extends GetxController {
     };
   }
 
-  Future<void> _push([WorkoutSession? value]) async {
-    final current = value ?? session;
-    if (current == null || _clientId.isEmpty) return;
-    try {
-      await _uploader.upsert(_clientId, current);
-      notSaved.value = false;
-    } catch (error) {
-      notSaved.value = true;
-      AppLogger.instance.log(
-        'Live workout upload failed',
-        tag: 'workouts',
-        error: error,
-      );
-    }
-  }
+  /// True while the server holds an older copy than the phone.
+  RxBool get notSaved => _recorder.notSaved;
 
   Future<WorkoutSetup> _readSetup() async {
     try {

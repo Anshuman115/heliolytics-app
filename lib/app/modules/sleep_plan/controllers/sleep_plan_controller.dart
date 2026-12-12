@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/age.dart';
 import 'package:heliolytics/app/core/utils/sleep_week_nights.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
@@ -120,11 +121,16 @@ class SleepPlanController extends GetxController {
   /// True after a save landed, until the next edit.
   final RxBool saved = false.obs;
 
+  /// The goal the Sleep goal sheet saved, for the page's toast until the
+  /// next edit.
+  final RxnInt goalSavedMin = RxnInt();
+
   /// The strap wake alarm switch; true until the capability read says else.
   final RxBool wakeAlarmOn = true.obs;
 
   String _weekdayDraft = '';
   String _weekendDraft = '';
+  int _loadGeneration = 0;
 
   @override
   void onInit() {
@@ -132,24 +138,40 @@ class SleepPlanController extends GetxController {
     unawaited(load());
   }
 
+  /// Reports the goal the Sleep goal sheet saved and reads the plan again, so
+  /// the page shows the new target. The toast stays until the next edit.
+  Future<void> onGoalSaved(int minutes) async {
+    goalSavedMin.value = minutes;
+    saved.value = false;
+    saveFailed.value = false;
+    saveError.value = null;
+    await load();
+  }
+
   /// Reads the plan, the profile, the 30 days of sleep scores and the note.
   ///
   /// Only the plan read decides the page state; the profile and the daily
   /// metrics fill their own parts and log a failure without failing the page.
+  /// A newer read keeps the page, so an older reply cannot replace it.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     status.value = LoadStatus.loading;
-    final notesFuture = _readNotes();
-    final profileFuture = _readProfile();
-    final historyFuture = _readHistory();
-    final alarmFuture = _readWakeAlarm();
+    final notesFuture = _readNotes(generation);
+    final profileFuture = _readProfile(generation);
+    final historyFuture = _readHistory(generation);
+    final alarmFuture = _readWakeAlarm(generation);
     try {
-      plan.value = await _sleep.fetchPlan();
+      final fresh = await _sleep.fetchPlan();
+      if (generation != _loadGeneration) return;
+      plan.value = fresh;
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
+      if (generation != _loadGeneration) return;
       status.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
     } catch (error) {
+      if (generation != _loadGeneration) return;
       AppLogger.instance.log(
         'Sleep plan failed',
         tag: 'sleep_plan',
@@ -157,12 +179,7 @@ class SleepPlanController extends GetxController {
       );
       status.value = LoadStatus.failed;
     }
-    await Future.wait([
-      notesFuture,
-      profileFuture,
-      historyFuture,
-      alarmFuture,
-    ]);
+    await Future.wait([notesFuture, profileFuture, historyFuture, alarmFuture]);
   }
 
   /// The page state Pen names.
@@ -200,20 +217,19 @@ class SleepPlanController extends GetxController {
   /// The need the plan uses: its own copy, else the profile's.
   int? get needMin => plan.value?.sleepNeedMin ?? profile.value?.sleepNeedMin;
 
+  /// The target the plan uses for bedtime: the goal once set, else the need.
+  int? get targetMin => plan.value?.targetMin ?? needMin;
+
+  /// Which target [targetMin] is: the goal or the need.
+  SleepTargetSource? get targetSource => plan.value?.targetSource;
+
   /// Where the profile says the need came from, such as `age`.
   String? get needSource => profile.value?.sleepNeedSource;
 
   /// The age the profile's birth date gives on the shown day.
   int? get ageYears {
     final birth = profile.value?.birthDate;
-    if (birth == null) return null;
-    final today = dayKeyToDate(todayKey);
-    var age = today.year - birth.year;
-    final beforeBirthday =
-        today.month < birth.month ||
-        (today.month == birth.month && today.day < birth.day);
-    if (beforeBirthday) age -= 1;
-    return age < 0 ? null : age;
+    return birth == null ? null : ageYearsOn(birth, todayKey);
   }
 
   String get todayKey => _today();
@@ -252,11 +268,8 @@ class SleepPlanController extends GetxController {
   bool get learning => plan.value?.nightsWorn?.isLearning ?? false;
 
   /// The finished nights of the last seven, newest last; today is null.
-  List<SleepPlanNight?> get weekNights => sleepNightsEnding(
-    plan.value?.nights,
-    todayKey,
-    window: weekNightsWindow,
-  );
+  List<SleepPlanNight?> get weekNights =>
+      sleepNightsEnding(plan.value?.nights, todayKey, window: weekNightsWindow);
 
   /// The nights of the last seven that hit the plan or came near it.
   int get weekOnPlan => weekNights
@@ -409,8 +422,9 @@ class SleepPlanController extends GetxController {
     if (!canSave) return false;
     return _send(() async {
       await _profile.submitSleepNeed(draftNeedMin.value);
+      final generation = _loadGeneration;
       final refreshed = _refreshPlan();
-      final profileRead = _readProfile();
+      final profileRead = _readProfile(generation);
       await profileRead;
       return refreshed;
     }, close: () => editNeedOpen.value = false);
@@ -470,14 +484,17 @@ class SleepPlanController extends GetxController {
 
   void _clearSaveReport() {
     if (saving.value) return;
+    goalSavedMin.value = null;
     saved.value = false;
     saveFailed.value = false;
     saveError.value = null;
   }
 
-  Future<void> _readNotes() async {
+  Future<void> _readNotes(int generation) async {
     try {
-      dayNotes.value = await _notes.fetchDay(todayKey);
+      final fresh = await _notes.fetchDay(todayKey);
+      if (generation != _loadGeneration) return;
+      dayNotes.value = fresh;
     } catch (error) {
       AppLogger.instance.log(
         'Sleep plan notes failed',
@@ -487,9 +504,11 @@ class SleepPlanController extends GetxController {
     }
   }
 
-  Future<void> _readProfile() async {
+  Future<void> _readProfile(int generation) async {
     try {
-      profile.value = await _profile.fetchProfile();
+      final fresh = await _profile.fetchProfile();
+      if (generation != _loadGeneration) return;
+      profile.value = fresh;
     } catch (error) {
       AppLogger.instance.log(
         'Sleep plan profile failed',
@@ -499,9 +518,10 @@ class SleepPlanController extends GetxController {
     }
   }
 
-  Future<void> _readWakeAlarm() async {
+  Future<void> _readWakeAlarm(int generation) async {
     try {
       final alarm = await _sleep.fetchWakeAlarm();
+      if (generation != _loadGeneration) return;
       wakeAlarmOn.value = alarm.enabled ?? true;
     } catch (error) {
       AppLogger.instance.log(
@@ -512,14 +532,14 @@ class SleepPlanController extends GetxController {
     }
   }
 
-  Future<void> _readHistory() async {
+  Future<void> _readHistory(int generation) async {
     try {
-      history.assignAll(
-        await _daily.fetchRange(
-          from: shiftDayKey(todayKey, -(learningWindowDays - 1)),
-          to: todayKey,
-        ),
+      final days = await _daily.fetchRange(
+        from: shiftDayKey(todayKey, -(learningWindowDays - 1)),
+        to: todayKey,
       );
+      if (generation != _loadGeneration) return;
+      history.assignAll(days);
     } catch (error) {
       AppLogger.instance.log(
         'Sleep plan history failed',

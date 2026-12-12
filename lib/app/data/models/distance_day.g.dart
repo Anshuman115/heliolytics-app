@@ -23,10 +23,25 @@ DistanceDayTotal _$DistanceDayTotalFromJson(Map<String, dynamic> json) =>
     DistanceDayTotal(
       dayKey: json['dayKey'] as String,
       m: (json['m'] as num?)?.toDouble(),
+      classification: $enumDecodeNullable(
+        _$DistanceDayBandEnumMap,
+        json['classification'],
+        unknownValue: JsonKey.nullForUndefinedEnumValue,
+      ),
     );
 
 Map<String, dynamic> _$DistanceDayTotalToJson(DistanceDayTotal instance) =>
-    <String, dynamic>{'dayKey': instance.dayKey, 'm': instance.m};
+    <String, dynamic>{
+      'dayKey': instance.dayKey,
+      'm': instance.m,
+      'classification': ?_$DistanceDayBandEnumMap[instance.classification],
+    };
+
+const _$DistanceDayBandEnumMap = {
+  DistanceDayBand.long: 'long',
+  DistanceDayBand.usual: 'usual',
+  DistanceDayBand.short: 'short',
+};
 
 DistanceDay _$DistanceDayFromJson(Map<String, dynamic> json) => DistanceDay(
   dayKey: json['dayKey'] as String,

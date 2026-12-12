@@ -39,6 +39,7 @@ void main() {
       ),
     ),
   );
+  setUpAll(() => registerFallbackValue(<GoalKind, int>{}));
   tearDown(resetGetx);
 
   testWidgets('a read that never answers draws the title and the buttons', (
@@ -142,7 +143,18 @@ void main() {
     tester,
   ) async {
     final screen = await _pump(tester, GoalsScreen());
-    when(() => screen.service.save(any())).thenAnswer((_) async {});
+    screen.controller.openEditor(GoalKind.steps);
+    screen.controller.setValue(GoalKind.steps, 12500);
+    when(() => screen.service.update(any())).thenAnswer(
+      (_) async => const GoalTargets(
+        steps: 12500,
+        sleepMin: 465,
+        activeHours: 10,
+        workoutsPerWeek: 4,
+        activeKcal: 400,
+      ),
+    );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -150,14 +162,17 @@ void main() {
     expect(screen.controller.pageState, GoalsPageState.saved);
     expect(find.text('Goals saved'), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
-    verify(() => screen.service.save(any())).called(1);
+    verify(() => screen.service.update(any())).called(1);
   });
 
   testWidgets('a failed save keeps the sheet and offers Retry', (tester) async {
     final screen = await _pump(tester, GoalsScreen());
-    when(() => screen.service.save(any())).thenThrow(
+    screen.controller.openEditor(GoalKind.steps);
+    screen.controller.setValue(GoalKind.steps, 12500);
+    when(() => screen.service.update(any())).thenThrow(
       const ApiException(type: ApiFailureType.serverError, path: '/api/goals'),
     );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

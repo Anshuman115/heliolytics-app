@@ -10,6 +10,17 @@ import 'package:heliolytics/app/modules/goals/controllers/goals_controller.dart'
 
 import '../goals_test_support.dart';
 
+GoalTargets _merged(Map<GoalKind, int> changes) {
+  final base = goals();
+  return GoalTargets(
+    steps: changes[GoalKind.steps] ?? base.steps!,
+    sleepMin: changes[GoalKind.sleepMin] ?? base.sleepMin!,
+    activeHours: changes[GoalKind.activeHours] ?? base.activeHours!,
+    workoutsPerWeek: changes[GoalKind.workoutsPerWeek] ?? base.workoutsPerWeek!,
+    activeKcal: changes[GoalKind.activeKcal] ?? base.activeKcal!,
+  );
+}
+
 void main() {
   late MockGoalsService service;
 
@@ -23,6 +34,7 @@ void main() {
         activeKcal: 100,
       ),
     );
+    registerFallbackValue(<GoalKind, int>{});
   });
 
   setUp(() {
@@ -178,22 +190,34 @@ void main() {
     expect(controller.value(GoalKind.activeKcal), 450);
     expect(controller.canUseSuggestion(GoalKind.activeKcal), isFalse);
     expect(controller.value(GoalKind.steps), 11000);
-    verifyNever(() => service.save(any()));
+    verifyNever(() => service.update(any()));
   });
 
   test('use these fills every row from its suggestion and saves', () async {
-    when(() => service.save(any())).thenAnswer((_) async {});
+    when(() => service.update(any())).thenAnswer((invocation) async {
+      final changes =
+          invocation.positionalArguments.first as Map<GoalKind, int>;
+      return GoalTargets(
+        steps: changes[GoalKind.steps]!,
+        sleepMin: changes[GoalKind.sleepMin]!,
+        activeHours: changes[GoalKind.activeHours]!,
+        workoutsPerWeek: changes[GoalKind.workoutsPerWeek]!,
+        activeKcal: changes[GoalKind.activeKcal]!,
+      );
+    });
     final controller = await loaded(noGoals());
 
     final saved = await controller.useThese();
 
     expect(saved, isTrue);
-    final sent = verify(() => service.save(captureAny())).captured.single;
-    expect((sent as GoalTargets).steps, 10000);
-    expect(sent.sleepMin, 465);
-    expect(sent.activeHours, 10);
-    expect(sent.workoutsPerWeek, 4);
-    expect(sent.activeKcal, 450);
+    final changes =
+        verify(() => service.update(captureAny())).captured.single
+            as Map<GoalKind, int>;
+    expect(changes[GoalKind.steps], 10000);
+    expect(changes[GoalKind.sleepMin], 465);
+    expect(changes[GoalKind.activeHours], 10);
+    expect(changes[GoalKind.workoutsPerWeek], 4);
+    expect(changes[GoalKind.activeKcal], 450);
     expect(controller.pageState, GoalsPageState.saved);
     expect(controller.value(GoalKind.steps), 10000);
   });
@@ -206,45 +230,54 @@ void main() {
     final saved = await controller.useThese();
 
     expect(saved, isFalse);
-    verifyNever(() => service.save(any()));
+    verifyNever(() => service.update(any()));
     expect(controller.value(GoalKind.steps), 10000);
     expect(controller.value(GoalKind.activeHours), isNull);
     expect(controller.canSave, isFalse);
   });
 
   test('saving shows saving and then saved', () async {
-    final pending = Completer<void>();
-    when(() => service.save(any())).thenAnswer((_) => pending.future);
+    final pending = Completer<GoalTargets>();
+    when(() => service.update(any())).thenAnswer((_) => pending.future);
     final controller = await loaded(goals());
+    controller.openEditor(GoalKind.steps);
+    controller.setValue(GoalKind.steps, 12500);
 
     final result = controller.save();
 
     expect(controller.pageState, GoalsPageState.saving);
 
-    pending.complete();
+    pending.complete(_merged({GoalKind.steps: 12500}));
 
     expect(await result, isTrue);
     expect(controller.pageState, GoalsPageState.saved);
     expect(controller.saving.value, isFalse);
   });
 
-  test('save sends the draft and clears it', () async {
-    when(() => service.save(any())).thenAnswer((_) async {});
+  test('save sends only the kinds the draft changed', () async {
+    when(() => service.update(any())).thenAnswer(
+      (invocation) async =>
+          _merged(invocation.positionalArguments.first as Map<GoalKind, int>),
+    );
     final controller = await loaded(goals());
     controller.openEditor(GoalKind.steps);
     controller.setValue(GoalKind.steps, 12500);
+    controller.setValue(GoalKind.activeKcal, 500);
 
     expect(await controller.save(), isTrue);
 
-    final sent = verify(() => service.save(captureAny())).captured.single;
-    expect((sent as GoalTargets).steps, 12500);
+    final changes =
+        verify(() => service.update(captureAny())).captured.single
+            as Map<GoalKind, int>;
+    expect(changes, {GoalKind.steps: 12500, GoalKind.activeKcal: 500});
     expect(controller.draft, isEmpty);
     expect(controller.value(GoalKind.steps), 12500);
+    expect(controller.value(GoalKind.activeKcal), 500);
     expect(controller.editing.value, isNull);
   });
 
   test('a failed save keeps the draft and the server message', () async {
-    when(() => service.save(any())).thenThrow(
+    when(() => service.update(any())).thenThrow(
       const ApiException(
         type: ApiFailureType.clientError,
         path: '/api/goals',
@@ -264,25 +297,45 @@ void main() {
   });
 
   test('retry after a failure sends the same draft again', () async {
-    when(() => service.save(any())).thenThrow(
+    when(() => service.update(any())).thenThrow(
       const ApiException(type: ApiFailureType.serverError, path: '/api/goals'),
     );
     final controller = await loaded(goals());
     controller.openEditor(GoalKind.steps);
     controller.setValue(GoalKind.steps, 12500);
     await controller.save();
-    when(() => service.save(any())).thenAnswer((_) async {});
+    when(
+      () => service.update(any()),
+    ).thenAnswer((_) async => _merged({GoalKind.steps: 12500}));
 
     expect(await controller.retrySave(), isTrue);
 
     expect(controller.pageState, GoalsPageState.saved);
     expect(controller.saveFailed.value, isFalse);
     expect(controller.value(GoalKind.steps), 12500);
+    final changes = verify(() => service.update(captureAny())).captured;
+    expect(changes, [
+      {GoalKind.steps: 12500},
+      {GoalKind.steps: 12500},
+    ]);
+  });
+
+  test('a save with no changes never reaches the service', () async {
+    final controller = await loaded(goals());
+
+    expect(await controller.save(), isTrue);
+
+    verifyNever(() => service.update(any()));
+    expect(controller.pageState, GoalsPageState.saved);
   });
 
   test('an edit clears the saved report', () async {
-    when(() => service.save(any())).thenAnswer((_) async {});
+    when(
+      () => service.update(any()),
+    ).thenAnswer((_) async => _merged({GoalKind.steps: 12000}));
     final controller = await loaded(goals());
+    controller.openEditor(GoalKind.steps);
+    controller.setValue(GoalKind.steps, 12000);
     await controller.save();
     expect(controller.pageState, GoalsPageState.saved);
 
@@ -297,6 +350,6 @@ void main() {
     controller.setValue(GoalKind.steps, 60000);
 
     expect(await controller.save(), isFalse);
-    verifyNever(() => service.save(any()));
+    verifyNever(() => service.update(any()));
   });
 }

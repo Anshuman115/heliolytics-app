@@ -46,6 +46,9 @@ abstract final class YourNormalCopy {
 
   // The notices.
   static const String unavailable = 'Ranges unavailable';
+  static const String chartUnavailable = 'Chart unavailable';
+  static const String chartTryAgain = 'Try again in a moment.';
+  static const String chartRetry = 'Retry';
 
   // The four signals, short enough for the 288 px card.
   static const String signalHrv = 'HRV';

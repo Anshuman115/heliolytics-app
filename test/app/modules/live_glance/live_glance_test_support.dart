@@ -44,6 +44,9 @@ class GlanceAnswers {
   /// What [BandSessionService.savedBattery] returns.
   int? battery;
 
+  /// What [WorkoutRecorderService.notSaved] holds.
+  final RxBool notSaved = false.obs;
+
   bool dismissed = false;
 }
 
@@ -173,6 +176,8 @@ class LiveGlanceFixture {
       return steps ? value.estimatePaceSecPerKm : value.session.paceSecPerKm;
     });
     when(() => recorder.stillDismissed).thenReturn(stillAway);
+    when(() => recorder.notSaved).thenReturn(answers.notSaved);
+    when(() => recorder.retryUpload()).thenAnswer((_) async {});
     when(
       () => recorder.asksStillAt(any()),
     ).thenAnswer((_) => answers.asksStill);

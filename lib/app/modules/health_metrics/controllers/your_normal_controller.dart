@@ -58,6 +58,13 @@ class YourNormalController extends GetxController {
   /// The chart card's own load state, separate from the page.
   final Rx<LoadStatus> trendStatus = LoadStatus.loading.obs;
 
+  /// Counts loads so a slow earlier reply cannot replace a newer one.
+  int _generation = 0;
+
+  /// Counts chart reads separately: bumped on every expand, collapse and
+  /// retry, so an old chart reply, same signal included, never lands.
+  int _chartGeneration = 0;
+
   /// The page state Pen names, in a fixed priority order: the request first,
   /// then the saved copy, then a baseline still being built, then the opened
   /// range, then the personal ranges.
@@ -92,13 +99,8 @@ class YourNormalController extends GetxController {
 
   /// True when the signal has a value inside its own usual band, both edges
   /// included.
-  bool signalInRange(YourNormalSignal signal) {
-    final today = signal.today;
-    final low = signal.low;
-    final high = signal.high;
-    if (today == null || low == null || high == null) return false;
-    return today >= low && today <= high;
-  }
+  bool signalInRange(YourNormalSignal signal) =>
+      normalZone(signal.today, signal) == NormalZone.normal;
 
   int get inRangeCount => signals.where(signalInRange).length;
 
@@ -189,6 +191,7 @@ class YourNormalController extends GetxController {
   }
 
   void collapse() {
+    _chartGeneration++;
     expandedId.value = null;
     trend.value = null;
     trendStatus.value = LoadStatus.loading;
@@ -209,40 +212,42 @@ class YourNormalController extends GetxController {
   }
 
   Future<void> load() async {
+    final generation = ++_generation;
     status.value = LoadStatus.loading;
     final key = dayKey.value;
     try {
       final day = await _normal.fetchDay(key);
-      if (key != dayKey.value) return;
+      if (generation != _generation) return;
       data.value = day;
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
-      if (key != dayKey.value) return;
+      if (generation != _generation) return;
       status.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
     } catch (_) {
-      if (key != dayKey.value) return;
+      if (generation != _generation) return;
       status.value = LoadStatus.failed;
     }
   }
 
   Future<void> _readTrend(String id) async {
+    final generation = ++_chartGeneration;
     final key = dayKey.value;
     trendStatus.value = LoadStatus.loading;
     trend.value = null;
     try {
       final summary = await _trendFor(id, key);
-      if (key != dayKey.value || expandedId.value != id) return;
+      if (generation != _chartGeneration) return;
       trend.value = summary;
       trendStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
-      if (key != dayKey.value || expandedId.value != id) return;
+      if (generation != _chartGeneration) return;
       trendStatus.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
     } catch (_) {
-      if (key != dayKey.value || expandedId.value != id) return;
+      if (generation != _chartGeneration) return;
       trendStatus.value = LoadStatus.failed;
     }
   }

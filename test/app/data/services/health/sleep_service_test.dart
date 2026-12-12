@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -21,9 +23,11 @@ const _dayKey = '2026-08-01';
 const _route = '$_baseUrl/api/sleep?from=$_dayKey&to=$_dayKey';
 const _planRoute = '$_baseUrl/api/sleep-plan';
 const _sessionRoute = '$_baseUrl/api/sleep/slp_01J';
+const _scoreRoute = '$_baseUrl/api/sleep/2026-12-06/score';
 const _restoreRoute = '$_baseUrl/api/sleep/slp_01J/restore';
 const _deletedRoute = '$_baseUrl/api/sleep/deleted';
 const _summaryRoute = '$_baseUrl/api/morning-summary?date=$_dayKey';
+const _vitalsRoute = '$_baseUrl/api/nights/$_dayKey/vitals';
 const _apiKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
@@ -370,6 +374,37 @@ void main() {
       expect(times.stageMin!.deep, 92);
     });
 
+    test('an id with reserved punctuation stays one path segment', () async {
+      final mocked = _mockDio();
+      const id = 'a/b?c#d%';
+      final encoded = Uri.encodeComponent(id);
+      mocked.adapter.onGet('$_baseUrl/api/sleep/$encoded', (server) {
+        server.reply(200, {
+          'id': id,
+          'dayKey': '2026-12-05',
+          'nap': false,
+          'start': '2026-12-05T17:28:00Z',
+          'end': '2026-12-06T01:14:00Z',
+          'originalStart': '2026-12-05T17:28:00Z',
+          'originalEnd': '2026-12-06T01:14:00Z',
+          'edited': false,
+          'score': 80,
+          'efficiencyPct': 91,
+          'stageMin': {'deep': 92, 'rem': 104, 'light': 243, 'wake': 18},
+        });
+      });
+
+      final times = await _service(mocked.dio).fetchTimes(id);
+
+      expect(mocked.requests.single.uri.path, '/api/sleep/$encoded');
+      expect(mocked.requests.single.uri.pathSegments, [
+        'api',
+        'sleep',
+        'a/b?c#d%',
+      ]);
+      expect(times.id, id);
+    });
+
     test('a session server error is not replaced by the fixture', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_sessionRoute, (server) => server.reply(500, null));
@@ -384,6 +419,102 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('parses the factors that shaped a night\'s score', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_scoreRoute, (server) {
+        server.reply(200, {
+          'dayKey': '2026-12-06',
+          'score': 81,
+          'band': 'good',
+          'factors': [
+            {
+              'key': 'asleep',
+              'label': 'Time asleep',
+              'value': 462,
+              'unit': 'min',
+              'need': 480,
+              'rating': 'onTrack',
+            },
+            {
+              'key': 'awakeAfterOnset',
+              'label': 'Staying asleep',
+              'value': 18,
+              'unit': 'min',
+              'rating': 'helping',
+            },
+          ],
+          'thresholds': {
+            'onTrackPct': 90,
+            'holdingBackPct': 75,
+            'awake': {
+              'helpingMaxMin': 20,
+              'onTrackMaxMin': 30,
+              'holdingBackMaxMin': 45,
+            },
+          },
+        });
+      });
+
+      final score = await _service(mocked.dio).fetchScore('2026-12-06');
+
+      expect(score.score, 81);
+      expect(score.hasScore, isTrue);
+      expect(score.band, ReadinessBand.good);
+      expect(score.factor('asleep')!.value, 462);
+      expect(score.factor('asleep')!.need, 480);
+      expect(score.factor('asleep')!.rating, SleepFactorRating.onTrack);
+      expect(
+        score.factor('awakeAfterOnset')!.rating,
+        SleepFactorRating.helping,
+      );
+      expect(score.thresholds!.onTrackPct, 90);
+      expect(score.thresholds!.awake!.helpingMaxMin, 20);
+    });
+
+    test('a score 404 without a code reads the route fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_scoreRoute, (server) => server.reply(404, null));
+
+      final score = await _service(mocked.dio).fetchScore('2026-12-06');
+
+      expect(score.dayKey, '2026-12-06');
+      expect(score.score, 81);
+      expect(score.factor('awakeAfterOnset')!.value, 18);
+      expect(score.thresholds!.awake!.holdingBackMaxMin, 45);
+    });
+
+    test('a score server error is not replaced by the fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_scoreRoute, (server) => server.reply(500, null));
+
+      await expectLater(
+        _service(mocked.dio).fetchScore('2026-12-06'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
+
+    test('a night the device did not score carries no score', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_scoreRoute, (server) {
+        server.reply(200, {
+          'dayKey': '2026-12-06',
+          'score': null,
+          'factors': <dynamic>[],
+        });
+      });
+
+      final score = await _service(mocked.dio).fetchScore('2026-12-06');
+
+      expect(score.hasScore, isFalse);
+      expect(score.factors, isEmpty);
     });
 
     test('saves trimmed times and returns the recomputed session', () async {
@@ -764,6 +895,77 @@ void main() {
       expect(alarm.enabled, isTrue);
       expect(alarm.onStrap, isTrue);
     });
+
+    test('parses a night\'s vitals and UTC series times', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_vitalsRoute, (server) {
+        server.reply(200, {
+          'dayKey': _dayKey,
+          'sleepStart': '2026-07-31T23:04:00Z',
+          'sleepEnd': '2026-08-01T06:41:00Z',
+          'hrMin': 47,
+          'hrMinAt': '2026-08-01T03:12:00Z',
+          'hrAvgAsleep': 54,
+          'hrv': 52,
+          'hrSeries': [
+            {'ts': '2026-07-31T23:05:00Z', 'value': 58},
+            {'ts': '2026-07-31T23:10:00Z', 'value': 56},
+          ],
+          'breathSeries': [
+            {'ts': '2026-07-31T23:05:00Z', 'value': 14.2},
+          ],
+        });
+      });
+
+      final vitals = await _service(mocked.dio).fetchNightVitals(_dayKey);
+
+      expect(mocked.requests.single.uri.path, '/api/nights/$_dayKey/vitals');
+      expect(vitals.dayKey, _dayKey);
+      expect(vitals.sleepStart, DateTime.utc(2026, 7, 31, 23, 4));
+      expect(vitals.sleepEnd, DateTime.utc(2026, 8, 1, 6, 41));
+      expect(vitals.hrMin, 47);
+      expect(vitals.hrMinAt, DateTime.utc(2026, 8, 1, 3, 12));
+      expect(vitals.hrAvgAsleep, 54);
+      expect(vitals.hrv, 52);
+      expect(vitals.hrSeries, hasLength(2));
+      expect(vitals.hrSeries.last.value, 56);
+      expect(vitals.breathSeries.single.value, 14.2);
+    });
+
+    test('a night vitals 404 without a code reads the route fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        _vitalsRoute,
+        (server) => server.reply(404, null),
+      );
+
+      final vitals = await _service(mocked.dio).fetchNightVitals(_dayKey);
+
+      expect(vitals.dayKey, '2026-12-06');
+      expect(vitals.hrMin, 47);
+      expect(vitals.hrAvgAsleep, 54);
+      expect(vitals.hrSeries, hasLength(2));
+      expect(vitals.sleepStart, DateTime.utc(2026, 12, 5, 23, 4));
+    });
+
+    test('a night vitals server error is not replaced by the fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        _vitalsRoute,
+        (server) => server.reply(500, null),
+      );
+
+      await expectLater(
+        _service(mocked.dio).fetchNightVitals(_dayKey),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
   });
 }
 
@@ -808,7 +1010,9 @@ const _assets = [
   'assets/fixtures/routes/sleep-plan.json',
   'assets/fixtures/routes/sleep-id.json',
   'assets/fixtures/routes/sleep-deleted.json',
+  'assets/fixtures/routes/sleep-score.json',
   'assets/fixtures/routes/morning-summary.json',
+  'assets/fixtures/routes/night-vitals.json',
   'assets/fixtures/capabilities/strap-wake-alarm.json',
 ];
 

@@ -247,17 +247,17 @@ class TodayView extends GetView<TodayController> {
   }) {
     final bar = _topBar(context, state, edge: edge);
     final swiping = controller.headerSwipe.value != 0;
+    final Widget child;
     if (swiping) {
-      return _ghostBar(
+      child = _ghostBar(
         context,
         title: controller.swipeTargetTitle,
         arrow: controller.headerSwipe.value > 0
             ? TdIcons.arrowLeft
             : TdIcons.arrowRight,
       );
-    }
-    if (_pulling) {
-      return Column(
+    } else if (_pulling) {
+      child = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp6,
         children: [
@@ -265,15 +265,20 @@ class TodayView extends GetView<TodayController> {
           _releaseRow(context),
         ],
       );
+    } else {
+      child = bar;
     }
+    // The detector stays mounted for every state so the updates and the
+    // release of a swipe keep reaching it; only its child is swapped.
     return GestureDetector(
+      key: const ValueKey('today-header-swipe'),
       behavior: HitTestBehavior.opaque,
       onHorizontalDragStart: (_) => controller.startHeaderSwipe(),
       onHorizontalDragUpdate: (details) =>
           controller.moveHeaderSwipe(details.delta.dx),
       onHorizontalDragEnd: (_) => controller.endHeaderSwipe(),
       onHorizontalDragCancel: controller.endHeaderSwipe,
-      child: bar,
+      child: child,
     );
   }
 

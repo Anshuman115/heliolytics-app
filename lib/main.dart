@@ -29,6 +29,10 @@ import 'package:heliolytics/app/data/services/health/cache_box_bootstrap.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/backup/backup_capabilities_service.dart';
+import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
+import 'package:heliolytics/app/data/services/backup/export_service.dart';
+import 'package:heliolytics/app/data/services/backup/import_service.dart';
 import 'package:heliolytics/app/core/build_config.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
@@ -45,6 +49,7 @@ import 'package:heliolytics/app/data/services/health/health_metrics_service.dart
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
+import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/rewards_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
@@ -127,8 +132,18 @@ Future<void> main() async {
   Get.put(NotesService(apiConfig), permanent: true);
   Get.put(CheckInsService(apiConfig), permanent: true);
   Get.put(RecoveryTimeService(apiConfig), permanent: true);
+  Get.put(
+    RecoveryTimeSummaryService(
+      recoveryTime: Get.find<RecoveryTimeService>(),
+      activities: Get.find<ActivitiesService>(),
+    ),
+    permanent: true,
+  );
   Get.put(GoalsService(apiConfig), permanent: true);
   Get.put(RewardsService(apiConfig), permanent: true);
+  Get.put(ExportService(apiConfig), permanent: true);
+  Get.put(ImportService(apiConfig), permanent: true);
+  Get.put(BackupCapabilitiesService(apiConfig), permanent: true);
   Get.put(WorkoutPlansService(apiConfig), permanent: true);
   Get.put(ZeppSignInService(apiConfig), permanent: true);
   Get.put(HealthMetricsService(apiConfig), permanent: true);
@@ -142,7 +157,10 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(WorkoutSessionService(apiConfig), permanent: true);
-  Get.put(WorkoutRecorderService(), permanent: true);
+  Get.put(
+    WorkoutRecorderService(uploader: Get.find<WorkoutSessionService>()),
+    permanent: true,
+  );
   Get.put(container.read(profileServiceProvider), permanent: true);
   Get.put(container.read(userProfileStorageProvider), permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
@@ -153,6 +171,12 @@ Future<void> main() async {
   );
   Get.put(
     await WindDownReminderStorage(
+      container.read(authKeyStoreProvider),
+    ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await BackupSettingsStorage(
       container.read(authKeyStoreProvider),
     ).init(),
     permanent: true,

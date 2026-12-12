@@ -24,6 +24,14 @@ abstract final class LiveGlanceCopy {
 
   static const String keepGoing = 'Keep going';
 
+  /// The first line when the finished workout did not reach the server.
+  static const String notSaved = 'Not saved yet';
+
+  /// The second line there.
+  static const String notSavedCheck = 'Check your connection';
+
+  static const String retry = 'Retry';
+
   /// The sport name the capsule starts its first line with, the run fallback
   /// for an id the catalog does not know.
   static String sportName(String? sportId) =>

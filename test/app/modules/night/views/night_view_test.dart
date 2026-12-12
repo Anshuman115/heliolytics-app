@@ -101,7 +101,7 @@ void main() {
       expect(find.text('1h 06m'), findsOneWidget);
       expect(find.text('High'), findsOneWidget);
       expect(find.text('0m'), findsOneWidget);
-      expect(find.text('Vitals'), findsOneWidget);
+      expect(find.text('Night vitals'), findsOneWidget);
       expect(find.text('Breathing'), findsOneWidget);
       expect(find.text('Regularity'), findsOneWidget);
       expect(find.text('NAPS'), findsNothing);
@@ -176,7 +176,7 @@ void main() {
       expect(find.text('\u2014'), findsNWidgets(3));
       expect(find.text('strap stayed on the desk'), findsOneWidget);
       expect(find.text('SLEEP CYCLE'), findsNothing);
-      expect(find.text('Vitals'), findsNothing);
+      expect(find.text('Night vitals'), findsNothing);
     });
 
     testWidgets('a failed load offers a retry', (tester) async {
@@ -188,7 +188,7 @@ void main() {
       expect(find.text('SLEEP'), findsOneWidget);
       expect(find.text('\u2014'), findsOneWidget);
       expect(find.text('Plan'), findsOneWidget);
-      expect(find.text('Vitals'), findsOneWidget);
+      expect(find.text('Night vitals'), findsOneWidget);
       expect(find.text('Breathing'), findsOneWidget);
       expect(find.text('Regularity'), findsOneWidget);
       expect(find.text('Nothing to show.'), findsOneWidget);

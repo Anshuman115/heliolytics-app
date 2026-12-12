@@ -220,17 +220,21 @@ class GoalsController extends GetxController {
     return save();
   }
 
-  /// Sends every goal at once. A 4xx keeps the draft and the server's
-  /// message, so Save works as Try again.
+  /// Sends only the goals the draft changed, on top of the goals as they are
+  /// stored now. With nothing changed there is nothing to send. A 4xx keeps
+  /// the draft and the server's message, so Save works as Try again.
   Future<bool> save() async {
     if (!canSave) return false;
-    final targets = _targets;
-    if (targets == null) return false;
+    final changes = _changes;
+    if (changes.isEmpty) {
+      saved.value = true;
+      return true;
+    }
     saving.value = true;
     saveFailed.value = false;
     saveError.value = null;
     try {
-      await _goals.save(targets);
+      final targets = await _goals.update(changes);
       _applySaved(targets);
       saved.value = true;
       return true;
@@ -251,27 +255,12 @@ class GoalsController extends GetxController {
   /// Sends the draft again after a failed save.
   Future<bool> retrySave() => save();
 
-  GoalTargets? get _targets {
-    final steps = value(GoalKind.steps);
-    final sleepMin = value(GoalKind.sleepMin);
-    final activeHours = value(GoalKind.activeHours);
-    final workoutsPerWeek = value(GoalKind.workoutsPerWeek);
-    final activeKcal = value(GoalKind.activeKcal);
-    if (steps == null ||
-        sleepMin == null ||
-        activeHours == null ||
-        workoutsPerWeek == null ||
-        activeKcal == null) {
-      return null;
-    }
-    return GoalTargets(
-      steps: steps,
-      sleepMin: sleepMin,
-      activeHours: activeHours,
-      workoutsPerWeek: workoutsPerWeek,
-      activeKcal: activeKcal,
-    );
-  }
+  /// The goals the draft changed from the read; an untouched draft is empty.
+  Map<GoalKind, int> get _changes => {
+    for (final kind in GoalKind.values)
+      if (draft[kind] != null && draft[kind] != goals.value?.value(kind))
+        kind: draft[kind]!,
+  };
 
   void _applySaved(GoalTargets targets) {
     final current = goals.value;

@@ -223,8 +223,14 @@ class NightFixture {
   });
 
   /// 86, 7h 46m, 95%, +9, two wakes, no naps, 400/66/0 sleep stress.
-  factory NightFixture.good({StreamController<String>? changeFeed}) =>
-      NightFixture._(summary: _goodSummary(), changeFeed: changeFeed);
+  factory NightFixture.good({
+    StreamController<String>? changeFeed,
+    Duration? timeout,
+  }) => NightFixture._(
+    summary: _goodSummary(),
+    changeFeed: changeFeed,
+    timeout: timeout,
+  );
 
   /// The good night, with the id its sleep routes are opened with.
   factory NightFixture.goodWithSession(String sessionId) =>
@@ -394,6 +400,10 @@ class NightFixture {
   final _MockSleep _sleep = _MockSleep();
 
   TrendsService get trends => _trends;
+
+  NotesService get notes => _notes;
+
+  SleepService get sleep => _sleep;
 
   /// Registers the controller and returns it.
   NightController put() {

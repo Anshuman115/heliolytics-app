@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/regularity_controller.dart';
@@ -31,13 +32,12 @@ void main() {
 
   tearDown(resetGetx);
 
-  test('the index state draws the number, the band and the note', () async {
+  test('the index state draws the number and the note', () async {
     final controller = await _load(RegularityFixture.index());
 
     expect(controller.pageState, RegularityPageState.scored);
     expect(controller.status.value, LoadStatus.ready);
     expect(controller.index, 84);
-    expect(controller.band, RegularityBand.regular);
     expect(controller.nightsUsed, 28);
     expect(controller.minNights, 5);
     expect(controller.hasEnoughNights, isTrue);
@@ -47,36 +47,36 @@ void main() {
     expect(controller.savedCopyClock, isNull);
   });
 
-  test('the band cuts are 70 and 50', () async {
+  test('the strip cuts are 70 and 50 and never judge the hero', () async {
     final controller = await _load(RegularityFixture.index());
 
     _setIndex(controller, 70);
-    expect(controller.band, RegularityBand.regular);
+    expect(RegularityBand.fromScore(70), RegularityBand.regular);
     expect(controller.pageState, RegularityPageState.scored);
 
     _setIndex(controller, 69);
-    expect(controller.band, RegularityBand.fair);
+    expect(RegularityBand.fromScore(69), RegularityBand.fair);
     expect(controller.pageState, RegularityPageState.scored);
 
     _setIndex(controller, 50);
-    expect(controller.band, RegularityBand.fair);
+    expect(RegularityBand.fromScore(50), RegularityBand.fair);
     expect(controller.pageState, RegularityPageState.scored);
 
     _setIndex(controller, 49);
-    expect(controller.band, RegularityBand.irregular);
-    expect(controller.pageState, RegularityPageState.irregular);
+    expect(RegularityBand.fromScore(49), RegularityBand.irregular);
+    expect(controller.pageState, RegularityPageState.scored);
 
     _setIndex(controller, null);
-    expect(controller.band, isNull);
+    expect(RegularityBand.fromScore(null), isNull);
     expect(controller.pageState, RegularityPageState.notEnoughNights);
   });
 
-  test('an irregular index draws the irregular state', () async {
+  test('a low index keeps the scored state without a hero judgement', () async {
     final controller = await _load(RegularityFixture.irregular());
 
-    expect(controller.pageState, RegularityPageState.irregular);
+    expect(controller.pageState, RegularityPageState.scored);
     expect(controller.index, 41);
-    expect(controller.band, RegularityBand.irregular);
+    expect(controller.hasEnoughNights, isTrue);
     expect(controller.note, 'bedtime moved 3h');
   });
 
@@ -276,6 +276,147 @@ void main() {
     await staleLoad;
 
     expect(controller.regularity.value?.dayKey, '2026-11-29');
+    expect(controller.status.value, LoadStatus.ready);
+  });
+
+  test('a same-day retry keeps the newer reply when the older lands last', () async {
+    final fixture = RegularityFixture.index();
+    final older = Completer<RegularityDay>();
+    final newer = Completer<RegularityDay>();
+    final olderNotes = Completer<DayNotes>();
+    var healthCalls = 0;
+    var noteCalls = 0;
+    when(() => fixture.health.fetchRegularity(healthDayKey)).thenAnswer((_) {
+      healthCalls++;
+      return healthCalls == 1 ? older.future : newer.future;
+    });
+    when(() => fixture.notes.fetchDay(healthDayKey)).thenAnswer((_) {
+      noteCalls++;
+      return noteCalls == 1
+          ? olderNotes.future
+          : Future.value(
+              healthNotes('new note', slot: RegularityController.noteSlot),
+            );
+    });
+    final controller = RegularityController(
+      dayKey: healthDayKey,
+      healthMetrics: fixture.health,
+      notes: fixture.notes,
+      connectivity: fixture.connectivity,
+    );
+
+    final firstLoad = controller.load();
+    final retryLoad = controller.load();
+    newer.complete(
+      const RegularityDay(
+        dayKey: healthDayKey,
+        index: 80,
+        nightsUsed: 28,
+        minNights: 5,
+      ),
+    );
+    await retryLoad;
+    expect(controller.index, 80);
+    expect(controller.note, 'new note');
+
+    older.complete(
+      const RegularityDay(
+        dayKey: healthDayKey,
+        index: 30,
+        nightsUsed: 28,
+        minNights: 5,
+      ),
+    );
+    olderNotes.complete(
+      healthNotes('old note', slot: RegularityController.noteSlot),
+    );
+    await firstLoad;
+
+    expect(controller.index, 80);
+    expect(controller.note, 'new note');
+    expect(controller.status.value, LoadStatus.ready);
+  });
+
+  test('A to B to A keeps the last A when the first A lands last', () async {
+    final fixture = RegularityFixture.index();
+    final firstA = Completer<RegularityDay>();
+    final bReply = Completer<RegularityDay>();
+    final lastA = Completer<RegularityDay>();
+    final aNotes = <Completer<DayNotes>>[];
+    var aHealthCalls = 0;
+    when(() => fixture.health.fetchRegularity('2026-11-30')).thenAnswer((_) {
+      aHealthCalls++;
+      return aHealthCalls == 1 ? firstA.future : lastA.future;
+    });
+    when(
+      () => fixture.health.fetchRegularity('2026-11-29'),
+    ).thenAnswer((_) => bReply.future);
+    when(() => fixture.notes.fetchDay(any())).thenAnswer((invocation) {
+      final key = invocation.positionalArguments.single as String;
+      final completer = Completer<DayNotes>();
+      aNotes.add(completer);
+      if (key == '2026-11-30' && aNotes.length >= 2) {
+        completer.complete(
+          healthNotes('last A note', slot: RegularityController.noteSlot),
+        );
+      } else if (key == '2026-11-29') {
+        completer.complete(
+          healthNotes('B note', slot: RegularityController.noteSlot),
+        );
+      }
+      return completer.future;
+    });
+    final controller = RegularityController(
+      dayKey: '2026-11-30',
+      healthMetrics: fixture.health,
+      notes: fixture.notes,
+      connectivity: fixture.connectivity,
+    );
+
+    final firstLoad = controller.load();
+    final bLoad = controller.setDay('2026-11-29');
+    bReply.complete(
+      const RegularityDay(
+        dayKey: '2026-11-29',
+        index: 70,
+        nightsUsed: 28,
+        minNights: 5,
+      ),
+    );
+    await bLoad;
+    expect(controller.index, 70);
+
+    final lastALoad = controller.setDay('2026-11-30');
+    lastA.complete(
+      const RegularityDay(
+        dayKey: '2026-11-30',
+        index: 88,
+        nightsUsed: 28,
+        minNights: 5,
+      ),
+    );
+    await lastALoad;
+    expect(controller.index, 88);
+    expect(controller.note, 'last A note');
+
+    firstA.complete(
+      const RegularityDay(
+        dayKey: '2026-11-30',
+        index: 30,
+        nightsUsed: 28,
+        minNights: 5,
+      ),
+    );
+    if (aNotes.isNotEmpty) {
+      aNotes.first.complete(
+        healthNotes('first A note', slot: RegularityController.noteSlot),
+      );
+    }
+    await firstLoad;
+
+    expect(controller.dayKey.value, '2026-11-30');
+    expect(controller.index, 88);
+    expect(controller.note, 'last A note');
     expect(controller.status.value, LoadStatus.ready);
   });
 }

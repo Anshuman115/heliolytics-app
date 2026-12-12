@@ -37,6 +37,8 @@ void main() {
           'pregnant': false,
           'sleepNeedMin': 440,
           'sleepNeedSource': 'profile',
+          'sleepNeedAgeRangeMin': 420,
+          'sleepNeedAgeRangeMax': 540,
         });
       });
 
@@ -55,6 +57,8 @@ void main() {
       expect(details.pregnant, isFalse);
       expect(details.sleepNeedMin, 440);
       expect(details.sleepNeedSource, 'profile');
+      expect(details.sleepNeedAgeRangeMin, 420);
+      expect(details.sleepNeedAgeRangeMax, 540);
 
       final profile = details.profile;
       expect(profile.name, 'Ada');
@@ -77,6 +81,8 @@ void main() {
       expect(details.weightKg, 74);
       expect(details.units, 'metric');
       expect(details.sleepNeedMin, 480);
+      expect(details.sleepNeedAgeRangeMin, 420);
+      expect(details.sleepNeedAgeRangeMax, 540);
     });
 
     test('a server error is not replaced by the fixture', () async {

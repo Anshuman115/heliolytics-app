@@ -31,6 +31,7 @@ void main() {
             'hoursLeft': 3,
             'readyAt': '2026-12-06T21:00:00Z',
             'workoutId': 'act_01J',
+            'windowHours': 18,
             'recovered': false,
           });
         },
@@ -42,6 +43,7 @@ void main() {
       expect(recovery.hoursLeft, 3);
       expect(recovery.readyAt, DateTime.utc(2026, 12, 6, 21));
       expect(recovery.workoutId, 'act_01J');
+      expect(recovery.windowHours, 18);
       expect(recovery.recovered, isFalse);
     });
 
@@ -57,6 +59,7 @@ void main() {
       expect(recovery.hoursLeft, 11);
       expect(recovery.readyAt, DateTime.utc(2026, 12, 7, 5));
       expect(recovery.workoutId, 'act_01J');
+      expect(recovery.windowHours, 22);
       expect(recovery.recovered, isFalse);
     });
 

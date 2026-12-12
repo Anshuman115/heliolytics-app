@@ -4,11 +4,14 @@ import 'package:dio/dio.dart';
 
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/morning_summary.dart';
+import 'package:heliolytics/app/data/models/night_vitals.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/api_path.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// Sleep days from `GET /api/sleep`, the sleep plan from
@@ -28,6 +31,10 @@ class SleepService extends ApiService {
   static const String morningSummaryPath = '/api/morning-summary';
   static const String morningSummaryFixture = 'morning-summary';
 
+  /// The night's vitals, from `GET /api/nights/{date}/vitals`.
+  static const String nightVitalsPath = '/api/nights';
+  static const String nightVitalsFixture = 'night-vitals';
+
   /// One session's times, from `GET /api/sleep/{id}`.
   static const String sessionFixture = 'sleep-id';
 
@@ -35,10 +42,17 @@ class SleepService extends ApiService {
   static const String deletedPath = '/api/sleep/deleted';
   static const String deletedFixture = 'sleep-deleted';
 
+  /// The factors behind one night's score, from
+  /// `GET /api/sleep/{date}/score`.
+  static const String scoreFixture = 'sleep-score';
+
   /// The strap alarm switch, a capability the app does not have yet.
   static const String wakeAlarmCapability = 'strap-wake-alarm';
 
-  static String sessionPath(String id) => '/api/sleep/$id';
+  static String sessionPath(String id) =>
+      '/api/sleep/${ApiPath.segment(id)}';
+  static String scorePath(String dayKey) =>
+      '/api/sleep/${ApiPath.day(dayKey)}/score';
 
   final StreamController<String> _changes = StreamController<String>.broadcast();
 
@@ -72,10 +86,31 @@ class SleepService extends ApiService {
     });
   }
 
+  /// The night's lowest and average asleep heart rate, its HRV and the
+  /// heart rate and breathing lines. The route is not served yet, so a 404
+  /// without an error body returns the bundled fixture.
+  Future<NightVitals> fetchNightVitals(String dayKey) async {
+    final path = '$nightVitalsPath/${ApiPath.day(dayKey)}/vitals';
+    final data = await getJsonObjectOrFixture(
+      path,
+      fixture: nightVitalsFixture,
+    );
+    return parseModel(path, () => NightVitals.fromJson(data));
+  }
+
   /// The plan the Evening row counts down to.
   Future<SleepPlan> fetchPlan() async {
     final data = await getJsonObjectOrFixture(planPath, fixture: planFixture);
     return parseModel(planPath, () => SleepPlan.fromJson(data));
+  }
+
+  /// The factors that shaped one night's score, with their ratings and the
+  /// bounds behind them. The route is not served yet, so its fixture stands in
+  /// on a 404 without an error body.
+  Future<SleepScore> fetchScore(String dayKey) async {
+    final path = scorePath(dayKey);
+    final data = await getJsonObjectOrFixture(path, fixture: scoreFixture);
+    return parseModel(path, () => SleepScore.fromJson(data));
   }
 
   /// The morning summary for one night: the plan, what happened, the deltas

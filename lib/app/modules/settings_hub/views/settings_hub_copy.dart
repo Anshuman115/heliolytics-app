@@ -1,3 +1,6 @@
+import 'package:heliolytics/app/core/utils/relative_time.dart';
+import 'package:heliolytics/app/data/models/backup_status.dart';
+
 /// The words the Settings hub draws.
 abstract final class SettingsHubCopy {
   static const String title = 'Settings';
@@ -25,7 +28,48 @@ abstract final class SettingsHubCopy {
   // Rows.
   static const String preferences = 'Preferences';
   static const String data = 'Data';
-  static const String dataValue = 'Backups';
+  static const String dataBackedUp = 'Backed up';
+  static const String dataFailed = 'Backup failed';
+  static const String dataCancelled = 'Backup cancelled';
+  static const String dataNotRun = 'Not backed up yet';
+  static const String dataNoFolder = 'No folder chosen';
+  static const String dataSaved = 'saved';
+  static const String dataStale = 'not refreshed';
+
+  /// The Data row's summary, read from the shared backup status
+  /// ([BackupStatus.lastKnownOutcome]).
+  ///
+  /// A good row follows its word with the age; a failed or cancelled row names
+  /// the age after a separator. No folder and no run have no age. The offline
+  /// page adds `saved` because the labels come from the stored copy. A stale
+  /// row keeps the last known run and adds `not refreshed`.
+  static String dataValue({
+    required BackupStatus? status,
+    DateTime? at,
+    DateTime? now,
+    bool saved = false,
+  }) {
+    final when = at == null ? null : timeAgo(at, now ?? DateTime.now());
+    final String line;
+    if (status == null || !status.hasFolder) {
+      line = dataNoFolder;
+    } else {
+      line = switch (status.lastKnownOutcome) {
+        BackupOutcome.saved =>
+          when == null ? dataBackedUp : '$dataBackedUp $when',
+        BackupOutcome.failed ||
+        BackupOutcome.unavailable =>
+          when == null ? dataFailed : '$dataFailed$separator$when',
+        BackupOutcome.cancelled =>
+          when == null ? dataCancelled : '$dataCancelled$separator$when',
+        BackupOutcome.notRun => dataNotRun,
+      };
+    }
+    final withSaved = saved ? '$line$separator$dataSaved' : line;
+    final stale = status?.stale ?? false;
+    return stale ? '$withSaved$separator$dataStale' : withSaved;
+  }
+
   static const String help = 'Help';
   static const String helpValue = 'Read the dots · FAQ';
   static const String about = 'About';

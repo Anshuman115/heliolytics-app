@@ -11,5 +11,7 @@
  "onBetaBlockers": false,
  "pregnant": false,
  "sleepNeedMin": 480,
- "sleepNeedSource": "profile"
+ "sleepNeedSource": "profile",
+ "sleepNeedAgeRangeMin": 420,
+ "sleepNeedAgeRangeMax": 540
 }

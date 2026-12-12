@@ -94,20 +94,23 @@ void main() {
     },
   );
 
-  test('the stacked bars weight vigorous minutes twice on a fixed scale', () async {
-    final controller = await _load(ActiveMinutesFixture.weekVs150());
+  test(
+    'the stacked bars weight vigorous minutes twice on a fixed scale',
+    () async {
+      final controller = await _load(ActiveMinutesFixture.weekVs150());
 
-    final bars = controller.bars7;
-    expect(bars, hasLength(7));
-    expect(bars.last.weighted, 32);
-    expect(bars.last.fraction, closeTo(32 / 40, 0.0001));
-    expect(bars.last.moderateShare, closeTo(12 / 32, 0.0001));
-    expect(bars.last.vigorousShare, closeTo(20 / 32, 0.0001));
-    expect(bars[3].weighted, 19);
-    expect(bars[3].moderateShare, closeTo(9 / 19, 0.0001));
-    expect(bars[3].vigorousShare, closeTo(10 / 19, 0.0001));
-    expect(bars.last.isSelectedDay, isTrue);
-  });
+      final bars = controller.bars7;
+      expect(bars, hasLength(7));
+      expect(bars.last.weighted, 32);
+      expect(bars.last.fraction, closeTo(32 / 40, 0.0001));
+      expect(bars.last.moderateShare, closeTo(12 / 32, 0.0001));
+      expect(bars.last.vigorousShare, closeTo(20 / 32, 0.0001));
+      expect(bars[3].weighted, 19);
+      expect(bars[3].moderateShare, closeTo(9 / 19, 0.0001));
+      expect(bars[3].vigorousShare, closeTo(10 / 19, 0.0001));
+      expect(bars.last.isSelectedDay, isTrue);
+    },
+  );
 
   test('the day detail draws the weighted number and its figures', () async {
     final controller = await _load(ActiveMinutesFixture.dayDetail());

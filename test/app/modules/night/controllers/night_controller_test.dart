@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
@@ -54,6 +57,126 @@ void main() {
 
       expect(controller.summary.value, same(newerNight));
       expect(controller.status.value, LoadStatus.ready);
+    });
+
+    test('an older reply cannot cancel the newer load timeout', () {
+      fakeAsync((async) {
+        final fixture = NightFixture.good();
+        final controller = fixture.put();
+        async.flushMicrotasks();
+        expect(controller.status.value, LoadStatus.ready);
+
+        final older = Completer<SleepDaySummary>();
+        final newer = Completer<SleepDaySummary>();
+        final answers = <Future<SleepDaySummary>>[older.future, newer.future];
+        when(
+          () => fixture.trends.sleepDay(nightDayKey),
+        ).thenAnswer((_) => answers.removeAt(0));
+
+        unawaited(controller.load());
+        unawaited(controller.load());
+        expect(controller.status.value, LoadStatus.loading);
+
+        // The older reply lands first. It must not cancel the newer load's
+        // timeout, so the newer load still gives up on time.
+        older.complete(NightFixture.good().summary!);
+        async.flushMicrotasks();
+        expect(controller.status.value, LoadStatus.loading);
+
+        async.elapse(const Duration(seconds: 15));
+        async.flushMicrotasks();
+        expect(controller.status.value, LoadStatus.failed);
+        expect(controller.pageState, NightPageState.error);
+
+        newer.complete(NightFixture.good().summary!);
+        async.flushMicrotasks();
+        expect(controller.status.value, LoadStatus.failed);
+      });
+    });
+
+    test('an older note reply cannot replace the newer note', () async {
+      final fixture = NightFixture.good();
+      final controller = fixture.put();
+      await pumpEventQueue();
+      final older = Completer<DayNotes>();
+      final newer = Completer<DayNotes>();
+      final answers = <Future<DayNotes>>[older.future, newer.future];
+      when(
+        () => fixture.notes.fetchDay(nightDayKey),
+      ).thenAnswer((_) => answers.removeAt(0));
+
+      final first = controller.load();
+      final second = controller.load();
+      newer.complete(
+        const DayNotes(
+          dayKey: nightDayKey,
+          notes: {NightController.noteSlot: 'newer'},
+        ),
+      );
+      await second;
+      older.complete(
+        const DayNotes(
+          dayKey: nightDayKey,
+          notes: {NightController.noteSlot: 'older'},
+        ),
+      );
+      await first;
+
+      expect(controller.note, 'newer');
+    });
+
+    test('a deleted read that lands after a newer load is ignored', () async {
+      final fixture = NightFixture.notWorn();
+      final controller = fixture.put();
+      await pumpEventQueue();
+      final older = Completer<DeletedSleepList>();
+      final newer = Completer<DeletedSleepList>();
+      var reads = 0;
+      when(() => fixture.sleep.fetchDeleted()).thenAnswer((_) {
+        reads++;
+        return reads == 1 ? older.future : newer.future;
+      });
+
+      // The older load holds its deleted read open while the newer one starts.
+      final first = controller.load();
+      while (reads < 1) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      final second = controller.load();
+      while (reads < 2) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      newer.complete(
+        DeletedSleepList(
+          count: 1,
+          items: [
+            DeletedSleep(
+              id: 'slp_new',
+              dayKey: notWornDayKey,
+              deletedAt: DateTime.utc(2026, 11, 30, 9),
+              restoreUntil: DateTime.utc(2026, 12, 7, 9),
+            ),
+          ],
+        ),
+      );
+      await second;
+      older.complete(
+        DeletedSleepList(
+          count: 1,
+          items: [
+            DeletedSleep(
+              id: 'slp_old',
+              dayKey: notWornDayKey,
+              deletedAt: DateTime.utc(2026, 11, 30, 9),
+              restoreUntil: DateTime.utc(2026, 12, 7, 9),
+            ),
+          ],
+        ),
+      );
+      await first;
+
+      expect(controller.deletedSleep.value?.id, 'slp_new');
+      expect(controller.pageState, NightPageState.deleted);
     });
   });
 
@@ -132,11 +255,16 @@ void main() {
       expect(controller.pageState, NightPageState.error);
     });
 
-    test('reads a request past its timeout as a failed load', () async {
-      final controller = NightFixture.timedOut().put();
-      await controller.load();
-      expect(controller.status.value, LoadStatus.failed);
-      expect(controller.pageState, NightPageState.error);
+    test('reads a request past its timeout as a failed load', () {
+      fakeAsync((async) {
+        final controller = NightFixture.timedOut().put();
+
+        async.elapse(const Duration(milliseconds: 1));
+        async.flushMicrotasks();
+
+        expect(controller.status.value, LoadStatus.failed);
+        expect(controller.pageState, NightPageState.error);
+      });
     });
 
     test('keeps a null note when the notes request fails', () async {

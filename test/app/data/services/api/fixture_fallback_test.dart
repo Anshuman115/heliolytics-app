@@ -63,6 +63,29 @@ void main() {
       expect(failure.code, 'not_found');
     });
 
+    test('404 with only a message still throws notFound', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_route, (server) {
+        server.reply(404, {
+          'error': {'message': 'x'},
+        });
+      });
+      final service = _service(mocked.dio)
+        ..fixtures = FixtureStore(
+          bundle: _MemoryBundle({_fixtureAsset: '{"days": []}'}),
+        );
+
+      final error = await _thrown(
+        () => service.getJsonObjectOrFixture(_path, fixture: 'daily-metrics'),
+      );
+
+      expect(error, isA<ApiException>());
+      final failure = error as ApiException;
+      expect(failure.type, ApiFailureType.notFound);
+      expect(failure.code, isNull);
+      expect(failure.message, 'x');
+    });
+
     test('404 without an error body and no fixture names the asset', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_route, (server) {

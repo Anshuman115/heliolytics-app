@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/your_normal_controller.dart';
@@ -245,6 +246,49 @@ class YourNormalExpandedCard extends StatelessWidget {
               ],
             ),
           ),
+          if (!ready &&
+              (controller.trendStatus.value == LoadStatus.failed ||
+                  controller.trendStatus.value == LoadStatus.notConfigured))
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: TdSize.sp10,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: TdSize.sp2,
+                    children: [
+                      Text(
+                        YourNormalCopy.chartUnavailable,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsBody,
+                          fontWeight: TdWeight.fwBold,
+                          color: td.ink,
+                          height: 18 / TdSize.fsBody,
+                        ),
+                      ),
+                      Text(
+                        YourNormalCopy.chartTryAgain,
+                        style: TextStyle(
+                          fontFamily: TdFont.fontSans,
+                          fontSize: TdSize.fsSm,
+                          fontWeight: TdWeight.fwRegular,
+                          color: td.mut,
+                          height: 15 / TdSize.fsSm,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TdPill(
+                  label: YourNormalCopy.chartRetry,
+                  tone: PillTone.ink,
+                  size: PillSize.compact,
+                  onTap: controller.retryTrend,
+                ),
+              ],
+            ),
           if (ready) ...[
             SizedBox(
               height: 84,

@@ -92,13 +92,6 @@ abstract final class HabitAgeCopy {
   static const String profileAges = 'For ages 20\u201379.';
   static const String openProfile = 'Open profile';
 
-  /// `two quick adds`: how many profile fields the estimate still needs.
-  static String quickAdds(int? missing) => switch (missing) {
-    null || 0 => 'two quick adds',
-    1 => 'one quick add',
-    _ => '$missing quick adds',
-  };
-
   // Failed.
   static const String failedTitle = "Couldn't load";
   static const String failedSubtitle = title;

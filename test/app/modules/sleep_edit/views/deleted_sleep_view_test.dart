@@ -5,8 +5,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/sleep_edit/controllers/delete_sleep_controller.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/deleted_sleep_view.dart';
 
@@ -100,6 +102,47 @@ void main() {
     expect(controller.pageState, DeleteSleepState.restored);
     expect(find.textContaining('Sleep restored'), findsOneWidget);
     expect(controller.lastRestored.value, isNotNull);
+  });
+
+  testWidgets('a session with no score leaves the score effect out', (
+    tester,
+  ) async {
+    await _pump(tester, DeleteSleepFixture.list());
+
+    // The second row is the nap, which the server did not score.
+    await tester.tap(find.text('Restore').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Restore this sleep?'), findsOneWidget);
+    expect(find.text('Counts in totals again'), findsOneWidget);
+    expect(find.textContaining('Score back to'), findsNothing);
+  });
+
+  testWidgets('a failed restore keeps the sheet and retries the same session',
+      (tester) async {
+    final fixture = DeleteSleepFixture.restoreConfirm();
+    final controller = await _pump(tester, fixture);
+    when(() => fixture.sleep.restoreSession(any())).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/sleep/slp_01J/restore',
+      ),
+    );
+
+    await tester.tap(find.text('Restore').last);
+    await tester.pumpAndSettle();
+
+    expect(controller.restoreFailed.value, isTrue);
+    expect(find.text("Couldn't restore"), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    verify(
+      () => fixture.sleep.restoreSession(sleepEditId),
+    ).called(2);
+    expect(controller.selected.value, isNotNull);
   });
 
   testWidgets('the restore sheet closes on cancel without a restore', (

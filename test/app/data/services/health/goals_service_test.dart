@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -115,6 +116,97 @@ void main() {
       );
     });
 
+    test('update keeps a target written after the screen read', () async {
+      final saved = <GoalTargets>[];
+      var stored = _storedGoals(steps: 11000);
+      final service = _FakeGoalsService(
+        onFetch: () async => stored,
+        onSave: (targets) async => saved.add(targets),
+      );
+
+      // Another screen writes steps after this screen's read.
+      stored = _storedGoals(steps: 12000);
+
+      final targets = await service.update({GoalKind.sleepMin: 480});
+
+      expect(targets.steps, 12000);
+      expect(targets.sleepMin, 480);
+      expect(saved.single.steps, 12000);
+      expect(saved.single.sleepMin, 480);
+    });
+
+    test('two updates run in order', () async {
+      final firstFetch = Completer<Goals>();
+      final firstSave = Completer<void>();
+      final firstFetchStarted = Completer<void>();
+      final firstSaveStarted = Completer<void>();
+      final saved = <GoalTargets>[];
+      var fetches = 0;
+      var saves = 0;
+      final service = _FakeGoalsService(
+        onFetch: () {
+          fetches += 1;
+          if (fetches == 1) {
+            firstFetchStarted.complete();
+            return firstFetch.future;
+          }
+          return Future.value(_storedGoals(steps: 12000));
+        },
+        onSave: (targets) {
+          saves += 1;
+          saved.add(targets);
+          if (saves == 1) {
+            firstSaveStarted.complete();
+            return firstSave.future;
+          }
+          return Future.value();
+        },
+      );
+
+      final first = service.update({GoalKind.sleepMin: 480});
+      final second = service.update({GoalKind.sleepMin: 490});
+
+      await firstFetchStarted.future;
+      expect(fetches, 1);
+
+      firstFetch.complete(_storedGoals());
+      await firstSaveStarted.future;
+      expect(fetches, 1);
+
+      firstSave.complete();
+      await first;
+      await second;
+
+      expect(fetches, 2);
+      expect(saved.map((targets) => targets.sleepMin), [480, 490]);
+      expect(saved.last.steps, 12000);
+    });
+
+    test('update may set every goal when none is stored', () async {
+      final saved = <GoalTargets>[];
+      final service = _FakeGoalsService(
+        onFetch: () async => _storedGoals(
+          steps: null,
+          sleepMin: null,
+          activeHours: null,
+          workoutsPerWeek: null,
+          activeKcal: null,
+        ),
+        onSave: (targets) async => saved.add(targets),
+      );
+
+      final targets = await service.update({
+        GoalKind.steps: 10000,
+        GoalKind.sleepMin: 465,
+        GoalKind.activeHours: 10,
+        GoalKind.workoutsPerWeek: 4,
+        GoalKind.activeKcal: 450,
+      });
+
+      expect(targets.steps, 10000);
+      expect(saved.single.activeKcal, 450);
+    });
+
     test('a value outside its range reports the limit', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onPut(
@@ -147,6 +239,47 @@ void main() {
       );
     });
   });
+}
+
+const _limits = GoalLimits(
+  steps: GoalLimit(min: 1000, max: 30000, step: 500),
+  sleepMin: GoalLimit(min: 300, max: 720, step: 15),
+  activeHours: GoalLimit(min: 1, max: 24, step: 1),
+  workoutsPerWeek: GoalLimit(min: 1, max: 14, step: 1),
+  activeKcal: GoalLimit(min: 100, max: 2000, step: 50),
+);
+
+Goals _storedGoals({
+  int? steps = 11000,
+  int? sleepMin = 465,
+  int? activeHours = 10,
+  int? workoutsPerWeek = 4,
+  int? activeKcal = 400,
+}) => Goals(
+  limits: _limits,
+  steps: steps,
+  sleepMin: sleepMin,
+  activeHours: activeHours,
+  workoutsPerWeek: workoutsPerWeek,
+  activeKcal: activeKcal,
+);
+
+class _FakeGoalsService extends GoalsService {
+  _FakeGoalsService({required this.onFetch, required this.onSave})
+    : super(
+        ApiConfigStorage(
+          _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
+        ),
+      );
+
+  final Future<Goals> Function() onFetch;
+  final Future<void> Function(GoalTargets targets) onSave;
+
+  @override
+  Future<Goals> fetch() => onFetch();
+
+  @override
+  Future<void> save(GoalTargets targets) => onSave(targets);
 }
 
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));

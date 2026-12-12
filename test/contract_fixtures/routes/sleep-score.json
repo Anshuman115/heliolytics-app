@@ -1,0 +1,31 @@
+{
+  "dayKey": "2026-12-06",
+  "score": 81,
+  "band": "good",
+  "factors": [
+    {
+      "key": "asleep",
+      "label": "Time asleep",
+      "value": 462,
+      "unit": "min",
+      "need": 480,
+      "rating": "onTrack"
+    },
+    {
+      "key": "awakeAfterOnset",
+      "label": "Staying asleep",
+      "value": 18,
+      "unit": "min",
+      "rating": "helping"
+    }
+  ],
+  "thresholds": {
+    "onTrackPct": 90,
+    "holdingBackPct": 75,
+    "awake": {
+      "helpingMaxMin": 20,
+      "onTrackMaxMin": 30,
+      "holdingBackMaxMin": 45
+    }
+  }
+}

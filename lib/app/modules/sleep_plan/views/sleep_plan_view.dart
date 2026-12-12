@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_controller.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_copy.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_sheets.dart';
@@ -135,37 +136,37 @@ class _Hero extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(left: TdSize.sp5),
       child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: line,
-          child: Transform.translate(
-            offset: const Offset(0, 7),
-            child: Text(
-            word,
-            style: _sans(
-              size: line,
-              weight: TdWeight.fwBold,
-              height: 1,
-              letterSpacing: -3.5,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: line,
+            child: Transform.translate(
+              offset: const Offset(0, 7),
+              child: Text(
+                word,
+                style: _sans(
+                  size: line,
+                  weight: TdWeight.fwBold,
+                  height: 1,
+                  letterSpacing: -3.5,
+                ),
+              ),
             ),
           ),
-          ),
-        ),
-        const SizedBox(height: TdSize.sp6),
-        SizedBox(
-          height: 27,
-          child: Row(
-            children: [
-              Text(sub, style: _sans(color: td.mut)),
-              if (pill != null) ...[
-                const SizedBox(width: TdSize.sp10),
-                TdPill(label: pill!, tone: pillTone),
+          const SizedBox(height: TdSize.sp6),
+          SizedBox(
+            height: 27,
+            child: Row(
+              children: [
+                Text(sub, style: _sans(color: td.mut)),
+                if (pill != null) ...[
+                  const SizedBox(width: TdSize.sp10),
+                  TdPill(label: pill!, tone: pillTone),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
       ),
     );
   }
@@ -194,7 +195,18 @@ class _SetPage extends StatelessWidget {
             _WeekCard(controller: controller),
           ],
         ),
-        if (controller.saved.value)
+        if (controller.goalSavedMin.value != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: TdToast(
+              icon: TdIcons.check,
+              label: SleepPlanCopy.goalSaved(controller.goalSavedMin.value!),
+              iconColor: td.ac,
+            ),
+          )
+        else if (controller.saved.value)
           Positioned(
             left: 0,
             right: 0,
@@ -317,7 +329,8 @@ class _PlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final need = controller.needMin;
+    final target = controller.targetMin;
+    final goal = controller.targetSource == SleepTargetSource.goal;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
       decoration: BoxDecoration(
@@ -329,9 +342,10 @@ class _PlanCard extends StatelessWidget {
           _PlanRow(
             icon: TdIcons.moon,
             label: SleepPlanCopy.need,
-            value: need == null
+            value: target == null
                 ? SleepPlanCopy.missing
-                : SleepPlanCopy.hoursMinutes(need),
+                : SleepPlanCopy.hoursMinutes(target),
+            pill: goal ? SleepPlanCopy.goal : null,
             onTap: controller.openEditNeed,
           ),
           _PlanRow(
@@ -366,6 +380,7 @@ class _PlanRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.pill,
     this.onTap,
     this.last = false,
   });
@@ -373,6 +388,10 @@ class _PlanRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
+
+  /// A status chip before the value, such as the `goal` chip the plan draws
+  /// once the sleep goal drives bedtime. The row grows to 51 px for it.
+  final String? pill;
   final VoidCallback? onTap;
   final bool last;
 
@@ -383,7 +402,7 @@ class _PlanRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 44,
+        height: pill == null ? 44 : 51,
         margin: const EdgeInsets.symmetric(horizontal: TdSize.sp20),
         decoration: BoxDecoration(
           border: last
@@ -399,6 +418,10 @@ class _PlanRow extends StatelessWidget {
               style: _sans(size: TdSize.fsBodyLg, weight: TdWeight.fwMedium),
             ),
             const Spacer(),
+            if (pill != null) ...[
+              TdPill(label: pill!, tone: PillTone.well),
+              const SizedBox(width: TdSize.sp10),
+            ],
             Text(
               value,
               style: _sans(size: TdSize.fsBodyLg, weight: TdWeight.fwBold),
@@ -443,13 +466,17 @@ class _WakeTimesCard extends StatelessWidget {
               Expanded(
                 child: _WakeTile(
                   label: SleepPlanCopy.weekdays,
-                  value: controller.plan.value?.wakeWeekday ?? SleepPlanCopy.missing,
+                  value:
+                      controller.plan.value?.wakeWeekday ??
+                      SleepPlanCopy.missing,
                 ),
               ),
               Expanded(
                 child: _WakeTile(
                   label: SleepPlanCopy.weekend,
-                  value: controller.plan.value?.wakeWeekend ?? SleepPlanCopy.missing,
+                  value:
+                      controller.plan.value?.wakeWeekend ??
+                      SleepPlanCopy.missing,
                 ),
               ),
             ],
@@ -457,7 +484,11 @@ class _WakeTimesCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              for (var index = 0; index < SleepPlanCopy.dayLetters.length; index++)
+              for (
+                var index = 0;
+                index < SleepPlanCopy.dayLetters.length;
+                index++
+              )
                 _DayChip(
                   letter: SleepPlanCopy.dayLetters[index],
                   on: index < days.length ? days[index] : false,
@@ -534,10 +565,7 @@ class _DayChip extends StatelessWidget {
       ),
       child: Text(
         letter,
-        style: _sans(
-          weight: TdWeight.fwBold,
-          color: on ? td.onac : td.mut,
-        ),
+        style: _sans(weight: TdWeight.fwBold, color: on ? td.onac : td.mut),
       ),
     );
   }
@@ -712,8 +740,7 @@ class _PreviewCard extends StatelessWidget {
               Row(
                 spacing: TdSize.sp8,
                 children: [
-                  for (var index = 0; index < 7; index++)
-                    const _EmptyWeekDot(),
+                  for (var index = 0; index < 7; index++) const _EmptyWeekDot(),
                 ],
               ),
             ],
@@ -768,7 +795,10 @@ class _SignalTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: _sans(size: TdSize.fsCaption, color: td.mut)),
+          Text(
+            label,
+            style: _sans(size: TdSize.fsCaption, color: td.mut),
+          ),
           const SizedBox(height: TdSize.sp2),
           Text(
             value,
@@ -835,9 +865,7 @@ class _LearningCard extends StatelessWidget {
                   spacing: TdSize.sp8,
                   children: [
                     for (var column = 0; column < 10; column++)
-                      TdDot(
-                        kind: _gridKind(grid, row * 10 + column, today),
-                      ),
+                      TdDot(kind: _gridKind(grid, row * 10 + column, today)),
                   ],
                 ),
             ],
@@ -947,79 +975,79 @@ class _Loading extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: TdSize.sp6),
       child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: TdSize.sp10,
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            width: 240,
-            height: 84,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp10,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              width: 240,
+              height: 84,
+              decoration: BoxDecoration(
+                color: td.well,
+                borderRadius: BorderRadius.circular(TdSize.rCard),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              width: 150,
+              height: 12,
+              decoration: BoxDecoration(
+                color: td.well,
+                borderRadius: BorderRadius.circular(TdSize.rSm),
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: TdSize.sp20,
+              vertical: TdSize.sp18,
+            ),
             decoration: BoxDecoration(
-              color: td.well,
+              color: td.card,
               borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            width: 150,
-            height: 12,
-            decoration: BoxDecoration(
-              color: td.well,
-              borderRadius: BorderRadius.circular(TdSize.rSm),
+            child: Column(
+              spacing: TdSize.sp16,
+              children: [
+                for (var row = 0; row < 4; row++)
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _SkeletonBar(width: 110),
+                      _SkeletonBar(width: 60),
+                    ],
+                  ),
+              ],
             ),
           ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: TdSize.sp20,
-            vertical: TdSize.sp18,
-          ),
-          decoration: BoxDecoration(
-            color: td.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
-          ),
-          child: Column(
-            spacing: TdSize.sp16,
-            children: [
-              for (var row = 0; row < 4; row++)
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    _SkeletonBar(width: 110),
-                    _SkeletonBar(width: 60),
-                  ],
-                ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: TdSize.sp28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: TdSize.sp8,
-            children: [
-              for (var row = 0; row < 3; row++)
-                Row(
-                  spacing: TdSize.sp8,
-                  children: [
-                    for (var column = 0; column < 10; column++)
-                      Container(
-                        width: 20,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: td.dl, width: 1.5),
+          Padding(
+            padding: const EdgeInsets.only(left: TdSize.sp28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TdSize.sp8,
+              children: [
+                for (var row = 0; row < 3; row++)
+                  Row(
+                    spacing: TdSize.sp8,
+                    children: [
+                      for (var column = 0; column < 10; column++)
+                        Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: td.dl, width: 1.5),
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-            ],
+                    ],
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
       ),
     );
   }
@@ -1060,10 +1088,7 @@ class _Failed extends StatelessWidget {
             SleepPlanCopy.couldNotLoad,
             style: _sans(size: TdSize.fsTitleSm, weight: TdWeight.fwBold),
           ),
-          Text(
-            SleepPlanCopy.planDidNotArrive,
-            style: _sans(color: td.mut),
-          ),
+          Text(SleepPlanCopy.planDidNotArrive, style: _sans(color: td.mut)),
           TdPill(
             label: SleepPlanCopy.retry,
             tone: PillTone.ink,

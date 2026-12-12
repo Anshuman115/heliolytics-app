@@ -127,12 +127,26 @@ const List<Map<String, Object?>> _roundPeaks = [
   {'round': 4, 'bpm': 176},
 ];
 
-WorkoutRecorderService recorderFor(TestClock clock, {String? fixture}) {
+WorkoutRecorderService recorderFor(
+  TestClock clock, {
+  required WorkoutSessionService uploader,
+  String? fixture,
+}) {
   final source = fixture ?? recordingFixture();
   return WorkoutRecorderService(
+    uploader: uploader,
     fixtures: FixtureStore(bundle: MemoryBundle({liveCapabilityAsset: source})),
     now: () => clock.now,
   );
+}
+
+/// An upload service that takes every session, for the recorder's own tests.
+MockWorkoutSessionService acceptingUploader() {
+  final uploader = MockWorkoutSessionService();
+  when(() => uploader.upsert(any(), any())).thenAnswer(
+    (invocation) async => invocation.positionalArguments[1] as WorkoutSession,
+  );
+  return uploader;
 }
 
 /// The session mocktail uses as the fallback for `any()` arguments.
@@ -222,12 +236,11 @@ class LiveDistanceFixture {
       (_) async => UserProfileDetails(birthDate: DateTime.utc(1992, 6, 15)),
     );
 
-    final recorder = recorderFor(time, fixture: fixture);
+    final recorder = recorderFor(time, uploader: uploader, fixture: fixture);
     final controller = LiveDistanceController(
       sport: sportById('run')!,
       recorder: recorder,
       liveHr: liveHr,
-      uploader: uploader,
       band: band,
       setupStorage: setupStorage,
       connectivity: connectivity,
