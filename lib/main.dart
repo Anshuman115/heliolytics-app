@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/services/storage/number_style_storage.dart'
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
+import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
@@ -60,7 +61,9 @@ import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/app/app_update_capabilities_service.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
+import 'package:heliolytics/app/data/services/app/release_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
@@ -146,6 +149,8 @@ Future<void> main() async {
   );
   Get.put(GoalsService(apiConfig), permanent: true);
   Get.put(RewardsService(apiConfig), permanent: true);
+  Get.put(ReleaseService(apiConfig), permanent: true);
+  Get.put(AppUpdateCapabilitiesService(apiConfig), permanent: true);
   Get.put(ExportService(apiConfig), permanent: true);
   Get.put(FeedbackService(apiConfig), permanent: true);
   Get.put(ImportService(apiConfig), permanent: true);
@@ -193,6 +198,12 @@ Future<void> main() async {
   );
   Get.put(
     await TodayLayoutStorage(
+      container.read(authKeyStoreProvider),
+    ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await UpdateCheckStorage(
       container.read(authKeyStoreProvider),
     ).init(),
     permanent: true,

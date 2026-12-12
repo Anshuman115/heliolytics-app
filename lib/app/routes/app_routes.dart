@@ -80,6 +80,9 @@ abstract final class Routes {
 
   /// You & settings › Help, opened from the Settings hub Help row.
   static const help = '/you/settings/help';
+
+  /// You & settings › Updates, opened from Strap › About (ticket 075).
+  static const updates = '/you/settings/updates';
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';
   static const settingsAbout = '/settings/about';

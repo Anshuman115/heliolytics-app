@@ -78,6 +78,10 @@ dependencies:
 
   # Checksums (strap transfer CRC32 log)
   archive: 4.7.1
+  # Compares app versions (the Updates check).
+  pub_semver: 2.2.1
+  # Opens the app's release page (the Updates rows).
+  url_launcher: 6.3.3
 
 dev_dependencies:
   flutter_test:
