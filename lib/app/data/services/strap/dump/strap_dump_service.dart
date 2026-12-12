@@ -537,4 +537,22 @@ class _DumpReader implements BandLinkPort {
   @override
   Future<StrapAdvertisedTypes?> readAdvertisedTypes() =>
       _link.readAdvertisedTypes();
+
+  @override
+  Future<int> moduleVersion(int endpoint) => _link.moduleVersion(endpoint);
+
+  @override
+  Future<ChannelJobResult> runChannelJob(
+    int endpoint,
+    int op,
+    DateTime since,
+  ) async {
+    if (_isStopped()) {
+      throw const BandLinkDisconnectedException();
+    }
+    return _link.runChannelJob(endpoint, op, since);
+  }
+
+  @override
+  List<int> takePushedTypes() => _link.takePushedTypes();
 }

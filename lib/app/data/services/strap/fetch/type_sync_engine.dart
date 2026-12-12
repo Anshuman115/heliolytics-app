@@ -236,6 +236,7 @@ class TypeSyncEngine {
       job.expected = parsed.expected;
       if (parsed.expected == 0) {
         log?.call('  round ${job.rounds}: expect 0 pkts');
+        _logUnknownType(job, Uint8List(0));
         _closeWith(job, TypeFetchOutcome.complete);
         return;
       }
@@ -350,7 +351,10 @@ class TypeSyncEngine {
   /// Why [page] does not fit the START size, or null when it fits.
   String? _sizeProblem(_FetchJob job, Uint8List page) {
     if (job.expected <= 0) return null;
-    if (startSizeExemptTypes.contains(job.code)) return null;
+    if (startSizeExemptTypes.contains(job.code) ||
+        keepCursorTypes.contains(job.code)) {
+      return null;
+    }
     final type = strapRecordType(job.code);
     final count = job.code == 0x01
         ? page.length ~/ type!.strideFor(page.length)
@@ -417,6 +421,7 @@ class TypeSyncEngine {
     }
     job.allRaw.add(page);
     onPageAccepted?.call(job.code, job.rounds, page.length);
+    _logUnknownType(job, page);
     log?.call(
       job.compressed
           ? '  round ${job.rounds}: ${wireLength}B compressed -> '
@@ -445,6 +450,17 @@ class TypeSyncEngine {
       return;
     }
     _closeWith(job, TypeFetchOutcome.complete);
+  }
+
+  /// Types with no known layout, and 0x07: log what the strap answered so the
+  /// next-START rule can be set from the log (ticket 122).
+  void _logUnknownType(_FetchJob job, Uint8List page) {
+    if (!keepCursorTypes.contains(job.code)) return;
+    final head = _hex(Uint8List.sublistView(page, 0, page.length.clamp(0, 64)));
+    log?.call(
+      '  0x${job.code.toRadixString(16)} status 0x01 size ${job.expected} '
+      'header ${job.roundStart.toIso8601String()} first64 $head',
+    );
   }
 
   /// The page anchor for the page just accepted: its place in the blob and

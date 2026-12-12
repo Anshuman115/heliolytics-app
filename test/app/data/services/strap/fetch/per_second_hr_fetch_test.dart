@@ -10,12 +10,17 @@ const _tz = 22;
 const _window = Duration(milliseconds: 300);
 final _done = Uint8List.fromList([0x10, 0x02, 0x01]);
 
-Uint8List _start(int size, DateTime start, {List<int> expansion = const []}) {
+Uint8List _start(
+  int size,
+  DateTime start, {
+  List<int> expansion = const [],
+  int status = 0x01,
+}) {
   final wall = start.add(const Duration(minutes: _tz * 15));
   return Uint8List.fromList([
     0x10,
     0x01,
-    0x01,
+    status,
     size & 0xff,
     (size >> 8) & 0xff,
     0,
@@ -341,6 +346,84 @@ void main() {
         expect(result.raw, page);
         expect(run.rounds.last, endsWith('from ${at(401).toIso8601String()}'));
       });
+    });
+  });
+
+  // Ticket 122.
+  group('types with no known layout', () {
+    test('log status, size, header time and the first 64 bytes, then stop '
+        'after one round', () {
+      fakeAsync((async) {
+        final run = _Run(async, 0x08, since);
+        final page = [for (var i = 0; i < 100; i++) i];
+
+        run.page(since, page);
+        async.flushMicrotasks();
+
+        expect(run.result!.outcome, TypeFetchOutcome.complete);
+        expect(run.result!.raw, page);
+        expect(run.rounds, hasLength(1));
+        final first64 = [
+          for (var i = 0; i < 64; i++) i.toRadixString(16).padLeft(2, '0'),
+        ].join();
+        expect(
+          run.logs,
+          contains(
+            '  0x8 status 0x01 size 100 header ${since.toIso8601String()} '
+            'first64 $first64',
+          ),
+        );
+      });
+    });
+
+    test('an empty answer is logged with its size and header time', () {
+      fakeAsync((async) {
+        final run = _Run(async, 0x0B, since);
+
+        run.empty(since);
+
+        expect(run.result!.outcome, TypeFetchOutcome.complete);
+        expect(
+          run.logs.any((l) => l.contains('size 0') && l.contains('first64 ')),
+          isTrue,
+        );
+      });
+    });
+
+    test('a refused START (status 3) is logged with its status and ends the '
+        'type with no bytes', () {
+      fakeAsync((async) {
+        final run = _Run(async, 0x30, since);
+
+        run.engine.onControl(_start(0, since, status: 0x03));
+        async.flushMicrotasks();
+
+        expect(run.result!.outcome, TypeFetchOutcome.refused);
+        expect(run.result!.raw, isEmpty);
+        expect(
+          run.logs.any(
+            (l) => l.contains('start rejected 0x3 (invalid parameter)'),
+          ),
+          isTrue,
+        );
+      });
+    });
+  });
+
+  test('a push `11 46` arriving mid-transfer does not break the transfer', () {
+    fakeAsync((async) {
+      final run = _Run(async, 0x4C, since);
+      final page = _rec(since, 60);
+
+      run.engine.onControl(_start(page.length, since));
+      run.engine.onControl(Uint8List.fromList([0x11, 0x46]));
+      run.engine.onData(Uint8List.fromList([0, ...page]));
+      run.engine.onControl(_done);
+      async.elapse(_window);
+      run.empty(at(1));
+
+      expect(run.result!.outcome, TypeFetchOutcome.complete);
+      expect(run.result!.raw, page);
     });
   });
 }

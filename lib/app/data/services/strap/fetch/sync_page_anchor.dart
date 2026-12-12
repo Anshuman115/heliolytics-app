@@ -63,8 +63,7 @@ class SyncPageAnchor {
     'roundStart': formatRoundStartIst(roundStart),
     if (status != null) 'status': status,
     if (size != null) 'size': size,
-    if (headerTime != null)
-      'headerTime': headerTime!.toUtc().toIso8601String(),
+    if (headerTime != null) 'headerTime': headerTime!.toUtc().toIso8601String(),
     if (tzQuarterHours != null) 'tzQuarterHours': tzQuarterHours,
     if (expansionHex != null) 'expansionHex': expansionHex,
     if (compressed != null) 'compressed': compressed,

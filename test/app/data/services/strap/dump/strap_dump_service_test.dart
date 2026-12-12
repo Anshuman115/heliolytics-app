@@ -94,6 +94,15 @@ class _ScriptedLink extends Fake implements BandLink {
   List<ProbeEntry> get probeEntries => probe;
 
   @override
+  List<int> takePushedTypes() => const [];
+
+  /// The sleep module answers version 2, so 0x42 is read; the PAI module does
+  /// not answer, so the PAI job is skipped.
+  @override
+  Future<int> moduleVersion(int endpoint) async =>
+      endpoint == sleepEndpoint ? 2 : 0;
+
+  @override
   Future<StrapAdvertisedTypes?> readAdvertisedTypes({
     Duration timeout = const Duration(seconds: 5),
   }) async => advertised;
@@ -341,7 +350,14 @@ void main() {
       await serviceFor(_ScriptedSession(link)).run();
 
       expect(link.fetched, isNotEmpty);
-      expect(link.since.values.toSet(), {historyStart});
+      // 0x2C always starts at now (ticket 122); every other type at the floor.
+      expect(
+        {
+          for (final e in link.since.entries)
+            if (e.key != 0x2C) e.value,
+        },
+        {historyStart},
+      );
       expect(link.endpointListReads, 1);
     },
   );

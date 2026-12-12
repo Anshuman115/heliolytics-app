@@ -311,7 +311,7 @@ void main() {
       // The fake serves a real workout pair, which legitimately has one.
       expect(
         payload.catalog.chunked
-            .where((e) => e.code != '0x05' && e.code != '0x06')
+            .where((e) => !{'0x05', '0x06', '0x2C'}.contains(e.code))
             .every((e) => e.cursor == null),
         isTrue,
       );
@@ -677,7 +677,7 @@ void main() {
   test('keep-cursor and single-START types never produce a cursor', () {
     for (final code in [
       ...keepCursorTypes,
-      ...singleStartTypes.where((code) => code != 0x3B),
+      ...singleStartTypes.where((c) => !singleStartCursorTypes.contains(c)),
     ]) {
       expect(
         nextCursorFor(

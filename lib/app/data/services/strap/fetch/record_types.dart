@@ -50,6 +50,7 @@ Duration nextStartAdvance(int code) => switch (code) {
   0x38 ||
   0x3D ||
   0x3B ||
+  0x12 ||
   0x4C ||
   0x55 ||
   0x57 ||
@@ -95,7 +96,19 @@ final RegExp channelJobPartPattern = RegExp(
 
 /// Every channel job a production sync runs, by part name. Ticket 122 adds
 /// the readiness and PAI jobs here; the plan reads a cursor for each.
-const List<String> channelJobParts = [];
+const List<String> channelJobParts = [paiChannelJobPart];
+
+/// PAI module endpoint, the job opcode that lists its records, and the part
+/// name of that job (ticket 122).
+const int paiEndpoint = 0x0022;
+const int paiJobOp = 0x0C;
+const String paiChannelJobPart = 'ch0022_0C';
+
+/// Sleep module endpoint; its version gates type 0x42.
+const int sleepEndpoint = 0x0032;
+
+/// Single-START types that still save a cursor after a complete transfer.
+const Set<int> singleStartCursorTypes = {0x12, 0x3B};
 
 /// Failed exchanges allowed per type per sync, including codes the table does
 /// not know.
@@ -167,6 +180,14 @@ final List<StrapRecordType> strapRecordTypes = [
     stride: 6,
   ),
   StrapRecordType(
+    0x42,
+    'Sleep plan - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 59,
+    wideStride: 64,
+  ),
+  StrapRecordType(
     0x48,
     'Sleep session',
     use: RecordUse.measured,
@@ -209,7 +230,14 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.roundRelative,
     stride: 1,
   ),
-  StrapRecordType(0x12, 'Stress manual — not fetched'),
+  StrapRecordType(
+    0x12,
+    'Stress manual - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 5,
+  ),
+
   StrapRecordType(
     0x25,
     'SpO2',
@@ -253,7 +281,14 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.epochStamped,
     stride: 8,
   ),
-  StrapRecordType(0x39, 'Not used - daily readiness'),
+  StrapRecordType(
+    0x39,
+    'Sleep respiratory events - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 569,
+  ),
+
   StrapRecordType(0x46, 'Continuous HR (PPG session)', use: RecordUse.measured),
   StrapRecordType(
     0x3D,
@@ -290,7 +325,8 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.epochStamped,
     stride: 9,
   ),
-  StrapRecordType(0x2C, 'Device metadata — not fetched (rejected)'),
+  StrapRecordType(0x2C, 'Device statistics - raw only', use: RecordUse.rawOnly),
+
   StrapRecordType(
     0x2E,
     'Temperature',
@@ -298,7 +334,14 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.roundRelative,
     stride: 8,
   ),
-  StrapRecordType(0x02, 'Manual HR — not fetched (empty on device)'),
+  StrapRecordType(
+    0x02,
+    'Manual HR - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 6,
+  ),
+
   StrapRecordType(
     0x55,
     'Per-second HR, older form - raw only',
@@ -306,7 +349,46 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.epochStamped,
     stride: 5,
   ),
-  StrapRecordType(0x07, 'Debug logs — not fetched (~20 MB firmware log)'),
+  StrapRecordType(
+    0x08,
+    'Unknown layout 0x08 - raw only',
+    use: RecordUse.rawOnly,
+  ),
+  StrapRecordType(
+    0x0B,
+    'Unknown layout 0x0B - raw only',
+    use: RecordUse.rawOnly,
+  ),
+  StrapRecordType(
+    0x11,
+    'Unknown layout 0x11 - raw only',
+    use: RecordUse.rawOnly,
+  ),
+  StrapRecordType(
+    0x1E,
+    'Unknown layout 0x1E - raw only',
+    use: RecordUse.rawOnly,
+  ),
+  StrapRecordType(
+    0x30,
+    'Unknown layout 0x30 - raw only',
+    use: RecordUse.rawOnly,
+  ),
+  StrapRecordType(
+    0x3F,
+    'Unknown layout 0x3F - raw only',
+    use: RecordUse.rawOnly,
+  ),
+  StrapRecordType(
+    0x40,
+    'Unknown layout 0x40 - raw only',
+    use: RecordUse.rawOnly,
+  ),
+  StrapRecordType(
+    0x07,
+    'Firmware log - raw only (about 21 MB)',
+    use: RecordUse.rawOnly,
+  ),
 ];
 
 final Map<int, StrapRecordType> _byCode = {

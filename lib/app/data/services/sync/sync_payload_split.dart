@@ -227,6 +227,8 @@ SyncPayload _partPayload(SyncPayload source, _Part part, int index) {
       for (final entry in source.catalog.chunked)
         if (codes.contains(entry.code))
           overrides[entry.code] ?? entry
+        else if (index == 1 && channelJobParts.contains(entry.code))
+          entry
         else if (index == 1 && (source.rawByCode[entry.code]?.isEmpty ?? true))
           entry,
     ]),
@@ -248,6 +250,10 @@ SyncPayload _partPayload(SyncPayload source, _Part part, int index) {
     catalog: catalog,
     rawByCode: Map.unmodifiable({
       for (final file in part.files) file.type.key: file.bytes,
+      // Channel job replies are small; the first part carries them.
+      if (index == 1)
+        for (final job in channelJobParts)
+          if (source.rawByCode[job] != null) job: source.rawByCode[job]!,
     }),
     incompleteTypes: source.incompleteTypes,
     // The probe replies belong to the session, so the first part carries them.

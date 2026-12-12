@@ -8,6 +8,8 @@ import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_b
 import 'package:heliolytics/app/data/services/strap/clock/strap_clock_write.dart';
 import 'package:heliolytics/app/data/services/strap/endpoint_list/strap_endpoint_list.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/channel_job.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/pushed_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/type_sync_engine.dart';
 import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
@@ -110,6 +112,95 @@ class BandLink implements BandLinkPort {
     );
   }
 
+  final PushedTypeQueue _pushed = PushedTypeQueue();
+  final Map<int, int> _moduleVersions = {};
+
+  /// How long a channel job waits for its single reply.
+  static const Duration channelJobTimeout = Duration(seconds: 20);
+
+  @override
+  List<int> takePushedTypes() => _pushed.take();
+
+  void _onPush(Uint8List message) {
+    final reason = _pushed.offer(
+      message[1],
+      bits: featureBits,
+      advertised: advertisedTypes,
+    );
+    log(
+      reason == null
+          ? '• push for ${strapRecordKey(message[1])} queued'
+          : '• $reason',
+    );
+  }
+
+  @override
+  Future<int> moduleVersion(int endpoint) async {
+    final cached = _moduleVersions[endpoint];
+    if (cached != null) return cached;
+    if (!endpointListAllows(endpointList, endpoint)) {
+      log('• module 0x${endpoint.toRadixString(16)} is not listed: version 0');
+      return 0;
+    }
+    final sleep = endpoint == sleepEndpoint;
+    final kind = sleep ? ProbeKind.sleepVersion : ProbeKind.paiVersion;
+    final Uint8List? reply;
+    try {
+      final waiter = awaitEndpointPayload(endpoint);
+      await sendEndpointPayload(endpoint, [sleep ? 0x01 : 0x00]);
+      reply = await waiter;
+    } catch (e) {
+      _cancelEndpointPayload(endpoint);
+      recordProbe(kind, null, endpoint: endpoint);
+      log('• module 0x${endpoint.toRadixString(16)} version unknown: $e');
+      return 0;
+    }
+    recordProbe(kind, reply, endpoint: endpoint);
+    // PAI: `01 xx version`; sleep: `02 version ...`.
+    final version = reply == null
+        ? 0
+        : sleep
+        ? (reply.length >= 2 && reply[0] == 0x02 ? reply[1] : 0)
+        : (reply.length >= 3 && reply[0] == 0x01 ? reply[2] : 0);
+    if (version > 0) _moduleVersions[endpoint] = version;
+    log('• module 0x${endpoint.toRadixString(16)} version $version');
+    return version;
+  }
+
+  @override
+  Future<ChannelJobResult> runChannelJob(
+    int endpoint,
+    int op,
+    DateTime since,
+  ) async {
+    final Uint8List? reply;
+    try {
+      final waiter = awaitEndpointPayload(endpoint, timeout: channelJobTimeout);
+      await sendEndpointPayload(endpoint, encodeChannelRequest(op, since));
+      reply = await waiter;
+    } catch (e) {
+      _cancelEndpointPayload(endpoint);
+      log('• channel job 0x${endpoint.toRadixString(16)}/$op failed: $e');
+      return (
+        reply: Uint8List(0),
+        outcome: _comms == null
+            ? TypeFetchOutcome.disconnected
+            : TypeFetchOutcome.writeFailed,
+      );
+    }
+    if (reply == null) {
+      return (reply: Uint8List(0), outcome: TypeFetchOutcome.timedOut);
+    }
+    if (reply.isEmpty && _comms == null) {
+      return (reply: Uint8List(0), outcome: TypeFetchOutcome.disconnected);
+    }
+    if (ChannelReply.parse(reply, op) == null) {
+      log('• channel job reply did not parse: ${_hex(reply)}');
+      return (reply: Uint8List(0), outcome: TypeFetchOutcome.malformed);
+    }
+    return (reply: reply, outcome: TypeFetchOutcome.complete);
+  }
+
   /// Completed by the control notification that answers the history version
   /// query when the strap does not list endpoint 0x004b.
   Completer<Uint8List>? _historyVersionReply;
@@ -175,10 +266,7 @@ class BandLink implements BandLinkPort {
 
     log('→ connecting to $mac');
     try {
-      await _device!.connect(
-        timeout: gattConnectTimeout,
-        autoConnect: false,
-      );
+      await _device!.connect(timeout: gattConnectTimeout, autoConnect: false);
     } catch (e) {
       log('✗ connect failed: $e');
       return BandFailure.unreachable;
@@ -365,12 +453,7 @@ class BandLink implements BandLinkPort {
     if (strapRecordType(code) == null) {
       throw ArgumentError.value(code, 'code', 'unknown type');
     }
-    return _fetch(
-      code,
-      since,
-      timeout: timeLeft,
-      singleExchange: true,
-    );
+    return _fetch(code, since, timeout: timeLeft, singleExchange: true);
   }
 
   Future<TypeFetchResult> _fetch(
@@ -464,26 +547,24 @@ class BandLink implements BandLinkPort {
         strapFeatureEndpoint,
         timeout: timeout,
       );
-      await sendEndpointPayload(
-        strapFeatureEndpoint,
-        const [0x01],
-        encrypt: false,
-      );
+      await sendEndpointPayload(strapFeatureEndpoint, const [
+        0x01,
+      ], encrypt: false);
       final reply = await waiter;
       recordProbe(ProbeKind.featureBlob, reply);
       if (reply == null || reply.isEmpty || reply[0] != 0x02) {
         log('• feature bits unknown');
         return null;
       }
-      final bits = StrapFeatureBits.fromBlob(
-        Uint8List.sublistView(reply, 1),
-      );
+      final bits = StrapFeatureBits.fromBlob(Uint8List.sublistView(reply, 1));
       if (bits == null) {
         log('• feature bits unknown');
         return null;
       }
       featureBits = bits;
-      log('✓ feature bits: version ${bits.version}, groups ${_groupList(bits)}');
+      log(
+        '✓ feature bits: version ${bits.version}, groups ${_groupList(bits)}',
+      );
       return bits;
     } catch (e) {
       _cancelEndpointPayload(strapFeatureEndpoint);
@@ -574,6 +655,10 @@ class BandLink implements BandLinkPort {
   /// version waiter; every other notification goes to the fetch engine.
   @visibleForTesting
   void onControlValue(Uint8List value) {
+    if (isTypePush(value)) {
+      _onPush(value);
+      return;
+    }
     final waiter = _historyVersionReply;
     if (waiter != null &&
         !waiter.isCompleted &&
@@ -664,6 +749,13 @@ class BandLink implements BandLinkPort {
   void _handlePayload(int endpoint, Uint8List payload) {
     final waiter = _endpointWaiters.remove(endpoint);
     if (waiter != null && !waiter.isCompleted) waiter.complete(payload);
+
+    if (waiter == null &&
+        endpoint == historyVersionEndpoint &&
+        isTypePush(payload)) {
+      _onPush(payload);
+      return;
+    }
 
     // A reply a waiter took is kept by the query that waited; every other
     // message on a kept endpoint is kept here, in receipt order.

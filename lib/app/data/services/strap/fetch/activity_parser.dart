@@ -99,6 +99,10 @@ class ActivityParser {
     return DateTime.fromMillisecondsSinceEpoch(best * 1000, isUtc: true);
   }
 
+  /// Time of the last whole PAI record in [records] (0x0D layout), or null.
+  static DateTime? lastPaiRecordTime(Uint8List records) =>
+      _lastVersionedTime(records);
+
   static const Map<int, int> _paiRecordSize = {
     1: 69,
     2: 97,

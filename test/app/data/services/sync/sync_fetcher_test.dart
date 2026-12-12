@@ -25,7 +25,42 @@ class FakeBand implements BandLinkPort {
     this.featureBits,
     this.advertised,
     this.probeEntries = const [],
+    this.moduleVersions = const {sleepEndpoint: 2},
+    this.channelResult,
   });
+
+  /// Module versions by endpoint; a module not listed reads as version 0.
+  /// The default runs 0x42 (sleep version 2) and skips the PAI channel job.
+  final Map<int, int> moduleVersions;
+
+  /// What a channel job answers; null means no reply (timed out).
+  final ChannelJobResult? channelResult;
+  final channelJobs = <({int endpoint, int op, DateTime since})>[];
+
+  /// Types the strap pushed; [onFetch] may add to it mid-sync.
+  final pushed = <int>[];
+
+  @override
+  Future<int> moduleVersion(int endpoint) async =>
+      moduleVersions[endpoint] ?? 0;
+
+  @override
+  Future<ChannelJobResult> runChannelJob(
+    int endpoint,
+    int op,
+    DateTime since,
+  ) async {
+    channelJobs.add((endpoint: endpoint, op: op, since: since));
+    return channelResult ??
+        (reply: Uint8List(0), outcome: TypeFetchOutcome.timedOut);
+  }
+
+  @override
+  List<int> takePushedTypes() {
+    final out = List<int>.of(pushed);
+    pushed.clear();
+    return out;
+  }
 
   @override
   final List<ProbeEntry> probeEntries;
@@ -215,10 +250,43 @@ void main() {
   test('sync requests uploadable streams, not diagnostic dumps', () async {
     final client = FakeBand();
     await fetchSession(client: client, deviceMac: 'AA:BB', plan: plan);
-    expect(client.requested, unorderedEquals([
-      0x01, 0x0D, 0x13, 0x25, 0x26, 0x2E, 0x38, 0x46, 0x48, 0x49,
-      0x27, 0x3A, 0x3B, 0x3D, 0x4A, 0x4C, 0x4E, 0x55, 0x57,
-    ]));
+    expect(
+      client.requested,
+      unorderedEquals([
+        0x01,
+        0x0D,
+        0x13,
+        0x25,
+        0x26,
+        0x2E,
+        0x38,
+        0x46,
+        0x48,
+        0x49,
+        0x27,
+        0x3A,
+        0x3B,
+        0x3D,
+        0x4A,
+        0x4C,
+        0x4E,
+        0x55,
+        0x57,
+        0x02,
+        0x07,
+        0x08,
+        0x0B,
+        0x11,
+        0x12,
+        0x1E,
+        0x2C,
+        0x30,
+        0x39,
+        0x3F,
+        0x40,
+        0x42,
+      ]),
+    );
     expect(client.exchanges.map((r) => r.code), [0x05, 0x06, 0x05]);
   });
 
@@ -237,6 +305,8 @@ void main() {
     expect(client.requested, hasLength(cursors.length - 2));
     for (final (index, code) in client.requested.indexed) {
       final key = '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+      // 0x2C always starts at now, not at a cursor.
+      if (code == 0x2C) continue;
       expect(client.windows[index], cursors[key], reason: '$key cursor');
     }
     expect(
@@ -413,10 +483,10 @@ void main() {
     final pairStart = DateTime.utc(2026, 1, 2);
 
     test('a summary and its detail share one cursor and one job', () async {
-      final cursors = {
-        for (final code in productionFetchTypeCodes) code: anchor,
-      }..['0x05'] = pairStart
-       ..['0x06'] = DateTime.utc(2026, 1, 3);
+      final cursors =
+          {for (final code in productionFetchTypeCodes) code: anchor}
+            ..['0x05'] = pairStart
+            ..['0x06'] = DateTime.utc(2026, 1, 3);
       final client = FakeBand(
         workoutSteps: [
           (
@@ -456,7 +526,8 @@ void main() {
           (0x06, pairStart),
           (0x05, pairStart.add(const Duration(seconds: 1))),
         ],
-        reason: 'the pair shares a cursor and the next START is the '
+        reason:
+            'the pair shares a cursor and the next START is the '
             'summary header plus one second',
       );
       final summary = payload.catalog.chunked.firstWhere(
@@ -666,7 +737,9 @@ void main() {
       final payload = await fetchSession(
         client: FakeBand(
           bytes: const [1, 2, 3, 4],
-          bytesByCode: {0x13: const [9, 9, 9, 9]},
+          bytesByCode: {
+            0x13: const [9, 9, 9, 9],
+          },
           outcomeByCode: {0x13: TypeFetchOutcome.timedOut},
         ),
         deviceMac: null,
@@ -691,10 +764,10 @@ void main() {
         now: () => clock,
       );
 
-      expect(client.requested, [0x3A, 0x48, 0x01]);
+      expect(client.requested, [0x3A, 0x42, 0x48, 0x01]);
       expect(client.exchanges, isEmpty);
       expect(payload.catalog.chunked, hasLength(productionRecordTypes.length));
-      final skipped = productionRecordTypes.skip(3).map((type) => type.key);
+      final skipped = productionRecordTypes.skip(4).map((type) => type.key);
       expect(payload.incompleteTypes.keys, unorderedEquals(skipped));
       expect(
         payload.incompleteTypes.values.every(
@@ -704,11 +777,11 @@ void main() {
       );
       expect(
         payload.catalog.chunked
-            .skip(3)
+            .skip(4)
             .every((entry) => entry.status == DumpStatus.unknown),
         isTrue,
       );
-      expect(payload.rawByCode.keys, ['0x3A', '0x48', '0x01']);
+      expect(payload.rawByCode.keys, ['0x3A', '0x42', '0x48', '0x01']);
     });
 
     test('with no overall limit every type is read past 30 minutes', () async {
@@ -752,7 +825,7 @@ void main() {
         plan: plan,
       );
 
-      expect(client.requested, [0x3A, 0x48, 0x01]);
+      expect(client.requested, [0x3A, 0x42, 0x48, 0x01]);
       expect(client.exchanges.single.code, 0x05);
       final entries = payload.catalog.chunked;
       expect(entries, hasLength(productionRecordTypes.length));
@@ -760,9 +833,9 @@ void main() {
       final first = entries.firstWhere((e) => e.code == '0x01');
       expect(first.status, DumpStatus.ok);
       expect(payload.rawByCode['0x01'], [1, 2, 3, 4]);
-      expect(payload.rawByCode.keys, ['0x3A', '0x48', '0x01']);
+      expect(payload.rawByCode.keys, ['0x3A', '0x42', '0x48', '0x01']);
 
-      final remaining = productionRecordTypes.skip(3).map((type) => type.key);
+      final remaining = productionRecordTypes.skip(4).map((type) => type.key);
       for (final key in remaining) {
         final entry = entries.firstWhere((e) => e.code == key);
         expect(entry.status, DumpStatus.unknown);
@@ -828,23 +901,25 @@ void main() {
       expect(client.requested, contains(0x48));
     });
 
-    test('a failed advertised query and unknown bits request every type',
-        () async {
-      final client = FakeBand(advertised: null, featureBits: null);
+    test(
+      'a failed advertised query and unknown bits request every type',
+      () async {
+        final client = FakeBand(advertised: null, featureBits: null);
 
-      await fetchSession(client: client, deviceMac: null, plan: plan);
+        await fetchSession(client: client, deviceMac: null, plan: plan);
 
-      expect(client.advertisedReads, 1);
-      expect(
-        client.requested,
-        unorderedEquals(
-          productionRecordTypes
-              .map((type) => type.code)
-              .where((code) => code != 0x05 && code != 0x06),
-        ),
-      );
-      expect(client.exchanges, isNotEmpty, reason: '0x05 is requested too');
-    });
+        expect(client.advertisedReads, 1);
+        expect(
+          client.requested,
+          unorderedEquals(
+            productionRecordTypes
+                .map((type) => type.code)
+                .where((code) => code != 0x05 && code != 0x06),
+          ),
+        );
+        expect(client.exchanges, isNotEmpty, reason: '0x05 is requested too');
+      },
+    );
   });
 
   group('progress', () {
