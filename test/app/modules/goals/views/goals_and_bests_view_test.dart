@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/modules/goals/controllers/goals_and_bests_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -191,5 +192,84 @@ void main() {
 
     expect(screen.controller.pageState, GoalsAndBestsPageState.weekAndBests);
     expect(find.text('Badges never expire'), findsNothing);
+  });
+
+  testWidgets('a best tile opens its sheet with the served label', (
+    tester,
+  ) async {
+    final screen = await _pump(
+      tester,
+      BestsScreen(
+        bestKind: BestKind.fastest5k,
+        bestValue: bestEntry(
+          BestKind.fastest5k,
+          1600,
+          unit: 's',
+          dayKey: '2026-11-12',
+          label: 'morning run',
+          how: 'Quickest 5 km inside any run',
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('26:40'));
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.bestSheetKind.value, BestKind.fastest5k);
+    expect(find.text('PERSONAL BEST'), findsOneWidget);
+    expect(find.text('Fastest 5 km'), findsOneWidget);
+    expect(find.text('12 Nov · morning run'), findsOneWidget);
+    expect(find.text('Quickest 5 km inside any run'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PERSONAL BEST'), findsNothing);
+    expect(screen.controller.bestSheetKind.value, isNull);
+  });
+
+  testWidgets('a best that is not set opens the not set sheet', (tester) async {
+    await _pump(tester, BestsScreen(bestKind: BestKind.fastest10k));
+
+    await tester.tap(find.text('FASTEST 10 KM'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fastest 10 km'), findsOneWidget);
+    expect(find.text('Not set yet'), findsNWidgets(2));
+    expect(find.text('Carry your phone on runs'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('the All badges row opens the badges route', (tester) async {
+    final screen = BestsScreen();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 760);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        initialRoute: '/bests',
+        getPages: [
+          GetPage<void>(
+            name: '/bests',
+            page: () => themed(TdMode.light, TdDayState.on, screen.view()),
+          ),
+          GetPage<void>(
+            name: Routes.goalsBadges,
+            page: () => const Text('badges page'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('All badges'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All badges'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.goalsBadges);
+    expect(find.text('badges page'), findsOneWidget);
   });
 }

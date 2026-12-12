@@ -114,9 +114,15 @@ void main() {
 
       final badges = await _service(dio).fetchBadges();
 
-      expect(badges.badges, hasLength(2));
-      expect(badges.inGroup(BadgeGroup.firsts).single.unit, 'run');
-      expect(badges.inGroup(BadgeGroup.milestones).single.have, 7);
+      expect(badges.badges, hasLength(24));
+      expect(badges.inGroup(BadgeGroup.firsts), hasLength(12));
+      expect(badges.inGroup(BadgeGroup.milestones), hasLength(8));
+      expect(badges.inGroup(BadgeGroup.streaks), hasLength(4));
+      expect(badges.progress.earned, 9);
+      expect(
+        badges.badges.firstWhere((badge) => badge.id == 'flag').measuredBy,
+        'Measured by phone GPS',
+      );
     });
 
     test('a 404 without a body reads the best fixture for the kind', () async {
@@ -133,6 +139,7 @@ void main() {
       expect(best.unit, 'm');
       expect(best.dayKey, '2026-12-04');
       expect(best.activityId, 'act_00Z');
+      expect(best.how, 'Quickest 5 km inside any run');
       expect(best.isSet, isTrue);
     });
 

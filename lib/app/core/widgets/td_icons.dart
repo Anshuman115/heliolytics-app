@@ -45,6 +45,7 @@ abstract final class TdIcons {
   static const IconData chevronUp = LucideIcons.chevronUp;
   static const IconData circle = LucideIcons.circle;
   static const IconData circleAlert = LucideIcons.circleAlert;
+  static const IconData circleDashed = LucideIcons.circleDashed;
   static const IconData clock = LucideIcons.clock;
   static const IconData clockAlert = LucideIcons.clockAlert;
   static const IconData cloud = LucideIcons.cloud;
@@ -98,6 +99,7 @@ abstract final class TdIcons {
   static const IconData mapPin = LucideIcons.mapPin;
   static const IconData mapPinOff = LucideIcons.mapPinOff;
   static const IconData maximize2 = LucideIcons.maximize2;
+  static const IconData medal = LucideIcons.medal;
   static const IconData minus = LucideIcons.minus;
   static const IconData moon = LucideIcons.moon;
   static const IconData moonStar = LucideIcons.moonStar;
@@ -143,6 +145,7 @@ abstract final class TdIcons {
   static const IconData stethoscope = LucideIcons.stethoscope;
   static const IconData sun = LucideIcons.sun;
   static const IconData sunMoon = LucideIcons.sunMoon;
+  static const IconData sunrise = LucideIcons.sunrise;
   static const IconData sunset = LucideIcons.sunset;
   static const IconData tags = LucideIcons.tags;
   static const IconData target = LucideIcons.target;

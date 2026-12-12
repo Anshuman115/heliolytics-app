@@ -94,6 +94,7 @@ class PersonalBest {
     this.dayKey,
     this.activityId,
     this.label,
+    this.how,
   });
 
   /// Which best this is; null for a kind the app does not draw yet.
@@ -123,6 +124,10 @@ class PersonalBest {
   @JsonKey(includeIfNull: false)
   final String? label;
 
+  /// One line on how the best is measured, as its sheet draws it.
+  @JsonKey(includeIfNull: false)
+  final String? how;
+
   /// True when this best has a value to show.
   bool get isSet => value != null;
 
@@ -143,6 +148,11 @@ class Badge {
     this.have,
     this.need,
     this.unit,
+    this.name,
+    this.how,
+    this.icon,
+    this.label,
+    this.measuredBy,
   });
 
   /// The badge's catalog id.
@@ -172,6 +182,27 @@ class Badge {
   /// What is counted, such as runs.
   @JsonKey(includeIfNull: false)
   final String? unit;
+
+  /// The badge's catalog name, such as "First 5 km run".
+  @JsonKey(includeIfNull: false)
+  final String? name;
+
+  /// One line on how the badge is earned.
+  @JsonKey(includeIfNull: false)
+  final String? how;
+
+  /// The lucide icon key drawn on the chip, such as `footprints`.
+  @JsonKey(includeIfNull: false)
+  final String? icon;
+
+  /// Chip text drawn instead of an icon, such as `100×`.
+  @JsonKey(includeIfNull: false)
+  final String? label;
+
+  /// How the badge is measured, such as "Measured by phone GPS"; only badges
+  /// that need the phone's GPS carry one.
+  @JsonKey(includeIfNull: false)
+  final String? measuredBy;
 
   /// True once the badge was earned.
   bool get isEarned => earnedAt != null;

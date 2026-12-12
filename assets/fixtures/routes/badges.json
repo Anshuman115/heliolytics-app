@@ -1,6 +1,274 @@
 {
   "badges": [
-    { "id": "firstRun", "group": "firsts", "earnedAt": "2026-10-02T07:10:00Z", "have": 1, "need": 1, "unit": "run" },
-    { "id": "runs10", "group": "milestones", "earnedAt": null, "have": 7, "need": 10, "unit": "runs" }
+    {
+      "id": "activity",
+      "group": "firsts",
+      "earnedAt": "2026-09-01T06:00:00Z",
+      "have": 1,
+      "need": 1,
+      "unit": "workout",
+      "name": "First workout",
+      "how": "Record one workout",
+      "icon": "activity"
+    },
+    {
+      "id": "footprints",
+      "group": "firsts",
+      "earnedAt": "2026-09-02T06:00:00Z",
+      "have": 1,
+      "need": 1,
+      "unit": "run",
+      "name": "First run",
+      "how": "Run once",
+      "icon": "footprints",
+      "measuredBy": "Measured by phone GPS"
+    },
+    {
+      "id": "flag",
+      "group": "firsts",
+      "earnedAt": "2026-09-03T06:00:00Z",
+      "have": 1,
+      "need": 1,
+      "unit": "goal",
+      "name": "First goal",
+      "how": "Meet a weekly goal",
+      "icon": "flag",
+      "measuredBy": "Measured by phone GPS"
+    },
+    {
+      "id": "house",
+      "group": "firsts",
+      "earnedAt": "2026-09-04T06:00:00Z",
+      "have": 1,
+      "need": 1,
+      "unit": "week",
+      "name": "First full week",
+      "how": "Wear the strap seven days",
+      "icon": "house"
+    },
+    {
+      "id": "dumbbell",
+      "group": "firsts",
+      "earnedAt": "2026-09-05T06:00:00Z",
+      "have": 1,
+      "need": 1,
+      "unit": "lift",
+      "name": "First lift",
+      "how": "Record one strength set",
+      "icon": "dumbbell"
+    },
+    {
+      "id": "target",
+      "group": "firsts",
+      "earnedAt": "2026-09-06T06:00:00Z",
+      "have": 1,
+      "need": 1,
+      "unit": "check-in",
+      "name": "First check-in",
+      "how": "Answer the morning check-in",
+      "icon": "target"
+    },
+    {
+      "id": "route",
+      "group": "firsts",
+      "earnedAt": null,
+      "have": 3,
+      "need": 5,
+      "unit": "routes",
+      "name": "Five routes",
+      "how": "Record five runs with a route",
+      "icon": "route",
+      "measuredBy": "Measured by phone GPS"
+    },
+    {
+      "id": "trending-up",
+      "group": "firsts",
+      "earnedAt": null,
+      "have": 2,
+      "need": 4,
+      "unit": "weeks",
+      "name": "Four better weeks",
+      "how": "Improve recovery four weeks in a row",
+      "icon": "trending-up"
+    },
+    {
+      "id": "timer",
+      "group": "firsts",
+      "earnedAt": null,
+      "have": 0,
+      "need": 1,
+      "unit": "hour",
+      "name": "One hour",
+      "how": "Work out for one hour",
+      "icon": "timer"
+    },
+    {
+      "id": "sunrise",
+      "group": "firsts",
+      "earnedAt": null,
+      "have": 0,
+      "need": 1,
+      "unit": "run",
+      "name": "Sunrise run",
+      "how": "Run before 7 am",
+      "icon": "sunrise"
+    },
+    {
+      "id": "mountain",
+      "group": "firsts",
+      "earnedAt": null,
+      "have": 0,
+      "need": 500,
+      "unit": "m",
+      "name": "Climb 500 m",
+      "how": "Climb 500 m in one workout",
+      "icon": "mountain"
+    },
+    {
+      "id": "bike",
+      "group": "firsts",
+      "earnedAt": null,
+      "have": 0,
+      "need": 1,
+      "unit": "ride",
+      "name": "First ride",
+      "how": "Record one ride",
+      "icon": "bike",
+      "measuredBy": "Measured by phone GPS"
+    },
+    {
+      "id": "workouts10",
+      "group": "milestones",
+      "earnedAt": "2026-09-20T06:00:00Z",
+      "have": 10,
+      "need": 10,
+      "unit": "workouts",
+      "name": "10 workouts",
+      "how": "Workouts of 10 min or more",
+      "label": "10×"
+    },
+    {
+      "id": "workouts50",
+      "group": "milestones",
+      "earnedAt": null,
+      "have": 32,
+      "need": 50,
+      "unit": "workouts",
+      "name": "50 workouts",
+      "how": "Workouts of 10 min or more",
+      "label": "50×"
+    },
+    {
+      "id": "workouts100",
+      "group": "milestones",
+      "earnedAt": null,
+      "have": 64,
+      "need": 100,
+      "unit": "workouts",
+      "name": "100 workouts",
+      "how": "Workouts of 10 min or more",
+      "icon": "dumbbell",
+      "label": "100×"
+    },
+    {
+      "id": "workouts500",
+      "group": "milestones",
+      "earnedAt": null,
+      "have": 64,
+      "need": 500,
+      "unit": "workouts",
+      "name": "500 workouts",
+      "how": "Workouts of 10 min or more",
+      "label": "500×"
+    },
+    {
+      "id": "runs100",
+      "group": "milestones",
+      "earnedAt": "2026-10-10T06:00:00Z",
+      "have": 100,
+      "need": 100,
+      "unit": "runs",
+      "name": "100 runs",
+      "how": "Runs of any distance",
+      "label": "100"
+    },
+    {
+      "id": "runs500",
+      "group": "milestones",
+      "earnedAt": null,
+      "have": 120,
+      "need": 500,
+      "unit": "runs",
+      "name": "500 runs",
+      "how": "Runs of any distance",
+      "label": "500"
+    },
+    {
+      "id": "km1000",
+      "group": "milestones",
+      "earnedAt": null,
+      "have": 640,
+      "need": 1000,
+      "unit": "km",
+      "name": "1,000 km",
+      "how": "Run 1,000 km in total",
+      "label": "1k",
+      "measuredBy": "Measured by phone GPS"
+    },
+    {
+      "id": "km1000000",
+      "group": "milestones",
+      "earnedAt": null,
+      "have": 640,
+      "need": 1000,
+      "unit": "km",
+      "name": "1M steps",
+      "how": "Take a million steps",
+      "label": "1M"
+    },
+    {
+      "id": "streak4w",
+      "group": "streaks",
+      "earnedAt": "2026-08-01T06:00:00Z",
+      "have": 4,
+      "need": 4,
+      "unit": "weeks",
+      "name": "Four week streak",
+      "how": "Meet the weekly goal four weeks in a row",
+      "label": "4w"
+    },
+    {
+      "id": "streak12w",
+      "group": "streaks",
+      "earnedAt": null,
+      "have": 7,
+      "need": 12,
+      "unit": "weeks",
+      "name": "Twelve week streak",
+      "how": "Meet the weekly goal twelve weeks in a row",
+      "label": "12w"
+    },
+    {
+      "id": "streak26w",
+      "group": "streaks",
+      "earnedAt": null,
+      "have": 0,
+      "need": 26,
+      "unit": "weeks",
+      "name": "Half year streak",
+      "how": "Meet the weekly goal 26 weeks in a row",
+      "label": "26w"
+    },
+    {
+      "id": "streak52w",
+      "group": "streaks",
+      "earnedAt": null,
+      "have": 0,
+      "need": 52,
+      "unit": "weeks",
+      "name": "A year of weeks",
+      "how": "Meet the weekly goal 52 weeks in a row",
+      "label": "52w"
+    }
   ]
 }

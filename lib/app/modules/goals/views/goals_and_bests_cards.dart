@@ -363,7 +363,11 @@ class BestsCard extends StatelessWidget {
               children: [
                 for (final kind in kinds.skip(row * 3).take(3))
                   Expanded(
-                    child: _BestTile(kind: kind, best: controller.best(kind)),
+                    child: _BestTile(
+                      kind: kind,
+                      best: controller.best(kind),
+                      onTap: () => controller.openBest(kind),
+                    ),
                   ),
               ],
             ),
@@ -390,10 +394,11 @@ class BestsCard extends StatelessWidget {
 }
 
 class _BestTile extends StatelessWidget {
-  const _BestTile({required this.kind, required this.best});
+  const _BestTile({required this.kind, required this.best, this.onTap});
 
   final BestKind kind;
   final PersonalBest? best;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -461,13 +466,23 @@ class _BestTile extends StatelessWidget {
         ],
       ),
     );
-    if (set) return tile;
-    return CustomPaint(
-      foregroundPainter: _DashedBorderPainter(
-        color: colors.df,
-        radius: TdSize.rTile,
+    if (set) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: tile,
+      );
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: CustomPaint(
+        foregroundPainter: _DashedBorderPainter(
+          color: colors.df,
+          radius: TdSize.rTile,
+        ),
+        child: tile,
       ),
-      child: tile,
     );
   }
 }
@@ -1271,4 +1286,182 @@ class BestsAboutSheet extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// The best sheet: the medal, the best's name, its value, the day and served
+/// label, and how the best is measured, with Done below.
+class BestSheet extends StatelessWidget {
+  const BestSheet({super.key, required this.controller});
+
+  final GoalsAndBestsController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    final kind = controller.bestSheetKind.value;
+    if (kind == null) return const SizedBox.shrink();
+    final best = controller.bestSheet.value;
+    final set = best?.isSet ?? false;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: controller.closeBest,
+            child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(
+              TdSize.sp20,
+              TdSize.sp10,
+              TdSize.sp20,
+              TdSize.sp22,
+            ),
+            decoration: BoxDecoration(
+              color: colors.card,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(TdSize.rCard),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: TdSize.sp12,
+              children: [
+                const SizedBox(
+                  height: TdSize.sp8,
+                  child: Center(child: TdGrabHandle()),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    0,
+                    TdSize.sp6,
+                    0,
+                    TdSize.sp4,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    spacing: TdSize.sp8,
+                    children: [
+                      _medal(colors, set),
+                      Text(
+                        GoalsAndBestsCopy.personalBest,
+                        style: _sans(
+                          TdSize.fsCaption,
+                          TdWeight.fwMedium,
+                          colors.mut,
+                          height: 13 / TdSize.fsCaption,
+                        ).copyWith(letterSpacing: TdSize.lsCaps),
+                      ),
+                      Text(
+                        GoalsAndBestsCopy.bestName(kind),
+                        textAlign: TextAlign.center,
+                        style: _sans(
+                          TdSize.fsHand,
+                          TdWeight.fwBold,
+                          colors.ink,
+                          height: 28 / TdSize.fsHand,
+                        ).copyWith(letterSpacing: -0.5),
+                      ),
+                      if (set)
+                        Text(
+                          GoalsAndBestsCopy.bestValue(best!.value!, best.unit),
+                          style: _sans(
+                            TdSize.fsNum48,
+                            TdWeight.fwBold,
+                            colors.ink,
+                            height: 1,
+                          ).copyWith(letterSpacing: -2),
+                        )
+                      else
+                        SizedBox(
+                          width: 120,
+                          height: 40,
+                          child: CustomPaint(
+                            painter: _DashedBorderPainter(
+                              color: colors.df,
+                              radius: TdSize.rMd,
+                            ),
+                          ),
+                        ),
+                      Text(
+                        set
+                            ? GoalsAndBestsCopy.bestMoment(best!)
+                            : GoalsAndBestsCopy.notSetYet,
+                        textAlign: TextAlign.center,
+                        style: _sans(
+                          TdSize.fsBody,
+                          TdWeight.fwRegular,
+                          colors.mut,
+                          height: 18 / TdSize.fsBody,
+                        ),
+                      ),
+                      if (!set || best?.how != null)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: TdSize.sp6,
+                          children: [
+                            Icon(
+                              TdIcons.smartphone,
+                              size: 16,
+                              color: colors.acx,
+                            ),
+                            Text(
+                              set ? best!.how! : GoalsAndBestsCopy.carryPhone,
+                              style: _sans(
+                                TdSize.fsLabel,
+                                TdWeight.fwRegular,
+                                colors.mut,
+                                height: 17 / TdSize.fsLabel,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+                TdButton(
+                  label: GoalsAndBestsCopy.done,
+                  onPressed: controller.closeBest,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _medal(TdColors colors, bool set) {
+    final icon = Icon(
+      TdIcons.medal,
+      size: 37,
+      color: set ? colors.bg : colors.dim,
+    );
+    if (set) {
+      return Container(
+        width: 88,
+        height: 88,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: colors.dg),
+        alignment: Alignment.center,
+        child: icon,
+      );
+    }
+    return Container(
+      width: 88,
+      height: 88,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: colors.dl, width: 1.5),
+      ),
+      alignment: Alignment.center,
+      child: icon,
+    );
+  }
 }

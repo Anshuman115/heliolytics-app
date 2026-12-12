@@ -48,6 +48,8 @@ class GoalsAndBestsView extends GetView<GoalsAndBestsController> {
             ),
             if (state == GoalsAndBestsPageState.aboutSheet)
               BestsAboutSheet(onClose: controller.closeInfo),
+            if (controller.bestSheetKind.value != null)
+              BestSheet(controller: controller),
           ],
         ),
       );
@@ -83,7 +85,10 @@ class GoalsAndBestsView extends GetView<GoalsAndBestsController> {
       StreakCard(controller: controller),
       BestsCard(controller: controller),
       NextBadgeCard(controller: controller),
-      BadgesCard(controller: controller),
+      BadgesCard(
+        controller: controller,
+        onAllBadges: () => Get.toNamed<void>(Routes.goalsBadges),
+      ),
       BestsRowsCard(
         controller: controller,
         onGoals: () => Get.toNamed<void>(Routes.goals),

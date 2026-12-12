@@ -48,6 +48,7 @@ PersonalBest _$PersonalBestFromJson(Map<String, dynamic> json) => PersonalBest(
   dayKey: json['dayKey'] as String?,
   activityId: json['activityId'] as String?,
   label: json['label'] as String?,
+  how: json['how'] as String?,
 );
 
 Map<String, dynamic> _$PersonalBestToJson(PersonalBest instance) =>
@@ -58,6 +59,7 @@ Map<String, dynamic> _$PersonalBestToJson(PersonalBest instance) =>
       'dayKey': ?instance.dayKey,
       'activityId': ?instance.activityId,
       'label': ?instance.label,
+      'how': ?instance.how,
     };
 
 const _$BestKindEnumMap = {
@@ -83,6 +85,11 @@ Badge _$BadgeFromJson(Map<String, dynamic> json) => Badge(
   have: (json['have'] as num?)?.toInt(),
   need: (json['need'] as num?)?.toInt(),
   unit: json['unit'] as String?,
+  name: json['name'] as String?,
+  how: json['how'] as String?,
+  icon: json['icon'] as String?,
+  label: json['label'] as String?,
+  measuredBy: json['measuredBy'] as String?,
 );
 
 Map<String, dynamic> _$BadgeToJson(Badge instance) => <String, dynamic>{
@@ -95,6 +102,11 @@ Map<String, dynamic> _$BadgeToJson(Badge instance) => <String, dynamic>{
   'have': ?instance.have,
   'need': ?instance.need,
   'unit': ?instance.unit,
+  'name': ?instance.name,
+  'how': ?instance.how,
+  'icon': ?instance.icon,
+  'label': ?instance.label,
+  'measuredBy': ?instance.measuredBy,
 };
 
 const _$BadgeGroupEnumMap = {

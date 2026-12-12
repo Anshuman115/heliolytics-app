@@ -100,24 +100,33 @@ void main() {
 
     test('parses an earned badge and a locked one', () {
       final badges = Badges.fromJson(json);
-      final earned = badges.inGroup(BadgeGroup.firsts).single;
-      final locked = badges.inGroup(BadgeGroup.milestones).single;
+      final earned = badges.inGroup(BadgeGroup.firsts).first;
+      final locked = badges
+          .inGroup(BadgeGroup.milestones)
+          .firstWhere((badge) => !badge.isEarned);
 
-      expect(earned.id, 'firstRun');
+      expect(earned.id, 'activity');
       expect(earned.isEarned, isTrue);
-      expect(earned.earnedAt, DateTime.utc(2026, 10, 2, 7, 10));
+      expect(earned.earnedAt, DateTime.utc(2026, 9, 1, 6));
+      expect(earned.name, 'First workout');
+      expect(earned.how, 'Record one workout');
+      expect(earned.icon, 'activity');
       expect(locked.isEarned, isFalse);
       expect(locked.earnedAt, isNull);
-      expect(locked.have, 7);
-      expect(locked.need, 10);
-      expect(locked.unit, 'runs');
+      expect(locked.have, 32);
+      expect(locked.need, 50);
+      expect(locked.unit, 'workouts');
+      expect(locked.label, '50×');
+      final distance = badges.badges.firstWhere((badge) => badge.id == 'flag');
+      expect(distance.measuredBy, 'Measured by phone GPS');
+      expect(earned.measuredBy, isNull);
     });
 
     test('counts the earned badges against all of them', () {
       final progress = Badges.fromJson(json).progress;
 
-      expect(progress.earned, 1);
-      expect(progress.total, 2);
+      expect(progress.earned, 9);
+      expect(progress.total, 24);
     });
 
     test('an unknown group parses as null and still counts', () {
@@ -182,6 +191,7 @@ void main() {
       expect(best.unit, 'm');
       expect(best.dayKey, '2026-12-04');
       expect(best.activityId, 'act_00Z');
+      expect(best.how, 'Quickest 5 km inside any run');
       expect(best.isSet, isTrue);
     });
   });

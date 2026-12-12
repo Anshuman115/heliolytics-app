@@ -83,12 +83,14 @@ PersonalBest bestEntry(
   String unit = 'steps',
   String dayKey = '2026-12-02',
   String? label,
+  String? how,
 }) => PersonalBest(
   kind: kind,
   value: value,
   unit: unit,
   dayKey: dayKey,
   label: label,
+  how: how,
 );
 
 /// Five of the six bests set, as the Pen frame draws them.
