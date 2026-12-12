@@ -71,14 +71,23 @@ class SyncAccepted extends SyncRunOutcome {
   const SyncAccepted({
     this.partial = false,
     this.partialCodes = const [],
+    this.rejectedCodes = const [],
+    this.storedRows = 0,
     this.refreshFailed = false,
     super.missingTypes = const {},
   });
 
   final bool partial;
 
-  /// Types the server reported as partial.
+  /// Types the server committed as readable partials. They are never resent.
   final List<String> partialCodes;
+
+  /// Types the server rejected structurally. Each is fetched again on the
+  /// next sync under a new session id.
+  final List<String> rejectedCodes;
+
+  /// Rows the server confirmed as stored; never a local count.
+  final int storedRows;
 
   /// The upload was accepted but the cached health data was not refreshed.
   final bool refreshFailed;
@@ -105,6 +114,7 @@ class SyncFailed extends SyncRunOutcome {
     this.hasPendingUpload = false,
     this.canRetryUpload = false,
     this.failureType,
+    this.requestRejected = false,
     SyncRecovery? recovery,
     super.missingTypes = const {},
   }) : _recovery = recovery;
@@ -120,6 +130,10 @@ class SyncFailed extends SyncRunOutcome {
 
   /// Why the upload was refused, when the server answered.
   final ApiFailureType? failureType;
+
+  /// The server refused the request itself (422 or 400): none of its types
+  /// counts as stored and the same bytes are not sent again.
+  final bool requestRejected;
 
   final SyncRecovery? _recovery;
 
