@@ -24,6 +24,10 @@ enum RecordLayout {
   /// second; 0xFF slots are padding (0x57).
   perSecondBlocks,
 
+  /// Records of `version u8, time u32 (LE)` whose size depends on the version
+  /// byte (0x0D PAI: 69, 97, 99 or 102 B).
+  versionedEpoch,
+
   /// One protobuf message per exchange; field 26 is the workout end (epoch s)
   /// (0x3B).
   workoutEffect,
@@ -236,7 +240,12 @@ final List<StrapRecordType> strapRecordTypes = [
     use: RecordUse.rawOnly,
     layout: RecordLayout.workoutEffect,
   ),
-  StrapRecordType(0x0D, 'PAI scores', use: RecordUse.measured),
+  StrapRecordType(
+    0x0D,
+    'PAI scores',
+    use: RecordUse.measured,
+    layout: RecordLayout.versionedEpoch,
+  ),
   StrapRecordType(
     0x38,
     'Sleep resp rate',
