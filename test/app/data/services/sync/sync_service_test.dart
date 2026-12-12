@@ -29,7 +29,11 @@ void main() {
       final coverage = await _service(adapter).fetchCoverage();
 
       expect(coverage.hasData, isTrue);
-      expect(coverage.types.keys, unorderedEquals(SyncCoverage.measuredTypeCodes));
+      expect(
+        coverage.types.keys,
+        unorderedEquals([...SyncCoverage.measuredTypeCodes, '0x26']),
+      );
+      expect(coverage.types['0x26'], DateTime.utc(2026, 10, 1, 8));
       expect(coverage.lastIngestAt, DateTime.utc(2026, 10, 1, 12));
       expect(adapter.requests.single.options.uri.path, '/api/metrics/coverage');
     });
@@ -268,6 +272,7 @@ Map<String, dynamic> _coverage() => {
   'dataThrough': null,
   'types': {
     for (final code in SyncCoverage.measuredTypeCodes) code: null,
+    '0x26': '2026-10-01T08:00:00Z',
   },
 };
 

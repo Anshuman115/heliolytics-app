@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_advertised_types.dart';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_type_gate.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/activity_parser.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
@@ -99,22 +100,27 @@ Future<SyncPayload> fetchSession({
     try {
       if (type.code == WorkoutPairFetcher.summaryCode) {
         final detailType = strapRecordType(WorkoutPairFetcher.detailCode)!;
-        final job = await WorkoutPairFetcher(
-          fetchExchange: client.fetchExchange,
-          log: syncLog,
-        ).fetch(
-          // Both types share one cursor from this ticket on, so the earlier
-          // server mark is the only start that loses no workout.
-          _earlier(
-            SyncWindow.sinceForType(plan, type.key),
-            SyncWindow.sinceForType(plan, detailType.key),
-          ),
-          deadline: deadline,
-        );
+        final job =
+            await WorkoutPairFetcher(
+              fetchExchange: client.fetchExchange,
+              log: syncLog,
+            ).fetch(
+              // Both types share one cursor from this ticket on, so the earlier
+              // server mark is the only start that loses no workout.
+              _earlier(
+                SyncWindow.sinceForType(plan, type.key),
+                SyncWindow.sinceForType(plan, detailType.key),
+              ),
+              deadline: deadline,
+            );
         if (job.outcome == TypeFetchOutcome.disconnected) {
           throw const BandLinkDisconnectedException();
         }
         entries.addAll(_workoutEntries(job, type, detailType));
+        if (!job.failed && job.incomplete == null) {
+          _withCursor(entries, type, job.summaryRaw, job.summarySegments);
+          _withCursor(entries, detailType, job.detailRaw, job.detailSegments);
+        }
         if (!job.failed && job.summaryRaw.isNotEmpty) {
           rawByCode[type.key] = job.summaryRaw;
         }
@@ -150,6 +156,9 @@ Future<SyncPayload> fetchSession({
         incompleteTypes[type.key] = fetched.outcome;
       }
       entries.add(entry);
+      if (fetched.outcome == TypeFetchOutcome.complete) {
+        _withCursor(entries, type, fetched.raw, fetched.roundSegments);
+      }
       finishedTypes += 1;
       reportProgress();
       if (entry.status == DumpStatus.ok) rawByCode[type.key] = fetched.raw;
@@ -199,6 +208,56 @@ Future<SyncPayload> fetchSession({
     rawByCode: Map.unmodifiable(rawByCode),
     incompleteTypes: Map.unmodifiable(incompleteTypes),
     probe: List.unmodifiable(client.probeEntries),
+  );
+}
+
+/// The START the next sync takes for [type] after a complete transfer of
+/// [raw]: the last record of the last page plus the type's step (ticket 123).
+/// Null for single-START and keep-cursor types, and when no record time can
+/// be read.
+DateTime? nextCursorFor(
+  StrapRecordType type,
+  Uint8List raw,
+  List<SyncPageAnchor> segments,
+) {
+  if (singleStartTypes.contains(type.code) ||
+      keepCursorTypes.contains(type.code) ||
+      raw.isEmpty ||
+      segments.isEmpty) {
+    return null;
+  }
+  final last = segments.last;
+  if (last.byteOffset < 0 || last.byteOffset > raw.length) return null;
+  final time = ActivityParser.lastSampleTime(
+    type,
+    page: Uint8List.sublistView(raw, last.byteOffset),
+    stream: () => raw,
+    roundStart: last.roundStart,
+  );
+  return time?.add(nextStartAdvance(type.code));
+}
+
+/// Puts the cursor on the entry just added for [type], replacing it.
+void _withCursor(
+  List<DumpEntry> entries,
+  StrapRecordType type,
+  Uint8List raw,
+  List<SyncPageAnchor> segments,
+) {
+  final cursor = nextCursorFor(type, raw, segments);
+  if (cursor == null) return;
+  final at = entries.lastIndexWhere((e) => e.code == type.key);
+  final e = entries[at];
+  if (e.status != DumpStatus.ok) return;
+  entries[at] = DumpEntry(
+    code: e.code,
+    status: e.status,
+    samples: e.samples,
+    bytes: e.bytes,
+    file: e.file,
+    roundStart: e.roundStart,
+    roundSegments: e.roundSegments,
+    cursor: cursor,
   );
 }
 
@@ -290,16 +349,10 @@ List<DumpEntry> _workoutEntries(
   StrapRecordType detail,
 ) {
   if (job.failedStep == WorkoutPairStep.summary) {
-    return [
-      _failedExchangeEntry(summary, job.outcome),
-      _unfetched(detail),
-    ];
+    return [_failedExchangeEntry(summary, job.outcome), _unfetched(detail)];
   }
   if (job.failedStep == WorkoutPairStep.detail) {
-    return [
-      _unfetched(summary),
-      _failedExchangeEntry(detail, job.outcome),
-    ];
+    return [_unfetched(summary), _failedExchangeEntry(detail, job.outcome)];
   }
   return [
     _rawEntry(
@@ -319,14 +372,16 @@ List<DumpEntry> _workoutEntries(
   ];
 }
 
-DumpEntry _failedExchangeEntry(StrapRecordType type, TypeFetchOutcome outcome) =>
-    _entryFor(type, (
-      raw: Uint8List(0),
-      expected: -1,
-      outcome: outcome,
-      roundStart: null,
-      roundSegments: const <SyncPageAnchor>[],
-    ));
+DumpEntry _failedExchangeEntry(
+  StrapRecordType type,
+  TypeFetchOutcome outcome,
+) => _entryFor(type, (
+  raw: Uint8List(0),
+  expected: -1,
+  outcome: outcome,
+  roundStart: null,
+  roundSegments: const <SyncPageAnchor>[],
+));
 
 DateTime _earlier(DateTime a, DateTime b) => a.isBefore(b) ? a : b;
 

@@ -19,66 +19,89 @@ class SyncWindow {
 
   /// Plans how far back each record type is fetched. A null [coverage] means
   /// the server's coverage could not be read.
-  static SyncWindowPlan plan({SyncCoverage? coverage, DateTime? now}) {
+  static SyncWindowPlan plan({
+    SyncCoverage? coverage,
+    DateTime? now,
+    List<String> jobParts = channelJobParts,
+  }) {
     final clock = now ?? DateTime.now();
     if (coverage == null) {
       return _backfillAll(
         clock,
         'Fetch: coverage unavailable — backfill $initialSyncBackfillDays days',
+        jobParts,
       );
     }
     if (!coverage.hasData) {
       return _backfillAll(
         clock,
         'Fetch: backend empty - first sync from 2024-01-01',
+        jobParts,
         since: historyStart,
       );
     }
-    return _fromPerType(coverage);
+    return _fromPerType(coverage, jobParts);
   }
 
   static DateTime sinceForType(SyncWindowPlan plan, String typeCode) {
     return plan.perTypeSince[typeCode]!;
   }
 
-  static SyncWindowPlan _fromPerType(SyncCoverage cov) {
+  /// First START of the channel job [part]; see [channelJobPartName].
+  static DateTime sinceForJob(SyncWindowPlan plan, String part) {
+    return plan.perJobSince[part]!;
+  }
+
+  static SyncWindowPlan _fromPerType(SyncCoverage cov, List<String> jobParts) {
     final perType = <String, DateTime>{};
     const overlap = Duration(minutes: syncCoverageOverlapMinutes);
-    final latest = cov.dataThrough?.subtract(overlap);
     for (final type in productionRecordTypes) {
-      // The server reports no coverage for raw-only types. Until each type has
-      // its own stored cursor (ticket 126) they resume from the server's
-      // latest data, so they are not fetched from the history floor on every
-      // sync. A measured type with no coverage starts at the history floor.
-      if (!type.isMeasured) {
-        perType[type.key] = latest ?? historyStart;
-        continue;
-      }
-      final through = cov.types[type.key];
-      perType[type.key] = through == null
+      // A measured type resumes from its coverage mark, a raw-only type from
+      // its cursor row (ticket 126). No row: the first-sync floor.
+      final row = cov.types[type.key];
+      perType[type.key] = row == null
           ? historyStart
-          : through.subtract(overlap);
+          : row.subtract(_overlapFor(type.code, overlap));
     }
+    final perJob = {
+      for (final part in jobParts)
+        part: switch (cov.types[part]) {
+          null => historyStart,
+          final row => row.subtract(overlap),
+        },
+    };
     return SyncWindowPlan(
       perTypeSince: perType,
+      perJobSince: perJob,
       logLines: [
         'Fetch: per-type backend coverage (${cov.types.length} types)',
-        ..._perTypeLogLines(perType),
+        ..._perTypeLogLines({...perType, ...perJob}),
       ],
       backendDataThrough: cov.dataThrough,
     );
   }
 
+  /// Types fetched once per sync keep their cursor as stored; every other
+  /// type re-reads the overlap before it.
+  static Duration _overlapFor(int code, Duration overlap) =>
+      keepCursorTypes.contains(code) ? Duration.zero : overlap;
+
   static SyncWindowPlan _backfillAll(
     DateTime clock,
-    String headline, {
+    String headline,
+    List<String> jobParts, {
     DateTime? since,
   }) {
     final start = since ?? _backfillSince(clock);
     final perType = {for (final c in productionFetchTypeCodes) c: start};
+    final perJob = {for (final part in jobParts) part: start};
     return SyncWindowPlan(
       perTypeSince: perType,
-      logLines: [headline, ..._perTypeLogLines(perType)],
+      perJobSince: perJob,
+      logLines: [
+        headline,
+        ..._perTypeLogLines({...perType, ...perJob}),
+      ],
     );
   }
 
