@@ -16,13 +16,9 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
-import 'package:heliolytics/app/data/services/health/energy_service.dart';
-import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
-import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
@@ -48,6 +44,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
+import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
@@ -117,12 +114,8 @@ TodayFixture _putServices() {
     fixture.band,
     fixture.sync,
     fixture.reminder,
-    fixture.energyService,
     fixture.stepsService,
-    fixture.recoveryService,
     fixture.weekService,
-    fixture.healthService,
-    fixture.liveHr,
     fixture.recorder,
     checkIns,
     pending,
@@ -144,12 +137,8 @@ TodayFixture _putServices() {
   Get.put<ApiConfigStorage>(fixture.config);
   Get.put<ConnectivityState>(fixture.connectivity);
   Get.put<WindDownReminderStorage>(fixture.reminder);
-  Get.put<EnergyService>(fixture.energyService);
   Get.put<StepsService>(fixture.stepsService);
-  Get.put<RecoveryTimeService>(fixture.recoveryService);
   Get.put<WeekSummaryService>(fixture.weekService);
-  Get.put<HealthMetricsService>(fixture.healthService);
-  Get.put<LiveHrService>(fixture.liveHr);
   Get.put<WorkoutRecorderService>(fixture.recorder);
   Get.put<TodayLayoutStorage>(fixture.layout);
   Get.put<CheckInsService>(checkIns);
@@ -314,5 +303,36 @@ void main() {
 
     expect(Get.find<ShellNavController>().tab.value, NavTab.trends);
     expect(find.byType(TrendsView), findsOneWidget);
+  });
+
+  testWidgets('a day change on Today moves the strap alert row', (
+    tester,
+  ) async {
+    final fixture = _putServices();
+    final profile = _profile();
+    final alerts = _alerts();
+
+    tester.view.physicalSize = const Size(1800, 2700);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _shellApp(
+        tab: NavTab.today,
+        fixture: fixture,
+        profile: profile,
+        alerts: alerts,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final today = Get.find<TodayController>(tag: 'today-tab');
+    final strapAlert = Get.find<StrapAlertController>();
+    expect(strapAlert.dayKey, today.selectedDayKey.value);
+
+    await today.selectDay('2026-11-29');
+    await tester.pumpAndSettle();
+
+    expect(strapAlert.dayKey, '2026-11-29');
   });
 }

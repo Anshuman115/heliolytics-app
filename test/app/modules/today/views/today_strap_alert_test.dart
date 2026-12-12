@@ -12,7 +12,8 @@ import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/views/strap_alert_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_strap_alert.dart';
-import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
+import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
 import '../../../../app/core/support/component_harness.dart';
 import '../today_test_support.dart';
@@ -53,6 +54,15 @@ final Nudge _rhythm = Nudge(
 
 class MockNudges extends Mock implements NudgesService {}
 
+mixin _ServiceLifecycle {
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
+class _MockShell extends Mock
+    with _ServiceLifecycle
+    implements ShellNavController {}
+
 Nudges _day(List<Nudge> items) => Nudges(items: items);
 
 void main() {
@@ -60,6 +70,7 @@ void main() {
   late MockNotes notes;
 
   setUp(() {
+    registerFallbackValue(NavTab.today);
     nudges = MockNudges();
     notes = MockNotes();
     when(
@@ -179,12 +190,22 @@ void main() {
     final controller = build([_stress]);
     Get.put(controller);
     addTearDown(() => Get.delete<StrapAlertController>(force: true));
+    final nav = _MockShell();
+    when(
+      () => nav.open(
+        any(),
+        metric: any(named: 'metric'),
+        dayKey: any(named: 'dayKey'),
+      ),
+    ).thenAnswer((_) async {});
+    Get.put<ShellNavController>(nav);
+    addTearDown(() => Get.delete<ShellNavController>(force: true));
     await controller.load();
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 760);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      GetMaterialApp(
+      MaterialApp(
         home: SizedBox.fromSize(
           size: const Size(360, 760),
           child: themed(
@@ -199,12 +220,6 @@ void main() {
             ),
           ),
         ),
-        getPages: [
-          GetPage<void>(
-            name: Routes.trends,
-            page: () => const Text('stress page'),
-          ),
-        ],
       ),
     );
     await tester.pumpAndSettle();
@@ -212,6 +227,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('High stress, 82').last);
     await tester.pumpAndSettle();
-    expect(find.text('stress page'), findsOneWidget);
+    verify(
+      () => nav.open(
+        NavTab.trends,
+        metric: 'stress',
+        dayKey: any(named: 'dayKey'),
+      ),
+    ).called(1);
   });
 }

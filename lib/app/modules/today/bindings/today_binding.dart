@@ -6,12 +6,9 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/energy_service.dart';
-import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
-import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
@@ -22,7 +19,6 @@ import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.d
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
-import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
@@ -62,12 +58,8 @@ class TodayBinding extends Bindings {
     connectivity: Get.find<ConnectivityState>(),
     reminder: Get.find<WindDownReminderStorage>(),
     layout: Get.find<TodayLayoutStorage>(),
-    energy: Get.find<EnergyService>(),
     dailySteps: Get.find<StepsService>(),
-    recovery: Get.find<RecoveryTimeService>(),
     week: Get.find<WeekSummaryService>(),
-    health: Get.find<HealthMetricsService>(),
-    liveHr: Get.find<LiveHrService>(),
     recorder: Get.find<WorkoutRecorderService>(),
   );
 

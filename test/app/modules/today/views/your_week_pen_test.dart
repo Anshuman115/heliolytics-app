@@ -8,20 +8,13 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
-import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
-import 'package:heliolytics/app/data/models/sleep_day.dart';
-import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
-import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
-import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/modules/today/bindings/your_week_binding.dart';
-import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/your_week_controller.dart';
-import 'package:heliolytics/app/modules/today/views/today_moments.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_view.dart';
 
 import '../../../core/support/screen_harness.dart';
@@ -32,8 +25,6 @@ const String _sunday = '2026-11-29';
 
 /// The Sunday evening the frames draw: 19:40 on 29 November.
 DateTime _eveningNow() => istAt(19, 40, day: 29);
-
-class MockNudges extends Mock implements NudgesService {}
 
 /// The Pen week: six recorded days, Saturday the busiest, five days at goal.
 WeekSummary _storyWeek({bool rough = false, int recorded = 7}) {
@@ -172,107 +163,6 @@ Widget _weekPage(
   return const YourWeekView();
 }
 
-/// The evening Today page the first three frames draw, with the week card.
-Widget _evening({
-  required WeekSummary week,
-  int steps = 10860,
-  int energy = 40,
-  double load = 12.4,
-  String note = 'good week',
-  List<ActivityMetric>? activities,
-}) {
-  final fixture =
-      penMomentsFixture(
-          now: _eveningNow(),
-          steps: steps,
-          energyNow: energy,
-          drained: 30,
-          load: load,
-          hr: 69,
-          readiness: 78,
-          activities: activities ?? const [],
-        )
-        ..initialDayKey = _sunday
-        ..week = week
-        ..sleep = SleepDay(
-          dayKey: _sunday,
-          main: SleepSession(
-            startedAt: istAt(22, 58, day: 29),
-            endedAt: istAt(6, 44, day: 30),
-            score: 81,
-            totalMins: 440,
-            deepMins: 88,
-            remMins: 104,
-            lightMins: 248,
-            wakeMins: 2,
-            stagesTruncated: false,
-          ),
-          naps: const [],
-        )
-        ..stepsDay = StepsDay(
-          dayKey: _sunday,
-          goal: 10000,
-          hourly: const [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            120,
-            300,
-            180,
-            0,
-            160,
-            240,
-            520,
-            240,
-            0,
-            0,
-            90,
-            210,
-            180,
-            0,
-            0,
-            0,
-            0,
-            0,
-          ],
-          asOfAt: _eveningNow(),
-        )
-        ..notes = _notes(eveningNote: note);
-  const dayLoads = [2.1, 12.4, 9.2, 13.0, 6.0, 11.0, 4.0];
-  final weekLoad = load;
-  fixture.metric = ((key) {
-    final offset = dayKeyToDate(
-      _sunday,
-    ).difference(dayKeyToDate(key)).inDays.abs();
-    return dayMetric(
-      key,
-      readiness: 78,
-      steps: steps,
-      trainingLoad: offset == 0
-          ? weekLoad
-          : dayLoads[offset.clamp(0, dayLoads.length - 1)],
-    );
-  });
-  Get.put(fixture.put());
-  addTearDown(() => Get.delete<TodayController>(force: true));
-  final nudges = MockNudges();
-  when(
-    () => nudges.fetchHealthDay(any()),
-  ).thenAnswer((_) async => const Nudges());
-  Get.put<StrapAlertController>(
-    StrapAlertController(
-      nudges: nudges,
-      notes: fixture.notesService,
-      now: _eveningNow,
-    ),
-  );
-  addTearDown(() => Get.delete<StrapAlertController>(force: true));
-  return const TodayMomentsView(forceMoment: TodayMoment.evening);
-}
-
 TodayFixture _storyFixture({
   bool rough = false,
   int recorded = 7,
@@ -294,19 +184,6 @@ void main() {
     registerFallbackValue(const DayBundle());
   });
   screenCaptureTests('today/your-week', {
-    '00-seven-days-up-on-last-week': () => _evening(week: _storyWeek()),
-    '01-rough-week': () => _evening(
-      week: _storyWeek(rough: true),
-      steps: 3940,
-      energy: 52,
-      load: 2.1,
-      note: 'go easy',
-    ),
-    '02-only-four-days-recorded': () => _evening(
-      week: _storyWeek(recorded: 4),
-      steps: 8120,
-      note: 'welcome back',
-    ),
     '03-week-story-page': () =>
         _weekPage(_storyFixture(storyNote: 'a strong week')),
     '04-day-by-day-page': () => _weekPage(

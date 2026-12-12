@@ -4,22 +4,16 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
-import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
-import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
-import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
-import 'package:heliolytics/app/data/models/recovery_time.dart';
-import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
-import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
@@ -31,10 +25,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/energy_service.dart';
-import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
@@ -46,7 +37,6 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
-import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
@@ -196,30 +186,10 @@ SleepPlan defaultSleepPlan() => const SleepPlan(
   bedtime: '22:45',
 );
 
-EnergyDay defaultEnergy() => const EnergyDay(
-  dayKey: todayKey,
-  now: 58,
-  recharged: 54,
-  drained: 26,
-  rechargeSplit: EnergyRechargeSplit(sleep: 48, calmRest: 6),
-  drainSplit: EnergyDrainSplit(movement: 14, stress: 8, awake: 4),
-  workoutProjection: EnergyWorkoutProjection(
-    sportId: 'run',
-    steps: 5000,
-    workoutsCounted: 12,
-  ),
-);
-
 StepsDay defaultSteps() => const StepsDay(
   dayKey: todayKey,
   goal: 8000,
   usualByNow: 6100,
-);
-
-RecoveryTime defaultRecovery() => const RecoveryTime(
-  dayKey: todayKey,
-  hoursLeft: 18,
-  recovered: false,
 );
 
 WeekSummary defaultWeek() => const WeekSummary(
@@ -240,54 +210,6 @@ WeekSummary defaultWeek() => const WeekSummary(
     activeMin: 380,
     workouts: 5,
   ),
-);
-
-RegularityDay defaultRegularity() => const RegularityDay(
-  dayKey: todayKey,
-  index: 86,
-  nightsUsed: 7,
-  usual: RegularityUsual(onset: '22:45', wake: '06:45'),
-);
-
-MetricDaySummary defaultHeartRate() => MetricDaySummary(
-  dayKey: todayKey,
-  value: 56,
-  average: 62,
-  points: 1200,
-  latestAt: _ist(30, 13, 10),
-);
-
-/// Twelve runs at 17:45, so Running is the usual sport and its start.
-List<ActivityMetric> defaultRecentActivities() => [
-  for (var i = 0; i < 12; i++)
-    ActivityMetric(
-      kind: ActivityKind.workout,
-      dayKey: dayKeyFor(_ist(30 - i * 2, 17, 45)),
-      startedAt: _ist(30 - i * 2, 17, 45),
-      endedAt: _ist(30 - i * 2, 18, 30),
-      durationSec: 2700,
-      sportType: 2,
-      sportName: 'Running',
-      hasDetail: true,
-      distanceM: 6100,
-    ),
-];
-
-/// The newest workout's detail, with most of its time in zone 3.
-ActivityDetail defaultWorkoutDetail() => ActivityDetail(
-  kind: ActivityKind.workout,
-  dayKey: todayKey,
-  startedAt: _ist(30, 18, 5),
-  endedAt: _ist(30, 18, 40),
-  durationSec: 2100,
-  sportType: 1,
-  sportName: 'Walking',
-  hasDetail: true,
-  zones: const [
-    ActivityZone(zone: 2, sec: 300),
-    ActivityZone(zone: 3, sec: 1500),
-    ActivityZone(zone: 4, sec: 300),
-  ],
 );
 
 YourNormal defaultNormal() => const YourNormal(
@@ -348,17 +270,9 @@ class MockConfig extends Mock implements ApiConfigStorage {}
 
 class MockWindDownReminder extends Mock implements WindDownReminderStorage {}
 
-class MockEnergy extends Mock implements EnergyService {}
-
 class MockDailySteps extends Mock implements StepsService {}
 
-class MockRecovery extends Mock implements RecoveryTimeService {}
-
 class MockWeek extends Mock implements WeekSummaryService {}
-
-class MockHealth extends Mock implements HealthMetricsService {}
-
-class MockLiveHr extends Mock implements LiveHrService {}
 
 class MockRecorder extends Mock implements WorkoutRecorderService {}
 
@@ -376,17 +290,9 @@ class TodayFixture {
   bool planFail = false;
   Completer<SleepPlan>? planCompleter;
 
-  EnergyDay? energy = defaultEnergy();
   StepsDay? stepsDay = defaultSteps();
-  RecoveryTime? recovery = defaultRecovery();
   WeekSummary? week = defaultWeek();
-  RegularityDay? regularity = defaultRegularity();
-  MetricDaySummary? heartRate = defaultHeartRate();
-  List<ActivityMetric> recent = defaultRecentActivities();
-  ActivityDetail? detail = defaultWorkoutDetail();
-  int? liveBpm;
   WorkoutRecording? liveRecording;
-  bool momentsFail = false;
 
   bool apiMissing = false;
   bool offline = false;
@@ -428,12 +334,8 @@ class TodayFixture {
   final MockCache cache = MockCache();
   final MockConfig config = MockConfig();
   final MockWindDownReminder reminder = MockWindDownReminder();
-  final MockEnergy energyService = MockEnergy();
   final MockDailySteps stepsService = MockDailySteps();
-  final MockRecovery recoveryService = MockRecovery();
   final MockWeek weekService = MockWeek();
-  final MockHealth healthService = MockHealth();
-  final MockLiveHr liveHr = MockLiveHr();
   final MockRecorder recorder = MockRecorder();
   final ConnectivityState connectivity = ConnectivityState();
   final MemoryStore layoutStore = MemoryStore();
@@ -549,88 +451,13 @@ class TodayFixture {
       return plan ?? const SleepPlan();
     });
     when(() => reminder.enabled).thenReturn(reminderOn.obs);
-    when(() => energyService.fetchDay(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/energy',
-        );
-      }
-      return energy!;
-    });
-    when(() => stepsService.fetchDay(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/steps',
-        );
-      }
-      return stepsDay!;
-    });
-    when(() => recoveryService.fetchDay(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/recovery-time',
-        );
-      }
-      return recovery!;
-    });
-    when(() => weekService.fetchWeek(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/week-summary',
-        );
-      }
-      return week!;
-    });
-    when(() => healthService.fetchRegularity(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/regularity',
-        );
-      }
-      return regularity!;
-    });
-    when(() => trendsService.heartRateDay(any())).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/trends/heart-rate',
-        );
-      }
-      return heartRate!;
-    });
     when(
-      () => activitiesService.fetchRange(any(), any()),
-    ).thenAnswer((_) async {
-      if (momentsFail) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/activities',
-        );
-      }
-      return recent;
-    });
-    when(() => activitiesService.fetchDetail(any())).thenAnswer((_) async {
-      final loaded = detail;
-      if (loaded == null) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/activities/1',
-        );
-      }
-      return loaded;
-    });
+      () => stepsService.fetchDay(any()),
+    ).thenAnswer((_) async => stepsDay!);
+    when(
+      () => weekService.fetchWeek(any()),
+    ).thenAnswer((_) async => week!);
     when(() => recorder.recording).thenReturn(Rxn(liveRecording));
-    when(() => liveHr.state).thenReturn(
-      LiveHrState(
-        phase: liveBpm == null ? LiveHrPhase.idle : LiveHrPhase.fresh,
-        bpm: liveBpm,
-      ).obs,
-    );
     connectivity.offline.value = offline;
     layout.pinned.assignAll(initialLayout.pinned);
     layout.hidden.assignAll(initialLayout.hidden);
@@ -649,12 +476,8 @@ class TodayFixture {
       connectivity: connectivity,
       reminder: reminder,
       layout: layout,
-      energy: energyService,
       dailySteps: stepsService,
-      recovery: recoveryService,
       week: weekService,
-      health: healthService,
-      liveHr: liveHr,
       recorder: recorder,
       initialDayKey: initialDayKey,
       now: () => _now,
@@ -1604,205 +1427,3 @@ TodayFixture penBodyLoading() =>
 
 /// 17: the vitals request failed on its own.
 TodayFixture penBodyError() => penGoodMorning()..bodyFail = true;
-
-/// The moments page at [now], with the cards the moment needs.
-TodayFixture penMomentsFixture({
-  required DateTime now,
-  int readiness = 78,
-  Verdict verdict = Verdict.push,
-  int steps = 9210,
-  int energyNow = 54,
-  int recharged = 41,
-  int drained = 26,
-  bool recovered = false,
-  DateTime? readyAt,
-  int? hoursLeft,
-  double load = 12.4,
-  int hr = 56,
-  List<ActivityMetric>? activities,
-  List<ReadinessBand>? bands,
-}) {
-  return TodayFixture()
-    ..now = now
-    ..metric = ((key) {
-      final offset =
-          DateTime.parse(todayKey).difference(DateTime.parse(key)).inDays;
-      final pattern = bands ?? _momentBands;
-      final index = pattern.length - 1 - offset;
-      return dayMetric(
-        key,
-        readiness: readiness,
-        verdict: verdict,
-        steps: steps,
-        trainingLoad: load,
-        band: index >= 0 && index < pattern.length
-            ? pattern[index]
-            : ReadinessBand.good,
-      );
-    })
-    ..stepsDay = StepsDay(
-      dayKey: todayKey,
-      goal: 10000,
-      hourly: _momentHourly(now, steps),
-      asOfAt: now,
-    )
-    ..energy = EnergyDay(
-      dayKey: todayKey,
-      now: energyNow,
-      recharged: recharged,
-      drained: drained,
-      rechargeSplit: const EnergyRechargeSplit(sleep: 31, calmRest: 10),
-      drainSplit: const EnergyDrainSplit(movement: 18, stress: 3, awake: 1),
-      workoutProjection: const EnergyWorkoutProjection(
-        sportId: 'run',
-        steps: 5000,
-        workoutsCounted: 12,
-      ),
-      waking30: [
-        for (var index = 0; index < 10; index++)
-          EnergyWakingDay(
-            dayKey: '2026-11-2$index',
-            value: 58 + index % 6,
-            classification: index < 6
-                ? EnergyWakingBand.full
-                : index < 7
-                ? EnergyWakingBand.some
-                : null,
-          ),
-      ],
-    )
-    ..recovery = RecoveryTime(
-      dayKey: todayKey,
-      hoursLeft: hoursLeft ?? 18,
-      recovered: recovered,
-      readyAt: readyAt,
-    )
-    ..heartRate = MetricDaySummary(
-      dayKey: todayKey,
-      value: hr.toDouble(),
-      average: 62,
-      points: 1200,
-      latestAt: istAt(13, 10),
-      chart: const [
-        TrendChartPoint(x: 0, value: 56),
-        TrendChartPoint(x: 1, value: 56),
-        TrendChartPoint(x: 2, value: 56),
-        TrendChartPoint(x: 3, value: 57),
-        TrendChartPoint(x: 4, value: 57),
-        TrendChartPoint(x: 5, value: 56),
-        TrendChartPoint(x: 6, value: 56),
-        TrendChartPoint(x: 7, value: 56),
-        TrendChartPoint(x: 8, value: 55),
-        TrendChartPoint(x: 9, value: 56),
-        TrendChartPoint(x: 10, value: 56),
-        TrendChartPoint(x: 11, value: 56),
-        TrendChartPoint(x: 12, value: 57),
-        TrendChartPoint(x: 13, value: 56),
-        TrendChartPoint(x: 14, value: 56),
-        TrendChartPoint(x: 15, value: 56),
-        TrendChartPoint(x: 16, value: 56),
-        TrendChartPoint(x: 17, value: 56),
-      ],
-    )
-    ..activities = activities ?? _momentActivities()
-    ..recent = [
-      for (var index = 0; index < 12; index++)
-        ActivityMetric(
-          kind: ActivityKind.workout,
-          dayKey: dayKeyFor(istAt(17, 45, day: 30 - index * 2)),
-          startedAt: istAt(17, 45, day: 30 - index * 2),
-          endedAt: istAt(18, 30, day: 30 - index * 2),
-          durationSec: 2700,
-          sportType: 2,
-          sportName: 'Run',
-          hasDetail: true,
-          distanceM: 6100,
-        ),
-    ]
-    ..notes = const DayNotes(
-      dayKey: todayKey,
-      notes: {
-        'today.moments.waking': 'good morning',
-        'today.moments.midday': 'plenty left',
-        'today.moments.workout': 'good time for it',
-        'today.moments.after': 'settling',
-        'today.moments.evening': 'full day',
-        'today.moments.night': 'lights out soon',
-        'today.check-in': 'good morning',
-      },
-    );
-}
-
-const List<ReadinessBand> _momentBands = [
-  ReadinessBand.fair,
-  ReadinessBand.good,
-  ReadinessBand.fair,
-  ReadinessBand.good,
-  ReadinessBand.good,
-  ReadinessBand.fair,
-  ReadinessBand.fair,
-  ReadinessBand.good,
-  ReadinessBand.good,
-  ReadinessBand.good,
-  ReadinessBand.fair,
-  ReadinessBand.low,
-  ReadinessBand.fair,
-  ReadinessBand.good,
-  ReadinessBand.good,
-  ReadinessBand.good,
-  ReadinessBand.fair,
-  ReadinessBand.fair,
-  ReadinessBand.good,
-  ReadinessBand.fair,
-  ReadinessBand.fair,
-  ReadinessBand.good,
-  ReadinessBand.good,
-  ReadinessBand.good,
-  ReadinessBand.fair,
-  ReadinessBand.fair,
-  ReadinessBand.good,
-  ReadinessBand.good,
-  ReadinessBand.good,
-];
-
-/// The pen day's walks and runs, with the names the frames write.
-List<ActivityMetric> _momentActivities() => [
-  ActivityMetric(
-    kind: ActivityKind.workout,
-    dayKey: todayKey,
-    startedAt: istAt(7, 10),
-    endedAt: istAt(7, 52),
-    durationSec: 2520,
-    sportType: 2,
-    sportName: 'Run',
-    hasDetail: true,
-    distanceM: 6100,
-    maxHr: 162,
-  ),
-  ActivityMetric(
-    kind: ActivityKind.workout,
-    dayKey: todayKey,
-    startedAt: istAt(18, 5),
-    endedAt: istAt(18, 40),
-    durationSec: 2100,
-    sportType: 1,
-    sportName: 'Walk',
-    hasDetail: true,
-    distanceM: 1200,
-    maxHr: 128,
-  ),
-];
-
-/// A day of steps that peaks in the morning and climbs again after lunch.
-List<int> _momentHourly(DateTime now, int total) {
-  final hour = istWallClock(now).hour;
-  return [
-    for (var index = 0; index < 24; index++)
-      if (index <= hour && index >= 6)
-        600 + (index % 4) * 450
-      else if (index > hour && index <= 19)
-        0
-      else
-        0,
-  ];
-}

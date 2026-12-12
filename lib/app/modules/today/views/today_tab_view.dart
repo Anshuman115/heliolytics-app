@@ -33,6 +33,9 @@ class _TodayTabViewState extends State<TodayTabView> {
 
   final TodayController _controller = TodayBinding.create();
 
+  /// Keeps the strap alert row on the day the tab shows.
+  Worker? _alertDay;
+
   @override
   void initState() {
     super.initState();
@@ -46,10 +49,15 @@ class _TodayTabViewState extends State<TodayTabView> {
     if (!Get.isRegistered<YourWeekController>()) {
       Get.put<YourWeekController>(TodayBinding.createYourWeek());
     }
+    _alertDay = ever<String>(
+      _controller.selectedDayKey,
+      (day) => Get.find<StrapAlertController>().selectDay(day),
+    );
   }
 
   @override
   void dispose() {
+    _alertDay?.dispose();
     Get.delete<TodayController>(tag: _tag, force: true);
     super.dispose();
   }
