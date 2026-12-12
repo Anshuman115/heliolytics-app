@@ -59,9 +59,16 @@ class SyncWindow {
       // A measured type resumes from its coverage mark, a raw-only type from
       // its cursor row (ticket 126). No row: the first-sync floor.
       final row = cov.types[type.key];
-      perType[type.key] = row == null
-          ? historyStart
-          : row.subtract(_overlapFor(type.code, overlap));
+      perType[type.key] = switch (type.code) {
+        // Daily types: the first START is local midnight of the cursor's day
+        // (ticket 116). 0x3D without a row of its own takes the 0x01 row's day.
+        0x3A => _localMidnight(row),
+        0x3D => _localMidnight(row ?? cov.types[strapRecordKey(0x01)]),
+        _ =>
+          row == null
+              ? historyStart
+              : row.subtract(_overlapFor(type.code, overlap)),
+      };
     }
     final perJob = {
       for (final part in jobParts)
@@ -79,6 +86,12 @@ class SyncWindow {
       ],
       backendDataThrough: cov.dataThrough,
     );
+  }
+
+  static DateTime _localMidnight(DateTime? cursor) {
+    if (cursor == null) return historyStart;
+    final local = cursor.toLocal();
+    return DateTime(local.year, local.month, local.day);
   }
 
   /// Types fetched once per sync keep their cursor as stored; every other
