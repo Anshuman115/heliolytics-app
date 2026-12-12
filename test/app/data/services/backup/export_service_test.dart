@@ -161,7 +161,7 @@ void main() {
           jsonEncode({
             'from': '2026-11-01',
             'to': '2026-11-30',
-            'tables': ['heart_rate', 'sleep'],
+            'tables': 'all',
           }),
         ),
         headers: {Headers.contentTypeHeader: 'application/json'},
@@ -170,7 +170,6 @@ void main() {
       final job = await _service(dio).startRange(
         from: '2026-11-01',
         to: '2026-11-30',
-        tables: const ['heart_rate', 'sleep'],
       );
 
       expect(job.jobId, 'exp_09');
@@ -186,18 +185,14 @@ void main() {
           jsonEncode({
             'from': '2026-11-01',
             'to': '2026-11-30',
-            'tables': ['heart_rate', 'sleep'],
+            'tables': 'all',
           }),
         ),
         headers: {Headers.contentTypeHeader: 'application/json'},
       );
 
       await expectLater(
-        _service(dio).startRange(
-          from: '2026-11-01',
-          to: '2026-11-30',
-          tables: const ['heart_rate', 'sleep'],
-        ),
+        _service(dio).startRange(from: '2026-11-01', to: '2026-11-30'),
         throwsA(
           isA<ApiException>().having(
             (e) => e.type,

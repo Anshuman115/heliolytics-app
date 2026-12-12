@@ -35,17 +35,16 @@ class ExportService extends ApiService {
     return parseModel(path, () => ExportJob.fromJson(data));
   }
 
-  /// Starts a range export: the CSV [tables] for the days from [from] to
+  /// Starts a range export of every CSV table for the days from [from] to
   /// [to], each given as a `YYYY-MM-DD` day key. Poll and cancel through
   /// [status] and [cancel] like any other job.
   Future<ExportJob> startRange({
     required String from,
     required String to,
-    required List<String> tables,
   }) async {
     final data = await postJsonObjectOrFixture(
       path,
-      body: {'from': from, 'to': to, 'tables': tables},
+      body: {'from': from, 'to': to, 'tables': 'all'},
       fixture: fixture,
     );
     return parseModel(path, () => ExportJob.fromJson(data));
