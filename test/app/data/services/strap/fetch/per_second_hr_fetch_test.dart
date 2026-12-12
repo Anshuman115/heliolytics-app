@@ -191,4 +191,34 @@ void main() {
       });
     });
   }
+
+  // Daily types (ticket 116): epoch-stamped records, ts u32 then tz and value.
+  List<int> daily(DateTime t, int size) => [
+    ..._u32(t),
+    ...List.filled(size - 4, 0x11),
+  ];
+  for (final (code, size, advance) in [
+    (0x3A, 6, 1),
+    (0x3D, 6, 1),
+    (0x4E, 9, 60),
+  ]) {
+    final name = '0x${code.toRadixString(16)}';
+    test('$name pages $size-byte records; next START is the last ts + '
+        '$advance s', () {
+      fakeAsync((async) {
+        final run = _Run(async, code, since);
+        final first = [...daily(at(0), size), ...daily(at(7200), size)];
+
+        run.page(since, first);
+        run.empty(at(7200 + advance));
+
+        expect(run.result!.raw, first);
+        expect(run.rounds, [
+          '  request round 1: $name from ${since.toIso8601String()}',
+          '  request round 2: $name from '
+              '${at(7200 + advance).toIso8601String()}',
+        ]);
+      });
+    });
+  }
 }

@@ -294,6 +294,82 @@ void main() {
     });
   });
 
+  group('daily types start at local midnight (ticket 116)', () {
+    DateTime midnightOf(DateTime t) {
+      final l = t.toLocal();
+      return DateTime(l.year, l.month, l.day);
+    }
+
+    final rowA = DateTime.utc(2026, 7, 26, 9, 30, 42);
+    final row01 = DateTime.utc(2026, 7, 25, 22, 15);
+
+    test('0x3A starts at local midnight of its own row', () {
+      final plan = SyncWindow.plan(
+        coverage: coverage({'0x3A': rowA}),
+        now: now,
+      );
+
+      expect(SyncWindow.sinceForType(plan, '0x3A'), midnightOf(rowA));
+    });
+
+    test('0x3D without a row takes local midnight of the 0x01 row', () {
+      final plan = SyncWindow.plan(
+        coverage: coverage({'0x01': row01}),
+        now: now,
+      );
+
+      expect(SyncWindow.sinceForType(plan, '0x3D'), midnightOf(row01));
+    });
+
+    test('0x3D with its own row ignores the 0x01 row', () {
+      final plan = SyncWindow.plan(
+        coverage: coverage({'0x01': row01, '0x3D': rowA}),
+        now: now,
+      );
+
+      expect(SyncWindow.sinceForType(plan, '0x3D'), midnightOf(rowA));
+    });
+
+    test('no row anywhere is the first-sync floor', () {
+      final plan = SyncWindow.plan(coverage: coverage({}), now: now);
+
+      expect(SyncWindow.sinceForType(plan, '0x3A'), historyStart);
+      expect(SyncWindow.sinceForType(plan, '0x3D'), historyStart);
+      expect(SyncWindow.sinceForType(plan, '0x4E'), historyStart);
+    });
+
+    test('0x4E resumes from its row less the overlap', () {
+      final plan = SyncWindow.plan(
+        coverage: coverage({'0x4E': rowA}),
+        now: now,
+      );
+
+      expect(SyncWindow.sinceForType(plan, '0x4E'), rowA.subtract(overlap));
+    });
+
+    test('cursors: 0x3A, 0x3D last ts + 1 s, 0x4E last ts + 60 s', () {
+      final t = DateTime.utc(2026, 7, 26, 8);
+      final sec = t.millisecondsSinceEpoch ~/ 1000;
+      final ts = [for (var i = 0; i < 4; i++) (sec >> (8 * i)) & 0xff];
+      final anchors = [SyncPageAnchor(byteOffset: 0, roundStart: t)];
+      Uint8List rec(int size) =>
+          Uint8List.fromList([...ts, ...List.filled(size - 4, 1)]);
+
+      expect(
+        nextCursorFor(strapRecordType(0x3A)!, rec(6), anchors),
+        t.add(const Duration(seconds: 1)),
+      );
+      expect(
+        nextCursorFor(strapRecordType(0x3D)!, rec(6), anchors),
+        t.add(const Duration(seconds: 1)),
+      );
+      expect(
+        nextCursorFor(strapRecordType(0x4E)!, rec(9), anchors),
+        t.add(const Duration(minutes: 1)),
+      );
+    });
+  });
+
   test('keep-cursor and single-START types never produce a cursor', () {
     for (final code in [...keepCursorTypes, ...singleStartTypes]) {
       expect(

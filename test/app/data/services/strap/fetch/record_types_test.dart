@@ -37,6 +37,7 @@ void main() {
   test('production types keep the same relative order', () {
     final full = strapRecordTypes.map((type) => type.code).toList();
     expect(productionRecordTypes.map((type) => type.code).toList(), [
+      0x3A,
       0x48,
       0x01,
       0x05,
@@ -48,8 +49,10 @@ void main() {
       0x0D,
       0x38,
       0x46,
+      0x3D,
       0x4C,
       0x57,
+      0x4E,
       0x2E,
       0x55,
     ]);

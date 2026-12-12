@@ -147,7 +147,8 @@ class StrapRecordType {
 final List<StrapRecordType> strapRecordTypes = [
   StrapRecordType(
     0x3A,
-    'Not used - resting HR',
+    'Daily resting HR - raw only',
+    use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 6,
   ),
@@ -225,7 +226,8 @@ final List<StrapRecordType> strapRecordTypes = [
   StrapRecordType(0x46, 'Continuous HR (PPG session)', use: RecordUse.measured),
   StrapRecordType(
     0x3D,
-    'Max HR — unparsed',
+    'Daily max exercise HR - raw only',
+    use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 6,
   ),
@@ -244,7 +246,13 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.perSecondBlocks,
   ),
   StrapRecordType(0x58, 'Raw PPG dump — not fetched'),
-  StrapRecordType(0x4E, 'Sleep segments — unparsed'),
+  StrapRecordType(
+    0x4E,
+    'SDNN - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 9,
+  ),
   StrapRecordType(0x2C, 'Device metadata — not fetched (rejected)'),
   StrapRecordType(
     0x2E,

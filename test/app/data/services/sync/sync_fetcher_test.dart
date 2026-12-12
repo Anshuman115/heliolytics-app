@@ -216,7 +216,7 @@ void main() {
     await fetchSession(client: client, deviceMac: 'AA:BB', plan: plan);
     expect(client.requested, unorderedEquals([
       0x01, 0x0D, 0x13, 0x25, 0x26, 0x2E, 0x38, 0x46, 0x48, 0x49,
-      0x4C, 0x55, 0x57,
+      0x3A, 0x3D, 0x4C, 0x4E, 0x55, 0x57,
     ]));
     expect(client.exchanges.map((r) => r.code), [0x05, 0x06, 0x05]);
   });
@@ -665,10 +665,10 @@ void main() {
         now: () => clock,
       );
 
-      expect(client.requested, [0x48, 0x01]);
+      expect(client.requested, [0x3A, 0x48, 0x01]);
       expect(client.exchanges, isEmpty);
       expect(payload.catalog.chunked, hasLength(productionRecordTypes.length));
-      final skipped = productionRecordTypes.skip(2).map((type) => type.key);
+      final skipped = productionRecordTypes.skip(3).map((type) => type.key);
       expect(payload.incompleteTypes.keys, unorderedEquals(skipped));
       expect(
         payload.incompleteTypes.values.every(
@@ -678,11 +678,11 @@ void main() {
       );
       expect(
         payload.catalog.chunked
-            .skip(2)
+            .skip(3)
             .every((entry) => entry.status == DumpStatus.unknown),
         isTrue,
       );
-      expect(payload.rawByCode.keys, ['0x48', '0x01']);
+      expect(payload.rawByCode.keys, ['0x3A', '0x48', '0x01']);
     });
 
     test('a fast-charging strap stops the fetch', () async {
@@ -704,7 +704,7 @@ void main() {
         plan: plan,
       );
 
-      expect(client.requested, [0x48, 0x01]);
+      expect(client.requested, [0x3A, 0x48, 0x01]);
       expect(client.exchanges.single.code, 0x05);
       final entries = payload.catalog.chunked;
       expect(entries, hasLength(productionRecordTypes.length));
@@ -712,9 +712,9 @@ void main() {
       final first = entries.firstWhere((e) => e.code == '0x01');
       expect(first.status, DumpStatus.ok);
       expect(payload.rawByCode['0x01'], [1, 2, 3, 4]);
-      expect(payload.rawByCode.keys, ['0x48', '0x01']);
+      expect(payload.rawByCode.keys, ['0x3A', '0x48', '0x01']);
 
-      final remaining = productionRecordTypes.skip(2).map((type) => type.key);
+      final remaining = productionRecordTypes.skip(3).map((type) => type.key);
       for (final key in remaining) {
         final entry = entries.firstWhere((e) => e.code == key);
         expect(entry.status, DumpStatus.unknown);
