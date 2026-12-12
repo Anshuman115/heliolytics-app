@@ -1,0 +1,420 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/activity_detail.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/modules/workouts/controllers/workout_summary_controller.dart';
+
+import '../support/workout_summary_fixture.dart';
+
+Future<WorkoutSummaryController> _loaded(WorkoutSummaryHarness harness) async {
+  final controller = harness.controller();
+  await controller.load();
+  return controller;
+}
+
+void main() {
+  group('page state', () {
+    test('every Pen state is reachable from its data', () async {
+      final seen = <WorkoutSummaryState>{};
+
+      seen.add(WorkoutSummaryHarness().controller().state);
+
+      seen.add((await _loaded(WorkoutSummaryHarness())).state);
+      seen.add(
+        (await _loaded(
+          WorkoutSummaryHarness(
+            detail: workoutSummaryDetail(sets: strengthSets()),
+          ),
+        )).state,
+      );
+      seen.add(
+        (await _loaded(
+          WorkoutSummaryHarness(
+            detail: workoutSummaryDetail(rounds: hiitRounds()),
+          ),
+        )).state,
+      );
+      seen.add(
+        (await _loaded(
+          WorkoutSummaryHarness(
+            detail: workoutSummaryDetail(
+              sportType: 60,
+              sportName: 'Yoga',
+              durationSec: 900,
+              avgHr: 68,
+              maxHr: 78,
+              zones: const [],
+            ),
+            samples: mindSamples(),
+          ),
+        )).state,
+      );
+      seen.add(
+        (await _loaded(
+          WorkoutSummaryHarness(
+            detail: workoutSummaryDetail(
+              avgHr: null,
+              maxHr: null,
+              minHr: null,
+              hrDropBpm: null,
+              zones: const [],
+            ),
+          ),
+        )).state,
+      );
+      seen.add((await _loaded(WorkoutSummaryHarness(detailFail: true))).state);
+
+      final offlineHarness = WorkoutSummaryHarness();
+      final offline = await _loaded(offlineHarness);
+      offlineHarness.connectivity.offline.value = true;
+      seen.add(offline.state);
+
+      final info = await _loaded(WorkoutSummaryHarness());
+      info.openLoadInfo();
+      seen.add(info.state);
+      info.closeLoadInfo();
+      info.openTimeToRecover();
+      seen.add(info.state);
+
+      expect(seen, WorkoutSummaryState.values.toSet());
+      expect(WorkoutSummaryState.values, hasLength(10));
+    });
+
+    test('loading while the first read runs', () {
+      final controller = WorkoutSummaryHarness().controller();
+      expect(controller.state, WorkoutSummaryState.loading);
+      expect(controller.status.value, LoadStatus.loading);
+    });
+
+    test('failed when the read throws and nothing loaded', () async {
+      final controller = await _loaded(WorkoutSummaryHarness(detailFail: true));
+      expect(controller.state, WorkoutSummaryState.failed);
+      expect(controller.status.value, LoadStatus.failed);
+      expect(controller.detail.value, isNull);
+    });
+
+    test(
+      'offline without a previous load is failed, with one keeps the detail',
+      () async {
+        final offlineNoLoad = WorkoutSummaryHarness(
+          detailFail: true,
+          connectivity: ConnectivityState()..offline.value = true,
+        );
+        final noLoad = await _loaded(offlineNoLoad);
+        expect(noLoad.state, WorkoutSummaryState.failed);
+
+        final harness = WorkoutSummaryHarness();
+        final controller = await _loaded(harness);
+        expect(controller.state, WorkoutSummaryState.run);
+        harness.connectivity.offline.value = true;
+        expect(controller.state, WorkoutSummaryState.offline);
+        harness.connectivity.offline.value = false;
+        expect(controller.state, WorkoutSummaryState.run);
+      },
+    );
+
+    test('a failed reread keeps the last good detail', () async {
+      final harness = WorkoutSummaryHarness();
+      final controller = await _loaded(harness);
+      final good = controller.detail.value;
+      harness.detailFail = true;
+      await controller.load();
+      expect(controller.detail.value, same(good));
+      expect(controller.state, WorkoutSummaryState.failed);
+    });
+
+    test('no HR readings when avg, max and zones are all absent', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(
+            avgHr: null,
+            maxHr: null,
+            zones: const [],
+          ),
+        ),
+      );
+      expect(controller.state, WorkoutSummaryState.noHrReadings);
+    });
+
+    test('strength wins over rounds and mind', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(
+            sportType: 60,
+            sets: strengthSets(),
+            rounds: hiitRounds(),
+          ),
+        ),
+      );
+      expect(controller.state, WorkoutSummaryState.strength);
+    });
+
+    test('rounds win over mind', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(sportType: 60, rounds: hiitRounds()),
+        ),
+      );
+      expect(controller.state, WorkoutSummaryState.hiitRounds);
+    });
+
+    test('load info and time to recover open and close', () async {
+      final controller = await _loaded(WorkoutSummaryHarness());
+      controller.openLoadInfo();
+      expect(controller.state, WorkoutSummaryState.loadInfo);
+      controller.closeLoadInfo();
+      expect(controller.state, WorkoutSummaryState.run);
+      controller.openTimeToRecover();
+      expect(controller.state, WorkoutSummaryState.timeToRecover);
+      controller.closeTimeToRecover();
+      expect(controller.state, WorkoutSummaryState.run);
+    });
+  });
+
+  group('getters', () {
+    test('served values pass through with their labels', () async {
+      final harness = WorkoutSummaryHarness();
+      final controller = await _loaded(harness);
+
+      expect(controller.sportName, 'Outdoor Running');
+      expect(controller.sportType, 1);
+      expect(controller.distanceM, 6000);
+      expect(controller.durationSec, 2538);
+      expect(controller.splits, hasLength(2));
+      expect(controller.trainingLoad, 8.6);
+      expect(controller.loadUsual, 7.4);
+      expect(controller.trainingEffect, 3.4);
+      expect(controller.trainingEffectLabel, 'Builds');
+      expect(controller.recoveryHours, 22);
+      expect(controller.hrDropBpm, 24);
+      expect(controller.hrDropLabel, 'faster than usual');
+      expect(controller.vo2Max, 46);
+      expect(controller.zones, hasLength(2));
+      expect(controller.compareToLast?.paceDeltaSec, -8);
+      expect(controller.compareLabel, '8 s/km faster');
+      expect(controller.steps, 6120);
+      expect(controller.calories, 412);
+      expect(controller.avgHr, 148);
+      expect(controller.maxHr, 176);
+      expect(controller.elevationGainM, 42);
+      expect(controller.recoveryHoursLeft, 18);
+      expect(controller.recoveryReadyAt, DateTime.utc(2026, 12, 7, 0, 22));
+      verify(() => harness.readNotes.fetchDay(workoutSummaryDayKey)).called(1);
+      verify(
+        () => harness.readRecovery.fetchDay(workoutSummaryDayKey),
+      ).called(1);
+    });
+
+    test('absent labels stay null', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(
+            trainingEffectLabel: null,
+            hrDropLabel: null,
+            compareToLast: const ActivityCompare(
+              id: 'act_00Z',
+              distanceM: 5000,
+              paceDeltaSec: -8,
+            ),
+          ),
+        ),
+      );
+      expect(controller.trainingEffectLabel, isNull);
+      expect(controller.hrDropLabel, isNull);
+      expect(controller.compareLabel, isNull);
+    });
+
+    test('a recovery read failure leaves the recovery values null', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(recoveryFail: true),
+      );
+      expect(controller.state, WorkoutSummaryState.run);
+      expect(controller.recoveryHoursLeft, isNull);
+      expect(controller.recoveryFailed, isTrue);
+    });
+  });
+
+  group('strength rules', () {
+    test('liftedKg sums done sets only and counts are exact', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(sets: strengthSets()),
+        ),
+      );
+      // Squat 8x60 twice plus Bench 8x45; the skipped Row set is out.
+      expect(controller.liftedKg, 1320);
+      expect(controller.setsDone, 3);
+      expect(controller.setsTotal, 4);
+    });
+
+    test('sets group by exercise in order', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(sets: strengthSets()),
+        ),
+      );
+      final groups = controller.exerciseSets;
+      expect(groups.map((group) => group.exercise), [
+        'Squat',
+        'Bench press',
+        'Row',
+      ]);
+      expect(groups.first.sets, hasLength(2));
+      expect(groups.last.sets.single.done, isFalse);
+    });
+  });
+
+  group('HIIT rules', () {
+    test('hardest round is the highest peak', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(rounds: hiitRounds()),
+        ),
+      );
+      expect(controller.hardestRound?.round, 6);
+      expect(controller.hardestRound?.bpm, 181);
+      expect(controller.rounds, hasLength(8));
+    });
+
+    test('a tie picks the lower round number', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(
+            rounds: const [
+              ActivityRound(round: 5, bpm: 181),
+              ActivityRound(round: 3, bpm: 181),
+              ActivityRound(round: 7, bpm: 170),
+            ],
+          ),
+        ),
+      );
+      expect(controller.hardestRound?.round, 3);
+    });
+  });
+
+  group('mind rules', () {
+    test('start, end and lowest come from the series window', () async {
+      final harness = WorkoutSummaryHarness(
+        detail: workoutSummaryDetail(
+          sportType: 60,
+          sportName: 'Yoga',
+          durationSec: 900,
+          avgHr: 68,
+          maxHr: 78,
+          zones: const [],
+        ),
+        samples: mindSamples(),
+      );
+      final controller = await _loaded(harness);
+      expect(controller.state, WorkoutSummaryState.mind);
+      expect(controller.hrStart, 78);
+      expect(controller.hrEnd, 62);
+      expect(controller.hrMin, 59);
+      verify(
+        () => harness.readSeries.fetchHeartRateForDay(workoutSummaryDayKey),
+      ).called(1);
+    });
+
+    test('a failed series read leaves the mind values null', () async {
+      final harness = WorkoutSummaryHarness(
+        detail: workoutSummaryDetail(
+          sportType: 60,
+          sportName: 'Yoga',
+          durationSec: 900,
+          avgHr: 68,
+          maxHr: 78,
+          zones: const [],
+        ),
+        seriesFail: true,
+      );
+      final controller = await _loaded(harness);
+      expect(controller.state, WorkoutSummaryState.mind);
+      expect(controller.hrStart, isNull);
+      expect(controller.hrEnd, isNull);
+      expect(controller.hrMin, isNull);
+      expect(controller.mindSeriesFailed, isTrue);
+    });
+
+    test('a non-mind workout never reads the series', () async {
+      final harness = WorkoutSummaryHarness();
+      await _loaded(harness);
+      verifyNever(() => harness.readSeries.fetchHeartRateForDay(any()));
+    });
+  });
+
+  group('notes', () {
+    test('the note comes from the served slot for the current state', () async {
+      final controller = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(sets: strengthSets()),
+          notes: const {
+            'workouts.summary.strength': 'eight sets done',
+            'workouts.summary.run': 'negative split',
+          },
+        ),
+      );
+      expect(controller.state, WorkoutSummaryState.strength);
+      expect(controller.noteSlot, 'workouts.summary.strength');
+      expect(controller.note, 'eight sets done');
+    });
+
+    test('no slot means no note', () async {
+      final controller = await _loaded(WorkoutSummaryHarness());
+      expect(controller.noteSlot, 'workouts.summary.run');
+      expect(controller.note, isNull);
+    });
+
+    test(
+      'a failed note read leaves the notes null and the screen ready',
+      () async {
+        final controller = await _loaded(
+          WorkoutSummaryHarness(notesFail: true),
+        );
+        expect(controller.state, WorkoutSummaryState.run);
+        expect(controller.note, isNull);
+      },
+    );
+  });
+
+  group('async order', () {
+    test('a stale reply is ignored', () async {
+      final harness = WorkoutSummaryHarness();
+      final gate = Completer<ActivityDetail>();
+      harness.detailGate = gate;
+      final controller = harness.controller();
+      final first = controller.load();
+
+      harness.detailGate = null;
+      harness.detail = workoutSummaryDetail(sportType: 52, sportName: 'Newer');
+      final second = controller.load();
+      await second;
+      expect(controller.sportName, 'Newer');
+
+      gate.complete(workoutSummaryDetail(sportType: 1, sportName: 'Stale'));
+      await first;
+      expect(controller.sportName, 'Newer');
+      expect(controller.state, WorkoutSummaryState.run);
+    });
+
+    test('Retry repeats the same reads', () async {
+      final harness = WorkoutSummaryHarness();
+      final controller = harness.controller();
+      await controller.load();
+      clearInteractions(harness.readActivities);
+      clearInteractions(harness.readNotes);
+      clearInteractions(harness.readRecovery);
+      await controller.load();
+      verify(
+        () => harness.readActivities.fetchDetail(workoutSummaryId),
+      ).called(1);
+      verify(() => harness.readNotes.fetchDay(workoutSummaryDayKey)).called(1);
+      verify(
+        () => harness.readRecovery.fetchDay(workoutSummaryDayKey),
+      ).called(1);
+    });
+  });
+}

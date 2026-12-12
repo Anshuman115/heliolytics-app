@@ -117,10 +117,12 @@ import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.
 import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/sport_chooser_binding.dart';
+import 'package:heliolytics/app/modules/workouts/bindings/workout_summary_binding.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_distance_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_modes_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
+import 'package:heliolytics/app/modules/workouts/views/workout_summary_view.dart';
 import 'package:heliolytics/app/modules/sleep_edit/bindings/adjust_sleep_binding.dart';
 import 'package:heliolytics/app/modules/sleep_edit/bindings/delete_sleep_binding.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/adjust_sleep_view.dart';
@@ -220,6 +222,11 @@ abstract final class AppPages {
       Routes.activityDayPattern,
       () => const ActivityView(),
       binding: ActivityBinding(),
+    ),
+    _page(
+      Routes.workoutSummaryPattern,
+      () => const WorkoutSummaryView(),
+      binding: WorkoutSummaryBinding(),
     ),
     _page(Routes.bodyPattern, () => const BodyView(), binding: BodyBinding()),
     _page(

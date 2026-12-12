@@ -18,6 +18,7 @@ abstract final class TdIcons {
   static const IconData arrowLeftRight = LucideIcons.arrowLeftRight;
   static const IconData arrowRight = LucideIcons.arrowRight;
   static const IconData arrowRightLeft = LucideIcons.arrowRightLeft;
+  static const IconData arrowUp = LucideIcons.arrowUp;
   static const IconData arrowUpRight = LucideIcons.arrowUpRight;
   static const IconData audioWaveform = LucideIcons.audioWaveform;
   static const IconData award = LucideIcons.award;
