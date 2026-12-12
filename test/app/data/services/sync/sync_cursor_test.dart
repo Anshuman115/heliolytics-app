@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heliolytics/app/core/errors/protocol_exception.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
@@ -12,19 +13,33 @@ import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 
 import 'sync_fetcher_test.dart' show FakeBand;
 
+const Object _absent = Object();
+
 void main() {
   final now = DateTime.utc(2026, 7, 26, 12);
   const overlap = Duration(minutes: syncCoverageOverlapMinutes);
   final mark = DateTime.utc(2026, 7, 26, 9, 30, 42);
 
-  SyncCoverage coverage(Map<String, DateTime?> extra) => SyncCoverage(
-    hasData: true,
-    dataThrough: now,
-    types: {
-      for (final code in SyncCoverage.measuredTypeCodes) code: null,
-      ...extra,
-    },
-  );
+  /// [rows] by part key, split as the server sends them: measured types
+  /// (except 0x46) in `types`, everything else in `cursors`.
+  SyncCoverage coverage(Map<String, DateTime?> rows) {
+    bool inTypes(String key) =>
+        SyncCoverage.measuredTypeCodes.contains(key) &&
+        key != SyncCoverage.cursorOnlyMeasuredCode;
+    return SyncCoverage(
+      hasData: true,
+      dataThrough: now,
+      types: {
+        for (final code in SyncCoverage.measuredTypeCodes) code: null,
+        for (final e in rows.entries)
+          if (inTypes(e.key)) e.key: e.value,
+      },
+      cursors: {
+        for (final e in rows.entries)
+          if (!inTypes(e.key) && e.value != null) e.key: e.value!,
+      },
+    );
+  }
 
   group('plan', () {
     test(
@@ -74,37 +89,146 @@ void main() {
   });
 
   group('coverage model', () {
-    Map<String, dynamic> json(Map<String, Object?> extra) => {
+    Map<String, dynamic> json({Object? cursors = _absent}) => {
       'hasData': true,
-      'types': {
+      'types': <String, Object?>{
         for (final code in SyncCoverage.measuredTypeCodes) code: null,
-        ...extra,
       },
+      if (!identical(cursors, _absent)) 'cursors': cursors,
     };
 
-    test('parses cursors of raw-only types and channel jobs', () {
+    test('parses cursors of raw-only types, 0x46 and channel jobs', () {
       final parsed = SyncCoverage.fromJson(
-        json({
-          '0x26': '2026-07-26T09:30:42Z',
-          'ch0001_08': '2026-07-26T10:00:00+05:30',
-        }),
+        json(
+          cursors: {
+            '0x26': '2026-07-26T09:30:42Z',
+            '0x46': '2026-07-26T10:00:00Z',
+            'ch0001_08': '2026-07-26T10:00:00+05:30',
+          },
+        ),
       );
 
-      expect(parsed.types['0x26'], mark);
-      expect(parsed.types['ch0001_08'], DateTime.utc(2026, 7, 26, 4, 30));
+      expect(parsed.cursors['0x26'], mark);
+      expect(parsed.cursors['0x46'], DateTime.utc(2026, 7, 26, 10));
+      expect(parsed.cursors['ch0001_08'], DateTime.utc(2026, 7, 26, 4, 30));
+      expect(parsed.types.keys, unorderedEquals(SyncCoverage.measuredTypeCodes));
+      expect(parsed.types['0x46'], isNull);
     });
 
-    test('the raw-only and job rows may be absent', () {
+    test('cursors may be absent or empty', () {
+      expect(SyncCoverage.fromJson(json()).cursors, isEmpty);
+      expect(SyncCoverage.fromJson(json(cursors: <String, dynamic>{})).cursors, isEmpty);
+    });
+
+    test('an unknown key in types is ignored', () {
+      final body = json();
+      (body['types'] as Map<String, Object?>)['0xEE'] = 'not even a time';
+
+      final parsed = SyncCoverage.fromJson(body);
+
+      expect(parsed.types.containsKey('0xEE'), isFalse);
+    });
+
+    test('a malformed cursor value is a protocol error', () {
+      for (final bad in <Object?>[
+        'yesterday',
+        '2026-07-26',
+        '2026-07-26T09:30:42',
+        42,
+        null,
+      ]) {
+        expect(
+          () => SyncCoverage.fromJson(json(cursors: {'0x26': bad})),
+          throwsA(isA<ProtocolException>()),
+          reason: '$bad',
+        );
+      }
       expect(
-        SyncCoverage.fromJson(json({})).types.containsKey('0x26'),
-        isFalse,
+        () => SyncCoverage.fromJson(json(cursors: ['0x26'])),
+        throwsA(isA<ProtocolException>()),
       );
     });
 
-    test('an unknown key is a protocol error', () {
+    test('a malformed mark in types is a protocol error', () {
+      final body = json();
+      (body['types'] as Map<String, Object?>)['0x01'] = 'soon';
+
       expect(
-        () => SyncCoverage.fromJson(json({'0xEE': null})),
-        throwsA(anything),
+        () => SyncCoverage.fromJson(body),
+        throwsA(isA<ProtocolException>()),
+      );
+    });
+  });
+
+  group('cursors drive the plan', () {
+    test('0x46 resumes from its cursor while types.0x46 is null', () {
+      final cov = SyncCoverage(
+        hasData: true,
+        types: {for (final c in SyncCoverage.measuredTypeCodes) c: null},
+        cursors: {'0x46': mark},
+      );
+
+      final plan = SyncWindow.plan(coverage: cov, now: now);
+
+      expect(cov.types['0x46'], isNull);
+      expect(SyncWindow.sinceForType(plan, '0x46'), mark.subtract(overlap));
+    });
+
+    test('a raw-only type and a channel job resume from cursors', () {
+      final cov = SyncCoverage(
+        hasData: true,
+        types: {for (final c in SyncCoverage.measuredTypeCodes) c: null},
+        cursors: {'0x26': mark, 'ch0049_08': mark},
+      );
+
+      final plan = SyncWindow.plan(
+        coverage: cov,
+        jobParts: const ['ch0049_08', 'ch0049_0C'],
+        now: now,
+      );
+
+      expect(SyncWindow.sinceForType(plan, '0x26'), mark.subtract(overlap));
+      expect(SyncWindow.sinceForJob(plan, 'ch0049_08'), mark.subtract(overlap));
+      expect(SyncWindow.sinceForJob(plan, 'ch0049_0C'), historyStart);
+    });
+
+    test('a measured type ignores a cursor of the same key', () {
+      final other = mark.add(const Duration(hours: 1));
+      final cov = SyncCoverage(
+        hasData: true,
+        types: {
+          for (final c in SyncCoverage.measuredTypeCodes) c: null,
+          '0x01': mark,
+        },
+        cursors: {'0x01': other},
+      );
+
+      final plan = SyncWindow.plan(coverage: cov, now: now);
+
+      expect(SyncWindow.sinceForType(plan, '0x01'), mark.subtract(overlap));
+    });
+
+    test('a malformed cursor fails the read, so the plan backfills 20 days', () {
+      final read = () {
+        try {
+          return SyncCoverage.fromJson({
+            'hasData': true,
+            'types': {
+              for (final c in SyncCoverage.measuredTypeCodes) c: null,
+            },
+            'cursors': {'0x26': 'soon'},
+          });
+        } on ProtocolException {
+          return null;
+        }
+      }();
+
+      final plan = SyncWindow.plan(coverage: read, now: now);
+
+      expect(read, isNull);
+      expect(
+        SyncWindow.sinceForType(plan, '0x26'),
+        now.subtract(const Duration(days: initialSyncBackfillDays)),
       );
     });
   });
