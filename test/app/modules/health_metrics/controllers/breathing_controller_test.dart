@@ -185,7 +185,7 @@ void main() {
     expect(controller.pageState, BreathingPageState.offline);
     expect(controller.perHour, 4.2);
     expect(controller.note, isNull);
-    expect(controller.savedCopyClock, '09:40');
+    expect(controller.savedCopyClock, '21:02');
   });
 
   test('a failed note read leaves the note empty', () async {

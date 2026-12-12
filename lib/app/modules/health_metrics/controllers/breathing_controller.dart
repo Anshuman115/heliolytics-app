@@ -168,6 +168,10 @@ class BreathingController extends GetxController {
   int get nightsAboveBand =>
       bars.where((bar) => bar.zone == NormalZone.high).length;
 
+  /// True when the phone reports no network; the failed notice reads it to
+  /// pick its line.
+  bool get phoneOffline => _connectivity.offline.value;
+
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;

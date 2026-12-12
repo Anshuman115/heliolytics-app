@@ -2046,7 +2046,7 @@ class BreathingFixture {
           nights7: [
             BreathingNight(dayKey: '2026-11-24', perHour: 3.9),
             BreathingNight(dayKey: '2026-11-26', perHour: 4.6),
-            BreathingNight(dayKey: '2026-11-29', perHour: 3.3),
+            BreathingNight(dayKey: '2026-11-28', perHour: 3.3),
           ],
         ),
         note: note,
@@ -2054,12 +2054,18 @@ class BreathingFixture {
 
   factory BreathingFixture.failed() => BreathingFixture._(failing: true);
 
+  /// A failed read with the phone offline: the notice names the connection.
+  factory BreathingFixture.failedOffline() => BreathingFixture._(
+    failing: true,
+    offlineAt: healthIst(21, 2),
+  );
+
   factory BreathingFixture.loading() => BreathingFixture._(pending: true);
 
-  /// The saved copy from 09:40, with the frame's 4.2.
+  /// The saved copy from 21:02, with the frame's 4.2.
   factory BreathingFixture.offline() {
     final fixture = BreathingFixture.inBand(note: null);
-    return BreathingFixture._(day: fixture.day, offlineAt: healthIst(9, 40));
+    return BreathingFixture._(day: fixture.day, offlineAt: healthIst(21, 2));
   }
 
   /// A failed note read on an otherwise loaded day.
@@ -2104,7 +2110,8 @@ class BreathingFixture {
       when(() => health.fetchBreathing(any())).thenAnswer((_) async => day!);
     }
     final saved = offlineAt;
-    if (saved != null) connectivity.markSavedCopy(saved);
+    if (saved != null && !failing) connectivity.markSavedCopy(saved);
+    if (saved != null && failing) connectivity.offline.value = true;
     final controller = BreathingController(
       dayKey: healthDayKey,
       healthMetrics: health,

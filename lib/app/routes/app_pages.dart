@@ -87,6 +87,7 @@ import 'package:heliolytics/app/modules/health_metrics/bindings/time_to_recover_
 import 'package:heliolytics/app/modules/health_metrics/bindings/distance_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/night_vitals_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/recovery_contributors_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/breathing_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/vo2_max_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/your_normal_binding.dart';
@@ -104,6 +105,7 @@ import 'package:heliolytics/app/modules/health_metrics/views/night_vitals_view.d
 import 'package:heliolytics/app/modules/health_metrics/views/recovery_contributors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/vo2_max_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/breathing_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
@@ -299,6 +301,11 @@ abstract final class AppPages {
       Routes.healthHabitAge,
       () => const HabitAgeView(),
       binding: HabitAgeBinding(),
+    ),
+    _page(
+      Routes.healthBreathing,
+      () => const BreathingView(),
+      binding: BreathingBinding(),
     ),
     _page(
       Routes.editToday,
