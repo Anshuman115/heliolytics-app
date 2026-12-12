@@ -278,4 +278,56 @@ void main() {
     expect(parts[0].catalog.chunked.map((e) => e.code), ['0x01', '0x2E']);
     expect(parts[1].catalog.chunked.map((e) => e.code), ['0x13']);
   });
+
+  group('workout pair marks', () {
+    DumpEntry withMark(String code, int bytes) => DumpEntry(
+      code: code,
+      status: DumpStatus.ok,
+      samples: 0,
+      bytes: bytes,
+      file: '${code}_raw.bin',
+      cursor: _at(10),
+    );
+
+    Map<String, DateTime?> marks(List<SyncPayload> parts) => {
+      for (final part in parts)
+        for (final entry in part.catalog.chunked) entry.code: entry.cursor,
+    };
+
+    test('0x05 and 0x06 move to the same part, each keeping its mark', () {
+      final payload = _payload(
+        sizes: {'0x01': 60, '0x05': 30, '0x06': 30},
+        chunked: [
+          _entry('0x01', bytes: 60),
+          withMark('0x05', 30),
+          withMark('0x06', 30),
+        ],
+      );
+
+      final parts = splitForUpload(payload, budgetBytes: 100);
+
+      expect(parts, hasLength(2));
+      expect(parts[0].rawByCode.keys, ['0x01']);
+      expect(parts[1].rawByCode.keys, ['0x05', '0x06']);
+      expect(marks(parts)['0x05'], _at(10));
+      expect(marks(parts)['0x06'], _at(10));
+    });
+
+    test('a pair too big for one part withholds both marks', () {
+      final payload = _payload(
+        sizes: {'0x05': 70, '0x06': 70},
+        chunked: [withMark('0x05', 70), withMark('0x06', 70)],
+      );
+
+      final parts = splitForUpload(payload, budgetBytes: 100);
+
+      expect(parts, hasLength(2));
+      expect(marks(parts), {'0x05': isNull, '0x06': isNull});
+      for (final part in parts) {
+        for (final entry in part.catalog.chunked) {
+          expect(entry.toJson().containsKey('cursor'), isFalse);
+        }
+      }
+    });
+  });
 }

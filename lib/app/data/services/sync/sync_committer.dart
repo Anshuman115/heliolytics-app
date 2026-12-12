@@ -37,6 +37,15 @@ class UploadRefused extends UploadAttempt {
   final bool needsSettings;
 }
 
+/// The server refused the request itself: 422 `invalid_catalog` or a 400
+/// malformed multipart. No type in it counts as stored, and the same bytes
+/// are never sent again.
+class UploadRequestRejected extends UploadAttempt {
+  const UploadRequestRejected(this.error);
+
+  final ApiException error;
+}
+
 class SyncCommitter {
   SyncCommitter({required this.repository});
 
@@ -55,6 +64,7 @@ class SyncCommitter {
       );
     } catch (e) {
       syncLog('✗ cloud upload failed: ${friendlyError(e).message}', error: e);
+      if (_requestLevel(e)) return UploadRequestRejected(e as ApiException);
       return UploadRefused(
         e,
         retryable: _retryable(e),
@@ -65,8 +75,18 @@ class SyncCommitter {
     for (final warning in result.warnings) {
       syncLog('• $warning');
     }
+    for (final type in result.types.values) {
+      for (final warning in type.warnings) {
+        syncLog('• ${type.code}: $warning');
+      }
+    }
     return UploadAccepted(result);
   }
+
+  static bool _requestLevel(Object error) =>
+      error is ApiException &&
+      error.type == ApiFailureType.clientError &&
+      (error.statusCode == 400 || error.statusCode == 422);
 
   /// A deterministic answer cannot be fixed by sending the same bytes again.
   static bool _retryable(Object error) {
@@ -100,9 +120,12 @@ class SyncCommitter {
       statuses.add('${type.code} ${type.status.wire}');
     }
     final partial = result.complete ? '' : ', partial';
+    final rejected = result.rejectedCodes.isEmpty
+        ? ''
+        : ', rejected ${result.rejectedCodes.join(' ')}';
     final dropped = result.droppedRows > 0
         ? ', ${result.droppedRows} dropped'
         : '';
-    return '${statuses.join(', ')}$partial$dropped';
+    return '${statuses.join(', ')}$partial$rejected$dropped';
   }
 }

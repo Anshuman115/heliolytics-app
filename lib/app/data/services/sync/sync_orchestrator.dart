@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/health/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
+import 'package:heliolytics/app/data/services/sync/pending_upload_store.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -24,8 +27,11 @@ final syncOrchestratorServiceProvider = Provider<SyncOrchestratorService>((
     fetchCoverage: () => ref.read(syncCoverageFetcherProvider)(),
     repository: () => ref.read(cloudSyncRepositoryProvider),
     afterUpload: () => ref.read(healthDataRefreshCoordinatorProvider).afterSync(),
+    pendingStore: ref.read(pendingUploadStoreProvider),
     invalidation: ref.read(pendingUploadInvalidationProvider),
   );
+  // An upload frozen before the last restart is waiting again from here on.
+  unawaited(service.restorePending());
   ref.onDispose(() => service.onDelete());
   return service;
 });
