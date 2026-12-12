@@ -216,6 +216,7 @@ void main() {
     await fetchSession(client: client, deviceMac: 'AA:BB', plan: plan);
     expect(client.requested, unorderedEquals([
       0x01, 0x0D, 0x13, 0x25, 0x26, 0x2E, 0x38, 0x46, 0x48, 0x49,
+      0x4C, 0x55, 0x57,
     ]));
     expect(client.exchanges.map((r) => r.code), [0x05, 0x06, 0x05]);
   });

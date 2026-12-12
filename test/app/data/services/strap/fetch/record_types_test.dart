@@ -22,6 +22,7 @@ void main() {
       0x46,
       0x3D,
       0x4A,
+      0x4C,
       0x57,
       0x58,
       0x4E,
@@ -47,7 +48,10 @@ void main() {
       0x0D,
       0x38,
       0x46,
+      0x4C,
+      0x57,
       0x2E,
+      0x55,
     ]);
     final produced = productionRecordTypes.map((type) => type.code).toList();
     for (var i = 1; i < produced.length; i++) {

@@ -20,6 +20,10 @@ enum RecordLayout {
   /// Fixed-size records whose first four bytes are a Unix timestamp (LE).
   epochStamped,
 
+  /// Blocks of `start ts u32, count u16, count bpm bytes`, one byte per
+  /// second; 0xFF slots are padding (0x57).
+  perSecondBlocks,
+
   /// Protobuf workout summaries. One can straddle a page boundary, so paging
   /// parses the whole stream received so far.
   workoutSummary,
@@ -226,7 +230,19 @@ final List<StrapRecordType> strapRecordTypes = [
     stride: 6,
   ),
   StrapRecordType(0x4A, 'HRV trend — not fetched'),
-  StrapRecordType(0x57, 'RR blocks — not fetched (~1.8 MB)'),
+  StrapRecordType(
+    0x4C,
+    'Per-second HR, 5 B records - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 5,
+  ),
+  StrapRecordType(
+    0x57,
+    'Per-second HR blocks - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.perSecondBlocks,
+  ),
   StrapRecordType(0x58, 'Raw PPG dump — not fetched'),
   StrapRecordType(0x4E, 'Sleep segments — unparsed'),
   StrapRecordType(0x2C, 'Device metadata — not fetched (rejected)'),
@@ -238,7 +254,13 @@ final List<StrapRecordType> strapRecordTypes = [
     stride: 8,
   ),
   StrapRecordType(0x02, 'Manual HR — not fetched (empty on device)'),
-  StrapRecordType(0x55, 'RR intervals — not fetched (~9 MB)'),
+  StrapRecordType(
+    0x55,
+    'Per-second HR, older form - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 5,
+  ),
   StrapRecordType(0x07, 'Debug logs — not fetched (~20 MB firmware log)'),
 ];
 

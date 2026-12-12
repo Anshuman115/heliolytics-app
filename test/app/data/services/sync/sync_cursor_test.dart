@@ -194,6 +194,106 @@ void main() {
     });
   });
 
+  group('per-second heart rate cursors', () {
+    final t0 = DateTime.utc(2026, 7, 26, 8);
+    List<int> u32(DateTime t) {
+      final s = t.millisecondsSinceEpoch ~/ 1000;
+      return [for (var i = 0; i < 4; i++) (s >> (8 * i)) & 0xff];
+    }
+
+    final anchors = [SyncPageAnchor(byteOffset: 0, roundStart: t0)];
+
+    test('0x57: last real sample after 0xFF trim, plus 1 s', () {
+      final raw = Uint8List.fromList([
+        ...u32(t0),
+        4,
+        0,
+        60,
+        61,
+        0xff,
+        0xff,
+        ...u32(t0.add(const Duration(minutes: 5))),
+        2,
+        0,
+        0xff,
+        0xff,
+      ]);
+
+      expect(
+        nextCursorFor(strapRecordType(0x57)!, raw, anchors),
+        t0.add(const Duration(seconds: 2)),
+      );
+    });
+
+    test('0x57: a later page is read from its own anchor offset', () {
+      final first = [...u32(t0), 1, 0, 60];
+      final second = [...u32(t0.add(const Duration(hours: 1))), 2, 0, 70, 71];
+      final raw = Uint8List.fromList([...first, ...second]);
+
+      expect(
+        nextCursorFor(strapRecordType(0x57)!, raw, [
+          anchors.single,
+          SyncPageAnchor(
+            byteOffset: first.length,
+            roundStart: t0.add(const Duration(hours: 1)),
+          ),
+        ]),
+        t0.add(const Duration(hours: 1, seconds: 2)),
+      );
+    });
+
+    for (final code in [0x4C, 0x55]) {
+      test('0x${code.toRadixString(16)}: last record ts plus 1 s', () {
+        final raw = Uint8List.fromList([
+          ...u32(t0),
+          60,
+          ...u32(t0.add(const Duration(seconds: 9))),
+          61,
+        ]);
+
+        expect(
+          nextCursorFor(strapRecordType(code)!, raw, anchors),
+          t0.add(const Duration(seconds: 10)),
+        );
+      });
+    }
+
+    test(
+      'a complete 0x57 transfer puts the cursor on its catalog entry',
+      () async {
+        final raw = [...u32(t0), 2, 0, 60, 61];
+        final payload = await fetchSession(
+          client: FakeBand(bytesByCode: {0x57: raw}, segments: anchors),
+          deviceMac: null,
+          plan: SyncWindowPlan(
+            perTypeSince: {
+              for (final code in productionFetchTypeCodes) code: t0,
+            },
+            logLines: const [],
+          ),
+        );
+        final e = payload.catalog.chunked.firstWhere((e) => e.code == '0x57');
+
+        expect(e.file, '0x57_raw.bin');
+        expect(e.cursor, t0.add(const Duration(seconds: 2)));
+        expect(payload.rawByCode['0x57'], raw);
+      },
+    );
+
+    test('each type resumes from its own coverage row, less the overlap', () {
+      final rows = {
+        '0x4C': DateTime.utc(2026, 7, 26, 9),
+        '0x57': DateTime.utc(2026, 7, 26, 10),
+        '0x55': DateTime.utc(2026, 7, 26, 11),
+      };
+      final plan = SyncWindow.plan(coverage: coverage(rows), now: now);
+
+      for (final e in rows.entries) {
+        expect(SyncWindow.sinceForType(plan, e.key), e.value.subtract(overlap));
+      }
+    });
+  });
+
   test('keep-cursor and single-START types never produce a cursor', () {
     for (final code in [...keepCursorTypes, ...singleStartTypes]) {
       expect(

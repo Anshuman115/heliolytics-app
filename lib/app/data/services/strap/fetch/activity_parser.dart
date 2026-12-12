@@ -29,6 +29,7 @@ class ActivityParser {
         type.stride,
         header: type.header,
       ),
+      RecordLayout.perSecondBlocks => _lastBlockSample(page),
       RecordLayout.opaque => null,
     };
   }
@@ -61,6 +62,31 @@ class ActivityParser {
       }
     }
     return last;
+  }
+
+  /// Time of the last real sample of a 0x57 page: the latest block second
+  /// whose bpm byte is not 0xFF padding. A block cut short ends the scan.
+  static DateTime? _lastBlockSample(Uint8List raw) {
+    const header = 6;
+    var best = 0;
+    var offset = 0;
+    while (offset + header <= raw.length) {
+      final data = ByteData.sublistView(raw, offset, offset + header);
+      final sec = data.getUint32(0, Endian.little);
+      final count = data.getUint16(4, Endian.little);
+      final end = offset + header + count;
+      if (end > raw.length) break;
+      if (sec >= 1577836800) {
+        for (var i = count - 1; i >= 0; i--) {
+          if (raw[offset + header + i] == 0xFF) continue;
+          if (sec + i > best) best = sec + i;
+          break;
+        }
+      }
+      offset = end;
+    }
+    if (best == 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(best * 1000, isUtc: true);
   }
 
   static DateTime? _lastWorkoutTime(Uint8List raw) {
