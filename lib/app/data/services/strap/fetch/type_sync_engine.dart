@@ -9,8 +9,9 @@ import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/huami_time.dart';
 
-/// Types whose payload may be smaller than the START size (ticket 123).
-const Set<int> startSizeExemptTypes = {60, 80, 84};
+/// Types whose payload may be smaller than the START size (ticket 123), and
+/// 0x0D, whose pages can mix record sizes (ticket 121).
+const Set<int> startSizeExemptTypes = {60, 80, 84, 0x0D};
 
 /// Huami activity-fetch over plaintext GATT (control 0x0004, data 0x0005).
 /// Protocol: [0x01,type]+HuamiTime → meta reply [0x10,0x01,status,expected,date]

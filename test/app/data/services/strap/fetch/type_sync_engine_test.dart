@@ -1723,7 +1723,7 @@ void main() {
       fakeAsync((async) {
         final logs = <String>[];
         final engine = TypeSyncEngine((_) async {}, log: logs.add);
-        final fetched = _capture(_fetch(engine, 0x0D, since));
+        final fetched = _capture(_fetch(engine, 0x46, since));
         engine.onControl(_startReply(expected: 4, start: since));
         engine.onData(Uint8List.fromList([0, ...List.filled(6, 1)]));
         engine.onControl(done);

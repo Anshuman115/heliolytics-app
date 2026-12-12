@@ -286,4 +286,61 @@ void main() {
       expect(run.rounds, hasLength(1));
     });
   });
+
+  // Ticket 121: 0x0D records are cut by their version byte.
+  group('0x0D PAI pages', () {
+    const sizes = {1: 69, 2: 97, 3: 97, 4: 99, 5: 102};
+    List<int> pai(int version, DateTime t) => [
+      version,
+      ..._u32(t),
+      ...List.filled(sizes[version]! - 5, 0x22),
+    ];
+
+    test('three pages are fetched in one sync, each next START the last '
+        'record time + 1 s', () {
+      fakeAsync((async) {
+        final run = _Run(async, 0x0D, since);
+        final one = pai(5, at(0));
+        final two = pai(5, at(86400));
+        final three = pai(5, at(172800));
+
+        run.page(since, one);
+        run.page(at(1), two);
+        run.page(at(86401), three);
+        run.empty(at(172801));
+
+        final result = run.result!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, [...one, ...two, ...three]);
+        expect(result.roundSegments, hasLength(3));
+        expect(run.rounds.map((r) => r.split('from ').last), [
+          since.toIso8601String(),
+          at(1).toIso8601String(),
+          at(86401).toIso8601String(),
+          at(172801).toIso8601String(),
+        ]);
+      });
+    });
+
+    test('a mixed-version page is kept whole and paged by its last record', () {
+      fakeAsync((async) {
+        final run = _Run(async, 0x0D, since);
+        final page = [
+          ...pai(1, at(0)),
+          ...pai(2, at(100)),
+          ...pai(3, at(200)),
+          ...pai(4, at(300)),
+          ...pai(5, at(400)),
+        ];
+
+        run.page(since, page);
+        run.empty(at(401));
+
+        final result = run.result!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, page);
+        expect(run.rounds.last, endsWith('from ${at(401).toIso8601String()}'));
+      });
+    });
+  });
 }

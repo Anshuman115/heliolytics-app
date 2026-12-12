@@ -32,6 +32,7 @@ class ActivityParser {
       ),
       RecordLayout.perSecondBlocks => _lastBlockSample(page),
       RecordLayout.workoutEffect => _effectTime(page, roundStart),
+      RecordLayout.versionedEpoch => _lastVersionedTime(page),
       RecordLayout.opaque => null,
     };
   }
@@ -96,6 +97,36 @@ class ActivityParser {
     }
     if (best == 0) return null;
     return DateTime.fromMillisecondsSinceEpoch(best * 1000, isUtc: true);
+  }
+
+  static const Map<int, int> _paiRecordSize = {
+    1: 69,
+    2: 97,
+    3: 97,
+    4: 99,
+    5: 102,
+  };
+
+  /// Time of the last whole record of a 0x0D page. Each record's size comes
+  /// from its own version byte, so a mixed-version page reads through. An
+  /// unknown version or a cut-short record ends the scan.
+  static DateTime? _lastVersionedTime(Uint8List raw) {
+    var offset = 0;
+    DateTime? last;
+    while (offset + 5 <= raw.length) {
+      final size = _paiRecordSize[raw[offset]];
+      if (size == null || offset + size > raw.length) break;
+      final sec = ByteData.sublistView(
+        raw,
+        offset + 1,
+        offset + 5,
+      ).getUint32(0, Endian.little);
+      if (sec >= 1577836800) {
+        last = DateTime.fromMillisecondsSinceEpoch(sec * 1000, isUtc: true);
+      }
+      offset += size;
+    }
+    return last;
   }
 
   /// Later of the START header time and the workout end (field 26 when

@@ -528,6 +528,28 @@ void main() {
     });
   });
 
+  test('0x0D cursor is the last record time + 1 s for every version', () {
+    final t = DateTime.utc(2026, 7, 26, 8);
+    final sec = t.millisecondsSinceEpoch ~/ 1000;
+    final ts = [for (var i = 0; i < 4; i++) (sec >> (8 * i)) & 0xff];
+    const sizes = {1: 69, 2: 97, 3: 97, 4: 99, 5: 102};
+    for (final e in sizes.entries) {
+      final raw = Uint8List.fromList([
+        e.key,
+        ...ts,
+        ...List.filled(e.value - 5, 0),
+      ]);
+
+      expect(
+        nextCursorFor(strapRecordType(0x0D)!, raw, [
+          SyncPageAnchor(byteOffset: 0, roundStart: t),
+        ]),
+        t.add(const Duration(seconds: 1)),
+        reason: 'v${e.key}',
+      );
+    }
+  });
+
   test('keep-cursor and single-START types never produce a cursor', () {
     for (final code in [
       ...keepCursorTypes,
