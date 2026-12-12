@@ -117,9 +117,8 @@ class TodayStressBar {
   bool get isEmpty => value == null;
 }
 
-/// The live workout the during moment draws. Ticket 091 feeds this from
-/// WorkoutRecorderService; until that service exists
-/// [TodayController.liveWorkout] stays null and the moment is never `during`.
+/// The live workout Today's live card draws (ticket 093), read from
+/// WorkoutRecorderService; null while no workout records.
 class TodayLiveWorkout {
   const TodayLiveWorkout({
     required this.sportName,

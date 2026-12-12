@@ -265,6 +265,9 @@ class _Choice extends StatelessWidget {
 
 /// The compact check-in row an answer older than 90 minutes turns into.
 class TodayCheckInDone extends StatelessWidget {
+  /// The answered row's opacity in Pen.
+  static const double dimmedOpacity = 0.55;
+
   const TodayCheckInDone({
     super.key,
     required this.score,
@@ -281,31 +284,35 @@ class TodayCheckInDone extends StatelessWidget {
         ? ''
         : '${TodayCheckInCopy.scaleLabel(score!)}'
               '${answeredAt == null ? '' : ' · ${TodayCheckInCopy.clock(answeredAt!)}'}';
-    return TodayCard(
-      height: TdSize.sp18 + TdSize.sp20 + TdSize.sp1,
-      padding: const EdgeInsets.symmetric(
-        vertical: TdSize.sp12,
-        horizontal: TdSize.sp14,
-      ),
-      stretch: false,
-      children: [
-        Row(
-          spacing: TdSize.sp8,
-          children: [
-            Icon(TdIcons.smile, size: TdSize.sp14, color: td.acx),
-            const TodayCaption(TodayCheckInCopy.youFeltCaption),
-            const Spacer(),
-            Text(
-              value,
-              style: todaySans(
-                size: TdSize.fsSm,
-                weight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ],
+    // Pen dims the answered row to 55 %.
+    return Opacity(
+      opacity: dimmedOpacity,
+      child: TodayCard(
+        height: TdSize.sp18 + TdSize.sp20 + TdSize.sp1,
+        padding: const EdgeInsets.symmetric(
+          vertical: TdSize.sp12,
+          horizontal: TdSize.sp14,
         ),
-      ],
+        stretch: false,
+        children: [
+          Row(
+            spacing: TdSize.sp8,
+            children: [
+              Icon(TdIcons.smile, size: TdSize.sp14, color: td.acx),
+              const TodayCaption(TodayCheckInCopy.youFeltCaption),
+              const Spacer(),
+              Text(
+                value,
+                style: todaySans(
+                  size: TdSize.fsSm,
+                  weight: TdWeight.fwBold,
+                  color: td.ink,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

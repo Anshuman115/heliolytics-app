@@ -143,6 +143,12 @@ void main() {
           unit: 'bpm',
           atRest: true,
         ),
+        Nudge(
+          id: 'ndg_stress',
+          type: 'highStress',
+          at: istAt(11, 20),
+          value: 82,
+        ),
       ],
     ),
   });
