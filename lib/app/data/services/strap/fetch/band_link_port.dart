@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_advertised_types.dart';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_bits.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 
 /// Why a type fetch ended. Only [complete] means the strap's data for the type
 /// was fully received and accepted.
@@ -70,6 +71,9 @@ abstract class BandLinkPort {
   });
 
   int? get batteryPercent;
+
+  /// Every query reply of this connection so far, in receipt order.
+  List<ProbeEntry> get probeEntries;
 
   /// The feature bits the strap reported this connection, or null when the
   /// ask failed.

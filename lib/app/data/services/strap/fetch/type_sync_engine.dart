@@ -251,6 +251,7 @@ class TypeSyncEngine {
         );
       }
       job.roundStart = roundStart;
+      job.startReply = Uint8List.fromList(p);
       if (p.length > _compressionFlagOffset) {
         final flag = p[_compressionFlagOffset];
         job.compressed = flag == 0x01;
@@ -394,10 +395,7 @@ class TypeSyncEngine {
     job.firstRoundStart ??= job.roundStart;
     if (page.isNotEmpty) {
       job.segments.add(
-        SyncPageAnchor(
-          byteOffset: job.allRaw.length,
-          roundStart: job.roundStart,
-        ),
+        _anchorFor(job, wireLength),
       );
     }
     job.allRaw.add(page);
@@ -429,6 +427,25 @@ class TypeSyncEngine {
       return;
     }
     _closeWith(job, TypeFetchOutcome.complete);
+  }
+
+  /// The page anchor for the page just accepted: its place in the blob and
+  /// the START reply facts the bytes cannot show.
+  static SyncPageAnchor _anchorFor(_FetchJob job, int wireLength) {
+    final start = job.startReply;
+    return SyncPageAnchor(
+      byteOffset: job.allRaw.length,
+      roundStart: job.roundStart,
+      status: start[2],
+      size: job.expected,
+      headerTime: job.roundStart,
+      tzQuarterHours: start[14].toSigned(8),
+      expansionHex: start.length > _compressionFlagOffset
+          ? _hex(Uint8List.sublistView(start, _compressionFlagOffset))
+          : '',
+      compressed: job.compressed,
+      wireSize: wireLength,
+    );
   }
 
   void _finish(String reason, TypeFetchOutcome outcome) {
@@ -499,6 +516,9 @@ class _FetchJob {
 
   /// Whether this page's START reply flagged its bytes as zlib.
   bool compressed = false;
+
+  /// The START reply of the page being fetched; set once it parsed.
+  Uint8List startReply = Uint8List(0);
   Timer? window;
   Timer? idle;
   int failures = 0;

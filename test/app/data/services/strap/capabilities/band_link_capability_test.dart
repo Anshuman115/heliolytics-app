@@ -85,8 +85,8 @@ void main() {
       expect(link.requests.single.endpoint, strapFeatureEndpoint);
       expect(link.requests.single.payload, [0x01]);
       expect(link.requests.single.encrypt, isFalse);
-      expect(link.capabilityReplies, hasLength(1));
-      expect(link.capabilityReplies.single.first, 0x02);
+      expect(link.probeEntries.map((e) => e.kind), ['feature_blob']);
+      expect(link.probeEntries.single.bytes.first, 0x02);
       expect(logs, contains(contains('feature bits: version 1')));
     });
 
@@ -107,7 +107,9 @@ void main() {
 
       expect(await link.readFeatureBits(), isNull);
       expect(link.featureBits, isNull);
-      expect(link.capabilityReplies, isEmpty);
+      // A failed ask is kept as an entry with no bytes.
+      expect(link.probeEntries.single.kind, 'feature_blob');
+      expect(link.probeEntries.single.bytes, isEmpty);
       expect(logs, contains(contains('feature bits unknown')));
     });
 
@@ -119,17 +121,17 @@ void main() {
       expect(link.featureBits, isNotNull);
       expect(link.featureBits!.version, 2);
       expect(link.featureBits!.bit(2, 0), isTrue);
-      expect(link.capabilityReplies, hasLength(1));
-      expect(link.capabilityReplies.single.first, 0x03);
+      expect(link.probeEntries.single.kind, 'feature_blob');
+      expect(link.probeEntries.single.bytes.first, 0x03);
     });
 
-    test('a push with a short blob is ignored', () async {
+    test('a push with a short blob is ignored but kept', () async {
       final link = _ScriptedCapabilityLink(<String>[]);
 
       link.handleEndpointPayload(strapFeatureEndpoint, _hex('03 01'));
 
       expect(link.featureBits, isNull);
-      expect(link.capabilityReplies, isEmpty);
+      expect(link.probeEntries.single.bytes, [0x03, 0x01]);
     });
   });
 
@@ -153,7 +155,7 @@ void main() {
       expect(link.requests.single.payload, historyVersionRequest);
       expect(link.requests.single.encrypt, isFalse);
       expect(link.controlWrites, isEmpty);
-      expect(link.capabilityReplies, hasLength(1));
+      expect(link.probeEntries.map((e) => e.kind), ['history_version']);
       expect(logs, contains(contains('history version reply:')));
     });
 
@@ -174,7 +176,7 @@ void main() {
         [0x00],
       ]);
       expect(link.requests, isEmpty);
-      expect(link.capabilityReplies, hasLength(1));
+      expect(link.probeEntries.map((e) => e.kind), ['history_version']);
     });
 
     test('returns the cached value without a second query', () async {
@@ -224,7 +226,7 @@ void main() {
 
       expect(await link.readAdvertisedTypes(), isNull);
       expect(link.advertisedTypes, isNull);
-      expect(link.capabilityReplies, hasLength(1));
+      expect(link.probeEntries.map((e) => e.kind), ['history_version']);
     });
   });
 }

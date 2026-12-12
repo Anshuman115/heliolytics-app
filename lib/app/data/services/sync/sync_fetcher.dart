@@ -198,6 +198,7 @@ Future<SyncPayload> fetchSession({
     ),
     rawByCode: Map.unmodifiable(rawByCode),
     incompleteTypes: Map.unmodifiable(incompleteTypes),
+    probe: List.unmodifiable(client.probeEntries),
   );
 }
 

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/sync/dump_entry.dart';
 import 'package:heliolytics/app/data/services/sync/dump_status.dart';
@@ -53,6 +54,51 @@ DumpEntry _entry(
 );
 
 void main() {
+  test('the probe goes with the first part and a cut keeps page facts', () {
+    final probe = ProbeEntry(
+      kind: 'feature_blob',
+      receivedAt: _at(8),
+      bytes: Uint8List.fromList([2, 1]),
+    );
+    final base = _payload(
+      sizes: {'0x01': 60},
+      chunked: [
+        _entry(
+          '0x01',
+          bytes: 60,
+          segments: [
+            SyncPageAnchor(byteOffset: 0, roundStart: _at(8), status: 1),
+            SyncPageAnchor(
+              byteOffset: 30,
+              roundStart: _at(9),
+              status: 1,
+              size: 30,
+              headerTime: _at(9),
+              tzQuarterHours: 22,
+              expansionHex: '01',
+              compressed: true,
+              wireSize: 12,
+            ),
+          ],
+        ),
+      ],
+    ).withProbe([probe]);
+
+    final parts = splitForUpload(base, budgetBytes: 30);
+
+    expect(parts, hasLength(2));
+    expect(parts[0].probe, [probe]);
+    expect(parts[1].probe, isEmpty);
+    final moved = parts[1].catalog.chunked.single.roundSegments.single;
+    expect(moved.byteOffset, 0);
+    expect(moved.size, 30);
+    expect(moved.tzQuarterHours, 22);
+    expect(moved.expansionHex, '01');
+    expect(moved.compressed, isTrue);
+    expect(moved.wireSize, 12);
+    expect(moved.headerTime, _at(9));
+  });
+
   test('a payload within the budget is returned unchanged', () {
     final payload = _payload(sizes: {'0x01': 60, '0x13': 40});
 

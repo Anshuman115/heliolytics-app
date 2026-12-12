@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/session.dart';
 import 'package:heliolytics/app/data/services/sync/session_catalog.dart';
 
@@ -19,5 +20,19 @@ class SyncPayload {
     required this.catalog,
     required this.rawByCode,
     this.incompleteTypes = const {},
+    this.probe = const [],
   });
+
+  /// Every query reply of the connection in receipt order, uploaded as
+  /// `probe_raw.bin`.
+  final List<ProbeEntry> probe;
+
+  /// The same payload with [entries] as its probe replies.
+  SyncPayload withProbe(List<ProbeEntry> entries) => SyncPayload(
+    session: session,
+    catalog: catalog,
+    rawByCode: rawByCode,
+    incompleteTypes: incompleteTypes,
+    probe: entries,
+  );
 }
