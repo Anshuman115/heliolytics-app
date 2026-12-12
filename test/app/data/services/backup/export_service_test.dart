@@ -152,6 +152,58 @@ void main() {
       );
     });
 
+    test('starting a range export posts the dates and tables', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onPost(
+        '$_baseUrl/api/exports',
+        (server) => server.reply(202, _job),
+        data: utf8.encode(
+          jsonEncode({
+            'from': '2026-11-01',
+            'to': '2026-11-30',
+            'tables': 'all',
+          }),
+        ),
+        headers: {Headers.contentTypeHeader: 'application/json'},
+      );
+
+      final job = await _service(dio).startRange(
+        from: '2026-11-01',
+        to: '2026-11-30',
+      );
+
+      expect(job.jobId, 'exp_09');
+      expect(job.isRunning, isTrue);
+    });
+
+    test('a 404 on the range start is not replaced by the fixture', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onPost(
+        '$_baseUrl/api/exports',
+        (server) => server.reply(404, null),
+        data: utf8.encode(
+          jsonEncode({
+            'from': '2026-11-01',
+            'to': '2026-11-30',
+            'tables': 'all',
+          }),
+        ),
+        headers: {Headers.contentTypeHeader: 'application/json'},
+      );
+
+      await expectLater(
+        _service(dio).startRange(from: '2026-11-01', to: '2026-11-30'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+        reason: 'a write must never report a fixture as success',
+      );
+    });
+
     test(
       'a server error on the start is not replaced by the fixture',
       () async {
@@ -235,7 +287,6 @@ void main() {
     });
   });
 }
-
 
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 

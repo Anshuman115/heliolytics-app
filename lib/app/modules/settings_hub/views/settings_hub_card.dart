@@ -91,6 +91,7 @@ class SettingsHubCard extends StatelessWidget {
             valueColor: valueColor,
             loading: loading,
             skeletonWidth: 120,
+            onTap: loading ? null : () => Get.toNamed<void>(Routes.help),
           ),
           TdAreaRow(
             icon: TdIcons.info,

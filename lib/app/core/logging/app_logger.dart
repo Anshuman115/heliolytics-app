@@ -73,6 +73,9 @@ class AppLogger {
     }
   }
 
+  /// The persisted log lines, already privacy-filtered by the logger.
+  Future<List<String>> readAllLines() => _store.readAllLines();
+
   /// Visible in Android Studio / `adb logcat -s Heliolytics` and Talker console.
   void log(String message, {String tag = 'Heliolytics', Object? error}) {
     dev.log(message, name: tag, error: error);

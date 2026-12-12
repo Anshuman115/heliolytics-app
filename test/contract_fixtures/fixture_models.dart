@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/export_job.dart';
+import 'package:heliolytics/app/data/models/feedback.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
@@ -216,6 +217,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/export-job-cancelled': (
     fromJson: ExportJob.fromJson,
     toJson: (model) => (model as ExportJob).toJson(),
+  ),
+  'routes/feedback': (
+    fromJson: FeedbackReply.fromJson,
+    toJson: (model) => (model as FeedbackReply).toJson(),
   ),
   'routes/import-result': (
     fromJson: ImportResult.fromJson,
