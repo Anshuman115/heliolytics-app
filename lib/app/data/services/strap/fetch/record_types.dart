@@ -24,6 +24,10 @@ enum RecordLayout {
   /// second; 0xFF slots are padding (0x57).
   perSecondBlocks,
 
+  /// One protobuf message per exchange; field 26 is the workout end (epoch s)
+  /// (0x3B).
+  workoutEffect,
+
   /// Protobuf workout summaries. One can straddle a page boundary, so paging
   /// parses the whole stream received so far.
   workoutSummary,
@@ -41,6 +45,7 @@ Duration nextStartAdvance(int code) => switch (code) {
   0x3A ||
   0x38 ||
   0x3D ||
+  0x3B ||
   0x4C ||
   0x55 ||
   0x57 ||
@@ -225,7 +230,12 @@ final List<StrapRecordType> strapRecordTypes = [
     stride: 485,
     headerOptional: true,
   ),
-  StrapRecordType(0x3B, 'Training-load snapshot - not ingested'),
+  StrapRecordType(
+    0x3B,
+    'Workout training effect and recovery - raw only',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.workoutEffect,
+  ),
   StrapRecordType(0x0D, 'PAI scores', use: RecordUse.measured),
   StrapRecordType(
     0x38,

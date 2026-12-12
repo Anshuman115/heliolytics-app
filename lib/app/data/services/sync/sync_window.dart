@@ -40,7 +40,7 @@ class SyncWindow {
         since: historyStart,
       );
     }
-    return _fromPerType(coverage, jobParts);
+    return _fromPerType(coverage, jobParts, clock);
   }
 
   static DateTime sinceForType(SyncWindowPlan plan, String typeCode) {
@@ -52,7 +52,11 @@ class SyncWindow {
     return plan.perJobSince[part]!;
   }
 
-  static SyncWindowPlan _fromPerType(SyncCoverage cov, List<String> jobParts) {
+  static SyncWindowPlan _fromPerType(
+    SyncCoverage cov,
+    List<String> jobParts,
+    DateTime clock,
+  ) {
     final perType = <String, DateTime>{};
     const overlap = Duration(minutes: syncCoverageOverlapMinutes);
     for (final type in productionRecordTypes) {
@@ -64,6 +68,7 @@ class SyncWindow {
         // (ticket 116). 0x3D without a row of its own takes the 0x01 row's day.
         0x3A => _localMidnight(row),
         0x3D => _localMidnight(row ?? cov.types[strapRecordKey(0x01)]),
+        0x3B => _effectStart(row, clock),
         // 0x4A: cursor - 1 s; 0x27: cursor + 1 s (ticket 117).
         0x4A => row?.subtract(const Duration(seconds: 1)) ?? historyStart,
         0x27 => row?.add(const Duration(seconds: 1)) ?? historyStart,
@@ -89,6 +94,20 @@ class SyncWindow {
       ],
       backendDataThrough: cov.dataThrough,
     );
+  }
+
+  /// 0x3B: the stored cursor; one month back when it lies in the future; never
+  /// later than 12 hours before now (ticket 118).
+  static DateTime _effectStart(DateTime? cursor, DateTime clock) {
+    if (cursor == null) return historyStart;
+    var start = cursor;
+    if (start.isAfter(clock)) {
+      start = clock.isUtc
+          ? DateTime.utc(clock.year, clock.month - 1, clock.day)
+          : DateTime(clock.year, clock.month - 1, clock.day);
+    }
+    final floor = clock.subtract(const Duration(hours: 12));
+    return start.isAfter(floor) ? floor : start;
   }
 
   static DateTime _localMidnight(DateTime? cursor) {

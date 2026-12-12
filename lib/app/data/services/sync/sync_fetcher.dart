@@ -220,7 +220,7 @@ DateTime? nextCursorFor(
   Uint8List raw,
   List<SyncPageAnchor> segments,
 ) {
-  if (singleStartTypes.contains(type.code) ||
+  if ((singleStartTypes.contains(type.code) && type.code != 0x3B) ||
       keepCursorTypes.contains(type.code) ||
       raw.isEmpty ||
       segments.isEmpty) {

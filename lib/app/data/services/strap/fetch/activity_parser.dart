@@ -31,6 +31,7 @@ class ActivityParser {
         headerOptional: type.headerOptional,
       ),
       RecordLayout.perSecondBlocks => _lastBlockSample(page),
+      RecordLayout.workoutEffect => _effectTime(page, roundStart),
       RecordLayout.opaque => null,
     };
   }
@@ -95,6 +96,52 @@ class ActivityParser {
     }
     if (best == 0) return null;
     return DateTime.fromMillisecondsSinceEpoch(best * 1000, isUtc: true);
+  }
+
+  /// Later of the START header time and the workout end (field 26 when
+  /// positive, else the header time). Only top-level field 26 is read.
+  static DateTime _effectTime(Uint8List raw, DateTime header) {
+    final end = _topLevelVarint(raw, 26);
+    if (end == null || end <= 0) return header;
+    final time = DateTime.fromMillisecondsSinceEpoch(end * 1000, isUtc: true);
+    return time.isAfter(header) ? time : header;
+  }
+
+  static int? _topLevelVarint(Uint8List d, int field) {
+    (int, int)? varint(int at) {
+      var v = 0;
+      for (var shift = 0; at < d.length && shift < 64; shift += 7) {
+        final b = d[at++];
+        v |= (b & 0x7f) << shift;
+        if (b & 0x80 == 0) return (v, at);
+      }
+      return null;
+    }
+
+    var i = 0;
+    while (i < d.length) {
+      final tag = varint(i);
+      if (tag == null) return null;
+      i = tag.$2;
+      switch (tag.$1 & 7) {
+        case 0:
+          final v = varint(i);
+          if (v == null) return null;
+          if (tag.$1 >> 3 == field) return v.$1;
+          i = v.$2;
+        case 1:
+          i += 8;
+        case 2:
+          final len = varint(i);
+          if (len == null) return null;
+          i = len.$2 + len.$1;
+        case 5:
+          i += 4;
+        default:
+          return null;
+      }
+    }
+    return null;
   }
 
   static DateTime? _lastWorkoutTime(Uint8List raw) {
