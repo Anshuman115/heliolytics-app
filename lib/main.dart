@@ -7,6 +7,7 @@ import 'package:http_cache_hive_store/http_cache_hive_store.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
+import 'package:heliolytics/app/data/services/storage/feedback_pending_storage.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
@@ -31,6 +32,7 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/backup/backup_capabilities_service.dart';
 import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
+import 'package:heliolytics/app/data/services/app/feedback_service.dart';
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
 import 'package:heliolytics/app/data/services/backup/import_service.dart';
 import 'package:heliolytics/app/core/build_config.dart';
@@ -142,6 +144,7 @@ Future<void> main() async {
   Get.put(GoalsService(apiConfig), permanent: true);
   Get.put(RewardsService(apiConfig), permanent: true);
   Get.put(ExportService(apiConfig), permanent: true);
+  Get.put(FeedbackService(apiConfig), permanent: true);
   Get.put(ImportService(apiConfig), permanent: true);
   Get.put(BackupCapabilitiesService(apiConfig), permanent: true);
   Get.put(WorkoutPlansService(apiConfig), permanent: true);
@@ -193,6 +196,12 @@ Future<void> main() async {
   );
   Get.put(
     await CheckInPendingStorage(
+      container.read(authKeyStoreProvider),
+    ).init(),
+    permanent: true,
+  );
+  Get.put(
+    await FeedbackPendingStorage(
       container.read(authKeyStoreProvider),
     ).init(),
     permanent: true,
