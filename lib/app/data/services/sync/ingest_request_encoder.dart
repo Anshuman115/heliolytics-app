@@ -68,13 +68,18 @@ class IngestRequestEncoder {
       if (raw == null || raw.isEmpty) continue;
       files.add(MapEntry(type, raw));
     }
-    if (files.isEmpty) {
+    final jobFiles = [
+      for (final part in channelJobParts)
+        if (payload.rawByCode[part]?.isNotEmpty ?? false)
+          MapEntry(part, payload.rawByCode[part]!),
+    ];
+    if (files.isEmpty && jobFiles.isEmpty) {
       throw const IngestEncodingException(
         'This session has no data to upload.',
       );
     }
     final probePart = payload.probe.isEmpty ? 0 : 1;
-    if (files.length + 2 + probePart > maxParts) {
+    if (files.length + jobFiles.length + 2 + probePart > maxParts) {
       throw const IngestEncodingException(
         'Too many upload parts for one session.',
       );
@@ -103,10 +108,16 @@ class IngestRequestEncoder {
       form.files.add(
         MapEntry(
           file.key.rawFileName,
-          MultipartFile.fromBytes(
-            file.value,
-            filename: file.key.rawFileName,
-          ),
+          MultipartFile.fromBytes(file.value, filename: file.key.rawFileName),
+        ),
+      );
+    }
+
+    for (final job in jobFiles) {
+      form.files.add(
+        MapEntry(
+          '${job.key}_raw.bin',
+          MultipartFile.fromBytes(job.value, filename: '${job.key}_raw.bin'),
         ),
       );
     }

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/session.dart';
 import 'package:heliolytics/app/data/services/sync/session_catalog.dart';
@@ -159,12 +160,25 @@ void main() {
       _payload(
         raw: {
           '0x25': Uint8List.fromList([1, 2, 3]),
-          '0x39': Uint8List.fromList([9, 9, 9]),
+          '0x58': Uint8List.fromList([9, 9, 9]),
         },
       ),
     );
     final text = latin1.decode(encoded.body);
     expect(text, contains('0x25_raw.bin'));
-    expect(text, isNot(contains('0x39_raw.bin')));
+    expect(text, isNot(contains('0x58_raw.bin')));
+  });
+
+  test('a channel job reply uploads as its own part', () async {
+    final encoded = await encoder.encode(
+      _payload(
+        raw: {
+          '0x25': Uint8List.fromList([1, 2, 3]),
+          paiChannelJobPart: Uint8List.fromList([0x0d, 0, 1, 7, 7]),
+        },
+      ),
+    );
+
+    expect(latin1.decode(encoded.body), contains('ch0022_0C_raw.bin'));
   });
 }

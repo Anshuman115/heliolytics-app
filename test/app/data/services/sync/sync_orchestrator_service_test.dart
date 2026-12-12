@@ -105,6 +105,10 @@ class _FetchLink extends BandLink {
   }) async {}
 
   @override
+  Future<int> moduleVersion(int endpoint) async =>
+      endpoint == sleepEndpoint ? 2 : 0;
+
+  @override
   Future<bool> writeClock() async {
     clockWrites++;
     onClockWrite?.call();
@@ -1015,8 +1019,9 @@ void main() {
       await h.service.startSetupSync();
 
       expect(h.link.sinceByCode, isNotEmpty);
-      for (final since in h.link.sinceByCode.values) {
-        expect(since.isAtSameMomentAs(historyStart), isTrue);
+      // 0x2C always starts at now.
+      for (final e in h.link.sinceByCode.entries.where((e) => e.key != 0x2C)) {
+        expect(e.value.isAtSameMomentAs(historyStart), isTrue);
       }
       expect(
         h.link.sinceByCode[0x01]!.isAtSameMomentAs(historyStart),
@@ -1039,8 +1044,10 @@ void main() {
       await second.service.connect();
 
       expect(second.link.sinceByCode, isNotEmpty);
-      for (final since in second.link.sinceByCode.values) {
-        expect(since.isAtSameMomentAs(historyStart), isTrue);
+      for (final e in second.link.sinceByCode.entries.where(
+        (e) => e.key != 0x2C,
+      )) {
+        expect(e.value.isAtSameMomentAs(historyStart), isTrue);
       }
     });
 
@@ -1053,7 +1060,9 @@ void main() {
       final expected = h.now.subtract(
         const Duration(days: initialSyncBackfillDays),
       );
-      for (final since in h.link.sinceByCode.values) {
+      for (final since in h.link.sinceByCode.entries
+          .where((e) => e.key != 0x2C)
+          .map((e) => e.value)) {
         expect(
           since.difference(expected).abs(),
           lessThan(const Duration(minutes: 1)),

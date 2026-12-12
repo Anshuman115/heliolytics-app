@@ -59,6 +59,7 @@ class SyncWindow {
   ) {
     final perType = <String, DateTime>{};
     const overlap = Duration(minutes: syncCoverageOverlapMinutes);
+    final skip = <String, String>{};
     for (final type in productionRecordTypes) {
       // A measured type resumes from its coverage mark, a raw-only type from
       // its cursor row (ticket 126). No row: the first-sync floor.
@@ -69,6 +70,11 @@ class SyncWindow {
         0x3A => _localMidnight(row),
         0x3D => _localMidnight(row ?? cov.types[strapRecordKey(0x01)]),
         0x3B => _effectStart(row, clock),
+        // 0x42: cursor - 1 s; none stored: the phone keeps no activity
+        // minutes, so now (ticket 122).
+        0x42 => row?.subtract(const Duration(seconds: 1)) ?? clock,
+        // 0x2C: START = now, once per local day.
+        0x2C => clock,
         // 0x4A: cursor - 1 s; 0x27: cursor + 1 s (ticket 117).
         0x4A => row?.subtract(const Duration(seconds: 1)) ?? historyStart,
         0x27 => row?.add(const Duration(seconds: 1)) ?? historyStart,
@@ -77,6 +83,16 @@ class SyncWindow {
               ? historyStart
               : row.subtract(_overlapFor(type.code, overlap)),
       };
+    }
+    // 0x39 reads 0x38's cursor and writes none.
+    perType[strapRecordKey(0x39)] = perType[strapRecordKey(0x38)]!;
+    final dayRow = cov.types[strapRecordKey(0x2C)]?.toLocal();
+    final today = clock.toLocal();
+    if (dayRow != null &&
+        dayRow.year == today.year &&
+        dayRow.month == today.month &&
+        dayRow.day == today.day) {
+      skip[strapRecordKey(0x2C)] = 'already fetched today';
     }
     final perJob = {
       for (final part in jobParts)
@@ -88,6 +104,7 @@ class SyncWindow {
     return SyncWindowPlan(
       perTypeSince: perType,
       perJobSince: perJob,
+      skipTypes: skip,
       logLines: [
         'Fetch: per-type backend coverage (${cov.types.length} types)',
         ..._perTypeLogLines({...perType, ...perJob}),

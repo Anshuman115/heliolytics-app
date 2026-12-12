@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
@@ -329,5 +330,29 @@ void main() {
         }
       }
     });
+  });
+
+  test('the channel job reply and its entry go with the first part', () {
+    final payload = _payload(
+      sizes: {'0x2E': 20, '0x01': 60, '0x13': 30, paiChannelJobPart: 10},
+      chunked: [
+        _entry('0x2E', bytes: 20),
+        _entry('0x01', bytes: 60),
+        _entry('0x13', bytes: 30),
+        _entry(paiChannelJobPart, bytes: 10),
+      ],
+    );
+
+    final parts = splitForUpload(payload, budgetBytes: 100);
+
+    expect(parts, hasLength(2));
+    expect(parts.first.rawByCode.keys, contains(paiChannelJobPart));
+    expect(parts.last.rawByCode.keys, isNot(contains(paiChannelJobPart)));
+    expect(
+      parts
+          .expand((p) => p.catalog.chunked)
+          .where((e) => e.code == paiChannelJobPart),
+      hasLength(1),
+    );
   });
 }

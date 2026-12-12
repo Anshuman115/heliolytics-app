@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/channel_job.dart';
 import 'package:heliolytics/app/data/services/sync/dump_entry.dart';
 import 'package:heliolytics/app/data/services/sync/dump_status.dart';
 import 'package:heliolytics/app/data/services/sync/session.dart';
@@ -70,10 +71,72 @@ Future<SyncPayload> fetchSession({
   void reportProgress() => onProgress?.call(finishedTypes, requestedTotal);
   reportProgress();
 
-  for (var i = 0; i < productionRecordTypes.length; i++) {
-    final type = productionRecordTypes[i];
+  // Fetch order; a pushed type is moved up to run next, or run again when it
+  // was already fetched in this sync (ticket 122).
+  final order = <StrapRecordType>[...productionRecordTypes];
+  final rerun = <int>{};
+
+  void promotePushed(int next) {
+    for (final code in client.takePushedTypes()) {
+      final at = order.indexWhere((t) => t.code == code);
+      if (at < 0) continue;
+      final type = order[at];
+      if (at >= next) {
+        syncLog('• push for ${type.key}: fetching it next');
+        order
+          ..removeAt(at)
+          ..insert(next, type);
+        continue;
+      }
+      if (!rerun.add(code)) {
+        syncLog('• push for ${type.key}: already fetched twice this sync');
+        continue;
+      }
+      syncLog('• push for ${type.key}: fetching it again');
+      final keys = [
+        type.key,
+        if (code == WorkoutPairFetcher.summaryCode)
+          strapRecordKey(WorkoutPairFetcher.detailCode),
+      ];
+      for (final key in keys) {
+        entries.removeWhere((e) => e.code == key);
+        rawByCode.remove(key);
+        incompleteTypes.remove(key);
+      }
+      requestedTotal += keys.length;
+      order.insert(next, type);
+    }
+  }
+
+  for (var i = 0; ; i++) {
+    promotePushed(i);
+    if (i >= order.length) break;
+    final type = order[i];
     // 0x06 is fetched with 0x05 as one pair at one cursor.
     if (type.code == WorkoutPairFetcher.detailCode) continue;
+    // The PAI channel job runs just before type 0x0D, each on its own cursor.
+    if (type.code == 0x0D) {
+      await _paiChannelJob(
+        client,
+        plan,
+        entries,
+        rawByCode,
+        incompleteTypes,
+        deadline.difference(clock()),
+        syncLog,
+      );
+    }
+    final since = switch (type.code) {
+      // 0x2C: START = now.
+      0x2C => clock(),
+      _ => SyncWindow.sinceForType(plan, type.key),
+    };
+    final skipReason = plan.skipTypes[type.key];
+    if (skipReason != null) {
+      syncLog('• ${type.key} skipped: $skipReason');
+      entries.add(_unfetched(type));
+      continue;
+    }
     // A gate skips only on a positive answer from the strap.
     if (!isRequested(type)) {
       syncLog('• ${type.key} skipped: strap does not offer it');
@@ -82,6 +145,12 @@ Future<SyncPayload> fetchSession({
         final detailType = strapRecordType(WorkoutPairFetcher.detailCode)!;
         entries.add(_unfetched(detailType));
       }
+      continue;
+    }
+    // Type 0x42 runs only when the sleep module is version 2 or later.
+    if (type.code == 0x42 && await client.moduleVersion(sleepEndpoint) < 2) {
+      syncLog('• 0x42 skipped: sleep module version below 2');
+      entries.add(_unfetched(type));
       continue;
     }
     final left = deadline.difference(clock());
@@ -137,7 +206,7 @@ Future<SyncPayload> fetchSession({
         finishedTypes += 2;
         reportProgress();
         if (job.outcome == TypeFetchOutcome.fastCharge) {
-          for (final rest in productionRecordTypes.skip(i + 1)) {
+          for (final rest in order.skip(i + 1)) {
             if (rest.code == WorkoutPairFetcher.detailCode) continue;
             entries.add(_unfetched(rest));
             incompleteTypes[rest.key] = TypeFetchOutcome.fastCharge;
@@ -146,24 +215,24 @@ Future<SyncPayload> fetchSession({
         }
         continue;
       }
-      final fetched = await client.fetchCode(
-        type.code,
-        SyncWindow.sinceForType(plan, type.key),
-        timeLeft: left,
-      );
+      final fetched = await client.fetchCode(type.code, since, timeLeft: left);
       final entry = _entryFor(type, fetched);
       if (fetched.outcome != TypeFetchOutcome.complete) {
         incompleteTypes[type.key] = fetched.outcome;
       }
       entries.add(entry);
       if (fetched.outcome == TypeFetchOutcome.complete) {
-        _withCursor(entries, type, fetched.raw, fetched.roundSegments);
+        if (type.code == 0x2C) {
+          _withCursorAt(entries, type, since);
+        } else {
+          _withCursor(entries, type, fetched.raw, fetched.roundSegments);
+        }
       }
       finishedTypes += 1;
       reportProgress();
       if (entry.status == DumpStatus.ok) rawByCode[type.key] = fetched.raw;
       if (fetched.outcome == TypeFetchOutcome.fastCharge) {
-        for (final rest in productionRecordTypes.skip(i + 1)) {
+        for (final rest in order.skip(i + 1)) {
           entries.add(_unfetched(rest));
           incompleteTypes[rest.key] = TypeFetchOutcome.fastCharge;
         }
@@ -220,7 +289,8 @@ DateTime? nextCursorFor(
   Uint8List raw,
   List<SyncPageAnchor> segments,
 ) {
-  if ((singleStartTypes.contains(type.code) && type.code != 0x3B) ||
+  if ((singleStartTypes.contains(type.code) &&
+          !singleStartCursorTypes.contains(type.code)) ||
       keepCursorTypes.contains(type.code) ||
       raw.isEmpty ||
       segments.isEmpty) {
@@ -258,6 +328,101 @@ void _withCursor(
     roundStart: e.roundStart,
     roundSegments: e.roundSegments,
     cursor: cursor,
+  );
+}
+
+/// Puts [cursor] on the entry just added for [type]. Used by 0x2C, whose mark
+/// is the START of its once-a-day fetch, kept even when it returned nothing.
+void _withCursorAt(
+  List<DumpEntry> entries,
+  StrapRecordType type,
+  DateTime cursor,
+) {
+  final at = entries.lastIndexWhere((e) => e.code == type.key);
+  final e = entries[at];
+  if (e.status == DumpStatus.rejected || e.status == DumpStatus.unknown) return;
+  entries[at] = DumpEntry(
+    code: e.code,
+    status: e.status,
+    samples: e.samples,
+    bytes: e.bytes,
+    file: e.file,
+    roundStart: e.roundStart,
+    roundSegments: e.roundSegments,
+    cursor: cursor,
+  );
+}
+
+/// Runs the PAI channel job when the PAI module is version 5 or later. The
+/// reply (header and records) goes up as the job's part; the cursor is the
+/// latest record time + 1 s, only when records came back (ticket 122).
+Future<void> _paiChannelJob(
+  BandLinkPort client,
+  SyncWindowPlan plan,
+  List<DumpEntry> entries,
+  Map<String, Uint8List> rawByCode,
+  Map<String, TypeFetchOutcome> incompleteTypes,
+  Duration left,
+  void Function(String) log,
+) async {
+  const part = paiChannelJobPart;
+  entries.removeWhere((e) => e.code == part);
+  rawByCode.remove(part);
+  incompleteTypes.remove(part);
+  final version = await client.moduleVersion(paiEndpoint);
+  if (version < 5) {
+    log('• $part skipped: PAI module version $version');
+    return;
+  }
+  if (left <= Duration.zero) {
+    log('  ✗ $part: timed out');
+    incompleteTypes[part] = TypeFetchOutcome.timedOut;
+    return;
+  }
+  final since = plan.perJobSince[part] ?? historyStart;
+  log('Fetching $part (PAI channel job) ...');
+  final result = await client.runChannelJob(paiEndpoint, paiJobOp, since);
+  if (result.outcome == TypeFetchOutcome.disconnected) {
+    throw const BandLinkDisconnectedException();
+  }
+  if (result.outcome != TypeFetchOutcome.complete) {
+    log('  ✗ $part: ${result.outcome.name}');
+    incompleteTypes[part] = result.outcome;
+    entries.add(
+      const DumpEntry(
+        code: part,
+        status: DumpStatus.unknown,
+        samples: 0,
+        bytes: 0,
+      ),
+    );
+    return;
+  }
+  final reply = ChannelReply.parse(result.reply, paiJobOp);
+  if (reply == null || !reply.hasRecords) {
+    log('  — $part: empty (status ${reply?.status})');
+    entries.add(
+      const DumpEntry(
+        code: part,
+        status: DumpStatus.empty,
+        samples: 0,
+        bytes: 0,
+      ),
+    );
+    return;
+  }
+  final last = ActivityParser.lastPaiRecordTime(reply.records);
+  log('  ✓ $part: ${reply.raw.length} bytes');
+  rawByCode[part] = reply.raw;
+  entries.add(
+    DumpEntry(
+      code: part,
+      status: DumpStatus.ok,
+      samples: reply.raw.length ~/ 4,
+      bytes: reply.raw.length,
+      file: '${part}_raw.bin',
+      cursor: last?.add(const Duration(seconds: 1)),
+    ),
   );
 }
 

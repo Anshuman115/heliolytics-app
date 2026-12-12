@@ -43,6 +43,8 @@ abstract final class ProbeKind {
   static const liveActivity = 'live_activity';
   static const authInfo = 'auth_info';
   static const sportList = 'sport_list';
+  static const paiVersion = 'pai_version';
+  static const sleepVersion = 'sleep_version';
 }
 
 /// Endpoints the app does not decode yet, with the kind their messages are
