@@ -82,6 +82,19 @@ class GoalsAndBestsController extends GetxController {
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
   final RxBool infoOpen = false.obs;
 
+  /// The best whose sheet is open, or null when it is closed.
+  final Rxn<BestKind> bestSheetKind = Rxn<BestKind>();
+
+  /// The best drawn in the open sheet: the tile's value at once, then the
+  /// fetched one.
+  final Rxn<PersonalBest> bestSheet = Rxn<PersonalBest>();
+
+  /// The sheet's own read: loading, ready, or failed with the tile's value
+  /// kept.
+  final Rx<LoadStatus> bestSheetStatus = LoadStatus.loading.obs;
+
+  int _bestGeneration = 0;
+
   @override
   void onInit() {
     super.onInit();
@@ -196,6 +209,43 @@ class GoalsAndBestsController extends GetxController {
 
   /// The best for [kind], or null when it is not set.
   PersonalBest? best(BestKind kind) => rewards.value?.best(kind);
+
+  /// Opens [kind]'s sheet with the best already loaded, then reads it again.
+  /// A reply for a kind that is no longer open is dropped.
+  void openBest(BestKind kind) {
+    final generation = ++_bestGeneration;
+    bestSheetKind.value = kind;
+    bestSheet.value = best(kind);
+    bestSheetStatus.value = LoadStatus.loading;
+    unawaited(_readBest(kind, generation));
+  }
+
+  /// Closes the sheet; a read still running for it is dropped.
+  void closeBest() {
+    _bestGeneration++;
+    bestSheetKind.value = null;
+    bestSheet.value = null;
+  }
+
+  /// True when the open sheet's best has no value.
+  bool get bestNotSet => !(bestSheet.value?.isSet ?? false);
+
+  Future<void> _readBest(BestKind kind, int generation) async {
+    try {
+      final best = await _rewards.fetchBest(kind);
+      if (generation != _bestGeneration || bestSheetKind.value != kind) return;
+      bestSheet.value = best;
+      bestSheetStatus.value = LoadStatus.ready;
+    } catch (error) {
+      if (generation != _bestGeneration || bestSheetKind.value != kind) return;
+      bestSheetStatus.value = LoadStatus.failed;
+      AppLogger.instance.log(
+        'Goals and bests best sheet failed',
+        tag: 'goals_and_bests',
+        error: error,
+      );
+    }
+  }
 
   /// How many of the six bests are set.
   int get bestsSet => rewards.value?.bestsSet ?? 0;

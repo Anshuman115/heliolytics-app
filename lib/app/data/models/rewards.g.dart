@@ -71,7 +71,11 @@ const _$BestKindEnumMap = {
 
 Badge _$BadgeFromJson(Map<String, dynamic> json) => Badge(
   id: json['id'] as String,
-  group: $enumDecode(_$BadgeGroupEnumMap, json['group']),
+  group: $enumDecodeNullable(
+    _$BadgeGroupEnumMap,
+    json['group'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
   earnedAt: _$JsonConverterFromJson<String, DateTime>(
     json['earnedAt'],
     const UtcDateTimeConverter().fromJson,
@@ -83,7 +87,7 @@ Badge _$BadgeFromJson(Map<String, dynamic> json) => Badge(
 
 Map<String, dynamic> _$BadgeToJson(Badge instance) => <String, dynamic>{
   'id': instance.id,
-  'group': _$BadgeGroupEnumMap[instance.group]!,
+  'group': ?_$BadgeGroupEnumMap[instance.group],
   'earnedAt': ?_$JsonConverterToJson<String, DateTime>(
     instance.earnedAt,
     const UtcDateTimeConverter().toJson,

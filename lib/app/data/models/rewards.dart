@@ -148,8 +148,13 @@ class Badge {
   /// The badge's catalog id.
   final String id;
 
-  /// The group it is drawn under, such as firsts.
-  final BadgeGroup group;
+  /// The group it is drawn under, such as firsts; null for a group the app
+  /// does not draw yet, so one unknown group never fails the whole list.
+  @JsonKey(
+    unknownEnumValue: JsonKey.nullForUndefinedEnumValue,
+    includeIfNull: false,
+  )
+  final BadgeGroup? group;
 
   /// When it was earned; null while it is still locked.
   @UtcDateTimeConverter()
@@ -171,10 +176,25 @@ class Badge {
   /// True once the badge was earned.
   bool get isEarned => earnedAt != null;
 
+  /// How the badge chip is drawn: earned for an earned badge, close for one
+  /// started but not reached, locked for everything else.
+  BadgeChipState get chipState {
+    if (isEarned) return BadgeChipState.earned;
+    final have = this.have;
+    final need = this.need;
+    if (have != null && need != null && have > 0 && have < need) {
+      return BadgeChipState.close;
+    }
+    return BadgeChipState.locked;
+  }
+
   factory Badge.fromJson(Map<String, dynamic> json) => _$BadgeFromJson(json);
 
   Map<String, dynamic> toJson() => _$BadgeToJson(this);
 }
+
+/// How a badge chip is drawn, as the badge page legend names it.
+enum BadgeChipState { earned, close, locked }
 
 /// `GET /api/badges`: every badge with its group and progress.
 @JsonSerializable()
@@ -183,7 +203,8 @@ class Badges {
 
   final List<Badge> badges;
 
-  /// The badges of [group], in the order the server sent them.
+  /// The badges of [group], in the order the server sent them; badges of a
+  /// group the app does not draw are left to [progress].
   List<Badge> inGroup(BadgeGroup group) =>
       badges.where((badge) => badge.group == group).toList();
 

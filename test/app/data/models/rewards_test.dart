@@ -120,6 +120,44 @@ void main() {
       expect(progress.total, 2);
     });
 
+    test('an unknown group parses as null and still counts', () {
+      final badges = Badges.fromJson({
+        'badges': [
+          {
+            'id': 'firstRun',
+            'group': 'firsts',
+            'earnedAt': '2026-10-02T07:10:00Z',
+          },
+          {'id': 'swim10', 'group': 'swims', 'have': 2, 'need': 10},
+        ],
+      });
+
+      expect(badges.badges.last.group, isNull);
+      expect(badges.inGroup(BadgeGroup.firsts), hasLength(1));
+      expect(badges.progress.earned, 1);
+      expect(badges.progress.total, 2);
+    });
+
+    test('a chip is earned, close or locked', () {
+      Badge chip({DateTime? earnedAt, int? have, int? need}) => Badge(
+        id: 'b',
+        group: BadgeGroup.firsts,
+        earnedAt: earnedAt,
+        have: have,
+        need: need,
+      );
+
+      expect(
+        chip(earnedAt: DateTime.utc(2026)).chipState,
+        BadgeChipState.earned,
+      );
+      expect(chip(have: 7, need: 10).chipState, BadgeChipState.close);
+      expect(chip(have: null, need: 10).chipState, BadgeChipState.locked);
+      expect(chip(have: 7, need: null).chipState, BadgeChipState.locked);
+      expect(chip(have: 0, need: 10).chipState, BadgeChipState.locked);
+      expect(chip(have: 10, need: 10).chipState, BadgeChipState.locked);
+    });
+
     test('round trips the fixture without losing a key', () {
       final badges = Badges.fromJson(json);
 
