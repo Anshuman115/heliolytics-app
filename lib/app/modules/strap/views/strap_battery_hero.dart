@@ -1,13 +1,16 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// How tall Pen draws the card: the full number, a shorter one under a
 /// banner, the dash of a lost link, or the word for a level never read.
@@ -29,11 +32,23 @@ class StrapBatteryHero extends StatelessWidget {
       StrapPageState.statusUnavailable => _HeroShape.dense,
       StrapPageState.batteryUnknown => _HeroShape.unknown,
       StrapPageState.syncError ||
-      StrapPageState.keyRequired => _HeroShape.compact,
+      StrapPageState.keyRequired ||
+      StrapPageState.preparing ||
+      StrapPageState.linkDropped ||
+      StrapPageState.uploadWaiting ||
+      StrapPageState.cloudNotSet ||
+      StrapPageState.syncInterrupted ||
+      StrapPageState.syncFailed ||
+      StrapPageState.settingsFailed ||
+      StrapPageState.strapBusy => _HeroShape.compact,
+      _ when controller.kindsHero => _HeroShape.compact,
       _ => _HeroShape.full,
     };
     final snug = shape == _HeroShape.dense || shape == _HeroShape.compact;
-    final syncing = state == StrapPageState.syncing;
+    final kindsHero = controller.kindsHero;
+    final kinds = controller.kinds;
+    final syncing = state == StrapPageState.syncing && !kindsHero;
+    final heroNote = StrapCopy.heroNote(state);
     final numberSize = switch (shape) {
       _HeroShape.full => TdSize.fsDisplay,
       _HeroShape.compact => TdSize.fsNum76,
@@ -120,9 +135,14 @@ class StrapBatteryHero extends StatelessWidget {
               spacing: TdSize.sp6,
               children: [
                 _StatusDot(state: state),
-                Flexible(
+                Expanded(
                   child: Text(
-                    StrapCopy.status(state, progress: pct),
+                    StrapCopy.status(
+                      state,
+                      progress: pct,
+                      kind: kinds.current,
+                      kinds: kindsHero,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -134,9 +154,8 @@ class StrapBatteryHero extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Spacer(),
                 Text(
-                  StrapCopy.syncLine(state, controller.syncedAgo),
+                  _rightText(state, kindsHero, kinds, controller.syncedAgo),
                   maxLines: 1,
                   style: TextStyle(
                     fontFamily: TdFont.fontSans,
@@ -149,7 +168,48 @@ class StrapBatteryHero extends StatelessWidget {
               ],
             ),
           ),
-          if (state == StrapPageState.syncError)
+          if (kindsHero) ...[
+            _KindDots(kinds: kinds),
+            SizedBox(
+              height: 14,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    StrapCopy.kindsCount(kinds),
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      fontWeight: TdWeight.fwRegular,
+                      color: colors.mut,
+                      height: 14 / TdSize.fsCaption,
+                    ),
+                  ),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Get.toNamed<void>(Routes.syncKinds),
+                    child: Row(
+                      spacing: TdSize.sp2,
+                      children: [
+                        Text(
+                          StrapCopy.details,
+                          style: TextStyle(
+                            fontFamily: TdFont.fontSans,
+                            fontSize: TdSize.fsCaption,
+                            fontWeight: TdWeight.fwBold,
+                            color: colors.bg,
+                            height: 14 / TdSize.fsCaption,
+                          ),
+                        ),
+                        Icon(TdIcons.chevronRight, size: 12, color: colors.bg),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (heroNote != null)
             SizedBox(
               height: 14,
               child: Row(
@@ -158,7 +218,7 @@ class StrapBatteryHero extends StatelessWidget {
                   Icon(TdIcons.triangleAlert, size: 13, color: colors.acx),
                   Expanded(
                     child: Text(
-                      StrapCopy.syncFailedNote,
+                      heroNote,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -198,14 +258,68 @@ class StrapBatteryHero extends StatelessWidget {
                 ],
               ),
             ),
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
               child: TdPill(
                 label: StrapCopy.syncDetailsEntry,
                 tone: PillTone.well,
+                onTap: () => Get.toNamed<void>(Routes.syncKinds),
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The right side of the status row: the time of the last sync, or what the
+/// run left of it.
+String _rightText(
+  StrapPageState state,
+  bool kindsHero,
+  SyncKindsSnapshot kinds,
+  Duration? syncedAgo,
+) => switch (state) {
+  StrapPageState.uploadComplete when kindsHero => StrapCopy.kindsTotal(kinds),
+  StrapPageState.uploadWaiting => StrapCopy.notUploaded,
+  _ => StrapCopy.syncLine(state, syncedAgo),
+};
+
+/// One dot per kind: filled once pulled, ringed while pulling, hollow muted
+/// while waiting or failed.
+class _KindDots extends StatelessWidget {
+  const _KindDots({required this.kinds});
+
+  final SyncKindsSnapshot kinds;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.td;
+    return SizedBox(
+      height: 12,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          for (final entry in kinds.entries)
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: entry.status == SyncKindStatus.done ? colors.ac : null,
+                border: entry.status == SyncKindStatus.done
+                    ? null
+                    : Border.all(
+                        color: entry.status == SyncKindStatus.pulling
+                            ? colors.bg
+                            : colors.mut,
+                        width: entry.status == SyncKindStatus.pulling
+                            ? TdSize.sp2
+                            : TdSize.rHair,
+                      ),
+              ),
+            ),
         ],
       ),
     );
@@ -270,7 +384,13 @@ class _StatusDot extends StatelessWidget {
       StrapPageState.statusUnavailable => (null, colors.df),
       StrapPageState.readyNeverSynced => (null, colors.bg),
       StrapPageState.syncError ||
-      StrapPageState.keyRequired => (colors.acx, null),
+      StrapPageState.keyRequired ||
+      StrapPageState.linkDropped ||
+      StrapPageState.cloudNotSet ||
+      StrapPageState.syncInterrupted ||
+      StrapPageState.syncFailed ||
+      StrapPageState.settingsFailed ||
+      StrapPageState.strapBusy => (colors.acx, null),
       _ => (colors.ac, null),
     };
     return Container(

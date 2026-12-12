@@ -29,6 +29,13 @@ abstract final class Routes {
   static const profileExtras = '/profile/extras';
   static const strap = '/strap';
 
+  /// Strap › Sync by kind, opened from the Strap page and First sync.
+  static const syncKinds = '/strap/sync';
+
+  /// Strap › Sync failures: the first sync stopped because the strap link
+  /// dropped during setup.
+  static const syncInterrupted = '/setup/sync-interrupted';
+
   /// Sleep plan: the need, the wake times, the week's mask and the learning
   /// grid behind Tonight's lights-out line.
   static const sleepPlan = '/sleep/plan';

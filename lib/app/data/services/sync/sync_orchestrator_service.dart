@@ -20,6 +20,7 @@ import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload_store.dart';
 import 'package:heliolytics/app/data/services/sync/sync_committer.dart';
 import 'package:heliolytics/app/data/services/sync/sync_fetcher.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_log.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload_split.dart';
@@ -105,6 +106,10 @@ class SyncOrchestratorService extends GetxService {
 
   /// The current or last run. Busy UI reads this, never the strap lease.
   final Rx<SyncRunSnapshot> run = Rx(const SyncRunSnapshot());
+
+  /// The last sync of each kind, in memory for this app run. Nothing in the
+  /// pages that read it needs it after a restart.
+  final Rx<SyncKindsSnapshot> kinds = Rx(SyncKindsSnapshot.initial());
 
   final Rxn<String> lastError = Rxn<String>();
 
@@ -313,9 +318,16 @@ class SyncOrchestratorService extends GetxService {
     if (_running) return _refuse(_busyMessage);
     _running = true;
     _enter(SyncPhase.connecting);
+    kinds.value = kinds.value.begin();
     try {
       if (!await _apiConfigured()) {
-        return _finish(const SyncFailed(cloudApiNotConfiguredMessage));
+        return _finish(
+          const SyncFailed(
+            cloudApiNotConfiguredMessage,
+            cause: SyncFailureCause.cloudNotConfigured,
+            recovery: SyncRecovery.openSettings,
+          ),
+        );
       }
       final waiting = _pending;
       if (waiting != null) {
@@ -342,21 +354,41 @@ class SyncOrchestratorService extends GetxService {
             strapConfig: strapConfig,
             onProgress: (finished, total) =>
                 _setProgress(total == 0 ? 80 : (finished * 80 / total).round()),
+            onType: (key) => kinds.value = kinds.value.reached(key),
           );
           await link.writeClock();
           // The clock replies of this write belong to this upload too.
           return session.withProbe(link.probeEntries);
         });
       } on BandUnavailable catch (e) {
-        return _finish(SyncFailed(e.message));
+        kinds.value = kinds.value.interrupted();
+        return _finish(
+          SyncFailed(
+            e.message,
+            cause: e.failure == BandFailure.workoutRunning
+                ? SyncFailureCause.bandBusy
+                : SyncFailureCause.other,
+          ),
+        );
       } on HealthConfigError catch (e) {
-        return _finish(SyncFailed(e.message));
+        kinds.value = kinds.value.interrupted();
+        return _finish(
+          SyncFailed(e.message, cause: SyncFailureCause.strapSettings),
+        );
       } on BandLinkDisconnectedException {
-        return _finish(const SyncFailed(_disconnectedMessage));
+        kinds.value = kinds.value.interrupted();
+        return _finish(
+          const SyncFailed(
+            _disconnectedMessage,
+            cause: SyncFailureCause.linkDropped,
+          ),
+        );
       } catch (e) {
         syncLog('✗ unexpected failure', error: e);
+        kinds.value = kinds.value.interrupted(TypeFetchOutcome.failed);
         return _finish(SyncFailed('Sync failed: ${friendlyError(e).message}'));
       }
+      kinds.value = kinds.value.fetched(payload, _now());
       final battery = payload.session.batteryPercent;
       if (battery != null) await _auth.saveBattery(battery);
       syncLog('✓ fetch done, strap stays connected');
@@ -447,7 +479,11 @@ class SyncOrchestratorService extends GetxService {
     try {
       parts = await _prepare(payload, missing);
     } on ApiNotConfigured {
-      return const SyncFailed(cloudApiNotConfiguredMessage);
+      return const SyncFailed(
+        cloudApiNotConfiguredMessage,
+        cause: SyncFailureCause.cloudNotConfigured,
+        recovery: SyncRecovery.openSettings,
+      );
     } on IngestEncodingException catch (e) {
       return SyncFailed(e.message, missingTypes: missing);
     } catch (e) {
@@ -564,6 +600,7 @@ class SyncOrchestratorService extends GetxService {
             missingTypes: pending.missingTypes,
           );
         }
+        kinds.value = kinds.value.uploaded(result, _now());
         final lastPart = _queue.isEmpty;
         if (lastPart) {
           _pending = null;

@@ -4,6 +4,23 @@ import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 /// What the user can do after a run stops.
 enum SyncRecovery { none, retryUpload, syncAgain, openSettings }
 
+/// Why a run stopped, when the sync stack knows. [other] covers every stop
+/// that has no row of its own.
+enum SyncFailureCause {
+  /// The Cloud API address or key is not set.
+  cloudNotConfigured,
+
+  /// The strap link dropped during the run.
+  linkDropped,
+
+  /// The strap already has a collection or workout running.
+  bandBusy,
+
+  /// The strap health settings could not be read or applied.
+  strapSettings,
+  other,
+}
+
 /// Where a sync run is now. [connecting] and [fetching] use the strap lease;
 /// [uploading] runs after the lease is released.
 enum SyncPhase { idle, connecting, fetching, uploading }
@@ -115,6 +132,7 @@ class SyncFailed extends SyncRunOutcome {
     this.canRetryUpload = false,
     this.failureType,
     this.requestRejected = false,
+    this.cause = SyncFailureCause.other,
     SyncRecovery? recovery,
     super.missingTypes = const {},
   }) : _recovery = recovery;
@@ -134,6 +152,9 @@ class SyncFailed extends SyncRunOutcome {
   /// The server refused the request itself (422 or 400): none of its types
   /// counts as stored and the same bytes are not sent again.
   final bool requestRejected;
+
+  /// Why the run stopped, for the failure that has its own screen row.
+  final SyncFailureCause cause;
 
   final SyncRecovery? _recovery;
 

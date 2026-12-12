@@ -18,6 +18,8 @@ import 'package:heliolytics/app/modules/setup/views/auth_key_view.dart';
 import 'package:heliolytics/app/modules/setup/views/bluetooth_view.dart';
 import 'package:heliolytics/app/modules/setup/views/connect_view.dart';
 import 'package:heliolytics/app/modules/setup/views/find_strap_view.dart';
+import 'package:heliolytics/app/modules/setup/views/sync_interrupted_view.dart';
+import 'package:heliolytics/app/modules/setup/bindings/sync_interrupted_binding.dart';
 import 'package:heliolytics/app/modules/setup/views/first_sync_view.dart';
 import 'package:heliolytics/app/modules/setup/views/permission_view.dart';
 import 'package:heliolytics/app/modules/setup/views/welcome_view.dart';
@@ -61,6 +63,8 @@ import 'package:heliolytics/app/modules/recovery/bindings/recovery_binding.dart'
 import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
+import 'package:heliolytics/app/modules/sync_kinds/bindings/sync_kinds_binding.dart';
+import 'package:heliolytics/app/modules/sync_kinds/views/sync_kinds_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_plan_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wake_buzz_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wind_down_reminder_binding.dart';
@@ -156,6 +160,11 @@ abstract final class AppPages {
       binding: ProfileExtrasBinding(),
     ),
     _page(Routes.strap, () => const StrapView(), binding: StrapBinding()),
+    _page(
+      Routes.syncKinds,
+      () => const SyncKindsView(),
+      binding: SyncKindsBinding(),
+    ),
     _page(
       Routes.sleepPlan,
       () => const SleepPlanView(),
@@ -455,6 +464,11 @@ abstract final class AppPages {
       Routes.setupFirstSync,
       () => const FirstSyncView(),
       binding: FirstSyncBinding(),
+    ),
+    _page(
+      Routes.syncInterrupted,
+      () => const SyncInterruptedView(),
+      binding: SyncInterruptedBinding(),
     ),
     _page(
       Routes.dataDump,

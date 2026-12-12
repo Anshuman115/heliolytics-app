@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/services/strap/health_config/strap_health_c
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
@@ -92,8 +93,12 @@ class StrapFixture {
     bool initialLastSyncFails = false,
     bool initialNotesFail = false,
     bool initialHealthLoadFails = false,
+    SyncKindsSnapshot? kindsState,
   }) : bandRx = Rx<BandSessionSnapshot>(bandState),
        runRx = Rx<SyncRunSnapshot>(runState),
+       kindsRx = Rx<SyncKindsSnapshot>(
+         kindsState ?? SyncKindsSnapshot.initial(),
+       ),
        healthRx = Rx<StrapHealthConfigState>(
          healthState ?? healthPhase(StrapHealthConfigPhase.idle),
        ),
@@ -116,6 +121,7 @@ class StrapFixture {
       () => band.automaticConnectBlocked,
     ).thenReturn(automaticConnectBlocked);
     when(() => sync.run).thenReturn(runRx);
+    when(() => sync.kinds).thenReturn(kindsRx);
     when(() => sync.hasPendingUpload).thenReturn(hasPendingUpload);
     when(() => health.state).thenReturn(healthRx);
     when(() => auth.hasKey()).thenAnswer((_) async => hasKey);
@@ -157,6 +163,7 @@ class StrapFixture {
 
   final Rx<BandSessionSnapshot> bandRx;
   final Rx<SyncRunSnapshot> runRx;
+  final Rx<SyncKindsSnapshot> kindsRx;
   final Rx<StrapHealthConfigState> healthRx;
 
   int? battery;

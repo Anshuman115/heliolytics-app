@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/services/strap/health_config/strap_health_c
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
@@ -35,6 +36,24 @@ enum StrapPageState {
   syncing,
   syncError,
   keyRequired,
+
+  /// A run is open but no kind has been reached yet.
+  preparing,
+
+  /// The link dropped after some kinds were pulled.
+  linkDropped,
+
+  /// Every kind is on the phone and the upload waits for a network.
+  uploadWaiting,
+  cloudNotSet,
+
+  /// The link dropped before any kind was pulled.
+  syncInterrupted,
+
+  /// The run stopped without a typed cause or server answer.
+  syncFailed,
+  settingsFailed,
+  strapBusy,
 }
 
 /// What the low-alert row draws after the label.
@@ -130,6 +149,7 @@ class StrapController extends GetxController {
     _subscriptions.addAll([
       _band.snapshot.listen((_) => update()),
       _sync.run.listen(_onRun),
+      _sync.kinds.listen((_) => update()),
       _health.state.listen(_onHealth),
     ]);
     _loading = load();
@@ -158,10 +178,10 @@ class StrapController extends GetxController {
   /// 1. unreadable stored status,
   /// 2. an auth key is missing or was rejected,
   /// 3. the link is opening,
-  /// 4. a sync run is in flight,
+  /// 4. a sync run is in flight (preparing until a kind is reached),
   /// 5. the health settings are being read or written,
-  /// 6. the last run failed, could not upload, or completed, or bytes are
-  ///    held for a retry,
+  /// 6. the last run failed (by its typed cause first), could not upload, or
+  ///    completed, or bytes are held for a retry,
   /// 7. a connected strap's health and battery,
   /// 8. a disconnected strap that never synced, or that has history.
   StrapPageState get state {
@@ -174,7 +194,11 @@ class StrapController extends GetxController {
     final band = _band.snapshot.value;
     if (band.isConnecting) return StrapPageState.connecting;
     final run = _sync.run.value;
-    if (run.isRunning) return StrapPageState.syncing;
+    if (run.isRunning) {
+      return kinds.hasRun && !kinds.started
+          ? StrapPageState.preparing
+          : StrapPageState.syncing;
+    }
     if (band.isConnected) {
       final phase = healthState.phase;
       if (phase == StrapHealthConfigPhase.loading) {
@@ -186,8 +210,28 @@ class StrapController extends GetxController {
     }
     final outcome = run.outcome;
     if (outcome is SyncFailed) {
-      return outcome.hasPendingUpload
-          ? StrapPageState.uploadFailed
+      switch (outcome.cause) {
+        case SyncFailureCause.cloudNotConfigured:
+          return StrapPageState.cloudNotSet;
+        case SyncFailureCause.bandBusy:
+          return StrapPageState.strapBusy;
+        case SyncFailureCause.strapSettings:
+          return StrapPageState.settingsFailed;
+        case SyncFailureCause.linkDropped:
+          return kinds.doneCount > 0
+              ? StrapPageState.linkDropped
+              : StrapPageState.syncInterrupted;
+        case SyncFailureCause.other:
+          break;
+      }
+      if (outcome.hasPendingUpload) {
+        // No server answer means the network is down.
+        return outcome.failureType == null && kinds.hasRun
+            ? StrapPageState.uploadWaiting
+            : StrapPageState.uploadFailed;
+      }
+      return outcome.failureType == null
+          ? StrapPageState.syncFailed
           : StrapPageState.syncError;
     }
     if (outcome is SyncAccepted) return StrapPageState.uploadComplete;
@@ -214,6 +258,22 @@ class StrapController extends GetxController {
     if (lastSyncAt.value == null) return StrapPageState.readyNeverSynced;
     return StrapPageState.disconnected;
   }
+
+  /// The last sync of each kind.
+  SyncKindsSnapshot get kinds => _sync.kinds.value;
+
+  /// True when the battery card draws the per-kind dots: a run has been seen
+  /// and the page shows its progress or its result.
+  bool get kindsHero =>
+      kinds.hasRun &&
+      switch (state) {
+        StrapPageState.syncing ||
+        StrapPageState.preparing ||
+        StrapPageState.uploadComplete ||
+        StrapPageState.linkDropped ||
+        StrapPageState.uploadWaiting => true,
+        _ => false,
+      };
 
   /// The health settings service state, including its own load and error.
   StrapHealthConfigState get healthState => _health.state.value;

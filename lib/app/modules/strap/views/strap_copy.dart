@@ -1,4 +1,5 @@
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart';
 
 /// The words the Strap screen puts around its numbers.
@@ -61,47 +62,139 @@ abstract final class StrapCopy {
 
   static const String reReads = 'Read again re-reads strap settings.';
 
-  /// The status line inside the battery hero.
-  static String status(StrapPageState state, {int progress = 0}) =>
-      switch (state) {
-        StrapPageState.readyNeverSynced => 'Ready to connect',
-        StrapPageState.disconnected => 'Disconnected',
-        StrapPageState.connecting => 'Connecting',
-        StrapPageState.syncing => 'Syncing $progress$percent',
-        StrapPageState.syncError => 'Sync error',
-        StrapPageState.statusUnavailable => 'Sync unknown',
-        StrapPageState.keyRequired => 'Key needed',
-        StrapPageState.connected ||
-        StrapPageState.batteryUnknown ||
-        StrapPageState.uploadComplete ||
-        StrapPageState.spo2Loading ||
-        StrapPageState.applying ||
-        StrapPageState.strapUnknown ||
-        StrapPageState.mismatch ||
-        StrapPageState.uploadFailed ||
-        StrapPageState.spo2Error => 'Connected',
-      };
+  static const String details = 'Details';
+  static const String retrySync = 'Retry sync';
+  static const String setUp = 'Set up';
+  static const String statusAction = 'Status';
+  static const String preparing = 'Preparing';
+  static const String syncing = 'Syncing';
+  static const String notUploaded = 'Not uploaded';
+  static const String syncStoppedTitle = 'Sync stopped';
+  static const String uploadWaitingTitle = 'Upload waiting';
+  static const String cloudApiNeeded = 'Cloud API needed';
+  static const String setUpCloudApi = 'Set up Cloud API.';
+  static const String syncInterruptedTitle = 'Sync interrupted';
+  static const String strapLostDuringSync = 'Strap lost during sync.';
+  static const String syncFailedTitle = 'Sync failed';
+  static const String exportDidNotFinish = 'Export did not finish.';
+  static const String strapSettingsError = 'Strap settings error';
+  static const String couldNotReadSettingsLine = 'Could not read settings.';
+  static const String strapUnavailable = 'Strap unavailable';
+  static const String collectionRunning = 'Collection already running.';
+  static const String cloudNotSetUp = 'Cloud not set up';
+  static const String settingsUnavailable = 'Settings unavailable';
+  static const String busy = 'Busy';
+  static const String syncErrorStatus = 'Sync error';
+  static const String localDataSafe = 'Local data is safe.';
+  static const String lastBatteryReading = 'Last battery reading.';
+  static const String noNewExport = 'No new export yet.';
+  static const String showingLastSettings = 'Showing last strap settings.';
+  static const String waitForCollection = 'Wait for collection to finish.';
+  static const String triesAgain = 'It tries again by itself.';
 
-  /// The hand note for [state]; syncing counts the pulled per cent.
-  static String note(StrapPageState state, {int progress = 0}) =>
-      switch (state) {
-        StrapPageState.connected => 'in range',
-        StrapPageState.readyNeverSynced => 'first sync?',
-        StrapPageState.batteryUnknown => 'battery not reported',
-        StrapPageState.uploadComplete => 'all uploaded',
-        StrapPageState.spo2Loading => 'reading settings',
-        StrapPageState.applying => 'applying\u2026',
-        StrapPageState.strapUnknown => 'strap says nothing',
-        StrapPageState.mismatch => 'two truths',
-        StrapPageState.uploadFailed => 'server busy',
-        StrapPageState.statusUnavailable => 'no status',
-        StrapPageState.spo2Error => 'read failed',
-        StrapPageState.disconnected => 'out of range',
-        StrapPageState.connecting => 'finding strap',
-        StrapPageState.syncing => 'pulling $progress$percent',
-        StrapPageState.syncError => 'cloud said no',
-        StrapPageState.keyRequired => 'key, then sync',
-      };
+  /// `3 of 16`, the count under the kind dots.
+  static String kindsCount(SyncKindsSnapshot kinds) =>
+      '${kinds.position} of ${kinds.total}';
+
+  /// `16 kinds`, the right side of the done status row.
+  static String kindsTotal(SyncKindsSnapshot kinds) => '${kinds.total} kinds';
+
+  /// `Link dropped \u00b7 6 of 16`, the sync stopped banner line.
+  static String linkDroppedAt(SyncKindsSnapshot kinds) =>
+      'Link dropped$separator${kindsCount(kinds)}';
+
+  /// `No internet \u00b7 16 kinds ready`, the upload waiting banner line.
+  static String uploadWaitingLine(SyncKindsSnapshot kinds) =>
+      'No internet$separator${kinds.total} kinds ready';
+
+  /// `Syncing sleep`, or the bare word before a kind is reached.
+  static String syncingKind(SyncKind? kind) =>
+      kind == null ? syncing : '$syncing ${kind.label.toLowerCase()}';
+
+  /// The status line inside the battery hero.
+  static String status(
+    StrapPageState state, {
+    int progress = 0,
+    SyncKind? kind,
+    bool kinds = false,
+  }) => switch (state) {
+    StrapPageState.syncing when kinds => syncingKind(kind),
+    StrapPageState.preparing => preparing,
+    StrapPageState.linkDropped || StrapPageState.syncFailed => syncErrorStatus,
+    StrapPageState.uploadWaiting => syncedJustNow,
+    StrapPageState.uploadComplete when kinds => syncedJustNow,
+    StrapPageState.cloudNotSet => cloudNotSetUp,
+    StrapPageState.syncInterrupted => 'Disconnected',
+    StrapPageState.settingsFailed => settingsUnavailable,
+    StrapPageState.strapBusy => busy,
+    StrapPageState.readyNeverSynced => 'Ready to connect',
+    StrapPageState.disconnected => 'Disconnected',
+    StrapPageState.connecting => 'Connecting',
+    StrapPageState.syncing => 'Syncing $progress$percent',
+    StrapPageState.syncError => 'Sync error',
+    StrapPageState.statusUnavailable => 'Sync unknown',
+    StrapPageState.keyRequired => 'Key needed',
+    StrapPageState.connected ||
+    StrapPageState.batteryUnknown ||
+    StrapPageState.uploadComplete ||
+    StrapPageState.spo2Loading ||
+    StrapPageState.applying ||
+    StrapPageState.strapUnknown ||
+    StrapPageState.mismatch ||
+    StrapPageState.uploadFailed ||
+    StrapPageState.spo2Error => 'Connected',
+  };
+
+  /// The hand note for [state]; syncing counts the pulled per cent, or names
+  /// the kind being pulled. Null when Pen draws none.
+  static String? note(
+    StrapPageState state, {
+    int progress = 0,
+    SyncKind? kind,
+    bool kinds = false,
+    SyncKindsSnapshot? snapshot,
+  }) => switch (state) {
+    StrapPageState.connected => 'in range',
+    StrapPageState.readyNeverSynced => 'first sync?',
+    StrapPageState.batteryUnknown => 'battery not reported',
+    StrapPageState.uploadComplete when kinds =>
+      'all ${snapshot?.total ?? 16} in',
+    StrapPageState.uploadComplete => 'all uploaded',
+    StrapPageState.spo2Loading => 'reading settings',
+    StrapPageState.applying => 'applying\u2026',
+    StrapPageState.strapUnknown => 'strap says nothing',
+    StrapPageState.mismatch => 'two truths',
+    StrapPageState.uploadFailed => 'server busy',
+    StrapPageState.statusUnavailable => 'no status',
+    StrapPageState.spo2Error => 'read failed',
+    StrapPageState.disconnected => 'out of range',
+    StrapPageState.connecting => 'finding strap',
+    StrapPageState.syncing when kinds =>
+      kind == null ? null : 'pulling ${kind.label.toLowerCase()}',
+    StrapPageState.syncing => 'pulling $progress$percent',
+    StrapPageState.preparing => 'warming up',
+    StrapPageState.syncError => 'cloud said no',
+    StrapPageState.keyRequired => 'key, then sync',
+    StrapPageState.linkDropped => null,
+    StrapPageState.uploadWaiting => 'safe on phone',
+    StrapPageState.cloudNotSet ||
+    StrapPageState.syncInterrupted ||
+    StrapPageState.syncFailed ||
+    StrapPageState.strapBusy => 'sync paused',
+    StrapPageState.settingsFailed => 'read again',
+  };
+
+  /// The warning line under the hero's status row, when Pen draws one.
+  static String? heroNote(StrapPageState state) => switch (state) {
+    StrapPageState.syncError => syncFailedNote,
+    StrapPageState.linkDropped => triesAgain,
+    StrapPageState.cloudNotSet => localDataSafe,
+    StrapPageState.syncInterrupted => lastBatteryReading,
+    StrapPageState.syncFailed => noNewExport,
+    StrapPageState.settingsFailed => showingLastSettings,
+    StrapPageState.strapBusy => waitForCollection,
+    _ => null,
+  };
 
   /// The one-line error under the hero's status row.
   static const String syncFailedNote = cloudRejectedLine;
@@ -127,8 +220,14 @@ abstract final class StrapCopy {
     StrapPageState.disconnected => reconnect,
     StrapPageState.connecting => 'Connecting',
     StrapPageState.syncing => 'Syncing',
-    StrapPageState.syncError => 'Retry sync',
+    StrapPageState.syncError || StrapPageState.linkDropped => retrySync,
     StrapPageState.keyRequired => 'Add key',
+    StrapPageState.preparing => syncing,
+    StrapPageState.cloudNotSet => setUp,
+    StrapPageState.syncInterrupted => reconnect,
+    StrapPageState.syncFailed => retry,
+    StrapPageState.settingsFailed => readAgain,
+    StrapPageState.strapBusy => statusAction,
     StrapPageState.connected ||
     StrapPageState.batteryUnknown ||
     StrapPageState.uploadComplete ||
@@ -137,9 +236,24 @@ abstract final class StrapCopy {
     StrapPageState.strapUnknown ||
     StrapPageState.mismatch ||
     StrapPageState.uploadFailed ||
+    StrapPageState.uploadWaiting ||
     StrapPageState.statusUnavailable ||
     StrapPageState.spo2Error => syncNow,
   };
+
+  /// The states where the last run failed outside the upload.
+  static bool isSyncFailure(StrapPageState state) => switch (state) {
+    StrapPageState.cloudNotSet ||
+    StrapPageState.syncInterrupted ||
+    StrapPageState.syncFailed ||
+    StrapPageState.settingsFailed ||
+    StrapPageState.strapBusy => true,
+    _ => false,
+  };
+
+  /// True for the entry label that opens Sync by kind.
+  static bool isSyncEntry(String label) =>
+      label == syncDetailsEntry || label == syncProgressEntry;
 
   /// The entry that opens the sync screen. Pen names the details once a run
   /// has data to show, and the progress before the first one.

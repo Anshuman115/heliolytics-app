@@ -39,6 +39,34 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a link drop during the first sync opens the interrupted page', (
+    tester,
+  ) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final gate = Completer<SyncRunOutcome>();
+    when(() => services.sync.startSetupSync()).thenAnswer((_) => gate.future);
+    final controller = FirstSyncController(sync: services.sync);
+    Get.put(controller);
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    unawaited(controller.start());
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.home);
+
+    gate.complete(
+      const SyncFailed(
+        'Strap disconnected during sync. Reconnect and retry.',
+        cause: SyncFailureCause.linkDropped,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.syncInterrupted);
+    expect(find.text('interrupted'), findsOneWidget);
+  });
+
   testWidgets('Save a data dump first opens the dump from setup', (
     tester,
   ) async {
@@ -107,6 +135,10 @@ Widget _app() => GetMaterialApp(
     GetPage(name: Routes.setupFirstSync, page: () => const Text('first sync')),
     GetPage(name: Routes.home, page: () => const Text('home')),
     GetPage(name: Routes.dataDump, page: () => const Text('data dump')),
+    GetPage(
+      name: Routes.syncInterrupted,
+      page: () => const Text('interrupted'),
+    ),
   ],
   initialRoute: Routes.setupFirstSync,
 );

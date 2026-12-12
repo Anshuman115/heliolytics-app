@@ -26,14 +26,18 @@ class StrapPrimaryControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = controller.state;
     final busy =
-        state == StrapPageState.connecting || state == StrapPageState.syncing;
+        state == StrapPageState.connecting ||
+        state == StrapPageState.syncing ||
+        state == StrapPageState.preparing;
     if (busy) {
       return TdButton(
         label: StrapCopy.primary(state),
         icon: TdIcons.refreshCw,
         kind: ButtonKind.secondary,
         disabled: true,
-        height: 46,
+        height: controller.kindsHero || state == StrapPageState.preparing
+            ? 56
+            : 46,
       );
     }
     return TdButton(
@@ -44,9 +48,13 @@ class StrapPrimaryControl extends StatelessWidget {
         _ => TdIcons.refreshCw,
       },
       height: 56,
-      onPressed: state == StrapPageState.keyRequired
-          ? () => Get.toNamed<void>(Routes.authKey)
-          : controller.syncNow,
+      onPressed: switch (state) {
+        StrapPageState.keyRequired => () => Get.toNamed<void>(Routes.authKey),
+        StrapPageState.cloudNotSet => () => Get.toNamed<void>(Routes.cloudApi),
+        StrapPageState.settingsFailed => controller.readAgain,
+        StrapPageState.strapBusy => controller.retryStatus,
+        _ => controller.syncNow,
+      },
     );
   }
 }
@@ -61,7 +69,8 @@ class StrapActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final busy =
         controller.state == StrapPageState.connecting ||
-        controller.state == StrapPageState.syncing;
+        controller.state == StrapPageState.syncing ||
+        controller.state == StrapPageState.preparing;
     return Row(
       spacing: TdSize.sp8,
       children: [
@@ -136,6 +145,8 @@ class StrapEntryChips extends StatelessWidget {
     final syncEntry = controller.state == StrapPageState.syncing
         ? null
         : StrapCopy.syncEntry(controller.state);
+    // Pen draws the failure frames with the two control rows only.
+    final controlsOnly = StrapCopy.isSyncFailure(controller.state);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp5,
@@ -152,7 +163,8 @@ class StrapEntryChips extends StatelessWidget {
           StrapCopy.offBodyEntry,
           StrapCopy.actionsEntry,
         ]),
-        _row([if (syncEntry != null) syncEntry, StrapCopy.wakeBuzzEntry]),
+        if (!controlsOnly)
+          _row([if (syncEntry != null) syncEntry, StrapCopy.wakeBuzzEntry]),
       ],
     );
   }
@@ -161,7 +173,14 @@ class StrapEntryChips extends StatelessWidget {
     spacing: TdSize.sp6,
     runSpacing: TdSize.sp5,
     children: [
-      for (final label in labels) TdPill(label: label, tone: PillTone.well),
+      for (final label in labels)
+        TdPill(
+          label: label,
+          tone: PillTone.well,
+          onTap: StrapCopy.isSyncEntry(label)
+              ? () => Get.toNamed<void>(Routes.syncKinds)
+              : null,
+        ),
     ],
   );
 }
@@ -199,8 +218,66 @@ class StrapNotice {
       actionLabel: StrapCopy.add,
       onAction: () => Get.toNamed<void>(Routes.authKey),
     ),
+    StrapPageState.linkDropped => TdBanner(
+      icon: TdIcons.bluetoothOff,
+      title: StrapCopy.syncStoppedTitle,
+      subtitle: StrapCopy.linkDroppedAt(controller.kinds),
+      actionLabel: StrapCopy.retry,
+      onAction: controller.syncNow,
+    ),
+    StrapPageState.uploadWaiting => TdBanner(
+      icon: TdIcons.cloudOff,
+      title: StrapCopy.uploadWaitingTitle,
+      subtitle: StrapCopy.uploadWaitingLine(controller.kinds),
+    ),
+    StrapPageState.cloudNotSet => const _FailureNotice(
+      icon: TdIcons.cloudOff,
+      title: StrapCopy.cloudApiNeeded,
+      subtitle: StrapCopy.setUpCloudApi,
+    ),
+    StrapPageState.syncInterrupted => const _FailureNotice(
+      icon: TdIcons.bluetoothOff,
+      title: StrapCopy.syncInterruptedTitle,
+      subtitle: StrapCopy.strapLostDuringSync,
+    ),
+    StrapPageState.syncFailed => const _FailureNotice(
+      icon: TdIcons.refreshCw,
+      title: StrapCopy.syncFailedTitle,
+      subtitle: StrapCopy.exportDidNotFinish,
+    ),
+    StrapPageState.settingsFailed => const _FailureNotice(
+      icon: TdIcons.heartPulse,
+      title: StrapCopy.strapSettingsError,
+      subtitle: StrapCopy.couldNotReadSettingsLine,
+    ),
+    StrapPageState.strapBusy => const _FailureNotice(
+      icon: TdIcons.bluetooth,
+      title: StrapCopy.strapUnavailable,
+      subtitle: StrapCopy.collectionRunning,
+    ),
     _ => null,
   };
+}
+
+/// The short strip the sync failure frames draw above the battery card.
+class _FailureNotice extends StatelessWidget {
+  const _FailureNotice({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => TdBanner(
+    icon: icon,
+    title: title,
+    subtitle: subtitle,
+    size: TdBannerSize.notice,
+  );
 }
 
 /// The upload result Pen draws between the settings card and the buttons.
@@ -208,7 +285,7 @@ class StrapUploadToast {
   const StrapUploadToast._();
 
   static Widget? of(StrapController controller) => switch (controller.state) {
-    StrapPageState.uploadComplete => const TdToast(
+    StrapPageState.uploadComplete when !controller.kindsHero => const TdToast(
       icon: TdIcons.check,
       label: StrapCopy.uploadComplete,
       size: TdToastSize.compact,
@@ -230,12 +307,15 @@ class StrapFooterNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: TdHandNote(
-        StrapCopy.note(controller.state, progress: controller.syncProgressPct),
-        size: TdHandNoteSize.h2,
-      ),
+    final note = StrapCopy.note(
+      controller.state,
+      progress: controller.syncProgressPct,
+      kind: controller.kinds.current,
+      kinds: controller.kindsHero,
+      snapshot: controller.kinds,
     );
+    if (note == null) return const SizedBox.shrink();
+    return Center(child: TdHandNote(note, size: TdHandNoteSize.h2));
   }
 }
 
