@@ -75,6 +75,7 @@ abstract final class TdIcons {
   static const IconData gripVertical = LucideIcons.gripVertical;
   static const IconData hand = LucideIcons.hand;
   static const IconData heart = LucideIcons.heart;
+  static const IconData heartCrack = LucideIcons.heartCrack;
   static const IconData heartOff = LucideIcons.heartOff;
   static const IconData heartPulse = LucideIcons.heartPulse;
   static const IconData history = LucideIcons.history;
@@ -88,6 +89,7 @@ abstract final class TdIcons {
   static const IconData leaf = LucideIcons.leaf;
   static const IconData lifeBuoy = LucideIcons.lifeBuoy;
   static const IconData link = LucideIcons.link;
+  static const IconData list = LucideIcons.list;
   static const IconData listChecks = LucideIcons.listChecks;
   static const IconData listFilter = LucideIcons.listFilter;
   static const IconData loader = LucideIcons.loader;
@@ -125,16 +127,19 @@ abstract final class TdIcons {
   static const IconData search = LucideIcons.search;
   static const IconData searchX = LucideIcons.searchX;
   static const IconData settings = LucideIcons.settings;
+  static const IconData settings2 = LucideIcons.settings2;
   static const IconData shapes = LucideIcons.shapes;
   static const IconData smile = LucideIcons.smile;
   static const IconData share2 = LucideIcons.share2;
   static const IconData shieldAlert = LucideIcons.shieldAlert;
+  static const IconData shieldCheck = LucideIcons.shieldCheck;
   static const IconData shuffle = LucideIcons.shuffle;
   static const IconData skipForward = LucideIcons.skipForward;
   static const IconData slidersHorizontal = LucideIcons.slidersHorizontal;
   static const IconData smartphone = LucideIcons.smartphone;
   static const IconData sparkles = LucideIcons.sparkles;
   static const IconData square = LucideIcons.square;
+  static const IconData star = LucideIcons.star;
   static const IconData stethoscope = LucideIcons.stethoscope;
   static const IconData sun = LucideIcons.sun;
   static const IconData sunMoon = LucideIcons.sunMoon;

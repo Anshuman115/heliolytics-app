@@ -49,6 +49,7 @@ import 'package:heliolytics/app/data/services/health/health_data_refresh_coordin
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/rewards_service.dart';
@@ -131,6 +132,7 @@ Future<void> main() async {
   Get.put(StepsService(apiConfig), permanent: true);
   Get.put(WeekSummaryService(apiConfig), permanent: true);
   Get.put(NotesService(apiConfig), permanent: true);
+  Get.put(NudgesService(apiConfig), permanent: true);
   Get.put(CheckInsService(apiConfig), permanent: true);
   Get.put(RecoveryTimeService(apiConfig), permanent: true);
   Get.put(

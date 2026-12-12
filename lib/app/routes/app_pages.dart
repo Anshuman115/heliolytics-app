@@ -69,6 +69,8 @@ import 'package:heliolytics/app/modules/stress/bindings/stress_binding.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_view.dart';
 import 'package:heliolytics/app/modules/all_metrics/bindings/all_metrics_binding.dart';
 import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_view.dart';
+import 'package:heliolytics/app/modules/today/bindings/your_week_binding.dart';
+import 'package:heliolytics/app/modules/today/views/your_week_view.dart';
 import 'package:heliolytics/app/modules/edit_today/bindings/edit_today_binding.dart';
 import 'package:heliolytics/app/modules/edit_today/views/edit_today_view.dart';
 import 'package:heliolytics/app/modules/goals/bindings/goals_and_bests_binding.dart';
@@ -87,6 +89,7 @@ import 'package:heliolytics/app/modules/health_metrics/bindings/time_to_recover_
 import 'package:heliolytics/app/modules/health_metrics/bindings/distance_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/night_vitals_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/recovery_contributors_binding.dart';
+import 'package:heliolytics/app/modules/health_metrics/bindings/breathing_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/vo2_max_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/steps_binding.dart';
 import 'package:heliolytics/app/modules/health_metrics/bindings/your_normal_binding.dart';
@@ -104,6 +107,7 @@ import 'package:heliolytics/app/modules/health_metrics/views/night_vitals_view.d
 import 'package:heliolytics/app/modules/health_metrics/views/recovery_contributors_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/vo2_max_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
+import 'package:heliolytics/app/modules/health_metrics/views/breathing_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
@@ -301,6 +305,11 @@ abstract final class AppPages {
       binding: HabitAgeBinding(),
     ),
     _page(
+      Routes.healthBreathing,
+      () => const BreathingView(),
+      binding: BreathingBinding(),
+    ),
+    _page(
       Routes.editToday,
       () => EditTodayView(onClose: () => Get.back<void>()),
       binding: EditTodayBinding(),
@@ -309,6 +318,11 @@ abstract final class AppPages {
       Routes.allMetrics,
       () => const AllMetricsView(),
       binding: AllMetricsBinding(),
+    ),
+    _page(
+      Routes.yourWeek,
+      () => const YourWeekView(),
+      binding: YourWeekBinding(),
     ),
     _page(
       Routes.goals,

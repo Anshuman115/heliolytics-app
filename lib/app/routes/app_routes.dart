@@ -95,6 +95,10 @@ abstract final class Routes {
   /// Today › All metrics.
   static const allMetrics = '/today/metrics';
 
+  /// Today › Your week story, with the day's week in the query:
+  /// /today/week?dayKey=2026-11-30.
+  static const yourWeek = '/today/week';
+
   /// Goals & recaps › Goals, the goal sheet drawn over the current page.
   static const goals = '/goals';
 
@@ -172,6 +176,9 @@ abstract final class Routes {
   /// Health metrics › Habit Age, with the same day query.
   static const healthHabitAge = '/health/habit-age';
 
+  /// Health metrics › Breathing disturbances, with the same day query.
+  static const healthBreathing = '/health/breathing';
+
   static String day(String dayKey) => '/day/$dayKey';
   static String activityDay(String dayKey) => '/activity-day/$dayKey';
   static String recovery(String dayKey) => '/recovery/$dayKey';
@@ -208,8 +215,14 @@ abstract final class Routes {
       '$healthNightVitals?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String habitAge(String dayKey) =>
       '$healthHabitAge?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
+  static String breathing(String dayKey) =>
+      '$healthBreathing?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
   static String night(String dayKey) => '/night/$dayKey';
   static String hrvDetailFor(String dayKey) => '/hrv/$dayKey';
+
+  /// A link to the week story page for the week [dayKey] falls in.
+  static String yourWeekFor(String dayKey) =>
+      '$yourWeek?$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
 
   /// A link to What shaped the score for one night.
   static String sleepScoreFor(String dayKey) => '/sleep/score/$dayKey';

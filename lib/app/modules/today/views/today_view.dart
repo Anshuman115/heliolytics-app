@@ -9,9 +9,14 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/modules/live_glance/views/live_glance_hero.dart';
+import 'package:heliolytics/app/modules/live_glance/views/live_glance_visibility.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
+import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
+import 'package:heliolytics/app/modules/today/views/today_check_in_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_day_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_evening.dart';
@@ -20,8 +25,10 @@ import 'package:heliolytics/app/modules/today/views/today_loading.dart';
 import 'package:heliolytics/app/modules/today/views/today_overlays.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 import 'package:heliolytics/app/modules/today/views/today_sleep_load.dart';
+import 'package:heliolytics/app/modules/today/views/today_strap_alert.dart';
 import 'package:heliolytics/app/modules/today/views/today_state_cards.dart';
 import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
+import 'package:heliolytics/app/modules/today/views/your_week_card.dart';
 
 /// Today: the morning's readiness and vitals, last night's sleep, the week's
 /// load, the day's stress and activities, plus the strap's battery.
@@ -217,11 +224,22 @@ class TodayView extends GetView<TodayController> {
                 ),
               ),
             ],
+            if (!editing)
+              if (_strapAlert case final alert?)
+                Positioned.fill(
+                  child: StrapAlertSheetLayer(controller: alert),
+                ),
           ],
         ),
       ),
     );
   }
+
+  /// The strap alert controller while the app has one, and not editing.
+  StrapAlertController? get _strapAlert =>
+      Get.isRegistered<StrapAlertController>()
+      ? Get.find<StrapAlertController>()
+      : null;
 
   bool get _pulling =>
       controller.syncPull.value > 0 && !controller.syncRunning;
@@ -667,6 +685,15 @@ class TodayView extends GetView<TodayController> {
           onAdd: onOpenActivity,
           onActivityTap: _openActivityDay,
         ),
+        if (controller.showsYourWeek)
+          YourWeekCard(
+            week: controller.weekSummary.value,
+            dayKey: controller.selectedDayKey.value,
+            stepGoal: controller.stepsGoal,
+            onOpen: () => Get.toNamed<void>(
+              Routes.yourWeekFor(controller.selectedDayKey.value),
+            ),
+          ),
         if (phase == TodayEveningPhase.windDownSoon)
           _opens(TodayLastNightCard(controller: controller), _openNight)
         else
@@ -682,16 +709,42 @@ class TodayView extends GetView<TodayController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: gap,
       children: [
-        TodayHero(
-          controller: controller,
-          mode: hero,
-          onTap: _openRecovery,
+        // The live hero sits above the Recovery hero in one column, so no
+        // workout leaves no gap above the page.
+        LiveGlanceVisibility(
+          builder: (context, showing) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: gap,
+            children: [
+              if (showing && !editing) const LiveGlanceHero(),
+              TodayHero(
+                controller: controller,
+                mode: hero,
+                onTap: _openRecovery,
+              ),
+            ],
+          ),
         ),
+        if (!editing) ..._conditionalCards(),
         ..._cards(),
         if (footer case final footer?) footer,
       ],
     ),
   );
+
+  /// The cards between the hero and the layout's own: the strap alert row,
+  /// then the morning check-in while it shows.
+  List<Widget> _conditionalCards() {
+    final strapAlert = _strapAlert;
+    final checkIn = Get.isRegistered<CheckInController>()
+        ? Get.find<CheckInController>()
+        : null;
+    return [
+      if (strapAlert != null) StrapAlertCard(controller: strapAlert),
+      if (checkIn != null && controller.showsCheckIn)
+        TodayCheckInCard(controller: checkIn),
+    ];
+  }
 
   /// The layout's cards below the hero, pinned first. Sleep and load share a
   /// row when both show; hiding one leaves the other full width.

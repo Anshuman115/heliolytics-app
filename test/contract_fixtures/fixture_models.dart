@@ -8,6 +8,7 @@ import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
@@ -104,6 +105,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/notes': (
     fromJson: DayNotes.fromJson,
     toJson: (model) => (model as DayNotes).toJson(),
+  ),
+  'routes/nudges': (
+    fromJson: Nudges.fromJson,
+    toJson: (model) => (model as Nudges).toJson(),
   ),
   'routes/metrics-year-trend': (
     fromJson: YearTrend.fromJson,
