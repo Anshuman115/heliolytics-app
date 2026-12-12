@@ -50,16 +50,19 @@ void main() {
     ).thenAnswer((_) async => capability(installed: true));
   });
 
-  UpdatesController newController({DateTime Function()? now}) =>
-      updatesController(
-        releases: releases,
-        capabilities: capabilities,
-        version: installedVersion(),
-        storage: storage,
-        recorder: recorder,
-        connectivity: connectivity,
-        now: now,
-      );
+  UpdatesController newController({
+    DateTime Function()? now,
+    Future<bool> Function(Uri uri)? launch,
+  }) => updatesController(
+    releases: releases,
+    capabilities: capabilities,
+    version: installedVersion(),
+    storage: storage,
+    recorder: recorder,
+    connectivity: connectivity,
+    now: now,
+    launch: launch,
+  );
 
   /// Reads the storage and runs the first check, as opening the page does.
   Future<UpdatesController> opened({DateTime Function()? now}) async {
@@ -622,6 +625,78 @@ void main() {
       final controller = await opened();
 
       expect(controller.progress, isNull);
+      controller.onClose();
+    });
+  });
+
+  group('openReleasePage', () {
+    test('opens the page the release names', () async {
+      final opened = <Uri>[];
+      when(() => releases.latest()).thenAnswer(
+        (_) async => release(pageUrl: 'https://example.invalid/releases'),
+      );
+      final controller = newController(
+        launch: (uri) async {
+          opened.add(uri);
+          return true;
+        },
+      );
+      await controller.check();
+
+      await controller.openReleasePage();
+
+      expect(opened.single.toString(), 'https://example.invalid/releases');
+      expect(controller.pageState, UpdatesState.available);
+      controller.onClose();
+    });
+
+    test('a refused launch changes nothing on screen', () async {
+      when(() => releases.latest()).thenAnswer(
+        (_) async => release(pageUrl: 'https://example.invalid/releases'),
+      );
+      final controller = newController(launch: (_) async => false);
+      await controller.check();
+
+      await expectLater(controller.openReleasePage(), completes);
+
+      expect(controller.pageState, UpdatesState.available);
+      controller.onClose();
+    });
+
+    test('a throwing launch is swallowed', () async {
+      when(() => releases.latest()).thenAnswer(
+        (_) async => release(pageUrl: 'https://example.invalid/releases'),
+      );
+      var calls = 0;
+      final controller = newController(
+        launch: (_) async {
+          calls += 1;
+          throw StateError('no browser');
+        },
+      );
+      await controller.check();
+
+      await expectLater(controller.openReleasePage(), completes);
+
+      expect(calls, 1);
+      expect(controller.pageState, UpdatesState.available);
+      controller.onClose();
+    });
+
+    test('a release without a page opens nothing', () async {
+      when(() => releases.latest()).thenAnswer((_) async => release());
+      var calls = 0;
+      final controller = newController(
+        launch: (_) async {
+          calls += 1;
+          return true;
+        },
+      );
+      await controller.check();
+
+      await controller.openReleasePage();
+
+      expect(calls, 0);
       controller.onClose();
     });
   });

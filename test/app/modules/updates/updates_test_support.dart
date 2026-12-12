@@ -96,6 +96,7 @@ UpdatesController updatesController({
   required MockWorkoutRecorder recorder,
   ConnectivityState? connectivity,
   DateTime Function()? now,
+  Future<bool> Function(Uri uri)? launch,
 }) => UpdatesController(
   releases: releases,
   capabilities: capabilities,
@@ -104,4 +105,5 @@ UpdatesController updatesController({
   connectivity: connectivity ?? ConnectivityState(),
   recorder: recorder,
   now: now ?? () => DateTime.utc(2026, 12, 12, 9),
+  launch: launch,
 );

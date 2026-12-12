@@ -73,6 +73,7 @@ abstract final class Routes {
 
   /// You & settings › Backup, opened from the Settings hub's Data row.
   static const backup = '/you/settings/backup';
+  static const updates = '/you/settings/updates';
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';
   static const settingsAbout = '/settings/about';

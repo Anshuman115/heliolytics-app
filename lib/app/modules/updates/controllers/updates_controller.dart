@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/app_release.dart';
@@ -76,13 +77,15 @@ class UpdatesController extends GetxController {
     required ConnectivityState connectivity,
     required WorkoutRecorderService recorder,
     DateTime Function()? now,
+    Future<bool> Function(Uri uri)? launch,
   }) : _releases = releases,
        _capabilities = capabilities,
        _version = version,
        _storage = storage,
        _connectivity = connectivity,
        _recorder = recorder,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _launch = launch ?? _launchExternal;
 
   final ReleaseService _releases;
   final AppUpdateCapabilitiesService _capabilities;
@@ -91,6 +94,10 @@ class UpdatesController extends GetxController {
   final ConnectivityState _connectivity;
   final WorkoutRecorderService _recorder;
   final DateTime Function() _now;
+  final Future<bool> Function(Uri uri) _launch;
+
+  static Future<bool> _launchExternal(Uri uri) =>
+      launchUrl(uri, mode: LaunchMode.externalApplication);
 
   final Rxn<AppRelease> _release = Rxn<AppRelease>();
   final RxInt _downloadedBytes = 0.obs;
@@ -341,6 +348,44 @@ class UpdatesController extends GetxController {
   void _onRecordingChanged(WorkoutRecording? value) {
     if (value == null && _waitingForWorkout.value) {
       _waitingForWorkout.value = false;
+    }
+  }
+
+  /// The clock the view draws the checked-ago lines with.
+  DateTime get now => _now();
+
+  /// Opens the release page from [AppRelease.pageUrl] in the phone's browser.
+  ///
+  /// Nothing changes on screen: the browser opens, or the failure is logged.
+  /// The address the server sent is left as it is for [Uri.tryParse]; a
+  /// release without one opens nothing.
+  Future<void> openReleasePage() async {
+    final raw = pageUrl;
+    if (raw == null) return;
+    final uri = Uri.tryParse(raw);
+    if (uri == null) {
+      AppLogger.instance.log(
+        'Update release page is not a URL',
+        tag: 'updates',
+        error: raw,
+      );
+      return;
+    }
+    try {
+      final opened = await _launch(uri);
+      if (!opened) {
+        AppLogger.instance.log(
+          'Update release page did not open',
+          tag: 'updates',
+          error: uri,
+        );
+      }
+    } catch (error) {
+      AppLogger.instance.log(
+        'Update release page failed',
+        tag: 'updates',
+        error: error,
+      );
     }
   }
 

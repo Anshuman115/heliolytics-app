@@ -30,6 +30,7 @@ abstract final class TdIcons {
   static const IconData bed = LucideIcons.bed;
   static const IconData bell = LucideIcons.bell;
   static const IconData bellOff = LucideIcons.bellOff;
+  static const IconData bellRing = LucideIcons.bellRing;
   static const IconData bike = LucideIcons.bike;
   static const IconData bluetooth = LucideIcons.bluetooth;
   static const IconData bluetoothOff = LucideIcons.bluetoothOff;
@@ -57,6 +58,7 @@ abstract final class TdIcons {
   static const IconData download = LucideIcons.download;
   static const IconData droplet = LucideIcons.droplet;
   static const IconData dumbbell = LucideIcons.dumbbell;
+  static const IconData externalLink = LucideIcons.externalLink;
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
   static const IconData fileArchive = LucideIcons.fileArchive;
