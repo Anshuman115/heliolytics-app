@@ -66,6 +66,8 @@ import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
 import 'package:heliolytics/app/modules/sync_kinds/bindings/sync_kinds_binding.dart';
+import 'package:heliolytics/app/modules/strap_battery/bindings/strap_battery_binding.dart';
+import 'package:heliolytics/app/modules/strap_battery/views/strap_battery_view.dart';
 import 'package:heliolytics/app/modules/sync_kinds/views/sync_kinds_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_plan_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wake_buzz_binding.dart';
@@ -176,6 +178,11 @@ abstract final class AppPages {
       Routes.allowedApps,
       () => const AllowedAppsView(),
       binding: BandAlertsBinding(),
+    ),
+    _page(
+      Routes.strapBattery,
+      () => const StrapBatteryView(),
+      binding: StrapBatteryBinding(),
     ),
     _page(
       Routes.sleepPlan,

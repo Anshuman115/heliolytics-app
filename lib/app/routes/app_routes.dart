@@ -38,6 +38,9 @@ abstract final class Routes {
   /// Strap › Allowed apps, opened from Band alerts.
   static const allowedApps = '/strap/band-alerts/apps';
 
+  /// Strap › Battery, opened from the Strap page Battery entry.
+  static const strapBattery = '/strap/battery';
+
   /// Strap › Sync failures: the first sync stopped because the strap link
   /// dropped during setup.
   static const syncInterrupted = '/setup/sync-interrupted';
