@@ -41,6 +41,7 @@ import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
@@ -193,7 +194,11 @@ class _StubHealthMetrics extends HealthMetricsService {
 }
 
 class _StubProfile extends ProfileService {
-  _StubProfile() : super(ApiConfigStorage(_MemoryStore()));
+  _StubProfile()
+    : super(
+        ApiConfigStorage(_MemoryStore()),
+        phone: UserProfileStorage(_MemoryStore()),
+      );
 
   @override
   Future<UserProfileDetails> fetchProfile() async => UserProfileDetails(

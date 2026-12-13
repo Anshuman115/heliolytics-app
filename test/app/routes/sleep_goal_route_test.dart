@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/health/goals_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_goal_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_goal_view.dart';
 import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
@@ -37,7 +38,11 @@ class _StubGoals extends GoalsService {
 }
 
 class _StubProfile extends ProfileService {
-  _StubProfile() : super(ApiConfigStorage(MemoryKeyStore()));
+  _StubProfile()
+    : super(
+        ApiConfigStorage(MemoryKeyStore()),
+        phone: UserProfileStorage(MemoryKeyStore()),
+      );
 
   @override
   Future<UserProfileDetails> fetchProfile() async => profileFixture(
