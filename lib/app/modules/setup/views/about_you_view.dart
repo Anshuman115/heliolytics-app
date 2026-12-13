@@ -242,11 +242,13 @@ class _SetupField extends StatefulWidget {
 
 class _SetupFieldState extends State<_SetupField> {
   late final TextEditingController _text;
+  late final FocusNode _focus;
 
   @override
   void initState() {
     super.initState();
     _text = TextEditingController(text: widget.value);
+    _focus = FocusNode();
   }
 
   @override
@@ -263,6 +265,7 @@ class _SetupFieldState extends State<_SetupField> {
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -295,6 +298,7 @@ class _SetupFieldState extends State<_SetupField> {
                   height: 20,
                   child: TextField(
                     controller: _text,
+                    focusNode: _focus,
                     readOnly: widget.onTap != null,
                     keyboardType: widget.keyboardType,
                     onChanged: widget.onChanged,
@@ -339,11 +343,19 @@ class _SetupFieldState extends State<_SetupField> {
       ),
     );
     final onTap = widget.onTap;
-    if (onTap == null) return field;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: IgnorePointer(child: field),
+    if (onTap != null) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: IgnorePointer(child: field),
+      );
+    }
+    return MergeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _focus.requestFocus,
+        child: field,
+      ),
     );
   }
 }
