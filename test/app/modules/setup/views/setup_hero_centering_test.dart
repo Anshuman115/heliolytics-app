@@ -73,7 +73,7 @@ void main() {
   testWidgets('Bluetooth hero is centred, off and on', (tester) async {
     final services = SetupTestServices();
     addTearDown(services.dispose);
-    Get.put(services.create());
+    Get.put(services.bluetoothController());
     await show(tester, const BluetoothView());
     expectCentred(tester, circles: 4); // three rings and the disc
 

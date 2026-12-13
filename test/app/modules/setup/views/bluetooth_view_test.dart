@@ -11,7 +11,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
-import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
+import 'package:heliolytics/app/modules/setup/controllers/bluetooth_controller.dart';
 import 'package:heliolytics/app/modules/setup/views/bluetooth_view.dart';
 
 import '../../../../support/getx_test_helpers.dart';
@@ -26,7 +26,7 @@ void main() {
   ) async {
     final services = SetupTestServices();
     addTearDown(services.dispose);
-    final controller = services.create();
+    final controller = services.bluetoothController();
     await _pump(tester, controller);
 
     expect(find.text('STEP 2 OF 5'), findsOneWidget);
@@ -47,7 +47,7 @@ void main() {
   ) async {
     final services = SetupTestServices();
     addTearDown(services.dispose);
-    final controller = services.create();
+    final controller = services.bluetoothController();
     controller.bluetoothRequesting.value = true;
     await _pump(tester, controller);
 
@@ -68,7 +68,7 @@ void main() {
   ) async {
     final services = SetupTestServices();
     addTearDown(services.dispose);
-    final controller = services.create();
+    final controller = services.bluetoothController();
     controller.bluetoothTurnOnFailed.value = true;
     await _pump(tester, controller);
 
@@ -88,7 +88,7 @@ void main() {
   ) async {
     final services = SetupTestServices();
     addTearDown(services.dispose);
-    final controller = services.create();
+    final controller = services.bluetoothController();
     when(
       () => services.band.bluetoothState(),
     ).thenAnswer((_) async => BandRadioState.ready);
@@ -109,7 +109,7 @@ void main() {
   testWidgets('coming back to the app re-reads the adapter', (tester) async {
     final services = SetupTestServices();
     addTearDown(services.dispose);
-    final controller = services.create();
+    final controller = services.bluetoothController();
     await _pump(tester, controller);
     expect(find.text('Turn on Bluetooth'), findsOneWidget);
 
@@ -128,7 +128,7 @@ void main() {
   });
 }
 
-Future<void> _pump(WidgetTester tester, SetupController controller) async {
+Future<void> _pump(WidgetTester tester, BluetoothController controller) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 1600);
   addTearDown(tester.view.reset);

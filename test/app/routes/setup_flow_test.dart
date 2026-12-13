@@ -235,6 +235,33 @@ void main() {
     expect(find.text('STEP 2 OF 5'), findsOneWidget);
   });
 
+  testWidgets('the Bluetooth step sees the radio turn on after the key is saved', (
+    tester,
+  ) async {
+    size(tester);
+    start(onboarded: true, key: false);
+    when(
+      () => services.band.bluetoothState(),
+    ).thenAnswer((_) async => BandRadioState.off);
+    await container.read(authKeyStatusProvider.future);
+    await tester.pumpWidget(app(Routes.auth));
+    await tester.pumpAndSettle();
+
+    final controller = Get.find<SetupController>();
+    controller.setAuthKey('4a9f22b1c0d38e7f5a162c9b44de10f2');
+    await tester.pump();
+
+    await tester.tap(find.text('Save key'));
+    await tester.pumpAndSettle();
+    expect(Get.currentRoute, Routes.setupBluetooth);
+    expect(find.text('is off'), findsOneWidget);
+
+    services.changes.add(BandRadioState.ready);
+    await tester.pumpAndSettle();
+
+    expect(find.text('is on'), findsOneWidget);
+  });
+
   testWidgets('permission, scan and connect carry setup to the first sync step', (
     tester,
   ) async {
