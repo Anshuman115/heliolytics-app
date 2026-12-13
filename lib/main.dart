@@ -28,6 +28,8 @@ import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/data/services/strap/battery/battery_history_service.dart';
+import 'package:heliolytics/app/data/services/strap/battery/strap_battery_reminder_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/core/secure_store/secure_key_store.dart';
@@ -139,6 +141,8 @@ Future<void> main() async {
   Get.put(ApiService(apiConfig), permanent: true);
   Get.put(DailyMetricsService(apiConfig), permanent: true);
   Get.put(SleepService(apiConfig), permanent: true);
+  Get.put(BatteryHistoryService(apiConfig), permanent: true);
+  Get.put(StrapBatteryReminderService(apiConfig), permanent: true);
   Get.put(ActivitiesService(apiConfig), permanent: true);
   Get.put(MetricSeriesService(apiConfig), permanent: true);
   Get.put(YourNormalService(apiConfig), permanent: true);

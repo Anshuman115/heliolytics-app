@@ -32,6 +32,9 @@ abstract final class Routes {
   /// Strap › Sync by kind, opened from the Strap page and First sync.
   static const syncKinds = '/strap/sync';
 
+  /// Strap › Battery, opened from the Strap page Battery entry.
+  static const strapBattery = '/strap/battery';
+
   /// Strap › Sync failures: the first sync stopped because the strap link
   /// dropped during setup.
   static const syncInterrupted = '/setup/sync-interrupted';
