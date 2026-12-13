@@ -15,6 +15,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_copy.dart';
 import 'package:heliolytics/app/modules/you/views/you_menu_card.dart';
+import 'package:heliolytics/app/modules/you/views/you_strap_card.dart';
 import 'package:heliolytics/app/modules/you/views/you_view.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -127,7 +128,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(tester.getSize(find.byType(ColoredBox).first), const Size(360, 1000));
+    expect(
+      tester.getSize(find.byType(ColoredBox).first),
+      const Size(360, 1000),
+    );
     expect(tester.getBottomLeft(find.byType(TdTabBar)).dy, 1000 - 16);
   });
 
@@ -336,6 +340,7 @@ void main() {
             ),
           ),
           GetPage<void>(name: Routes.goals, page: () => const Text('goals')),
+          GetPage<void>(name: Routes.strap, page: () => const Text('strap')),
         ],
       ),
     );
@@ -346,5 +351,12 @@ void main() {
 
     expect(Get.currentRoute, Routes.goals);
     expect(find.text('goals'), findsOneWidget);
+
+    Get.back<void>();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(YouStrapCard));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.strap);
   });
 }
