@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 
 const _baseUrl = 'https://example.test';
@@ -120,6 +121,7 @@ ProfileService _service(Dio dio, {FixtureStore? fixtures}) => ProfileService(
   ApiConfigStorage(
     _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
   ),
+  phone: UserProfileStorage(_MemoryStore({})),
   dio: dio,
   signer: RequestSigner(
     now: () => 1760000000,
