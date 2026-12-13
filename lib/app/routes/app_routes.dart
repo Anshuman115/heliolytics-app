@@ -44,6 +44,15 @@ abstract final class Routes {
   /// Strap › Alarms, opened from the Strap page Alarms entry.
   static const strapAlarms = '/strap/alarms';
 
+  /// Strap › Phone alert options: quiet hours and the calls switch.
+  static const phoneAlertOptions = '/strap/phone-alerts';
+
+  /// Strap › Phone alert options › Call buzz: style and length.
+  static const callBuzz = '/strap/phone-alerts/call-buzz';
+
+  /// Strap › Phone alert options › Buzz patterns: app buzz presets.
+  static const buzzPatterns = '/strap/phone-alerts/patterns';
+
   /// Strap › Sync failures: the first sync stopped because the strap link
   /// dropped during setup.
   static const syncInterrupted = '/setup/sync-interrupted';
@@ -102,8 +111,14 @@ abstract final class Routes {
 
   /// You & settings › Updates, opened from Strap › About (ticket 075).
   static const updates = '/you/settings/updates';
-  static const settingsLogs = '/settings/logs';
-  static const settingsDiagnostics = '/settings/diagnostics';
+
+  /// Strap › Diagnostics (Y10), opened from the You menu and Logs.
+  static const settingsDiagnostics = '/strap/diagnostics';
+
+  /// Strap › Logs (Y11), opened from the You menu and Diagnostics.
+  static const settingsLogs = '/strap/logs';
+
+  /// Strap › About (Y12), opened from the You menu and the Settings hub.
   static const settingsAbout = '/settings/about';
   static const settingsBandAlertsCallPattern =
       '/settings/band-alerts/call-pattern';

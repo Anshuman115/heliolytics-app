@@ -26,9 +26,12 @@ import 'package:heliolytics/app/modules/setup/views/first_sync_view.dart';
 import 'package:heliolytics/app/modules/setup/views/permission_view.dart';
 import 'package:heliolytics/app/modules/setup/views/welcome_view.dart';
 import 'package:heliolytics/profile/profile_screen.dart';
-import 'package:heliolytics/settings/about_screen.dart';
-import 'package:heliolytics/settings/app_logs_screen.dart';
-import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_screen.dart';
+import 'package:heliolytics/app/modules/about/bindings/about_binding.dart';
+import 'package:heliolytics/app/modules/about/views/about_view.dart';
+import 'package:heliolytics/app/modules/diagnostics/bindings/diagnostics_binding.dart';
+import 'package:heliolytics/app/modules/diagnostics/bindings/logs_binding.dart';
+import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_view.dart';
+import 'package:heliolytics/app/modules/diagnostics/views/logs_view.dart';
 import 'package:heliolytics/app/modules/activity/bindings/activity_binding.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/app/modules/day/bindings/day_binding.dart';
@@ -71,6 +74,10 @@ import 'package:heliolytics/app/modules/strap_battery/views/strap_battery_view.d
 import 'package:heliolytics/app/modules/strap_alarms/bindings/strap_alarms_binding.dart';
 import 'package:heliolytics/app/modules/strap_alarms/views/strap_alarms_view.dart';
 import 'package:heliolytics/app/modules/sync_kinds/views/sync_kinds_view.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/bindings/phone_alert_options_binding.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_options_view.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/views/call_buzz_view.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/views/buzz_patterns_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_plan_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wake_buzz_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wind_down_reminder_binding.dart';
@@ -190,6 +197,21 @@ abstract final class AppPages {
       Routes.strapAlarms,
       () => const StrapAlarmsView(),
       binding: StrapAlarmsBinding(),
+    ),
+    _page(
+      Routes.phoneAlertOptions,
+      () => const PhoneAlertOptionsView(),
+      binding: PhoneAlertOptionsBinding(),
+    ),
+    _page(
+      Routes.callBuzz,
+      () => const CallBuzzView(),
+      binding: PhoneAlertOptionsBinding(),
+    ),
+    _page(
+      Routes.buzzPatterns,
+      () => const BuzzPatternsView(),
+      binding: PhoneAlertOptionsBinding(),
     ),
     _page(
       Routes.sleepPlan,
@@ -446,9 +468,17 @@ abstract final class AppPages {
     ),
     _page(Routes.help, () => const HelpView(), binding: HelpBinding()),
     _page(Routes.updates, () => const UpdatesView(), binding: UpdatesBinding()),
-    _page(Routes.settingsLogs, () => const AppLogsScreen()),
-    _page(Routes.settingsDiagnostics, () => const DiagnosticsScreen()),
-    _page(Routes.settingsAbout, () => const AboutScreen()),
+    _page(
+      Routes.settingsDiagnostics,
+      () => const DiagnosticsView(),
+      binding: DiagnosticsBinding(),
+    ),
+    _page(Routes.settingsLogs, () => const LogsView(), binding: LogsBinding()),
+    _page(
+      Routes.settingsAbout,
+      () => const AboutView(),
+      binding: AboutBinding(),
+    ),
     _page(
       Routes.settingsBandAlertsCallPattern,
       () => const BandAlertsCallPatternScreen(),

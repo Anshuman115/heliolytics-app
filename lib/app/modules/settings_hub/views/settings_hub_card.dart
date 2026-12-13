@@ -117,6 +117,9 @@ class SettingsHubCard extends StatelessWidget {
             valueColor: valueColor,
             loading: loading,
             skeletonWidth: 90,
+            onTap: loading
+                ? null
+                : () => Get.toNamed<void>(Routes.settingsAbout),
           ),
         ],
       ),
