@@ -90,8 +90,12 @@ abstract final class Routes {
 
   /// You & settings › Updates, opened from Strap › About (ticket 075).
   static const updates = '/you/settings/updates';
-  static const settingsLogs = '/settings/logs';
-  static const settingsDiagnostics = '/settings/diagnostics';
+
+  /// Strap › Diagnostics (Y10), opened from the You menu and Logs.
+  static const settingsDiagnostics = '/strap/diagnostics';
+
+  /// Strap › Logs (Y11), opened from the You menu and Diagnostics.
+  static const settingsLogs = '/strap/logs';
   static const settingsAbout = '/settings/about';
   static const settingsBandAlerts = '/settings/band-alerts';
   static const settingsBandAlertsApps = '/settings/band-alerts/apps';

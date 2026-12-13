@@ -65,11 +65,16 @@ class YouMenuCard extends StatelessWidget {
                 : null,
             onTap: () => Get.toNamed<void>(Routes.authKey),
           ),
-          const TdListRow(
+          TdListRow(
             icon: TdIcons.stethoscope,
             label: YouCopy.diagnostics,
+            onTap: () => Get.toNamed<void>(Routes.settingsDiagnostics),
           ),
-          const TdListRow(icon: TdIcons.scrollText, label: YouCopy.logs),
+          TdListRow(
+            icon: TdIcons.scrollText,
+            label: YouCopy.logs,
+            onTap: () => Get.toNamed<void>(Routes.settingsLogs),
+          ),
           const TdListRow(icon: TdIcons.info, label: YouCopy.about),
         ],
       ),
