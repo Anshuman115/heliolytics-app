@@ -122,6 +122,7 @@ abstract final class TdIcons {
   static const IconData pencil = LucideIcons.pencil;
   static const IconData paperclip = LucideIcons.paperclip;
   static const IconData personStanding = LucideIcons.personStanding;
+  static const IconData phone = LucideIcons.phone;
   static const IconData pin = LucideIcons.pin;
   static const IconData play = LucideIcons.play;
   static const IconData plus = LucideIcons.plus;

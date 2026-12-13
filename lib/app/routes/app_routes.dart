@@ -32,6 +32,12 @@ abstract final class Routes {
   /// Strap › Sync by kind, opened from the Strap page and First sync.
   static const syncKinds = '/strap/sync';
 
+  /// Strap › Band alerts, opened from the You settings list.
+  static const bandAlerts = '/strap/band-alerts';
+
+  /// Strap › Allowed apps, opened from Band alerts.
+  static const allowedApps = '/strap/band-alerts/apps';
+
   /// Strap › Battery, opened from the Strap page Battery entry.
   static const strapBattery = '/strap/battery';
 
@@ -96,8 +102,6 @@ abstract final class Routes {
   static const settingsLogs = '/settings/logs';
   static const settingsDiagnostics = '/settings/diagnostics';
   static const settingsAbout = '/settings/about';
-  static const settingsBandAlerts = '/settings/band-alerts';
-  static const settingsBandAlertsApps = '/settings/band-alerts/apps';
   static const settingsBandAlertsCallPattern =
       '/settings/band-alerts/call-pattern';
   static const settingsBandAlertsAppPattern = '/settings/band-alerts/pattern';

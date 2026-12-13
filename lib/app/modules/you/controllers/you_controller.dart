@@ -319,21 +319,16 @@ class YouController extends GetxController {
     if (alerts.isLoading) return YouBandAlertsStatus.unknown;
     if (!alerts.isReady) return YouBandAlertsStatus.setupRequired;
     if (!alerts.config.enabled) return YouBandAlertsStatus.off;
-    switch (alerts.runtime) {
-      case BandAlertsRuntime.forwarding:
-        return YouBandAlertsStatus.forwarding;
-      case BandAlertsRuntime.actionNeeded:
-        return YouBandAlertsStatus.setupRequired;
-      case BandAlertsRuntime.waitingForStrap:
-      case BandAlertsRuntime.busy:
-      case BandAlertsRuntime.off:
-        break;
-    }
     final link = _band.snapshot.value;
-    if (link.isConnecting || _band.connectPhase.value != null) {
-      return YouBandAlertsStatus.connecting;
-    }
-    return YouBandAlertsStatus.disconnected;
+    return switch (bandAlertsRunState(
+      runtime: alerts.runtime,
+      linkOpening: link.isConnecting || _band.connectPhase.value != null,
+    )) {
+      BandAlertsRunState.forwarding => YouBandAlertsStatus.forwarding,
+      BandAlertsRunState.actionNeeded => YouBandAlertsStatus.setupRequired,
+      BandAlertsRunState.connecting => YouBandAlertsStatus.connecting,
+      BandAlertsRunState.disconnected => YouBandAlertsStatus.disconnected,
+    };
   }
 
   DayMetric? _newestMax<T extends num>(T? Function(DayMetric day) value) {

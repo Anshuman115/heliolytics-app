@@ -1,3 +1,8 @@
+// ignore_for_file: deprecated_member_use
+
+// The old call pattern screen. Ticket 073 replaces this screen and the
+// app pattern screen with the Pen Y5 and Y6 pages; it stays wired until
+// then so the pattern routes keep working.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
