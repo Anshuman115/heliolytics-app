@@ -10,7 +10,6 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/phone_alert_options.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/controllers/phone_alert_options_controller.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_options_copy.dart';
-import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_toast.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_header.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -130,7 +129,7 @@ class CallBuzzView extends GetView<PhoneAlertOptionsController> {
                 left: TdSize.sp20,
                 right: TdSize.sp20,
                 bottom: 78,
-                child: PhoneAlertToast(
+                child: TdToast(
                   icon: state == PhoneAlertPageState.saved
                       ? TdIcons.check
                       : TdIcons.triangleAlert,

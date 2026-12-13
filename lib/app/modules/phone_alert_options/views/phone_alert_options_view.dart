@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/controllers/phone_alert_options_controller.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_options_copy.dart';
-import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_toast.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_header.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -93,15 +92,15 @@ class PhoneAlertOptionsView extends GetView<PhoneAlertOptionsController> {
 
   Widget _toast(PhoneAlertPageState state) {
     return switch (state) {
-      PhoneAlertPageState.saved => const PhoneAlertToast(
+      PhoneAlertPageState.saved => const TdToast(
         icon: TdIcons.check,
         label: PhoneAlertOptionsCopy.savedToast,
       ),
-      PhoneAlertPageState.saveFailed => const PhoneAlertToast(
+      PhoneAlertPageState.saveFailed => const TdToast(
         icon: TdIcons.triangleAlert,
         label: PhoneAlertOptionsCopy.couldNotSaveToast,
       ),
-      PhoneAlertPageState.buzzFailed => const PhoneAlertToast(
+      PhoneAlertPageState.buzzFailed => const TdToast(
         icon: TdIcons.triangleAlert,
         label: PhoneAlertOptionsCopy.buzzDidNotPlayToast,
       ),
