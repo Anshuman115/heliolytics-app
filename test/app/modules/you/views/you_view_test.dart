@@ -110,6 +110,27 @@ void main() {
     expect(find.text('About'), findsOneWidget);
   });
 
+  testWidgets('a short page fills the screen and pins the tab bar', (
+    tester,
+  ) async {
+    YouFixture.profileEmpty().put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 1000);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox.fromSize(
+          size: const Size(360, 1000),
+          child: themed(TdMode.light, TdDayState.on, const YouView()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(find.byType(ColoredBox).first), const Size(360, 1000));
+    expect(tester.getBottomLeft(find.byType(TdTabBar)).dy, 1000 - 16);
+  });
+
   testWidgets('profile empty draws the add entry and no scores', (
     tester,
   ) async {
