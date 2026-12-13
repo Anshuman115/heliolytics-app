@@ -339,6 +339,9 @@ class SyncOrchestratorService extends GetxService {
       _enter(SyncPhase.fetching);
       final SyncPayload payload;
       try {
+        // A health read right after a reconnect is short, and the sync
+        // reconciles the health settings itself.
+        await _band.waitWhileHeldBy(BandSessionOp.strapConfig);
         payload = await _band.withLink(BandSessionOp.sync, (link) async {
           final strapConfig = await _reconcileHealthConfig(link);
           final endpointList = await link.readEndpointList();

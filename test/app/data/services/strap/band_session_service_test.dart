@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
@@ -150,6 +152,80 @@ void main() {
     parked.complete();
     await first;
     expect(service.snapshot.value.activeOp, BandSessionOp.none);
+  });
+
+  group('waitWhileHeldBy', () {
+    test('returns at once when another operation holds the strap', () async {
+      final (service, session) = await _service();
+      session.gate = Completer<void>();
+      final held = service.open(BandSessionOp.sync);
+      expect(service.snapshot.value.activeOp, BandSessionOp.sync);
+
+      var done = false;
+      unawaited(
+        service.waitWhileHeldBy(BandSessionOp.strapConfig).then((_) {
+          done = true;
+        }),
+      );
+      await _settle();
+      expect(done, isTrue);
+
+      session.gate!.complete();
+      (await held).release();
+    });
+
+    test('completes when the held lease is released', () async {
+      final (service, _) = await _service();
+      final parked = Completer<void>();
+      final held = service.withLink(
+        BandSessionOp.strapConfig,
+        (_) => parked.future,
+      );
+      expect(service.snapshot.value.activeOp, BandSessionOp.strapConfig);
+
+      var done = false;
+      unawaited(
+        service.waitWhileHeldBy(BandSessionOp.strapConfig).then((_) {
+          done = true;
+        }),
+      );
+      await _settle();
+      expect(done, isFalse);
+
+      parked.complete();
+      await held;
+      await _settle();
+      expect(done, isTrue);
+      expect(service.snapshot.value.activeOp, BandSessionOp.none);
+    });
+
+    test('completes at the timeout when the lease is never released', () {
+      fakeAsync((async) {
+        late BandSessionService service;
+        var done = false;
+        _service().then((pair) {
+          service = pair.$1;
+        });
+        async.flushMicrotasks();
+        // The lock is taken directly, so no connect is needed to start the
+        // wait.
+        service.snapshot.value = service.snapshot.value.copyWith(
+          activeOp: BandSessionOp.strapConfig,
+        );
+        service
+            .waitWhileHeldBy(
+              BandSessionOp.strapConfig,
+              timeout: const Duration(seconds: 30),
+            )
+            .then((_) {
+              done = true;
+            });
+        async.elapse(const Duration(seconds: 29));
+        expect(done, isFalse);
+        async.elapse(const Duration(seconds: 1));
+        expect(done, isTrue);
+      });
+    });
   });
 
   test('concurrent connect requests share one connection', () async {

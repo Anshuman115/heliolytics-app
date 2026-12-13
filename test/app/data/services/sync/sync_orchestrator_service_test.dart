@@ -474,6 +474,32 @@ void main() {
     },
   );
 
+  test('a sync waits for a running health settings read', () async {
+    final h = await _harness();
+    final parked = Completer<void>();
+    final read = h.band.withLink(
+      BandSessionOp.strapConfig,
+      (_) => parked.future,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(_op(h), BandSessionOp.strapConfig);
+    final connectsBefore = h.session.connects;
+
+    final sync = h.service.connect();
+    await Future<void>.delayed(Duration.zero);
+    expect(h.session.connects, connectsBefore);
+    expect(h.link.fetched, isFalse);
+
+    parked.complete();
+    final outcome = await sync;
+
+    expect(outcome, isA<SyncAccepted>());
+    expect(h.link.fetched, isTrue);
+    expect(h.repository.requests, hasLength(1));
+    expect(h.service.lastError.value, isNull);
+    await read;
+  });
+
   test('a second sync while one runs is refused; the first still uploads', () async {
     final h = await _harness();
     final gate = Completer<void>();
