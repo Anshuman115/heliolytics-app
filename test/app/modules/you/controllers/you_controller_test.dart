@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -27,6 +29,46 @@ void main() {
 
       expect(controller.cloudConfigured.value, isFalse);
       expect(controller.pageState, YouPageState.cloudMissing);
+    });
+
+    test('a saved Cloud API clears cloudMissing', () async {
+      final fixture = YouFixture.cloudMissing();
+      final controller = fixture.build();
+      controller.onInit();
+      addTearDown(controller.onClose);
+
+      await pumpEventQueue();
+
+      expect(controller.cloudConfigured.value, isFalse);
+
+      fixture.cloudConfigured = true;
+      fixture.configChanges.add(null);
+      await pumpEventQueue();
+
+      expect(controller.cloudConfigured.value, isTrue);
+    });
+
+    test('a slow earlier load does not overwrite a newer one', () async {
+      final fixture = YouFixture();
+      final controller = fixture.build();
+      final slowProfile = Completer<UserProfileDetails>();
+      when(
+        () => fixture.mocks.profile.fetchProfile(),
+      ).thenAnswer((_) => slowProfile.future);
+
+      final firstLoad = controller.load();
+      await pumpEventQueue();
+
+      when(
+        () => fixture.mocks.profile.fetchProfile(),
+      ).thenAnswer((_) async => const UserProfileDetails(name: 'Newer'));
+      await controller.load();
+      expect(controller.profile.value?.name, 'Newer');
+
+      slowProfile.complete(const UserProfileDetails(name: 'Older'));
+      await firstLoad;
+
+      expect(controller.profile.value?.name, 'Newer');
     });
 
     test('a failed records run is recordsError', () async {

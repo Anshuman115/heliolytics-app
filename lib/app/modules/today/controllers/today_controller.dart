@@ -328,6 +328,7 @@ class TodayController extends GetxController {
   final Rx<BandRadioState?> bluetoothState = Rx<BandRadioState?>(null);
 
   StreamSubscription<BandRadioState>? _radio;
+  StreamSubscription<void>? _configChanges;
   Timer? _clockTimer;
   bool _syncOnRadioReady = false;
   int _generation = 0;
@@ -345,6 +346,7 @@ class TodayController extends GetxController {
   void onInit() {
     super.onInit();
     _startClock();
+    _configChanges = _config.changes.listen((_) => unawaited(load()));
     unawaited(load());
   }
 
@@ -354,6 +356,7 @@ class TodayController extends GetxController {
     _clockTimer?.cancel();
     _clockTimer = null;
     unawaited(_radio?.cancel());
+    unawaited(_configChanges?.cancel());
     super.onClose();
   }
 

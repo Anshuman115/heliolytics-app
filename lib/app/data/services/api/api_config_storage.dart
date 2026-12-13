@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/app/data/models/api_key.dart';
@@ -18,6 +21,12 @@ class ApiConfigStorage {
 
   final AuthKeyStore _store;
 
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// Fires after [save] writes a new URL and key, so pages that read the
+  /// config once can read it again.
+  Stream<void> get changes => _changes.stream;
+
   /// The stored value for [key], or null when absent or empty.
   Future<String?> read(String key) async {
     final value = await _store.read(key);
@@ -33,6 +42,7 @@ class ApiConfigStorage {
   Future<void> save(ApiConfig config) async {
     await _store.write(apiBaseUrlStorageKey, config.baseUrl);
     await _store.write(apiKeyStorageKey, config.apiKey);
+    _changes.add(null);
   }
 
   /// Seeds the optional build-time origin ([seed], from `API_URL`).

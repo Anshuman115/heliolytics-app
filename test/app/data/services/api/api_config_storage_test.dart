@@ -22,6 +22,18 @@ void main() {
     expect(store.values['api_key'], _key);
   });
 
+  test('changes emits once after a save', () async {
+    final config = ApiConfigStorage(_MemoryStore());
+    final emitted = <void>[];
+    final subscription = config.changes.listen(emitted.add);
+    addTearDown(subscription.cancel);
+
+    await config.save(ApiConfig.parse('https://api.example.com', _key));
+    await pumpEventQueue();
+
+    expect(emitted, hasLength(1));
+  });
+
   test('rejects web, unknown and malformed keys', () {
     for (final bad in [
       'web.$_secret',

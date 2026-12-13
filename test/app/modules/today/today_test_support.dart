@@ -325,6 +325,8 @@ class TodayFixture {
   BandRadioState? bluetooth = BandRadioState.ready;
   DayBundle? cachedBundle;
   StreamController<BandRadioState>? radio;
+  final StreamController<void> configChanges =
+      StreamController<void>.broadcast();
 
   final MockMetrics metrics = MockMetrics();
   final MockSleep sleepService = MockSleep();
@@ -440,6 +442,7 @@ class TodayFixture {
     });
     when(() => cache.write(any(), any())).thenAnswer((_) async {});
     when(() => config.isConfigured()).thenAnswer((_) async => !apiMissing);
+    when(() => config.changes).thenAnswer((_) => configChanges.stream);
     when(() => band.bluetoothState()).thenAnswer((_) async => bluetooth!);
     when(
       () => band.bluetoothChanges,
