@@ -85,7 +85,7 @@ void main() {
       ],
     ).withProbe([probe]);
 
-    final parts = splitForUpload(base, budgetBytes: 30, largeBudgetBytes: 500);
+    final parts = splitForUpload(base, budgetBytes: 30);
 
     expect(parts, hasLength(2));
     expect(parts[0].probe, [probe]);
@@ -106,7 +106,6 @@ void main() {
     final parts = splitForUpload(
       payload,
       budgetBytes: 100,
-      largeBudgetBytes: 500,
     );
 
     expect(parts, hasLength(1));
@@ -128,7 +127,6 @@ void main() {
     final parts = splitForUpload(
       payload,
       budgetBytes: 100,
-      largeBudgetBytes: 500,
     );
 
     expect(parts, hasLength(2));
@@ -165,7 +163,6 @@ void main() {
       final parts = splitForUpload(
         payload,
         budgetBytes: 100,
-        largeBudgetBytes: 500,
       );
 
       expect(parts, hasLength(3));
@@ -210,7 +207,7 @@ void main() {
     );
 
     expect(
-      () => splitForUpload(payload, budgetBytes: 100, largeBudgetBytes: 500),
+      () => splitForUpload(payload, budgetBytes: 100),
       throwsA(
         isA<IngestEncodingException>().having(
           (e) => e.message,
@@ -225,7 +222,7 @@ void main() {
     final payload = _payload(sizes: {'0x01': 220});
 
     expect(
-      () => splitForUpload(payload, budgetBytes: 100, largeBudgetBytes: 500),
+      () => splitForUpload(payload, budgetBytes: 100),
       throwsA(isA<IngestEncodingException>()),
     );
   });
@@ -239,7 +236,6 @@ void main() {
     final parts = splitForUpload(
       payload,
       budgetBytes: 100,
-      largeBudgetBytes: 500,
     );
 
     expect(parts, hasLength(2));
@@ -268,7 +264,6 @@ void main() {
     final parts = splitForUpload(
       payload,
       budgetBytes: 100,
-      largeBudgetBytes: 500,
     );
 
     expect(parts, hasLength(2));
@@ -296,7 +291,6 @@ void main() {
     final parts = splitForUpload(
       payload,
       budgetBytes: 100,
-      largeBudgetBytes: 500,
     );
 
     expect(parts, hasLength(2));
@@ -332,7 +326,6 @@ void main() {
       final parts = splitForUpload(
         payload,
         budgetBytes: 100,
-        largeBudgetBytes: 500,
       );
 
       expect(parts, hasLength(2));
@@ -351,7 +344,6 @@ void main() {
       final parts = splitForUpload(
         payload,
         budgetBytes: 100,
-        largeBudgetBytes: 500,
       );
 
       expect(parts, hasLength(2));
@@ -378,7 +370,6 @@ void main() {
     final parts = splitForUpload(
       payload,
       budgetBytes: 100,
-      largeBudgetBytes: 500,
     );
 
     expect(parts, hasLength(2));
@@ -390,106 +381,5 @@ void main() {
           .where((e) => e.code == paiChannelJobPart),
       hasLength(1),
     );
-  });
-
-  group('a firmware log page over the budget', () {
-    final probe = ProbeEntry(
-      kind: 'feature_blob',
-      receivedAt: _at(8),
-      bytes: Uint8List.fromList([2, 1]),
-    );
-
-    SyncPayload big({Map<String, int>? sizes}) => _payload(
-      sizes: sizes ?? {'0x01': 60, '0x13': 60, '0x07': 101},
-      chunked: [
-        _entry('0x01', bytes: 60),
-        _entry('0x13', bytes: 60),
-        _entry(
-          '0x07',
-          bytes: 101,
-          segments: [
-            SyncPageAnchor(byteOffset: 0, roundStart: _at(8), status: 1),
-          ],
-        ),
-      ],
-    ).withProbe([probe]);
-
-    test('goes alone in its own part with no probe', () {
-      final parts = splitForUpload(
-        big(),
-        budgetBytes: 100,
-        largeBudgetBytes: 500,
-      );
-
-      expect(parts, hasLength(3));
-      expect(parts[0].rawByCode.keys, ['0x01']);
-      expect(parts[1].rawByCode.keys, ['0x13']);
-      final large = parts.last;
-      expect(large.rawByCode.keys, ['0x07']);
-      expect(large.rawByCode['0x07'], hasLength(101));
-      expect(large.catalog.chunked.map((e) => e.code), ['0x07']);
-      expect(large.catalog.chunked.single.bytes, 101);
-      expect(large.probe, isEmpty);
-      expect(large.catalog.strapConfig, isNull);
-      expect(parts[0].probe, [probe]);
-      for (final part in parts.take(2)) {
-        expect(part.rawByCode.containsKey('0x07'), isFalse);
-        expect(part.catalog.chunked.any((e) => e.code == '0x07'), isFalse);
-      }
-      expect(large.session.sessionId, 'sess-1-p3');
-      expect(large.incompleteTypes, same(parts[0].incompleteTypes));
-    });
-
-    test('keeps the first part when the others fit in one', () {
-      final parts = splitForUpload(
-        big(sizes: {'0x01': 30, '0x13': 30, '0x07': 101}),
-        budgetBytes: 100,
-        largeBudgetBytes: 500,
-      );
-
-      expect(parts, hasLength(2));
-      expect(parts[0].rawByCode.keys, ['0x01', '0x13']);
-      expect(parts[0].probe, [probe]);
-      expect(parts[1].rawByCode.keys, ['0x07']);
-      expect(parts[1].probe, isEmpty);
-    });
-
-    test('alone it is one part with the whole catalog and no probe', () {
-      final source = big(sizes: {'0x07': 101});
-      final parts = splitForUpload(
-        source,
-        budgetBytes: 100,
-        largeBudgetBytes: 500,
-      );
-
-      expect(parts, hasLength(1));
-      expect(parts.single.rawByCode.keys, ['0x07']);
-      expect(parts.single.probe, isEmpty);
-      expect(parts.single.session.sessionId, 'sess-1');
-      // Every type's status and the health settings still reach the server.
-      expect(parts.single.catalog, same(source.catalog));
-    });
-
-    test('over the large budget throws', () {
-      expect(
-        () => splitForUpload(
-          big(sizes: {'0x01': 60, '0x07': 501}),
-          budgetBytes: 100,
-          largeBudgetBytes: 500,
-        ),
-        throwsA(isA<IngestEncodingException>()),
-      );
-    });
-
-    test('another type over the budget still throws', () {
-      expect(
-        () => splitForUpload(
-          big(sizes: {'0x01': 101, '0x07': 101}),
-          budgetBytes: 100,
-          largeBudgetBytes: 500,
-        ),
-        throwsA(isA<IngestEncodingException>()),
-      );
-    });
   });
 }

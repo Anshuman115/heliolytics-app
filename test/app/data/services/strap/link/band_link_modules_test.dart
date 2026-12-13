@@ -218,10 +218,10 @@ void main() {
 
     test('a push for a type outside the plan is logged, not queued', () {
       final logs = <String>[];
-      final link = _LoggingLink(logs)..onControlValue(_bytes([0x11, 0x58]));
+      final link = _LoggingLink(logs)..onControlValue(_bytes([0x11, 0x07]));
 
       expect(link.takePushedTypes(), isEmpty);
-      expect(logs.any((l) => l.contains('0x58')), isTrue);
+      expect(logs.any((l) => l.contains('0x07')), isTrue);
     });
   });
 }

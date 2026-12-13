@@ -21,7 +21,7 @@ enum SyncKind {
   heartPoints('Heart points', ['0x0D', paiChannelJobPart]),
   skinTemperature('Skin temperature', ['0x2E', '0x30']),
   workouts('Workouts', ['0x05', '0x06', '0x3B']),
-  strapStats('Strap stats', ['0x2C', '0x07']),
+  strapStats('Strap stats', ['0x2C']),
   otherData('Other data', ['0x08', '0x0B', '0x11', '0x1E', '0x3F', '0x40']);
 
   const SyncKind(this.label, this.typeKeys);

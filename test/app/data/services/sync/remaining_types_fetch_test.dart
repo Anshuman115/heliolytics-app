@@ -14,7 +14,7 @@ import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 
 import 'sync_fetcher_test.dart' show FakeBand;
 
-const _unknownTypes = [0x08, 0x0B, 0x11, 0x1E, 0x30, 0x3F, 0x40, 0x07];
+const _unknownTypes = [0x08, 0x0B, 0x11, 0x1E, 0x30, 0x3F, 0x40];
 
 List<int> _u32(DateTime t) {
   final s = t.millisecondsSinceEpoch ~/ 1000;
@@ -59,11 +59,12 @@ void main() {
       }
     });
 
-    test('0x07 runs last and the unknown types follow 0x55', () async {
+    test('the unknown types run last, after 0x55, and 0x07 is never asked',
+        () async {
       final client = FakeBand();
       await fetchSession(client: client, deviceMac: null, plan: plan);
 
-      expect(client.requested.last, 0x07);
+      expect(client.requested, isNot(contains(0x07)));
       expect(
         client.requested.sublist(client.requested.indexOf(0x55) + 1),
         _unknownTypes,
@@ -485,11 +486,10 @@ void main() {
     test('keep-cursor types start at their row as stored, no overlap', () {
       final row = DateTime.utc(2026, 7, 26, 9);
       final built = SyncWindow.plan(
-        coverage: _coverage({'0x07': row, '0x08': row}),
+        coverage: _coverage({'0x08': row}),
         now: clock,
       );
 
-      expect(SyncWindow.sinceForType(built, '0x07'), row);
       expect(SyncWindow.sinceForType(built, '0x08'), row);
     });
 

@@ -523,7 +523,6 @@ class SyncOrchestratorService extends GetxService {
     final parts = splitForUpload(
       payload,
       budgetBytes: _encoder.uploadBudget,
-      largeBudgetBytes: _encoder.largeUploadBudget,
     );
     final uploads = <PendingUpload>[];
     for (final part in parts) {

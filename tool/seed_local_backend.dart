@@ -232,7 +232,6 @@ Future<void> main(List<String> args) async {
   final parts = splitForUpload(
     payload,
     budgetBytes: encoder.uploadBudget,
-    largeBudgetBytes: encoder.largeUploadBudget,
   );
   final key = ApiKey.parsePhone(options.apiKey);
 

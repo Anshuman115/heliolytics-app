@@ -272,8 +272,8 @@ void main() {
         0x4E,
         0x55,
         0x57,
+        0x58,
         0x02,
-        0x07,
         0x08,
         0x0B,
         0x11,
@@ -855,13 +855,53 @@ void main() {
     test(
       'a sync does not request dump-only or unknown advertised codes',
       () async {
-        final client = FakeBand(advertised: _advertised([0x01, 0x58, 0x5A]));
+        final client = FakeBand(advertised: _advertised([0x01, 0x07, 0x5A]));
 
         await fetchSession(client: client, deviceMac: null, plan: plan);
 
         expect(client.requested, [0x01]);
       },
     );
+
+    test('0x58 runs when advertised and is skipped when not', () async {
+      final offered = FakeBand(advertised: _advertised([0x01, 0x58]));
+      await fetchSession(client: offered, deviceMac: null, plan: plan);
+      expect(offered.requested, [0x01, 0x58]);
+
+      final absent = FakeBand(advertised: _advertised([0x01]));
+      await fetchSession(client: absent, deviceMac: null, plan: plan);
+      expect(absent.requested, [0x01]);
+    });
+
+    test('0x58 is requested when the advertised query fails', () async {
+      final client = FakeBand();
+
+      await fetchSession(client: client, deviceMac: null, plan: plan);
+
+      expect(client.requested, contains(0x58));
+      expect(client.requested, isNot(contains(0x07)));
+    });
+
+    test('a 0x58 page uploads raw under its START header time', () async {
+      final anchor = DateTime.utc(2026, 12, 12, 6);
+      final raw = List<int>.generate(36, (i) => i + 1);
+      final payload = await fetchSession(
+        client: FakeBand(
+          bytesByCode: {0x58: raw},
+          segments: [SyncPageAnchor(byteOffset: 0, roundStart: anchor)],
+        ),
+        deviceMac: null,
+        plan: plan,
+      );
+
+      expect(payload.rawByCode['0x58'], raw);
+      final entry = payload.catalog.chunked.firstWhere((e) => e.code == '0x58');
+      expect(entry.file, '0x58_raw.bin');
+      expect(entry.roundSegments.single.byteOffset, 0);
+      expect(entry.roundSegments.single.roundStart, anchor);
+      // The next START is header + 3 x 60 s + 1 s.
+      expect(entry.cursor, anchor.add(const Duration(minutes: 2, seconds: 61)));
+    });
 
     test('a type the strap does not advertise is not requested', () async {
       final client = FakeBand(advertised: _advertised([0x01]));

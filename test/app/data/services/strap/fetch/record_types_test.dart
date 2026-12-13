@@ -66,6 +66,7 @@ void main() {
       0x4A,
       0x4C,
       0x57,
+      0x58,
       0x4E,
       0x2C,
       0x2E,
@@ -78,7 +79,6 @@ void main() {
       0x30,
       0x3F,
       0x40,
-      0x07,
     ]);
     final produced = productionRecordTypes.map((type) => type.code).toList();
     for (var i = 1; i < produced.length; i++) {
@@ -87,6 +87,22 @@ void main() {
         greaterThan(full.indexOf(produced[i - 1])),
       );
     }
+  });
+
+  test('0x58 is a raw-only per-minute type and 0x07 is dump only', () {
+    final minute = strapRecordType(0x58)!;
+    expect(minute.use, RecordUse.rawOnly);
+    expect(minute.layout, RecordLayout.roundRelative);
+    expect(minute.stride, 12);
+    expect(productionFetchTypeCodes, contains('0x58'));
+    expect(productionFetchTypeCodes, isNot(contains('0x07')));
+    expect(strapRecordType(0x07)!.use, RecordUse.dumpOnly);
+  });
+
+  test('the dump list still holds 0x58 and 0x07, with 0x07 last', () {
+    final codes = strapRecordTypes.map((type) => type.code).toList();
+    expect(codes, containsAll([0x58, 0x07]));
+    expect(codes.last, 0x07);
   });
 
   test('every label says what the type is (ticket 130)', () {
