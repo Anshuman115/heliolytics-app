@@ -25,9 +25,11 @@ abstract final class TdIcons {
   static const IconData baby = LucideIcons.baby;
   static const IconData backpack = LucideIcons.backpack;
   static const IconData ban = LucideIcons.ban;
+  static const IconData battery = LucideIcons.battery;
   static const IconData batteryFull = LucideIcons.batteryFull;
   static const IconData batteryLow = LucideIcons.batteryLow;
   static const IconData batteryMedium = LucideIcons.batteryMedium;
+  static const IconData batteryWarning = LucideIcons.batteryWarning;
   static const IconData bed = LucideIcons.bed;
   static const IconData bell = LucideIcons.bell;
   static const IconData bellOff = LucideIcons.bellOff;
@@ -49,6 +51,7 @@ abstract final class TdIcons {
   static const IconData circleAlert = LucideIcons.circleAlert;
   static const IconData circleDashed = LucideIcons.circleDashed;
   static const IconData clock = LucideIcons.clock;
+  static const IconData clock3 = LucideIcons.clock3;
   static const IconData clockAlert = LucideIcons.clockAlert;
   static const IconData cloud = LucideIcons.cloud;
   static const IconData cloudOff = LucideIcons.cloudOff;
@@ -90,6 +93,7 @@ abstract final class TdIcons {
   static const IconData hourglass = LucideIcons.hourglass;
   static const IconData inbox = LucideIcons.inbox;
   static const IconData house = LucideIcons.house;
+  static const IconData infinity = LucideIcons.infinity;
   static const IconData info = LucideIcons.info;
   static const IconData key = LucideIcons.key;
   static const IconData keyRound = LucideIcons.keyRound;
@@ -122,6 +126,9 @@ abstract final class TdIcons {
   static const IconData pencil = LucideIcons.pencil;
   static const IconData paperclip = LucideIcons.paperclip;
   static const IconData personStanding = LucideIcons.personStanding;
+  static const IconData phone = LucideIcons.phone;
+  static const IconData phoneIncoming = LucideIcons.phoneIncoming;
+  static const IconData phoneOff = LucideIcons.phoneOff;
   static const IconData pin = LucideIcons.pin;
   static const IconData play = LucideIcons.play;
   static const IconData plus = LucideIcons.plus;

@@ -179,6 +179,8 @@ class StrapEntryChips extends StatelessWidget {
           tone: PillTone.well,
           onTap: StrapCopy.isSyncEntry(label)
               ? () => Get.toNamed<void>(Routes.syncKinds)
+              : label == StrapCopy.batteryEntry
+              ? () => Get.toNamed<void>(Routes.strapBattery)
               : null,
         ),
     ],
