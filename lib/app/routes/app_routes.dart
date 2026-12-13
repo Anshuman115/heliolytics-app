@@ -41,6 +41,9 @@ abstract final class Routes {
   /// Strap › Battery, opened from the Strap page Battery entry.
   static const strapBattery = '/strap/battery';
 
+  /// Strap › Alarms, opened from the Strap page Alarms entry.
+  static const strapAlarms = '/strap/alarms';
+
   /// Strap › Sync failures: the first sync stopped because the strap link
   /// dropped during setup.
   static const syncInterrupted = '/setup/sync-interrupted';

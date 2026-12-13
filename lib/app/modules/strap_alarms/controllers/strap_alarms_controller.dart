@@ -176,6 +176,9 @@ class StrapAlarmsController extends GetxController {
   /// True when the strap has a live link.
   bool get strapConnected => _band.snapshot.value.isConnected;
 
+  /// The current time from the injected clock, for the next alarm chip.
+  DateTime get now => _now();
+
   /// The read age in the shared relative form; null before a read.
   String? get readAgo {
     final at = lastReadAt.value;
