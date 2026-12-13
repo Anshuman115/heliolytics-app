@@ -91,6 +91,10 @@ class BandSessionService extends GetxService {
   /// number is no longer current is stale: it publishes nothing.
   int _generation = 0;
 
+  /// Callers waiting for one operation to release the link, each completed
+  /// when it does or after its own timeout.
+  final List<Completer<void>> _opWaiters = <Completer<void>>[];
+
   /// What the current link was connected with, so a re-pair is not served by
   /// a link to the old strap.
   ({BandLink link, String mac, Uint8List key})? _binding;
@@ -140,8 +144,38 @@ class BandSessionService extends GetxService {
   @override
   void onClose() {
     _invalidate();
+    _releaseOpWaiters();
     unawaited(_session.disconnect());
     super.onClose();
+  }
+
+  /// Waits while [op] holds the link, so a sync can follow a short strap
+  /// health settings read instead of failing "Strap busy". Returns at once
+  /// when [op] does not hold it. Never throws: after [timeout] the caller
+  /// tries as usual.
+  Future<void> waitWhileHeldBy(
+    BandSessionOp op, {
+    Duration timeout = const Duration(seconds: 30),
+  }) {
+    if (_state.activeOp != op) return Future<void>.value();
+    final waiter = Completer<void>();
+    _opWaiters.add(waiter);
+    final timer = Timer(timeout, () {
+      if (waiter.isCompleted) return;
+      _opWaiters.remove(waiter);
+      waiter.complete();
+    });
+    return waiter.future.whenComplete(timer.cancel);
+  }
+
+  /// Completes every waiter once the link is free again.
+  void _releaseOpWaiters() {
+    if (_opWaiters.isEmpty) return;
+    final waiting = List<Completer<void>>.of(_opWaiters);
+    _opWaiters.clear();
+    for (final waiter in waiting) {
+      if (!waiter.isCompleted) waiter.complete();
+    }
   }
 
   /// Takes the operation lock for [op], connects, and returns the lease.
@@ -159,6 +193,7 @@ class BandSessionService extends GetxService {
     void releaseLock() {
       if (shared || isClosed || _state.activeOp != op) return;
       _state = _state.copyWith(activeOp: BandSessionOp.none);
+      _releaseOpWaiters();
     }
 
     try {
