@@ -146,6 +146,10 @@ Future<void> _pump(WidgetTester tester, SetupController controller) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: tdTheme(TdMode.light, TdDayState.on),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
       home: const AuthKeyView(),
     ),
   );
