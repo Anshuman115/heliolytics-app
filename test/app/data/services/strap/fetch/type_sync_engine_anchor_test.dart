@@ -1,6 +1,7 @@
 import 'dart:io' show ZLibEncoder;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' show getCrc32;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
@@ -10,7 +11,21 @@ import 'package:heliolytics/app/data/services/strap/fetch/type_sync_engine.dart'
 const _tz = 22;
 
 const _window = Duration(milliseconds: 300);
-final _done = Uint8List.fromList([0x10, 0x02, 0x01]);
+final _ackReply = Uint8List.fromList([0x10, 0x03, 0x01]);
+
+/// A completion reply `10 02 01` carrying the CRC32 LE of [wire].
+Uint8List _completion(List<int> wire) {
+  final crc = getCrc32(wire);
+  return Uint8List.fromList([
+    0x10,
+    0x02,
+    0x01,
+    crc & 0xff,
+    (crc >> 8) & 0xff,
+    (crc >> 16) & 0xff,
+    (crc >> 24) & 0xff,
+  ]);
+}
 
 /// A START reply whose wall clock is [start] shifted by [_tz], so the header
 /// instant is [start] in any process time zone.
@@ -72,12 +87,14 @@ void main() {
 
       engine.onControl(_start(first.length, since));
       engine.onData(Uint8List.fromList([0, ...first]));
-      engine.onControl(_done);
+      engine.onControl(_completion(first));
       async.elapse(_window);
+      engine.onControl(_ackReply);
       engine.onControl(_start(second.length, secondStart));
       engine.onData(Uint8List.fromList([0, ...second]));
-      engine.onControl(_done);
+      engine.onControl(_completion(second));
       async.elapse(_window);
+      engine.onControl(_ackReply);
       engine.onControl(_start(0, secondStart));
       async.flushMicrotasks();
 
@@ -113,7 +130,7 @@ void main() {
         _start(plain.length, since, expansion: const [0x01, 0xab]),
       );
       engine.onData(Uint8List.fromList([0, ...wire]));
-      engine.onControl(_done);
+      engine.onControl(_completion(wire));
       async.elapse(_window);
       async.flushMicrotasks();
 
@@ -139,7 +156,7 @@ void main() {
 
         engine.onControl(_start(8, since, expansion: const [0x00, 0x7f]));
         engine.onData(Uint8List.fromList([0, 1, 2, 3, 4, 5, 6, 7, 8]));
-        engine.onControl(_done);
+        engine.onControl(_completion([1, 2, 3, 4, 5, 6, 7, 8]));
         async.elapse(_window);
         async.flushMicrotasks();
 

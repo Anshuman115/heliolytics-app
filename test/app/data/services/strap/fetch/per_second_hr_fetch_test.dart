@@ -1,6 +1,7 @@
 import 'dart:io' show ZLibEncoder;
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart' show getCrc32;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
@@ -8,7 +9,21 @@ import 'package:heliolytics/app/data/services/strap/fetch/type_sync_engine.dart'
 
 const _tz = 22;
 const _window = Duration(milliseconds: 300);
-final _done = Uint8List.fromList([0x10, 0x02, 0x01]);
+final _ackReply = Uint8List.fromList([0x10, 0x03, 0x01]);
+
+/// A completion reply `10 02 01` carrying the CRC32 LE of [wire].
+Uint8List _completion(List<int> wire) {
+  final crc = getCrc32(wire);
+  return Uint8List.fromList([
+    0x10,
+    0x02,
+    0x01,
+    crc & 0xff,
+    (crc >> 8) & 0xff,
+    (crc >> 16) & 0xff,
+    (crc >> 24) & 0xff,
+  ]);
+}
 
 Uint8List _start(
   int size,
@@ -75,10 +90,12 @@ class _Run {
     List<int>? wire,
     List<int> expansion = const [],
   }) {
+    final accepted = wire ?? bytes;
     engine.onControl(_start(bytes.length, header, expansion: expansion));
-    engine.onData(Uint8List.fromList([0, ...(wire ?? bytes)]));
-    engine.onControl(_done);
+    engine.onData(Uint8List.fromList([0, ...accepted]));
+    engine.onControl(_completion(accepted));
     async.elapse(_window);
+    engine.onControl(_ackReply);
   }
 
   void empty(DateTime header) {
@@ -418,8 +435,9 @@ void main() {
       run.engine.onControl(_start(page.length, since));
       run.engine.onControl(Uint8List.fromList([0x11, 0x46]));
       run.engine.onData(Uint8List.fromList([0, ...page]));
-      run.engine.onControl(_done);
+      run.engine.onControl(_completion(page));
       async.elapse(_window);
+      run.engine.onControl(_ackReply);
       run.empty(at(1));
 
       expect(run.result!.outcome, TypeFetchOutcome.complete);
