@@ -1,12 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/app/data/models/ingest_result.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
+import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
@@ -20,8 +25,11 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
+import 'package:heliolytics/app/data/services/sync/pending_upload_store.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/data/services/sync/sync_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 
 import '../../../../support/memory_store.dart';
@@ -96,6 +104,10 @@ class _FetchLink extends BandLink {
     List<int> payload, {
     bool encrypt = false,
   }) async {}
+
+  @override
+  Future<int> moduleVersion(int endpoint) async =>
+      endpoint == sleepEndpoint ? 2 : 0;
 
   @override
   Future<bool> writeClock() async {
@@ -203,11 +215,21 @@ class _Harness {
     : auth = auth ?? AuthKeyStorage(store: MemoryStore());
 
   final IngestRequestEncoder? encoder;
+
+  /// The saved upload lives in files under [folder] and a record in
+  /// [metadata], so [restart] finds it as the app would after a kill.
+  final MemoryStore metadata = MemoryStore();
+  late final Directory folder;
+  late PendingUploadStore store;
+
+  /// Replaces the fake repository, e.g. with a real [SyncService].
+  CloudSyncRepository? repositoryOverride;
   late SyncOrchestratorService service;
   late final BandSessionService band;
   final _FakeSession session = _FakeSession();
   final AuthKeyStorage auth;
   final _FakeRepository repository = _FakeRepository();
+  final List<SyncRunSnapshot> snapshots = [];
   final PendingUploadInvalidation invalidation = PendingUploadInvalidation();
   int afterUploads = 0;
   Object? afterUploadError;
@@ -220,6 +242,39 @@ class _Harness {
       throw StateError('no coverage');
 
   _FetchLink get link => session.current!;
+
+  SyncOrchestratorService build() => SyncOrchestratorService(
+    band: band,
+    auth: auth,
+    apiConfigured: () async => apiConfigured,
+    reconcileWithinSession: (link) => reconcile(link),
+    fetchCoverage: () {
+      coverageFetches++;
+      return coverage();
+    },
+    repository: () => repositoryOverride ?? repository,
+    afterUpload: () async {
+      final error = afterUploadError;
+      if (error != null) throw error;
+      afterUploads++;
+    },
+    pendingStore: store,
+    invalidation: invalidation,
+    encoder: encoder,
+    now: () => now,
+    delay: (_) async {},
+  );
+
+  /// The app stopped and started again: new services over the same storage.
+  SyncOrchestratorService restart() {
+    store = _newStore();
+    return service = build();
+  }
+
+  PendingUploadStore _newStore() => FilePendingUploadStore(
+    metadata: metadata,
+    baseDirectory: () async => folder,
+  );
 }
 
 Future<_Harness> _harness({
@@ -238,26 +293,10 @@ Future<_Harness> _harness({
     radio: FakeBandRadio(),
     scanner: FakeBandScanner(),
   );
-  h.service = SyncOrchestratorService(
-    band: h.band,
-    auth: h.auth,
-    apiConfigured: () async => h.apiConfigured,
-    reconcileWithinSession: (link) => h.reconcile(link),
-    fetchCoverage: () {
-      h.coverageFetches++;
-      return h.coverage();
-    },
-    repository: () => h.repository,
-    afterUpload: () async {
-      final error = h.afterUploadError;
-      if (error != null) throw error;
-      h.afterUploads++;
-    },
-    invalidation: h.invalidation,
-    encoder: h.encoder,
-    now: () => h.now,
-    delay: (_) async {},
-  );
+  h.folder = Directory.systemTemp.createTempSync('sync_orchestrator_test');
+  addTearDown(() => h.folder.deleteSync(recursive: true));
+  h.store = h._newStore();
+  h.service = h.build();
   return h;
 }
 
@@ -434,6 +473,32 @@ void main() {
       expect(h.repository.requests, isEmpty);
     },
   );
+
+  test('a sync waits for a running health settings read', () async {
+    final h = await _harness();
+    final parked = Completer<void>();
+    final read = h.band.withLink(
+      BandSessionOp.strapConfig,
+      (_) => parked.future,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(_op(h), BandSessionOp.strapConfig);
+    final connectsBefore = h.session.connects;
+
+    final sync = h.service.connect();
+    await Future<void>.delayed(Duration.zero);
+    expect(h.session.connects, connectsBefore);
+    expect(h.link.fetched, isFalse);
+
+    parked.complete();
+    final outcome = await sync;
+
+    expect(outcome, isA<SyncAccepted>());
+    expect(h.link.fetched, isTrue);
+    expect(h.repository.requests, hasLength(1));
+    expect(h.service.lastError.value, isNull);
+    await read;
+  });
 
   test('a second sync while one runs is refused; the first still uploads', () async {
     final h = await _harness();
@@ -981,8 +1046,9 @@ void main() {
       await h.service.startSetupSync();
 
       expect(h.link.sinceByCode, isNotEmpty);
-      for (final since in h.link.sinceByCode.values) {
-        expect(since.isAtSameMomentAs(historyStart), isTrue);
+      // 0x2C always starts at local midnight.
+      for (final e in h.link.sinceByCode.entries.where((e) => e.key != 0x2C)) {
+        expect(e.value.isAtSameMomentAs(historyStart), isTrue);
       }
       expect(
         h.link.sinceByCode[0x01]!.isAtSameMomentAs(historyStart),
@@ -1005,8 +1071,10 @@ void main() {
       await second.service.connect();
 
       expect(second.link.sinceByCode, isNotEmpty);
-      for (final since in second.link.sinceByCode.values) {
-        expect(since.isAtSameMomentAs(historyStart), isTrue);
+      for (final e in second.link.sinceByCode.entries.where(
+        (e) => e.key != 0x2C,
+      )) {
+        expect(e.value.isAtSameMomentAs(historyStart), isTrue);
       }
     });
 
@@ -1019,7 +1087,9 @@ void main() {
       final expected = h.now.subtract(
         const Duration(days: initialSyncBackfillDays),
       );
-      for (final since in h.link.sinceByCode.values) {
+      for (final since in h.link.sinceByCode.entries
+          .where((e) => e.key != 0x2C)
+          .map((e) => e.value)) {
         expect(
           since.difference(expected).abs(),
           lessThan(const Duration(minutes: 1)),
@@ -1163,7 +1233,7 @@ void main() {
       await expectSkipped(h);
     });
 
-    test('while an upload is waiting for a retry', () async {
+    test('while a waiting upload was tried within the cooldown', () async {
       final h = await _harness();
       h.repository.error = Exception('offline');
       await h.service.connect();
@@ -1189,6 +1259,88 @@ void main() {
       expect(h.repository.requests, hasLength(1));
     });
 
+    test('after a restart it resends the saved upload exactly and does not touch the strap', () async {
+      final h = await _harness();
+      h.repository.gate = Completer<void>();
+      // The app is killed while the first send waits for its reply.
+      unawaited(h.service.connect());
+      await h.repository.started.future;
+      h.repository.gate = null;
+      await h.session.disconnect();
+      final coverageReads = h.coverageFetches;
+      h.restart();
+
+      await h.service.scheduleAutoConnect();
+
+      expect(h.repository.requests, hasLength(2));
+      expect(h.repository.requests[1].body, h.repository.requests[0].body);
+      expect(
+        h.repository.requests[1].sessionId,
+        h.repository.requests[0].sessionId,
+      );
+      expect(h.session.connects, 1);
+      expect(h.session.current, isNull);
+      expect(h.coverageFetches, coverageReads);
+      expect(h.service.hasPendingUpload, isFalse);
+      expect(h.service.run.value.outcome, isA<SyncAccepted>());
+      await h.service.settled;
+      expect(h.metadata.data, isEmpty);
+    });
+
+    test('a confirmed resend lets the next auto-sync fetch normally', () async {
+      final h = await _harness();
+      h.repository.gate = Completer<void>();
+      unawaited(h.service.connect());
+      await h.repository.started.future;
+      h.repository.gate = null;
+      await h.session.disconnect();
+      h.restart();
+      await h.service.scheduleAutoConnect();
+      final resentSession = h.repository.requests[1].sessionId;
+
+      // The gap applies after the resend: no fetch yet.
+      await h.service.scheduleAutoConnect();
+      expect(h.repository.requests, hasLength(2));
+      expect(h.session.connects, 1);
+
+      h.now = h.now.add(const Duration(minutes: 16));
+      await h.service.scheduleAutoConnect();
+
+      expect(h.session.connects, 2);
+      expect(h.repository.requests, hasLength(3));
+      expect(h.repository.requests[2].sessionId, isNot(resentSession));
+      expect(_bodyText(h.repository.requests[2].body), contains('0x01_raw.bin'));
+    });
+
+    test('a failed auto resend keeps the upload and waits out the gap', () async {
+      final h = await _harness();
+      h.repository.gate = Completer<void>();
+      unawaited(h.service.connect());
+      await h.repository.started.future;
+      h.repository.gate = null;
+      h.repository.error = TimeoutException('no answer');
+      h.restart();
+
+      await h.service.scheduleAutoConnect();
+
+      expect(h.service.hasPendingUpload, isTrue);
+      expect(h.repository.requests, hasLength(2));
+      await h.service.scheduleAutoConnect();
+      expect(h.repository.requests, hasLength(2));
+      expect(h.session.connects, 1);
+
+      // After the gap the same saved bytes go again, still without the strap.
+      h.repository.error = null;
+      h.now = h.now.add(const Duration(minutes: 16));
+      await h.session.disconnect();
+      await h.service.scheduleAutoConnect();
+
+      expect(h.repository.requests, hasLength(3));
+      expect(h.repository.requests[2].body, h.repository.requests[0].body);
+      expect(h.session.connects, 1);
+      expect(h.service.hasPendingUpload, isFalse);
+    });
+
     test('re-checks setup pending after the delay', () async {
       final h = await _harness();
       final gate = Completer<void>();
@@ -1203,6 +1355,7 @@ void main() {
         },
         repository: () => h.repository,
         afterUpload: () async => h.afterUploads++,
+        pendingStore: h.store,
         invalidation: h.invalidation,
         now: () => h.now,
         delay: (_) => gate.future,
@@ -1221,4 +1374,761 @@ void main() {
       expect(h.repository.requests, isEmpty);
     });
   });
+
+  group('ingest results and restart-safe retry', () {
+    const origin = 'https://example.test';
+    const apiKey =
+        'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
+
+    IngestRequestEncoder smallEncoder() =>
+        IngestRequestEncoder(maxBytes: 256 * 1024 + 4096);
+
+    Map<int, TypeFetchResult> twoTypes() => {
+      _hr: _result(List.filled(3000, 1)),
+      _stress: _result(List.filled(3000, 2)),
+    };
+
+    IngestResult answer(
+      SyncUploadRequest request,
+      Map<String, IngestTypeResult> types, {
+      bool complete = true,
+    }) => IngestResult(
+      sessionId: request.sessionId,
+      complete: complete,
+      types: types,
+    );
+
+    IngestTypeResult accepted(String code, {int rows = 5}) => IngestTypeResult(
+      code: code,
+      status: IngestStatus.accepted,
+      dropped: 0,
+      rows: rows,
+    );
+
+    IngestTypeResult rejected(String code) => IngestTypeResult(
+      code: code,
+      status: IngestStatus.partial,
+      dropped: 0,
+      warnings: const ['type_rejected reason=bad_record_size'],
+    );
+
+    String sessionIdOf(Uint8List body) =>
+        RegExp(r'"sessionId":"([^"]+)"').firstMatch(_bodyText(body))!.group(1)!;
+
+    /// A real [SyncService] over a mocked Dio. Every request is recorded
+    /// with its exact bytes and headers before the adapter answers.
+    ({
+      DioAdapter adapter,
+      List<({Uint8List body, Map<String, dynamic> headers})> sent,
+    })
+    wireSyncService(_Harness h) {
+      final dio = Dio(BaseOptions(validateStatus: (_) => true));
+      final sent = <({Uint8List body, Map<String, dynamic> headers})>[];
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            sent.add((
+              body: Uint8List.fromList(options.data as List<int>),
+              headers: Map<String, dynamic>.of(options.headers),
+            ));
+            handler.next(options);
+          },
+        ),
+      );
+      final adapter = DioAdapter(dio: dio);
+      var nonce = 0;
+      h.repositoryOverride = SyncService(
+        ApiConfigStorage(
+          MemoryStore()
+            ..data['api_base_url'] = origin
+            ..data['api_key'] = apiKey,
+        ),
+        dio: dio,
+        signer: RequestSigner(
+          now: () => 1760000000,
+          nonce: () => 'nonce-${nonce++}',
+        ),
+      );
+      return (adapter: adapter, sent: sent);
+    }
+
+    void replyWith(DioAdapter adapter, int status, Object? body) {
+      adapter.reset();
+      adapter.onPost(
+        '$origin/api/ingest',
+        (server) => server.reply(status, body),
+        data: Matchers.any,
+      );
+    }
+
+    void replyLost(DioAdapter adapter) {
+      adapter.reset();
+      adapter.onPost(
+        '$origin/api/ingest',
+        (server) => server.throws(
+          500,
+          DioException.receiveTimeout(
+            timeout: const Duration(minutes: 2),
+            requestOptions: RequestOptions(path: '/api/ingest'),
+          ),
+        ),
+        data: Matchers.any,
+      );
+    }
+
+    test('a lost reply is resent as the exact frozen body and returns the recorded result', () async {
+      final h = await _harness();
+      final wire = wireSyncService(h);
+      replyLost(wire.adapter);
+
+      final first = await h.service.connect() as SyncFailed;
+
+      expect(first.canRetryUpload, isTrue);
+      expect(first.hasPendingUpload, isTrue);
+      final sessionId = sessionIdOf(wire.sent.single.body);
+      replyWith(wire.adapter, 200, {
+        'sessionId': sessionId,
+        'complete': true,
+        'types': {
+          '0x01': {
+            'status': 'accepted',
+            'rows': 1,
+            'dropped': 0,
+            'flagged': 0,
+            'trailingBytes': 0,
+            'warnings': <String>[],
+            'dataThrough': '2026-12-10T08:00:00Z',
+          },
+        },
+        'warnings': <String>[],
+      });
+
+      final retried = await h.service.retryLastUpload() as SyncAccepted;
+
+      expect(retried.partial, isFalse);
+      expect(retried.storedRows, 1);
+      expect(wire.sent, hasLength(2));
+      expect(wire.sent[1].body, wire.sent[0].body);
+      expect(sessionIdOf(wire.sent[1].body), sessionId);
+      expect(
+        wire.sent[1].headers[Headers.contentTypeHeader],
+        wire.sent[0].headers[Headers.contentTypeHeader],
+      );
+      expect(
+        wire.sent[1].headers[RequestSigner.authHeaderName],
+        isNot(wire.sent[0].headers[RequestSigner.authHeaderName]),
+      );
+      expect(
+        wire.sent[1].headers[RequestSigner.authHeaderName],
+        contains('nonce-1'),
+      );
+      expect(h.service.hasPendingUpload, isFalse);
+    });
+
+    test('an unreadable reply is resent the same way', () async {
+      final h = await _harness();
+      final wire = wireSyncService(h);
+      replyWith(wire.adapter, 200, '<html>proxy error</html>');
+
+      final first = await h.service.connect() as SyncFailed;
+
+      expect(first.canRetryUpload, isTrue);
+      expect(h.service.hasPendingUpload, isTrue);
+      final sessionId = sessionIdOf(wire.sent.single.body);
+      replyWith(wire.adapter, 200, {
+        'sessionId': sessionId,
+        'complete': true,
+        'types': <String, dynamic>{},
+        'warnings': <String>[],
+      });
+
+      expect(await h.service.retryLastUpload(), isA<SyncAccepted>());
+      expect(wire.sent[1].body, wire.sent[0].body);
+    });
+
+    test('a restart between send and reply resends the same body and session id', () async {
+      final h = await _harness();
+      h.repository.gate = Completer<void>();
+      // The app is killed while this send waits for its reply.
+      unawaited(h.service.connect());
+      await h.repository.started.future;
+      expect(h.metadata.data, isNotEmpty);
+      h.repository.gate = null;
+
+      final restarted = h.restart();
+      expect(restarted.hasPendingUpload, isFalse);
+      await restarted.restorePending();
+      expect(restarted.hasPendingUpload, isTrue);
+      final outcome = await restarted.retryLastUpload();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(2));
+      expect(h.repository.requests[1].body, h.repository.requests[0].body);
+      expect(h.repository.requests[1].sessionId, h.repository.requests[0].sessionId);
+      expect(
+        h.repository.requests[1].contentType,
+        h.repository.requests[0].contentType,
+      );
+      expect(h.session.connects, 1);
+      await restarted.settled;
+      expect(h.metadata.data, isEmpty);
+      expect(h.folder.existsSync() && h.folder.listSync().isNotEmpty, isFalse);
+    });
+
+    test('a restart then a new sync resends the saved upload before fetching', () async {
+      final h = await _harness();
+      h.repository.error = TimeoutException('no answer');
+      await h.service.connect();
+      h.repository.error = null;
+      h.restart();
+
+      final outcome = await h.service.connect();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect(h.repository.requests[1].body, h.repository.requests[0].body);
+      expect(h.repository.requests[1].sessionId, h.repository.requests[0].sessionId);
+      // Resent first; the run then fetches what the strap holds now.
+      expect(h.repository.requests, hasLength(3));
+      expect(h.repository.requests[2].sessionId, isNot(h.repository.requests[0].sessionId));
+    });
+
+    test('a restart after part 1 was confirmed resends only the unconfirmed part', () async {
+      final h = await _harness(encoder: smallEncoder());
+      h.session.results = twoTypes();
+      h.repository.respond = (request) {
+        if (request.sessionId.endsWith('-p2')) {
+          throw TimeoutException('no answer');
+        }
+        return IngestResult(sessionId: request.sessionId, complete: true);
+      };
+      await h.service.connect();
+      h.repository.respond = (request) =>
+          IngestResult(sessionId: request.sessionId, complete: true);
+
+      final restarted = h.restart();
+      final outcome = await restarted.retryLastUpload();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(3));
+      expect(h.repository.requests[2].sessionId, h.repository.requests[1].sessionId);
+      expect(h.repository.requests[2].body, h.repository.requests[1].body);
+      expect(h.afterUploads, 1);
+    });
+
+    test('a confirmed result removes the saved upload', () async {
+      final h = await _harness();
+
+      await h.service.connect();
+      await h.service.settled;
+
+      expect(h.metadata.data, isEmpty);
+      final restarted = h.restart();
+      await restarted.restorePending();
+      expect(restarted.hasPendingUpload, isFalse);
+    });
+
+    test('a saved upload is dropped when the origin or key changed before the restart', () async {
+      final h = await _harness();
+      h.repository.error = TimeoutException('no answer');
+      await h.service.connect();
+      h.repository.destinationId = 'dest-b';
+
+      final restarted = h.restart();
+      await restarted.restorePending();
+      await restarted.settled;
+
+      expect(restarted.hasPendingUpload, isFalse);
+      expect(h.metadata.data, isEmpty);
+      expect(h.repository.requests, hasLength(1));
+    });
+
+    test('a settings change removes the saved upload', () async {
+      final h = await _harness();
+      h.repository.error = TimeoutException('no answer');
+      await h.service.connect();
+      expect(h.metadata.data, isNotEmpty);
+
+      h.invalidation.invalidate();
+      await h.service.settled;
+
+      expect(h.metadata.data, isEmpty);
+      final restarted = h.restart();
+      expect(await restarted.retryLastUpload(), isA<SyncFailed>());
+      expect(h.repository.requests, hasLength(1));
+    });
+
+    test('a saved body that no longer matches is dropped, never resent', () async {
+      final h = await _harness();
+      h.repository.error = TimeoutException('no answer');
+      await h.service.connect();
+      (h.folder.listSync(recursive: true).whereType<File>().single)
+          .writeAsBytesSync([0, 0, 0]);
+
+      final restarted = h.restart();
+      final outcome = await restarted.retryLastUpload();
+
+      expect((outcome as SyncFailed).message, contains('No upload'));
+      expect(h.repository.requests, hasLength(1));
+    });
+
+    test('an upload that cannot be saved is not sent', () async {
+      final h = await _harness();
+      h.store = _SaveFails();
+      h.service = h.build();
+
+      final outcome = await h.service.connect();
+
+      final failed = outcome as SyncFailed;
+      expect(failed.message, contains('nothing was sent'));
+      expect(failed.hasPendingUpload, isFalse);
+      expect(failed.canRetryUpload, isFalse);
+      expect(h.repository.requests, isEmpty);
+      expect(h.service.hasPendingUpload, isFalse);
+    });
+
+    test('a saved upload that cannot be read leaves no pending upload', () async {
+      final h = await _harness();
+      h.store = _LoadFails();
+      h.service = h.build();
+
+      final outcome = await h.service.retryLastUpload();
+
+      expect((outcome as SyncFailed).message, contains('No upload'));
+      expect(h.service.hasPendingUpload, isFalse);
+    });
+
+    test('type_rejected is not resent; the type is fetched again under a new session and its sibling stays stored', () async {
+      final h = await _harness();
+      h.session.results = {
+        _hr: _result(const [1, 2, 3, 4]),
+        _stress: _result(const [5, 6, 7, 8]),
+      };
+      h.repository.respond = (request) => answer(request, {
+        '0x01': rejected('0x01'),
+        '0x13': accepted('0x13', rows: 5),
+      }, complete: false);
+
+      final outcome = await h.service.connect() as SyncAccepted;
+
+      expect(outcome.partial, isTrue);
+      expect(outcome.rejectedCodes, ['0x01']);
+      expect(outcome.partialCodes, isEmpty);
+      expect(outcome.storedRows, 5);
+      expect(outcome.canRetryUpload, isFalse);
+      expect(h.service.hasPendingUpload, isFalse);
+      expect(h.repository.requests, hasLength(1));
+      await h.service.settled;
+      expect(h.metadata.data, isEmpty);
+      expect(await h.service.retryLastUpload(), isA<SyncFailed>());
+      expect(await h.restart().retryLastUpload(), isA<SyncFailed>());
+      expect(h.repository.requests, hasLength(1));
+
+      h.repository.respond = (request) =>
+          answer(request, {'0x01': accepted('0x01'), '0x13': accepted('0x13')});
+      final next = await h.service.connect();
+
+      expect(next, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(2));
+      expect(
+        h.repository.requests[1].sessionId,
+        isNot(h.repository.requests[0].sessionId),
+      );
+      expect(_bodyText(h.repository.requests[1].body), contains('0x01_raw.bin'));
+    });
+
+    test('a rejected 0x05 or 0x06 withholds both marks and both are fetched again', () async {
+      for (final failing in ['0x05', '0x06']) {
+        final h = await _harness();
+        final other = failing == '0x05' ? '0x06' : '0x05';
+        h.repository.respond = (request) => answer(request, {
+          failing: rejected(failing),
+          other: accepted(other, rows: 3),
+          '0x01': accepted('0x01', rows: 4),
+        }, complete: false);
+
+        final outcome = await h.service.connect() as SyncAccepted;
+
+        expect(outcome.rejectedCodes, ['0x05', '0x06'], reason: failing);
+        expect(outcome.storedRows, 4, reason: failing);
+        expect(outcome.partial, isTrue, reason: failing);
+        expect(h.service.hasPendingUpload, isFalse, reason: failing);
+        expect(h.repository.requests, hasLength(1), reason: failing);
+      }
+    });
+
+    test('a readable partial is committed and never resent to repair it', () async {
+      final h = await _harness();
+      h.repository.respond = (request) => answer(
+        request,
+        {
+          '0x01': const IngestTypeResult(
+            code: '0x01',
+            status: IngestStatus.partial,
+            dropped: 0,
+            rows: 9,
+            trailingBytes: 4,
+            warnings: ['trailing_fragment offset=16892 count=4'],
+          ),
+        },
+        complete: false,
+      );
+
+      final outcome = await h.service.connect() as SyncAccepted;
+
+      expect(outcome.partial, isTrue);
+      expect(outcome.partialCodes, ['0x01']);
+      expect(outcome.rejectedCodes, isEmpty);
+      expect(outcome.storedRows, 9);
+      expect(outcome.canRetryUpload, isFalse);
+      expect(h.service.hasPendingUpload, isFalse);
+      expect(h.afterUploads, 1);
+      expect((await h.service.retryLastUpload() as SyncFailed).message, contains('No upload'));
+      expect(await h.restart().retryLastUpload(), isA<SyncFailed>());
+      expect(h.repository.requests, hasLength(1));
+    });
+
+    test('422 invalid_catalog stores nothing and the same body is not sent again', () async {
+      final h = await _harness();
+      final wire = wireSyncService(h);
+      replyWith(wire.adapter, 422, {
+        'error': {'code': 'invalid_catalog', 'message': 'catalog rejected'},
+      });
+
+      final outcome = await h.service.startSetupSync() as SyncFailed;
+
+      expect(outcome.requestRejected, isTrue);
+      expect(outcome.failureType, ApiFailureType.clientError);
+      expect(outcome.canRetryUpload, isFalse);
+      expect(outcome.hasPendingUpload, isFalse);
+      expect(outcome.recovery, SyncRecovery.syncAgain);
+      expect(outcome.message, contains('none of it'));
+      expect(h.afterUploads, 0);
+      expect(await h.auth.isSetupPending(), isTrue);
+      expect(h.service.hasPendingUpload, isFalse);
+      await h.service.settled;
+      expect(h.metadata.data, isEmpty);
+      expect(await h.restart().retryLastUpload(), isA<SyncFailed>());
+      expect(wire.sent, hasLength(1));
+    });
+
+    test('400 malformed multipart stores nothing and a new sync uses a new session', () async {
+      final h = await _harness();
+      final wire = wireSyncService(h);
+      replyWith(wire.adapter, 400, {
+        'error': {'code': 'malformed_multipart', 'message': 'bad form'},
+      });
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.requestRejected, isTrue);
+      expect(outcome.hasPendingUpload, isFalse);
+      expect(h.afterUploads, 0);
+      expect(wire.sent, hasLength(1));
+      final firstSession = sessionIdOf(wire.sent.single.body);
+
+      replyWith(wire.adapter, 200, {
+        'sessionId': 'x',
+        'complete': true,
+        'types': <String, dynamic>{},
+        'warnings': <String>[],
+      });
+      // The next session id differs, so the server's answer names it.
+      final again = await h.service.connect();
+
+      expect(again, isA<SyncFailed>());
+      expect(wire.sent, hasLength(2));
+      expect(sessionIdOf(wire.sent[1].body), isNot(firstSession));
+    });
+
+    test('a 422 on part 2 keeps part 1 as stored and drops the rest', () async {
+      final h = await _harness(encoder: smallEncoder());
+      h.session.results = twoTypes();
+      h.repository.respond = (request) {
+        if (request.sessionId.endsWith('-p2')) {
+          throw const ApiException(
+            type: ApiFailureType.clientError,
+            path: '/api/ingest',
+            statusCode: 422,
+            code: 'invalid_catalog',
+          );
+        }
+        return IngestResult(sessionId: request.sessionId, complete: true);
+      };
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.requestRejected, isTrue);
+      expect(h.repository.requests, hasLength(2));
+      expect(h.service.hasPendingUpload, isFalse);
+      expect(h.afterUploads, 0);
+      await h.service.settled;
+      expect(h.metadata.data, isEmpty);
+    });
+
+    test('a 409 session conflict is not resent after a restart either', () async {
+      final h = await _harness();
+      h.repository.error = const ApiException(
+        type: ApiFailureType.conflict,
+        path: '/api/ingest',
+        statusCode: 409,
+        code: 'session_conflict',
+      );
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.requestRejected, isFalse);
+      expect(outcome.canRetryUpload, isFalse);
+      await h.service.settled;
+      expect(h.metadata.data, isEmpty);
+      expect(await h.restart().retryLastUpload(), isA<SyncFailed>());
+      expect(h.repository.requests, hasLength(1));
+    });
+
+    test('progress moves only on confirmed server results', () async {
+      final h = await _harness(encoder: smallEncoder());
+      h.session.results = twoTypes();
+      h.service.run.listen(h.snapshots.add);
+      h.repository.respond = (request) {
+        if (request.sessionId.endsWith('-p2')) {
+          throw TimeoutException('no answer');
+        }
+        return IngestResult(sessionId: request.sessionId, complete: true);
+      };
+
+      await h.service.connect();
+
+      int highest() => h.snapshots.map((s) => s.progressPct).reduce(
+        (a, b) => a > b ? a : b,
+      );
+      // 80 is the finished fetch; 90 is part 1 of 2 confirmed.
+      expect(highest(), 90);
+      expect(h.snapshots.any((s) => s.progressPct == 100), isFalse);
+
+      h.repository.respond = (request) =>
+          IngestResult(sessionId: request.sessionId, complete: true);
+      h.snapshots.clear();
+      await h.service.retryLastUpload();
+
+      expect(h.snapshots.any((s) => s.progressPct == 100), isTrue);
+      expect(
+        h.snapshots.takeWhile((s) => s.progressPct != 100).every(
+          (s) => s.progressPct <= 80,
+        ),
+        isTrue,
+      );
+    });
+  });
+
+  group('last sync per kind', () {
+    SyncKindEntry entryOf(_Harness h, SyncKind kind) =>
+        h.service.kinds.value.entryOf(kind);
+
+    test('an accepted upload marks the kinds done with the server rows', () async {
+      final h = await _harness();
+      h.session.results = {_stress: _result(List.filled(8, 2))};
+      h.repository.respond = (request) => IngestResult(
+        sessionId: request.sessionId,
+        complete: true,
+        types: const {
+          _stressKey: IngestTypeResult(
+            code: _stressKey,
+            status: IngestStatus.accepted,
+            dropped: 0,
+            rows: 1440,
+          ),
+        },
+      );
+
+      await h.service.connect();
+
+      final stress = entryOf(h, SyncKind.stress);
+      expect(stress.status, SyncKindStatus.done);
+      expect(stress.rows, 1440);
+      expect(stress.lastGoodAt, h.now);
+      expect(entryOf(h, SyncKind.sleep).status, SyncKindStatus.done);
+      expect(h.service.kinds.value.doneCount, SyncKind.values.length);
+    });
+
+    test('a type the strap did not finish fails its kind and no other', () async {
+      final h = await _harness();
+      h.session.results = {
+        _stress: _result(const [], outcome: TypeFetchOutcome.refused),
+      };
+
+      await h.service.connect();
+
+      final stress = entryOf(h, SyncKind.stress);
+      expect(stress.status, SyncKindStatus.failed);
+      expect(stress.fetchOutcome, TypeFetchOutcome.refused);
+      expect(h.service.kinds.value.failedCount, 1);
+    });
+
+    test('a structural rejection fails the kind after the upload', () async {
+      final h = await _harness();
+      h.session.results = {
+        _hr: _result(List.filled(8, 1)),
+        _stress: _result(List.filled(8, 2)),
+      };
+      h.repository.respond = (request) => IngestResult(
+        sessionId: request.sessionId,
+        complete: false,
+        types: const {
+          _hrKey: IngestTypeResult(
+            code: _hrKey,
+            status: IngestStatus.accepted,
+            dropped: 0,
+            rows: 7,
+          ),
+          _stressKey: IngestTypeResult(
+            code: _stressKey,
+            status: IngestStatus.partial,
+            dropped: 0,
+            warnings: ['type_rejected reason=bad_record_size'],
+          ),
+        },
+      );
+
+      await h.service.connect();
+
+      final stress = entryOf(h, SyncKind.stress);
+      expect(stress.status, SyncKindStatus.failed);
+      expect(stress.rejected, isTrue);
+      expect(entryOf(h, SyncKind.heartRate).rows, 7);
+      expect(entryOf(h, SyncKind.heartRate).status, SyncKindStatus.done);
+    });
+
+    test('a refused upload leaves the kinds fetched with no rows', () async {
+      final h = await _harness();
+      h.repository.error = TimeoutException('no answer');
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.hasPendingUpload, isTrue);
+      expect(entryOf(h, SyncKind.heartRate).status, SyncKindStatus.done);
+      expect(entryOf(h, SyncKind.heartRate).rows, isNull);
+      expect(entryOf(h, SyncKind.heartRate).lastGoodAt, isNull);
+    });
+
+    test('a new run keeps the last good time and clears the rest', () async {
+      final h = await _harness();
+      h.repository.respond = (request) => IngestResult(
+        sessionId: request.sessionId,
+        complete: true,
+        types: const {
+          _hrKey: IngestTypeResult(
+            code: _hrKey,
+            status: IngestStatus.accepted,
+            dropped: 0,
+            rows: 3,
+          ),
+        },
+      );
+      await h.service.connect();
+      final first = h.now;
+      h.now = h.now.add(const Duration(hours: 1));
+      h.link.results[_hr] = _result(
+        const [],
+        outcome: TypeFetchOutcome.timedOut,
+      );
+
+      await h.service.connect();
+
+      final heart = entryOf(h, SyncKind.heartRate);
+      expect(heart.status, SyncKindStatus.failed);
+      expect(heart.lastGoodAt, first);
+    });
+
+    test('the kinds pass from waiting to pulling to done during the fetch', () async {
+      final h = await _harness();
+      final seen = <String>[];
+      h.service.kinds.listen((kinds) {
+        final current = kinds.current;
+        if (current != null && (seen.isEmpty || seen.last != current.name)) {
+          seen.add(current.name);
+        }
+      });
+
+      await h.service.connect();
+
+      // The strap is read in fetch order: daily resting HR first, then sleep,
+      // then the per-minute heart rate.
+      expect(seen.first, SyncKind.restingHr.name);
+      expect(
+        seen.indexOf(SyncKind.sleep.name),
+        lessThan(seen.indexOf(SyncKind.heartRate.name)),
+      );
+    });
+
+    test('a strap drop fails the kind being pulled and says so', () async {
+      final h = await _harness();
+      final drop = _everyType(TypeFetchOutcome.complete);
+      drop[0x2C] = _result(const [], outcome: TypeFetchOutcome.disconnected);
+      h.session.results = drop;
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.cause, SyncFailureCause.linkDropped);
+      final kinds = h.service.kinds.value;
+      expect(entryOf(h, SyncKind.strapStats).status, SyncKindStatus.failed);
+      expect(
+        entryOf(h, SyncKind.strapStats).fetchOutcome,
+        TypeFetchOutcome.disconnected,
+      );
+      expect(kinds.doneCount, greaterThan(0));
+      expect(entryOf(h, SyncKind.otherData).status, SyncKindStatus.waiting);
+    });
+
+    test('missing Cloud API settings say so and open settings', () async {
+      final h = await _harness();
+      h.apiConfigured = false;
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.cause, SyncFailureCause.cloudNotConfigured);
+      expect(outcome.recovery, SyncRecovery.openSettings);
+      expect(h.service.kinds.value.started, isFalse);
+    });
+
+    test('a workout on the strap is a busy strap', () async {
+      final h = await _harness();
+      h.session.failure = BandFailure.workoutRunning;
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.cause, SyncFailureCause.bandBusy);
+    });
+
+    test('a health settings failure says so', () async {
+      final h = await _harness();
+      h.reconcile = (_) async =>
+          throw const HealthConfigError('read failed', requiresReconnect: true);
+
+      final outcome = await h.service.connect() as SyncFailed;
+
+      expect(outcome.cause, SyncFailureCause.strapSettings);
+    });
+  });
+}
+
+class _SaveFails implements PendingUploadStore {
+  @override
+  Future<List<PendingUpload>> load() async => const [];
+
+  @override
+  Future<void> save(List<PendingUpload> parts) async =>
+      throw const FileSystemException('disk full');
+
+  @override
+  Future<void> clear() async {}
+}
+
+class _LoadFails implements PendingUploadStore {
+  @override
+  Future<List<PendingUpload>> load() async => throw StateError('locked');
+
+  @override
+  Future<void> save(List<PendingUpload> parts) async {}
+
+  @override
+  Future<void> clear() async {}
 }

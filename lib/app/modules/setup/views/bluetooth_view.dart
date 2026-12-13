@@ -9,13 +9,43 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
+import 'package:heliolytics/app/modules/setup/controllers/bluetooth_controller.dart';
+import 'package:heliolytics/app/modules/setup/views/setup_parts.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Bluetooth: the phone's radio must be on before the strap can sync.
-class BluetoothView extends GetView<SetupController> {
+class BluetoothView extends StatefulWidget {
   const BluetoothView({super.key});
+
+  @override
+  State<BluetoothView> createState() => _BluetoothViewState();
+}
+
+class _BluetoothViewState extends State<BluetoothView>
+    with WidgetsBindingObserver {
+  BluetoothController get controller => Get.find<BluetoothController>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Coming back from quick settings or the system dialog re-reads the
+  /// adapter.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(controller.loadBluetooth());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,6 +69,7 @@ class BluetoothView extends GetView<SetupController> {
       return SetupWizardLayout(
         stepLabel: 'STEP 2 OF 5',
         activeSegment: 2,
+        onBack: () => setupBack(Routes.setupBluetooth),
         titleLines: title,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,9 +99,7 @@ class BluetoothView extends GetView<SetupController> {
             onPressed: requesting
                 ? null
                 : turnedOn
-                ? () => Get.toNamed(
-                    SetupWizard.after(Routes.setupBluetooth),
-                  )
+                ? () => Get.toNamed(SetupWizard.after(Routes.setupBluetooth))
                 : () => unawaited(controller.turnOnBluetooth()),
           ),
         ),
@@ -92,18 +121,15 @@ class _BluetoothHero extends StatelessWidget {
       height: 170,
       child: Stack(
         children: [
-          if (turnedOn)
-            ...const [
-              Positioned(left: 112, top: 33, child: _HeroRing(104, 0.35)),
-            ]
-          else
-            ...const [
-              Positioned(left: 102, top: 29, child: _HeroRing(112, 0.22)),
-              Positioned(left: 87, top: 14, child: _HeroRing(143, 0.16)),
-              Positioned(left: 75, top: 2, child: _HeroRing(167, 0.1)),
-            ],
-          const Positioned(left: 122, top: 43, child: _HeroDisc()),
-          const Positioned(left: 146, top: 67, child: _HeroIcon()),
+          if (turnedOn) ...[
+            setupHeroCentred(33, const _HeroRing(104, 0.35)),
+          ] else ...[
+            setupHeroCentred(29, const _HeroRing(112, 0.22)),
+            setupHeroCentred(14, const _HeroRing(143, 0.16)),
+            setupHeroCentred(2, const _HeroRing(167, 0.1)),
+          ],
+          setupHeroCentred(43, const _HeroDisc()),
+          setupHeroCentred(67, const _HeroIcon()),
         ],
       ),
     );

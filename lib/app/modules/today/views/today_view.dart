@@ -674,6 +674,7 @@ class TodayView extends GetView<TodayController> {
   /// The Evening: the wind down hero, the day's stress, its load, steps and
   /// calories, then last night or the night's sleep debt.
   Widget _evening(TodayEveningPhase phase) => SingleChildScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp12,
@@ -705,6 +706,7 @@ class TodayView extends GetView<TodayController> {
   /// The loaded day: hero, sleep and load, body, stress and the day's
   /// activities.
   Widget _standard(TodayHeroMode hero, double gap) => SingleChildScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: gap,
@@ -805,6 +807,7 @@ class TodayView extends GetView<TodayController> {
   /// The stale day: a sync banner, the last saved day's cards in a quieter
   /// ink and no stress strip, which the day cannot support.
   Widget _stale(double gap) => SingleChildScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: gap,
@@ -830,6 +833,7 @@ class TodayView extends GetView<TodayController> {
   /// The page behind the calendar sheet and the Bluetooth dialog: the same
   /// cards without the entries the overlays cover.
   Widget _underOverlay() => SingleChildScrollView(
+    physics: const AlwaysScrollableScrollPhysics(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
@@ -851,6 +855,7 @@ class TodayView extends GetView<TodayController> {
   /// card is not drawn.
   Widget _cloudMismatch() => controller.hasDayData
       ? SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp6,

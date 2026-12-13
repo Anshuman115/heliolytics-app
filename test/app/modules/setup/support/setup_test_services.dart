@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/modules/setup/controllers/bluetooth_controller.dart';
 import 'package:heliolytics/app/modules/setup/controllers/connect_controller.dart';
 import 'package:heliolytics/app/modules/setup/controllers/find_strap_controller.dart';
 import 'package:heliolytics/app/modules/setup/controllers/first_sync_controller.dart';
@@ -77,6 +78,7 @@ class SetupTestServices {
     when(() => setup.readProfile()).thenAnswer((_) async => profile);
     when(() => setup.saveProfile(any())).thenAnswer((_) async {});
     when(() => setup.saveAuthKey(any())).thenAnswer((_) async {});
+    when(() => setup.readAuthKey()).thenAnswer((_) async => savedAuthKey);
     when(
       () => band.bluetoothState(),
     ).thenAnswer((_) async => BandRadioState.off);
@@ -134,6 +136,7 @@ class SetupTestServices {
   final snapshot = Rx(const BandSessionSnapshot());
 
   UserProfile? profile;
+  String? savedAuthKey;
   SetupPermissionStatus permissionStatus = SetupPermissionStatus.askable;
   Completer<void>? scanWindow;
   bool paired = false;
@@ -166,8 +169,10 @@ class SetupTestServices {
 
   SetupController create() {
     Get.put<ProfileService>(profileService);
-    return SetupController(setup: setup, band: band);
+    return SetupController(setup: setup);
   }
+
+  BluetoothController bluetoothController() => BluetoothController(band: band);
 
   StagedPermissionController stagedPermission() =>
       StagedPermissionController(permissions: permissions);

@@ -1,25 +1,66 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+
+/// Goes back from the setup step [route] to the step before it.
+///
+/// Pops when that step is the route below; otherwise (a cold start resumed
+/// here, or the gate replaced the stack) it replaces [route] with it. The
+/// setup gate keeps the step open instead of sending the user forward again.
+void setupBack(String route) {
+  final previous = SetupWizard.before(route);
+  Get.find<SetupStateService>().backTo = previous;
+  if (Get.previousRoute == previous && Get.key.currentState!.canPop()) {
+    Get.back<void>();
+  } else {
+    unawaited(Get.offNamed<void>(previous));
+  }
+}
 
 /// The frame every setup step shares: wizard header, progress, title, body
 /// and the CTA slot.
 class SetupWizardLayout extends StatelessWidget {
   const SetupWizardLayout({
     super.key,
-    required this.stepLabel,
+    required String this.stepLabel,
     required this.activeSegment,
     required this.titleLines,
     required this.body,
     required this.action,
-  });
+    this.onBack,
+  }) : backBar = null;
 
-  /// `SETUP` on Welcome, `STEP 1 OF 5` on About you.
-  final String stepLabel;
+  /// The same frame for a page opened outside setup: [backBar] takes the place
+  /// of the wizard header and the progress segments.
+  const SetupWizardLayout.backBar({
+    super.key,
+    required Widget this.backBar,
+    required this.titleLines,
+    required this.body,
+    required this.action,
+  }) : stepLabel = null,
+       activeSegment = 0,
+       onBack = null;
+
+  /// `SETUP` on Welcome, `STEP 1 OF 5` on About you. Null with [backBar].
+  final String? stepLabel;
+
+  /// Back to the previous step, from the wizard header and the system back
+  /// button. Null on Welcome, which has nothing before it.
+  final VoidCallback? onBack;
+
+  /// The back bar of a page opened outside setup; null in the wizard.
+  final Widget? backBar;
 
   /// How many progress segments are filled; zero on Welcome.
   final int activeSegment;
@@ -29,13 +70,18 @@ class SetupWizardLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TdScreen(
+    final onBack = this.onBack;
+    final screen = TdScreen(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          _WizardHeader(stepLabel: stepLabel),
-          _Progress(activeSegment: activeSegment),
+          if (backBar case final bar?)
+            bar
+          else ...[
+            _WizardHeader(stepLabel: stepLabel!, onBack: onBack),
+            _Progress(activeSegment: activeSegment),
+          ],
           _Title(lines: titleLines),
           Expanded(
             child: Padding(
@@ -51,6 +97,14 @@ class SetupWizardLayout extends StatelessWidget {
           action,
         ],
       ),
+    );
+    if (onBack == null) return screen;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onBack();
+      },
+      child: screen,
     );
   }
 }
@@ -69,39 +123,78 @@ class SetupCta extends StatelessWidget {
       child: Column(
         spacing: TdSize.sp6,
         mainAxisSize: MainAxisSize.min,
-        children: [
-          action,
-          if (footer != null) footer!,
-        ],
+        children: [action, if (footer != null) footer!],
       ),
     );
   }
 }
 
 class _WizardHeader extends StatelessWidget {
-  const _WizardHeader({required this.stepLabel});
+  const _WizardHeader({required this.stepLabel, required this.onBack});
 
   final String stepLabel;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
+    final helio = Text(
+      'HELIO',
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsSm,
+        fontWeight: TdWeight.fwBold,
+        letterSpacing: 2,
+        height: 15 / TdSize.fsSm,
+        color: colors.ink,
+      ),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(TdSize.sp6, TdSize.sp4, TdSize.sp6, 0),
+      padding: onBack == null
+          ? const EdgeInsets.fromLTRB(
+              TdSize.sp6,
+              TdSize.sp4,
+              TdSize.sp6,
+              0,
+            )
+          : const EdgeInsets.fromLTRB(0, 0, TdSize.sp6, 0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            'HELIO',
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwBold,
-              letterSpacing: 2,
-              height: 15 / TdSize.fsSm,
-              color: colors.ink,
-            ),
-          ),
+          if (onBack case final back?)
+            Row(
+              spacing: 0,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // The 30 px button sits in a 48 px tap area, Android's minimum.
+                MergeSemantics(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: back,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 9, 12, 9),
+                        child: SizedBox(
+                          width: 30,
+                          height: 30,
+                          child: FittedBox(
+                            child: TdIconButton(
+                              icon: TdIcons.chevronLeft,
+                              onPressed: back,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                helio,
+              ],
+            )
+          else
+            helio,
           Text(
             stepLabel,
             style: TextStyle(
@@ -165,7 +258,12 @@ class _Title extends StatelessWidget {
       color: colors.ink,
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(TdSize.sp6, TdSize.sp16, TdSize.sp6, 0),
+      padding: const EdgeInsets.fromLTRB(
+        TdSize.sp6,
+        TdSize.sp16,
+        TdSize.sp6,
+        0,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [for (final line in lines) Text(line, style: style)],

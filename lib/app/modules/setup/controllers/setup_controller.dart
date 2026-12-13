@@ -9,8 +9,6 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
-import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 
 /// The About you states drawn in Pen.
 enum AboutYouState { empty, filled, error }
@@ -18,23 +16,14 @@ enum AboutYouState { empty, filled, error }
 /// The Auth key states drawn in Pen.
 enum AuthKeyState { empty, wrongLength, notHex, saving, saveFailed }
 
-/// The Bluetooth states drawn in Pen.
-enum SetupBluetoothState { off, requesting, turnedOn, refused }
-
-/// Setup wizard data for Welcome, About you, Auth key and Bluetooth.
+/// Setup wizard data for Welcome, About you and Auth key.
 ///
 /// Welcome is static. About you reads and writes the profile kept on this
-/// phone, Auth key validates and stores the strap key, and Bluetooth reads the
-/// phone adapter and asks the OS to switch it on.
+/// phone, and Auth key validates and stores the strap key.
 class SetupController extends GetxController {
-  SetupController({
-    required SetupStateService setup,
-    required BandSessionService band,
-  }) : _setup = setup,
-       _band = band;
+  SetupController({required SetupStateService setup}) : _setup = setup;
 
   final SetupStateService _setup;
-  final BandSessionService _band;
 
   // About you.
   final name = ''.obs;
@@ -52,30 +41,15 @@ class SetupController extends GetxController {
   final authKeySaving = false.obs;
   final authKeySaveFailed = false.obs;
 
-  // Bluetooth.
-  final _radio = Rxn<BandRadioState>();
-  final bluetoothRequesting = false.obs;
-  final bluetoothTurnOnFailed = false.obs;
-  final bluetoothLoad = LoadStatus.loading.obs;
-  StreamSubscription<BandRadioState>? _bluetoothChanges;
-
   @override
   void onInit() {
     super.onInit();
     unawaited(load());
   }
 
-  @override
-  void onClose() {
-    unawaited(_bluetoothChanges?.cancel());
-    super.onClose();
-  }
-
-  /// Reads the saved profile and the phone's Bluetooth state, and starts
-  /// listening for adapter changes.
+  /// Reads the saved profile and the saved key.
   Future<void> load() async {
-    _listenToBluetooth();
-    await Future.wait<void>([loadAboutYou(), loadBluetooth()]);
+    await Future.wait<void>([loadAboutYou(), loadAuthKey()]);
   }
 
   Future<void> loadAboutYou() async {
@@ -88,20 +62,16 @@ class SetupController extends GetxController {
     }
   }
 
-  Future<void> loadBluetooth() async {
-    bluetoothLoad.value = LoadStatus.loading;
+  /// Puts the key saved on this phone in the Auth key field, so coming Back
+  /// to the step does not ask for it again. A key the user already typed or
+  /// pasted stays; a failed read leaves the field empty.
+  Future<void> loadAuthKey() async {
     try {
-      _radio.value = await _band.bluetoothState();
-      bluetoothLoad.value = LoadStatus.ready;
+      final saved = await _setup.readAuthKey();
+      if (saved != null && authKeyText.value.isEmpty) authKeyText.value = saved;
     } catch (_) {
-      bluetoothLoad.value = LoadStatus.failed;
+      // The field stays empty and the user pastes the key.
     }
-  }
-
-  void _listenToBluetooth() {
-    _bluetoothChanges ??= _band.bluetoothChanges.listen((state) {
-      _radio.value = state;
-    });
   }
 
   void _applyProfile(UserProfile? profile) {
@@ -259,27 +229,4 @@ class SetupController extends GetxController {
     }
   }
 
-  SetupBluetoothState get bluetoothState {
-    if (bluetoothRequesting.value) return SetupBluetoothState.requesting;
-    if (_radio.value == BandRadioState.ready) {
-      return SetupBluetoothState.turnedOn;
-    }
-    if (bluetoothTurnOnFailed.value) return SetupBluetoothState.refused;
-    return SetupBluetoothState.off;
-  }
-
-  /// Asks Android to switch Bluetooth on. A refused request (for example the
-  /// Nearby permission is not granted yet) shows the refused state.
-  Future<void> turnOnBluetooth() async {
-    if (bluetoothRequesting.value) return;
-    bluetoothRequesting.value = true;
-    bluetoothTurnOnFailed.value = false;
-    try {
-      await _band.turnBluetoothOn();
-    } catch (_) {
-      bluetoothTurnOnFailed.value = true;
-    } finally {
-      bluetoothRequesting.value = false;
-    }
-  }
 }

@@ -18,67 +18,159 @@ class SyncWindow {
   SyncWindow._();
 
   /// Plans how far back each record type is fetched. A null [coverage] means
-  /// the server's coverage could not be read.
-  static SyncWindowPlan plan({SyncCoverage? coverage, DateTime? now}) {
+  /// the server's coverage could not be read. [typeKeys] widens the types a
+  /// first-sync plan (empty backend) covers; the data dump uses it to read
+  /// types a sync never fetches. Null covers [productionFetchTypeCodes].
+  static SyncWindowPlan plan({
+    SyncCoverage? coverage,
+    DateTime? now,
+    List<String> jobParts = channelJobParts,
+    List<String>? typeKeys,
+  }) {
     final clock = now ?? DateTime.now();
     if (coverage == null) {
       return _backfillAll(
         clock,
         'Fetch: coverage unavailable — backfill $initialSyncBackfillDays days',
+        jobParts,
       );
     }
     if (!coverage.hasData) {
       return _backfillAll(
         clock,
         'Fetch: backend empty - first sync from 2024-01-01',
+        jobParts,
         since: historyStart,
+        typeKeys: typeKeys,
       );
     }
-    return _fromPerType(coverage);
+    return _fromPerType(coverage, jobParts, clock);
   }
 
   static DateTime sinceForType(SyncWindowPlan plan, String typeCode) {
     return plan.perTypeSince[typeCode]!;
   }
 
-  static SyncWindowPlan _fromPerType(SyncCoverage cov) {
+  /// First START of the channel job [part]; see [channelJobPartName].
+  static DateTime sinceForJob(SyncWindowPlan plan, String part) {
+    return plan.perJobSince[part]!;
+  }
+
+  static SyncWindowPlan _fromPerType(
+    SyncCoverage cov,
+    List<String> jobParts,
+    DateTime clock,
+  ) {
     final perType = <String, DateTime>{};
     const overlap = Duration(minutes: syncCoverageOverlapMinutes);
-    final latest = cov.dataThrough?.subtract(overlap);
+    final skip = <String, String>{};
     for (final type in productionRecordTypes) {
-      // The server reports no coverage for raw-only types. Until each type has
-      // its own stored cursor (ticket 126) they resume from the server's
-      // latest data, so they are not fetched from the history floor on every
-      // sync. A measured type with no coverage starts at the history floor.
-      if (!type.isMeasured) {
-        perType[type.key] = latest ?? historyStart;
-        continue;
-      }
-      final through = cov.types[type.key];
-      perType[type.key] = through == null
-          ? historyStart
-          : through.subtract(overlap);
+      // A measured type resumes from its coverage mark, a raw-only type and
+      // 0x46 from the server's `cursors` (ticket 126). No row: the first-sync
+      // floor.
+      final row = cov.markFor(type.key);
+      perType[type.key] = switch (type.code) {
+        // Daily types: the first START is local midnight of the cursor's day
+        // (ticket 116). 0x3D without a row of its own takes the 0x01 row's day.
+        0x3A => _localMidnight(row),
+        0x3D => _localMidnight(row ?? cov.markFor(strapRecordKey(0x01))),
+        0x3B => _effectStart(row, clock),
+        // 0x42: cursor - 1 s; none stored: the phone keeps no activity
+        // minutes, so now (ticket 122).
+        0x42 => row?.subtract(const Duration(seconds: 1)) ?? clock,
+        // 0x2C: START = local midnight of today, once per local day.
+        0x2C => statsStart(clock),
+        // 0x4A: cursor - 1 s; 0x27: cursor + 1 s (ticket 117).
+        0x4A => row?.subtract(const Duration(seconds: 1)) ?? historyStart,
+        0x27 => row?.add(const Duration(seconds: 1)) ?? historyStart,
+        _ =>
+          row == null
+              ? historyStart
+              : row.subtract(_overlapFor(type.code, overlap)),
+      };
     }
+    // 0x39 reads 0x38's cursor and writes none.
+    perType[strapRecordKey(0x39)] = perType[strapRecordKey(0x38)]!;
+    final dayRow = cov.markFor(strapRecordKey(0x2C))?.toLocal();
+    final today = clock.toLocal();
+    if (dayRow != null &&
+        dayRow.year == today.year &&
+        dayRow.month == today.month &&
+        dayRow.day == today.day) {
+      skip[strapRecordKey(0x2C)] = 'already fetched today';
+    }
+    final perJob = {
+      for (final part in jobParts)
+        part: switch (cov.cursors[part]) {
+          null => historyStart,
+          final row => row.subtract(overlap),
+        },
+    };
     return SyncWindowPlan(
       perTypeSince: perType,
+      perJobSince: perJob,
+      skipTypes: skip,
       logLines: [
-        'Fetch: per-type backend coverage (${cov.types.length} types)',
-        ..._perTypeLogLines(perType),
+        'Fetch: backend coverage (${cov.types.length} types, '
+            '${cov.cursors.length} cursors)',
+        ..._perTypeLogLines({...perType, ...perJob}),
       ],
       backendDataThrough: cov.dataThrough,
     );
   }
 
+  /// 0x3B: the stored cursor; one month back when it lies in the future; never
+  /// later than 12 hours before now (ticket 118).
+  static DateTime _effectStart(DateTime? cursor, DateTime clock) {
+    if (cursor == null) return historyStart;
+    var start = cursor;
+    if (start.isAfter(clock)) {
+      start = clock.isUtc
+          ? DateTime.utc(clock.year, clock.month - 1, clock.day)
+          : DateTime(clock.year, clock.month - 1, clock.day);
+    }
+    final floor = clock.subtract(const Duration(hours: 12));
+    return start.isAfter(floor) ? floor : start;
+  }
+
+  /// The START of the device statistics (0x2C): local midnight of [now]'s
+  /// day. A START of now returns nothing, because the strap writes the day's
+  /// statistics record earlier in the day (owner device sync 2026-12-13).
+  static DateTime statsStart(DateTime now) {
+    final local = now.toLocal();
+    return DateTime(local.year, local.month, local.day);
+  }
+
+  static DateTime _localMidnight(DateTime? cursor) {
+    if (cursor == null) return historyStart;
+    final local = cursor.toLocal();
+    return DateTime(local.year, local.month, local.day);
+  }
+
+  /// Types fetched once per sync keep their cursor as stored; every other
+  /// type re-reads the overlap before it.
+  static Duration _overlapFor(int code, Duration overlap) =>
+      keepCursorTypes.contains(code) ? Duration.zero : overlap;
+
   static SyncWindowPlan _backfillAll(
     DateTime clock,
-    String headline, {
+    String headline,
+    List<String> jobParts, {
     DateTime? since,
+    List<String>? typeKeys,
   }) {
     final start = since ?? _backfillSince(clock);
-    final perType = {for (final c in productionFetchTypeCodes) c: start};
+    final perType = {
+      for (final c in typeKeys ?? productionFetchTypeCodes) c: start,
+    };
+    final perJob = {for (final part in jobParts) part: start};
     return SyncWindowPlan(
       perTypeSince: perType,
-      logLines: [headline, ..._perTypeLogLines(perType)],
+      perJobSince: perJob,
+      logLines: [
+        headline,
+        ..._perTypeLogLines({...perType, ...perJob}),
+      ],
     );
   }
 

@@ -1,12 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_copy.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The strap row: the icon, its name, when it last synced, its battery and
 /// the chevron into the strap screen.
@@ -23,6 +25,19 @@ class YouStrapCard extends StatelessWidget {
     final colors = context.td;
     final name = controller.strapName.value;
     final syncedAt = controller.syncedAt.value;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Get.toNamed<void>(Routes.strap),
+      child: _card(context, colors, name, syncedAt),
+    );
+  }
+
+  Widget _card(
+    BuildContext context,
+    TdColors colors,
+    String? name,
+    DateTime? syncedAt,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp14,

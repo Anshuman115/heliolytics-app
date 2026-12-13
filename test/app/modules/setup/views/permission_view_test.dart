@@ -146,6 +146,10 @@ Future<void> _pump(WidgetTester tester, PermissionController controller) async {
   await tester.pumpWidget(
     GetMaterialApp(
       theme: tdTheme(TdMode.light, TdDayState.on),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
       home: const PermissionView(),
       getPages: [
         GetPage(name: Routes.setupScan, page: () => const Text('scan step')),

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/core/errors/protocol_exception.dart';
@@ -11,6 +12,7 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/models/ingest_result.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/app/data/services/sync/sync_service.dart';
 
@@ -29,7 +31,14 @@ void main() {
       final coverage = await _service(adapter).fetchCoverage();
 
       expect(coverage.hasData, isTrue);
-      expect(coverage.types.keys, unorderedEquals(SyncCoverage.measuredTypeCodes));
+      expect(
+        coverage.types.keys,
+        unorderedEquals(SyncCoverage.measuredTypeCodes),
+      );
+      expect(coverage.types['0x46'], isNull);
+      expect(coverage.cursors['0x26'], DateTime.utc(2026, 10, 1, 8));
+      expect(coverage.cursors['0x46'], DateTime.utc(2026, 10, 1, 9));
+      expect(coverage.cursors['ch0049_08'], DateTime.utc(2026, 10, 1, 10));
       expect(coverage.lastIngestAt, DateTime.utc(2026, 10, 1, 12));
       expect(adapter.requests.single.options.uri.path, '/api/metrics/coverage');
     });
@@ -83,6 +92,47 @@ void main() {
 
       expect(await service.destination(), isNot(before));
     });
+  });
+
+  group('no sample data on ingest or coverage', () {
+    // A bare 404 is the one answer other routes replace with a bundled
+    // fixture. Coverage and ingest must surface it, in release and debug.
+    for (final allowed in [false, true]) {
+      test('a bare 404 is an error with fixturesAllowed=$allowed', () async {
+        final fixtures = _MockFixtures();
+        final adapter = _RecordingAdapter(
+          (options, body) => ResponseBody.fromString('', 404),
+        );
+        final service = _service(adapter)
+          ..fixtures = fixtures
+          ..fixturesAllowed = allowed;
+        expect(service.demo, isFalse);
+
+        await expectLater(
+          service.fetchCoverage(),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.type,
+              'type',
+              ApiFailureType.notFound,
+            ),
+          ),
+        );
+        await expectLater(
+          service.uploadPayload(await _request(service)),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.type,
+              'type',
+              ApiFailureType.notFound,
+            ),
+          ),
+        );
+
+        verifyZeroInteractions(fixtures);
+        expect(adapter.requests, hasLength(2));
+      });
+    }
   });
 
   group('SyncService ingest', () {
@@ -269,6 +319,11 @@ Map<String, dynamic> _coverage() => {
   'types': {
     for (final code in SyncCoverage.measuredTypeCodes) code: null,
   },
+  'cursors': {
+    '0x26': '2026-10-01T08:00:00Z',
+    '0x46': '2026-10-01T09:00:00Z',
+    'ch0049_08': '2026-10-01T10:00:00Z',
+  },
 };
 
 Map<String, dynamic> _ingestResponse() => {
@@ -324,6 +379,8 @@ SyncService _service(
         ),
   );
 }
+
+class _MockFixtures extends Mock implements FixtureStore {}
 
 typedef _Captured = ({RequestOptions options, Uint8List body});
 

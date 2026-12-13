@@ -29,6 +29,13 @@ abstract final class Routes {
   static const profileExtras = '/profile/extras';
   static const strap = '/strap';
 
+  /// Strap › Sync by kind, opened from the Strap page and First sync.
+  static const syncKinds = '/strap/sync';
+
+  /// Strap › Sync failures: the first sync stopped because the strap link
+  /// dropped during setup.
+  static const syncInterrupted = '/setup/sync-interrupted';
+
   /// Sleep plan: the need, the wake times, the week's mask and the learning
   /// grid behind Tonight's lights-out line.
   static const sleepPlan = '/sleep/plan';
@@ -98,6 +105,10 @@ abstract final class Routes {
   static const setupScan = '/setup/scan';
   static const setupConnect = '/setup/connect';
   static const setupFirstSync = '/setup/first-sync';
+
+  /// Data dump: the private full-history capture. Opened from First sync
+  /// (step 5) and from the Settings hub; the argument is a [DataDumpOrigin].
+  static const dataDump = '/setup/data-dump';
 
   /// Today › Edit Today, opened from the Today Edit entries.
   static const editToday = '/today/edit';
@@ -259,6 +270,16 @@ abstract final class Routes {
       '&$dayKeyParam=${Uri.encodeQueryComponent(dayKey)}';
 }
 
+/// The route argument of [Routes.dataDump]: where the page was opened from,
+/// which picks its header and its way back.
+enum DataDumpOrigin {
+  /// First sync, step 5 of setup: the wizard header, Skip, Continue setup.
+  setup,
+
+  /// The Settings hub Data dump row: the back bar and no setup actions.
+  settings,
+}
+
 /// The first-run strap setup flow, in order. The last entry is where setup ends.
 abstract final class SetupWizard {
   static const _flow = [
@@ -278,4 +299,13 @@ abstract final class SetupWizard {
   static int stepNumber(String route) => _flow.indexOf(route) + 1;
 
   static String after(String route) => _flow[_flow.indexOf(route) + 1];
+
+  /// The step Back returns to from [route]. Welcome and About you sit before
+  /// the strap steps; Bluetooth returns to the auth key.
+  static String before(String route) => switch (route) {
+    Routes.setupAboutYou => Routes.intro,
+    Routes.auth => Routes.setupAboutYou,
+    Routes.setupBluetooth => Routes.auth,
+    _ => _flow[_flow.indexOf(route) - 1],
+  };
 }

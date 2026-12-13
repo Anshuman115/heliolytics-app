@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Setup step 5: the first sync, which fetches everything the strap holds.
@@ -17,11 +18,24 @@ class FirstSyncController extends GetxController {
   /// True from the first tap until the run reports its outcome.
   final starting = false.obs;
 
+  /// Opens the data dump from setup; its Skip and Continue setup come back
+  /// here.
+  void openDataDump() {
+    if (starting.value) return;
+    unawaited(
+      Get.toNamed<void>(Routes.dataDump, arguments: DataDumpOrigin.setup),
+    );
+  }
+
   Future<void> start() async {
     if (starting.value) return;
     starting.value = true;
     Get.offAllNamed(SetupWizard.after(Routes.setupFirstSync));
     final outcome = await _sync.startSetupSync();
+    if (outcome is SyncFailed && outcome.cause == SyncFailureCause.linkDropped) {
+      unawaited(Get.toNamed<void>(Routes.syncInterrupted));
+      return;
+    }
     Get.snackbar('First sync', outcome.message);
   }
 }

@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 
 const _key =
@@ -335,6 +336,7 @@ ProfileService _client(HttpClientAdapter adapter) {
   );
   return ProfileService(
     config,
+    phone: UserProfileStorage(_MemoryStore({})),
     dio: dio,
     signer: RequestSigner(
       now: () => 1760000000,

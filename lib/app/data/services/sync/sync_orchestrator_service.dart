@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/utils/error_messages.dart';
@@ -16,8 +17,10 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/data/services/sync/cloud_sync_repository.dart';
 import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
+import 'package:heliolytics/app/data/services/sync/pending_upload_store.dart';
 import 'package:heliolytics/app/data/services/sync/sync_committer.dart';
 import 'package:heliolytics/app/data/services/sync/sync_fetcher.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_log.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload_split.dart';
@@ -34,6 +37,11 @@ const String _disconnectedMessage =
     'Strap disconnected during sync. Reconnect and retry.';
 const String _noDataMessage = 'No data could be read from the strap. Try again.';
 const String _settingsChangedMessage = 'Cloud API settings changed. Sync again.';
+const String _requestRejectedMessage =
+    'The server rejected the upload and stored none of it. Sync again.';
+const String _notSavedMessage =
+    'The upload could not be saved on this phone, so nothing was sent. '
+    'Sync again.';
 
 /// Runs strap syncs. Manual sync, auto-sync and first-time setup all go through
 /// one run guard. The strap lease is held only for health settings and the BLE
@@ -48,6 +56,7 @@ class SyncOrchestratorService extends GetxService {
     required Future<SyncCoverage> Function() fetchCoverage,
     required CloudSyncRepository Function() repository,
     required Future<void> Function() afterUpload,
+    required PendingUploadStore pendingStore,
     PendingUploadInvalidation? invalidation,
     IngestRequestEncoder? encoder,
     DateTime Function()? now,
@@ -59,6 +68,7 @@ class SyncOrchestratorService extends GetxService {
        _fetchCoverage = fetchCoverage,
        _repository = repository,
        _afterUpload = afterUpload,
+       _store = pendingStore,
        _invalidation = invalidation ?? PendingUploadInvalidation(),
        _encoder = encoder ?? IngestRequestEncoder(),
        _now = now ?? DateTime.now,
@@ -74,6 +84,7 @@ class SyncOrchestratorService extends GetxService {
   final Future<SyncCoverage> Function() _fetchCoverage;
   final CloudSyncRepository Function() _repository;
   final Future<void> Function() _afterUpload;
+  final PendingUploadStore _store;
   final PendingUploadInvalidation _invalidation;
   final IngestRequestEncoder _encoder;
   final DateTime Function() _now;
@@ -86,20 +97,100 @@ class SyncOrchestratorService extends GetxService {
   final List<PendingUpload> _queue = [];
   bool _running = false;
 
+  /// The one restore of the saved upload; every entry point awaits it.
+  Future<void>? _restoring;
+
+  /// Orders every write to [_store], so a clear never overtakes the save it
+  /// follows. It never completes with an error.
+  Future<void> _storeChain = Future<void>.value();
+
   /// The current or last run. Busy UI reads this, never the strap lease.
   final Rx<SyncRunSnapshot> run = Rx(const SyncRunSnapshot());
+
+  /// The last sync of each kind, in memory for this app run. Nothing in the
+  /// pages that read it needs it after a restart.
+  final Rx<SyncKindsSnapshot> kinds = Rx(SyncKindsSnapshot.initial());
 
   final Rxn<String> lastError = Rxn<String>();
 
   set _state(String? next) => lastError.value = next;
 
-  /// True while fetched bytes wait for a manual upload retry.
+  /// True while fetched bytes wait for a manual upload retry. After a restart
+  /// it turns true once [restorePending] has read the saved upload.
   bool get hasPendingUpload => _pending != null;
 
   @override
   void onClose() {
     _invalidation.remove(_dropPendingUpload);
     super.onClose();
+  }
+
+  /// Loads the upload saved before the app last stopped, once. The saved
+  /// bytes and session id are kept exactly; they are dropped when the Cloud API
+  /// origin or key is not the one they were prepared for, or when they cannot
+  /// be read back whole. A storage that cannot be read leaves no pending
+  /// upload and is logged; the strap is fetched again from the server's marks.
+  Future<void> restorePending() => _restoring ??= _restore();
+
+  /// Completes once every write to the saved upload issued so far is done.
+  @visibleForTesting
+  Future<void> get settled => _storeChain;
+
+  Future<void> _restore() async {
+    try {
+      final parts = await _store.load();
+      if (parts.isEmpty || _pending != null) return;
+      final current = await _currentDestination();
+      if (current == null || parts.any((p) => p.destination != current)) {
+        syncLog('• saved upload dropped: Cloud API settings changed');
+        await _forget();
+        return;
+      }
+      _pending = parts.first;
+      _queue
+        ..clear()
+        ..addAll(parts.skip(1));
+      syncLog('• restored saved upload ${parts.first.sessionId}');
+    } catch (e) {
+      syncLog('• saved upload not restored', error: e);
+    }
+  }
+
+  Future<String?> _currentDestination() async {
+    try {
+      return await _repository().destination();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Runs [op] on [_store] after every earlier write. The returned future
+  /// carries the error of [op]; the chain itself does not.
+  Future<void> _storeOp(Future<void> Function() op) {
+    final next = _storeChain.then((_) => op());
+    _storeChain = next.then((_) {}, onError: (Object _) {});
+    return next;
+  }
+
+  /// Removes the saved upload. A failure is logged: the worst case is that a
+  /// restart resends bytes the server already has, and it answers with the
+  /// recorded result.
+  Future<void> _forget() async {
+    try {
+      await _storeOp(_store.clear);
+    } catch (e) {
+      syncLog('• saved upload not removed', error: e);
+    }
+  }
+
+  /// Saves the parts that are still to send, after one was confirmed.
+  Future<void> _saveRemaining() async {
+    final parts = [_pending!, ..._queue];
+    try {
+      await _storeOp(() => _store.save(parts));
+    } catch (e) {
+      syncLog('• saved upload not updated', error: e);
+    }
   }
 
   Future<SyncRunOutcome> connect() => _sync();
@@ -127,16 +218,23 @@ class SyncOrchestratorService extends GetxService {
 
   /// Syncs on app start when a strap is paired and nothing synced recently.
   /// Skips silently, never as an error, whenever another operation holds the
-  /// strap, an upload waits for a retry, or the Cloud API is not configured.
+  /// strap or the Cloud API is not configured.
+  ///
+  /// A waiting upload (for example one restored after a restart) is resent
+  /// as it is saved: same bytes and session id, a fresh signature, and no
+  /// strap. The strap is read only by a later auto-sync, once that upload is
+  /// confirmed or dropped. The cooldown applies to both.
   Future<void> scheduleAutoConnect() async {
+    await restorePending();
     if (!await _auth.hasKey() ||
         !await _auth.hasMac() ||
         await _auth.isSetupPending()) {
       return;
     }
-    if (_running || _pending != null) return;
-    if (_strapBusy) return;
-    if (_band.automaticConnectBlocked) return;
+    if (_running) return;
+    if (_pending == null && (_strapBusy || _band.automaticConnectBlocked)) {
+      return;
+    }
     if (!await _apiConfigured()) {
       syncLog('Auto-sync skipped: configure Cloud API in Settings first');
       return;
@@ -146,6 +244,11 @@ class SyncOrchestratorService extends GetxService {
         'Auto-sync skipped: last fetch is within '
         '${autoSyncCooldown.inMinutes} minutes',
       );
+      return;
+    }
+    if (_pending != null) {
+      syncLog('Auto-sync: resending the saved upload');
+      await _resendSaved();
       return;
     }
     // Let flutter_blue_plus finish post-hot-restart cleanup before connecting.
@@ -161,8 +264,31 @@ class SyncOrchestratorService extends GetxService {
     await _sync();
   }
 
+  /// The auto-sync resend: [_uploadAll] with no strap. The cooldown is saved
+  /// after the attempt, so a failed resend is not repeated at once.
+  Future<void> _resendSaved() async {
+    if (_running || _pending == null) return;
+    _running = true;
+    try {
+      _finish(await _uploadAll());
+    } catch (e) {
+      syncLog('✗ unexpected resend failure', error: e);
+      _finish(
+        SyncFailed(
+          'Sync failed: ${friendlyError(e).message}',
+          hasPendingUpload: _pending != null,
+          canRetryUpload: _pending != null,
+        ),
+      );
+    } finally {
+      await _saveFetchTime();
+      _running = false;
+    }
+  }
+
   /// Sends the held upload again, with no strap and no new fetch.
   Future<SyncRunOutcome> retryLastUpload() async {
+    await restorePending();
     if (_running) return _refuse(_busyMessage);
     if (_pending == null) {
       return const SyncFailed('No upload is waiting. Sync first.');
@@ -188,12 +314,20 @@ class SyncOrchestratorService extends GetxService {
   bool get _strapBusy => _band.snapshot.value.activeOp != BandSessionOp.none;
 
   Future<SyncRunOutcome> _sync() async {
+    await restorePending();
     if (_running) return _refuse(_busyMessage);
     _running = true;
     _enter(SyncPhase.connecting);
+    kinds.value = kinds.value.begin();
     try {
       if (!await _apiConfigured()) {
-        return _finish(const SyncFailed(cloudApiNotConfiguredMessage));
+        return _finish(
+          const SyncFailed(
+            cloudApiNotConfiguredMessage,
+            cause: SyncFailureCause.cloudNotConfigured,
+            recovery: SyncRecovery.openSettings,
+          ),
+        );
       }
       final waiting = _pending;
       if (waiting != null) {
@@ -205,6 +339,9 @@ class SyncOrchestratorService extends GetxService {
       _enter(SyncPhase.fetching);
       final SyncPayload payload;
       try {
+        // A health read right after a reconnect is short, and the sync
+        // reconciles the health settings itself.
+        await _band.waitWhileHeldBy(BandSessionOp.strapConfig);
         payload = await _band.withLink(BandSessionOp.sync, (link) async {
           final strapConfig = await _reconcileHealthConfig(link);
           final endpointList = await link.readEndpointList();
@@ -220,20 +357,41 @@ class SyncOrchestratorService extends GetxService {
             strapConfig: strapConfig,
             onProgress: (finished, total) =>
                 _setProgress(total == 0 ? 80 : (finished * 80 / total).round()),
+            onType: (key) => kinds.value = kinds.value.reached(key),
           );
           await link.writeClock();
-          return session;
+          // The clock replies of this write belong to this upload too.
+          return session.withProbe(link.probeEntries);
         });
       } on BandUnavailable catch (e) {
-        return _finish(SyncFailed(e.message));
+        kinds.value = kinds.value.interrupted();
+        return _finish(
+          SyncFailed(
+            e.message,
+            cause: e.failure == BandFailure.workoutRunning
+                ? SyncFailureCause.bandBusy
+                : SyncFailureCause.other,
+          ),
+        );
       } on HealthConfigError catch (e) {
-        return _finish(SyncFailed(e.message));
+        kinds.value = kinds.value.interrupted();
+        return _finish(
+          SyncFailed(e.message, cause: SyncFailureCause.strapSettings),
+        );
       } on BandLinkDisconnectedException {
-        return _finish(const SyncFailed(_disconnectedMessage));
+        kinds.value = kinds.value.interrupted();
+        return _finish(
+          const SyncFailed(
+            _disconnectedMessage,
+            cause: SyncFailureCause.linkDropped,
+          ),
+        );
       } catch (e) {
         syncLog('✗ unexpected failure', error: e);
+        kinds.value = kinds.value.interrupted(TypeFetchOutcome.failed);
         return _finish(SyncFailed('Sync failed: ${friendlyError(e).message}'));
       }
+      kinds.value = kinds.value.fetched(payload, _now());
       final battery = payload.session.batteryPercent;
       if (battery != null) await _auth.saveBattery(battery);
       syncLog('✓ fetch done, strap stays connected');
@@ -244,24 +402,7 @@ class SyncOrchestratorService extends GetxService {
             ? const SyncNothingNew()
             : SyncFailed(_noDataMessage, missingTypes: missing);
       } else {
-        try {
-          final parts = await _prepare(payload, missing);
-          _pending = parts.first;
-          _queue
-            ..clear()
-            ..addAll(parts.skip(1));
-          outcome = await _uploadAll();
-        } on ApiNotConfigured {
-          outcome = const SyncFailed(cloudApiNotConfiguredMessage);
-        } on IngestEncodingException catch (e) {
-          outcome = SyncFailed(e.message, missingTypes: missing);
-        } catch (e) {
-          syncLog('✗ upload preparation failed', error: e);
-          outcome = SyncFailed(
-            'Sync failed: ${friendlyError(e).message}',
-            missingTypes: missing,
-          );
-        }
+        outcome = await _prepareAndUpload(payload, missing);
       }
       await _saveFetchTime();
       return _finish(outcome);
@@ -329,6 +470,53 @@ class SyncOrchestratorService extends GetxService {
     return plan;
   }
 
+  /// Freezes the fetched bytes, saves them on the phone, and only then sends.
+  /// Bytes that could not be saved are never sent: a restart could not resend
+  /// them exactly. The strap still holds the data and the server's marks have
+  /// not moved, so the next sync fetches it again.
+  Future<SyncRunOutcome> _prepareAndUpload(
+    SyncPayload payload,
+    Map<String, TypeFetchOutcome> missing,
+  ) async {
+    final List<PendingUpload> parts;
+    try {
+      parts = await _prepare(payload, missing);
+    } on ApiNotConfigured {
+      return const SyncFailed(
+        cloudApiNotConfiguredMessage,
+        cause: SyncFailureCause.cloudNotConfigured,
+        recovery: SyncRecovery.openSettings,
+      );
+    } on IngestEncodingException catch (e) {
+      return SyncFailed(e.message, missingTypes: missing);
+    } catch (e) {
+      syncLog('✗ upload preparation failed', error: e);
+      return SyncFailed(
+        'Sync failed: ${friendlyError(e).message}',
+        missingTypes: missing,
+      );
+    }
+    try {
+      await _storeOp(() => _store.save(parts));
+    } catch (e) {
+      syncLog('✗ upload could not be saved', error: e);
+      return SyncFailed(_notSavedMessage, missingTypes: missing);
+    }
+    _pending = parts.first;
+    _queue
+      ..clear()
+      ..addAll(parts.skip(1));
+    try {
+      return await _uploadAll();
+    } catch (e) {
+      syncLog('✗ upload failed unexpectedly', error: e);
+      return SyncFailed(
+        'Sync failed: ${friendlyError(e).message}',
+        missingTypes: missing,
+      );
+    }
+  }
+
   Future<List<PendingUpload>> _prepare(
     SyncPayload payload,
     Map<String, TypeFetchOutcome> missing,
@@ -361,6 +549,8 @@ class SyncOrchestratorService extends GetxService {
   Future<SyncRunOutcome> _uploadAll() async {
     var partial = false;
     final partialCodes = <String>{};
+    final rejectedCodes = <String>{};
+    var storedRows = 0;
     final totalParts = 1 + _queue.length;
     var acceptedParts = 0;
     _enter(SyncPhase.uploading);
@@ -369,17 +559,23 @@ class SyncOrchestratorService extends GetxService {
       if (outcome is! SyncAccepted) return outcome;
       partial = partial || outcome.partial;
       partialCodes.addAll(outcome.partialCodes);
+      rejectedCodes.addAll(outcome.rejectedCodes);
+      storedRows += outcome.storedRows;
       acceptedParts++;
+      // Only a confirmed server result moves the bar.
       _setProgress(80 + (acceptedParts * 20 / totalParts).round());
       if (_queue.isEmpty) {
         return SyncAccepted(
           partial: partial,
           partialCodes: List.unmodifiable(partialCodes),
+          rejectedCodes: List.unmodifiable(rejectedCodes),
+          storedRows: storedRows,
           refreshFailed: outcome.refreshFailed,
           missingTypes: outcome.missingTypes,
         );
       }
       _pending = _queue.removeAt(0);
+      await _saveRemaining();
     }
   }
 
@@ -407,17 +603,46 @@ class SyncOrchestratorService extends GetxService {
             missingTypes: pending.missingTypes,
           );
         }
+        kinds.value = kinds.value.uploaded(result, _now());
         final lastPart = _queue.isEmpty;
         if (lastPart) {
           _pending = null;
           _queue.clear();
+          await _forget();
           await _auth.completeSetup();
         }
         final refreshFailed = lastPart ? await _refresh() : false;
+        final rejected = result.rejectedCodes.toList()..sort();
         return SyncAccepted(
-          partial: !result.complete || pending.missingTypes.isNotEmpty,
+          // A readable partial is committed and is never resent to repair it.
+          partial:
+              !result.complete ||
+              rejected.isNotEmpty ||
+              pending.missingTypes.isNotEmpty,
           partialCodes: result.partialCodes,
+          rejectedCodes: rejected,
+          storedRows: result.storedRows,
           refreshFailed: refreshFailed,
+          missingTypes: pending.missingTypes,
+        );
+      case UploadRequestRejected(:final error):
+        if (!identical(_pending, pending)) {
+          return const SyncFailed(
+            _settingsChangedMessage,
+            recovery: SyncRecovery.openSettings,
+          );
+        }
+        // Nothing in the request counts as stored, and the same bytes would
+        // be refused again, so the upload is dropped. Its types are fetched
+        // again from the server's unmoved marks.
+        _pending = null;
+        _queue.clear();
+        await _forget();
+        return SyncFailed(
+          _requestRejectedMessage,
+          failureType: error.type,
+          requestRejected: true,
+          recovery: SyncRecovery.syncAgain,
           missingTypes: pending.missingTypes,
         );
       case UploadRefused(
@@ -428,6 +653,7 @@ class SyncOrchestratorService extends GetxService {
         if (error is StaleUploadTarget || !identical(_pending, pending)) {
           _pending = null;
           _queue.clear();
+          await _forget();
           return SyncFailed(
             _settingsChangedMessage,
             failureType: _failureType(error),
@@ -437,6 +663,7 @@ class SyncOrchestratorService extends GetxService {
         if (!retryable) {
           _pending = null;
           _queue.clear();
+          await _forget();
           return SyncFailed(
             _uploadMessage(error),
             failureType: _failureType(error),
@@ -515,6 +742,7 @@ class SyncOrchestratorService extends GetxService {
     _pending = null;
     _queue.clear();
     syncLog('• pending upload dropped: Cloud API settings changed');
+    unawaited(_forget());
   }
 
   /// Moves the run to [phase], keeping its start time and, within one phase,

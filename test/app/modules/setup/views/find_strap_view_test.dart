@@ -60,6 +60,68 @@ void main() {
     return services;
   }
 
+  testWidgets('scanning: the rings ripple outward between frames', (
+    tester,
+  ) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.state.value = FindStrapState.scanning;
+    await _pump(tester, controller, animations: true);
+
+    final first = _ringSizes(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    final second = _ringSizes(tester);
+
+    expect(first, hasLength(3));
+    expect(second, hasLength(3));
+    expect(second, isNot(first));
+    expect(tester.hasRunningAnimations, isTrue);
+  });
+
+  testWidgets('scanning with animations disabled keeps the Pen rings', (
+    tester,
+  ) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.state.value = FindStrapState.scanning;
+    await _pump(tester, controller);
+
+    final first = _ringSizes(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(first, [112, 143, 167]);
+    expect(_ringSizes(tester), first);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('none found: the rings stay still', (tester) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.state.value = FindStrapState.noneFound;
+    await _pump(tester, controller, animations: true);
+
+    final first = _ringSizes(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(first, [99, 126, 147]);
+    expect(_ringSizes(tester), first);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('the ripple stops when the scan ends', (tester) async {
+    final services = start();
+    final controller = services.stagedFindStrap();
+    controller.state.value = FindStrapState.scanning;
+    await _pump(tester, controller, animations: true);
+    expect(tester.hasRunningAnimations, isTrue);
+
+    controller.state.value = FindStrapState.results;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
   testWidgets('scanning: shows the hero and the disabled CTA', (tester) async {
     final services = start();
     final controller = services.stagedFindStrap();
@@ -114,25 +176,46 @@ void main() {
     expect(find.text('Far'), findsNWidgets(2));
     expect(find.text('that\'s the one'), findsOneWidget);
     expect(find.text('Connect'), findsOneWidget);
-    expect(find.text('Helio straps only.'), findsOneWidget);
+    expect(find.text('Helio straps only.'), findsNothing);
+    expect(find.text('Scan again'), findsOneWidget);
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
   });
 
-  testWidgets('none found: points at the sleeping strap', (tester) async {
-    final services = start();
-    final controller = services.stagedFindStrap();
-    controller.state.value = FindStrapState.noneFound;
-    await _pump(tester, controller);
+  testWidgets(
+    'results: Scan again rescans once; taps while it runs are ignored',
+    (tester) async {
+      final services = start();
+      final controller = services.findStrapController();
+      await _pump(tester, controller);
+      services.hits.add(const [
+        BandScanHit(
+          id: 'AA:BB:CC:DD:A3:F2',
+          name: 'Helio Strap ..A3F2',
+          rssi: -48,
+        ),
+      ]);
+      await tester.pump();
+      services.endScan();
+      await tester.pumpAndSettle();
+      expect(controller.state.value, FindStrapState.results);
+      verify(
+        () => services.band.startScan(window: any(named: 'window')),
+      ).called(1);
 
-    expect(find.text('No straps'), findsOneWidget);
-    expect(find.text('in range'), findsOneWidget);
-    expect(find.text('Bring it closer, then rescan.'), findsOneWidget);
-    expect(find.text('None'), findsOneWidget);
-    expect(find.text('Strap may be asleep.'), findsOneWidget);
-    expect(find.text('wake it with a tap'), findsOneWidget);
-    expect(find.text('Scan again'), findsOneWidget);
-    expect(find.byIcon(TdIcons.refreshCw), findsOneWidget);
-  });
+      await tester.tap(find.text('Scan again'));
+      await tester.pump();
+      expect(controller.state.value, FindStrapState.scanningAgain);
+      expect(find.text('Scanning…'), findsOneWidget);
+      expect(find.text('Scan again'), findsNothing);
+      verify(
+        () => services.band.startScan(window: any(named: 'window')),
+      ).called(1);
+
+      // A second request while the window is open starts nothing.
+      await controller.scan();
+      verifyNever(() => services.band.startScan(window: any(named: 'window')));
+    },
+  );
 
   testWidgets('scan failed: says the radio comes first', (tester) async {
     final services = start();
@@ -184,7 +267,19 @@ void main() {
   });
 }
 
-Future<void> _pump(WidgetTester tester, FindStrapController controller) async {
+/// The sizes of the ripple rings: circles with a border, around the disc.
+List<double> _ringSizes(WidgetTester tester) => [
+  for (final element in find.byType(Container).evaluate())
+    if ((element.widget as Container).decoration case final BoxDecoration d
+        when d.shape == BoxShape.circle && d.border != null)
+      tester.getSize(find.byWidget(element.widget)).width,
+];
+
+Future<void> _pump(
+  WidgetTester tester,
+  FindStrapController controller, {
+  bool animations = false,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 1600);
   addTearDown(tester.view.reset);
@@ -192,6 +287,10 @@ Future<void> _pump(WidgetTester tester, FindStrapController controller) async {
   await tester.pumpWidget(
     GetMaterialApp(
       theme: tdTheme(TdMode.light, TdDayState.on),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: !animations),
+        child: child!,
+      ),
       home: const FindStrapView(),
       getPages: [
         GetPage(
@@ -201,5 +300,9 @@ Future<void> _pump(WidgetTester tester, FindStrapController controller) async {
       ],
     ),
   );
-  await tester.pumpAndSettle();
+  if (animations) {
+    await tester.pump();
+  } else {
+    await tester.pumpAndSettle();
+  }
 }

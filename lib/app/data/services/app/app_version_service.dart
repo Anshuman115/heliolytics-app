@@ -19,6 +19,11 @@ class AppVersionService extends GetxService {
   /// The build number from the installed package, such as `3`.
   final RxString buildNumber = ''.obs;
 
+  /// The version and build together, such as `1.0.2+3`.
+  String get label => buildNumber.value.isEmpty
+      ? version.value
+      : '${version.value}+${buildNumber.value}';
+
   Future<AppVersionService> init() async {
     try {
       final info = await _readPackageInfo();

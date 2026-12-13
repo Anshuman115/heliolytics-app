@@ -70,6 +70,16 @@ class WorkoutPairFetchResult {
 /// This path retries no page and is not checked for cycling: both rules belong
 /// to a single workout exchange, not to a paged stream.
 class WorkoutPairFetcher {
+  /// The anchor of a one-page exchange at [offset]: the engine's START facts
+  /// when the exchange carries them, else the header alone.
+  static SyncPageAnchor _anchor(
+    TypeFetchResult page,
+    int offset,
+    DateTime header,
+  ) => page.roundSegments.isEmpty
+      ? SyncPageAnchor(byteOffset: offset, roundStart: header)
+      : page.roundSegments.first.withByteOffset(offset);
+
   WorkoutPairFetcher({
     required Future<TypeFetchResult> Function(
       int code,
@@ -199,19 +209,12 @@ class WorkoutPairFetcher {
 
       // The pair is complete: only now are both pages buffered.
       summaryRoundStart ??= header;
-      summarySegments.add(
-        SyncPageAnchor(byteOffset: summaryRaw.length, roundStart: header),
-      );
+      summarySegments.add(_anchor(summary, summaryRaw.length, header));
       summaryRaw.add(summary.raw);
       if (detail.raw.isNotEmpty) {
         final detailHeader = detail.roundStart ?? header;
         detailRoundStart ??= detailHeader;
-        detailSegments.add(
-          SyncPageAnchor(
-            byteOffset: detailRaw.length,
-            roundStart: detailHeader,
-          ),
-        );
+        detailSegments.add(_anchor(detail, detailRaw.length, detailHeader));
         detailRaw.add(detail.raw);
       }
       for (final workout in parsed) {

@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/session.dart';
 import 'package:heliolytics/app/data/services/sync/session_catalog.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
@@ -48,6 +50,36 @@ void main() {
     expect(text, contains('name="0x25_raw.bin"'));
     expect(text, contains('filename="0x25_raw.bin"'));
     expect(encoded.sessionId, 'sess-0001');
+  });
+
+  test('uploads probe_raw.bin with every entry, and none when empty', () async {
+    final withProbe = _payload().withProbe([
+      ProbeEntry(
+        kind: 'history_version',
+        receivedAt: DateTime.utc(2026, 12, 13, 8),
+        bytes: Uint8List(0),
+      ),
+      ProbeEntry(
+        kind: 'battery',
+        receivedAt: DateTime.utc(2026, 12, 13, 8, 0, 1),
+        bytes: Uint8List.fromList([0x04, 0x0f]),
+        endpoint: 0x29,
+      ),
+    ]);
+
+    final text = latin1.decode((await encoder.encode(withProbe)).body);
+    final plain = latin1.decode((await encoder.encode(_payload())).body);
+
+    expect(text, contains('name="probe_raw.bin"'));
+    expect(
+      text,
+      contains(
+        '[{"kind":"history_version","receivedAt":"2026-12-13T08:00:00.000Z",'
+        '"hex":""},{"kind":"battery","receivedAt":"2026-12-13T08:00:01.000Z",'
+        '"hex":"040f","endpoint":41}]',
+      ),
+    );
+    expect(plain, isNot(contains('probe_raw.bin')));
   });
 
   test('keeps binary bytes, CRLF and non-ASCII JSON intact', () async {
@@ -128,12 +160,32 @@ void main() {
       _payload(
         raw: {
           '0x25': Uint8List.fromList([1, 2, 3]),
-          '0x39': Uint8List.fromList([9, 9, 9]),
+          '0x07': Uint8List.fromList([9, 9, 9]),
         },
       ),
     );
     final text = latin1.decode(encoded.body);
     expect(text, contains('0x25_raw.bin'));
-    expect(text, isNot(contains('0x39_raw.bin')));
+    expect(text, isNot(contains('0x07_raw.bin')));
+  });
+
+  test('uploads per-minute activity as 0x58_raw.bin', () async {
+    final encoded = await encoder.encode(
+      _payload(raw: {'0x58': Uint8List(24)}),
+    );
+    expect(latin1.decode(encoded.body), contains('name="0x58_raw.bin"'));
+  });
+
+  test('a channel job reply uploads as its own part', () async {
+    final encoded = await encoder.encode(
+      _payload(
+        raw: {
+          '0x25': Uint8List.fromList([1, 2, 3]),
+          paiChannelJobPart: Uint8List.fromList([0x0d, 0, 1, 7, 7]),
+        },
+      ),
+    );
+
+    expect(latin1.decode(encoded.body), contains('ch0022_0c_raw.bin'));
   });
 }

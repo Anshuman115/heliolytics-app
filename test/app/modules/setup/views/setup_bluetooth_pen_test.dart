@@ -18,13 +18,13 @@ void main() {
     'off': () {
       final services = SetupTestServices();
       addTearDown(services.dispose);
-      Get.put(services.create());
+      Get.put(services.bluetoothController());
       return const BluetoothView();
     },
     'requesting': () {
       final services = SetupTestServices();
       addTearDown(services.dispose);
-      final controller = services.create();
+      final controller = services.bluetoothController();
       controller.bluetoothRequesting.value = true;
       Get.put(controller);
       return const BluetoothView();
@@ -32,7 +32,7 @@ void main() {
     'refused': () {
       final services = SetupTestServices();
       addTearDown(services.dispose);
-      final controller = services.create();
+      final controller = services.bluetoothController();
       controller.bluetoothTurnOnFailed.value = true;
       Get.put(controller);
       return const BluetoothView();
@@ -40,7 +40,7 @@ void main() {
     'turned-on': () {
       final services = SetupTestServices();
       addTearDown(services.dispose);
-      final controller = services.create();
+      final controller = services.bluetoothController();
       when(
         () => services.band.bluetoothState(),
       ).thenAnswer((_) async => BandRadioState.ready);

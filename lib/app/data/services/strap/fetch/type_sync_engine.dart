@@ -9,8 +9,9 @@ import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/huami_time.dart';
 
-/// Types whose payload may be smaller than the START size (ticket 123).
-const Set<int> startSizeExemptTypes = {60, 80, 84};
+/// Types whose payload may be smaller than the START size (ticket 123), and
+/// 0x0D, whose pages can mix record sizes (ticket 121).
+const Set<int> startSizeExemptTypes = {60, 80, 84, 0x0D};
 
 /// Huami activity-fetch over plaintext GATT (control 0x0004, data 0x0005).
 /// Protocol: [0x01,type]+HuamiTime → meta reply [0x10,0x01,status,expected,date]
@@ -33,6 +34,10 @@ class TypeSyncEngine {
   /// Longest silence tolerated while waiting for the START reply, and between
   /// messages while a page is arriving. Both fail the exchange.
   static const Duration _receiveTimeout = Duration(seconds: 20);
+
+  /// Longest wait for the strap's reply to an ACK before the next START goes
+  /// out anyway.
+  static const Duration _ackReplyTimeout = Duration(seconds: 20);
 
   /// START reply status that means the strap is charging fast and refuses to
   /// serve history.
@@ -64,10 +69,14 @@ class TypeSyncEngine {
   final Future<void> Function(List<int>) writeControl;
   final void Function(String)? log;
 
+  /// Called with the type code, the round number and the byte length of each
+  /// page the engine accepts. The data dump draws its progress from it.
+  final void Function(int code, int round, int bytes)? onPageAccepted;
+
   _FetchJob? _job;
   bool _lost = false;
 
-  TypeSyncEngine(this.writeControl, {this.log});
+  TypeSyncEngine(this.writeControl, {this.log, this.onPageAccepted});
 
   /// Fetches [code] in rounds until the strap has nothing newer or [timeout]
   /// passes. On timeout the strap is told we are done so it is ready for the
@@ -187,9 +196,8 @@ class TypeSyncEngine {
       _closeWith(job, TypeFetchOutcome.badPage);
       return;
     }
-    _write(job, [_cmdAck, _ackKeep]);
     log?.call('  retry ${job.failures} of round ${job.rounds}');
-    _sendStart(job, retry: true);
+    _ackThenStart(job, retry: true);
   }
 
   void onControl(Uint8List p) {
@@ -203,6 +211,18 @@ class TypeSyncEngine {
     }
     final cmd = p[1];
     final status = p[2];
+    // The strap answers our ACK (03 09) with a reply of the same opcode.
+    if (cmd == _cmdAck) {
+      if (job.phase != _Phase.waitingAck) {
+        if (!job.ackIgnoredLogged) {
+          job.ackIgnoredLogged = true;
+          log?.call('  ack reply ignored');
+        }
+        return;
+      }
+      _sendNext(job);
+      return;
+    }
     if (cmd == _cmdStartDate) {
       if (job.phase != _Phase.starting) {
         log?.call('  stale start reply ignored');
@@ -231,6 +251,7 @@ class TypeSyncEngine {
       job.expected = parsed.expected;
       if (parsed.expected == 0) {
         log?.call('  round ${job.rounds}: expect 0 pkts');
+        _logUnknownType(job, Uint8List(0));
         _closeWith(job, TypeFetchOutcome.complete);
         return;
       }
@@ -251,6 +272,7 @@ class TypeSyncEngine {
         );
       }
       job.roundStart = roundStart;
+      job.startReply = Uint8List.fromList(p);
       if (p.length > _compressionFlagOffset) {
         final flag = p[_compressionFlagOffset];
         job.compressed = flag == 0x01;
@@ -321,7 +343,11 @@ class TypeSyncEngine {
       return;
     }
     final wire = job.data.toBytes();
-    _logCrc(job, wire);
+    final crcProblem = _crcProblem(job, wire);
+    if (crcProblem != null) {
+      _failExchange(job, crcProblem);
+      return;
+    }
     var page = wire;
     if (job.compressed && wire.isNotEmpty) {
       try {
@@ -344,15 +370,32 @@ class TypeSyncEngine {
   /// Why [page] does not fit the START size, or null when it fits.
   String? _sizeProblem(_FetchJob job, Uint8List page) {
     if (job.expected <= 0) return null;
-    if (startSizeExemptTypes.contains(job.code)) return null;
-    final count = job.code == 0x01
-        ? page.length ~/ strapRecordType(0x01)!.strideFor(page.length)
-        : page.length;
-    if (count < job.expected) {
-      return 'payload $count below START size ${job.expected}';
+    if (startSizeExemptTypes.contains(job.code) ||
+        keepCursorTypes.contains(job.code)) {
+      return null;
     }
-    if (count % job.expected != 0) {
-      return 'START size ${job.expected} does not divide payload $count';
+    final type = strapRecordType(job.code);
+    final count = job.code == 0x01
+        ? page.length ~/ type!.strideFor(page.length)
+        : page.length;
+    // A version byte on a page may or may not be counted in the START size.
+    final lenient =
+        type != null && type.headerOptional && page.length % type.stride == 1;
+    final problem = _countProblem(count, job.expected);
+    if (problem != null &&
+        lenient &&
+        _countProblem(count - 1, job.expected) == null) {
+      return null;
+    }
+    return problem;
+  }
+
+  static String? _countProblem(int count, int expected) {
+    if (count < expected) {
+      return 'payload $count below START size $expected';
+    }
+    if (count % expected != 0) {
+      return 'START size $expected does not divide payload $count';
     }
     return null;
   }
@@ -361,24 +404,22 @@ class TypeSyncEngine {
       _startStatusNames[status] ??
       'unknown 0x${status.toRadixString(16).padLeft(2, '0')}';
 
-  /// Logs the completion reply's CRC32 against the accepted wire bytes. The
-  /// check is evidence only: the page is accepted whatever the result.
-  void _logCrc(_FetchJob job, Uint8List wire) {
+  /// Checks the completion reply's CRC32 against the accepted wire bytes.
+  /// Returns the problem to fail the exchange with, or null when the reply
+  /// carries exactly four extra bytes whose u32 LE equals the CRC.
+  String? _crcProblem(_FetchJob job, Uint8List wire) {
     final reply = job.completion;
-    if (reply == null) return;
+    if (reply == null) return 'crc absent (no completion reply)';
     final extra = reply.length - 3;
-    if (extra != 4) {
-      log?.call('  crc absent ($extra extra bytes)');
-      return;
-    }
+    if (extra != 4) return 'crc absent ($extra extra bytes)';
     final calculated = getCrc32(wire);
     final expected =
         reply[3] | (reply[4] << 8) | (reply[5] << 16) | (reply[6] << 24);
-    log?.call(
-      calculated == expected
-          ? '  crc ok'
-          : '  crc mismatch got=$calculated exp=$expected',
-    );
+    if (calculated != expected) {
+      return 'crc mismatch got=$calculated exp=$expected';
+    }
+    log?.call('  crc ok');
+    return null;
   }
 
   static bool _sameBytes(Uint8List a, Uint8List b) {
@@ -393,14 +434,11 @@ class TypeSyncEngine {
     job.lastAcceptedHeader = job.roundStart;
     job.firstRoundStart ??= job.roundStart;
     if (page.isNotEmpty) {
-      job.segments.add(
-        SyncPageAnchor(
-          byteOffset: job.allRaw.length,
-          roundStart: job.roundStart,
-        ),
-      );
+      job.segments.add(_anchorFor(job, wireLength));
     }
     job.allRaw.add(page);
+    onPageAccepted?.call(job.code, job.rounds, page.length);
+    _logUnknownType(job, page);
     log?.call(
       job.compressed
           ? '  round ${job.rounds}: ${wireLength}B compressed -> '
@@ -424,11 +462,66 @@ class TypeSyncEngine {
     final nextSince = last?.add(nextStartAdvance(job.code));
     if (nextSince != null && nextSince.isAfter(job.since)) {
       job.since = nextSince;
-      _write(job, [_cmdAck, _ackKeep]);
-      _startRound();
+      _ackThenStart(job);
       return;
     }
     _closeWith(job, TypeFetchOutcome.complete);
+  }
+
+  /// Writes ACK 03 09, then sends the next START once the strap's reply to the
+  /// ACK arrives or after [_ackReplyTimeout]. The reply is optional: the
+  /// START goes out on timeout too.
+  void _ackThenStart(_FetchJob job, {bool retry = false}) {
+    job.pendingRetry = retry;
+    job.phase = _Phase.waitingAck;
+    job.ackWait?.cancel();
+    job.ackWait = Timer(_ackReplyTimeout, () {
+      if (_job != job) return;
+      log?.call('  ack reply timed out');
+      _sendNext(job);
+    });
+    _write(job, [_cmdAck, _ackKeep]);
+  }
+
+  /// Sends the START held back by the ACK wait.
+  void _sendNext(_FetchJob job) {
+    job.ackWait?.cancel();
+    job.ackWait = null;
+    if (job.pendingRetry) {
+      _sendStart(job, retry: true);
+    } else {
+      _startRound();
+    }
+  }
+
+  /// Types with no known layout, and 0x07: log what the strap answered so the
+  /// next-START rule can be set from the log (ticket 122).
+  void _logUnknownType(_FetchJob job, Uint8List page) {
+    if (!keepCursorTypes.contains(job.code)) return;
+    final head = _hex(Uint8List.sublistView(page, 0, page.length.clamp(0, 64)));
+    log?.call(
+      '  0x${job.code.toRadixString(16)} status 0x01 size ${job.expected} '
+      'header ${job.roundStart.toIso8601String()} first64 $head',
+    );
+  }
+
+  /// The page anchor for the page just accepted: its place in the blob and
+  /// the START reply facts the bytes cannot show.
+  static SyncPageAnchor _anchorFor(_FetchJob job, int wireLength) {
+    final start = job.startReply;
+    return SyncPageAnchor(
+      byteOffset: job.allRaw.length,
+      roundStart: job.roundStart,
+      status: start[2],
+      size: job.expected,
+      headerTime: job.roundStart,
+      tzQuarterHours: start[14].toSigned(8),
+      expansionHex: start.length > _compressionFlagOffset
+          ? _hex(Uint8List.sublistView(start, _compressionFlagOffset))
+          : '',
+      compressed: job.compressed,
+      wireSize: wireLength,
+    );
   }
 
   void _finish(String reason, TypeFetchOutcome outcome) {
@@ -467,6 +560,9 @@ enum _Phase {
 
   /// Final ACK in flight; the job completes when it is written.
   closing,
+
+  /// ACK written; the next START waits for the strap's reply to it.
+  waitingAck,
 }
 
 class _FetchJob {
@@ -488,8 +584,17 @@ class _FetchJob {
   String? badPage;
   int completionStatus = 0;
 
-  /// Bytes of the latest completion reply, kept for the CRC log.
+  /// Bytes of the latest completion reply, checked against the page CRC.
   Uint8List? completion;
+
+  /// Whether the START held back by the ACK wait is a retry.
+  bool pendingRetry = false;
+
+  /// Timer waiting for the ACK reply before the next START, or null.
+  Timer? ackWait;
+
+  /// Whether an out-of-place ACK reply was already logged for this job.
+  bool ackIgnoredLogged = false;
 
   /// START reply currently awaited repeats the previous cursor.
   bool retrying = false;
@@ -499,6 +604,9 @@ class _FetchJob {
 
   /// Whether this page's START reply flagged its bytes as zlib.
   bool compressed = false;
+
+  /// The START reply of the page being fetched; set once it parsed.
+  Uint8List startReply = Uint8List(0);
   Timer? window;
   Timer? idle;
   int failures = 0;
@@ -506,6 +614,7 @@ class _FetchJob {
   void cancelTimers() {
     window?.cancel();
     idle?.cancel();
+    ackWait?.cancel();
   }
 
   int rounds = 0;

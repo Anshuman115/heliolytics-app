@@ -12,7 +12,7 @@ import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_copy.dar
 import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_header.dart';
 import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_hero.dart';
 
-/// You & settings › Settings: the four area rows and the number to fix.
+/// You & settings › Settings: the five area rows and the number to fix.
 class SettingsHubView extends GetView<SettingsHubController> {
   const SettingsHubView({super.key});
 

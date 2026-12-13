@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_advertised_types.dart';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_bits.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 
 /// Why a type fetch ended. Only [complete] means the strap's data for the type
 /// was fully received and accepted.
@@ -54,6 +55,10 @@ typedef TypeFetchResult = ({
   List<SyncPageAnchor> roundSegments,
 });
 
+/// What one channel job exchange returned: the whole reply (header included)
+/// and how the exchange ended. [reply] is empty unless [outcome] is complete.
+typedef ChannelJobResult = ({Uint8List reply, TypeFetchOutcome outcome});
+
 abstract class BandLinkPort {
   Future<TypeFetchResult> fetchCode(
     int code,
@@ -71,6 +76,9 @@ abstract class BandLinkPort {
 
   int? get batteryPercent;
 
+  /// Every query reply of this connection so far, in receipt order.
+  List<ProbeEntry> get probeEntries;
+
   /// The feature bits the strap reported this connection, or null when the
   /// ask failed.
   StrapFeatureBits? get featureBits;
@@ -78,4 +86,17 @@ abstract class BandLinkPort {
   /// The record types the strap advertises, queried once per connection and
   /// not cached after a failure.
   Future<StrapAdvertisedTypes?> readAdvertisedTypes();
+
+  /// Version of the module on [endpoint] (PAI `0x0022`, sleep `0x0032`), read
+  /// once per connection. 0 when the endpoint is not listed or the read
+  /// failed; a failure is not cached.
+  Future<int> moduleVersion(int endpoint);
+
+  /// One channel job request `<op> since u32` on [endpoint] and its reply:
+  /// a single request and reply with a 20 s wait and no CRC.
+  Future<ChannelJobResult> runChannelJob(int endpoint, int op, DateTime since);
+
+  /// Types the strap pushed (`11 <type>`) since the last call, each once, in
+  /// push order. Takes them off the queue.
+  List<int> takePushedTypes();
 }

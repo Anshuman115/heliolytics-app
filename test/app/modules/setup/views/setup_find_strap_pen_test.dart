@@ -51,7 +51,7 @@ void main() {
       FindStrapState.scanningAgain,
       devices: _devices.take(2).toList(),
     ),
-    'results': () => _capture(FindStrapState.results, devices: _devices),
+    'results-back': () => _capture(FindStrapState.results, devices: _devices),
     'none-found': () => _capture(FindStrapState.noneFound),
     'scan-failed': () => _capture(FindStrapState.scanFailed),
   });
@@ -64,5 +64,11 @@ Widget _capture(FindStrapState state, {List<ScanDevice> devices = const []}) {
   controller.state.value = state;
   controller.devices.assignAll(devices);
   Get.put<FindStrapController>(controller);
-  return const FindStrapView();
+  // The capture is the static Pen frame, not a moment of the ripple.
+  return Builder(
+    builder: (context) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: const FindStrapView(),
+    ),
+  );
 }

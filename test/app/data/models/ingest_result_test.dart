@@ -79,4 +79,139 @@ void main() {
       throwsA(isA<ProtocolException>()),
     );
   });
+
+  group('per-type fields', () {
+    test('parses rows, dropped, flagged, trailingBytes, warnings and dataThrough', () {
+      final response = _response();
+      (response['types'] as Map)['0x01']['flagged'] = 7;
+
+      final type = IngestResult.fromJson(response).types['0x01']!;
+
+      expect(type.status, IngestStatus.partial);
+      expect(type.rows, 1234);
+      expect(type.dropped, 0);
+      expect(type.flagged, 7);
+      expect(type.trailingBytes, 4);
+      expect(type.warnings, ['trailing_fragment offset=16892 count=4']);
+      expect(type.dataThrough, DateTime.utc(2026, 10, 1, 18, 30));
+      expect(type.dataThrough!.isUtc, isTrue);
+    });
+
+    test('a dataThrough with an offset becomes the same UTC instant', () {
+      final response = _response();
+      (response['types'] as Map)['0x01']['dataThrough'] =
+          '2026-10-02T00:00:00+05:30';
+
+      final type = IngestResult.fromJson(response).types['0x01']!;
+
+      expect(type.dataThrough, DateTime.utc(2026, 10, 1, 18, 30));
+    });
+
+    test('absent optional fields read as empty, a null dataThrough as none', () {
+      final result = IngestResult.fromJson({
+        'sessionId': 's',
+        'complete': true,
+        'types': {
+          '0x25': {'status': 'accepted', 'dropped': 0},
+        },
+        'warnings': <String>[],
+      });
+
+      final type = result.types['0x25']!;
+      expect(type.rows, 0);
+      expect(type.flagged, 0);
+      expect(type.trailingBytes, 0);
+      expect(type.warnings, isEmpty);
+      expect(type.dataThrough, isNull);
+    });
+
+    test('a present field of the wrong kind is a protocol error', () {
+      for (final (key, value) in <(String, Object)>[
+        ('rows', 'many'),
+        ('flagged', 'some'),
+        ('trailingBytes', true),
+        ('warnings', 'trailing'),
+        ('dataThrough', 'yesterday'),
+        ('dataThrough', 5),
+      ]) {
+        final response = _response();
+        (response['types'] as Map)['0x01'][key] = value;
+        expect(
+          () => IngestResult.fromJson(response),
+          throwsA(isA<ProtocolException>()),
+          reason: '$key=$value',
+        );
+      }
+    });
+  });
+
+  group('type_rejected', () {
+    Map<String, dynamic> withWarnings(
+      Map<String, List<String>> warningsByCode,
+    ) => {
+      'sessionId': 's',
+      'complete': false,
+      'types': {
+        for (final e in warningsByCode.entries)
+          e.key: {
+            'status': 'partial',
+            'rows': 10,
+            'dropped': 0,
+            'warnings': e.value,
+          },
+      },
+      'warnings': <String>[],
+    };
+
+    test('a warning starting type_rejected is a structural rejection', () {
+      final result = IngestResult.fromJson(
+        withWarnings({
+          '0x01': ['type_rejected reason=bad_stride'],
+          '0x13': ['trailing_fragment offset=1 count=2'],
+        }),
+      );
+
+      expect(result.types['0x01']!.typeRejected, isTrue);
+      expect(result.types['0x13']!.typeRejected, isFalse);
+      expect(result.rejectedCodes, {'0x01'});
+      expect(result.partialCodes, ['0x13']);
+    });
+
+    test('a rejected type stored no rows', () {
+      final result = IngestResult.fromJson(
+        withWarnings({
+          '0x01': ['type_rejected'],
+          '0x13': <String>[],
+        }),
+      );
+
+      expect(result.storedRows, 10);
+    });
+
+    test('a warning that only mentions type_rejected is not a rejection', () {
+      final result = IngestResult.fromJson(
+        withWarnings({
+          '0x01': ['note: type_rejected earlier'],
+        }),
+      );
+
+      expect(result.rejectedCodes, isEmpty);
+      expect(result.partialCodes, ['0x01']);
+    });
+
+    test('rejecting 0x05 or 0x06 rejects both', () {
+      for (final code in ['0x05', '0x06']) {
+        final other = code == '0x05' ? '0x06' : '0x05';
+        final result = IngestResult.fromJson(
+          withWarnings({
+            code: ['type_rejected'],
+            other: <String>[],
+          }),
+        );
+
+        expect(result.rejectedCodes, {'0x05', '0x06'}, reason: code);
+        expect(result.storedRows, 0, reason: code);
+      }
+    });
+  });
 }

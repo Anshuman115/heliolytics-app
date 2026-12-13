@@ -1,10 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:get/get.dart';
+import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/strap/dump/strap_dump_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 
 enum DumpPhase { idle, connecting, fetching, done, error }
@@ -14,6 +15,8 @@ class DumpState {
   final int currentIndex;
   final int totalCodes;
   final String currentCode;
+
+  /// The zip the finished dump wrote.
   final String? dumpDir;
   final String? errorMessage;
   final List<String> logs;
@@ -22,7 +25,7 @@ class DumpState {
   const DumpState({
     this.phase = DumpPhase.idle,
     this.currentIndex = 0,
-    this.totalCodes = dumpTypeCodeCount,
+    this.totalCodes = 0,
     this.currentCode = '',
     this.dumpDir,
     this.errorMessage,
@@ -30,8 +33,7 @@ class DumpState {
     this.codeBytes = const {},
   });
 
-  double get progress =>
-      totalCodes > 0 ? (currentIndex + 1) / totalCodes : 0.0;
+  double get progress => totalCodes > 0 ? currentIndex / totalCodes : 0.0;
 
   bool get isBusy =>
       phase == DumpPhase.fetching || phase == DumpPhase.connecting;
@@ -75,36 +77,33 @@ class StrapDumpNotifier extends Notifier<DumpState> {
     state = const DumpState(phase: DumpPhase.connecting);
 
     try {
-      final result = await ref
-          .read(bandSessionProvider.notifier)
-          .withLink(BandSessionOp.dump, (link) async {
-            state = state.copyWith(phase: DumpPhase.fetching);
-            final mac = await ref.read(authKeyStorageProvider).readMac();
-            link.logTap = _log;
-            try {
-              return await StrapDumpService(log: _log).runDump(
-                link: link,
-                mac: mac ?? '',
-                onProgress: (index, total, code) {
-                  state = state.copyWith(
-                    currentIndex: index,
-                    totalCodes: total,
-                    currentCode: code,
-                    logs: List.of(_lines),
-                  );
-                },
-              );
-            } finally {
-              link.logTap = null;
-            }
-          });
+      final result = await StrapDumpService(
+        band: ref.read(bandSessionServiceProvider),
+        appVersion: () => Get.find<AppVersionService>().label,
+        log: _log,
+      ).run(
+        onProgress: (progress) {
+          state = state.copyWith(
+            phase: DumpPhase.fetching,
+            currentIndex: progress.typesDone,
+            totalCodes: progress.typesTotal,
+            currentCode: progress.code ?? '',
+            logs: List.of(_lines),
+          );
+        },
+      );
 
-      await _saveLogFile(result.dumpDir);
+      await _saveLogFile(result.zipPath);
 
+      final stop = result.stop;
       state = state.copyWith(
-        phase: DumpPhase.done,
-        dumpDir: result.dumpDir,
+        phase: stop == null ? DumpPhase.done : DumpPhase.error,
+        dumpDir: result.zipPath,
         codeBytes: result.codeBytes,
+        errorMessage: stop == null
+            ? null
+            : 'Stopped at ${stop.atType ?? 'start'} (${stop.reason.name}). '
+                  'The partial zip is kept.',
         logs: List.of(_lines),
       );
     } catch (e) {
@@ -117,9 +116,9 @@ class StrapDumpNotifier extends Notifier<DumpState> {
     }
   }
 
-  Future<void> _saveLogFile(String dumpDir) async {
+  Future<void> _saveLogFile(String zipPath) async {
     try {
-      final logFile = File('$dumpDir/dump_log.txt');
+      final logFile = File(p.join(p.dirname(zipPath), 'dump_log.txt'));
       await logFile.writeAsString(_lines.join('\n'));
       _log('Logs saved to dump_log.txt');
     } catch (e) {
@@ -128,30 +127,22 @@ class StrapDumpNotifier extends Notifier<DumpState> {
   }
 
   Future<void> shareDump() async {
-    final dir = state.dumpDir;
-    if (dir == null) return;
-
-    final files = Directory(dir)
-        .listSync()
-        .whereType<File>()
-        .map((f) => XFile(f.path))
-        .toList();
-
-    if (files.isEmpty) return;
+    final zip = state.dumpDir;
+    if (zip == null) return;
 
     await Share.shareXFiles(
-      files,
+      [XFile(zip)],
       text: 'Heliolytics raw strap dump',
     );
   }
 
   /// Shares only the log; works for a failed or partial dump.
   Future<void> shareLogs() async {
-    final dir = state.dumpDir;
+    final zip = state.dumpDir;
 
-    if (dir != null) {
-      await _saveLogFile(dir);
-      final logFile = File('$dir/dump_log.txt');
+    if (zip != null) {
+      await _saveLogFile(zip);
+      final logFile = File(p.join(p.dirname(zip), 'dump_log.txt'));
       if (await logFile.exists()) {
         await Share.shareXFiles(
           [XFile(logFile.path)],

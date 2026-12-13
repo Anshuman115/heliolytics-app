@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 
 /// Raised when a session cannot be encoded as a C2 upload.
@@ -32,7 +33,10 @@ class EncodedIngestRequest {
 /// Builds the C2 multipart body exactly once, so signing and sending see the
 /// same bytes and boundary.
 class IngestRequestEncoder {
-  IngestRequestEncoder({this.maxBytes = 16 * 1024 * 1024, this.maxParts = 40});
+  IngestRequestEncoder({
+    this.maxBytes = 16 * 1024 * 1024,
+    this.maxParts = 40,
+  });
 
   static final RegExp _sessionIdPattern = RegExp(r'^[\x20-\x7E]{1,64}$');
   static final RegExp _macPattern = RegExp(
@@ -67,12 +71,18 @@ class IngestRequestEncoder {
       if (raw == null || raw.isEmpty) continue;
       files.add(MapEntry(type, raw));
     }
-    if (files.isEmpty) {
+    final jobFiles = [
+      for (final part in channelJobParts)
+        if (payload.rawByCode[part]?.isNotEmpty ?? false)
+          MapEntry(part, payload.rawByCode[part]!),
+    ];
+    if (files.isEmpty && jobFiles.isEmpty) {
       throw const IngestEncodingException(
         'This session has no data to upload.',
       );
     }
-    if (files.length + 2 > maxParts) {
+    final probePart = payload.probe.isEmpty ? 0 : 1;
+    if (files.length + jobFiles.length + 2 + probePart > maxParts) {
       throw const IngestEncodingException(
         'Too many upload parts for one session.',
       );
@@ -101,16 +111,34 @@ class IngestRequestEncoder {
       form.files.add(
         MapEntry(
           file.key.rawFileName,
+          MultipartFile.fromBytes(file.value, filename: file.key.rawFileName),
+        ),
+      );
+    }
+
+    for (final job in jobFiles) {
+      form.files.add(
+        MapEntry(
+          '${job.key}_raw.bin',
+          MultipartFile.fromBytes(job.value, filename: '${job.key}_raw.bin'),
+        ),
+      );
+    }
+
+    if (probePart == 1) {
+      form.files.add(
+        MapEntry(
+          'probe_raw.bin',
           MultipartFile.fromBytes(
-            file.value,
-            filename: file.key.rawFileName,
+            encodeProbePart(payload.probe),
+            filename: 'probe_raw.bin',
           ),
         ),
       );
     }
 
     final contentType = 'multipart/form-data; boundary=${form.boundary}';
-    final body = await _collect(form);
+    final body = await _collect(form, maxBytes);
     return EncodedIngestRequest(
       sessionId: sessionId,
       body: body,
@@ -135,13 +163,13 @@ class IngestRequestEncoder {
       'strapConfig': payload.catalog.strapConfig!.toJson(),
   };
 
-  Future<Uint8List> _collect(FormData form) async {
+  Future<Uint8List> _collect(FormData form, int limit) async {
     final builder = BytesBuilder(copy: false);
     await for (final chunk in form.finalize()) {
       builder.add(chunk);
-      if (builder.length > maxBytes) {
+      if (builder.length > limit) {
         throw const IngestEncodingException(
-          'The upload is larger than the 16 MiB limit.',
+          'The upload is larger than the upload limit.',
         );
       }
     }

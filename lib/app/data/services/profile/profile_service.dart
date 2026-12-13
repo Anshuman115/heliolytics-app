@@ -1,26 +1,105 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 
 /// Profile read and full-replacement write. The write throws on any non-204
 /// outcome.
 class ProfileService extends ApiService {
-  ProfileService(super.config, {super.dio, super.policy, super.signer});
+  ProfileService(
+    ApiConfigStorage config, {
+    required UserProfileStorage phone,
+    super.dio,
+    super.policy,
+    super.signer,
+  }) : _phone = phone,
+       super(config) {
+    _uploadOnConfigChange = config.changes.listen((_) {
+      unawaited(uploadPhoneProfile());
+    });
+  }
+
+  final UserProfileStorage _phone;
+
+  StreamSubscription<void>? _uploadOnConfigChange;
+
+  /// The upload already running, so a second call joins it instead of
+  /// sending the profile twice.
+  Future<void>? _uploading;
 
   static const String profilePath = '/api/profile';
 
   /// The route fixture that stands in while `GET /api/profile` answers 404.
   static const String fixture = 'profile';
 
-  /// The served profile and its settings fields. The route is not served yet,
-  /// so a 404 without an error body returns the bundled fixture.
+  /// The served profile and its settings fields. When the server cannot
+  /// return one (404 or 405) the profile saved on the phone is read instead;
+  /// a served profile always wins. With no phone profile a bare 404 still
+  /// returns the bundled fixture in debug builds and every other failure is
+  /// rethrown.
   Future<UserProfileDetails> fetchProfile() async {
-    final data = await getJsonObjectOrFixture(profilePath, fixture: fixture);
+    Map<String, dynamic> data;
+    try {
+      data = await getJsonObject(profilePath);
+    } on ApiException catch (error) {
+      final routeUnserved =
+          error.type == ApiFailureType.notFound || error.statusCode == 405;
+      final phone = routeUnserved ? await _phone.readProfile() : null;
+      if (phone != null) return _phoneDetails(phone);
+      data = await getJsonObjectOrFixture(profilePath, fixture: fixture);
+    } on FixtureMissingError {
+      final phone = await _phone.readProfile();
+      if (phone != null) return _phoneDetails(phone);
+      data = await getJsonObjectOrFixture(profilePath, fixture: fixture);
+    }
     return parseModel(profilePath, () => UserProfileDetails.fromJson(data));
+  }
+
+  static UserProfileDetails _phoneDetails(UserProfile profile) =>
+      UserProfileDetails(
+        name: profile.name,
+        birthDate: profile.birthDate,
+        sex: profile.sex,
+        heightCm: profile.heightCm,
+        weightKg: profile.weightKg,
+      );
+
+  /// Sends the profile saved on the phone after a Cloud API save, since the
+  /// phone copy is the newest. Every error is logged and swallowed.
+  Future<void> uploadPhoneProfile() {
+    final running = _uploading;
+    if (running != null) return running;
+    final upload = _upload();
+    _uploading = upload;
+    return upload.whenComplete(() => _uploading = null);
+  }
+
+  Future<void> _upload() async {
+    try {
+      final profile = await _phone.readProfile();
+      if (profile == null) return;
+      await submitProfile(profile);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Profile upload after Cloud API save failed',
+        tag: 'profile',
+        error: error,
+      );
+    }
+  }
+
+  @override
+  void onClose() {
+    _uploadOnConfigChange?.cancel();
+    super.onClose();
   }
 
   Future<void> submitProfile(UserProfile profile) async {
@@ -85,5 +164,8 @@ class ProfileService extends ApiService {
 }
 
 final profileServiceProvider = Provider<ProfileService>((ref) {
-  return ProfileService(ref.watch(apiConfigStorageProvider));
+  return ProfileService(
+    ref.watch(apiConfigStorageProvider),
+    phone: ref.watch(userProfileStorageProvider),
+  );
 });

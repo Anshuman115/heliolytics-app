@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/sync/dump_entry.dart';
 import 'package:heliolytics/app/data/services/sync/dump_status.dart';
@@ -53,10 +55,58 @@ DumpEntry _entry(
 );
 
 void main() {
+  test('the probe goes with the first part and a cut keeps page facts', () {
+    final probe = ProbeEntry(
+      kind: 'feature_blob',
+      receivedAt: _at(8),
+      bytes: Uint8List.fromList([2, 1]),
+    );
+    final base = _payload(
+      sizes: {'0x01': 60},
+      chunked: [
+        _entry(
+          '0x01',
+          bytes: 60,
+          segments: [
+            SyncPageAnchor(byteOffset: 0, roundStart: _at(8), status: 1),
+            SyncPageAnchor(
+              byteOffset: 30,
+              roundStart: _at(9),
+              status: 1,
+              size: 30,
+              headerTime: _at(9),
+              tzQuarterHours: 22,
+              expansionHex: '01',
+              compressed: true,
+              wireSize: 12,
+            ),
+          ],
+        ),
+      ],
+    ).withProbe([probe]);
+
+    final parts = splitForUpload(base, budgetBytes: 30);
+
+    expect(parts, hasLength(2));
+    expect(parts[0].probe, [probe]);
+    expect(parts[1].probe, isEmpty);
+    final moved = parts[1].catalog.chunked.single.roundSegments.single;
+    expect(moved.byteOffset, 0);
+    expect(moved.size, 30);
+    expect(moved.tzQuarterHours, 22);
+    expect(moved.expansionHex, '01');
+    expect(moved.compressed, isTrue);
+    expect(moved.wireSize, 12);
+    expect(moved.headerTime, _at(9));
+  });
+
   test('a payload within the budget is returned unchanged', () {
     final payload = _payload(sizes: {'0x01': 60, '0x13': 40});
 
-    final parts = splitForUpload(payload, budgetBytes: 100);
+    final parts = splitForUpload(
+      payload,
+      budgetBytes: 100,
+    );
 
     expect(parts, hasLength(1));
     expect(identical(parts.single, payload), isTrue);
@@ -74,7 +124,10 @@ void main() {
       strapConfig: snapshot,
     );
 
-    final parts = splitForUpload(payload, budgetBytes: 100);
+    final parts = splitForUpload(
+      payload,
+      budgetBytes: 100,
+    );
 
     expect(parts, hasLength(2));
     expect(parts[0].rawByCode.keys, ['0x01', '0x13']);
@@ -107,7 +160,10 @@ void main() {
         chunked: [_entry('0x01', bytes: 220, samples: 55, segments: anchors)],
       );
 
-      final parts = splitForUpload(payload, budgetBytes: 100);
+      final parts = splitForUpload(
+        payload,
+        budgetBytes: 100,
+      );
 
       expect(parts, hasLength(3));
       expect(
@@ -177,7 +233,10 @@ void main() {
       sizes: {'0x01': 60, '0x13': 60},
     );
 
-    final parts = splitForUpload(payload, budgetBytes: 100);
+    final parts = splitForUpload(
+      payload,
+      budgetBytes: 100,
+    );
 
     expect(parts, hasLength(2));
     expect(parts[0].session.sessionId, 's' * 64);
@@ -202,7 +261,10 @@ void main() {
       ],
     );
 
-    final parts = splitForUpload(payload, budgetBytes: 100);
+    final parts = splitForUpload(
+      payload,
+      budgetBytes: 100,
+    );
 
     expect(parts, hasLength(2));
     expect(parts[0].rawByCode['0x01']!.length, 80);
@@ -226,10 +288,98 @@ void main() {
       ],
     );
 
-    final parts = splitForUpload(payload, budgetBytes: 100);
+    final parts = splitForUpload(
+      payload,
+      budgetBytes: 100,
+    );
 
     expect(parts, hasLength(2));
     expect(parts[0].catalog.chunked.map((e) => e.code), ['0x01', '0x2E']);
     expect(parts[1].catalog.chunked.map((e) => e.code), ['0x13']);
+  });
+
+  group('workout pair marks', () {
+    DumpEntry withMark(String code, int bytes) => DumpEntry(
+      code: code,
+      status: DumpStatus.ok,
+      samples: 0,
+      bytes: bytes,
+      file: '${code}_raw.bin',
+      cursor: _at(10),
+    );
+
+    Map<String, DateTime?> marks(List<SyncPayload> parts) => {
+      for (final part in parts)
+        for (final entry in part.catalog.chunked) entry.code: entry.cursor,
+    };
+
+    test('0x05 and 0x06 move to the same part, each keeping its mark', () {
+      final payload = _payload(
+        sizes: {'0x01': 60, '0x05': 30, '0x06': 30},
+        chunked: [
+          _entry('0x01', bytes: 60),
+          withMark('0x05', 30),
+          withMark('0x06', 30),
+        ],
+      );
+
+      final parts = splitForUpload(
+        payload,
+        budgetBytes: 100,
+      );
+
+      expect(parts, hasLength(2));
+      expect(parts[0].rawByCode.keys, ['0x01']);
+      expect(parts[1].rawByCode.keys, ['0x05', '0x06']);
+      expect(marks(parts)['0x05'], _at(10));
+      expect(marks(parts)['0x06'], _at(10));
+    });
+
+    test('a pair too big for one part withholds both marks', () {
+      final payload = _payload(
+        sizes: {'0x05': 70, '0x06': 70},
+        chunked: [withMark('0x05', 70), withMark('0x06', 70)],
+      );
+
+      final parts = splitForUpload(
+        payload,
+        budgetBytes: 100,
+      );
+
+      expect(parts, hasLength(2));
+      expect(marks(parts), {'0x05': isNull, '0x06': isNull});
+      for (final part in parts) {
+        for (final entry in part.catalog.chunked) {
+          expect(entry.toJson().containsKey('cursor'), isFalse);
+        }
+      }
+    });
+  });
+
+  test('the channel job reply and its entry go with the first part', () {
+    final payload = _payload(
+      sizes: {'0x2E': 20, '0x01': 60, '0x13': 30, paiChannelJobPart: 10},
+      chunked: [
+        _entry('0x2E', bytes: 20),
+        _entry('0x01', bytes: 60),
+        _entry('0x13', bytes: 30),
+        _entry(paiChannelJobPart, bytes: 10),
+      ],
+    );
+
+    final parts = splitForUpload(
+      payload,
+      budgetBytes: 100,
+    );
+
+    expect(parts, hasLength(2));
+    expect(parts.first.rawByCode.keys, contains(paiChannelJobPart));
+    expect(parts.last.rawByCode.keys, isNot(contains(paiChannelJobPart)));
+    expect(
+      parts
+          .expand((p) => p.catalog.chunked)
+          .where((e) => e.code == paiChannelJobPart),
+      hasLength(1),
+    );
   });
 }

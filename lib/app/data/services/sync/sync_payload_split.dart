@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
-import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/sync/dump_entry.dart';
 import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/app/data/services/sync/session.dart';
@@ -35,24 +34,52 @@ class _Part {
 ///
 /// Types keep the fetch order. A type larger than the budget on its own is cut
 /// at its catalog page offsets, so every piece starts a new upload.
+///
+/// Workouts (0x05) and their details (0x06) share one mark, so they stay in
+/// the same part. When the two together exceed the budget, both marks are left
+/// out of the catalog: a mark that moved for one of them alone would skip the
+/// other.
 List<SyncPayload> splitForUpload(
-  SyncPayload payload, {
+  SyncPayload source, {
   required int budgetBytes,
 }) {
   final types = <StrapRecordType>[];
   var total = 0;
   for (final type in productionRecordTypes) {
-    final raw = payload.rawByCode[type.key];
+    final raw = source.rawByCode[type.key];
     if (raw == null || raw.isEmpty) continue;
     types.add(type);
     total += raw.length;
   }
-  if (total <= budgetBytes) return [payload];
+  if (total <= budgetBytes) return [source];
+
+  var payload = source;
+  final pair = types.where((t) => _pairKeys.contains(t.key)).toList();
+  final pairBytes = pair.fold<int>(
+    0,
+    (sum, t) => sum + source.rawByCode[t.key]!.length,
+  );
+  final pairFits = pair.length == 2 && pairBytes <= budgetBytes;
+  if (pair.length == 2 && !pairFits) payload = _withoutPairMarks(payload);
 
   final parts = <_Part>[];
   var current = _Part();
-  for (final type in types) {
+  for (var i = 0; i < types.length; i++) {
+    final type = types[i];
     final raw = payload.rawByCode[type.key]!;
+    if (pairFits && type.key == _pairKeys.first) {
+      // The pair is adjacent in fetch order: 0x05 then 0x06.
+      final files = [
+        for (final t in pair) _PartFile(t, payload.rawByCode[t.key]!),
+      ];
+      if (current.bytes + pairBytes > budgetBytes && current.files.isNotEmpty) {
+        parts.add(current);
+        current = _Part();
+      }
+      files.forEach(current.add);
+      i++;
+      continue;
+    }
     if (raw.length <= budgetBytes) {
       if (current.bytes + raw.length <= budgetBytes) {
         current.add(_PartFile(type, raw));
@@ -71,12 +98,39 @@ List<SyncPayload> splitForUpload(
     }
   }
   if (current.files.isNotEmpty) parts.add(current);
-
   return [
     for (var i = 0; i < parts.length; i++)
       _partPayload(payload, parts[i], i + 1),
   ];
 }
+
+const Set<String> _pairKeys = {'0x05', '0x06'};
+
+/// [payload] with the 0x05 and 0x06 marks removed from its catalog.
+SyncPayload _withoutPairMarks(SyncPayload payload) => SyncPayload(
+  session: payload.session,
+  catalog: SessionCatalog(
+    chunked: List.unmodifiable([
+      for (final entry in payload.catalog.chunked)
+        if (_pairKeys.contains(entry.code) && entry.cursor != null)
+          DumpEntry(
+            code: entry.code,
+            status: entry.status,
+            samples: entry.samples,
+            bytes: entry.bytes,
+            file: entry.file,
+            roundStart: entry.roundStart,
+            roundSegments: entry.roundSegments,
+          )
+        else
+          entry,
+    ]),
+    strapConfig: payload.catalog.strapConfig,
+  ),
+  rawByCode: payload.rawByCode,
+  incompleteTypes: payload.incompleteTypes,
+  probe: payload.probe,
+);
 
 /// Cuts [raw] at the catalog page offsets of [type]. Each piece holds whole
 /// pages and stays within [budget].
@@ -128,10 +182,7 @@ List<_PartFile> _cut(
     final pieceSegments = [
       for (final segment in segments)
         if (segment.byteOffset >= startOffset && segment.byteOffset < endOffset)
-          SyncPageAnchor(
-            byteOffset: segment.byteOffset - startOffset,
-            roundStart: segment.roundStart,
-          ),
+          segment.withByteOffset(segment.byteOffset - startOffset),
     ];
     files.add(
       _PartFile(
@@ -151,6 +202,9 @@ List<_PartFile> _cut(
               ? pieceSegments.first.roundStart
               : entry.roundStart,
           roundSegments: pieceSegments,
+          // Only the last piece may move the cursor: an earlier piece alone
+          // has not delivered the pages after it.
+          cursor: end == bounds.length - 1 ? entry.cursor : null,
         ),
       ),
     );
@@ -172,6 +226,8 @@ SyncPayload _partPayload(SyncPayload source, _Part part, int index) {
       for (final entry in source.catalog.chunked)
         if (codes.contains(entry.code))
           overrides[entry.code] ?? entry
+        else if (index == 1 && channelJobParts.contains(entry.code))
+          entry
         else if (index == 1 && (source.rawByCode[entry.code]?.isEmpty ?? true))
           entry,
     ]),
@@ -193,8 +249,14 @@ SyncPayload _partPayload(SyncPayload source, _Part part, int index) {
     catalog: catalog,
     rawByCode: Map.unmodifiable({
       for (final file in part.files) file.type.key: file.bytes,
+      // Channel job replies are small; the first part carries them.
+      if (index == 1)
+        for (final job in channelJobParts)
+          if (source.rawByCode[job] != null) job: source.rawByCode[job]!,
     }),
     incompleteTypes: source.incompleteTypes,
+    // The probe replies belong to the session, so the first part carries them.
+    probe: index == 1 ? source.probe : const [],
   );
 }
 

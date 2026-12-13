@@ -66,6 +66,22 @@ void main() {
 
     expect(shouldRequestType(0x25, bits: bits), isTrue);
     expect(shouldRequestType(0x26, bits: bits), isFalse);
+    expect(shouldRequestType(0x27, bits: bits), isFalse);
+    expect(
+      shouldRequestType(0x27, bits: _bits(_group2Blob(const [4, 21]))),
+      isTrue,
+    );
+  });
+
+  test('0x3B needs bit 50', () {
+    expect(
+      shouldRequestType(0x3B, bits: _bits(_group2Blob(const []))),
+      isFalse,
+    );
+    expect(
+      shouldRequestType(0x3B, bits: _bits(_group2Blob(const [50]))),
+      isTrue,
+    );
   });
 
   test('bit 10 set skips 0x3B even when bit 50 is set', () {

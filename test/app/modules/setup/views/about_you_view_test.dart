@@ -123,6 +123,17 @@ void main() {
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
   });
 
+  testWidgets('meets the Android tap target guideline', (tester) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final handle = tester.ensureSemantics();
+    await _pump(tester, services.create());
+
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+    handle.dispose();
+  });
+
   testWidgets('error: a control character in the name shows its message', (
     tester,
   ) async {
@@ -138,6 +149,34 @@ void main() {
     expect(find.text('Keep under 100 characters.'), findsNothing);
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
   });
+
+  for (final label in ['Name', 'Height cm', 'Weight kg']) {
+    testWidgets('tapping the $label label focuses its field', (tester) async {
+      final services = SetupTestServices();
+      addTearDown(services.dispose);
+      await _pump(tester, services.create());
+
+      final field = find
+          .ancestor(
+            of: find.text(label),
+            matching: find.byType(GestureDetector),
+          )
+          .first;
+      final input = find.descendant(
+        of: field,
+        matching: find.byType(TextField),
+      );
+      expect(
+        tester.widget<TextField>(input).focusNode!.hasFocus,
+        isFalse,
+      );
+
+      await tester.tap(find.text(label));
+      await tester.pump();
+
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+    });
+  }
 }
 
 Future<void> _pump(

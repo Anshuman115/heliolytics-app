@@ -35,8 +35,14 @@ class HuamiTime {
     if (expected == 0) return (expected: 0, start: null);
     final year = ByteData.sublistView(d, 7, 9).getUint16(0, Endian.little);
     final wallSec =
-        DateTime.utc(year, d[9], d[10], d[11], d[12], d[13])
-            .millisecondsSinceEpoch ~/
+        DateTime.utc(
+          year,
+          d[9],
+          d[10],
+          d[11],
+          d[12],
+          d[13],
+        ).millisecondsSinceEpoch ~/
         1000;
     final start = DateTime.fromMillisecondsSinceEpoch(
       (wallSec - d[14].toSigned(8) * _secondsPerQuarterHour) * 1000,

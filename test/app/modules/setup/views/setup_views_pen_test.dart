@@ -26,7 +26,7 @@ void main() {
   });
 
   screenCaptureTests('setup/about-you', {
-    'empty': () {
+    'empty-back': () {
       final services = SetupTestServices();
       addTearDown(services.dispose);
       final controller = services.create();

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
@@ -12,6 +13,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// About you: the optional profile that sharpens the load formula.
 class AboutYouView extends GetView<SetupController> {
@@ -29,6 +31,7 @@ class AboutYouView extends GetView<SetupController> {
       return SetupWizardLayout(
         stepLabel: 'STEP 1 OF 5',
         activeSegment: 1,
+        onBack: () => setupBack(Routes.setupAboutYou),
         titleLines: const ['Tell us', 'about you'],
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,8 +172,8 @@ class _AboutYouForm extends StatelessWidget {
             label: 'Birth date',
             value: controller.birthDate.value,
             hint: 'YYYY-MM-DD',
-            keyboardType: TextInputType.datetime,
             onChanged: controller.setBirthDate,
+            onTap: () => unawaited(_pickBirthDate(context, controller)),
             invalid: dateError,
           ),
           if (dateError) const _FieldError('Enter a valid date.'),
@@ -219,6 +222,7 @@ class _SetupField extends StatefulWidget {
     required this.hint,
     required this.onChanged,
     this.keyboardType,
+    this.onTap,
     this.invalid = false,
   });
 
@@ -227,6 +231,9 @@ class _SetupField extends StatefulWidget {
   final String hint;
   final ValueChanged<String> onChanged;
   final TextInputType? keyboardType;
+
+  /// When set, the field is read-only and a tap anywhere on it calls this.
+  final VoidCallback? onTap;
   final bool invalid;
 
   @override
@@ -235,11 +242,13 @@ class _SetupField extends StatefulWidget {
 
 class _SetupFieldState extends State<_SetupField> {
   late final TextEditingController _text;
+  late final FocusNode _focus;
 
   @override
   void initState() {
     super.initState();
     _text = TextEditingController(text: widget.value);
+    _focus = FocusNode();
   }
 
   @override
@@ -256,6 +265,7 @@ class _SetupFieldState extends State<_SetupField> {
   @override
   void dispose() {
     _text.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -263,7 +273,7 @@ class _SetupFieldState extends State<_SetupField> {
   Widget build(BuildContext context) {
     final colors = context.td;
     final filled = widget.value.isNotEmpty;
-    return Container(
+    final field = Container(
       height: 57,
       decoration: BoxDecoration(
         color: colors.well,
@@ -282,15 +292,14 @@ class _SetupFieldState extends State<_SetupField> {
               children: [
                 Text(
                   widget.label,
-                  style: _fieldLabelStyle(
-                    colors,
-                    invalid: widget.invalid,
-                  ),
+                  style: _fieldLabelStyle(colors, invalid: widget.invalid),
                 ),
                 SizedBox(
                   height: 20,
                   child: TextField(
                     controller: _text,
+                    focusNode: _focus,
+                    readOnly: widget.onTap != null,
                     keyboardType: widget.keyboardType,
                     onChanged: widget.onChanged,
                     maxLines: 1,
@@ -298,9 +307,7 @@ class _SetupFieldState extends State<_SetupField> {
                     style: TextStyle(
                       fontFamily: TdFont.fontSans,
                       fontSize: TdSize.fsTitleSm,
-                      fontWeight: filled
-                          ? TdWeight.fwBold
-                          : TdWeight.fwMedium,
+                      fontWeight: filled ? TdWeight.fwBold : TdWeight.fwMedium,
                       height: 20 / TdSize.fsTitleSm,
                       color: filled ? colors.ink : colors.dim,
                     ),
@@ -335,6 +342,21 @@ class _SetupFieldState extends State<_SetupField> {
         ],
       ),
     );
+    final onTap = widget.onTap;
+    if (onTap != null) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: IgnorePointer(child: field),
+      );
+    }
+    return MergeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _focus.requestFocus,
+        child: field,
+      ),
+    );
   }
 }
 
@@ -351,12 +373,9 @@ class _SexField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp6,
       children: [
-        Text(
-          'Sex for load',
-          style: _fieldLabelStyle(colors),
-        ),
+        Text('Sex for load', style: _fieldLabelStyle(colors)),
         Container(
-          height: 44,
+          height: 56,
           padding: const EdgeInsets.all(TdSize.sp4),
           decoration: BoxDecoration(
             color: colors.well,
@@ -399,7 +418,7 @@ class _Segment extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 36,
+        height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? colors.ink : null,
@@ -456,4 +475,42 @@ TextStyle _fieldLabelStyle(TdColors colors, {bool invalid = false}) {
     height: 14 / TdSize.fsCaption,
     color: invalid ? colors.acx : colors.mut,
   );
+}
+
+/// Opens the date picker for the birth date and writes the pick back as
+/// `YYYY-MM-DD`.
+Future<void> _pickBirthDate(
+  BuildContext context,
+  SetupController controller,
+) async {
+  final colors = context.td;
+  final today = dayKeyToDate(todayDayKey());
+  final current = controller.birthDate.value.trim();
+  var initial = DateTime(1990);
+  if (current.isNotEmpty && birthDateIssue(current) == null) {
+    final date = dayKeyToDate(current);
+    initial = DateTime(date.year, date.month, date.day);
+  }
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: initial,
+    firstDate: DateTime(1900),
+    lastDate: DateTime(today.year, today.month, today.day),
+    builder: (context, child) {
+      final theme = Theme.of(context);
+      return Theme(
+        data: theme.copyWith(
+          colorScheme: theme.colorScheme.copyWith(
+            primary: colors.ac,
+            onPrimary: colors.onac,
+            surface: colors.card,
+            onSurface: colors.ink,
+          ),
+          datePickerTheme: DatePickerThemeData(backgroundColor: colors.card),
+        ),
+        child: child!,
+      );
+    },
+  );
+  if (picked != null) controller.setBirthDate(dayKeyFor(picked));
 }

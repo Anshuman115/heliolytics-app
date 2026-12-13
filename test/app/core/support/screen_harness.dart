@@ -123,12 +123,14 @@ void screenCaptureTests(
         }
         final root =
             json.decode(jsonFile.readAsStringSync()) as Map<String, dynamic>;
-        final theme = root['theme'] as Map<String, dynamic>;
+        // An export without theme metadata is a light or dark frame of the
+        // day-on tone, named by its file.
+        final theme = root['theme'] as Map<String, dynamic>?;
         captures.add(
           _Capture(
             entry.key,
-            TdMode.values.byName(theme['mode'] as String),
-            dayState ?? _dayStateFrom(theme['state']),
+            TdMode.values.byName((theme?['mode'] ?? fileMode) as String),
+            dayState ?? (theme == null ? TdDayState.on : _dayStateFrom(theme['state'])),
             _frameSize(root),
           ),
         );

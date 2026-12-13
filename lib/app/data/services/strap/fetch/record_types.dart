@@ -4,8 +4,7 @@ enum RecordUse {
   measured,
 
   /// Fetched and uploaded as raw bytes only. The server stores no measurement
-  /// for it and reports no coverage, so it always refetches the full backfill
-  /// window.
+  /// for it; its resume point is the cursor in the coverage response.
   rawOnly,
 
   /// Known to the raw dump tool; never part of a production sync.
@@ -20,6 +19,18 @@ enum RecordLayout {
 
   /// Fixed-size records whose first four bytes are a Unix timestamp (LE).
   epochStamped,
+
+  /// Blocks of `start ts u32, count u16, count bpm bytes`, one byte per
+  /// second; 0xFF slots are padding (0x57).
+  perSecondBlocks,
+
+  /// Records of `version u8, time u32 (LE)` whose size depends on the version
+  /// byte (0x0D PAI: 69, 97, 99 or 102 B).
+  versionedEpoch,
+
+  /// One protobuf message per exchange; field 26 is the workout end (epoch s)
+  /// (0x3B).
+  workoutEffect,
 
   /// Protobuf workout summaries. One can straddle a page boundary, so paging
   /// parses the whole stream received so far.
@@ -38,6 +49,8 @@ Duration nextStartAdvance(int code) => switch (code) {
   0x3A ||
   0x38 ||
   0x3D ||
+  0x3B ||
+  0x12 ||
   0x4C ||
   0x55 ||
   0x57 ||
@@ -71,6 +84,34 @@ const Set<int> keepCursorTypes = {
   0x40,
 };
 
+/// Part name of a channel job: `ch<endpoint 4 hex>_<job 2 hex>` (ticket 122).
+String channelJobPartName(int endpoint, int job) =>
+    'ch${endpoint.toRadixString(16).padLeft(4, '0').toUpperCase()}_'
+    '${job.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+
+/// Shape of a [channelJobPartName] as the server keys its coverage row.
+final RegExp channelJobPartPattern = RegExp(
+  r'^ch[0-9A-Fa-f]{4}_[0-9A-Fa-f]{2}$',
+);
+
+/// Every channel job a production sync runs, by part name. Ticket 122 adds
+/// the readiness and PAI jobs here; the plan reads a cursor for each.
+const List<String> channelJobParts = [paiChannelJobPart];
+
+/// PAI module endpoint, the job opcode that lists its records, and the part
+/// name of that job (ticket 122). Channel job part names are lower-case hex
+/// (`ch<endpoint>_<op>`); the server rejects any other spelling with
+/// `unknown_part`.
+const int paiEndpoint = 0x0022;
+const int paiJobOp = 0x0C;
+const String paiChannelJobPart = 'ch0022_0c';
+
+/// Sleep module endpoint; its version gates type 0x42.
+const int sleepEndpoint = 0x0032;
+
+/// Single-START types that still save a cursor after a complete transfer.
+const Set<int> singleStartCursorTypes = {0x12, 0x3B};
+
 /// Failed exchanges allowed per type per sync, including codes the table does
 /// not know.
 const int defaultFailedExchangeBudget = 3;
@@ -84,6 +125,7 @@ class StrapRecordType {
     this.stride = 0,
     this.wideStride,
     this.header,
+    this.headerOptional = false,
     this.failedExchangeBudget = defaultFailedExchangeBudget,
   }) : key = strapRecordKey(code);
 
@@ -106,6 +148,10 @@ class StrapRecordType {
   /// Byte that opens an epoch-stamped stream, when it has one.
   final int? header;
 
+  /// A page may start with one version byte of any value. Present when the
+  /// page length leaves a remainder of 1 against [stride].
+  final bool headerOptional;
+
   /// Failed exchanges one fetch of this type may spend, shared across pages.
   /// Each failure but the last re-requests the same cursor.
   final int failedExchangeBudget;
@@ -124,15 +170,25 @@ class StrapRecordType {
 
 /// The only list of strap record types. Order is production fetch order.
 /// Fetch order of ticket 123: the normal sync plan steps 1 to 21, then the
-/// types it never fetches, 0x07 last (about 21 MB per 2 days). Readiness
+/// types it never fetches. 0x07 is dump only and last (about 21 MB per 2
+/// days), so the normal sync never requests it. Readiness
 /// 08/0C/06 and the PAI channel job are channel jobs, not record types
 /// (ticket 122).
 final List<StrapRecordType> strapRecordTypes = [
   StrapRecordType(
     0x3A,
-    'Not used - resting HR',
+    'Daily resting HR',
+    use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 6,
+  ),
+  StrapRecordType(
+    0x42,
+    'Sleep plan',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 59,
+    wideStride: 64,
   ),
   StrapRecordType(
     0x48,
@@ -177,7 +233,14 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.roundRelative,
     stride: 1,
   ),
-  StrapRecordType(0x12, 'Stress manual — not fetched'),
+  StrapRecordType(
+    0x12,
+    'Stress manual',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 5,
+  ),
+
   StrapRecordType(
     0x25,
     'SpO2',
@@ -188,15 +251,32 @@ final List<StrapRecordType> strapRecordTypes = [
   ),
   StrapRecordType(
     0x26,
-    'Sleep-breathing placeholders - raw only',
+    'Sleep SpO2',
     use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 30,
     header: 0x02,
   ),
-  StrapRecordType(0x27, 'Accelerometer — not fetched (raw wrist XYZ)'),
-  StrapRecordType(0x3B, 'Training-load snapshot - not ingested'),
-  StrapRecordType(0x0D, 'PAI scores', use: RecordUse.measured),
+  StrapRecordType(
+    0x27,
+    'Oxygen-desaturation event',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 485,
+    headerOptional: true,
+  ),
+  StrapRecordType(
+    0x3B,
+    'Workout training effect and recovery',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.workoutEffect,
+  ),
+  StrapRecordType(
+    0x0D,
+    'PAI scores',
+    use: RecordUse.measured,
+    layout: RecordLayout.versionedEpoch,
+  ),
   StrapRecordType(
     0x38,
     'Sleep resp rate',
@@ -204,19 +284,58 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.epochStamped,
     stride: 8,
   ),
-  StrapRecordType(0x39, 'Not used - daily readiness'),
-  StrapRecordType(0x46, 'Continuous HR (PPG session)', use: RecordUse.measured),
+  StrapRecordType(
+    0x39,
+    'Sleep respiratory events',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 569,
+  ),
+
+  StrapRecordType(0x46, 'Recovery HR after a workout', use: RecordUse.measured),
   StrapRecordType(
     0x3D,
-    'Max HR — unparsed',
+    'Daily max exercise HR',
+    use: RecordUse.rawOnly,
     layout: RecordLayout.epochStamped,
     stride: 6,
   ),
-  StrapRecordType(0x4A, 'HRV trend — not fetched'),
-  StrapRecordType(0x57, 'RR blocks — not fetched (~1.8 MB)'),
-  StrapRecordType(0x58, 'Raw PPG dump — not fetched'),
-  StrapRecordType(0x4E, 'Sleep segments — unparsed'),
-  StrapRecordType(0x2C, 'Device metadata — not fetched (rejected)'),
+  StrapRecordType(
+    0x4A,
+    'Sleep oxygen-desaturation summary',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 2896,
+  ),
+  StrapRecordType(
+    0x4C,
+    'Per-second HR (oldest form)',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 5,
+  ),
+  StrapRecordType(
+    0x57,
+    'Per-second HR v2',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.perSecondBlocks,
+  ),
+  StrapRecordType(
+    0x58,
+    'Per-minute activity',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.roundRelative,
+    stride: 12,
+  ),
+  StrapRecordType(
+    0x4E,
+    'HRV SDNN',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 9,
+  ),
+  StrapRecordType(0x2C, 'Device statistics', use: RecordUse.rawOnly),
+
   StrapRecordType(
     0x2E,
     'Temperature',
@@ -224,9 +343,29 @@ final List<StrapRecordType> strapRecordTypes = [
     layout: RecordLayout.roundRelative,
     stride: 8,
   ),
-  StrapRecordType(0x02, 'Manual HR — not fetched (empty on device)'),
-  StrapRecordType(0x55, 'RR intervals — not fetched (~9 MB)'),
-  StrapRecordType(0x07, 'Debug logs — not fetched (~20 MB firmware log)'),
+  StrapRecordType(
+    0x02,
+    'Manual HR',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 6,
+  ),
+
+  StrapRecordType(
+    0x55,
+    'Per-second HR (older)',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.epochStamped,
+    stride: 5,
+  ),
+  StrapRecordType(0x08, 'PPG/RR (AF RR)', use: RecordUse.rawOnly),
+  StrapRecordType(0x0B, 'AF PPG', use: RecordUse.rawOnly),
+  StrapRecordType(0x11, 'AF result', use: RecordUse.rawOnly),
+  StrapRecordType(0x1E, 'AF ACC', use: RecordUse.rawOnly),
+  StrapRecordType(0x30, 'Body temperature', use: RecordUse.rawOnly),
+  StrapRecordType(0x3F, 'Type 0x3F', use: RecordUse.rawOnly),
+  StrapRecordType(0x40, 'Type 0x40', use: RecordUse.rawOnly),
+  StrapRecordType(0x07, 'Firmware log'),
 ];
 
 final Map<int, StrapRecordType> _byCode = {
@@ -250,8 +389,3 @@ String strapRecordKey(int code) =>
     '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
 
 String strapRawFileName(int code) => '${strapRecordKey(code)}_raw.bin';
-
-/// Label for logs. Codes the app has no knowledge of are probed blind by the
-/// dump tool and labelled by number.
-String strapRecordLabel(int code) =>
-    _byCode[code]?.label ?? 'probe-${strapRecordKey(code).substring(2)}';

@@ -9,13 +9,9 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
-import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 
 class _MockSetupStateService extends Mock implements SetupStateService {}
-
-class _MockBandSessionService extends Mock implements BandSessionService {}
 
 class _MockProfileService extends Mock implements ProfileService {
   @override
@@ -30,34 +26,25 @@ const _validKeyStored = '4a9f22b1c0d38e7f5a162c9b44de10f2';
 
 void main() {
   late _MockSetupStateService setup;
-  late _MockBandSessionService band;
   late _MockProfileService profile;
-  late StreamController<BandRadioState> changes;
 
   setUpAll(() => registerFallbackValue(const UserProfile()));
 
   setUp(() {
     setup = _MockSetupStateService();
-    band = _MockBandSessionService();
     profile = _MockProfileService();
-    changes = StreamController<BandRadioState>.broadcast();
     when(() => setup.readProfile()).thenAnswer((_) async => null);
-    when(
-      () => band.bluetoothState(),
-    ).thenAnswer((_) async => BandRadioState.off);
-    when(() => band.bluetoothChanges).thenAnswer((_) => changes.stream);
-    when(() => band.turnBluetoothOn()).thenAnswer((_) async {});
+    when(() => setup.readAuthKey()).thenAnswer((_) async => null);
     when(() => profile.submitProfile(any())).thenAnswer((_) async {});
     Get.put<ProfileService>(profile);
   });
 
-  tearDown(() async {
-    await changes.close();
+  tearDown(() {
     Get.delete<ProfileService>(force: true);
   });
 
   SetupController controller() {
-    final c = SetupController(setup: setup, band: band);
+    final c = SetupController(setup: setup);
     addTearDown(c.onClose);
     return c;
   }
@@ -197,6 +184,31 @@ void main() {
   });
 
   group('Auth key', () {
+    test('a saved key fills the field on load and can be saved again', () async {
+      when(
+        () => setup.readAuthKey(),
+      ).thenAnswer((_) async => '4A9F22B1C0D38E7F5A162C9B44DE10F2');
+      when(() => setup.saveAuthKey(any())).thenAnswer((_) async {});
+      final c = controller();
+
+      await c.load();
+
+      expect(c.authKeyText.value, '4A9F22B1C0D38E7F5A162C9B44DE10F2');
+      expect(await c.saveAuthKey(), isTrue);
+    });
+
+    test('a saved key does not replace what the user already typed', () async {
+      when(
+        () => setup.readAuthKey(),
+      ).thenAnswer((_) async => '4A9F22B1C0D38E7F5A162C9B44DE10F2');
+      final c = controller();
+      c.setAuthKey('ABCD');
+
+      await c.load();
+
+      expect(c.authKeyText.value, 'ABCD');
+    });
+
     test('empty: no error shown before Save', () async {
       final c = controller();
       await c.load();
@@ -304,114 +316,6 @@ void main() {
       expect(c.authKeyAttempted.value, isFalse);
       expect(c.authKeyState, AuthKeyState.empty);
       verifyNever(() => setup.saveAuthKey(any()));
-    });
-  });
-
-  group('Bluetooth', () {
-    test('off: the adapter is off', () async {
-      final c = controller();
-
-      await c.load();
-
-      expect(c.bluetoothLoad.value, LoadStatus.ready);
-      expect(c.bluetoothState, SetupBluetoothState.off);
-    });
-
-    test('turned on: the adapter is ready', () async {
-      when(
-        () => band.bluetoothState(),
-      ).thenAnswer((_) async => BandRadioState.ready);
-      final c = controller();
-
-      await c.load();
-
-      expect(c.bluetoothState, SetupBluetoothState.turnedOn);
-    });
-
-    test('requesting: the turn-on call is in flight', () async {
-      final gate = Completer<void>();
-      when(() => band.turnBluetoothOn()).thenAnswer((_) => gate.future);
-      final c = controller();
-      await c.load();
-
-      final turningOn = c.turnOnBluetooth();
-      expect(c.bluetoothRequesting.value, isTrue);
-      expect(c.bluetoothState, SetupBluetoothState.requesting);
-
-      gate.complete();
-      await turningOn;
-      expect(c.bluetoothState, SetupBluetoothState.off);
-
-      changes.add(BandRadioState.ready);
-      await pumpEventQueue();
-      expect(c.bluetoothState, SetupBluetoothState.turnedOn);
-    });
-
-    test('adapter changes move the screen between off and on', () async {
-      final c = controller();
-      await c.load();
-
-      changes.add(BandRadioState.ready);
-      await pumpEventQueue();
-      expect(c.bluetoothState, SetupBluetoothState.turnedOn);
-
-      changes.add(BandRadioState.off);
-      await pumpEventQueue();
-      expect(c.bluetoothState, SetupBluetoothState.off);
-    });
-
-    test('a second turn-on while requesting does nothing', () async {
-      final gate = Completer<void>();
-      when(() => band.turnBluetoothOn()).thenAnswer((_) => gate.future);
-      final c = controller();
-      await c.load();
-
-      final first = c.turnOnBluetooth();
-      await c.turnOnBluetooth();
-
-      gate.complete();
-      await first;
-      verify(() => band.turnBluetoothOn()).called(1);
-    });
-
-    test('a refused turn-on shows refused until the radio is ready', () async {
-      when(
-        () => band.turnBluetoothOn(),
-      ).thenAnswer((_) async => throw Exception('permission'));
-      final c = controller();
-      await c.load();
-
-      await c.turnOnBluetooth();
-
-      expect(c.bluetoothState, SetupBluetoothState.refused);
-      expect(c.bluetoothTurnOnFailed.value, isTrue);
-      expect(c.bluetoothRequesting.value, isFalse);
-
-      changes.add(BandRadioState.ready);
-      await pumpEventQueue();
-      expect(c.bluetoothState, SetupBluetoothState.turnedOn);
-    });
-
-    test('a failed adapter read stays off', () async {
-      when(
-        () => band.bluetoothState(),
-      ).thenAnswer((_) async => throw Exception('adapter'));
-      final c = controller();
-
-      await c.load();
-
-      expect(c.bluetoothLoad.value, LoadStatus.failed);
-      expect(c.bluetoothState, SetupBluetoothState.off);
-    });
-
-    test('closing the controller stops listening to the adapter', () async {
-      final c = SetupController(setup: setup, band: band);
-      await c.load();
-      expect(changes.hasListener, isTrue);
-
-      c.onClose();
-
-      expect(changes.hasListener, isFalse);
     });
   });
 }

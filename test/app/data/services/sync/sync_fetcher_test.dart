@@ -6,8 +6,10 @@ import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_b
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/sync_page_anchor.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
+import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/sync/dump_status.dart';
 import 'package:heliolytics/app/data/services/sync/sync_fetcher.dart';
+import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 
 class FakeBand implements BandLinkPort {
@@ -22,7 +24,46 @@ class FakeBand implements BandLinkPort {
     this.onFetch,
     this.featureBits,
     this.advertised,
+    this.probeEntries = const [],
+    this.moduleVersions = const {sleepEndpoint: 2},
+    this.channelResult,
   });
+
+  /// Module versions by endpoint; a module not listed reads as version 0.
+  /// The default runs 0x42 (sleep version 2) and skips the PAI channel job.
+  final Map<int, int> moduleVersions;
+
+  /// What a channel job answers; null means no reply (timed out).
+  final ChannelJobResult? channelResult;
+  final channelJobs = <({int endpoint, int op, DateTime since})>[];
+
+  /// Types the strap pushed; [onFetch] may add to it mid-sync.
+  final pushed = <int>[];
+
+  @override
+  Future<int> moduleVersion(int endpoint) async =>
+      moduleVersions[endpoint] ?? 0;
+
+  @override
+  Future<ChannelJobResult> runChannelJob(
+    int endpoint,
+    int op,
+    DateTime since,
+  ) async {
+    channelJobs.add((endpoint: endpoint, op: op, since: since));
+    return channelResult ??
+        (reply: Uint8List(0), outcome: TypeFetchOutcome.timedOut);
+  }
+
+  @override
+  List<int> takePushedTypes() {
+    final out = List<int>.of(pushed);
+    pushed.clear();
+    return out;
+  }
+
+  @override
+  final List<ProbeEntry> probeEntries;
 
   @override
   StrapFeatureBits? featureBits;
@@ -209,9 +250,43 @@ void main() {
   test('sync requests uploadable streams, not diagnostic dumps', () async {
     final client = FakeBand();
     await fetchSession(client: client, deviceMac: 'AA:BB', plan: plan);
-    expect(client.requested, unorderedEquals([
-      0x01, 0x0D, 0x13, 0x25, 0x26, 0x2E, 0x38, 0x46, 0x48, 0x49,
-    ]));
+    expect(
+      client.requested,
+      unorderedEquals([
+        0x01,
+        0x0D,
+        0x13,
+        0x25,
+        0x26,
+        0x2E,
+        0x38,
+        0x46,
+        0x48,
+        0x49,
+        0x27,
+        0x3A,
+        0x3B,
+        0x3D,
+        0x4A,
+        0x4C,
+        0x4E,
+        0x55,
+        0x57,
+        0x58,
+        0x02,
+        0x08,
+        0x0B,
+        0x11,
+        0x12,
+        0x1E,
+        0x2C,
+        0x30,
+        0x39,
+        0x3F,
+        0x40,
+        0x42,
+      ]),
+    );
     expect(client.exchanges.map((r) => r.code), [0x05, 0x06, 0x05]);
   });
 
@@ -230,6 +305,8 @@ void main() {
     expect(client.requested, hasLength(cursors.length - 2));
     for (final (index, code) in client.requested.indexed) {
       final key = '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
+      // 0x2C always starts at local midnight, not at a cursor.
+      if (code == 0x2C) continue;
       expect(client.windows[index], cursors[key], reason: '$key cursor');
     }
     expect(
@@ -301,6 +378,71 @@ void main() {
     );
   });
 
+  test('the payload carries the probe entries in receipt order', () async {
+    final entries = [
+      ProbeEntry(
+        kind: 'feature_blob',
+        receivedAt: DateTime.utc(2026, 12, 13, 8),
+        bytes: Uint8List.fromList([2, 1, 1, 1, 0xff]),
+      ),
+      ProbeEntry(
+        kind: 'history_version',
+        receivedAt: DateTime.utc(2026, 12, 13, 8, 0, 1),
+        bytes: Uint8List(0),
+      ),
+    ];
+    final payload = await fetchSession(
+      client: FakeBand(bytes: const [1, 2, 3], probeEntries: entries),
+      deviceMac: null,
+      plan: plan,
+    );
+
+    expect(payload.probe.map((e) => e.kind), [
+      'feature_blob',
+      'history_version',
+    ]);
+    expect(payload.probe.last.bytes, isEmpty);
+  });
+
+  test('catalog json carries every page fact of an anchor', () async {
+    final headerTime = DateTime.utc(2026, 12, 13, 2, 30, 15);
+    final payload = await fetchSession(
+      client: FakeBand(
+        bytes: const [1, 2, 3],
+        segments: [
+          SyncPageAnchor(
+            byteOffset: 66,
+            roundStart: headerTime,
+            status: 1,
+            size: 66,
+            headerTime: headerTime,
+            tzQuarterHours: -4,
+            expansionHex: '01ab',
+            compressed: true,
+            wireSize: 20,
+          ),
+        ],
+      ),
+      deviceMac: null,
+      plan: plan,
+    );
+
+    final segment =
+        (payload.catalog.chunked.first.toJson()['roundSegments'] as List)
+            .single;
+    expect(segment, {
+      'byteOffset': 66,
+      'roundStart': '2026-12-13T08:00:15',
+      'status': 1,
+      'size': 66,
+      'headerTime': '2026-12-13T02:30:15.000Z',
+      'tzQuarterHours': -4,
+      'expansionHex': '01ab',
+      'compressed': true,
+      'wireSize': 20,
+    });
+  });
+
   test('a strap that drops mid-fetch aborts the fetch', () async {
     await expectLater(
       fetchSession(
@@ -312,14 +454,39 @@ void main() {
     );
   });
 
+  test('a drop mid-fetch hands what was read, the cut type included, to '
+      'onInterrupted before it throws', () async {
+    SyncPayload? partial;
+    await expectLater(
+      fetchSession(
+        client: FakeBand(
+          bytesByCode: {
+            0x01: [1, 2, 3, 4],
+            0x49: [9, 9],
+          },
+          outcomeByCode: {0x49: TypeFetchOutcome.disconnected},
+        ),
+        deviceMac: null,
+        plan: plan,
+        onInterrupted: (payload) => partial = payload,
+      ),
+      throwsA(isA<BandLinkDisconnectedException>()),
+    );
+
+    expect(partial!.rawByCode['0x01'], [1, 2, 3, 4]);
+    expect(partial!.rawByCode['0x49'], [9, 9]);
+    expect(partial!.incompleteTypes['0x49'], TypeFetchOutcome.disconnected);
+    expect(partial!.incompleteTypes.containsKey('0x01'), isFalse);
+  });
+
   group('workout pairs', () {
     final pairStart = DateTime.utc(2026, 1, 2);
 
     test('a summary and its detail share one cursor and one job', () async {
-      final cursors = {
-        for (final code in productionFetchTypeCodes) code: anchor,
-      }..['0x05'] = pairStart
-       ..['0x06'] = DateTime.utc(2026, 1, 3);
+      final cursors =
+          {for (final code in productionFetchTypeCodes) code: anchor}
+            ..['0x05'] = pairStart
+            ..['0x06'] = DateTime.utc(2026, 1, 3);
       final client = FakeBand(
         workoutSteps: [
           (
@@ -359,7 +526,8 @@ void main() {
           (0x06, pairStart),
           (0x05, pairStart.add(const Duration(seconds: 1))),
         ],
-        reason: 'the pair shares a cursor and the next START is the '
+        reason:
+            'the pair shares a cursor and the next START is the '
             'summary header plus one second',
       );
       final summary = payload.catalog.chunked.firstWhere(
@@ -569,7 +737,9 @@ void main() {
       final payload = await fetchSession(
         client: FakeBand(
           bytes: const [1, 2, 3, 4],
-          bytesByCode: {0x13: const [9, 9, 9, 9]},
+          bytesByCode: {
+            0x13: const [9, 9, 9, 9],
+          },
           outcomeByCode: {0x13: TypeFetchOutcome.timedOut},
         ),
         deviceMac: null,
@@ -594,10 +764,10 @@ void main() {
         now: () => clock,
       );
 
-      expect(client.requested, [0x48, 0x01]);
+      expect(client.requested, [0x3A, 0x42, 0x48, 0x01]);
       expect(client.exchanges, isEmpty);
       expect(payload.catalog.chunked, hasLength(productionRecordTypes.length));
-      final skipped = productionRecordTypes.skip(2).map((type) => type.key);
+      final skipped = productionRecordTypes.skip(4).map((type) => type.key);
       expect(payload.incompleteTypes.keys, unorderedEquals(skipped));
       expect(
         payload.incompleteTypes.values.every(
@@ -607,11 +777,33 @@ void main() {
       );
       expect(
         payload.catalog.chunked
-            .skip(2)
+            .skip(4)
             .every((entry) => entry.status == DumpStatus.unknown),
         isTrue,
       );
-      expect(payload.rawByCode.keys, ['0x48', '0x01']);
+      expect(payload.rawByCode.keys, ['0x3A', '0x42', '0x48', '0x01']);
+    });
+
+    test('with no overall limit every type is read past 30 minutes', () async {
+      var clock = DateTime.utc(2026, 1, 1);
+      final client = FakeBand(
+        bytes: const [1, 2, 3, 4],
+        onFetch: (_) => clock = clock.add(const Duration(minutes: 31)),
+      );
+      final payload = await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: plan,
+        now: () => clock,
+        timeLimit: null,
+      );
+
+      expect(payload.incompleteTypes, isEmpty);
+      expect(
+        payload.catalog.chunked.map((entry) => entry.code),
+        productionRecordTypes.map((type) => type.key),
+      );
+      expect(client.requested.length, greaterThan(3));
     });
 
     test('a fast-charging strap stops the fetch', () async {
@@ -633,7 +825,7 @@ void main() {
         plan: plan,
       );
 
-      expect(client.requested, [0x48, 0x01]);
+      expect(client.requested, [0x3A, 0x42, 0x48, 0x01]);
       expect(client.exchanges.single.code, 0x05);
       final entries = payload.catalog.chunked;
       expect(entries, hasLength(productionRecordTypes.length));
@@ -641,9 +833,9 @@ void main() {
       final first = entries.firstWhere((e) => e.code == '0x01');
       expect(first.status, DumpStatus.ok);
       expect(payload.rawByCode['0x01'], [1, 2, 3, 4]);
-      expect(payload.rawByCode.keys, ['0x48', '0x01']);
+      expect(payload.rawByCode.keys, ['0x3A', '0x42', '0x48', '0x01']);
 
-      final remaining = productionRecordTypes.skip(2).map((type) => type.key);
+      final remaining = productionRecordTypes.skip(4).map((type) => type.key);
       for (final key in remaining) {
         final entry = entries.firstWhere((e) => e.code == key);
         expect(entry.status, DumpStatus.unknown);
@@ -660,6 +852,57 @@ void main() {
   });
 
   group('capability gates', () {
+    test(
+      'a sync does not request dump-only or unknown advertised codes',
+      () async {
+        final client = FakeBand(advertised: _advertised([0x01, 0x07, 0x5A]));
+
+        await fetchSession(client: client, deviceMac: null, plan: plan);
+
+        expect(client.requested, [0x01]);
+      },
+    );
+
+    test('0x58 runs when advertised and is skipped when not', () async {
+      final offered = FakeBand(advertised: _advertised([0x01, 0x58]));
+      await fetchSession(client: offered, deviceMac: null, plan: plan);
+      expect(offered.requested, [0x01, 0x58]);
+
+      final absent = FakeBand(advertised: _advertised([0x01]));
+      await fetchSession(client: absent, deviceMac: null, plan: plan);
+      expect(absent.requested, [0x01]);
+    });
+
+    test('0x58 is requested when the advertised query fails', () async {
+      final client = FakeBand();
+
+      await fetchSession(client: client, deviceMac: null, plan: plan);
+
+      expect(client.requested, contains(0x58));
+      expect(client.requested, isNot(contains(0x07)));
+    });
+
+    test('a 0x58 page uploads raw under its START header time', () async {
+      final anchor = DateTime.utc(2026, 12, 12, 6);
+      final raw = List<int>.generate(36, (i) => i + 1);
+      final payload = await fetchSession(
+        client: FakeBand(
+          bytesByCode: {0x58: raw},
+          segments: [SyncPageAnchor(byteOffset: 0, roundStart: anchor)],
+        ),
+        deviceMac: null,
+        plan: plan,
+      );
+
+      expect(payload.rawByCode['0x58'], raw);
+      final entry = payload.catalog.chunked.firstWhere((e) => e.code == '0x58');
+      expect(entry.file, '0x58_raw.bin');
+      expect(entry.roundSegments.single.byteOffset, 0);
+      expect(entry.roundSegments.single.roundStart, anchor);
+      // The next START is header + 3 x 60 s + 1 s.
+      expect(entry.cursor, anchor.add(const Duration(minutes: 2, seconds: 61)));
+    });
+
     test('a type the strap does not advertise is not requested', () async {
       final client = FakeBand(advertised: _advertised([0x01]));
 
@@ -709,23 +952,25 @@ void main() {
       expect(client.requested, contains(0x48));
     });
 
-    test('a failed advertised query and unknown bits request every type',
-        () async {
-      final client = FakeBand(advertised: null, featureBits: null);
+    test(
+      'a failed advertised query and unknown bits request every type',
+      () async {
+        final client = FakeBand(advertised: null, featureBits: null);
 
-      await fetchSession(client: client, deviceMac: null, plan: plan);
+        await fetchSession(client: client, deviceMac: null, plan: plan);
 
-      expect(client.advertisedReads, 1);
-      expect(
-        client.requested,
-        unorderedEquals(
-          productionRecordTypes
-              .map((type) => type.code)
-              .where((code) => code != 0x05 && code != 0x06),
-        ),
-      );
-      expect(client.exchanges, isNotEmpty, reason: '0x05 is requested too');
-    });
+        expect(client.advertisedReads, 1);
+        expect(
+          client.requested,
+          unorderedEquals(
+            productionRecordTypes
+                .map((type) => type.code)
+                .where((code) => code != 0x05 && code != 0x06),
+          ),
+        );
+        expect(client.exchanges, isNotEmpty, reason: '0x05 is requested too');
+      },
+    );
   });
 
   group('progress', () {

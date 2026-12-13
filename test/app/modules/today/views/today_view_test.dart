@@ -919,6 +919,21 @@ void main() {
     verify(() => fixture.sync.connect()).called(1);
   });
 
+  testWidgets('a pull starts a sync when the day fits on the screen', (
+    tester,
+  ) async {
+    final fixture = TodayFixture();
+    final pending = Completer<SyncRunOutcome>();
+    // A tall window: the day does not scroll, the pull must still work.
+    await _pump(tester, fixture, size: const Size(360, 2000));
+    when(() => fixture.sync.connect()).thenAnswer((_) => pending.future);
+
+    await pull(tester, fixture);
+    await tester.pump();
+
+    verify(() => fixture.sync.connect()).called(1);
+  });
+
   testWidgets('a pull release and a button tap start one sync', (
     tester,
   ) async {

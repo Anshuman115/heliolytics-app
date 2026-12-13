@@ -46,7 +46,7 @@ void main() {
     );
   });
 
-  test('raw-only types resume from the server watermark less the overlap', () {
+  test('a raw-only type ignores the server watermark', () {
     final through = now.subtract(const Duration(hours: 2));
     final plan = SyncWindow.plan(
       coverage: SyncCoverage(
@@ -57,13 +57,10 @@ void main() {
       now: now,
     );
 
-    expect(
-      SyncWindow.sinceForType(plan, '0x26'),
-      through.subtract(const Duration(minutes: syncCoverageOverlapMinutes)),
-    );
+    expect(SyncWindow.sinceForType(plan, '0x26'), historyStart);
   });
 
-  test('raw-only types start at the history floor without a watermark', () {
+  test('raw-only types start at the history floor without a row', () {
     final plan = SyncWindow.plan(
       coverage: const SyncCoverage(hasData: true, types: {}),
       now: now,

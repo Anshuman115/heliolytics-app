@@ -122,15 +122,30 @@ class YouController extends GetxController {
   final Rxn<DateTime> syncedAt = Rxn<DateTime>();
   final RxnInt batteryPercent = RxnInt();
 
+  StreamSubscription<void>? _configChanges;
+
+  /// Moves on every [load], so a slow earlier read cannot write over a
+  /// newer one.
+  int _generation = 0;
+
   @override
   void onInit() {
     super.onInit();
+    _configChanges = _cloud.changes.listen((_) => unawaited(load()));
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    _generation++;
+    unawaited(_configChanges?.cancel());
+    super.onClose();
   }
 
   /// Reads the records, the profile, the usual bands, the day's notes and the
   /// phone's strap settings in parallel.
   Future<void> load() async {
+    final generation = ++_generation;
     days.clear();
     today.value = null;
     profile.value = null;
@@ -143,16 +158,17 @@ class YouController extends GetxController {
     syncedAt.value = null;
     batteryPercent.value = null;
     await Future.wait([
-      _readDevice(),
-      _readProfile(),
-      _readNormal(),
-      _readNotes(),
-      _readRecords(),
+      _readDevice(generation),
+      _readProfile(generation),
+      _readNormal(generation),
+      _readNotes(generation),
+      _readRecords(generation),
     ]);
   }
 
-  /// Reads the records card again after its own error.
-  Future<void> retryRecords() => _readRecords();
+  /// Reads the records card again after its own error. It belongs to the
+  /// current load, so it does not drop that load's other reads.
+  Future<void> retryRecords() => _readRecords(_generation);
 
   /// The page state Pen names, from the loaded data. First match wins:
   ///
@@ -336,7 +352,7 @@ class YouController extends GetxController {
     return best;
   }
 
-  Future<void> _readRecords() async {
+  Future<void> _readRecords(int generation) async {
     recordsStatus.value = LoadStatus.loading;
     days.clear();
     today.value = null;
@@ -344,45 +360,54 @@ class YouController extends GetxController {
     final from = shiftDayKey(to, -(recordDays - 1));
     try {
       final fetched = await _metrics.fetchRange(from: from, to: to);
+      if (generation != _generation) return;
       days.assignAll(fetched);
       today.value = _dayOn(fetched, to);
       recordsStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
+      if (generation != _generation) return;
       recordsStatus.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
       _log('You records failed', error);
     } catch (error) {
+      if (generation != _generation) return;
       recordsStatus.value = LoadStatus.failed;
       _log('You records failed', error);
     }
   }
 
-  Future<void> _readProfile() async {
+  Future<void> _readProfile(int generation) async {
     try {
-      profile.value = await _profileService.fetchProfile();
+      final loaded = await _profileService.fetchProfile();
+      if (generation != _generation) return;
+      profile.value = loaded;
     } catch (error) {
       _log('You profile failed', error);
     }
   }
 
-  Future<void> _readNormal() async {
+  Future<void> _readNormal(int generation) async {
     try {
-      normal.value = await _normalService.fetchDay(todayKey);
+      final loaded = await _normalService.fetchDay(todayKey);
+      if (generation != _generation) return;
+      normal.value = loaded;
     } catch (error) {
       _log('You baselines failed', error);
     }
   }
 
-  Future<void> _readNotes() async {
+  Future<void> _readNotes(int generation) async {
     try {
-      dayNotes.value = await _notes.fetchDay(todayKey);
+      final loaded = await _notes.fetchDay(todayKey);
+      if (generation != _generation) return;
+      dayNotes.value = loaded;
     } catch (error) {
       _log('You notes failed', error);
     }
   }
 
-  Future<void> _readDevice() async {
+  Future<void> _readDevice(int generation) async {
     final readings = await Future.wait<Object?>([
       _read(() => _auth.readName()),
       _read(() => _auth.readMac()),
@@ -391,6 +416,7 @@ class YouController extends GetxController {
       _read(() => _auth.hasKey()),
       _read(() => _cloud.isConfigured()),
     ]);
+    if (generation != _generation) return;
     strapName.value = readings[0] as String?;
     final mac = readings[1] as String?;
     strapSuffix.value = mac == null ? null : _lastFour(mac);

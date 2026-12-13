@@ -150,7 +150,7 @@ void main() {
     expect(withDay.day, isNotNull);
   });
 
-  test('coverage requires exactly the eleven measured codes', () {
+  test('coverage requires the eleven measured codes and reads cursors beside them', () {
     const codes = [
       '0x01', '0x05', '0x06', '0x0D', '0x13', '0x25',
       '0x2E', '0x38', '0x46', '0x48', '0x49',
@@ -163,13 +163,29 @@ void main() {
       'types': types,
     });
     expect(coverage.types.keys, unorderedEquals(codes));
+    expect(coverage.cursors, isEmpty);
     expect(coverage.hasData, isFalse);
 
-    final withRawOnly = {...types, '0x26': null};
-    expect(
-      () => SyncCoverage.fromJson({'hasData': true, 'types': withRawOnly}),
-      throwsA(isA<ProtocolException>()),
-    );
+    final withCursors = SyncCoverage.fromJson({
+      'hasData': true,
+      'types': types,
+      'cursors': {
+        '0x26': '2026-07-26T09:30:42Z',
+        '0x46': '2026-07-26T10:00:00+05:30',
+        'ch0049_08': '2026-07-26T11:00:00Z',
+      },
+    });
+    expect(withCursors.cursors['0x26'], DateTime.utc(2026, 7, 26, 9, 30, 42));
+    expect(withCursors.cursors['0x46'], DateTime.utc(2026, 7, 26, 4, 30));
+    expect(withCursors.cursors['ch0049_08'], DateTime.utc(2026, 7, 26, 11));
+    expect(withCursors.types['0x46'], isNull);
+
+    // An unknown key in types is ignored, never kept.
+    final unknown = SyncCoverage.fromJson({
+      'hasData': true,
+      'types': {...types, '0xEE': null, '0x26': '2026-07-26T09:30:42Z'},
+    });
+    expect(unknown.types.keys, unorderedEquals(codes));
 
     final missing = Map<String, dynamic>.from(types)..remove('0x25');
     expect(
