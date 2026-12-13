@@ -1,0 +1,23 @@
+{
+  "from": "2026-11-17",
+  "to": "2026-11-30",
+  "points": [
+    { "at": "2026-11-17T18:00:00Z", "level": 96, "chargeState": 0, "batteryLifeMin": 15360 },
+    { "at": "2026-11-18T18:00:00Z", "level": 88, "chargeState": 0, "batteryLifeMin": 14080 },
+    { "at": "2026-11-19T18:00:00Z", "level": 80, "chargeState": 0, "batteryLifeMin": 12800 },
+    { "at": "2026-11-20T18:00:00Z", "level": 71, "chargeState": 0, "batteryLifeMin": 11360 },
+    { "at": "2026-11-21T18:00:00Z", "level": 63, "chargeState": 0, "batteryLifeMin": 10080 },
+    { "at": "2026-11-22T18:00:00Z", "level": 55, "chargeState": 0, "batteryLifeMin": 8800 },
+    { "at": "2026-11-23T18:00:00Z", "level": 47, "chargeState": 0, "batteryLifeMin": 7520 },
+    { "at": "2026-11-24T18:00:00Z", "level": 39, "chargeState": 0, "batteryLifeMin": 6240 },
+    { "at": "2026-11-25T18:00:00Z", "level": 30, "chargeState": 0, "batteryLifeMin": 4800 },
+    { "at": "2026-11-26T18:00:00Z", "level": 21, "chargeState": 0, "batteryLifeMin": 3360 },
+    { "at": "2026-11-27T20:00:00Z", "level": 12, "chargeState": 1, "batteryLifeMin": 1920 },
+    { "at": "2026-11-28T18:00:00Z", "level": 100, "chargeState": 2, "batteryLifeMin": 16000 },
+    { "at": "2026-11-29T18:00:00Z", "level": 93, "chargeState": 0, "batteryLifeMin": 14100 },
+    { "at": "2026-11-30T18:00:00Z", "level": 84, "chargeState": 0, "batteryLifeMin": 12960 }
+  ],
+  "drainPerDayPct": 9,
+  "charges14": 2,
+  "lastFullChargeAt": "2026-11-28T18:00:00Z"
+}

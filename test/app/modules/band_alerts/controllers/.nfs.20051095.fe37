@@ -1,0 +1,25 @@
+import 'dart:async';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
+import 'package:heliolytics/app/modules/band_alerts/controllers/band_alerts_controller.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../band_alerts_test_support.dart';
+
+void main() {
+  tearDown(resetGetx);
+  test('probe', () async {
+    final fixture = BandAlertsFixture();
+    final controller = fixture.put();
+    print('put done');
+    final f = fixture.alerts.setEnabled(true);
+    print('direct mock call made');
+    await f;
+    print('direct mock call done');
+    final c = controller.setEnabled(true);
+    print('controller call made');
+    await c;
+    print('controller call done');
+  });
+}

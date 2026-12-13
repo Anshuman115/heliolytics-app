@@ -5,6 +5,8 @@ import 'package:heliolytics/app/data/models/backup_folder.dart';
 import 'package:heliolytics/app/data/models/backup_save_status.dart';
 import 'package:heliolytics/app/data/models/backup_schedule_status.dart';
 import 'package:heliolytics/app/data/models/backup_zip.dart';
+import 'package:heliolytics/app/data/models/battery_history.dart';
+import 'package:heliolytics/app/data/models/strap_battery_reminder.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
@@ -58,6 +60,10 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: StrapWakeAlarm.fromJson,
     toJson: (alarm) => (alarm as StrapWakeAlarm).toJson(),
   ),
+  'capabilities/strap-battery-reminder': (
+    fromJson: StrapBatteryReminder.fromJson,
+    toJson: (model) => (model as StrapBatteryReminder).toJson(),
+  ),
   'capabilities/backup-folder': (
     fromJson: BackupFolder.fromJson,
     toJson: (model) => (model as BackupFolder).toJson(),
@@ -109,6 +115,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'routes/steps': (
     fromJson: StepsDay.fromJson,
     toJson: (model) => (model as StepsDay).toJson(),
+  ),
+  'routes/battery-history': (
+    fromJson: BatteryHistory.fromJson,
+    toJson: (model) => (model as BatteryHistory).toJson(),
   ),
   'routes/week-summary': (
     fromJson: WeekSummary.fromJson,
