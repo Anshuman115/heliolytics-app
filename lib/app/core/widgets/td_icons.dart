@@ -67,9 +67,11 @@ abstract final class TdIcons {
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
   static const IconData fileArchive = LucideIcons.fileArchive;
+  static const IconData fileText = LucideIcons.fileText;
   static const IconData fileSpreadsheet = LucideIcons.fileSpreadsheet;
   static const IconData fileX = LucideIcons.fileX;
   static const IconData flag = LucideIcons.flag;
+  static const IconData flaskConical = LucideIcons.flaskConical;
   static const IconData flame = LucideIcons.flame;
   static const IconData flower2 = LucideIcons.flower2;
   static const IconData folder = LucideIcons.folder;
@@ -89,7 +91,9 @@ abstract final class TdIcons {
   static const IconData heartPulse = LucideIcons.heartPulse;
   static const IconData history = LucideIcons.history;
   static const IconData hourglass = LucideIcons.hourglass;
+  static const IconData inbox = LucideIcons.inbox;
   static const IconData house = LucideIcons.house;
+  static const IconData infinity = LucideIcons.infinity;
   static const IconData info = LucideIcons.info;
   static const IconData key = LucideIcons.key;
   static const IconData keyRound = LucideIcons.keyRound;
@@ -123,6 +127,8 @@ abstract final class TdIcons {
   static const IconData paperclip = LucideIcons.paperclip;
   static const IconData personStanding = LucideIcons.personStanding;
   static const IconData phone = LucideIcons.phone;
+  static const IconData phoneIncoming = LucideIcons.phoneIncoming;
+  static const IconData phoneOff = LucideIcons.phoneOff;
   static const IconData pin = LucideIcons.pin;
   static const IconData play = LucideIcons.play;
   static const IconData plus = LucideIcons.plus;

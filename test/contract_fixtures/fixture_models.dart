@@ -30,6 +30,7 @@ import 'package:heliolytics/app/data/models/import_result.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/morning_summary.dart';
 import 'package:heliolytics/app/data/models/night_vitals.dart';
+import 'package:heliolytics/app/data/models/phone_alert_options.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
@@ -70,6 +71,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'capabilities/backup-schedule': (
     fromJson: BackupScheduleStatus.fromJson,
     toJson: (model) => (model as BackupScheduleStatus).toJson(),
+  ),
+  'capabilities/strap-phone-alert-options': (
+    fromJson: PhoneAlertOptions.fromJson,
+    toJson: (model) => (model as PhoneAlertOptions).toJson(),
   ),
   'capabilities/app-update-download': (
     fromJson: AppUpdateCapability.fromJson,

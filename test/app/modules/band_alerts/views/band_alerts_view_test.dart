@@ -8,18 +8,21 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/band_alerts_config.dart';
 import 'package:heliolytics/app/data/models/band_alerts_runtime.dart';
 import 'package:heliolytics/app/data/models/band_alerts_readiness.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/modules/band_alerts/views/allowed_apps_view.dart';
 import 'package:heliolytics/app/modules/band_alerts/views/band_alerts_view.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/bindings/phone_alert_options_binding.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
+import '../../phone_alert_options/phone_alert_options_test_support.dart';
 import '../band_alerts_test_support.dart';
 
 const _whatsapp = 'com.whatsapp';
@@ -53,7 +56,10 @@ Future<BandAlertsFixture> _pump(
 }
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(() async {
+    registerPhoneAlertFallbacks();
+    await loadPenFonts();
+  });
   tearDown(resetGetx);
 
   group('Band alerts', () {
@@ -312,6 +318,42 @@ void main() {
       await tester.pump();
 
       verify(() => fixture.alerts.requestPermissions()).called(1);
+    });
+
+    testWidgets('the sliders button opens Phone alert options', (tester) async {
+      final fixture = BandAlertsFixture(
+        alerts: stateWith(config: const BandAlertsConfig(enabled: true)),
+      );
+      fixture.put();
+      PhoneAlertFixture().putServicesOnly();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      final optionsPage = AppPages.pages.firstWhere(
+        (p) => p.name == Routes.phoneAlertOptions,
+      );
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: tdTheme(TdMode.light, TdDayState.on),
+          home: SizedBox.fromSize(
+            size: const Size(360, 760),
+            child: themed(TdMode.light, TdDayState.on, const BandAlertsView()),
+          ),
+          getPages: [
+            GetPage<void>(
+              name: Routes.phoneAlertOptions,
+              page: optionsPage.page,
+              binding: PhoneAlertOptionsBinding(),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(TdIcons.slidersHorizontal));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Alert options'), findsOneWidget);
     });
 
     testWidgets('the Allowed apps card opens Allowed apps', (tester) async {
