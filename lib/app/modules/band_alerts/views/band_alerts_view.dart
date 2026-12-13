@@ -126,11 +126,11 @@ class _BackBar extends StatelessWidget {
             ),
           ),
           const TdIconButton(icon: TdIcons.bell),
-          const TdIconButton(
+          TdIconButton(
             icon: TdIcons.slidersHorizontal,
             size: 32,
             iconSize: 16,
-            onPressed: null,
+            onPressed: () => Get.toNamed<void>(Routes.phoneAlertOptions),
           ),
         ],
       ),

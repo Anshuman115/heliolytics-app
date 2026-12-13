@@ -21,6 +21,7 @@ import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_provider.dart';
+import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
@@ -139,6 +140,13 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(ApiService(apiConfig), permanent: true);
+  Get.put(
+    PhoneAlertOptionsService(
+      Get.find<ApiService>(),
+      container.read(authKeyStoreProvider),
+    ),
+    permanent: true,
+  );
   Get.put(DailyMetricsService(apiConfig), permanent: true);
   Get.put(SleepService(apiConfig), permanent: true);
   Get.put(BatteryHistoryService(apiConfig), permanent: true);
