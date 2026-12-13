@@ -186,6 +186,6 @@ void main() {
       ),
     );
 
-    expect(latin1.decode(encoded.body), contains('ch0022_0C_raw.bin'));
+    expect(latin1.decode(encoded.body), contains('ch0022_0c_raw.bin'));
   });
 }

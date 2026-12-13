@@ -251,7 +251,7 @@ void main() {
       expect(client.windows[client.requested.indexOf(0x0D)], since);
       expect(payload.rawByCode[paiChannelJobPart], reply);
       final e = entry(payload, paiChannelJobPart);
-      expect(e.file, 'ch0022_0C_raw.bin');
+      expect(e.file, 'ch0022_0c_raw.bin');
       expect(e.cursor, t2.add(const Duration(seconds: 1)));
     });
 

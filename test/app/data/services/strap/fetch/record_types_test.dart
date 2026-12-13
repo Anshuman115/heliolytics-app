@@ -2,6 +2,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 
 void main() {
+  test('every uploaded part name matches the server part key pattern', () {
+    final serverPattern = RegExp(
+      r'^(0x[0-9A-F]{2}|ch[0-9a-f]{4}_[0-9a-f]{2}|probe)$',
+    );
+    for (final key in [
+      for (final type in productionRecordTypes) type.key,
+      ...channelJobParts,
+    ]) {
+      expect(serverPattern.hasMatch(key), isTrue, reason: key);
+    }
+  });
+
   test('fetch order matches the ticket 123 production order', () {
     expect(strapRecordTypes.map((type) => type.code).toList(), [
       0x3A,

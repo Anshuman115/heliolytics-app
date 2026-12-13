@@ -99,10 +99,12 @@ final RegExp channelJobPartPattern = RegExp(
 const List<String> channelJobParts = [paiChannelJobPart];
 
 /// PAI module endpoint, the job opcode that lists its records, and the part
-/// name of that job (ticket 122).
+/// name of that job (ticket 122). Channel job part names are lower-case hex
+/// (`ch<endpoint>_<op>`); the server rejects any other spelling with
+/// `unknown_part`.
 const int paiEndpoint = 0x0022;
 const int paiJobOp = 0x0C;
-const String paiChannelJobPart = 'ch0022_0C';
+const String paiChannelJobPart = 'ch0022_0c';
 
 /// Sleep module endpoint; its version gates type 0x42.
 const int sleepEndpoint = 0x0032;

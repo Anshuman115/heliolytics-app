@@ -66,7 +66,7 @@ void main() {
       () {
         final plan = SyncWindow.plan(
           coverage: coverage({'ch0001_08': mark}),
-          jobParts: const ['ch0001_08', 'ch0001_0C'],
+          jobParts: const ['ch0001_08', 'ch0001_0c'],
           now: now,
         );
 
@@ -74,7 +74,7 @@ void main() {
           SyncWindow.sinceForJob(plan, 'ch0001_08'),
           mark.subtract(overlap),
         );
-        expect(SyncWindow.sinceForJob(plan, 'ch0001_0C'), historyStart);
+        expect(SyncWindow.sinceForJob(plan, 'ch0001_0c'), historyStart);
       },
     );
 
@@ -183,13 +183,13 @@ void main() {
 
       final plan = SyncWindow.plan(
         coverage: cov,
-        jobParts: const ['ch0049_08', 'ch0049_0C'],
+        jobParts: const ['ch0049_08', 'ch0049_0c'],
         now: now,
       );
 
       expect(SyncWindow.sinceForType(plan, '0x26'), mark.subtract(overlap));
       expect(SyncWindow.sinceForJob(plan, 'ch0049_08'), mark.subtract(overlap));
-      expect(SyncWindow.sinceForJob(plan, 'ch0049_0C'), historyStart);
+      expect(SyncWindow.sinceForJob(plan, 'ch0049_0c'), historyStart);
     });
 
     test('a measured type ignores a cursor of the same key', () {
