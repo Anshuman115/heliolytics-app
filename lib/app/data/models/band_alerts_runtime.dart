@@ -16,3 +16,23 @@ enum BandAlertsRuntime {
   /// The foreground service, listener and strap link are ready.
   forwarding,
 }
+
+/// Where an enabled Band alerts run stands, from the runtime and the link.
+enum BandAlertsRunState { forwarding, actionNeeded, connecting, disconnected }
+
+/// The one runtime-to-link rule shared by every screen that reports Band
+/// alerts: a forwarding run is [BandAlertsRunState.forwarding] even while the
+/// link is opening, a blocked run is [BandAlertsRunState.actionNeeded], and a
+/// run that is waiting, busy or off is [BandAlertsRunState.connecting] while
+/// the link opens, else [BandAlertsRunState.disconnected].
+BandAlertsRunState bandAlertsRunState({
+  required BandAlertsRuntime runtime,
+  required bool linkOpening,
+}) => switch (runtime) {
+  BandAlertsRuntime.forwarding => BandAlertsRunState.forwarding,
+  BandAlertsRuntime.actionNeeded => BandAlertsRunState.actionNeeded,
+  BandAlertsRuntime.waitingForStrap ||
+  BandAlertsRuntime.busy ||
+  BandAlertsRuntime.off =>
+    linkOpening ? BandAlertsRunState.connecting : BandAlertsRunState.disconnected,
+};
