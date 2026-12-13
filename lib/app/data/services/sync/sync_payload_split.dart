@@ -35,6 +35,13 @@ class _Part {
 /// Types keep the fetch order. A type larger than the budget on its own is cut
 /// at its catalog page offsets, so every piece starts a new upload.
 ///
+/// The firmware log (0x07) is the one exception: when it alone exceeds
+/// [budgetBytes] it is not cut. It goes whole in its own last part, which the
+/// server accepts up to [largeBudgetBytes] (session, catalog and 0x07 only, so
+/// no probe or channel job replies ride along). That part keeps 0x07's catalog
+/// entry and cursor. When no other part exists it carries the whole catalog
+/// (every type's status and the health settings), and the probe is not sent.
+///
 /// Workouts (0x05) and their details (0x06) share one mark, so they stay in
 /// the same part. When the two together exceed the budget, both marks are left
 /// out of the catalog: a mark that moved for one of them alone would skip the
@@ -42,6 +49,7 @@ class _Part {
 List<SyncPayload> splitForUpload(
   SyncPayload source, {
   required int budgetBytes,
+  required int largeBudgetBytes,
 }) {
   final types = <StrapRecordType>[];
   var total = 0;
@@ -52,6 +60,18 @@ List<SyncPayload> splitForUpload(
     total += raw.length;
   }
   if (total <= budgetBytes) return [source];
+
+  StrapRecordType? log;
+  final logRaw = source.rawByCode[_logKey];
+  if (logRaw != null && logRaw.length > budgetBytes) {
+    if (logRaw.length > largeBudgetBytes) {
+      throw const IngestEncodingException(
+        'One strap page is larger than the upload limit.',
+      );
+    }
+    log = types.firstWhere((t) => t.key == _logKey);
+    types.remove(log);
+  }
 
   var payload = source;
   final pair = types.where((t) => _pairKeys.contains(t.key)).toList();
@@ -98,11 +118,60 @@ List<SyncPayload> splitForUpload(
     }
   }
   if (current.files.isNotEmpty) parts.add(current);
+  // Channel job replies and the probe need a first part even when no record
+  // type is left for it.
+  if (log != null && parts.isEmpty && _hasJobFiles(payload)) {
+    parts.add(_Part());
+  }
 
-  return [
+  final result = [
     for (var i = 0; i < parts.length; i++)
       _partPayload(payload, parts[i], i + 1),
   ];
+  if (log != null) {
+    result.add(
+      _largePayload(payload, log, result.length + 1, alone: result.isEmpty),
+    );
+  }
+  return result;
+}
+
+const String _logKey = '0x07';
+
+bool _hasJobFiles(SyncPayload payload) =>
+    channelJobParts.any((job) => payload.rawByCode[job]?.isNotEmpty ?? false);
+
+/// The part holding only the firmware log page. Its catalog is 0x07's entry,
+/// or the whole catalog when it is the only part, so no type status or health
+/// setting is lost.
+SyncPayload _largePayload(
+  SyncPayload source,
+  StrapRecordType log,
+  int index, {
+  required bool alone,
+}) {
+  final session = source.session;
+  return SyncPayload(
+    session: index == 1
+        ? session
+        : Session(
+            sessionId: _partSessionId(session.sessionId, index),
+            startedAt: session.startedAt,
+            endedAt: session.endedAt,
+            deviceMac: session.deviceMac,
+            batteryPercent: session.batteryPercent,
+          ),
+    catalog: alone
+        ? source.catalog
+        : SessionCatalog(
+            chunked: List.unmodifiable([
+              for (final entry in source.catalog.chunked)
+                if (entry.code == log.key) entry,
+            ]),
+          ),
+    rawByCode: Map.unmodifiable({log.key: source.rawByCode[log.key]!}),
+    incompleteTypes: source.incompleteTypes,
+  );
 }
 
 const Set<String> _pairKeys = {'0x05', '0x06'};

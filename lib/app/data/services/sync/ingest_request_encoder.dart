@@ -33,7 +33,11 @@ class EncodedIngestRequest {
 /// Builds the C2 multipart body exactly once, so signing and sending see the
 /// same bytes and boundary.
 class IngestRequestEncoder {
-  IngestRequestEncoder({this.maxBytes = 16 * 1024 * 1024, this.maxParts = 40});
+  IngestRequestEncoder({
+    this.maxBytes = 16 * 1024 * 1024,
+    this.maxLargeBytes = 32 * 1024 * 1024,
+    this.maxParts = 40,
+  });
 
   static final RegExp _sessionIdPattern = RegExp(r'^[\x20-\x7E]{1,64}$');
   static final RegExp _macPattern = RegExp(
@@ -41,10 +45,15 @@ class IngestRequestEncoder {
   );
 
   final int maxBytes;
+  final int maxLargeBytes;
   final int maxParts;
 
   /// Room for session.json, catalog.json and the multipart headers.
   int get uploadBudget => maxBytes - 256 * 1024;
+
+  /// Room for session.json, catalog.json and the multipart headers of a
+  /// firmware log upload.
+  int get largeUploadBudget => maxLargeBytes - 256 * 1024;
 
   Future<EncodedIngestRequest> encode(SyncPayload payload) async {
     final session = payload.session;
@@ -84,6 +93,14 @@ class IngestRequestEncoder {
         'Too many upload parts for one session.',
       );
     }
+
+    // The server takes a body over the normal cap only when it holds the
+    // session, the catalog and the firmware log (0x07) and nothing else.
+    final isLarge =
+        files.length == 1 &&
+        files.first.key.key == '0x07' &&
+        jobFiles.isEmpty &&
+        probePart == 0;
 
     final form = FormData();
     form.files.add(
@@ -135,7 +152,7 @@ class IngestRequestEncoder {
     }
 
     final contentType = 'multipart/form-data; boundary=${form.boundary}';
-    final body = await _collect(form);
+    final body = await _collect(form, isLarge ? maxLargeBytes : maxBytes);
     return EncodedIngestRequest(
       sessionId: sessionId,
       body: body,
@@ -160,13 +177,13 @@ class IngestRequestEncoder {
       'strapConfig': payload.catalog.strapConfig!.toJson(),
   };
 
-  Future<Uint8List> _collect(FormData form) async {
+  Future<Uint8List> _collect(FormData form, int limit) async {
     final builder = BytesBuilder(copy: false);
     await for (final chunk in form.finalize()) {
       builder.add(chunk);
-      if (builder.length > maxBytes) {
+      if (builder.length > limit) {
         throw const IngestEncodingException(
-          'The upload is larger than the 16 MiB limit.',
+          'The upload is larger than the upload limit.',
         );
       }
     }

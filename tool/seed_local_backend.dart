@@ -229,7 +229,11 @@ Future<void> main(List<String> args) async {
 
   // Split and send exactly as the sync does (ticket 145 compares the two).
   final encoder = IngestRequestEncoder();
-  final parts = splitForUpload(payload, budgetBytes: encoder.uploadBudget);
+  final parts = splitForUpload(
+    payload,
+    budgetBytes: encoder.uploadBudget,
+    largeBudgetBytes: encoder.largeUploadBudget,
+  );
   final key = ApiKey.parsePhone(options.apiKey);
 
   stdout.writeln(

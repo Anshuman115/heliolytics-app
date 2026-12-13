@@ -181,4 +181,73 @@ void main() {
 
     expect(latin1.decode(encoded.body), contains('ch0022_0C_raw.bin'));
   });
+
+  group('the large firmware log upload', () {
+    final small = IngestRequestEncoder(maxBytes: 1000, maxLargeBytes: 4000);
+
+    SyncPayload log({
+      Map<String, Uint8List>? raw,
+      List<ProbeEntry> probe = const [],
+    }) => _payload(raw: raw ?? {'0x07': Uint8List(2000)}).withProbe(probe);
+
+    test(
+      'a 0x07-only body over the normal cap encodes as three parts',
+      () async {
+        final encoded = await small.encode(log());
+
+        final text = latin1.decode(encoded.body);
+        expect(encoded.body.length, greaterThan(1000));
+        expect(
+          RegExp(
+            r'form-data; name="([^"]+)"',
+          ).allMatches(text).map((m) => m.group(1)),
+          ['session', 'catalog', '0x07_raw.bin'],
+        );
+      },
+    );
+
+    test('the same size with a second type or a probe throws', () async {
+      await expectLater(
+        small.encode(
+          log(raw: {'0x07': Uint8List(2000), '0x25': Uint8List(10)}),
+        ),
+        throwsA(isA<IngestEncodingException>()),
+      );
+      await expectLater(
+        small.encode(
+          log(
+            probe: [
+              ProbeEntry(
+                kind: 'battery',
+                receivedAt: DateTime.utc(2026, 12, 13, 8),
+                bytes: Uint8List(1),
+              ),
+            ],
+          ),
+        ),
+        throwsA(isA<IngestEncodingException>()),
+      );
+    });
+
+    test('another single type over the normal cap throws', () async {
+      await expectLater(
+        small.encode(log(raw: {'0x25': Uint8List(2000)})),
+        throwsA(isA<IngestEncodingException>()),
+      );
+    });
+
+    test('over the large cap throws', () async {
+      await expectLater(
+        small.encode(log(raw: {'0x07': Uint8List(4000)})),
+        throwsA(isA<IngestEncodingException>()),
+      );
+    });
+
+    test('the large budget leaves room below the large cap', () {
+      expect(
+        IngestRequestEncoder().largeUploadBudget,
+        32 * 1024 * 1024 - 256 * 1024,
+      );
+    });
+  });
 }
