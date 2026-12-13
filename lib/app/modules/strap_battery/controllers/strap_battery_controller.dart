@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/data/models/strap_battery_reminder.dart';
 import 'package:heliolytics/app/data/models/battery_history.dart';
+import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -92,6 +93,10 @@ class StrapBatteryController extends GetxController {
   final Rxn<BatteryHistory> history = Rxn<BatteryHistory>();
   final RxBool historyFailed = false.obs;
   final Rxn<DateTime> lastSyncAt = Rxn<DateTime>();
+  final Rx<String> strapLabel = Rx<String>('');
+
+  /// The hero caption, e.g. `HELIO ..A3F2`.
+  String get heroLabel => strapLabel.value;
   final Rxn<StrapBatteryReminder> reminder = Rxn<StrapBatteryReminder>();
 
   Future<void>? _loading;
@@ -189,6 +194,48 @@ class StrapBatteryController extends GetxController {
     return 'Sent ${ago.inDays}d ago';
   }
 
+  /// The last live strap status, for the charging card and hero chip.
+  StrapBatteryStatus? get liveStatus => _band.batteryStatus.value;
+
+  /// Minutes to a full charge, as the strap reported it.
+  int? get chargeMinutes => _band.batteryStatus.value?.chargeTimeMinutes;
+
+  /// When charging started, from the latest charging reading in history.
+  DateTime? get chargingSince {
+    final points = history.value?.points ?? const <BatteryHistoryPoint>[];
+    DateTime? latest;
+    for (final point in points) {
+      if ((point.chargeState ?? 0) == 0) continue;
+      if (latest == null || point.at.isAfter(latest)) latest = point.at;
+    }
+    return latest;
+  }
+
+  /// How long ago the level was last read, from the saved sync time.
+  Duration? get lastSyncAgo {
+    final at = lastSyncAt.value;
+    if (at == null) return null;
+    return _now().difference(at);
+  }
+
+  /// How long ago the level was read, for the strap-away chip.
+  Duration? get lastReadAgo => lastSyncAgo;
+
+  /// The injected clock, for the view's day grid.
+  DateTime get nowForView => _now();
+
+  /// Whether the critical banner is showing; tapping Dismiss hides it.
+  final RxBool bannerDismissed = false.obs;
+
+  void dismissBanner() => bannerDismissed.value = true;
+
+  /// Starts a scan for the strap, then re-reads the level.
+  Future<void> scanStrap() async {
+    await _band.startScan(window: const Duration(seconds: 10));
+    await _readLevel();
+    update();
+  }
+
   /// The app's all-day SpO2 choice, falling back to the strap's report.
   bool get allDayChoice {
     final state = _health.state.value;
@@ -263,6 +310,13 @@ class StrapBatteryController extends GetxController {
       lastSyncAt.value = await _auth.readLastFetchAt();
     } catch (_) {
       savedLevel.value = null;
+    }
+    try {
+      final name = await _auth.readName();
+      final mac = await _auth.readMac();
+      strapLabel.value = buildStrapLabel(name, mac);
+    } catch (_) {
+      // The hero caption is best-effort; the level above still counts.
     }
     final live = _band.batteryStatus.value;
     level.value = live?.level;
@@ -392,6 +446,21 @@ class StrapBatteryController extends GetxController {
     final middle = sorted.length ~/ 2;
     if (sorted.length.isOdd) return sorted[middle];
     return ((sorted[middle - 1] + sorted[middle]) / 2).round();
+  }
+
+  /// `HELIO ..A3F2` from the saved name and MAC, as the Strap page draws it.
+  static String buildStrapLabel(String? name, String? mac) {
+    final hex = (mac ?? '')
+        .replaceAll(':', '')
+        .replaceAll('-', '')
+        .replaceAll(' ', '')
+        .toUpperCase();
+    final suffix = hex.length >= 4 ? hex.substring(hex.length - 4) : hex;
+    final shown = (name ?? '').trim();
+    final base = shown.isEmpty
+        ? (suffix.isEmpty ? '' : '..$suffix')
+        : (suffix.isEmpty ? shown : '$shown ..$suffix');
+    return base.isEmpty ? '' : base.toUpperCase();
   }
 
   @override
