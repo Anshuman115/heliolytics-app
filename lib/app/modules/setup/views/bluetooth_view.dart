@@ -9,7 +9,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
+import 'package:heliolytics/app/modules/setup/controllers/bluetooth_controller.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_parts.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -24,7 +24,7 @@ class BluetoothView extends StatefulWidget {
 
 class _BluetoothViewState extends State<BluetoothView>
     with WidgetsBindingObserver {
-  SetupController get controller => Get.find<SetupController>();
+  BluetoothController get controller => Get.find<BluetoothController>();
 
   @override
   void initState() {
