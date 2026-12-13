@@ -852,6 +852,17 @@ void main() {
   });
 
   group('capability gates', () {
+    test(
+      'a sync does not request dump-only or unknown advertised codes',
+      () async {
+        final client = FakeBand(advertised: _advertised([0x01, 0x58, 0x5A]));
+
+        await fetchSession(client: client, deviceMac: null, plan: plan);
+
+        expect(client.requested, [0x01]);
+      },
+    );
+
     test('a type the strap does not advertise is not requested', () async {
       final client = FakeBand(advertised: _advertised([0x01]));
 

@@ -45,12 +45,16 @@ abstract final class DataDumpCopy {
   static const String tilePhone = 'Phone';
   static const String tileOnly = 'only';
   static const String tileTypes = 'types';
-  static const String tileMb = 'MB';
+  static const String tileMbRaw = 'MB raw';
+  static const String tileMbZipped = 'MB zipped';
   static const String tileMbSoFar = 'MB so far';
-  static const String tileMbKept = 'MB kept';
-  static const String tileCutShort = 'cut short';
 
   static String ofTypes(int total) => 'of $total types';
+
+  /// Caption of the types-read tile of a finished dump; `types` when the
+  /// strap's advertised list could not be read.
+  static String ofOffered(int? offered) =>
+      offered == null ? tileTypes : 'of $offered offered';
 
   /// `Reading type 0x07, page 12.`
   static String reading({required String? code, required int page}) {

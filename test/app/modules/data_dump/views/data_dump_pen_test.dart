@@ -37,21 +37,25 @@ void main() {
         page: 12,
       );
     }),
-    '02-saved': () => _screen((c) {
+    'saved-sizes': () => _screen((c) {
       c.state.value = DataDumpState.saved;
       c.result.value = dumpResult(
-        complete: 46,
+        complete: 33,
         cut: ['0x07', '0x2C'],
-        totalBytes: 61000000,
+        totalBytes: 29000000,
+        zipBytes: 4100000,
+        typesOffered: 35,
       );
     }),
-    '03-stopped': () => _screen((c) {
+    'stopped-sizes': () => _screen((c) {
       c.state.value = DataDumpState.stopped;
       c.stoppedBy.value = DataDumpStop.disconnected;
       c.stopAtType.value = '0x2C';
       c.result.value = dumpResult(
         complete: 23,
-        totalBytes: 41000000,
+        totalBytes: 18000000,
+        zipBytes: 2600000,
+        typesOffered: 35,
         stop: const DumpStop(DumpStopReason.disconnected, atType: '0x2C'),
       );
     }),

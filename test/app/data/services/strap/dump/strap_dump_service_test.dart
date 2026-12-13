@@ -303,13 +303,51 @@ void main() {
     expect(result.codeBytes, {'0x01': 12, '0x49': 2});
   });
 
-  test('reads every production type, the newest raw types included', () async {
-    final result = await serviceFor(_ScriptedSession(_ScriptedLink())).run();
+  test('an unreadable advertised list asks for every table type', () async {
+    final link = _ScriptedLink();
+    final result = await serviceFor(_ScriptedSession(link)).run();
 
     final manifest = manifestOf(await openZip(result));
     final codes = [for (final t in manifest['types'] as List) t['code']];
-    expect(codes, productionRecordTypes.map((type) => type.key).toList());
-    expect(codes, containsAll(['0x4C', '0x55', '0x57']));
+    expect(codes, strapRecordTypes.map((type) => type.key).toList());
+    expect(codes, containsAll(['0x4C', '0x55', '0x57', '0x58']));
+    expect(link.fetched, contains(0x58));
+    expect(manifest['advertised'], isNull);
+    expect(result.typesOffered, isNull);
+  });
+
+  test('reads dump-only and unknown advertised types into the zip', () async {
+    final link = _ScriptedLink(
+      script: {
+        0x01: _result(TypeFetchOutcome.complete, bytes: [1, 2, 3, 4]),
+        0x58: _result(TypeFetchOutcome.complete, bytes: [5, 6]),
+        0x5A: _result(TypeFetchOutcome.complete, bytes: [7, 8, 9]),
+      },
+      advertised: StrapAdvertisedTypes.fromReply(
+        Uint8List.fromList([
+          0x10, 0x00, 0x01, 0x02, 0x00, 0x03, 0x00, //
+          0x01, 0x00, 0x58, 0x00, 0x5A, 0x00,
+        ]),
+      ),
+    );
+    final result = await serviceFor(_ScriptedSession(link)).run();
+
+    expect(link.fetched, containsAll([0x01, 0x58, 0x5A]));
+    expect(link.since[0x5A], historyStart);
+    final zip = await openZip(result);
+    expect(zip.findFile('0x58_raw.bin')!.content, [5, 6]);
+    expect(zip.findFile('0x5A_raw.bin')!.content, [7, 8, 9]);
+    final manifest = manifestOf(zip);
+    expect(manifest['advertised'], ['0x01', '0x58', '0x5A']);
+    expect(typeOf(manifest, '0x58')['outcome'], 'complete');
+    final unknown = typeOf(manifest, '0x5A');
+    expect(unknown['label'], 'Unknown');
+    expect(unknown['outcome'], 'complete');
+    expect(unknown['file'], '0x5A_raw.bin');
+    expect(unknown['bytes'], 3);
+    expect(result.typesOffered, 3);
+    expect(result.typesRead, 3);
+    expect(result.zipBytes, File(result.zipPath).lengthSync());
   });
 
   test(
@@ -318,7 +356,7 @@ void main() {
       var clock = started;
       final link = _ScriptedLink(
         script: {
-          for (final type in productionRecordTypes)
+          for (final type in strapRecordTypes)
             type.code: _result(TypeFetchOutcome.complete, bytes: [1]),
         },
         afterFetch: (_) => clock = clock.add(const Duration(minutes: 20)),
@@ -339,7 +377,7 @@ void main() {
         result.types.every((t) => t.outcome == DumpTypeOutcome.complete),
         isTrue,
       );
-      expect(result.typesRead, productionRecordTypes.length);
+      expect(result.typesRead, strapRecordTypes.length);
     },
   );
 

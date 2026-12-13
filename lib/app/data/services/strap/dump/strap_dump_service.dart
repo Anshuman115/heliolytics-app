@@ -20,6 +20,7 @@ import 'package:heliolytics/app/data/services/sync/dump_status.dart';
 import 'package:heliolytics/app/data/services/sync/sync_fetcher.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
+import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -140,6 +141,8 @@ class DumpResult {
     required this.endedAt,
     required this.types,
     required this.totalBytes,
+    required this.zipBytes,
+    this.typesOffered,
     this.stop,
   });
 
@@ -148,6 +151,12 @@ class DumpResult {
   final DateTime endedAt;
   final List<DumpTypeRecord> types;
   final int totalBytes;
+
+  /// The size of the written zip: [totalBytes] after deflate, plus the manifest.
+  final int zipBytes;
+
+  /// How many types the strap advertised; null when the list could not be read.
+  final int? typesOffered;
 
   /// Null when the walk reached the end of the plan.
   final DumpStop? stop;
@@ -260,19 +269,34 @@ class StrapDumpService {
       ),
     );
 
+    // Every table type, plus any advertised code the table lacks, until the
+    // advertised list is read.
+    var toRead = <StrapRecordType>[...strapRecordTypes];
+    StrapAdvertisedTypes? advertised;
     // The first-sync plan: no coverage read, every type from the history floor.
-    final plan = SyncWindow.plan(
-      coverage: const SyncCoverage(hasData: false, types: {}),
-      now: _now(),
-    );
+    SyncWindowPlan plan = _firstSyncPlan(toRead);
     SyncPayload? payload;
     var disconnected = false;
     try {
       await link.readEndpointList();
+      try {
+        advertised = await reader.readAdvertisedTypes();
+      } catch (_) {
+        advertised = null;
+      }
+      if (advertised != null) {
+        toRead = [
+          ...strapRecordTypes,
+          for (final code in advertised.types.toSet())
+            if (strapRecordType(code) == null) StrapRecordType(code, 'Unknown'),
+        ];
+        plan = _firstSyncPlan(toRead);
+      }
       payload = await fetchSession(
         client: reader,
         deviceMac: null,
         plan: plan,
+        types: toRead,
         now: _now,
         timeLimit: null,
         onProgress: (done, total) => report(
@@ -294,10 +318,10 @@ class StrapDumpService {
     }
 
     final stop = _stopOf(payload, disconnected, flag, reader);
-    final types = _records(payload, plan.perTypeSince, reader, stop);
+    final types = _records(toRead, payload, plan.perTypeSince, reader, stop);
     final endedAt = _now().toUtc();
     final parts = <String, Uint8List>{
-      for (final type in productionRecordTypes)
+      for (final type in toRead)
         if (payload?.rawByCode[type.key] case final raw?) type.rawFileName: raw,
     };
     final probe = payload?.probe ?? link.probeEntries;
@@ -313,6 +337,9 @@ class StrapDumpService {
       'since': _utc(historyStart),
       'batteryPercent': link.batteryPercent,
       'featureBitsVersion': link.featureBits?.version,
+      'advertised': advertised == null
+          ? null
+          : [for (final code in advertised.types.toSet()) strapRecordKey(code)],
       'stop': stop?.toJson(),
       'totalBytes': totalBytes,
       'parts': {for (final part in parts.entries) part.key: part.value.length},
@@ -329,9 +356,17 @@ class StrapDumpService {
       endedAt: endedAt,
       types: types,
       totalBytes: totalBytes,
+      zipBytes: await File(zipPath).length(),
+      typesOffered: advertised?.types.toSet().length,
       stop: stop,
     );
   }
+
+  SyncWindowPlan _firstSyncPlan(List<StrapRecordType> types) => SyncWindow.plan(
+    coverage: const SyncCoverage(hasData: false, types: {}),
+    now: _now(),
+    typeKeys: [for (final type in types) type.key],
+  );
 
   DumpStop? _stopOf(
     SyncPayload? payload,
@@ -357,6 +392,7 @@ class StrapDumpService {
   }
 
   List<DumpTypeRecord> _records(
+    List<StrapRecordType> toRead,
     SyncPayload? payload,
     Map<String, DateTime> since,
     _DumpReader reader,
@@ -367,7 +403,7 @@ class StrapDumpService {
         entry.code: entry,
     };
     final records = <DumpTypeRecord>[];
-    for (final type in productionRecordTypes) {
+    for (final type in toRead) {
       final entry = entries[type.key];
       final incomplete = payload?.incompleteTypes[type.key];
       final timing = reader.timing[type.code];
@@ -534,9 +570,13 @@ class _DumpReader implements BandLinkPort {
   @override
   StrapFeatureBits? get featureBits => _link.featureBits;
 
+  Future<StrapAdvertisedTypes?>? _advertised;
+
+  /// Asked once: the dump reads the list to choose its types, and the fetch
+  /// reads it again to gate them.
   @override
   Future<StrapAdvertisedTypes?> readAdvertisedTypes() =>
-      _link.readAdvertisedTypes();
+      _advertised ??= _link.readAdvertisedTypes();
 
   @override
   Future<int> moduleVersion(int endpoint) => _link.moduleVersion(endpoint);
