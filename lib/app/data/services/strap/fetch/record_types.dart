@@ -168,7 +168,8 @@ class StrapRecordType {
 
 /// The only list of strap record types. Order is production fetch order.
 /// Fetch order of ticket 123: the normal sync plan steps 1 to 21, then the
-/// types it never fetches, 0x07 last (about 21 MB per 2 days). Readiness
+/// types it never fetches. 0x07 is dump only and last (about 21 MB per 2
+/// days), so the normal sync never requests it. Readiness
 /// 08/0C/06 and the PAI channel job are channel jobs, not record types
 /// (ticket 122).
 final List<StrapRecordType> strapRecordTypes = [
@@ -317,7 +318,13 @@ final List<StrapRecordType> strapRecordTypes = [
     use: RecordUse.rawOnly,
     layout: RecordLayout.perSecondBlocks,
   ),
-  StrapRecordType(0x58, 'Per-minute activity'),
+  StrapRecordType(
+    0x58,
+    'Per-minute activity',
+    use: RecordUse.rawOnly,
+    layout: RecordLayout.roundRelative,
+    stride: 12,
+  ),
   StrapRecordType(
     0x4E,
     'HRV SDNN',
@@ -356,7 +363,7 @@ final List<StrapRecordType> strapRecordTypes = [
   StrapRecordType(0x30, 'Body temperature', use: RecordUse.rawOnly),
   StrapRecordType(0x3F, 'Type 0x3F', use: RecordUse.rawOnly),
   StrapRecordType(0x40, 'Type 0x40', use: RecordUse.rawOnly),
-  StrapRecordType(0x07, 'Firmware log', use: RecordUse.rawOnly),
+  StrapRecordType(0x07, 'Firmware log'),
 ];
 
 final Map<int, StrapRecordType> _byCode = {

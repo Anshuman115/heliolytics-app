@@ -35,7 +35,6 @@ class EncodedIngestRequest {
 class IngestRequestEncoder {
   IngestRequestEncoder({
     this.maxBytes = 16 * 1024 * 1024,
-    this.maxLargeBytes = 32 * 1024 * 1024,
     this.maxParts = 40,
   });
 
@@ -45,15 +44,10 @@ class IngestRequestEncoder {
   );
 
   final int maxBytes;
-  final int maxLargeBytes;
   final int maxParts;
 
   /// Room for session.json, catalog.json and the multipart headers.
   int get uploadBudget => maxBytes - 256 * 1024;
-
-  /// Room for session.json, catalog.json and the multipart headers of a
-  /// firmware log upload.
-  int get largeUploadBudget => maxLargeBytes - 256 * 1024;
 
   Future<EncodedIngestRequest> encode(SyncPayload payload) async {
     final session = payload.session;
@@ -93,14 +87,6 @@ class IngestRequestEncoder {
         'Too many upload parts for one session.',
       );
     }
-
-    // The server takes a body over the normal cap only when it holds the
-    // session, the catalog and the firmware log (0x07) and nothing else.
-    final isLarge =
-        files.length == 1 &&
-        files.first.key.key == '0x07' &&
-        jobFiles.isEmpty &&
-        probePart == 0;
 
     final form = FormData();
     form.files.add(
@@ -152,7 +138,7 @@ class IngestRequestEncoder {
     }
 
     final contentType = 'multipart/form-data; boundary=${form.boundary}';
-    final body = await _collect(form, isLarge ? maxLargeBytes : maxBytes);
+    final body = await _collect(form, maxBytes);
     return EncodedIngestRequest(
       sessionId: sessionId,
       body: body,

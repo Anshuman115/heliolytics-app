@@ -861,30 +861,6 @@ void main() {
       expect(h.service.lastError.value, isNull);
     });
 
-    test(
-      'a firmware log over the budget goes up as its own extra part',
-      () async {
-        final h = await _harness(encoder: smallEncoder());
-        h.session.results = {
-          _hr: _result(List.filled(3000, 1)),
-          0x07: _result(List.filled(5000, 7)),
-        };
-
-        final outcome = await h.service.connect();
-
-        expect(outcome, isA<SyncAccepted>());
-        expect(h.repository.requests, hasLength(2));
-        final first = _bodyText(h.repository.requests[0].body);
-        final second = _bodyText(h.repository.requests[1].body);
-        expect(first, contains('name="0x01_raw.bin"'));
-        expect(first, isNot(contains('name="0x07_raw.bin"')));
-        expect(second, contains('name="0x07_raw.bin"'));
-        expect(second, isNot(contains('name="0x01_raw.bin"')));
-        expect(h.service.hasPendingUpload, isFalse);
-        expect(h.service.lastError.value, isNull);
-      },
-    );
-
     test('a refused part 2 stays pending and the retry sends only part 2', () async {
       final h = await _harness(encoder: smallEncoder());
       h.session.results = overBudget();

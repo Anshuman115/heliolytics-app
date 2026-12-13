@@ -1614,6 +1614,38 @@ void main() {
       });
     });
 
+    test('0x58 asks for the header plus N minutes plus one second', () {
+      fakeAsync((async) {
+        final e = newEngine();
+        final since = DateTime.utc(2026, 12, 12, 6);
+        final fetched = _capture(_fetch(e.engine, 0x58, since));
+        e.engine.onControl(_startReply(expected: 3, start: since));
+        e.engine.onData(
+          Uint8List.fromList([0, ...List.generate(36, (i) => i % 7 + 1)]),
+        );
+        e.engine.onControl(done);
+        async.elapse(_window);
+
+        expect(e.writes.where((w) => w[0] == 0x01), hasLength(2));
+        expect(
+          _startInstant(e.writes.last),
+          since.add(const Duration(minutes: 3, seconds: 1)),
+        );
+
+        e.engine.onControl(
+          _startReply(
+            expected: 0,
+            start: since.add(const Duration(minutes: 3, seconds: 1)),
+          ),
+        );
+        async.flushMicrotasks();
+        final result = fetched()!;
+        expect(result.outcome, TypeFetchOutcome.complete);
+        expect(result.raw, hasLength(36));
+        expect(result.roundSegments.first.roundStart, since);
+      });
+    });
+
     test('0x12 accepts one START and does not page', () {
       fakeAsync((async) {
         final e = newEngine();
