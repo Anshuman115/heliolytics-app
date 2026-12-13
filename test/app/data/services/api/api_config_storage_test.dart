@@ -37,6 +37,54 @@ void main() {
     }
   });
 
+  group('build-time origin', () {
+    const oldSeed = 'https://old.trycloudflare.com';
+    const newSeed = 'https://new.trycloudflare.com';
+
+    test('is written when nothing is stored', () async {
+      final store = _MemoryStore();
+
+      await ApiConfigStorage(store).ensureDevDefaults(seed: newSeed);
+
+      expect(store.values['api_base_url'], newSeed);
+    });
+
+    test('replaces the origin an earlier build seeded', () async {
+      final store = _MemoryStore();
+      final config = ApiConfigStorage(store);
+      await config.ensureDevDefaults(seed: oldSeed, debug: false);
+
+      await config.ensureDevDefaults(seed: newSeed, debug: false);
+
+      expect(store.values['api_base_url'], newSeed);
+    });
+
+    test('keeps an origin the user typed', () async {
+      final store = _MemoryStore();
+      final config = ApiConfigStorage(store);
+      await config.ensureDevDefaults(seed: oldSeed);
+      await config.save(ApiConfig.parse('https://mine.example.com', _key));
+
+      await config.ensureDevDefaults(seed: newSeed);
+
+      expect(store.values['api_base_url'], 'https://mine.example.com');
+    });
+
+    test('an install from before the seed was recorded: debug takes the new '
+        'seed, release keeps the stored origin', () async {
+      final debugStore = _MemoryStore()..values['api_base_url'] = oldSeed;
+      final releaseStore = _MemoryStore()..values['api_base_url'] = oldSeed;
+
+      await ApiConfigStorage(debugStore).ensureDevDefaults(seed: newSeed);
+      await ApiConfigStorage(
+        releaseStore,
+      ).ensureDevDefaults(seed: newSeed, debug: false);
+
+      expect(debugStore.values['api_base_url'], newSeed);
+      expect(releaseStore.values['api_base_url'], oldSeed);
+    });
+  });
+
   test('a stored malformed key is not configured', () async {
     final store = _MemoryStore()
       ..values['api_base_url'] = 'https://api.example.com'

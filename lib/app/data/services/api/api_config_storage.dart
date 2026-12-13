@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/app/data/models/api_key.dart';
@@ -7,6 +8,9 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 
 const String apiBaseUrlStorageKey = 'api_base_url';
 const String apiKeyStorageKey = 'api_key';
+
+/// The build-time origin last written by [ApiConfigStorage.ensureDevDefaults].
+const String apiBaseUrlSeedStorageKey = 'api_base_url_seed';
 
 /// Cloud API origin and phone API key, both kept in secure storage.
 class ApiConfigStorage {
@@ -31,12 +35,26 @@ class ApiConfigStorage {
     await _store.write(apiKeyStorageKey, config.apiKey);
   }
 
-  /// Seeds the optional build-time origin when nothing is stored yet.
-  Future<void> ensureDevDefaults() async {
+  /// Seeds the optional build-time origin ([seed], from `API_URL`).
+  ///
+  /// It is written when no origin is stored, or when the stored origin is the
+  /// one an earlier build seeded, so a new build with a new origin moves the
+  /// app to it while an origin the user typed stays. Installs from before the
+  /// seed was recorded cannot tell the two apart: a debug build takes the new
+  /// seed, a release build keeps the stored origin.
+  Future<void> ensureDevDefaults({
+    String seed = defaultApiUrl,
+    bool debug = kDebugMode,
+  }) async {
+    if (seed.isEmpty) return;
     final url = await read(apiBaseUrlStorageKey);
-    if (url == null && defaultApiUrl.isNotEmpty) {
-      await _store.write(apiBaseUrlStorageKey, defaultApiUrl);
+    final lastSeed = await read(apiBaseUrlSeedStorageKey);
+    final seeded =
+        url == null || url == lastSeed || (lastSeed == null && debug);
+    if (seeded && url != seed) {
+      await _store.write(apiBaseUrlStorageKey, seed);
     }
+    if (lastSeed != seed) await _store.write(apiBaseUrlSeedStorageKey, seed);
   }
 }
 
