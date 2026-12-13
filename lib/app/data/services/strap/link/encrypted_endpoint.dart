@@ -54,6 +54,14 @@ class EncryptedEndpoint {
     return current;
   }
 
+  /// Current ATT MTU used when chunking outgoing payloads.
+  int get mtu => _encoder.mtu;
+
+  /// Updates the ATT MTU used for outgoing payloads (from endpoint 0x0015).
+  void setMtu(int mtu) {
+    _encoder.mtu = mtu;
+  }
+
   /// True once this channel is retired. Callers must not write over it.
   bool get isClosed => _closed;
 

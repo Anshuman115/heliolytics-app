@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/link/pairing_curve_b163.dart';
 import 'package:heliolytics/app/data/services/strap/link/gatt_framing.dart';
 import 'package:heliolytics/app/data/services/strap/link/crypto.dart';
+import 'package:heliolytics/app/data/services/strap/modules/strap_auth_info_module.dart';
 
 /// ZeppOS / Huami-2021 auth handshake over logical endpoint 0x0082.
 /// Transport-agnostic: the caller provides [writeChunk] (writes one BLE chunk
@@ -32,6 +34,7 @@ class DeviceHandshake {
   Uint8List? _pub;
   Uint8List? sessionKey;
   int? sequence;
+  Completer<Uint8List?>? _authInfoWaiter;
 
   /// Why the handshake failed; set just before [onFailure] runs.
   BandFailure? failure;
@@ -46,6 +49,31 @@ class DeviceHandshake {
   }) {
     if (authKey.length != 16) {
       throw ArgumentError('authKey must be 16 bytes');
+    }
+  }
+
+  /// Sends unencrypted `00` on endpoint 0x0082 and awaits its reply.
+  Future<Uint8List?> requestAuthInfo({
+    Duration timeout = strapAuthInfoTimeout,
+  }) async {
+    final waiter = Completer<Uint8List?>();
+    _authInfoWaiter = waiter;
+    try {
+      await _send(Uint8List.fromList(strapAuthInfoRequest));
+      return await waiter.future.timeout(timeout, onTimeout: () => null);
+    } finally {
+      if (identical(_authInfoWaiter, waiter)) {
+        _authInfoWaiter = null;
+      }
+    }
+  }
+
+  /// Cancels an in-flight authorization info request when the link drops.
+  void cancelAuthInfo() {
+    final waiter = _authInfoWaiter;
+    _authInfoWaiter = null;
+    if (waiter != null && !waiter.isCompleted) {
+      waiter.complete(null);
     }
   }
 
@@ -78,7 +106,15 @@ class DeviceHandshake {
     }
     final cmd = p[1];
     final status = p[2];
-    if (cmd == 0x04) {
+    if (cmd == 0x00) {
+      final waiter = _authInfoWaiter;
+      if (waiter != null && !waiter.isCompleted) {
+        _authInfoWaiter = null;
+        waiter.complete(p);
+      } else {
+        onUnknownFrame?.call(p);
+      }
+    } else if (cmd == 0x04) {
       _handlePubKeyReply(status, p);
     } else if (cmd == 0x05) {
       _handleSessionReply(status);

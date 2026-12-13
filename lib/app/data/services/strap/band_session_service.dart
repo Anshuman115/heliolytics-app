@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:get/get.dart';
+import 'package:heliolytics/app/data/models/strap_battery_status.dart';
+import 'package:heliolytics/app/data/models/strap_live_activity.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
@@ -102,6 +104,14 @@ class BandSessionService extends GetxService {
   final Rx<BandSessionSnapshot> snapshot = Rx<BandSessionSnapshot>(
     const BandSessionSnapshot(),
   );
+
+  /// Latest battery status reported by the connected strap on 0x0029.
+  final Rxn<StrapBatteryStatus> batteryStatus = Rxn<StrapBatteryStatus>();
+
+  /// Latest today's live-activity totals reported by the strap on 0x0016.
+  final Rxn<StrapLiveActivity> liveActivity = Rxn<StrapLiveActivity>();
+
+  BandLink? _liveActivityNotifyingLink;
 
   BandSessionSnapshot get _state => snapshot.value;
   set _state(BandSessionSnapshot next) => snapshot.value = next;
@@ -281,6 +291,7 @@ class BandSessionService extends GetxService {
         case BandConnectFailed(:final failure):
           _fail(failure, attempt);
       }
+      _attachLinkCallbacks(link);
       _binding = (link: link, mac: mac, key: key);
       unawaited(link.lost.then((_) => _onLinkLost(link)));
       await _saveBattery(link);
@@ -290,14 +301,49 @@ class BandSessionService extends GetxService {
       linkState: BandLinkState.connected,
       clearError: true,
     );
+    await _enableLiveActivityIfForeground(link);
     return link;
+  }
+
+  void _attachLinkCallbacks(BandLink link) {
+    link.onBatteryUpdate = _onBatteryUpdate;
+    link.onLiveActivityUpdate = _onLiveActivityUpdate;
+    final status = link.batteryStatus;
+    if (status != null) batteryStatus.value = status;
+    final activity = link.liveActivity;
+    if (activity != null) liveActivity.value = activity;
+  }
+
+  void _onBatteryUpdate(StrapBatteryStatus status) {
+    batteryStatus.value = status;
+    unawaited(_saveBatteryLevel(status.level));
+  }
+
+  void _onLiveActivityUpdate(StrapLiveActivity activity) {
+    liveActivity.value = activity;
+  }
+
+  Future<void> _enableLiveActivityIfForeground(BandLink link) async {
+    if (!_foreground ||
+        !link.hasModuleChannel ||
+        identical(_liveActivityNotifyingLink, link)) {
+      return;
+    }
+    _liveActivityNotifyingLink = link;
+    await link.setLiveActivityNotifications(true);
+    if (!_foreground && identical(_liveActivityNotifyingLink, link)) {
+      _liveActivityNotifyingLink = null;
+      await link.setLiveActivityNotifications(false);
+    }
   }
 
   /// Stores the level read during the connect, so a strap that never synced
   /// still shows its battery. The level is optional; a storage failure must
   /// not fail the connect.
-  Future<void> _saveBattery(BandLink link) async {
-    final level = link.batteryPercent;
+  Future<void> _saveBattery(BandLink link) =>
+      _saveBatteryLevel(link.batteryPercent);
+
+  Future<void> _saveBatteryLevel(int? level) async {
     if (level == null) return;
     try {
       await _auth.saveBattery(level);
@@ -347,6 +393,7 @@ class BandSessionService extends GetxService {
 
   Future<void> disconnect() async {
     final mine = _invalidate();
+    _liveActivityNotifyingLink = null;
     await _session.disconnect();
     // A newer attempt owns the state once it has started.
     if (mine != _generation) return;
@@ -365,6 +412,7 @@ class BandSessionService extends GetxService {
   /// A link replaced or disconnected by the session is not "lost".
   void _onLinkLost(BandLink link) {
     if (!identical(_session.link, link)) return;
+    _liveActivityNotifyingLink = null;
     _state = _state.copyWith(
       linkState: BandLinkState.error,
       errorMessage: bandFailureMessage(BandFailure.linkLost),
@@ -376,7 +424,8 @@ class BandSessionService extends GetxService {
     _foreground = true;
     if (_keyRejected) return;
     try {
-      await _ensureConnected();
+      final link = await _ensureConnected();
+      await _enableLiveActivityIfForeground(link);
     } on BandUnavailable {
       // The snapshot already carries the reason; resume has no caller to tell.
     }
@@ -385,6 +434,11 @@ class BandSessionService extends GetxService {
   Future<void> onAppPaused() async {
     _foreground = false;
     _cancelBluetoothOnWait();
+    final link = _session.link;
+    if (_session.isReady && link != null && link.hasModuleChannel) {
+      _liveActivityNotifyingLink = null;
+      await link.setLiveActivityNotifications(false);
+    }
     if (_state.activeOp != BandSessionOp.none) return;
     await disconnect();
   }

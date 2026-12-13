@@ -57,18 +57,25 @@ class StrapEndpointList {
 }
 
 /// Module jobs that run only when the strap's endpoint list names them:
-/// feature bits `0x0028`, history version `0x004b`, readiness `0x0049`, PAI
-/// `0x0022`, sleep module `0x0032` and live HR `0x0048`.
+/// connection size `0x0015`, live activity `0x0016`, PAI `0x0022`, feature
+/// bits `0x0028`, battery `0x0029`, sleep module `0x0032`, live HR `0x0048`,
+/// readiness `0x0049`, history version `0x004b`, sport list `0x004d`, and
+/// authorization info `0x0082`.
 ///
 /// Record-type fetches are not decided by the list, so a code outside this
 /// set is always asked.
 const Set<int> endpointListedJobs = {
-  0x0028,
-  0x004b,
-  0x0049,
+  0x0015,
+  0x0016,
   0x0022,
+  0x0028,
+  0x0029,
   0x0032,
   0x0048,
+  0x0049,
+  0x004b,
+  0x004d,
+  0x0082,
 };
 
 /// Whether [endpoint] may be asked. A list that could not be read decides
