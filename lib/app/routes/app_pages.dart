@@ -27,8 +27,10 @@ import 'package:heliolytics/app/modules/setup/views/permission_view.dart';
 import 'package:heliolytics/app/modules/setup/views/welcome_view.dart';
 import 'package:heliolytics/profile/profile_screen.dart';
 import 'package:heliolytics/settings/about_screen.dart';
-import 'package:heliolytics/settings/app_logs_screen.dart';
-import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_screen.dart';
+import 'package:heliolytics/app/modules/diagnostics/bindings/diagnostics_binding.dart';
+import 'package:heliolytics/app/modules/diagnostics/bindings/logs_binding.dart';
+import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_view.dart';
+import 'package:heliolytics/app/modules/diagnostics/views/logs_view.dart';
 import 'package:heliolytics/app/modules/activity/bindings/activity_binding.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/app/modules/day/bindings/day_binding.dart';
@@ -458,8 +460,12 @@ abstract final class AppPages {
     ),
     _page(Routes.help, () => const HelpView(), binding: HelpBinding()),
     _page(Routes.updates, () => const UpdatesView(), binding: UpdatesBinding()),
-    _page(Routes.settingsLogs, () => const AppLogsScreen()),
-    _page(Routes.settingsDiagnostics, () => const DiagnosticsScreen()),
+    _page(
+      Routes.settingsDiagnostics,
+      () => const DiagnosticsView(),
+      binding: DiagnosticsBinding(),
+    ),
+    _page(Routes.settingsLogs, () => const LogsView(), binding: LogsBinding()),
     _page(Routes.settingsAbout, () => const AboutScreen()),
     _page(
       Routes.settingsBandAlertsCallPattern,
