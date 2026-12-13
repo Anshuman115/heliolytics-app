@@ -122,6 +122,7 @@ abstract final class TdIcons {
   static const IconData music = LucideIcons.music;
   static const IconData notebookPen = LucideIcons.notebookPen;
   static const IconData palette = LucideIcons.palette;
+  static const IconData packageOpen = LucideIcons.packageOpen;
   static const IconData pause = LucideIcons.pause;
   static const IconData pencil = LucideIcons.pencil;
   static const IconData paperclip = LucideIcons.paperclip;

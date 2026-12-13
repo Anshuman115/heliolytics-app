@@ -76,7 +76,11 @@ class YouMenuCard extends StatelessWidget {
             label: YouCopy.logs,
             onTap: () => Get.toNamed<void>(Routes.settingsLogs),
           ),
-          const TdListRow(icon: TdIcons.info, label: YouCopy.about),
+          TdListRow(
+            icon: TdIcons.info,
+            label: YouCopy.about,
+            onTap: () => Get.toNamed<void>(Routes.settingsAbout),
+          ),
         ],
       ),
     );
