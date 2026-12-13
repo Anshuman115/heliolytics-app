@@ -138,6 +138,27 @@ void main() {
       });
     }
 
+    testWidgets('a tap in the back tap area padding still goes back', (
+      tester,
+    ) async {
+      start(key: true);
+      await open(tester, Routes.setupAboutYou);
+      expect(Get.currentRoute, Routes.setupAboutYou);
+
+      final tapArea = find
+          .ancestor(
+            of: find.byIcon(TdIcons.chevronLeft),
+            matching: find.byType(MergeSemantics),
+          )
+          .first;
+      await tester.tapAt(
+        tester.getTopLeft(tapArea) + const Offset(2, 2),
+      );
+      await tester.pumpAndSettle();
+
+      expect(Get.currentRoute, Routes.intro);
+    });
+
     testWidgets('Auth key goes back to About you while the key is missing', (
       tester,
     ) async {

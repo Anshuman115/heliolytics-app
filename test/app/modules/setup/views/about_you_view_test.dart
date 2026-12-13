@@ -123,6 +123,17 @@ void main() {
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
   });
 
+  testWidgets('meets the Android tap target guideline', (tester) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final handle = tester.ensureSemantics();
+    await _pump(tester, services.create());
+
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+    handle.dispose();
+  });
+
   testWidgets('error: a control character in the name shows its message', (
     tester,
   ) async {

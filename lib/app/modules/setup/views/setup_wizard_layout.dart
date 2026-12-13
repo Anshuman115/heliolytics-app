@@ -150,22 +150,43 @@ class _WizardHeader extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(TdSize.sp6, TdSize.sp4, TdSize.sp6, 0),
+      padding: onBack == null
+          ? const EdgeInsets.fromLTRB(
+              TdSize.sp6,
+              TdSize.sp4,
+              TdSize.sp6,
+              0,
+            )
+          : const EdgeInsets.fromLTRB(0, 0, TdSize.sp6, 0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           if (onBack case final back?)
             Row(
-              spacing: TdSize.sp10,
+              spacing: 0,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // The hub back button, scaled from its 36 px to Pen's 30 px.
-                SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: FittedBox(
-                    child: TdIconButton(
-                      icon: TdIcons.chevronLeft,
-                      onPressed: back,
+                // The 30 px button sits in a 48 px tap area, Android's minimum.
+                MergeSemantics(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: back,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 9, 12, 9),
+                        child: SizedBox(
+                          width: 30,
+                          height: 30,
+                          child: FittedBox(
+                            child: TdIconButton(
+                              icon: TdIcons.chevronLeft,
+                              onPressed: back,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
