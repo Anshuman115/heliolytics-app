@@ -10,7 +10,12 @@ import '../auth_key_test_support.dart';
 
 Widget _screen(AuthKeyPageState state) {
   AuthKeyPenFixture().put(state);
-  return const AuthKeySettingsView();
+  return Builder(
+    builder: (context) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: const AuthKeySettingsView(),
+    ),
+  );
 }
 
 void main() {

@@ -144,6 +144,69 @@ void main() {
       expect(controller.showsPlainKey, isFalse);
       expect(controller.draft.value, isEmpty);
     });
+
+    test('startEditing seeds draft from stored key and reveals plain text', () async {
+      final controller = AuthKeyFixture.stored().put();
+      await controller.load();
+
+      controller.startEditing();
+
+      expect(controller.editing.value, isTrue);
+      expect(controller.hasDraft.value, isTrue);
+      expect(controller.draft.value, authKeyValue);
+      expect(controller.showsPlainKey, isTrue);
+      expect(controller.masked.value, isFalse);
+      expect(controller.state, AuthKeyPageState.keyShown);
+    });
+
+    test('clearDraft empties a stored key into the empty state', () async {
+      final controller = AuthKeyFixture.stored().put();
+      await controller.load();
+
+      controller.clearDraft();
+
+      expect(controller.hasDraft.value, isTrue);
+      expect(controller.draft.value, isEmpty);
+      expect(controller.keyText, isEmpty);
+      expect(controller.hasKey, isFalse);
+      expect(controller.issue, isNull);
+      expect(controller.state, AuthKeyPageState.empty);
+      expect(controller.canSave, isFalse);
+    });
+
+    test('an overlong 33-character draft reports wrongLength and blocks commit', () async {
+      final controller = AuthKeyFixture.stored().put();
+      await controller.load();
+
+      controller.setDraft('${authKeyValue}e');
+
+      expect(controller.keyChars, 33);
+      expect(controller.issue, AuthKeyIssue.wrongLength);
+      expect(controller.state, AuthKeyPageState.wrongLength);
+      expect(controller.canSave, isTrue);
+      expect(controller.canCommit, isFalse);
+    });
+
+    test('toggleMasked stops editing while keeping the edited draft', () async {
+      final controller = AuthKeyFixture.stored().put();
+      await controller.load();
+      controller.startEditing();
+      const edited = 'b3f29c41d77b02e85b1ac6f08d334e72';
+      controller.setDraft(edited);
+
+      controller.toggleMasked();
+
+      expect(controller.editing.value, isFalse);
+      expect(controller.masked.value, isTrue);
+      expect(controller.draft.value, edited);
+      expect(controller.keyText, edited);
+      expect(controller.showsPlainKey, isFalse);
+
+      controller.toggleMasked();
+
+      expect(controller.showsPlainKey, isTrue);
+      expect(controller.keyText, edited);
+    });
   });
 
   group('state priority', () {
@@ -192,6 +255,8 @@ void main() {
       verify(() => fixture.sync.scheduleAutoConnect()).called(1);
       expect(controller.state, AuthKeyPageState.saved);
       expect(controller.draft.value, isEmpty);
+      expect(controller.hasDraft.value, isFalse);
+      expect(controller.editing.value, isFalse);
       expect(controller.savedKey.value, authKeyValue);
       expect(controller.masked.value, isTrue);
       expect(controller.keyLines, hasLength(4));

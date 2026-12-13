@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -58,7 +60,10 @@ class AuthKeySettingsView extends GetView<AuthKeyController> {
                   ? TdIcons.loader
                   : TdIcons.check,
               disabled: state == AuthKeyPageState.empty,
-              onPressed: controller.save,
+              onPressed: () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                unawaited(controller.save());
+              },
             ),
             if (state == AuthKeyPageState.saved)
               TdToast(

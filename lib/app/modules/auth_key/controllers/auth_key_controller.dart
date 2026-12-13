@@ -64,8 +64,14 @@ class AuthKeyController extends GetxController {
   final SyncOrchestratorService _sync;
   final ZeppSignInService _zepp;
 
-  /// What the user typed since the screen opened; empty after a save.
+  /// What the user typed since editing began; empty after a save or clear.
   final RxString draft = ''.obs;
+
+  /// True once the user started editing or cleared a stored key.
+  final RxBool hasDraft = false.obs;
+
+  /// True while the user is actively editing the key in place.
+  final RxBool editing = false.obs;
 
   /// The key kept in secure storage, read on open.
   final RxnString savedKey = RxnString();
@@ -90,23 +96,28 @@ class AuthKeyController extends GetxController {
     await Future.wait([_readSavedKey(), _readZeppSignIn()]);
   }
 
-  /// The key on screen: the draft while there is one, else the stored key.
+  /// The key on screen: the draft while editing or cleared, else the stored
+  /// key.
   String get keyText =>
-      draft.value.isNotEmpty ? draft.value : (savedKey.value ?? '');
+      (hasDraft.value || draft.value.isNotEmpty)
+          ? draft.value
+          : (savedKey.value ?? '');
 
   /// The first problem with the draft, from the one validator. A stored key
-  /// always passed it, so this is null when nothing was typed.
+  /// always passed it, and an empty cleared draft returns to the empty state.
   AuthKeyIssue? get issue =>
-      draft.value.isEmpty ? null : AuthKeyValidator.issue(draft.value);
+      (!hasDraft.value && draft.value.isEmpty) || keyText.isEmpty
+          ? null
+          : AuthKeyValidator.issue(keyText);
 
   /// Characters in [keyText] after the validator's normalisation.
   int get keyChars => AuthKeyValidator.normalize(keyText).length;
 
   bool get hasKey => keyText.isNotEmpty;
 
-  /// Pen draws dots once a full key is on screen, and the draft plainly while
-  /// it shows a validation error.
-  bool get showsPlainKey => issue != null || !masked.value;
+  /// Pen draws dots once a full key is on screen, and plain text while
+  /// editing, unmasked, or showing a validation error.
+  bool get showsPlainKey => editing.value || issue != null || !masked.value;
 
   /// The key split into Pen's lines of eight, masked unless [showsPlainKey].
   List<String> get keyLines {
@@ -154,17 +165,50 @@ class AuthKeyController extends GetxController {
     return hasKey ? AuthKeyPageState.keyShown : AuthKeyPageState.empty;
   }
 
+  /// Opens in-place editing, seeding the draft from any stored key first.
+  void startEditing() {
+    if (!hasDraft.value && (savedKey.value?.isNotEmpty ?? false)) {
+      draft.value = savedKey.value!;
+      hasDraft.value = true;
+    }
+    editing.value = true;
+    masked.value = false;
+    _clearTerminalSaveStatus();
+  }
+
+  void stopEditing() => editing.value = false;
+
+  /// Clears the draft (hiding any stored key behind it) to enter a fresh key.
+  void clearDraft() {
+    draft.value = '';
+    hasDraft.value = true;
+    editing.value = true;
+    masked.value = false;
+    _clearTerminalSaveStatus();
+  }
+
   /// Keeps the typed characters, normalised the way the validator reads them,
   /// and drops a stale save report.
   void setDraft(String value) {
-    draft.value = AuthKeyValidator.normalize(value);
+    draft.value = AuthKeyValidator.normalize(
+      value.replaceAll(RegExp(r'\s+'), ''),
+    );
+    hasDraft.value = true;
+    _clearTerminalSaveStatus();
+  }
+
+  void toggleMasked() {
+    final next = !masked.value;
+    masked.value = next;
+    if (next) editing.value = false;
+  }
+
+  void _clearTerminalSaveStatus() {
     if (saveStatus.value == AuthKeySaveStatus.saved ||
         saveStatus.value == AuthKeySaveStatus.failed) {
       saveStatus.value = AuthKeySaveStatus.idle;
     }
   }
-
-  void toggleMasked() => masked.value = !masked.value;
 
   /// Stores a full key, then hands it to the strap link and the sync service
   /// as the old screen did. A failed step leaves the draft for another try.
@@ -187,6 +231,8 @@ class AuthKeyController extends GetxController {
       return;
     }
     draft.value = '';
+    hasDraft.value = false;
+    editing.value = false;
     savedKey.value = key;
     masked.value = true;
     unawaited(_scheduleAutoConnect());
