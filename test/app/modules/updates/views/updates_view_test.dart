@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -24,6 +25,10 @@ Future<UpdatesViewFixture> _pump(
   await tester.pumpWidget(
     GetMaterialApp(
       theme: tdTheme(mode, TdDayState.on),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
       home: const UpdatesView(),
     ),
   );

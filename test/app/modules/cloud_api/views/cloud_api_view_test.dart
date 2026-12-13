@@ -43,6 +43,10 @@ Future<void> _pump(WidgetTester tester, CloudApiFixture fixture) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
       home: SizedBox.fromSize(
         size: const Size(360, 760),
         child: themed(TdMode.light, TdDayState.on, const CloudApiView()),

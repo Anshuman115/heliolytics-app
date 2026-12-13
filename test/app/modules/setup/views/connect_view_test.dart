@@ -158,6 +158,10 @@ Future<void> _pump(WidgetTester tester, ConnectController controller) async {
   await tester.pumpWidget(
     GetMaterialApp(
       theme: tdTheme(TdMode.light, TdDayState.on),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
       home: const ConnectView(),
       getPages: [
         GetPage(
