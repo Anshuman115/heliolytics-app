@@ -65,9 +65,7 @@ class BandAlertsFixture {
     BandAlertsState? alerts,
     BandSessionSnapshot link = const BandSessionSnapshot(),
     BandConnectPhase? phase,
-  }) : alertsRx = Rx<BandAlertsState>(
-         alerts ?? stateWith(),
-       ),
+  }) : alertsRx = Rx<BandAlertsState>(alerts ?? stateWith()),
        snapshotRx = Rx<BandSessionSnapshot>(link),
        phaseRx = Rx<BandConnectPhase?>(phase) {
     when(() => this.alerts.alerts).thenReturn(alertsRx);
@@ -85,9 +83,11 @@ class BandAlertsFixture {
     when(() => this.alerts.setCallsOnly(any())).thenAnswer((_) async {});
     when(
       () => this.alerts.togglePackage(any(), any()),
-    ).thenAnswer((_) async {});
-    when(() => this.alerts.requestPermissions()).thenAnswer((_) async {});
-    when(() => this.alerts.retry()).thenAnswer((_) async {});
+    ).thenAnswer((_) => toggleGate.future);
+    when(
+      () => this.alerts.requestPermissions(),
+    ).thenAnswer((_) => permissionsGate.future);
+    when(() => this.alerts.retry()).thenAnswer((_) => retryGate.future);
     when(() => this.alerts.callPattern).thenReturn(callPattern);
     when(() => this.alerts.appPatterns).thenReturn(appPatterns);
     when(
@@ -112,6 +112,11 @@ class BandAlertsFixture {
   /// The open enabled write, until a test completes it.
   Completer<bool> enabledCall = Completer<bool>()..complete(true);
   int setEnabledCalls = 0;
+
+  /// The open write gates a view test completes after its double tap.
+  Completer<void> toggleGate = Completer<void>()..complete();
+  Completer<void> permissionsGate = Completer<void>()..complete();
+  Completer<void> retryGate = Completer<void>()..complete();
 
   BandAlertsController put() {
     final controller = BandAlertsController(alerts: alerts, band: band);
