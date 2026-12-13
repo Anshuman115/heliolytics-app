@@ -23,6 +23,7 @@ import 'package:heliolytics/app/data/services/strap/strap_health_config_service.
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
+import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
@@ -104,7 +105,13 @@ Future<void> main() async {
     await auth.saveMac(defaultStrapMac);
   }
 
-  Get.put(SetupStateService(container), permanent: true);
+  Get.put(
+    SetupStateService(
+      container,
+      coldStartResume: await strapSetupResume(auth),
+    ),
+    permanent: true,
+  );
   Get.put(container.read(bandAlertsServiceProvider), permanent: true);
   Get.put(container.read(bandSessionServiceProvider), permanent: true);
   Get.put(

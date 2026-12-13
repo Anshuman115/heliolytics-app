@@ -25,6 +25,7 @@ class FindStrapView extends GetView<FindStrapController> {
       return SetupWizardLayout(
         stepLabel: 'STEP 4 OF 5',
         activeSegment: 4,
+        onBack: () => setupBack(Routes.setupScan),
         titleLines: switch (state) {
           FindStrapState.scanning => const ['Finding', 'your strap'],
           FindStrapState.scanningAgain => const ['Scanning', 'again'],
@@ -36,7 +37,11 @@ class FindStrapView extends GetView<FindStrapController> {
         action: SetupCta(
           action: _action(state),
           footer: state == FindStrapState.results
-              ? const SetupCaption('Helio straps only.')
+              ? TdPill(
+                  label: 'Scan again',
+                  tone: PillTone.well,
+                  onTap: () => unawaited(controller.scan()),
+                )
               : null,
         ),
       );
@@ -44,7 +49,8 @@ class FindStrapView extends GetView<FindStrapController> {
   }
 
   Widget _action(FindStrapState state) => switch (state) {
-    FindStrapState.scanning || FindStrapState.scanningAgain => const TdButton.setup(
+    FindStrapState.scanning ||
+    FindStrapState.scanningAgain => const TdButton.setup(
       label: 'Scanning…',
       icon: TdIcons.loader,
       disabled: true,

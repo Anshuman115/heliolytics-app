@@ -39,6 +39,7 @@ class BluetoothView extends GetView<SetupController> {
       return SetupWizardLayout(
         stepLabel: 'STEP 2 OF 5',
         activeSegment: 2,
+        onBack: () => setupBack(Routes.setupBluetooth),
         titleLines: title,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,9 +69,7 @@ class BluetoothView extends GetView<SetupController> {
             onPressed: requesting
                 ? null
                 : turnedOn
-                ? () => Get.toNamed(
-                    SetupWizard.after(Routes.setupBluetooth),
-                  )
+                ? () => Get.toNamed(SetupWizard.after(Routes.setupBluetooth))
                 : () => unawaited(controller.turnOnBluetooth()),
           ),
         ),
@@ -92,16 +91,13 @@ class _BluetoothHero extends StatelessWidget {
       height: 170,
       child: Stack(
         children: [
-          if (turnedOn)
-            ...const [
-              Positioned(left: 112, top: 33, child: _HeroRing(104, 0.35)),
-            ]
-          else
-            ...const [
-              Positioned(left: 102, top: 29, child: _HeroRing(112, 0.22)),
-              Positioned(left: 87, top: 14, child: _HeroRing(143, 0.16)),
-              Positioned(left: 75, top: 2, child: _HeroRing(167, 0.1)),
-            ],
+          if (turnedOn) ...const [
+            Positioned(left: 112, top: 33, child: _HeroRing(104, 0.35)),
+          ] else ...const [
+            Positioned(left: 102, top: 29, child: _HeroRing(112, 0.22)),
+            Positioned(left: 87, top: 14, child: _HeroRing(143, 0.16)),
+            Positioned(left: 75, top: 2, child: _HeroRing(167, 0.1)),
+          ],
           const Positioned(left: 122, top: 43, child: _HeroDisc()),
           const Positioned(left: 146, top: 67, child: _HeroIcon()),
         ],

@@ -32,6 +32,7 @@ class ConnectController extends GetxController {
   late final Worker _phaseListen;
   late final Worker _snapshotListen;
   bool _inFlight = false;
+  bool _left = false;
 
   @override
   void onInit() {
@@ -53,12 +54,20 @@ class ConnectController extends GetxController {
     strapName.value = await _band.savedStrapName();
     strapMac.value = await _band.savedStrapMac();
     battery.value = await _band.savedBattery();
-    if (isClosed) return;
+    if (isClosed || _left) return;
     await connect();
   }
 
+  /// Back while an attempt runs: ends it and the link it was opening.
+  /// Nothing is published to the screen afterwards.
+  Future<void> cancelAttempt() async {
+    _left = true;
+    if (!_inFlight) return;
+    await _band.disconnect();
+  }
+
   void _applyPhase(BandConnectPhase? phase) {
-    if (phase == null) return;
+    if (phase == null || _left) return;
     if (state.value == ConnectState.connected ||
         state.value == ConnectState.failed) {
       return;
@@ -72,7 +81,7 @@ class ConnectController extends GetxController {
 
   /// A link that drops after the attempt finished is a failure too.
   void _applySnapshot(BandSessionSnapshot snapshot) {
-    if (state.value != ConnectState.connected) return;
+    if (_left || state.value != ConnectState.connected) return;
     if (snapshot.linkState != BandLinkState.error) return;
     failureMessage.value = snapshot.errorMessage;
     state.value = ConnectState.failed;
@@ -86,12 +95,12 @@ class ConnectController extends GetxController {
     try {
       final lease = await _band.open(BandSessionOp.strapConfig);
       lease.release();
-      if (isClosed) return;
+      if (isClosed || _left) return;
       state.value = ConnectState.connected;
       final saved = await _band.savedBattery();
       if (saved != null) battery.value = saved;
     } on BandUnavailable catch (error) {
-      if (isClosed) return;
+      if (isClosed || _left) return;
       final failure = error.failure;
       failureMessage.value = failure == null
           ? error.message
@@ -103,7 +112,7 @@ class ConnectController extends GetxController {
         tag: 'setup',
         error: error,
       );
-      if (isClosed) return;
+      if (isClosed || _left) return;
       failureMessage.value = bandFailureMessage(BandFailure.unreachable);
       state.value = ConnectState.failed;
     } finally {
