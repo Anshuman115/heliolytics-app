@@ -146,7 +146,11 @@ void main() {
     'saved: types, size, the cut short list, Export and Continue setup',
     (tester) async {
       when(() => service.run(onProgress: any(named: 'onProgress'))).thenAnswer(
-        (_) async => dumpResult(cut: ['0x07', '0x2C'], complete: 46),
+        (_) async => dumpResult(
+          cut: ['0x07', '0x2C'],
+          complete: 46,
+          typesOffered: 50,
+        ),
       );
       put();
       await pump(tester);
@@ -158,10 +162,11 @@ void main() {
       expect(find.text('saved'), findsOneWidget);
       expect(find.text('Kept on this phone only.'), findsOneWidget);
       expect(find.text('48'), findsOneWidget);
+      expect(find.text('of 50 offered'), findsOneWidget);
       expect(find.text('61'), findsOneWidget);
-      expect(find.text('MB'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
-      expect(find.text('cut short'), findsOneWidget);
+      expect(find.text('MB raw'), findsOneWidget);
+      expect(find.text('4.1'), findsOneWidget);
+      expect(find.text('MB zipped'), findsOneWidget);
       expect(
         find.text('Cut short: 0x07 and 0x2C. Their bytes are kept.'),
         findsOneWidget,
@@ -176,6 +181,22 @@ void main() {
       expect(shares, 1);
     },
   );
+
+  testWidgets('saved with an unreadable advertised list says types', (
+    tester,
+  ) async {
+    when(
+      () => service.run(onProgress: any(named: 'onProgress')),
+    ).thenAnswer((_) async => dumpResult());
+    put();
+    await pump(tester);
+
+    await tester.tap(find.text('Start dump'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('types'), findsOneWidget);
+    expect(find.textContaining('offered'), findsNothing);
+  });
 
   testWidgets('saved from Settings has no Continue setup', (tester) async {
     when(
@@ -198,6 +219,8 @@ void main() {
         (_) async => dumpResult(
           complete: 23,
           totalBytes: 41000000,
+          zipBytes: 2600000,
+          typesOffered: 35,
           stop: const DumpStop(DumpStopReason.disconnected, atType: '0x2C'),
         ),
       );
@@ -210,8 +233,11 @@ void main() {
       expect(find.text('stopped'), findsOneWidget);
       expect(find.text('The strap disconnected at type 0x2C.'), findsOneWidget);
       expect(find.text('23'), findsOneWidget);
-      expect(find.text('of 23 types'), findsOneWidget);
-      expect(find.text('MB kept'), findsOneWidget);
+      expect(find.text('of 35 offered'), findsOneWidget);
+      expect(find.text('41'), findsOneWidget);
+      expect(find.text('MB raw'), findsOneWidget);
+      expect(find.text('2.6'), findsOneWidget);
+      expect(find.text('MB zipped'), findsOneWidget);
       expect(
         find.text('What was read is kept. Try again near the phone.'),
         findsOneWidget,

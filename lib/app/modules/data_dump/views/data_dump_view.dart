@@ -102,14 +102,17 @@ class DataDumpView extends GetView<DataDumpController> {
           note = DataDumpCopy.savedNote;
           tiles = [
             (
-              value: '${result?.typesRequested ?? 0}',
-              label: DataDumpCopy.tileTypes,
+              value: '${result?.typesRead ?? 0}',
+              label: DataDumpCopy.ofOffered(result?.typesOffered),
             ),
             (
               value: DataDumpCopy.megabytes(result?.totalBytes ?? 0),
-              label: DataDumpCopy.tileMb,
+              label: DataDumpCopy.tileMbRaw,
             ),
-            (value: '${cut.length}', label: DataDumpCopy.tileCutShort),
+            (
+              value: DataDumpCopy.megabytes(result?.zipBytes ?? 0),
+              label: DataDumpCopy.tileMbZipped,
+            ),
           ];
           primary = _exportButton();
           footer = fromSetup
@@ -130,21 +133,21 @@ class DataDumpView extends GetView<DataDumpController> {
           hint = DataDumpCopy.stoppedHint(why, kept: result != null);
           caption = DataDumpCopy.keptCaption;
           note = DataDumpCopy.stoppedNote(why);
-          final total = result?.typesRequested ?? progress.typesTotal;
           tiles = [
             (
               value: '${result?.typesRead ?? progress.typesDone}',
-              label: total == 0
-                  ? DataDumpCopy.tileTypes
-                  : DataDumpCopy.ofTypes(total),
+              label: DataDumpCopy.ofOffered(result?.typesOffered),
             ),
             (
               value: DataDumpCopy.megabytes(
                 result?.totalBytes ?? progress.bytes,
               ),
-              label: DataDumpCopy.tileMbKept,
+              label: DataDumpCopy.tileMbRaw,
             ),
-            (value: '0', label: DataDumpCopy.tileUploads),
+            (
+              value: DataDumpCopy.megabytes(result?.zipBytes ?? 0),
+              label: DataDumpCopy.tileMbZipped,
+            ),
           ];
           primary = TdButton.setup(
             label: DataDumpCopy.tryAgain,

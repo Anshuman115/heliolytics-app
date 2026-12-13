@@ -26,6 +26,8 @@ DumpResult dumpResult({
   List<String> cut = const [],
   DumpStop? stop,
   int totalBytes = 61000000,
+  int zipBytes = 4100000,
+  int? typesOffered,
 }) => DumpResult(
   zipPath: '/private/dumps/helio_dump.zip',
   startedAt: dumpStart,
@@ -37,5 +39,7 @@ DumpResult dumpResult({
       dumpType(code, outcome: DumpTypeOutcome.truncated, reason: 'timedOut'),
   ],
   totalBytes: totalBytes,
+  zipBytes: zipBytes,
+  typesOffered: typesOffered,
   stop: stop,
 );

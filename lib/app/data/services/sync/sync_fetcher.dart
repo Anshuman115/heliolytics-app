@@ -42,10 +42,15 @@ const Duration typeTimeLimit = Duration(hours: 2);
 /// [onInterrupted] receives what was read up to the drop, the type being read
 /// included, just before that exception is thrown. A sync discards it; the
 /// data dump keeps it.
+///
+/// [types] is the list to read, in order; null reads [productionRecordTypes],
+/// which is all a sync reads. The data dump passes every table type and every
+/// unknown advertised code. [plan] must hold a START for each of them.
 Future<SyncPayload> fetchSession({
   required BandLinkPort client,
   required String? deviceMac,
   required SyncWindowPlan plan,
+  List<StrapRecordType>? types,
   HealthConfigSnapshot? strapConfig,
   DateTime Function()? now,
   Duration? timeLimit = syncTimeLimit,
@@ -80,10 +85,11 @@ Future<SyncPayload> fetchSession({
         : '✓ feature bits: version ${bits.version}',
   );
 
+  final toRead = types ?? productionRecordTypes;
   bool isRequested(StrapRecordType type) =>
       shouldRequestType(type.code, bits: bits, advertised: advertised);
   var requestedTotal = 0;
-  for (final type in productionRecordTypes) {
+  for (final type in toRead) {
     if (type.code == WorkoutPairFetcher.detailCode) continue;
     if (!isRequested(type)) continue;
     requestedTotal += type.code == WorkoutPairFetcher.summaryCode ? 2 : 1;
@@ -111,7 +117,7 @@ Future<SyncPayload> fetchSession({
 
   // Fetch order; a pushed type is moved up to run next, or run again when it
   // was already fetched in this sync (ticket 122).
-  final order = <StrapRecordType>[...productionRecordTypes];
+  final order = <StrapRecordType>[...toRead];
   final rerun = <int>{};
 
   void promotePushed(int next) {

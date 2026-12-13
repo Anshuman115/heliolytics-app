@@ -18,11 +18,14 @@ class SyncWindow {
   SyncWindow._();
 
   /// Plans how far back each record type is fetched. A null [coverage] means
-  /// the server's coverage could not be read.
+  /// the server's coverage could not be read. [typeKeys] widens the types a
+  /// first-sync plan (empty backend) covers; the data dump uses it to read
+  /// types a sync never fetches. Null covers [productionFetchTypeCodes].
   static SyncWindowPlan plan({
     SyncCoverage? coverage,
     DateTime? now,
     List<String> jobParts = channelJobParts,
+    List<String>? typeKeys,
   }) {
     final clock = now ?? DateTime.now();
     if (coverage == null) {
@@ -38,6 +41,7 @@ class SyncWindow {
         'Fetch: backend empty - first sync from 2024-01-01',
         jobParts,
         since: historyStart,
+        typeKeys: typeKeys,
       );
     }
     return _fromPerType(coverage, jobParts, clock);
@@ -108,7 +112,7 @@ class SyncWindow {
       skipTypes: skip,
       logLines: [
         'Fetch: backend coverage (${cov.types.length} types, '
-        '${cov.cursors.length} cursors)',
+            '${cov.cursors.length} cursors)',
         ..._perTypeLogLines({...perType, ...perJob}),
       ],
       backendDataThrough: cov.dataThrough,
@@ -145,9 +149,12 @@ class SyncWindow {
     String headline,
     List<String> jobParts, {
     DateTime? since,
+    List<String>? typeKeys,
   }) {
     final start = since ?? _backfillSince(clock);
-    final perType = {for (final c in productionFetchTypeCodes) c: start};
+    final perType = {
+      for (final c in typeKeys ?? productionFetchTypeCodes) c: start,
+    };
     final perJob = {for (final part in jobParts) part: start};
     return SyncWindowPlan(
       perTypeSince: perType,
