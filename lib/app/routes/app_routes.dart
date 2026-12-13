@@ -114,6 +114,8 @@ abstract final class Routes {
 
   /// Strap › Logs (Y11), opened from the You menu and Diagnostics.
   static const settingsLogs = '/strap/logs';
+
+  /// Strap › About (Y12), opened from the You menu and the Settings hub.
   static const settingsAbout = '/settings/about';
   static const settingsBandAlertsCallPattern =
       '/settings/band-alerts/call-pattern';

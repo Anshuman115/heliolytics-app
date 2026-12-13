@@ -26,7 +26,8 @@ import 'package:heliolytics/app/modules/setup/views/first_sync_view.dart';
 import 'package:heliolytics/app/modules/setup/views/permission_view.dart';
 import 'package:heliolytics/app/modules/setup/views/welcome_view.dart';
 import 'package:heliolytics/profile/profile_screen.dart';
-import 'package:heliolytics/settings/about_screen.dart';
+import 'package:heliolytics/app/modules/about/bindings/about_binding.dart';
+import 'package:heliolytics/app/modules/about/views/about_view.dart';
 import 'package:heliolytics/app/modules/diagnostics/bindings/diagnostics_binding.dart';
 import 'package:heliolytics/app/modules/diagnostics/bindings/logs_binding.dart';
 import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_view.dart';
@@ -466,7 +467,11 @@ abstract final class AppPages {
       binding: DiagnosticsBinding(),
     ),
     _page(Routes.settingsLogs, () => const LogsView(), binding: LogsBinding()),
-    _page(Routes.settingsAbout, () => const AboutScreen()),
+    _page(
+      Routes.settingsAbout,
+      () => const AboutView(),
+      binding: AboutBinding(),
+    ),
     _page(
       Routes.settingsBandAlertsCallPattern,
       () => const BandAlertsCallPatternScreen(),
