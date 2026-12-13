@@ -330,6 +330,7 @@ class StrapDumpService {
 
     final manifest = <String, dynamic>{
       'format': 1,
+      'mac': (await _band.savedStrapMac())?.toUpperCase(),
       'appVersion': _appVersion(),
       'startedAt': _utc(startedAt),
       'endedAt': _utc(endedAt),

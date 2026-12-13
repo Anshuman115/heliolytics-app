@@ -8,6 +8,12 @@
 # Usage:
 #   tool/integration.sh
 #   RECORDINGS=RawData/DUMPP_2026-07 LOCAL_API_PORT=18081 tool/integration.sh
+#   RECORDINGS="<dump folder>" MAC=AA:BB:CC:DD:EE:FF tool/integration.sh
+#   KEEP_STACK=1 RECORDINGS="<dump folder>" tool/integration.sh
+#
+# KEEP_STACK=1 stops after seeding: no tests, and the stack keeps running so
+# its database can be compared (ticket 145). The script prints the command
+# that stops it.
 #
 # The dump folder must be a strap dump with manifest.json and <code>_raw.bin
 # files. Never pass a Zepp export. Dumps stay git-ignored.
@@ -62,7 +68,10 @@ cleanup() {
       compose logs --tail 30 api 2>/dev/null || true
     fi
   fi
-  if (( STACK_UP )); then
+  if (( STACK_UP )) && [[ "${KEEP_STACK:-}" == 1 && $code -eq 0 ]]; then
+    echo "Stack kept: database container ${PROJECT}-db, API port $API_PORT."
+    echo "Stop it with: docker compose --project-name $PROJECT down --volumes"
+  elif (( STACK_UP )); then
     echo "Stopping compose project $PROJECT …"
     compose down --volumes --remove-orphans >/dev/null 2>&1 || true
   fi
@@ -137,18 +146,26 @@ curl -fsS "http://127.0.0.1:$API_PORT/health" >/dev/null || {
 }
 
 step "seeding from ${RECORDINGS#"$REPO_ROOT/"}"
-SEED_OUTPUT="$(
-  fvm dart run tool/seed_local_backend.dart \
-    --url "http://127.0.0.1:$API_PORT" \
-    --key "$HELIOLYTICS_PHONE_API_KEY" \
-    --recordings "$RECORDINGS"
-)"
+SEED_ARGS=(
+  --url "http://127.0.0.1:$API_PORT"
+  --key "$HELIOLYTICS_PHONE_API_KEY"
+  --recordings "$RECORDINGS"
+)
+if [[ -n "${MAC:-}" ]]; then
+  SEED_ARGS+=(--mac "$MAC")
+fi
+SEED_OUTPUT="$(fvm dart run tool/seed_local_backend.dart "${SEED_ARGS[@]}")"
 printf '%s\n' "$SEED_OUTPUT"
 SEED_FROM="$(sed -n 's/^seed-from=//p' <<<"$SEED_OUTPUT" | tail -n 1)"
 SEED_TO="$(sed -n 's/^seed-to=//p' <<<"$SEED_OUTPUT" | tail -n 1)"
 if [[ -z "$SEED_FROM" || -z "$SEED_TO" ]]; then
   echo "✗ Seeding did not report the covered day window." >&2
   exit 1
+fi
+
+if [[ "${KEEP_STACK:-}" == 1 ]]; then
+  echo "✓ seeded days $SEED_FROM..$SEED_TO; tests skipped (KEEP_STACK=1)"
+  exit 0
 fi
 
 step "running tests tagged local-backend"
