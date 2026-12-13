@@ -107,7 +107,7 @@ void main() {
       expect(find.text('4'), findsOneWidget);
       expect(find.text('entries'), findsOneWidget);
       expect(find.text('Today · newest first'), findsOneWidget);
-      expect(find.text('Search logs'), findsOneWidget);
+      expect(find.text('Search logs'), findsNothing);
       expect(find.text('dump finished'), findsOneWidget);
       expect(find.text('INFO'), findsWidgets);
       expect(find.text('pattern no reply'), findsOneWidget);

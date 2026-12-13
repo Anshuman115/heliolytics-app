@@ -39,12 +39,7 @@ class LogsView extends GetView<LogsController> {
                   height: 14 / TdSize.fsCaption,
                 ),
               ),
-            if (empty)
-              const _EmptyCard()
-            else ...[
-              const _SearchField(),
-              _LogList(controller: controller),
-            ],
+            if (empty) const _EmptyCard() else _LogList(controller: controller),
             TdHandNote(empty ? LogsCopy.emptyNote : LogsCopy.populatedNote),
           ],
         ),
@@ -207,51 +202,6 @@ class _Filters extends StatelessWidget {
               labelColor: chip == current ? null : colors.ink,
               onTap: chip == current ? null : () => controller.setFilter(chip),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Pen's decorative search field: drawn, with no controller behind it.
-class _SearchField extends StatelessWidget {
-  const _SearchField();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp14),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-        border: Border.all(color: colors.line),
-      ),
-      child: Row(
-        spacing: TdSize.sp8,
-        children: [
-          Icon(TdIcons.search, size: 15, color: colors.mut),
-          Text(
-            'Search logs',
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwRegular,
-              color: colors.dim,
-              height: 15 / TdSize.fsSm,
-            ),
-          ),
-          Text(
-            '⌘K',
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsTiny,
-              fontWeight: TdWeight.fwRegular,
-              color: colors.dim,
-              height: 11 / TdSize.fsTiny,
-            ),
-          ),
         ],
       ),
     );
