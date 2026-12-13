@@ -12,6 +12,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Auth key: paste the 32-character strap key kept on this phone.
 class AuthKeyView extends GetView<SetupController> {
@@ -45,6 +46,7 @@ class AuthKeyView extends GetView<SetupController> {
       return SetupWizardLayout(
         stepLabel: 'STEP 1 OF 5',
         activeSegment: 1,
+        onBack: () => setupBack(Routes.auth),
         titleLines: const ['Enter your', 'strap key'],
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,22 +176,53 @@ class _KeyCardState extends State<_KeyCard> {
   late final TextEditingController _text = TextEditingController(
     text: _formatKey(widget.keyText),
   );
+  final FocusNode _focus = FocusNode();
   bool _obscure = false;
 
   @override
   void didUpdateWidget(covariant _KeyCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_compactKey(widget.keyText) != _compactKey(_text.text)) {
-      final formatted = _formatKey(widget.keyText);
+      final formatted = _formatKey(widget.keyText, grouped: !_obscure);
+      final offset = _focus.hasFocus
+          ? _mapOffset(_text.text, _text.selection.extentOffset, formatted)
+          : formatted.length;
       _text.value = TextEditingValue(
         text: formatted,
-        selection: TextSelection.collapsed(offset: formatted.length),
+        selection: TextSelection.collapsed(offset: offset),
       );
     }
   }
 
+  /// Hidden, the key is one run of bullets: grouping adds seven more, which
+  /// would not fit one line on a narrow phone. The grouping returns on show.
+  void _toggleObscure() {
+    final obscure = !_obscure;
+    final value = _text.value;
+    final text = _formatKey(value.text, grouped: !obscure);
+    _text.value = TextEditingValue(
+      text: text,
+      selection: value.selection.isValid
+          ? TextSelection(
+              baseOffset: _mapOffset(
+                value.text,
+                value.selection.baseOffset,
+                text,
+              ),
+              extentOffset: _mapOffset(
+                value.text,
+                value.selection.extentOffset,
+                text,
+              ),
+            )
+          : const TextSelection.collapsed(offset: -1),
+    );
+    setState(() => _obscure = obscure);
+  }
+
   @override
   void dispose() {
+    _focus.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -199,7 +232,6 @@ class _KeyCardState extends State<_KeyCard> {
     final colors = context.td;
     final compact = _compactKey(_text.text);
     final empty = compact.isEmpty;
-    final lines = compact.length > 16 ? 2 : 1;
     final eyeIcon = empty || _obscure ? TdIcons.eye : TdIcons.eyeOff;
     return Container(
       width: double.infinity,
@@ -228,18 +260,20 @@ class _KeyCardState extends State<_KeyCard> {
               ),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _obscure = !_obscure),
+                onTap: _toggleObscure,
                 child: Icon(eyeIcon, size: 18, color: colors.dim),
               ),
             ],
           ),
           TextField(
             controller: _text,
-            maxLines: _obscure ? 1 : lines,
+            focusNode: _focus,
+            minLines: 1,
+            maxLines: _obscure ? 1 : null,
             obscureText: _obscure,
             autocorrect: false,
             enableSuggestions: false,
-            inputFormatters: const [_KeyFormatter()],
+            inputFormatters: [_KeyFormatter(grouped: !_obscure)],
             onChanged: widget.onChanged,
             cursorColor: colors.ink,
             style: TextStyle(
@@ -286,8 +320,7 @@ class _KeyCardState extends State<_KeyCard> {
                 ),
             ],
           ),
-          if (widget.errorMessage != null)
-            _KeyError(widget.errorMessage!),
+          if (widget.errorMessage != null) _KeyError(widget.errorMessage!),
           if (widget.saving) const _KeySavingRow(),
         ],
       ),
@@ -450,32 +483,68 @@ class _ZeppEntry extends StatelessWidget {
   }
 }
 
+/// Regroups the key as it is edited and keeps the caret after the same
+/// number of key characters it followed before.
 class _KeyFormatter extends TextInputFormatter {
-  const _KeyFormatter();
+  const _KeyFormatter({required this.grouped});
+
+  final bool grouped;
 
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    final text = _formatKey(newValue.text);
+    final text = _formatKey(newValue.text, grouped: grouped);
+    final selection = newValue.selection;
     return TextEditingValue(
       text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+      selection: selection.isValid
+          ? TextSelection(
+              baseOffset: _mapOffset(newValue.text, selection.baseOffset, text),
+              extentOffset: _mapOffset(
+                newValue.text,
+                selection.extentOffset,
+                text,
+              ),
+            )
+          : selection,
     );
   }
 }
 
+/// True for the spaces and line breaks the key is grouped with.
+bool _isSeparator(int unit) => unit <= 0x20;
+
 String _compactKey(String value) {
   final buffer = StringBuffer();
   for (final unit in value.codeUnits) {
-    if (unit > 0x20) buffer.writeCharCode(unit);
+    if (!_isSeparator(unit)) buffer.writeCharCode(unit);
   }
   return buffer.toString();
 }
 
-String _formatKey(String value) {
+/// The offset in [to] that follows as many key characters as the offset
+/// [offset] in [from] follows. A negative [offset] stays unset.
+int _mapOffset(String from, int offset, String to) {
+  if (offset < 0) return offset;
+  final end = offset < from.length ? offset : from.length;
+  var count = 0;
+  for (var i = 0; i < end; i++) {
+    if (!_isSeparator(from.codeUnitAt(i))) count++;
+  }
+  if (count == 0) return 0;
+  for (var i = 0; i < to.length; i++) {
+    if (!_isSeparator(to.codeUnitAt(i)) && --count == 0) return i + 1;
+  }
+  return to.length;
+}
+
+/// The key in groups of four, with a line break after every sixteen, or as
+/// one unbroken run when [grouped] is false.
+String _formatKey(String value, {bool grouped = true}) {
   final compact = _compactKey(value);
+  if (!grouped) return compact;
   final buffer = StringBuffer();
   for (var i = 0; i < compact.length; i++) {
     if (i > 0 && i % 4 == 0) {

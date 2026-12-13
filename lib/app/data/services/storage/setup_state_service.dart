@@ -13,15 +13,32 @@ import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 /// When either value changes while a screen is open (onboarding finishes, the
 /// auth key is removed), it moves the app to where [setupRedirect] says.
 class SetupStateService extends GetxService {
-  SetupStateService(this._container, {void Function(String route)? goTo})
-    : _goTo = goTo ?? Get.offAllNamed;
+  SetupStateService(
+    this._container, {
+    void Function(String route)? goTo,
+    String? coldStartResume,
+  }) : _goTo = goTo ?? Get.offAllNamed,
+       _coldStartResume = coldStartResume;
 
   final ProviderContainer _container;
+  String? _coldStartResume;
   final void Function(String route) _goTo;
   final List<ProviderSubscription<Object?>> _subscriptions = [];
 
   bool get onboardingComplete =>
       _container.read(onboardingProvider).onboardingComplete;
+
+  /// The strap step an interrupted setup reopens at, read from storage before
+  /// the first screen. Given out once, to the route chosen at cold start.
+  String? takeColdStartResume() {
+    final resume = _coldStartResume;
+    _coldStartResume = null;
+    return resume;
+  }
+
+  /// The setup step the user went back to on purpose; [setupRedirect] keeps
+  /// it open. A save clears it so the gate moves forward again.
+  String? backTo;
 
   bool? get hasKey => _container.read(authKeyStatusProvider).valueOrNull;
 
@@ -31,13 +48,17 @@ class SetupStateService extends GetxService {
 
   /// Saves the setup profile and completes onboarding; [_enforce] then moves
   /// the app to the auth key step.
-  Future<void> saveProfile(UserProfile profile) =>
-      _container.read(onboardingProvider.notifier).saveProfile(profile);
+  Future<void> saveProfile(UserProfile profile) {
+    backTo = null;
+    return _container.read(onboardingProvider.notifier).saveProfile(profile);
+  }
 
   /// Saves a validated setup auth key and invalidates the strap link;
   /// [_enforce] then moves the app past the auth key step.
-  Future<void> saveAuthKey(String key) =>
-      _container.read(strapPairingProvider).saveAuthKey(key);
+  Future<void> saveAuthKey(String key) {
+    backTo = null;
+    return _container.read(strapPairingProvider).saveAuthKey(key);
+  }
 
   @override
   void onInit() {
@@ -54,6 +75,7 @@ class SetupStateService extends GetxService {
       location: Uri.parse(current).path,
       onboardingComplete: onboardingComplete,
       hasKey: hasKey,
+      backTo: backTo,
     );
     if (target != null) _goTo(target);
   }

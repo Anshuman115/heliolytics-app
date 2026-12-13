@@ -13,7 +13,7 @@ import '../support/setup_test_services.dart';
 void main() {
   setUpAll(() => registerFallbackValue(const UserProfile()));
   screenCaptureTests('setup/first-sync', {
-    'ready': () {
+    'ready-back': () {
       final services = SetupTestServices();
       addTearDown(services.dispose);
       Get.put(services.firstSyncController());

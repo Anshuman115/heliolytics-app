@@ -25,6 +25,10 @@ class ConnectView extends GetView<ConnectController> {
       return SetupWizardLayout(
         stepLabel: 'STEP 4 OF 5',
         activeSegment: 4,
+        onBack: () {
+          unawaited(controller.cancelAttempt());
+          setupBack(Routes.setupConnect);
+        },
         titleLines: switch (state) {
           ConnectState.connecting => const ['Connecting', 'to your strap'],
           ConnectState.authenticating => const ['Checking', 'your key'],

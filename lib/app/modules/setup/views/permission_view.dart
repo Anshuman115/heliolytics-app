@@ -53,6 +53,7 @@ class _PermissionViewState extends State<PermissionView>
       return SetupWizardLayout(
         stepLabel: 'STEP 3 OF 5',
         activeSegment: 3,
+        onBack: () => setupBack(Routes.setupPermission),
         titleLines: switch (state) {
           SetupPermissionState.granted => const ['Nearby', 'allowed'],
           SetupPermissionState.denied => const ['Scan', 'is blocked'],

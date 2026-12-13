@@ -51,7 +51,7 @@ void main() {
       FindStrapState.scanningAgain,
       devices: _devices.take(2).toList(),
     ),
-    'results': () => _capture(FindStrapState.results, devices: _devices),
+    'results-back': () => _capture(FindStrapState.results, devices: _devices),
     'none-found': () => _capture(FindStrapState.noneFound),
     'scan-failed': () => _capture(FindStrapState.scanFailed),
   });

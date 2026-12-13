@@ -24,6 +24,7 @@ class FirstSyncView extends GetView<FirstSyncController> {
       return SetupWizardLayout(
         stepLabel: 'STEP 5 OF 5',
         activeSegment: 5,
+        onBack: () => setupBack(Routes.setupFirstSync),
         titleLines: const ['First sync', 'takes a while'],
         body: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,

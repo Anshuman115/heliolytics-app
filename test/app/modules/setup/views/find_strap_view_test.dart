@@ -114,25 +114,46 @@ void main() {
     expect(find.text('Far'), findsNWidgets(2));
     expect(find.text('that\'s the one'), findsOneWidget);
     expect(find.text('Connect'), findsOneWidget);
-    expect(find.text('Helio straps only.'), findsOneWidget);
+    expect(find.text('Helio straps only.'), findsNothing);
+    expect(find.text('Scan again'), findsOneWidget);
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
   });
 
-  testWidgets('none found: points at the sleeping strap', (tester) async {
-    final services = start();
-    final controller = services.stagedFindStrap();
-    controller.state.value = FindStrapState.noneFound;
-    await _pump(tester, controller);
+  testWidgets(
+    'results: Scan again rescans once; taps while it runs are ignored',
+    (tester) async {
+      final services = start();
+      final controller = services.findStrapController();
+      await _pump(tester, controller);
+      services.hits.add(const [
+        BandScanHit(
+          id: 'AA:BB:CC:DD:A3:F2',
+          name: 'Helio Strap ..A3F2',
+          rssi: -48,
+        ),
+      ]);
+      await tester.pump();
+      services.endScan();
+      await tester.pumpAndSettle();
+      expect(controller.state.value, FindStrapState.results);
+      verify(
+        () => services.band.startScan(window: any(named: 'window')),
+      ).called(1);
 
-    expect(find.text('No straps'), findsOneWidget);
-    expect(find.text('in range'), findsOneWidget);
-    expect(find.text('Bring it closer, then rescan.'), findsOneWidget);
-    expect(find.text('None'), findsOneWidget);
-    expect(find.text('Strap may be asleep.'), findsOneWidget);
-    expect(find.text('wake it with a tap'), findsOneWidget);
-    expect(find.text('Scan again'), findsOneWidget);
-    expect(find.byIcon(TdIcons.refreshCw), findsOneWidget);
-  });
+      await tester.tap(find.text('Scan again'));
+      await tester.pump();
+      expect(controller.state.value, FindStrapState.scanningAgain);
+      expect(find.text('Scanning…'), findsOneWidget);
+      expect(find.text('Scan again'), findsNothing);
+      verify(
+        () => services.band.startScan(window: any(named: 'window')),
+      ).called(1);
+
+      // A second request while the window is open starts nothing.
+      await controller.scan();
+      verifyNever(() => services.band.startScan(window: any(named: 'window')));
+    },
+  );
 
   testWidgets('scan failed: says the radio comes first', (tester) async {
     final services = start();

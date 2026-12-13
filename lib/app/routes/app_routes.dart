@@ -299,4 +299,13 @@ abstract final class SetupWizard {
   static int stepNumber(String route) => _flow.indexOf(route) + 1;
 
   static String after(String route) => _flow[_flow.indexOf(route) + 1];
+
+  /// The step Back returns to from [route]. Welcome and About you sit before
+  /// the strap steps; Bluetooth returns to the auth key.
+  static String before(String route) => switch (route) {
+    Routes.setupAboutYou => Routes.intro,
+    Routes.auth => Routes.setupAboutYou,
+    Routes.setupBluetooth => Routes.auth,
+    _ => _flow[_flow.indexOf(route) - 1],
+  };
 }
