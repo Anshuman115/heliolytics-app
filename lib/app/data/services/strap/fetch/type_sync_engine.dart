@@ -35,6 +35,10 @@ class TypeSyncEngine {
   /// messages while a page is arriving. Both fail the exchange.
   static const Duration _receiveTimeout = Duration(seconds: 20);
 
+  /// Longest wait for the strap's reply to an ACK before the next START goes
+  /// out anyway.
+  static const Duration _ackReplyTimeout = Duration(seconds: 20);
+
   /// START reply status that means the strap is charging fast and refuses to
   /// serve history.
   static const int _startStatusFastCharge = 0x33;
@@ -192,9 +196,8 @@ class TypeSyncEngine {
       _closeWith(job, TypeFetchOutcome.badPage);
       return;
     }
-    _write(job, [_cmdAck, _ackKeep]);
     log?.call('  retry ${job.failures} of round ${job.rounds}');
-    _sendStart(job, retry: true);
+    _ackThenStart(job, retry: true);
   }
 
   void onControl(Uint8List p) {
@@ -208,6 +211,18 @@ class TypeSyncEngine {
     }
     final cmd = p[1];
     final status = p[2];
+    // The strap answers our ACK (03 09) with a reply of the same opcode.
+    if (cmd == _cmdAck) {
+      if (job.phase != _Phase.waitingAck) {
+        if (!job.ackIgnoredLogged) {
+          job.ackIgnoredLogged = true;
+          log?.call('  ack reply ignored');
+        }
+        return;
+      }
+      _sendNext(job);
+      return;
+    }
     if (cmd == _cmdStartDate) {
       if (job.phase != _Phase.starting) {
         log?.call('  stale start reply ignored');
@@ -328,7 +343,11 @@ class TypeSyncEngine {
       return;
     }
     final wire = job.data.toBytes();
-    _logCrc(job, wire);
+    final crcProblem = _crcProblem(job, wire);
+    if (crcProblem != null) {
+      _failExchange(job, crcProblem);
+      return;
+    }
     var page = wire;
     if (job.compressed && wire.isNotEmpty) {
       try {
@@ -385,24 +404,22 @@ class TypeSyncEngine {
       _startStatusNames[status] ??
       'unknown 0x${status.toRadixString(16).padLeft(2, '0')}';
 
-  /// Logs the completion reply's CRC32 against the accepted wire bytes. The
-  /// check is evidence only: the page is accepted whatever the result.
-  void _logCrc(_FetchJob job, Uint8List wire) {
+  /// Checks the completion reply's CRC32 against the accepted wire bytes.
+  /// Returns the problem to fail the exchange with, or null when the reply
+  /// carries exactly four extra bytes whose u32 LE equals the CRC.
+  String? _crcProblem(_FetchJob job, Uint8List wire) {
     final reply = job.completion;
-    if (reply == null) return;
+    if (reply == null) return 'crc absent (no completion reply)';
     final extra = reply.length - 3;
-    if (extra != 4) {
-      log?.call('  crc absent ($extra extra bytes)');
-      return;
-    }
+    if (extra != 4) return 'crc absent ($extra extra bytes)';
     final calculated = getCrc32(wire);
     final expected =
         reply[3] | (reply[4] << 8) | (reply[5] << 16) | (reply[6] << 24);
-    log?.call(
-      calculated == expected
-          ? '  crc ok'
-          : '  crc mismatch got=$calculated exp=$expected',
-    );
+    if (calculated != expected) {
+      return 'crc mismatch got=$calculated exp=$expected';
+    }
+    log?.call('  crc ok');
+    return null;
   }
 
   static bool _sameBytes(Uint8List a, Uint8List b) {
@@ -445,11 +462,36 @@ class TypeSyncEngine {
     final nextSince = last?.add(nextStartAdvance(job.code));
     if (nextSince != null && nextSince.isAfter(job.since)) {
       job.since = nextSince;
-      _write(job, [_cmdAck, _ackKeep]);
-      _startRound();
+      _ackThenStart(job);
       return;
     }
     _closeWith(job, TypeFetchOutcome.complete);
+  }
+
+  /// Writes ACK 03 09, then sends the next START once the strap's reply to the
+  /// ACK arrives or after [_ackReplyTimeout]. The reply is optional: the
+  /// START goes out on timeout too.
+  void _ackThenStart(_FetchJob job, {bool retry = false}) {
+    job.pendingRetry = retry;
+    job.phase = _Phase.waitingAck;
+    job.ackWait?.cancel();
+    job.ackWait = Timer(_ackReplyTimeout, () {
+      if (_job != job) return;
+      log?.call('  ack reply timed out');
+      _sendNext(job);
+    });
+    _write(job, [_cmdAck, _ackKeep]);
+  }
+
+  /// Sends the START held back by the ACK wait.
+  void _sendNext(_FetchJob job) {
+    job.ackWait?.cancel();
+    job.ackWait = null;
+    if (job.pendingRetry) {
+      _sendStart(job, retry: true);
+    } else {
+      _startRound();
+    }
   }
 
   /// Types with no known layout, and 0x07: log what the strap answered so the
@@ -518,6 +560,9 @@ enum _Phase {
 
   /// Final ACK in flight; the job completes when it is written.
   closing,
+
+  /// ACK written; the next START waits for the strap's reply to it.
+  waitingAck,
 }
 
 class _FetchJob {
@@ -539,8 +584,17 @@ class _FetchJob {
   String? badPage;
   int completionStatus = 0;
 
-  /// Bytes of the latest completion reply, kept for the CRC log.
+  /// Bytes of the latest completion reply, checked against the page CRC.
   Uint8List? completion;
+
+  /// Whether the START held back by the ACK wait is a retry.
+  bool pendingRetry = false;
+
+  /// Timer waiting for the ACK reply before the next START, or null.
+  Timer? ackWait;
+
+  /// Whether an out-of-place ACK reply was already logged for this job.
+  bool ackIgnoredLogged = false;
 
   /// START reply currently awaited repeats the previous cursor.
   bool retrying = false;
@@ -560,6 +614,7 @@ class _FetchJob {
   void cancelTimers() {
     window?.cancel();
     idle?.cancel();
+    ackWait?.cancel();
   }
 
   int rounds = 0;
