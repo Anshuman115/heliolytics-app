@@ -111,6 +111,23 @@ void main() {
       verifyNever(() => fixture.trendsService.stressDay(any()));
     });
 
+    test('a saved Cloud API reaches the page', () async {
+      final fixture = TodayFixture()..apiMissing = true;
+      final controller = fixture.put();
+      controller.onInit();
+      addTearDown(controller.onClose);
+
+      await pumpEventQueue();
+
+      expect(controller.apiMissing.value, isTrue);
+
+      fixture.apiMissing = false;
+      fixture.configChanges.add(null);
+      await pumpEventQueue();
+
+      expect(controller.apiMissing.value, isFalse);
+    });
+
     test('an unconfigured Cloud API draws the saved days', () async {
       final fixture = TodayFixture()..apiMissing = true;
       for (var index = 0; index < TodayController.dotCount; index++) {

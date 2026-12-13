@@ -283,7 +283,7 @@ class YouFixture {
   final BandAlertsState band;
   final BandSessionSnapshot session;
   final BandConnectPhase? phase;
-  final bool cloudConfigured;
+  bool cloudConfigured;
   final bool authKeySaved;
   final ApiFailureType? recordsFailure;
   final bool recordsPending;
@@ -297,6 +297,8 @@ class YouFixture {
   final bool deviceFails;
 
   final YouMocks mocks = YouMocks();
+  final StreamController<void> configChanges =
+      StreamController<void>.broadcast();
 
   YouController build({String todayKey = youTodayKey}) {
     _stub();
@@ -386,6 +388,7 @@ class YouFixture {
       _failDevice();
       return cloudConfigured;
     });
+    when(() => mocks.cloud.changes).thenAnswer((_) => configChanges.stream);
     when(() => mocks.bandAlerts.alerts).thenReturn(Rx<BandAlertsState>(band));
     when(
       () => mocks.band.snapshot,
