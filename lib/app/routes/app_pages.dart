@@ -66,6 +66,10 @@ import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
 import 'package:heliolytics/app/modules/sync_kinds/bindings/sync_kinds_binding.dart';
 import 'package:heliolytics/app/modules/sync_kinds/views/sync_kinds_view.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/bindings/phone_alert_options_binding.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_options_view.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/views/call_buzz_view.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/views/buzz_patterns_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_plan_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wake_buzz_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wind_down_reminder_binding.dart';
@@ -165,6 +169,21 @@ abstract final class AppPages {
       Routes.syncKinds,
       () => const SyncKindsView(),
       binding: SyncKindsBinding(),
+    ),
+    _page(
+      Routes.phoneAlertOptions,
+      () => const PhoneAlertOptionsView(),
+      binding: PhoneAlertOptionsBinding(),
+    ),
+    _page(
+      Routes.callBuzz,
+      () => const CallBuzzView(),
+      binding: PhoneAlertOptionsBinding(),
+    ),
+    _page(
+      Routes.buzzPatterns,
+      () => const BuzzPatternsView(),
+      binding: PhoneAlertOptionsBinding(),
     ),
     _page(
       Routes.sleepPlan,

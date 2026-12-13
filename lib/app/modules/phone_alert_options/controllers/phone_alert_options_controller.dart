@@ -305,6 +305,12 @@ class PhoneAlertOptionsController extends GetxController {
     _clearReports();
   }
 
+  /// Picks the call buzz style in the draft.
+  void setCallPulsed(bool value) {
+    callPulsed.value = value;
+    _clearReports();
+  }
+
   /// Picks the app buzz preset in the draft.
   void setAppBuzz(AppBuzzPreset preset) {
     appBuzz.value = preset;
@@ -331,7 +337,10 @@ class PhoneAlertOptionsController extends GetxController {
             from: quietFrom.value,
             to: quietTo.value,
           ),
-          callBuzz: CallBuzz(length: callBuzz.value?.wireName, pulsed: true),
+          callBuzz: CallBuzz(
+            length: callBuzz.value?.wireName,
+            pulsed: callPulsed.value,
+          ),
           appBuzz: AppBuzz(preset: preset?.wireName),
         ),
       );

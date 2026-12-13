@@ -32,6 +32,15 @@ abstract final class Routes {
   /// Strap › Sync by kind, opened from the Strap page and First sync.
   static const syncKinds = '/strap/sync';
 
+  /// Strap › Phone alert options: quiet hours and the calls switch.
+  static const phoneAlertOptions = '/strap/phone-alerts';
+
+  /// Strap › Phone alert options › Call buzz: style and length.
+  static const callBuzz = '/strap/phone-alerts/call-buzz';
+
+  /// Strap › Phone alert options › Buzz patterns: app buzz presets.
+  static const buzzPatterns = '/strap/phone-alerts/patterns';
+
   /// Strap › Sync failures: the first sync stopped because the strap link
   /// dropped during setup.
   static const syncInterrupted = '/setup/sync-interrupted';
