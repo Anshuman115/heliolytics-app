@@ -375,7 +375,7 @@ class _SexField extends StatelessWidget {
       children: [
         Text('Sex for load', style: _fieldLabelStyle(colors)),
         Container(
-          height: 44,
+          height: 56,
           padding: const EdgeInsets.all(TdSize.sp4),
           decoration: BoxDecoration(
             color: colors.well,
@@ -418,7 +418,7 @@ class _Segment extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        height: 36,
+        height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? colors.ink : null,
