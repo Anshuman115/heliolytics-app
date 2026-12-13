@@ -19,6 +19,7 @@ import 'package:heliolytics/app/data/services/storage/update_check_storage.dart'
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
+import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.dart';
@@ -111,18 +112,12 @@ Future<void> main() async {
   }
 
   Get.put(
-    SetupStateService(
-      container,
-      coldStartResume: await strapSetupResume(auth),
-    ),
+    SetupStateService(container, coldStartResume: await strapSetupResume(auth)),
     permanent: true,
   );
   Get.put(container.read(bandAlertsServiceProvider), permanent: true);
   Get.put(container.read(bandSessionServiceProvider), permanent: true);
-  Get.put(
-    container.read(strapHealthConfigServiceProvider),
-    permanent: true,
-  );
+  Get.put(container.read(strapHealthConfigServiceProvider), permanent: true);
   Get.put(container.read(liveHrServiceProvider), permanent: true);
   Get.put(container.read(syncOrchestratorServiceProvider), permanent: true);
   Get.put(
@@ -140,6 +135,7 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(ApiService(apiConfig), permanent: true);
+  Get.put(StrapAlarmService(apiConfig), permanent: true);
   Get.put(
     PhoneAlertOptionsService(
       Get.find<ApiService>(),
@@ -210,15 +206,11 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(
-    await WindDownReminderStorage(
-      container.read(authKeyStoreProvider),
-    ).init(),
+    await WindDownReminderStorage(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(
-    await BackupSettingsStorage(
-      container.read(authKeyStoreProvider),
-    ).init(),
+    await BackupSettingsStorage(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(
@@ -226,27 +218,19 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(
-    await TodayLayoutStorage(
-      container.read(authKeyStoreProvider),
-    ).init(),
+    await TodayLayoutStorage(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(
-    await UpdateCheckStorage(
-      container.read(authKeyStoreProvider),
-    ).init(),
+    await UpdateCheckStorage(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(
-    await CheckInPendingStorage(
-      container.read(authKeyStoreProvider),
-    ).init(),
+    await CheckInPendingStorage(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(
-    await FeedbackPendingStorage(
-      container.read(authKeyStoreProvider),
-    ).init(),
+    await FeedbackPendingStorage(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(
@@ -254,23 +238,16 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(
-    await ThemeService(
-      container.read(authKeyStoreProvider),
-    ).init(),
+    await ThemeService(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(
-    await NumberStyleStorage(
-      container.read(authKeyStoreProvider),
-    ).init(),
+    await NumberStyleStorage(container.read(authKeyStoreProvider)).init(),
     permanent: true,
   );
   Get.put(container.read(authKeyStorageProvider), permanent: true);
   Get.put(apiConfig, permanent: true);
-  Get.put<SetupPermissions>(
-    const PlatformSetupPermissions(),
-    permanent: true,
-  );
+  Get.put<SetupPermissions>(const PlatformSetupPermissions(), permanent: true);
   Get.put<NotificationPermission>(
     const PlatformNotificationPermission(),
     permanent: true,
@@ -331,8 +308,6 @@ class HeliolyticsApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(
-      () => buildApp(themeMode: Get.find<ThemeService>().mode.value),
-    );
+    return Obx(() => buildApp(themeMode: Get.find<ThemeService>().mode.value));
   }
 }
