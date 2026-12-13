@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -179,7 +181,15 @@ Future<void> main() async {
     WorkoutRecorderService(uploader: Get.find<WorkoutSessionService>()),
     permanent: true,
   );
-  Get.put(container.read(profileServiceProvider), permanent: true);
+  final profileService = Get.put(
+    container.read(profileServiceProvider),
+    permanent: true,
+  );
+  // A profile saved in setup before Cloud API was set never reached the
+  // server; send the phone copy once per start when the API is set.
+  if (await apiConfig.isConfigured()) {
+    unawaited(profileService.uploadPhoneProfile());
+  }
   Get.put(container.read(userProfileStorageProvider), permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
   Get.put(container.read(sportHistoryStorageProvider), permanent: true);
