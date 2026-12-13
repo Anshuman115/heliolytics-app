@@ -75,7 +75,7 @@ class SetupController extends GetxController {
   /// listening for adapter changes.
   Future<void> load() async {
     _listenToBluetooth();
-    await Future.wait<void>([loadAboutYou(), loadBluetooth()]);
+    await Future.wait<void>([loadAboutYou(), loadAuthKey(), loadBluetooth()]);
   }
 
   Future<void> loadAboutYou() async {
@@ -85,6 +85,18 @@ class SetupController extends GetxController {
       aboutYouLoad.value = LoadStatus.ready;
     } catch (_) {
       aboutYouLoad.value = LoadStatus.failed;
+    }
+  }
+
+  /// Puts the key saved on this phone in the Auth key field, so coming Back
+  /// to the step does not ask for it again. A key the user already typed or
+  /// pasted stays; a failed read leaves the field empty.
+  Future<void> loadAuthKey() async {
+    try {
+      final saved = await _setup.readAuthKey();
+      if (saved != null && authKeyText.value.isEmpty) authKeyText.value = saved;
+    } catch (_) {
+      // The field stays empty and the user pastes the key.
     }
   }
 
@@ -269,7 +281,9 @@ class SetupController extends GetxController {
   }
 
   /// Asks Android to switch Bluetooth on. A refused request (for example the
-  /// Nearby permission is not granted yet) shows the refused state.
+  /// Nearby permission is not granted yet) shows the refused state. The
+  /// adapter is read again afterwards, so a radio that was switched on outside
+  /// the app shows as on.
   Future<void> turnOnBluetooth() async {
     if (bluetoothRequesting.value) return;
     bluetoothRequesting.value = true;
@@ -279,6 +293,7 @@ class SetupController extends GetxController {
     } catch (_) {
       bluetoothTurnOnFailed.value = true;
     } finally {
+      await loadBluetooth();
       bluetoothRequesting.value = false;
     }
   }

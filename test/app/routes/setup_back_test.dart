@@ -15,6 +15,7 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/strap_pairing.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
@@ -30,6 +31,8 @@ import '../../support/getx_test_helpers.dart';
 import '../modules/setup/support/setup_test_services.dart';
 
 class _MockStrapPairing extends Mock implements StrapPairing {}
+
+class _MockAuthKeyStorage extends Mock implements AuthKeyStorage {}
 
 class _Onboarded extends OnboardingNotifier {
   @override
@@ -54,17 +57,20 @@ void main() {
   late SetupTestServices services;
   late _MockStrapPairing pairing;
 
-  void start({required bool key}) {
+  void start({required bool key, String? savedKey}) {
     services = SetupTestServices()..wireScanRow();
     addTearDown(services.dispose);
     when(() => services.band.disconnect()).thenAnswer((_) async {});
     pairing = _MockStrapPairing();
     final hasKey = StateProvider<bool>((_) => key);
+    final storage = _MockAuthKeyStorage();
+    when(() => storage.read()).thenAnswer((_) async => savedKey);
     container = ProviderContainer(
       overrides: [
         authKeyStatusProvider.overrideWith((ref) async => ref.watch(hasKey)),
         onboardingProvider.overrideWith(_Onboarded.new),
         strapPairingProvider.overrideWithValue(pairing),
+        authKeyStorageProvider.overrideWithValue(storage),
       ],
     );
     when(() => pairing.saveAuthKey(any())).thenAnswer((_) async {
@@ -94,6 +100,11 @@ void main() {
     await tester.pumpWidget(
       GetMaterialApp(
         theme: tdTheme(TdMode.light, TdDayState.on),
+        // Find strap ripples while it scans, which never settles.
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
         initialRoute: route,
         getPages: AppPages.pages,
       ),
@@ -179,6 +190,26 @@ void main() {
         '4a9f22b1c0d38e7f5a162c9b44de10f2',
       );
       await tester.pump();
+      await tester.tap(find.text('Save key'));
+      await tester.pumpAndSettle();
+
+      expect(Get.currentRoute, Routes.setupBluetooth);
+    });
+  });
+
+  group('Back to Auth key keeps the saved key', () {
+    testWidgets('the field shows it and Save key moves on to Bluetooth', (
+      tester,
+    ) async {
+      start(key: true, savedKey: '4A9F22B1C0D38E7F5A162C9B44DE10F2');
+      await open(tester, Routes.setupBluetooth);
+      await tapBack(tester);
+      expect(Get.currentRoute, Routes.auth);
+
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.controller.text, '4A9F 22B1 C0D3 8E7F\n5A16 2C9B 44DE 10F2');
+      expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+
       await tester.tap(find.text('Save key'));
       await tester.pumpAndSettle();
 

@@ -105,6 +105,27 @@ void main() {
     expect(find.byIcon(TdIcons.bluetooth), findsOneWidget);
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
   });
+
+  testWidgets('coming back to the app re-reads the adapter', (tester) async {
+    final services = SetupTestServices();
+    addTearDown(services.dispose);
+    final controller = services.create();
+    await _pump(tester, controller);
+    expect(find.text('Turn on Bluetooth'), findsOneWidget);
+
+    when(
+      () => services.band.bluetoothState(),
+    ).thenAnswer((_) async => BandRadioState.ready);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Continue'), findsOneWidget);
+    expect(find.text('is on'), findsOneWidget);
+  });
 }
 
 Future<void> _pump(WidgetTester tester, SetupController controller) async {

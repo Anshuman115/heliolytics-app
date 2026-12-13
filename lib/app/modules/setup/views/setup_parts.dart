@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
@@ -20,8 +22,13 @@ class SetupRing {
 }
 
 /// The circle art at the top of a setup body: the accent disc, its icon and
-/// the rings or halo around it, at the Pen sizes.
-class SetupHero extends StatelessWidget {
+/// the rings or halo around it, at the Pen sizes. Everything sits on the
+/// horizontal centre of the body, whatever its width.
+///
+/// With [ripple] the rings grow out of the disc and fade, staggered, while the
+/// scan runs. At rest, or with animations disabled, they are the static Pen
+/// rings.
+class SetupHero extends StatefulWidget {
   const SetupHero({
     super.key,
     required this.height,
@@ -29,6 +36,7 @@ class SetupHero extends StatelessWidget {
     required this.discTop,
     this.rings = const [],
     this.haloOpacity,
+    this.ripple = false,
   });
 
   /// Permission: the three rings around the radar.
@@ -59,11 +67,62 @@ class SetupHero extends StatelessWidget {
     SetupRing(size: 157, opacity: 0.1, top: 2),
   ];
 
+  /// The accent disc every hero draws.
+  static const double discSize = 84;
+
+  /// One ripple cycle.
+  static const Duration rippleCycle = Duration(milliseconds: 1800);
+
   final double height;
   final IconData icon;
   final double discTop;
   final List<SetupRing> rings;
   final double? haloOpacity;
+
+  /// Ripple the rings outward while true.
+  final bool ripple;
+
+  @override
+  State<SetupHero> createState() => _SetupHeroState();
+}
+
+class _SetupHeroState extends State<SetupHero>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ripple = AnimationController(
+    vsync: this,
+    duration: SetupHero.rippleCycle,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncRipple();
+  }
+
+  @override
+  void didUpdateWidget(SetupHero oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncRipple();
+  }
+
+  void _syncRipple() {
+    final animate =
+        widget.ripple &&
+        widget.rings.isNotEmpty &&
+        !MediaQuery.disableAnimationsOf(context);
+    if (animate) {
+      if (!_ripple.isAnimating) unawaited(_ripple.repeat());
+    } else if (_ripple.isAnimating || _ripple.value != 0) {
+      _ripple.stop();
+      _ripple.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ripple.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,42 +139,77 @@ class SetupHero extends StatelessWidget {
                 : Border.all(color: stroke.withValues(alpha: opacity ?? 1)),
           ),
         );
+    final discTop = widget.discTop;
+    final rings = widget.rings;
     return SizedBox(
       width: double.infinity,
-      height: height,
+      height: widget.height,
       child: Stack(
         children: [
-          for (final ring in rings)
-            Positioned(
-              left: (316 - ring.size) / 2,
-              top: ring.top,
-              child: circle(
-                ring.size,
-                stroke: colors.ac,
-                opacity: ring.opacity,
+          if (_ripple.isAnimating)
+            AnimatedBuilder(
+              animation: _ripple,
+              builder: (context, _) {
+                final centreY = discTop + SetupHero.discSize / 2;
+                final reach = rings.last.size - SetupHero.discSize;
+                return Stack(
+                  children: [
+                    for (var i = 0; i < rings.length; i++)
+                      () {
+                        final phase = (_ripple.value + i / rings.length) % 1;
+                        final size =
+                            SetupHero.discSize +
+                            reach * _rippleCurve.transform(phase);
+                        return setupHeroCentred(
+                          centreY - size / 2,
+                          circle(
+                            size,
+                            stroke: colors.ac,
+                            opacity: rings.first.opacity * (1 - phase),
+                          ),
+                        );
+                      }(),
+                  ],
+                );
+              },
+            )
+          else
+            for (final ring in rings)
+              setupHeroCentred(
+                ring.top,
+                circle(ring.size, stroke: colors.ac, opacity: ring.opacity),
               ),
+          if (widget.haloOpacity != null)
+            setupHeroCentred(
+              discTop - 10,
+              circle(104, stroke: colors.ac, opacity: widget.haloOpacity),
             ),
-          if (haloOpacity != null)
-            Positioned(
-              left: 112,
-              top: discTop - 10,
-              child: circle(104, stroke: colors.ac, opacity: haloOpacity),
-            ),
-          Positioned(
-            left: 122,
-            top: discTop,
-            child: circle(84, fill: colors.card),
-          ),
-          Positioned(
-            left: 146,
-            top: discTop + 24,
-            child: Icon(icon, size: 36, color: colors.acx),
+          setupHeroCentred(discTop, circle(SetupHero.discSize, fill: colors.card)),
+          setupHeroCentred(
+            discTop + 24,
+            Icon(widget.icon, size: 36, color: colors.acx),
           ),
         ],
       ),
     );
   }
 }
+
+/// A hero part centred on the body's horizontal centre, [top] from the hero's
+/// top edge.
+Widget setupHeroCentred(double top, Widget child) => Positioned(
+  top: top,
+  left: 0,
+  right: 0,
+  child: Align(
+    alignment: Alignment.topCenter,
+    heightFactor: 1,
+    child: child,
+  ),
+);
+
+/// The strong ease-out the app uses for entrances.
+const Curve _rippleCurve = Cubic(0.23, 1, 0.32, 1);
 
 /// The rounded status card: a dot and label with a value, then a caption.
 class SetupStatusCard extends StatelessWidget {

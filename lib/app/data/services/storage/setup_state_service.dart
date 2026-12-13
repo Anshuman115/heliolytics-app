@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/strap_pairing.dart';
 import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
@@ -52,6 +53,10 @@ class SetupStateService extends GetxService {
     backTo = null;
     return _container.read(onboardingProvider.notifier).saveProfile(profile);
   }
+
+  /// The auth key saved on this phone, or null when there is none.
+  Future<String?> readAuthKey() =>
+      _container.read(authKeyStorageProvider).read();
 
   /// Saves a validated setup auth key and invalidates the strap link;
   /// [_enforce] then moves the app past the auth key step.

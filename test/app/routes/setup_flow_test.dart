@@ -100,6 +100,11 @@ void main() {
 
   Widget app(String initialRoute) => GetMaterialApp(
     theme: tdTheme(TdMode.light, TdDayState.on),
+    // Find strap ripples while it scans, which never settles.
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: child!,
+    ),
     initialRoute: initialRoute,
     getPages: [
       for (final page in AppPages.pages)

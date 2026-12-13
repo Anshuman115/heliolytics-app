@@ -110,6 +110,7 @@ class _FindStrapBody extends StatelessWidget {
             icon: TdIcons.watch,
             discTop: 43,
             rings: SetupHero.scanRings,
+            ripple: true,
           ),
         if (noneFound)
           const SetupHero(
