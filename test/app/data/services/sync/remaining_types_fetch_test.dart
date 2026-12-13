@@ -156,7 +156,7 @@ void main() {
   });
 
   group('0x2C once per local day', () {
-    test('starts at now and saves that START, even when empty', () async {
+    test('starts at local midnight and saves that START', () async {
       final clock = DateTime.utc(2026, 7, 26, 12);
       final payload = await fetchSession(
         client: FakeBand(),
@@ -165,7 +165,11 @@ void main() {
         now: () => clock,
       );
 
-      expect(entry(payload, '0x2C').cursor, clock);
+      final local = clock.toLocal();
+      expect(
+        entry(payload, '0x2C').cursor,
+        DateTime(local.year, local.month, local.day),
+      );
     });
 
     test('a plan that already ran it today skips it', () async {

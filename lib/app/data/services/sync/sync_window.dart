@@ -78,8 +78,8 @@ class SyncWindow {
         // 0x42: cursor - 1 s; none stored: the phone keeps no activity
         // minutes, so now (ticket 122).
         0x42 => row?.subtract(const Duration(seconds: 1)) ?? clock,
-        // 0x2C: START = now, once per local day.
-        0x2C => clock,
+        // 0x2C: START = local midnight of today, once per local day.
+        0x2C => statsStart(clock),
         // 0x4A: cursor - 1 s; 0x27: cursor + 1 s (ticket 117).
         0x4A => row?.subtract(const Duration(seconds: 1)) ?? historyStart,
         0x27 => row?.add(const Duration(seconds: 1)) ?? historyStart,
@@ -131,6 +131,14 @@ class SyncWindow {
     }
     final floor = clock.subtract(const Duration(hours: 12));
     return start.isAfter(floor) ? floor : start;
+  }
+
+  /// The START of the device statistics (0x2C): local midnight of [now]'s
+  /// day. A START of now returns nothing, because the strap writes the day's
+  /// statistics record earlier in the day (owner device sync 2026-12-13).
+  static DateTime statsStart(DateTime now) {
+    final local = now.toLocal();
+    return DateTime(local.year, local.month, local.day);
   }
 
   static DateTime _localMidnight(DateTime? cursor) {

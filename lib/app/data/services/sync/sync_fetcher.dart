@@ -172,8 +172,7 @@ Future<SyncPayload> fetchSession({
       );
     }
     final since = switch (type.code) {
-      // 0x2C: START = now.
-      0x2C => clock(),
+      0x2C => SyncWindow.statsStart(clock()),
       _ => SyncWindow.sinceForType(plan, type.key),
     };
     final skipReason = plan.skipTypes[type.key];

@@ -1020,7 +1020,7 @@ void main() {
       await h.service.startSetupSync();
 
       expect(h.link.sinceByCode, isNotEmpty);
-      // 0x2C always starts at now.
+      // 0x2C always starts at local midnight.
       for (final e in h.link.sinceByCode.entries.where((e) => e.key != 0x2C)) {
         expect(e.value.isAtSameMomentAs(historyStart), isTrue);
       }

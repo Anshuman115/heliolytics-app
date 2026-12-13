@@ -305,7 +305,7 @@ void main() {
     expect(client.requested, hasLength(cursors.length - 2));
     for (final (index, code) in client.requested.indexed) {
       final key = '0x${code.toRadixString(16).padLeft(2, '0').toUpperCase()}';
-      // 0x2C always starts at now, not at a cursor.
+      // 0x2C always starts at local midnight, not at a cursor.
       if (code == 0x2C) continue;
       expect(client.windows[index], cursors[key], reason: '$key cursor');
     }

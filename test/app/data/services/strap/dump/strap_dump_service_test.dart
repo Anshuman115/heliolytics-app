@@ -392,7 +392,7 @@ void main() {
       await serviceFor(_ScriptedSession(link)).run();
 
       expect(link.fetched, isNotEmpty);
-      // 0x2C always starts at now (ticket 122); every other type at the floor.
+      // 0x2C always starts at local midnight; every other type at the floor.
       expect(
         {
           for (final e in link.since.entries)
