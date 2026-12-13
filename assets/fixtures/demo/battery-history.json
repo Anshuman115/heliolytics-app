@@ -1,0 +1,23 @@
+{
+  "from": "@D-13",
+  "to": "@D+0",
+  "points": [
+    { "at": "@T-13@18:00", "level": 96, "chargeState": 0, "batteryLifeMin": 15360 },
+    { "at": "@T-12@18:00", "level": 88, "chargeState": 0, "batteryLifeMin": 14080 },
+    { "at": "@T-11@18:00", "level": 80, "chargeState": 0, "batteryLifeMin": 12800 },
+    { "at": "@T-10@18:00", "level": 71, "chargeState": 0, "batteryLifeMin": 11360 },
+    { "at": "@T-9@18:00", "level": 63, "chargeState": 0, "batteryLifeMin": 10080 },
+    { "at": "@T-8@18:00", "level": 55, "chargeState": 0, "batteryLifeMin": 8800 },
+    { "at": "@T-7@18:00", "level": 47, "chargeState": 0, "batteryLifeMin": 7520 },
+    { "at": "@T-6@18:00", "level": 39, "chargeState": 0, "batteryLifeMin": 6240 },
+    { "at": "@T-5@18:00", "level": 30, "chargeState": 0, "batteryLifeMin": 4800 },
+    { "at": "@T-4@18:00", "level": 21, "chargeState": 0, "batteryLifeMin": 3360 },
+    { "at": "@T-3@20:00", "level": 12, "chargeState": 1, "batteryLifeMin": 1920, "chargeTimeMin": 45 },
+    { "at": "@T-2@18:00", "level": 100, "chargeState": 2, "batteryLifeMin": 16000 },
+    { "at": "@T-1@18:00", "level": 93, "chargeState": 0, "batteryLifeMin": 14100 },
+    { "at": "@T+0@18:00", "level": 84, "chargeState": 0, "batteryLifeMin": 12960 }
+  ],
+  "drainPerDayPct": 9,
+  "charges14": 2,
+  "lastFullChargeAt": "@T-2@18:00"
+}

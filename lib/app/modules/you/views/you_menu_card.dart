@@ -41,6 +41,7 @@ class YouMenuCard extends StatelessWidget {
             valueDotColor: band.dot,
             valueDotOutlined: band.outlined,
             first: true,
+            onTap: () => Get.toNamed<void>(Routes.bandAlerts),
           ),
           TdListRow(
             icon: TdIcons.cloud,
