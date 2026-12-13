@@ -8,7 +8,6 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_capsule.dart';
-import 'package:heliolytics/app/modules/live_glance/views/live_glance_visibility.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_baselines_card.dart';
@@ -30,20 +29,25 @@ class YouView extends GetView<YouController> {
     final colors = context.td;
     return Obx(() {
       final banner = _banner(controller.pageState);
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(TdSize.rScreen),
-        child: ColoredBox(
-          color: colors.bg,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp16,
-              TdSize.sp18,
-              TdSize.sp16,
-              TdSize.sp16,
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(TdSize.rScreen),
+            child: ColoredBox(
+              color: colors.bg,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  TdSize.sp16,
+                  TdSize.sp18,
+                  TdSize.sp16,
+                  TdSize.sp16,
+                ),
+                child: _page(context, banner),
+              ),
             ),
-            child: _page(context, banner),
           ),
-        ),
+        ],
       );
     });
   }
@@ -76,40 +80,25 @@ class YouView extends GetView<YouController> {
     capsule: const LiveGlanceCapsule(gap: TdSize.sp8),
   );
 
-  /// A live workout grows the page past the screen. Then the rows scroll and
-  /// the capsule and the tab bar stay pinned; otherwise the bar closes the
-  /// column exactly where Pen draws it.
+  /// The rows scroll when they outgrow the screen, and the tab bar stays
+  /// pinned at the bottom.
   Widget _page(BuildContext context, Widget? banner) {
     final gap = banner == null ? TdSize.sp8 : TdSize.sp7;
-    return LiveGlanceVisibility(
-      builder: (context, showing) {
-        if (!showing) {
-          return SingleChildScrollView(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: gap,
-              children: [..._rows(context, banner), _tabBar()],
+              children: _rows(context, banner),
             ),
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Flexible(
-              fit: FlexFit.loose,
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: gap,
-                  children: _rows(context, banner),
-                ),
-              ),
-            ),
-            SizedBox(height: gap),
-            _tabBar(),
-          ],
-        );
-      },
+          ),
+        ),
+        SizedBox(height: gap),
+        _tabBar(),
+      ],
     );
   }
 
