@@ -77,6 +77,7 @@ class SetupTestServices {
     when(() => setup.readProfile()).thenAnswer((_) async => profile);
     when(() => setup.saveProfile(any())).thenAnswer((_) async {});
     when(() => setup.saveAuthKey(any())).thenAnswer((_) async {});
+    when(() => setup.readAuthKey()).thenAnswer((_) async => savedAuthKey);
     when(
       () => band.bluetoothState(),
     ).thenAnswer((_) async => BandRadioState.off);
@@ -134,6 +135,7 @@ class SetupTestServices {
   final snapshot = Rx(const BandSessionSnapshot());
 
   UserProfile? profile;
+  String? savedAuthKey;
   SetupPermissionStatus permissionStatus = SetupPermissionStatus.askable;
   Completer<void>? scanWindow;
   bool paired = false;

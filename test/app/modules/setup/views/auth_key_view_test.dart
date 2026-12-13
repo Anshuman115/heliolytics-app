@@ -47,6 +47,17 @@ void main() {
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
   });
 
+  testWidgets('a saved key fills the field and enables Save', (tester) async {
+    final services = SetupTestServices()..savedAuthKey = _validKey;
+    addTearDown(services.dispose);
+    await _pump(tester, services.create());
+    await tester.pumpAndSettle();
+
+    expect(_keyText(tester), _validFormatted);
+    expect(find.text('Paste your 32-character key.'), findsNothing);
+    expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+  });
+
   testWidgets('wrong length: counts the typed characters and disables Save', (
     tester,
   ) async {

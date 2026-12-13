@@ -64,5 +64,11 @@ Widget _capture(FindStrapState state, {List<ScanDevice> devices = const []}) {
   controller.state.value = state;
   controller.devices.assignAll(devices);
   Get.put<FindStrapController>(controller);
-  return const FindStrapView();
+  // The capture is the static Pen frame, not a moment of the ripple.
+  return Builder(
+    builder: (context) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      child: const FindStrapView(),
+    ),
+  );
 }

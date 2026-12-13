@@ -42,6 +42,7 @@ void main() {
     profile = _MockProfileService();
     changes = StreamController<BandRadioState>.broadcast();
     when(() => setup.readProfile()).thenAnswer((_) async => null);
+    when(() => setup.readAuthKey()).thenAnswer((_) async => null);
     when(
       () => band.bluetoothState(),
     ).thenAnswer((_) async => BandRadioState.off);
@@ -197,6 +198,31 @@ void main() {
   });
 
   group('Auth key', () {
+    test('a saved key fills the field on load and can be saved again', () async {
+      when(
+        () => setup.readAuthKey(),
+      ).thenAnswer((_) async => '4A9F22B1C0D38E7F5A162C9B44DE10F2');
+      when(() => setup.saveAuthKey(any())).thenAnswer((_) async {});
+      final c = controller();
+
+      await c.load();
+
+      expect(c.authKeyText.value, '4A9F22B1C0D38E7F5A162C9B44DE10F2');
+      expect(await c.saveAuthKey(), isTrue);
+    });
+
+    test('a saved key does not replace what the user already typed', () async {
+      when(
+        () => setup.readAuthKey(),
+      ).thenAnswer((_) async => '4A9F22B1C0D38E7F5A162C9B44DE10F2');
+      final c = controller();
+      c.setAuthKey('ABCD');
+
+      await c.load();
+
+      expect(c.authKeyText.value, 'ABCD');
+    });
+
     test('empty: no error shown before Save', () async {
       final c = controller();
       await c.load();
@@ -389,6 +415,44 @@ void main() {
 
       changes.add(BandRadioState.ready);
       await pumpEventQueue();
+      expect(c.bluetoothState, SetupBluetoothState.turnedOn);
+    });
+
+    test('the radio turning on outside the app moves to turned on', () async {
+      final c = controller();
+      await c.load();
+      expect(c.bluetoothState, SetupBluetoothState.off);
+
+      changes.add(BandRadioState.ready);
+      await pumpEventQueue();
+
+      expect(c.bluetoothState, SetupBluetoothState.turnedOn);
+    });
+
+    test('turning on when the radio is already on ends turned on', () async {
+      final c = controller();
+      await c.load();
+      expect(c.bluetoothState, SetupBluetoothState.off);
+      // The adapter went on without a change event reaching the screen.
+      when(
+        () => band.bluetoothState(),
+      ).thenAnswer((_) async => BandRadioState.ready);
+
+      await c.turnOnBluetooth();
+
+      expect(c.bluetoothState, SetupBluetoothState.turnedOn);
+      expect(c.bluetoothRequesting.value, isFalse);
+    });
+
+    test('re-reading the adapter picks up a radio that is now on', () async {
+      final c = controller();
+      await c.load();
+      when(
+        () => band.bluetoothState(),
+      ).thenAnswer((_) async => BandRadioState.ready);
+
+      await c.loadBluetooth();
+
       expect(c.bluetoothState, SetupBluetoothState.turnedOn);
     });
 
