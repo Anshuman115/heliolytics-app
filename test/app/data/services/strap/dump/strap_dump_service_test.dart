@@ -150,6 +150,9 @@ class _ScriptedSession extends Fake implements BandSessionService {
   var held = false;
 
   @override
+  Future<String?> savedStrapMac() async => 'AA:BB:CC:DD:EE:FF';
+
+  @override
   Future<T> withLink<T>(
     BandSessionOp op,
     Future<T> Function(BandLink link) body,
@@ -255,6 +258,7 @@ void main() {
     );
 
     final manifest = manifestOf(zip);
+    expect(manifest['mac'], 'AA:BB:CC:DD:EE:FF');
     expect(manifest['appVersion'], '1.0.2+3');
     expect(manifest['startedAt'], '2026-12-13T09:30:00.000Z');
     expect(manifest['endedAt'], '2026-12-13T09:30:00.000Z');

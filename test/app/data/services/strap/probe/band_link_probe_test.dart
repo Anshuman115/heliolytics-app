@@ -217,4 +217,31 @@ void main() {
       },
     ]);
   });
+
+  test('the probe part decodes to the entries it was encoded from', () {
+    final entries = [
+      ProbeEntry(
+        kind: 'battery',
+        receivedAt: DateTime.utc(2026, 6, 21, 5, 46, 39),
+        bytes: _hex('04 0f 28'),
+        endpoint: 0x29,
+      ),
+      ProbeEntry(
+        kind: 'auth_info',
+        receivedAt: DateTime.utc(2026, 6, 21, 5, 46, 40),
+        bytes: Uint8List(0),
+      ),
+    ];
+
+    final decoded = decodeProbePart(encodeProbePart(entries));
+
+    expect(decoded, hasLength(2));
+    expect(decoded[0].kind, 'battery');
+    expect(decoded[0].receivedAt, DateTime.utc(2026, 6, 21, 5, 46, 39));
+    expect(decoded[0].bytes, _hex('04 0f 28'));
+    expect(decoded[0].endpoint, 0x29);
+    expect(decoded[1].kind, 'auth_info');
+    expect(decoded[1].bytes, isEmpty);
+    expect(decoded[1].endpoint, isNull);
+  });
 }
