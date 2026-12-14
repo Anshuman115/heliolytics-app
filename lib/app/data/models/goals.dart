@@ -14,8 +14,10 @@ class GoalLimit {
   final int max;
   final int step;
 
-  /// True when [value] sits inside the range the server allows.
-  bool allows(int value) => value >= min && value <= max;
+  /// True when [value] is inside the range and on a step counted from [min],
+  /// the server's rule.
+  bool allows(int value) =>
+      value >= min && value <= max && (value - min) % step == 0;
 
   factory GoalLimit.fromJson(Map<String, dynamic> json) =>
       _$GoalLimitFromJson(json);
@@ -66,17 +68,12 @@ class GoalSuggestions {
     this.activeKcal,
   });
 
-  /// Each goal's suggestion; null when the last 30 days hold nothing to
-  /// suggest it from.
-  @JsonKey(includeIfNull: false)
+  /// Each goal's suggestion, sent as null when the last 30 days hold nothing
+  /// to suggest it from. The server suggests steps, sleep and workouts only.
   final int? steps;
-  @JsonKey(includeIfNull: false)
   final int? sleepMin;
-  @JsonKey(includeIfNull: false)
   final int? activeHours;
-  @JsonKey(includeIfNull: false)
   final int? workoutsPerWeek;
-  @JsonKey(includeIfNull: false)
   final int? activeKcal;
 
   int? of(GoalKind kind) => switch (kind) {
@@ -139,22 +136,16 @@ class Goals {
   });
 
   /// Each saved goal; null until the person sets that goal.
-  @JsonKey(includeIfNull: false)
   final int? steps;
-  @JsonKey(includeIfNull: false)
   final int? sleepMin;
-  @JsonKey(includeIfNull: false)
   final int? activeHours;
-  @JsonKey(includeIfNull: false)
   final int? workoutsPerWeek;
-  @JsonKey(includeIfNull: false)
   final int? activeKcal;
 
   /// Every goal's range, sent whether or not the goals are set.
   final GoalLimits limits;
 
   /// The 30-day suggestions; null when the server has none.
-  @JsonKey(includeIfNull: false)
   final GoalSuggestions? suggested;
 
   int? value(GoalKind kind) => switch (kind) {

@@ -59,6 +59,8 @@ class GoalsController extends GetxController {
   /// The goal whose typed value is outside its range.
   final Rx<GoalKind?> outOfRange = Rxn<GoalKind>();
 
+  int _loadGeneration = 0;
+
   final RxBool saving = false.obs;
   final RxBool saved = false.obs;
   final RxBool saveFailed = false.obs;
@@ -72,19 +74,24 @@ class GoalsController extends GetxController {
 
   /// Reads the goals; a failure keeps nothing and offers Try again.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     status.value = LoadStatus.loading;
     _clearSaveReport();
     try {
-      goals.value = await _goals.fetch();
+      final read = await _goals.fetch();
+      if (generation != _loadGeneration) return;
+      goals.value = read;
       draft.clear();
       outOfRange.value = null;
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
+      if (generation != _loadGeneration) return;
       status.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
       AppLogger.instance.log('Goals failed', tag: 'goals', error: error);
     } catch (error) {
+      if (generation != _loadGeneration) return;
       status.value = LoadStatus.failed;
       AppLogger.instance.log('Goals failed', tag: 'goals', error: error);
     }

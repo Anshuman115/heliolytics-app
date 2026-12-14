@@ -128,6 +128,17 @@ void main() {
     expect(controller.canSave, isFalse);
   });
 
+  test('a typed value off its step is out of range', () async {
+    final controller = await loaded(goals());
+    controller.openEditor(GoalKind.steps);
+
+    controller.setValue(GoalKind.steps, 10250);
+
+    expect(controller.pageState, GoalsPageState.outOfRange);
+    expect(controller.outOfRange.value, GoalKind.steps);
+    expect(controller.canSave, isFalse);
+  });
+
   test('a typed value below the range is out of range', () async {
     final controller = await loaded(goals());
     controller.openEditor(GoalKind.steps);
@@ -274,6 +285,66 @@ void main() {
     expect(controller.value(GoalKind.steps), 12500);
     expect(controller.value(GoalKind.activeKcal), 500);
     expect(controller.editing.value, isNull);
+  });
+
+  test('a double tap on Save sends once', () async {
+    final gate = Completer<GoalTargets>();
+    when(() => service.update(any())).thenAnswer((_) => gate.future);
+    final controller = await loaded(goals());
+    controller.setValue(GoalKind.steps, 12500);
+
+    final first = controller.save();
+    final second = await controller.save();
+    gate.complete(_merged({GoalKind.steps: 12500}));
+
+    expect(second, isFalse);
+    expect(await first, isTrue);
+    verify(() => service.update(any())).called(1);
+  });
+
+  test('an offline read maps to failed', () async {
+    when(() => service.fetch()).thenThrow(Exception('offline'));
+    final controller = newController();
+
+    await controller.load();
+
+    expect(controller.pageState, GoalsPageState.failed);
+  });
+
+  test('a slow older read never replaces a newer one', () async {
+    final slow = Completer<Goals>();
+    var calls = 0;
+    when(() => service.fetch()).thenAnswer((_) {
+      calls++;
+      return calls == 1 ? slow.future : Future.value(goals(steps: 9000));
+    });
+    final controller = newController();
+
+    final older = controller.load();
+    await controller.load();
+    slow.complete(goals(steps: 1000));
+    await older;
+
+    expect(controller.value(GoalKind.steps), 9000);
+  });
+
+  test('a rejected out-of-range save shows the served code', () async {
+    when(() => service.update(any())).thenThrow(
+      const ApiException(
+        type: ApiFailureType.clientError,
+        path: '/api/goals',
+        statusCode: 422,
+        code: 'goal_out_of_range',
+      ),
+    );
+    final controller = await loaded(goals());
+    controller.setValue(GoalKind.steps, 12500);
+
+    expect(await controller.save(), isFalse);
+
+    expect(controller.pageState, GoalsPageState.saveFailed);
+    expect(controller.saveError.value?.code, 'goal_out_of_range');
+    expect(controller.value(GoalKind.steps), 12500);
   });
 
   test('a failed save keeps the draft and the server message', () async {
