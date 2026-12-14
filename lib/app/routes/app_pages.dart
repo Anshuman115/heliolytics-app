@@ -2,8 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:heliolytics/app/modules/shell/bindings/shell_binding.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
-import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
-import 'package:heliolytics/band_alerts/band_alerts_call_pattern_screen.dart';
+import 'package:heliolytics/app/modules/band_alert_patterns/bindings/band_alert_patterns_binding.dart';
+import 'package:heliolytics/app/modules/band_alert_patterns/views/band_alert_patterns_view.dart';
 import 'package:heliolytics/app/modules/band_alerts/bindings/band_alerts_binding.dart';
 import 'package:heliolytics/app/modules/band_alerts/views/allowed_apps_view.dart';
 import 'package:heliolytics/app/modules/band_alerts/views/band_alerts_view.dart';
@@ -184,6 +184,16 @@ abstract final class AppPages {
       Routes.allowedApps,
       () => const AllowedAppsView(),
       binding: BandAlertsBinding(),
+    ),
+    _page(
+      Routes.bandAlertAppPattern,
+      () => const BandAlertPatternsView(),
+      binding: BandAlertPatternsBinding(),
+    ),
+    _page(
+      Routes.bandAlertCallPattern,
+      () => const BandAlertPatternsView(),
+      binding: BandAlertPatternsBinding(),
     ),
     _page(
       Routes.strapBattery,
@@ -467,16 +477,6 @@ abstract final class AppPages {
     ),
     _page(Routes.settingsLogs, () => const LogsView(), binding: LogsBinding()),
     _page(Routes.settingsAbout, () => const AboutScreen()),
-    _page(
-      Routes.settingsBandAlertsCallPattern,
-      () => const BandAlertsCallPatternScreen(),
-    ),
-    _page(Routes.settingsBandAlertsAppPattern, () {
-      final args = Get.arguments;
-      return args is BandAlertsAppPatternArgs
-          ? BandAlertsAppPatternScreen(args: args)
-          : const AllowedAppsView();
-    }),
     _page(
       Routes.setupAboutYou,
       () => const AboutYouView(),

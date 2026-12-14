@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/band_alerts_readiness.dart';
 import 'package:heliolytics/app/modules/band_alerts/controllers/band_alerts_controller.dart';
 import 'package:heliolytics/app/modules/band_alerts/views/band_alerts_copy.dart';
+import 'package:heliolytics/app/modules/band_alert_patterns/controllers/band_alert_patterns_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Strap › Band alerts: the master switch, the setup gates, forwarding and
@@ -632,8 +633,8 @@ class _ForwardingCard extends StatelessWidget {
   }
 }
 
-/// The Call pattern row. Pen draws it on the Band alerts page; its page
-/// belongs to ticket 073, so the tap stays unwired here.
+/// The Call pattern row. Pen draws it on the Band alerts page; its tap
+/// opens the Y6 Call pattern page.
 class _CallPatternRow extends StatelessWidget {
   const _CallPatternRow({required this.controller});
 
@@ -642,32 +643,39 @@ class _CallPatternRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Row(
-      spacing: TdSize.sp7,
-      children: [
-        Icon(TdIcons.phone, size: 14, color: colors.acx),
-        Text(
-          BandAlertsCopy.callPattern,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsLabel,
-            fontWeight: TdWeight.fwRegular,
-            color: colors.ink,
-            height: 17 / TdSize.fsLabel,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Get.toNamed<void>(
+        Routes.bandAlertCallPattern,
+        arguments: PatternSlot.call,
+      ),
+      child: Row(
+        spacing: TdSize.sp7,
+        children: [
+          Icon(TdIcons.phone, size: 14, color: colors.acx),
+          Text(
+            BandAlertsCopy.callPattern,
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsLabel,
+              fontWeight: TdWeight.fwRegular,
+              color: colors.ink,
+              height: 17 / TdSize.fsLabel,
+            ),
           ),
-        ),
-        const Spacer(),
-        Text(
-          BandAlertsCopy.patternText(controller.callPattern),
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsXs,
-            fontWeight: TdWeight.fwRegular,
-            color: colors.mut,
-            height: 13 / TdSize.fsXs,
+          const Spacer(),
+          Text(
+            BandAlertsCopy.patternText(controller.callPattern),
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsXs,
+              fontWeight: TdWeight.fwRegular,
+              color: colors.mut,
+              height: 13 / TdSize.fsXs,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

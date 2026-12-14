@@ -38,6 +38,13 @@ abstract final class Routes {
   /// Strap › Allowed apps, opened from Band alerts.
   static const allowedApps = '/strap/band-alerts/apps';
 
+  /// Strap › Y5 WhatsApp pattern, opened from an Allowed apps wave. The
+  /// package to edit rides as a route argument.
+  static const bandAlertAppPattern = '/strap/band-alerts/app-pattern';
+
+  /// Strap › Y6 Call pattern, opened from the Band alerts call pattern row.
+  static const bandAlertCallPattern = '/strap/band-alerts/call-pattern';
+
   /// Strap › Battery, opened from the Strap page Battery entry.
   static const strapBattery = '/strap/battery';
 
@@ -115,9 +122,6 @@ abstract final class Routes {
   /// Strap › Logs (Y11), opened from the You menu and Diagnostics.
   static const settingsLogs = '/strap/logs';
   static const settingsAbout = '/settings/about';
-  static const settingsBandAlertsCallPattern =
-      '/settings/band-alerts/call-pattern';
-  static const settingsBandAlertsAppPattern = '/settings/band-alerts/pattern';
 
   static const setupAboutYou = '/setup/about-you';
   static const setupBluetooth = '/setup/bluetooth';

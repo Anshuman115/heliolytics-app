@@ -9,7 +9,6 @@ import 'package:heliolytics/app/data/services/band_alerts/band_alerts_call_patte
 import 'package:heliolytics/app/data/models/band_alerts_config.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_init.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_permissions.dart';
-import 'package:heliolytics/band_alerts/band_alerts_app_patterns_provider.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_platform.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_prefs_storage.dart';
@@ -708,15 +707,12 @@ void main() {
       );
     });
 
-    test('app pattern saved through the adapter reaches the service', () async {
-      final (container, service, _, _) = await build();
-      container.read(bandAlertsAppPatternsProvider);
-      await settle();
+    test('a saved app pattern reaches the other app patterns reader', () async {
+      final (_, service, _, _) = await build();
+      service.appPatterns.start();
       final p = VibrationPattern.tryFrom(const [100, 200])!;
-      await container
-          .read(bandAlertsAppPatternsProvider.notifier)
-          .setPattern('com.whatsapp', p);
-      expect(container.read(bandAlertsAppPatternsProvider)['com.whatsapp'], p);
+      await service.appPatterns.setPattern('com.whatsapp', p);
+      expect(service.appPatterns.patterns.value['com.whatsapp'], p);
       expect(service.appPatterns.patternFor('com.whatsapp'), p);
     });
   });

@@ -8,14 +8,16 @@ import 'package:heliolytics/app/modules/band_alert_patterns/controllers/band_ale
 
 /// Registers the Pattern page controller over the services from main.dart.
 ///
-/// The route passes the row it edits as [Get.arguments], a [PatternSlot];
-/// without one the page edits the WhatsApp pattern.
+/// The route passes the row it edits as [Get.arguments]: a [PatternSlot]
+/// on the call route, or the package name on the app route. Without
+/// either the page edits the WhatsApp pattern.
 class BandAlertPatternsBinding extends Bindings {
   @override
   void dependencies() {
     final slot = Get.arguments is PatternSlot
         ? Get.arguments as PatternSlot
         : PatternSlot.whatsApp;
+    final packageId = Get.arguments is String ? Get.arguments as String : null;
     Get.lazyPut<BandAlertPatternsController>(
       () => BandAlertPatternsController(
         slot: slot,
@@ -25,6 +27,7 @@ class BandAlertPatternsBinding extends Bindings {
           log: (line) =>
               AppLogger.instance.log(line, tag: 'band_alert_patterns'),
         ),
+        packageId: packageId,
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/models/band_alerts_config.dart';
 import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 import 'package:heliolytics/app/data/models/vibration_pattern_draft.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
@@ -58,12 +59,23 @@ class BandAlertPatternsController extends GetxController {
     required BandAlertsService alerts,
     required BandSessionService band,
     required VibrationPatternService patterns,
+    String? packageId,
   }) : _slot = slot,
        _alerts = alerts,
        _band = band,
-       _patterns = patterns;
+       _patterns = patterns,
+       _packageId =
+           packageId ?? (slot == PatternSlot.whatsApp ? whatsAppPackage : ''),
+       _packageLabel = packageId == null || slot == PatternSlot.call
+           ? null
+           : bandAlertsSuggestedApps[packageId];
 
   final PatternSlot _slot;
+  final String _packageId;
+
+  /// The suggested app label for a WhatsApp edit of another app, or null
+  /// when the page edits WhatsApp or the call pattern.
+  final String? _packageLabel;
   final BandAlertsService _alerts;
   final BandSessionService _band;
   final VibrationPatternService _patterns;
@@ -92,14 +104,32 @@ class BandAlertPatternsController extends GetxController {
 
   PatternSlot get slot => _slot;
 
+  /// The package whose pattern the WhatsApp row edits.
+  String get packageId => _packageId;
+
+  /// The suggested app label for a WhatsApp edit of another app, or null
+  /// when the page edits WhatsApp or the call pattern.
+  String? get packageLabel => _packageLabel;
+
   /// The stored pattern this page edits.
   VibrationPattern get stored => switch (_slot) {
-    PatternSlot.whatsApp => _alerts.appPatterns.patternFor(whatsAppPackage),
+    PatternSlot.whatsApp => _alerts.appPatterns.patternFor(_packageId),
     PatternSlot.call => _alerts.callPattern.current,
   };
 
-  /// The package the WhatsApp row edits.
+  /// The package the WhatsApp row edits by default.
   static const String whatsAppPackage = 'com.whatsapp';
+
+  /// The step whose value is outside the model's range, or whose text is
+  /// not a number; the first one, or null while every step is valid.
+  int? get firstInvalidIndex {
+    final draft = this.draft.value;
+    final steps = draft.steps;
+    for (var i = 0; i < steps.length; i++) {
+      if (draft.outOfRangeIndexes.contains(i)) return i;
+    }
+    return null;
+  }
 
   /// The pattern the strap starts with for this slot.
   VibrationSlot get vibrationSlot => switch (_slot) {
@@ -222,7 +252,7 @@ class BandAlertPatternsController extends GetxController {
     try {
       switch (_slot) {
         case PatternSlot.whatsApp:
-          await _alerts.appPatterns.setPattern(whatsAppPackage, pattern);
+          await _alerts.appPatterns.setPattern(_packageId, pattern);
         case PatternSlot.call:
           await _alerts.callPattern.setPattern(pattern);
       }

@@ -78,7 +78,11 @@ class PatternFixture {
         slot: any(named: 'slot'),
         pattern: any(named: 'pattern'),
       ),
-    ).thenAnswer((_) => testBuzzGate?.future ?? Future<void>.value());
+    ).thenAnswer(
+      (_) => buzzFails
+          ? Future<void>.error(StateError('x'))
+          : (testBuzzGate?.future ?? Future<void>.value()),
+    );
   }
 
   final PatternSlot slot;
@@ -103,8 +107,26 @@ class PatternFixture {
   /// The open buzz send, until a test completes it.
   Completer<void>? testBuzzGate;
 
+  /// When true the buzz send fails at once.
+  bool buzzFails = false;
+
+  /// Registers the services only, for a test that opens the page through
+  /// its binding.
+  void putServicesOnly() {
+    Get.put<BandAlertsService>(alerts);
+    Get.put<BandSessionService>(band);
+  }
+
   /// Registers the controller and lets its first load finish.
   Future<BandAlertPatternsController> put() async {
+    final controller = putSync();
+    await pumpEventQueue();
+    return controller;
+  }
+
+  /// Registers the controller without waiting for its first load. A widget
+  /// test pumps the frame while the load settles instead.
+  BandAlertPatternsController putSync() {
     final controller = BandAlertPatternsController(
       slot: slot,
       alerts: alerts,
@@ -112,7 +134,6 @@ class PatternFixture {
       patterns: patterns,
     );
     Get.put(controller);
-    await pumpEventQueue();
     return controller;
   }
 }

@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/band_alerts_config.dart';
 import 'package:heliolytics/app/modules/band_alerts/controllers/band_alerts_controller.dart';
 import 'package:heliolytics/app/modules/band_alerts/views/band_alerts_copy.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Strap › Allowed apps: the suggested apps Pen lists, with the wave that
 /// belongs to each one.
@@ -215,6 +216,10 @@ class _SuggestedCard extends StatelessWidget {
                 entry.key,
                 !controller.isSelected(entry.key),
               ),
+              onWaveTap: () => Get.toNamed<void>(
+                Routes.bandAlertAppPattern,
+                arguments: entry.key,
+              ),
             ),
         ],
       ),
@@ -222,19 +227,22 @@ class _SuggestedCard extends StatelessWidget {
   }
 }
 
-/// One suggested app row: its check, its badge, its name and its wave.
+/// One suggested app row: its check, its badge, its name and its wave. The
+/// wave opens that app's pattern page.
 class _AppRow extends StatelessWidget {
   const _AppRow({
     required this.packageId,
     required this.label,
     required this.selected,
     required this.onTap,
+    required this.onWaveTap,
   });
 
   final String packageId;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback onWaveTap;
 
   @override
   Widget build(BuildContext context) {
@@ -300,15 +308,19 @@ class _AppRow extends StatelessWidget {
                 ),
               ),
             ),
-            Container(
-              width: TdSize.sp32 - TdSize.sp2,
-              height: TdSize.sp32 - TdSize.sp2,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.well,
-                shape: BoxShape.circle,
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onWaveTap,
+              child: Container(
+                width: TdSize.sp32 - TdSize.sp2,
+                height: TdSize.sp32 - TdSize.sp2,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.well,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(TdIcons.audioWaveform, size: 15, color: colors.acx),
               ),
-              child: Icon(TdIcons.audioWaveform, size: 15, color: colors.acx),
             ),
           ],
         ),
