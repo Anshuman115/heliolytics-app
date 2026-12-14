@@ -10,7 +10,9 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/auth_key/controllers/auth_key_controller.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_copy.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_key_block.dart';
+import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_copy.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_settings_view.dart';
+import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_link_row.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -53,7 +55,7 @@ void main() {
     expect(find.text(AuthKeyCopy.hint), findsOneWidget);
     expect(find.text(AuthKeyCopy.note), findsOneWidget);
     expect(find.text(AuthKeyCopy.footnote), findsOneWidget);
-    expect(find.text(AuthKeyCopy.signInWithZepp), findsOneWidget);
+    expect(find.text(ZeppSignInCopy.entry), findsOneWidget);
     expect(find.text(AuthKeyCopy.save), findsOneWidget);
     expect(_saveDisabled(tester), isTrue);
     expect(find.byIcon(TdIcons.eye), findsNothing);
@@ -290,5 +292,123 @@ void main() {
     expect(find.text('\u2022' * 8), findsNWidgets(4));
     expect(controller.keyText, edited);
     expect(find.byKey(AuthKeyKeyBlock.clearKey), findsNothing);
+  });
+
+  group('Zepp link', () {
+    TdPill pill(WidgetTester tester) =>
+        tester.widget<TdPill>(find.byKey(ZeppLinkRow.pillKey));
+
+    testWidgets('05: the link row sits under the key with its lead line', (
+      tester,
+    ) async {
+      final controller = await _pump(tester, AuthKeyFixture.zeppReady());
+      controller.clearDraft();
+      controller.stopEditing();
+      await tester.pump();
+
+      expect(find.text(ZeppSignInCopy.pasteOr), findsOneWidget);
+      expect(find.text(ZeppSignInCopy.entry), findsOneWidget);
+      expect(find.text(AuthKeyCopy.note), findsOneWidget);
+      expect(find.text(ZeppSignInCopy.filledNote), findsNothing);
+      expect(pill(tester).tone, PillTone.ink);
+      expect(pill(tester).onTap, isNotNull);
+    });
+
+    testWidgets('while sign in is not built the pill is drawn disabled', (
+      tester,
+    ) async {
+      await _pump(tester, AuthKeyFixture.empty());
+
+      expect(pill(tester).tone, PillTone.well);
+      expect(pill(tester).onTap, isNull);
+    });
+
+    testWidgets('07: a key from Zepp shows the chip, the new lines and Save', (
+      tester,
+    ) async {
+      final controller = await _pump(tester, AuthKeyFixture.zeppReady());
+      controller.clearDraft();
+      controller.stopEditing();
+
+      controller.fillFromZepp(authKeyValue);
+      await tester.pump();
+
+      expect(find.text(ZeppSignInCopy.fromZeppChip), findsOneWidget);
+      expect(find.text(ZeppSignInCopy.fetched), findsOneWidget);
+      expect(find.text(ZeppSignInCopy.entryAgain), findsOneWidget);
+      expect(find.text(ZeppSignInCopy.filledNote), findsOneWidget);
+      expect(find.text(AuthKeyCopy.note), findsNothing);
+      expect(find.text(AuthKeyCopy.footnote), findsOneWidget);
+      expect(find.text('\u2022' * 8), findsNWidgets(4));
+      expect(find.byIcon(TdIcons.eye), findsOneWidget);
+      expect(_saveDisabled(tester), isFalse);
+    });
+
+    testWidgets('07: the eye in the card shows the key and hides it again', (
+      tester,
+    ) async {
+      final controller = await _pump(tester, AuthKeyFixture.zeppReady());
+      controller.fillFromZepp(authKeyValue);
+      await tester.pump();
+
+      await tester.tap(find.byIcon(TdIcons.eye));
+      await tester.pump();
+      expect(find.text('a3f29c41'), findsOneWidget);
+      expect(find.byIcon(TdIcons.eyeOff), findsOneWidget);
+
+      await tester.tap(find.byIcon(TdIcons.eyeOff));
+      await tester.pump();
+      expect(find.text('\u2022' * 8), findsNWidgets(4));
+    });
+
+    testWidgets('07: tapping the lines edits the key and drops the chip once '
+        'typing starts', (tester) async {
+      final controller = await _pump(tester, AuthKeyFixture.zeppReady());
+      controller.fillFromZepp(authKeyValue);
+      await tester.pump();
+
+      await tester.tap(find.byKey(AuthKeyKeyBlock.maskedTapKey));
+      await tester.pump();
+      expect(find.byKey(AuthKeyKeyBlock.inputKey), findsOneWidget);
+
+      await tester.enterText(find.byKey(AuthKeyKeyBlock.inputKey), authKeyShortValue);
+      await tester.pump();
+
+      expect(find.text(ZeppSignInCopy.fromZeppChip), findsNothing);
+      expect(find.text(ZeppSignInCopy.filledNote), findsNothing);
+      expect(find.text(AuthKeyCopy.note), findsOneWidget);
+    });
+
+    testWidgets('07: Save stores the key from Zepp and shows the toast', (
+      tester,
+    ) async {
+      final fixture = AuthKeyFixture.zeppReady();
+      final controller = await _pump(tester, fixture);
+      controller.fillFromZepp(authKeyValue);
+      await tester.pump();
+
+      await tester.tap(find.text(AuthKeyCopy.save));
+      await tester.pumpAndSettle();
+
+      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      expect(find.text(AuthKeyCopy.savedToast), findsOneWidget);
+      expect(find.text(ZeppSignInCopy.filledNote), findsNothing);
+    });
+
+    testWidgets('07: a second tap on Save while it runs stores nothing more', (
+      tester,
+    ) async {
+      final fixture = AuthKeyFixture.saving();
+      final controller = await _pump(tester, fixture);
+      controller.fillFromZepp(authKeyValue);
+      await tester.pump();
+
+      await tester.tap(find.text(AuthKeyCopy.save));
+      await tester.pump();
+      await tester.tap(find.text(AuthKeyCopy.saving));
+      await tester.pump();
+
+      verify(() => fixture.auth.save(authKeyValue)).called(1);
+    });
   });
 }

@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
+import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 
 /// The About you states drawn in Pen.
 enum AboutYouState { empty, filled, error }
@@ -21,9 +22,14 @@ enum AuthKeyState { empty, wrongLength, notHex, saving, saveFailed }
 /// Welcome is static. About you reads and writes the profile kept on this
 /// phone, and Auth key validates and stores the strap key.
 class SetupController extends GetxController {
-  SetupController({required SetupStateService setup}) : _setup = setup;
+  SetupController({
+    required SetupStateService setup,
+    required ZeppSignInService zepp,
+  }) : _setup = setup,
+       _zepp = zepp;
 
   final SetupStateService _setup;
+  final ZeppSignInService _zepp;
 
   // About you.
   final name = ''.obs;
@@ -41,15 +47,41 @@ class SetupController extends GetxController {
   final authKeySaving = false.obs;
   final authKeySaveFailed = false.obs;
 
+  /// True while the key in the field is the one Zepp sign-in returned.
+  /// Typing in the field ends it.
+  final authKeyFromZepp = false.obs;
+
+  /// Whether Zepp sign in exists in this build, from its capability fixture.
+  final RxnBool zeppSignInAvailable = RxnBool();
+
   @override
   void onInit() {
     super.onInit();
     unawaited(load());
   }
 
-  /// Reads the saved profile and the saved key.
+  /// Reads the saved profile, the saved key and the Zepp sign in capability.
   Future<void> load() async {
-    await Future.wait<void>([loadAboutYou(), loadAuthKey()]);
+    await Future.wait<void>([
+      loadAboutYou(),
+      loadAuthKey(),
+      loadZeppSignIn(),
+    ]);
+  }
+
+  bool get canSignInWithZepp => zeppSignInAvailable.value ?? false;
+
+  /// A failed read leaves Zepp sign in unavailable and is logged.
+  Future<void> loadZeppSignIn() async {
+    try {
+      zeppSignInAvailable.value = (await _zepp.availability()).available;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Zepp sign in capability failed',
+        tag: 'setup',
+        error: error,
+      );
+    }
   }
 
   Future<void> loadAboutYou() async {
@@ -189,6 +221,16 @@ class SetupController extends GetxController {
   void setAuthKey(String value) {
     authKeyText.value = value;
     authKeySaveFailed.value = false;
+    authKeyFromZepp.value = false;
+  }
+
+  /// Puts the key Zepp sign-in returned in the field and marks it as filled
+  /// in. It saves nothing; the Save key button does that through
+  /// [saveAuthKey]. Ignored while a save runs.
+  void fillAuthKeyFromZepp(String key) {
+    if (authKeySaving.value) return;
+    setAuthKey(key);
+    authKeyFromZepp.value = true;
   }
 
   AuthKeyIssue? get authKeyProblem => AuthKeyValidator.issue(_compactAuthKey);

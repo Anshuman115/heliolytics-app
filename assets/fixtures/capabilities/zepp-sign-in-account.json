@@ -1,0 +1,9 @@
+{
+  "devices": [
+    {
+      "name": "Helio strap",
+      "mac": "C8:0F:10:AB:A3:F2",
+      "authKey": "8d334e725b1ac6f0d77b02e89c41a3f2"
+    }
+  ]
+}

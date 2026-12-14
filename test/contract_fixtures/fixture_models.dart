@@ -228,6 +228,10 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: ZeppSignInCapability.fromJson,
     toJson: (model) => (model as ZeppSignInCapability).toJson(),
   ),
+  'capabilities/zepp-sign-in-account': (
+    fromJson: ZeppAccount.fromJson,
+    toJson: (model) => (model as ZeppAccount).toJson(),
+  ),
   'routes/vo2max': (
     fromJson: Vo2MaxDay.fromJson,
     toJson: (model) => (model as Vo2MaxDay).toJson(),

@@ -383,4 +383,126 @@ void main() {
       expect(controller.state, AuthKeyPageState.wrongLength);
     });
   });
+
+  group('filled from Zepp', () {
+    test(
+      'a key from Zepp is the filled frame, masked, and saves nothing',
+      () async {
+        final fixture = AuthKeyFixture.empty();
+        final controller = fixture.put();
+        await controller.load();
+
+        controller.fillFromZepp(authKeyValue);
+
+        expect(controller.state, AuthKeyPageState.filledFromZepp);
+        expect(controller.zeppFilled.value, isTrue);
+        expect(controller.keyText, authKeyValue);
+        expect(controller.showsPlainKey, isFalse);
+        expect(controller.canSave, isTrue);
+        expect(controller.canCommit, isTrue);
+        verifyNever(() => fixture.auth.save(any()));
+      },
+    );
+
+    test('it replaces a stored key and normalises the new one', () async {
+      final controller = AuthKeyFixture.stored().put();
+      await controller.load();
+
+      controller.fillFromZepp(' ${authKeyValue.toUpperCase()} ');
+
+      expect(controller.state, AuthKeyPageState.filledFromZepp);
+      expect(controller.keyText, authKeyValue);
+      expect(controller.savedKey.value, authKeyValue);
+    });
+
+    test('typing over it is the typed frame again', () async {
+      final controller = AuthKeyFixture.empty().put();
+      await controller.load();
+      controller.fillFromZepp(authKeyValue);
+
+      controller.setDraft(authKeyShortValue);
+
+      expect(controller.zeppFilled.value, isFalse);
+      expect(controller.state, AuthKeyPageState.wrongLength);
+    });
+
+    test(
+      'editing it shows the key plainly and a quiet blur returns it',
+      () async {
+        final controller = AuthKeyFixture.empty().put();
+        await controller.load();
+        controller.fillFromZepp(authKeyValue);
+
+        controller.startEditing();
+        expect(controller.state, AuthKeyPageState.keyShown);
+        expect(controller.zeppFilled.value, isTrue);
+
+        controller.stopEditing();
+        expect(controller.state, AuthKeyPageState.filledFromZepp);
+      },
+    );
+
+    test('clearing it ends the mark', () async {
+      final controller = AuthKeyFixture.empty().put();
+      await controller.load();
+      controller.fillFromZepp(authKeyValue);
+
+      controller.clearDraft();
+
+      expect(controller.zeppFilled.value, isFalse);
+      expect(controller.state, AuthKeyPageState.empty);
+    });
+
+    test('saving it uses the normal save and ends the mark', () async {
+      final fixture = AuthKeyFixture.empty();
+      final controller = fixture.put();
+      await controller.load();
+      controller.fillFromZepp(authKeyValue);
+
+      await controller.save();
+
+      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      expect(controller.zeppFilled.value, isFalse);
+      expect(controller.state, AuthKeyPageState.saved);
+    });
+
+    test('a failed save keeps the key from Zepp for another try', () async {
+      final fixture = AuthKeyFixture.saveFailed();
+      final controller = fixture.put();
+      await controller.load();
+      controller.fillFromZepp(authKeyValue);
+
+      await controller.save();
+
+      expect(controller.state, AuthKeyPageState.saveFailed);
+      expect(controller.zeppFilled.value, isTrue);
+      expect(controller.keyText, authKeyValue);
+    });
+
+    test('a key from Zepp is ignored while a save runs', () async {
+      final controller = AuthKeyFixture.saving().put();
+      await controller.load();
+      controller.setDraft(authKeyValue);
+      unawaited(controller.save());
+      await Future<void>.delayed(Duration.zero);
+
+      controller.fillFromZepp(authKeyShortValue);
+
+      expect(controller.state, AuthKeyPageState.saving);
+      expect(controller.keyText, authKeyValue);
+      expect(controller.zeppFilled.value, isFalse);
+    });
+
+    test('a failed save is cleared by a new key from Zepp', () async {
+      final controller = AuthKeyFixture.saveFailed().put();
+      await controller.load();
+      controller.setDraft(authKeyValue);
+      await controller.save();
+      expect(controller.state, AuthKeyPageState.saveFailed);
+
+      controller.fillFromZepp(authKeyValue);
+
+      expect(controller.state, AuthKeyPageState.filledFromZepp);
+    });
+  });
 }

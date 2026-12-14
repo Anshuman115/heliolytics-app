@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/strap_pairing.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -84,6 +85,7 @@ void main() {
     Get.put(SetupStateService(container), permanent: true);
     Get.put<BandSessionService>(services.band);
     Get.put<ProfileService>(services.profileService);
+    Get.put<ZeppSignInService>(services.zepp);
     Get.put<SetupPermissions>(services.permissions);
   }
 

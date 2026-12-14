@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/auth_key/controllers/auth_key_controller.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_copy.dart';
+import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_copy.dart';
 
 /// The key block: the caption and eye/clear buttons, then either the empty
 /// input box, the masked lines, or the editable lines with the rule and error.
@@ -138,12 +139,13 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
       final masked = controller.masked.value;
       final editing = controller.editing.value;
       final empty = widget.state == AuthKeyPageState.empty;
+      final zepp = widget.state == AuthKeyPageState.filledFromZepp;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
           SizedBox(
-            height: empty ? TdSize.sp14 : _headHeight,
+            height: empty || zepp ? TdSize.sp14 : _headHeight,
             child: Row(
               children: [
                 Text(
@@ -158,7 +160,7 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
                   ),
                 ),
                 const Spacer(),
-                if (!empty && editing) ...[
+                if (!empty && !zepp && editing) ...[
                   TdIconButton(
                     key: AuthKeyKeyBlock.clearKey,
                     icon: TdIcons.x,
@@ -168,7 +170,7 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
                   ),
                   const SizedBox(width: TdSize.sp6),
                 ],
-                if (!empty)
+                if (!empty && !zepp)
                   TdIconButton(
                     icon: masked ? TdIcons.eye : TdIcons.eyeOff,
                     kind: IconButtonKind.well,
@@ -180,11 +182,75 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
           ),
           if (empty)
             _emptyField(context)
+          else if (zepp)
+            _zeppCard(context, masked: masked)
           else
             _keyLines(context, editing: editing),
         ],
       );
     });
+  }
+
+  /// The card a key from Zepp sits in: the `from Zepp` chip, the eye and the
+  /// key in lines of eight. Tapping the lines opens editing.
+  Widget _zeppCard(BuildContext context, {required bool masked}) {
+    final colors = context.td;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp14,
+        horizontal: TdSize.sp18,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: TdSize.sp6,
+        children: [
+          Row(
+            children: [
+              const TdPill(
+                label: ZeppSignInCopy.fromZeppChip,
+                icon: TdIcons.check,
+              ),
+              const Spacer(),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggleMasked,
+                child: Icon(
+                  masked ? TdIcons.eye : TdIcons.eyeOff,
+                  size: 18,
+                  color: colors.mut,
+                ),
+              ),
+            ],
+          ),
+          GestureDetector(
+            key: AuthKeyKeyBlock.maskedTapKey,
+            behavior: HitTestBehavior.opaque,
+            onTap: _beginEdit,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: TdSize.sp6,
+              children: [
+                for (final line in widget.controller.keyLines)
+                  Text(
+                    line,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsTitleSm,
+                      fontWeight: TdWeight.fwBold,
+                      color: masked ? colors.mut : colors.ink,
+                      height: 20 / TdSize.fsTitleSm,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Pen's bordered box with a visible centered input field.

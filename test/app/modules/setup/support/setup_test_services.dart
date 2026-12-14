@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
@@ -19,6 +20,8 @@ import 'package:heliolytics/app/modules/setup/controllers/find_strap_controller.
 import 'package:heliolytics/app/modules/setup/controllers/first_sync_controller.dart';
 import 'package:heliolytics/app/modules/setup/controllers/permission_controller.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
+
+import '../../auth_key/auth_key_test_support.dart' show MockZeppSignInService;
 
 class MockSetupStateService extends Mock implements SetupStateService {}
 
@@ -80,6 +83,9 @@ class SetupTestServices {
     when(() => setup.saveAuthKey(any())).thenAnswer((_) async {});
     when(() => setup.readAuthKey()).thenAnswer((_) async => savedAuthKey);
     when(
+      () => zepp.availability(),
+    ).thenAnswer((_) async => ZeppSignInCapability(available: zeppAvailable));
+    when(
       () => band.bluetoothState(),
     ).thenAnswer((_) async => BandRadioState.off);
     when(() => band.bluetoothChanges).thenAnswer((_) => changes.stream);
@@ -128,6 +134,10 @@ class SetupTestServices {
   final MockSetupPermissions permissions = MockSetupPermissions();
   final MockBandLease lease = MockBandLease();
   final MockSyncOrchestratorService sync = MockSyncOrchestratorService();
+  final MockZeppSignInService zepp = MockZeppSignInService();
+
+  /// What the Zepp sign in capability reports; read when the controller loads.
+  bool zeppAvailable = false;
   final StreamController<BandRadioState> changes =
       StreamController<BandRadioState>.broadcast();
   final StreamController<List<BandScanHit>> hits =
@@ -169,7 +179,7 @@ class SetupTestServices {
 
   SetupController create() {
     Get.put<ProfileService>(profileService);
-    return SetupController(setup: setup);
+    return SetupController(setup: setup, zepp: zepp);
   }
 
   BluetoothController bluetoothController() => BluetoothController(band: band);

@@ -80,6 +80,8 @@ import 'package:heliolytics/app/modules/strap_hr_alerts/views/strap_hr_alerts_vi
 import 'package:heliolytics/app/modules/strap_off_body/bindings/strap_off_body_binding.dart';
 import 'package:heliolytics/app/modules/strap_off_body/views/strap_off_body_view.dart';
 import 'package:heliolytics/app/modules/sync_kinds/views/sync_kinds_view.dart';
+import 'package:heliolytics/app/modules/zepp_sign_in/bindings/zepp_sign_in_binding.dart';
+import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_view.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/bindings/phone_alert_options_binding.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_options_view.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/views/call_buzz_view.dart';
@@ -183,6 +185,11 @@ abstract final class AppPages {
       Routes.syncKinds,
       () => const SyncKindsView(),
       binding: SyncKindsBinding(),
+    ),
+    _page(
+      Routes.zeppSignIn,
+      () => const ZeppSignInView(),
+      binding: ZeppSignInBinding(),
     ),
     _page(
       Routes.bandAlerts,
