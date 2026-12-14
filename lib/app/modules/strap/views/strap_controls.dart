@@ -185,6 +185,8 @@ class StrapEntryChips extends StatelessWidget {
               ? () => Get.toNamed<void>(Routes.strapAlarms)
               : label == StrapCopy.wearEntry
               ? () => Get.toNamed<void>(Routes.strapWear)
+              : label == StrapCopy.hrAlertsEntry
+              ? () => Get.toNamed<void>(Routes.strapHrAlerts)
               : null,
         ),
     ],

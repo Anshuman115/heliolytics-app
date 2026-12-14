@@ -75,6 +75,8 @@ import 'package:heliolytics/app/modules/strap_alarms/bindings/strap_alarms_bindi
 import 'package:heliolytics/app/modules/strap_alarms/views/strap_alarms_view.dart';
 import 'package:heliolytics/app/modules/strap_wear/bindings/strap_wear_binding.dart';
 import 'package:heliolytics/app/modules/strap_wear/views/strap_wear_view.dart';
+import 'package:heliolytics/app/modules/strap_hr_alerts/bindings/strap_hr_alerts_binding.dart';
+import 'package:heliolytics/app/modules/strap_hr_alerts/views/strap_hr_alerts_view.dart';
 import 'package:heliolytics/app/modules/sync_kinds/views/sync_kinds_view.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/bindings/phone_alert_options_binding.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_options_view.dart';
@@ -214,6 +216,11 @@ abstract final class AppPages {
       Routes.strapWear,
       () => const StrapWearView(),
       binding: StrapWearBinding(),
+    ),
+    _page(
+      Routes.strapHrAlerts,
+      () => const StrapHrAlertsView(),
+      binding: StrapHrAlertsBinding(),
     ),
     _page(
       Routes.phoneAlertOptions,
