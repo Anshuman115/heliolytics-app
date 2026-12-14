@@ -32,8 +32,42 @@ abstract final class Routes {
   /// Strap › Sync by kind, opened from the Strap page and First sync.
   static const syncKinds = '/strap/sync';
 
+  /// Strap › Band alerts, opened from the You settings list.
+  static const bandAlerts = '/strap/band-alerts';
+
+  /// Strap › Allowed apps, opened from Band alerts.
+  static const allowedApps = '/strap/band-alerts/apps';
+
+  /// Strap › Y5 WhatsApp pattern, opened from an Allowed apps wave. The
+  /// package to edit rides as a route argument.
+  static const bandAlertAppPattern = '/strap/band-alerts/app-pattern';
+
+  /// Strap › Y6 Call pattern, opened from the Band alerts call pattern row.
+  static const bandAlertCallPattern = '/strap/band-alerts/call-pattern';
+
   /// Strap › Battery, opened from the Strap page Battery entry.
   static const strapBattery = '/strap/battery';
+
+  /// Strap › Alarms, opened from the Strap page Alarms entry.
+  static const strapAlarms = '/strap/alarms';
+
+  /// Strap › Wear, opened from the Strap page Wear entry.
+  static const strapWear = '/strap/wear';
+
+  /// Strap › Heart-rate alerts, opened from the Strap page HR alerts entry.
+  static const strapHrAlerts = '/strap/hr-alerts';
+
+  /// Strap › Off-body reminder, opened from the Strap page Off-body entry.
+  static const strapOffBody = '/strap/off-body';
+
+  /// Strap › Phone alert options: quiet hours and the calls switch.
+  static const phoneAlertOptions = '/strap/phone-alerts';
+
+  /// Strap › Phone alert options › Call buzz: style and length.
+  static const callBuzz = '/strap/phone-alerts/call-buzz';
+
+  /// Strap › Phone alert options › Buzz patterns: app buzz presets.
+  static const buzzPatterns = '/strap/phone-alerts/patterns';
 
   /// Strap › Sync failures: the first sync stopped because the strap link
   /// dropped during setup.
@@ -93,14 +127,15 @@ abstract final class Routes {
 
   /// You & settings › Updates, opened from Strap › About (ticket 075).
   static const updates = '/you/settings/updates';
-  static const settingsLogs = '/settings/logs';
-  static const settingsDiagnostics = '/settings/diagnostics';
+
+  /// Strap › Diagnostics (Y10), opened from the You menu and Logs.
+  static const settingsDiagnostics = '/strap/diagnostics';
+
+  /// Strap › Logs (Y11), opened from the You menu and Diagnostics.
+  static const settingsLogs = '/strap/logs';
+
+  /// Strap › About (Y12), opened from the You menu and the Settings hub.
   static const settingsAbout = '/settings/about';
-  static const settingsBandAlerts = '/settings/band-alerts';
-  static const settingsBandAlertsApps = '/settings/band-alerts/apps';
-  static const settingsBandAlertsCallPattern =
-      '/settings/band-alerts/call-pattern';
-  static const settingsBandAlertsAppPattern = '/settings/band-alerts/pattern';
 
   static const setupAboutYou = '/setup/about-you';
   static const setupBluetooth = '/setup/bluetooth';

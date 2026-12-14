@@ -41,6 +41,7 @@ class YouMenuCard extends StatelessWidget {
             valueDotColor: band.dot,
             valueDotOutlined: band.outlined,
             first: true,
+            onTap: () => Get.toNamed<void>(Routes.bandAlerts),
           ),
           TdListRow(
             icon: TdIcons.cloud,
@@ -65,12 +66,21 @@ class YouMenuCard extends StatelessWidget {
                 : null,
             onTap: () => Get.toNamed<void>(Routes.authKey),
           ),
-          const TdListRow(
+          TdListRow(
             icon: TdIcons.stethoscope,
             label: YouCopy.diagnostics,
+            onTap: () => Get.toNamed<void>(Routes.settingsDiagnostics),
           ),
-          const TdListRow(icon: TdIcons.scrollText, label: YouCopy.logs),
-          const TdListRow(icon: TdIcons.info, label: YouCopy.about),
+          TdListRow(
+            icon: TdIcons.scrollText,
+            label: YouCopy.logs,
+            onTap: () => Get.toNamed<void>(Routes.settingsLogs),
+          ),
+          TdListRow(
+            icon: TdIcons.info,
+            label: YouCopy.about,
+            onTap: () => Get.toNamed<void>(Routes.settingsAbout),
+          ),
         ],
       ),
     );

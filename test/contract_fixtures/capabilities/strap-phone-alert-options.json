@@ -1,0 +1,16 @@
+{
+  "quietHours": { "enabled": true, "from": "22:30", "to": "07:00" },
+  "callsToo": false,
+  "callBuzz": { "length": "10s", "pulsed": true },
+  "appBuzz": {
+    "preset": "double",
+    "presets": {
+      "single": [300],
+      "double": [300, 600, 300],
+      "triple": [300, 600, 300, 600, 300],
+      "long": [1200]
+    },
+    "customOnMs": 300,
+    "customOffMs": 600
+  }
+}

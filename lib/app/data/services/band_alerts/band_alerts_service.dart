@@ -76,6 +76,15 @@ class BandAlertsAppPatterns {
     unawaited(_bootstrap());
   }
 
+  Future<void>? _loading;
+
+  /// Starts the load if needed and waits for it; a failure is rethrown and
+  /// the next call tries again.
+  Future<void> ensureLoaded() {
+    start();
+    return _loading ??= _bootstrap().whenComplete(() => _loading = null);
+  }
+
   Future<void> _bootstrap() async {
     final loaded = await _storage.load();
     patterns.value = Map<String, VibrationPattern>.unmodifiable(loaded);
@@ -113,6 +122,15 @@ class BandAlertsCallPattern {
     if (_started) return;
     _started = true;
     unawaited(_bootstrap());
+  }
+
+  Future<void>? _loading;
+
+  /// Starts the load if needed and waits for it; a failure is rethrown and
+  /// the next call tries again.
+  Future<void> ensureLoaded() {
+    start();
+    return _loading ??= _bootstrap().whenComplete(() => _loading = null);
   }
 
   Future<void> _bootstrap() async {

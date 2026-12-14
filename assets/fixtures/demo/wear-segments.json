@@ -1,0 +1,11 @@
+{
+  "dayKey": "@D0",
+  "wornMin": 1240,
+  "partial": false,
+  "thresholdMin": 1080,
+  "segments": [
+    { "start": "00:00", "end": "07:00", "state": "worn" },
+    { "start": "07:00", "end": "08:05", "state": "off" },
+    { "start": "08:05", "end": "22:00", "state": "worn" }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "slots": [
+    {
+      "id": "slot-1",
+      "time": "06:30",
+      "daysMask": "1111100",
+      "enabled": true
+    },
+    {
+      "id": "slot-2",
+      "time": "08:00",
+      "daysMask": "0000011",
+      "enabled": true
+    },
+    {
+      "id": "slot-3",
+      "time": "14:20",
+      "daysMask": "1010000",
+      "enabled": false
+    }
+  ]
+}
