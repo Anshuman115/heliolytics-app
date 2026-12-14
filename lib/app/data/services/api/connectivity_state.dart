@@ -24,6 +24,13 @@ class ConnectivityState extends GetxService {
     savedCopyAt.value = savedAt;
   }
 
+  /// Marks that the latest reply is the profile kept on the phone, which has no
+  /// save time.
+  void markPhoneCopy() {
+    offline.value = true;
+    savedCopyAt.value = null;
+  }
+
   /// Marks that the latest reply came from the server.
   void markNetworkReply() {
     offline.value = false;

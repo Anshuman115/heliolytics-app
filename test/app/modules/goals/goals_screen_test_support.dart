@@ -82,7 +82,9 @@ class GoalsScreen {
     bool pending = false,
     bool fails = false,
     bool captured = false,
+    bool savedCopy = false,
   }) {
+    if (savedCopy) connectivity.markSavedCopy(DateTime.utc(2026, 12, 3, 5));
     if (pending) {
       when(() => service.fetch()).thenAnswer((_) => Completer<Goals>().future);
     } else if (fails) {
@@ -95,7 +97,7 @@ class GoalsScreen {
     } else {
       when(() => service.fetch()).thenAnswer((_) async => value ?? goals());
     }
-    controller = GoalsController(goals: service);
+    controller = GoalsController(goals: service, connectivity: connectivity);
     Get.put<GoalsController>(controller);
     if (captured) {
       controller.goals.value = value ?? goals();
@@ -106,6 +108,7 @@ class GoalsScreen {
   }
 
   final MockGoalsService service = MockGoalsService();
+  final ConnectivityState connectivity = ConnectivityState();
   late final GoalsController controller;
 
   Widget view() => const GoalsView();
@@ -160,9 +163,9 @@ class BestsScreen {
     );
     if (savedCopyAt != null) connectivity.markSavedCopy(savedCopyAt);
     if (bestKind != null) {
-      when(() => rewardsService.fetchBest(bestKind)).thenAnswer(
-        (_) async => bestValue ?? PersonalBest(kind: bestKind),
-      );
+      when(
+        () => rewardsService.fetchBest(bestKind),
+      ).thenAnswer((_) async => bestValue ?? PersonalBest(kind: bestKind));
     }
     controller = GoalsAndBestsController(
       rewards: rewardsService,

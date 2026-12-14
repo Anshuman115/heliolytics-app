@@ -17,7 +17,10 @@ enum TdBannerTone { card, accent }
 /// a 42 px tile, a 15 px title and a 12 px subtitle, with no action.
 /// [notice] is the short edge strip the Today battery-low and offline banners
 /// sit under.
-enum TdBannerSize { regular, compact, problem, problemCard, notice }
+/// [offline] is the 68 px "You're offline / Showing saved copy" strip the
+/// settings pages and sheets draw: 12 padding, a 44 px tile, a 14 px title and
+/// an 11 px caption.
+enum TdBannerSize { regular, compact, problem, problemCard, notice, offline }
 
 /// The problem strip at the top of a screen: an accent icon tile, a title over
 /// a caption, and an action pill.
@@ -60,6 +63,7 @@ class TdBanner extends StatelessWidget {
     final problem = size == TdBannerSize.problem;
     final problemCard = size == TdBannerSize.problemCard;
     final notice = size == TdBannerSize.notice;
+    final offline = size == TdBannerSize.offline;
     final accent = tone == TdBannerTone.accent;
     final background = accent ? colors.ac : colors.card;
     final titleColor = accent ? colors.onac : colors.ink;
@@ -70,9 +74,11 @@ class TdBanner extends StatelessWidget {
     final actionTextColor =
         actionColor ??
         (actionAccent ? colors.onac : (accent ? colors.card : colors.bg));
-    final tile = notice ? 36.0 : (compact ? 34.0 : (problem ? 44.0 : 42.0));
+    final tile = notice
+        ? 36.0
+        : (compact ? 34.0 : (problem || offline ? 44.0 : 42.0));
     return Container(
-      padding: problemCard
+      padding: problemCard || offline
           ? const EdgeInsets.all(TdSize.sp12)
           : EdgeInsets.symmetric(
               vertical: notice
@@ -90,7 +96,7 @@ class TdBanner extends StatelessWidget {
           radius ??
               (notice
                   ? TdSize.rButton
-                  : (compact || problem || problemCard
+                  : (compact || problem || problemCard || offline
                         ? TdSize.r22
                         : TdSize.r24)),
         ),
@@ -142,7 +148,9 @@ class TdBanner extends StatelessWidget {
                         ? 17 / TdSize.fsLabel
                         : (problem
                               ? 20 / TdSize.fsTitleSm
-                              : (problemCard ? 19 / TdSize.fsBodyLg : null)),
+                              : (problemCard
+                                    ? 19 / TdSize.fsBodyLg
+                                    : (offline ? 18 / TdSize.fsBody : null))),
                   ),
                 ),
                 SizedBox(
@@ -161,7 +169,7 @@ class TdBanner extends StatelessWidget {
                               : TdSize.fsCaption),
                     fontWeight: TdWeight.fwRegular,
                     color: subtitleColor,
-                    height: notice
+                    height: notice || offline
                         ? 14 / TdSize.fsCaption
                         : (compact
                               ? 13 / TdSize.fsXs

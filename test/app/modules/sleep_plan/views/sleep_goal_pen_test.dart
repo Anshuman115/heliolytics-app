@@ -47,5 +47,7 @@ void main() {
     '01-need-from-age': () => _sheet(SleepGoalFixture.needFromAge()),
     '02-saved': _plan,
     '03-save-failed': () => _sheet(SleepGoalFixture.failed()),
+    '04-offline': () => _sheet(SleepGoalFixture.offline()),
+    '05-load-failed': () => _sheet(SleepGoalFixture.loadFailed()),
   });
 }

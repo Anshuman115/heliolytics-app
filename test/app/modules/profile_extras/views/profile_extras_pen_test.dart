@@ -11,6 +11,7 @@ import '../profile_extras_test_support.dart';
 Widget _frame({
   bool loading = false,
   bool failed = false,
+  bool offline = false,
   bool betaBlockers = false,
   bool pregnant = false,
   String? level,
@@ -20,6 +21,7 @@ Widget _frame({
   ProfileExtrasPenFixture().put(
     loading: loading,
     failed: failed,
+    offline: offline,
     betaBlockers: betaBlockers,
     pregnant: pregnant,
     level: level,
@@ -48,5 +50,7 @@ void main() {
       saveStatus: ProfileExtrasSaveStatus.failed,
     ),
     '05-loading': () => _frame(loading: true),
+    '06-offline': () => _frame(offline: true),
+    '07-load-failed': () => _frame(failed: true),
   });
 }

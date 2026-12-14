@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/modules/profile_edit/controllers/profile_edit_controller.dart';
@@ -38,6 +39,7 @@ class ProfileEditFixture {
     this.details,
     this.pending = false,
     this.failing = false,
+    this.savedCopy = false,
   });
 
   factory ProfileEditFixture.filled() =>
@@ -52,9 +54,17 @@ class ProfileEditFixture {
   /// The failed load.
   factory ProfileEditFixture.failed() => ProfileEditFixture._(failing: true);
 
+  /// The served profile is the saved copy: the phone could not reach the
+  /// server.
+  factory ProfileEditFixture.offline() =>
+      ProfileEditFixture._(details: filledProfileDetails(), savedCopy: true);
+
   final UserProfileDetails? details;
   final bool pending;
   final bool failing;
+  final bool savedCopy;
+
+  final ConnectivityState connectivity = ConnectivityState();
 
   final MockProfileService profile = MockProfileService();
   final MockUserProfileStorage storage = MockUserProfileStorage();
@@ -77,9 +87,13 @@ class ProfileEditFixture {
     } else {
       when(() => profile.fetchProfile()).thenAnswer((_) async => details!);
     }
+    if (savedCopy) {
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
+    }
     final controller = ProfileEditController(
       profile: profile,
       storage: storage,
+      connectivity: connectivity,
     );
     Get.put(controller);
     return controller;
@@ -100,9 +114,13 @@ class ProfileEditPenFixture {
     final controller = ProfileEditController(
       profile: profile,
       storage: storage,
+      connectivity: ConnectivityState(),
     );
     Get.put(controller);
-    controller.loadStatus.value = LoadStatus.ready;
+    controller.loadStatus.value = state == ProfileEditState.loadFailed
+        ? LoadStatus.failed
+        : LoadStatus.ready;
+    controller.offline.value = state == ProfileEditState.offline;
     controller.saveStatus.value = switch (state) {
       ProfileEditState.saving => ProfileSaveStatus.saving,
       ProfileEditState.cloudSaveFailed => ProfileSaveStatus.cloudSaveFailed,
@@ -140,6 +158,8 @@ class ProfileEditPenFixture {
       case ProfileEditState.badWeight:
         controller.weight.value = '400';
       case ProfileEditState.filled:
+      case ProfileEditState.offline:
+      case ProfileEditState.loadFailed:
       case ProfileEditState.empty:
       case ProfileEditState.saving:
       case ProfileEditState.cloudSaveFailed:

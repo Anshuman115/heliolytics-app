@@ -8,6 +8,8 @@ import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -84,6 +86,7 @@ class PreferencesFixture {
     required this.day,
     required this.section,
     required this.saveStatus,
+    required this.connectivity,
   });
 
   final ProfileService profile;
@@ -95,6 +98,7 @@ class PreferencesFixture {
   final String day;
   final PreferencesSection? section;
   final PreferencesSaveStatus? saveStatus;
+  final ConnectivityState connectivity;
 
   static PreferencesFixture _base({
     UserProfileDetails details = metricProfile,
@@ -103,10 +107,26 @@ class PreferencesFixture {
     PreferencesSaveStatus? saveStatus,
     List<DayMetric> week = const [],
     bool pendingProfile = false,
+    bool failingProfile = false,
+    bool savedCopy = false,
+    bool phoneCopy = false,
   }) {
+    final connectivity = ConnectivityState();
+    if (savedCopy) {
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
+    }
     final profile = _MockProfile();
+    when(() => profile.showingPhoneCopy).thenReturn(phoneCopy.obs);
     when(() => profile.fetchProfile()).thenAnswer((_) {
       if (pendingProfile) return Completer<UserProfileDetails>().future;
+      if (failingProfile) {
+        return Future.error(
+          const ApiException(
+            type: ApiFailureType.serverError,
+            path: ProfileService.profilePath,
+          ),
+        );
+      }
       return Future.value(details);
     });
     when(
@@ -141,6 +161,7 @@ class PreferencesFixture {
       day: day,
       section: section,
       saveStatus: saveStatus,
+      connectivity: connectivity,
     );
   }
 
@@ -198,6 +219,16 @@ class PreferencesFixture {
 
   factory PreferencesFixture.loading() => _base(pendingProfile: true);
 
+  /// The served choices are the saved copy: the phone could not reach the
+  /// server.
+  factory PreferencesFixture.offline() => _base(savedCopy: true);
+
+  /// The profile read failed.
+  factory PreferencesFixture.loadFailed() => _base(failingProfile: true);
+
+  /// The read answered with the phone profile, which holds no choices.
+  factory PreferencesFixture.phoneCopy() => _base(phoneCopy: true);
+
   /// Puts the services and starts the controller, as the route binding does.
   PreferencesController put() {
     Get.put<ProfileService>(profile, permanent: true);
@@ -209,6 +240,7 @@ class PreferencesFixture {
     final controller = Get.put<PreferencesController>(
       PreferencesController(
         profile: profile,
+        connectivity: connectivity,
         metrics: metrics,
         daily: daily,
         sleep: sleep,

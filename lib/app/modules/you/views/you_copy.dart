@@ -44,6 +44,14 @@ abstract final class YouCopy {
   static const String cloudDidNotAnswer = 'Cloud did not answer';
   static const String retry = 'Retry';
 
+  // Saved copy and failed profile read.
+  static const String offlineTitle = "You're offline";
+  static const String offlineSub = 'Showing saved copy';
+  static const String profileCaption = 'PROFILE';
+  static const String noProfile = 'No profile';
+  static const String profileDidNotLoad = "Profile didn't load.";
+  static const String tryAgain = 'Try again';
+
   // Entries.
   static const String goals = 'Goals';
   static const String habitAge = 'Habit Age';

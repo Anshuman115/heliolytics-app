@@ -39,8 +39,12 @@ abstract final class ProfileExtrasCopy {
   static const String failedTitle = "Couldn't save";
   static const String failedSub = "Cloud didn't answer";
   static const String retry = 'Retry';
-  static const String couldNotLoad = "Couldn't load";
-  static const String checkConnection = 'Check your connection.';
+  static const String offlineTitle = "You're offline";
+  static const String offlineSub = 'Showing saved copy';
+  static const String detailsCaption = 'DETAILS';
+  static const String notLoaded = 'Not loaded';
+  static const String loadFailed = "Details didn't load.";
+  static const String tryAgain = 'Try again';
 
   /// The five activity levels' words, in frame order.
   static String levelWord(String value) => switch (value) {
@@ -85,10 +89,7 @@ abstract final class ProfileExtrasCopy {
     required ProfileExtrasHero hero,
     required String? level,
   }) {
-    if (state == ProfileExtrasState.loading ||
-        state == ProfileExtrasState.failed) {
-      return subReading;
-    }
+    if (state == ProfileExtrasState.loading) return subReading;
     if (state == ProfileExtrasState.saveFailed) return subNotSaved;
     return switch (hero) {
       ProfileExtrasHero.paused => subPaused,

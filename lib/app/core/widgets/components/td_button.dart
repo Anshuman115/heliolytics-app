@@ -20,6 +20,7 @@ class TdButton extends StatelessWidget {
     this.icon,
     this.kind = ButtonKind.primary,
     this.disabled = false,
+    this.dimmed = false,
     this.onPressed,
     this.height = 48,
     this.radius = TdSize.rButton,
@@ -32,6 +33,7 @@ class TdButton extends StatelessWidget {
     this.icon,
     this.kind = ButtonKind.primary,
     this.disabled = false,
+    this.dimmed = false,
     this.onPressed,
     this.height = 52,
     this.radius = TdSize.rButton,
@@ -48,6 +50,10 @@ class TdButton extends StatelessWidget {
 
   /// Draws the Pen disabled treatment: a `well` fill with `dim` content.
   final bool disabled;
+
+  /// Draws the Pen offline treatment: the button as it looks enabled, at 40 %
+  /// opacity, and no tap.
+  final bool dimmed;
   final VoidCallback? onPressed;
 
   @override
@@ -57,9 +63,9 @@ class TdButton extends StatelessWidget {
     final content = disabled
         ? colors.dim
         : (primary ? colors.onac : colors.ink);
-    return GestureDetector(
+    final button = GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: disabled ? null : onPressed,
+      onTap: disabled || dimmed ? null : onPressed,
       child: Container(
         width: double.infinity,
         height: height,
@@ -94,6 +100,6 @@ class TdButton extends StatelessWidget {
         ),
       ),
     );
+    return dimmed ? Opacity(opacity: 0.4, child: button) : button;
   }
 }
-

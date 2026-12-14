@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -181,5 +182,68 @@ void main() {
     expect(find.text('Goals not saved'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
+  });
+
+  testWidgets(
+    'the saved copy shows the banner and disables Save and the steppers',
+    (tester) async {
+      final screen = await _pump(tester, GoalsScreen(savedCopy: true));
+
+      expect(screen.controller.pageState, GoalsPageState.offline);
+      expect(find.text("You're offline"), findsOneWidget);
+      expect(find.text('Showing saved copy'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Goals'), findsOneWidget);
+      expect(find.text('11,000'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      final save = tester.widget<TdButton>(
+        find.widgetWithText(TdButton, 'Save'),
+      );
+      expect(save.dimmed, isTrue);
+
+      await tester.tap(find.byIcon(TdIcons.plus).first);
+      await tester.pumpAndSettle();
+
+      expect(screen.controller.draft, isEmpty);
+      expect(screen.controller.editing.value, isNull);
+      expect(find.text('11,000'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      verifyNever(() => screen.service.update(any()));
+
+      screen.connectivity.markNetworkReply();
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(screen.controller.pageState, GoalsPageState.set);
+      expect(find.text("You're offline"), findsNothing);
+      await tester.tap(find.byIcon(TdIcons.plus).first);
+      await tester.pumpAndSettle();
+      expect(screen.controller.draft[GoalKind.steps], 11500);
+    },
+  );
+
+  testWidgets('a failed read draws only the title, the card and Try again', (
+    tester,
+  ) async {
+    final screen = await _pump(tester, GoalsScreen(fails: true));
+
+    expect(screen.controller.pageState, GoalsPageState.failed);
+    expect(find.text('Goals'), findsOneWidget);
+    expect(find.text('GOALS'), findsOneWidget);
+    expect(find.text('Not loaded'), findsOneWidget);
+    expect(find.text('Goals didn\u2019t load.'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Save'), findsNothing);
+    expect(find.text('Cancel'), findsNothing);
+    expect(find.text('Steps'), findsNothing);
+
+    when(() => screen.service.fetch()).thenAnswer((_) async => goals());
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.pageState, GoalsPageState.set);
+    expect(find.text('Not loaded'), findsNothing);
+    expect(find.text('Steps'), findsOneWidget);
   });
 }

@@ -14,6 +14,7 @@ import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/profile_edit/controllers/profile_edit_controller.dart';
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_copy.dart';
@@ -232,10 +233,12 @@ void main() {
   testWidgets('the extras row opens Profile extras', (tester) async {
     ProfileEditFixture.filled().put();
     final extras = MockProfileService();
+    when(() => extras.showingPhoneCopy).thenReturn(false.obs);
     when(
       () => extras.fetchProfile(),
     ).thenAnswer((_) async => const UserProfileDetails());
     Get.put<ProfileService>(extras);
+    Get.put<ConnectivityState>(ConnectivityState());
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 760);
     addTearDown(tester.view.reset);
@@ -260,5 +263,62 @@ void main() {
 
     expect(Get.currentRoute, Routes.profileExtras);
     expect(find.byType(ProfileExtrasView), findsOneWidget);
+  });
+
+  testWidgets('the offline frame banners the saved copy and disables Save', (
+    tester,
+  ) async {
+    final fixture = ProfileEditFixture.offline();
+    final controller = await _pump(tester, fixture);
+
+    expect(controller.state, ProfileEditState.offline);
+    expect(find.text("You're offline"), findsOneWidget);
+    expect(find.text('Showing saved copy'), findsOneWidget);
+    expect(find.text(ProfileEditCopy.retry), findsOneWidget);
+    expect(find.text('Anshu Tripathy'), findsOneWidget);
+    final save = tester.widget<TdButton>(
+      find.widgetWithText(TdButton, ProfileEditCopy.save),
+    );
+    expect(save.dimmed, isTrue);
+
+    await tester.tap(find.text(ProfileEditCopy.save));
+    await tester.pumpAndSettle();
+
+    verifyNever(() => fixture.storage.saveProfile(any()));
+    verifyNever(() => fixture.profile.submitProfile(any()));
+
+    fixture.connectivity.markNetworkReply();
+    await tester.tap(find.text(ProfileEditCopy.retry));
+    await tester.pumpAndSettle();
+
+    expect(controller.state, ProfileEditState.filled);
+    expect(find.text("You're offline"), findsNothing);
+  });
+
+  testWidgets('a failed load draws only the card and Try again reads again', (
+    tester,
+  ) async {
+    final fixture = ProfileEditFixture.failed();
+    final controller = await _pump(tester, fixture);
+
+    expect(controller.state, ProfileEditState.loadFailed);
+    expect(find.text(ProfileEditCopy.title), findsOneWidget);
+    expect(find.text(ProfileEditCopy.caption), findsOneWidget);
+    expect(find.text(ProfileEditCopy.noProfile), findsOneWidget);
+    expect(find.text(ProfileEditCopy.loadFailed), findsOneWidget);
+    expect(find.text(ProfileEditCopy.tryAgain), findsOneWidget);
+    expect(find.text(ProfileEditCopy.extras), findsOneWidget);
+    expect(find.text(ProfileEditCopy.nameLabel), findsNothing);
+    expect(find.text(ProfileEditCopy.save), findsNothing);
+
+    when(
+      () => fixture.profile.fetchProfile(),
+    ).thenAnswer((_) async => filledProfileDetails());
+    await tester.tap(find.text(ProfileEditCopy.tryAgain));
+    await tester.pumpAndSettle();
+
+    expect(controller.state, ProfileEditState.filled);
+    expect(find.text(ProfileEditCopy.loadFailed), findsNothing);
+    expect(find.text('Anshu Tripathy'), findsOneWidget);
   });
 }

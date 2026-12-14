@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/modules/goals/controllers/goals_controller.dart';
 
 import '../goals_test_support.dart';
@@ -23,6 +25,7 @@ GoalTargets _merged(Map<GoalKind, int> changes) {
 
 void main() {
   late MockGoalsService service;
+  late ConnectivityState connectivity;
 
   setUpAll(() {
     registerFallbackValue(
@@ -39,9 +42,11 @@ void main() {
 
   setUp(() {
     service = MockGoalsService();
+    connectivity = ConnectivityState();
   });
 
-  GoalsController newController() => GoalsController(goals: service);
+  GoalsController newController() =>
+      GoalsController(goals: service, connectivity: connectivity);
 
   Future<GoalsController> loaded(Goals goals) async {
     when(() => service.fetch()).thenAnswer((_) async => goals);
@@ -422,5 +427,123 @@ void main() {
 
     expect(await controller.save(), isFalse);
     verifyNever(() => service.update(any()));
+  });
+
+  group('offline and failed reads', () {
+    test('a saved copy loads as offline and cannot be changed', () async {
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 3, 5));
+      final controller = await loaded(goals());
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.offline.value, isTrue);
+      expect(controller.pageState, GoalsPageState.offline);
+      expect(controller.value(GoalKind.steps), 11000);
+      expect(controller.editable, isFalse);
+
+      controller.openEditor(GoalKind.steps);
+      controller.step(GoalKind.steps, 1);
+      controller.setValue(GoalKind.steps, 12000);
+      controller.useSuggestion(GoalKind.activeKcal);
+
+      expect(controller.editing.value, isNull);
+      expect(controller.draft, isEmpty);
+      expect(controller.canSave, isFalse);
+      expect(await controller.save(), isFalse);
+      expect(await controller.useThese(), isFalse);
+      verifyNever(() => service.update(any()));
+    });
+
+    test('a read from the server is not offline', () async {
+      final controller = await loaded(goals());
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.editable, isTrue);
+      expect(controller.pageState, GoalsPageState.set);
+    });
+
+    for (final failure in <String, Object>{
+      'a 404': const ApiException(
+        type: ApiFailureType.notFound,
+        path: '/api/goals',
+        statusCode: 404,
+      ),
+      'a 405': const ApiException(
+        type: ApiFailureType.clientError,
+        path: '/api/goals',
+        statusCode: 405,
+      ),
+      'a network failure with no saved copy': DioException.connectionError(
+        requestOptions: RequestOptions(path: '/api/goals'),
+        reason: 'offline',
+      ),
+    }.entries) {
+      test('${failure.key} is a failed load, never a fallback', () async {
+        when(() => service.fetch()).thenThrow(failure.value);
+        final controller = newController();
+
+        await controller.load();
+
+        expect(controller.status.value, LoadStatus.failed);
+        expect(controller.offline.value, isFalse);
+        expect(controller.pageState, GoalsPageState.failed);
+        expect(controller.canSave, isFalse);
+      });
+    }
+
+    test('Try again after a failure loads the goals', () async {
+      when(() => service.fetch()).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/goals',
+        ),
+      );
+      final controller = newController();
+      await controller.load();
+      expect(controller.pageState, GoalsPageState.failed);
+
+      when(() => service.fetch()).thenAnswer((_) async => goals());
+      await controller.load();
+
+      expect(controller.pageState, GoalsPageState.set);
+    });
+
+    test('Retry from the saved copy loads the served goals', () async {
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 3, 5));
+      final controller = await loaded(goals());
+      expect(controller.pageState, GoalsPageState.offline);
+
+      when(() => service.fetch()).thenAnswer((_) async {
+        connectivity.markNetworkReply();
+        return goals(steps: 12000);
+      });
+      await controller.load();
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.value(GoalKind.steps), 12000);
+      expect(controller.pageState, GoalsPageState.set);
+      expect(controller.editable, isTrue);
+    });
+
+    test('a stale saved copy does not replace a newer served read', () async {
+      final first = Completer<Goals>();
+      final second = Completer<Goals>();
+      var calls = 0;
+      when(
+        () => service.fetch(),
+      ).thenAnswer((_) => (calls++ == 0 ? first : second).future);
+      final controller = newController();
+
+      final older = controller.load();
+      final newer = controller.load();
+      second.complete(goals(steps: 12000));
+      await newer;
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 3, 5));
+      first.complete(goals(steps: 9000));
+      await older;
+
+      expect(controller.value(GoalKind.steps), 12000);
+      expect(controller.offline.value, isFalse);
+      expect(controller.pageState, GoalsPageState.set);
+    });
   });
 }

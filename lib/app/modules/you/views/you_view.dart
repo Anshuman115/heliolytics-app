@@ -29,6 +29,7 @@ class YouView extends GetView<YouController> {
     final colors = context.td;
     return Obx(() {
       final banner = _banner(controller.pageState);
+      final profileFailed = controller.profileFailed;
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -43,7 +44,7 @@ class YouView extends GetView<YouController> {
                   TdSize.sp16,
                   TdSize.sp16,
                 ),
-                child: _page(context, banner),
+                child: _page(context, banner, profileFailed),
               ),
             ),
           ),
@@ -53,7 +54,11 @@ class YouView extends GetView<YouController> {
   }
 
   /// The page rows, all but the tab bar.
-  List<Widget> _rows(BuildContext context, Widget? banner) => [
+  List<Widget> _rows(
+    BuildContext context,
+    Widget? banner,
+    bool profileFailed,
+  ) => [
     TdTopBar(
       kind: TopBarKind.youSettings,
       title: YouCopy.title,
@@ -61,7 +66,17 @@ class YouView extends GetView<YouController> {
       onSettings: () => Get.toNamed<void>(Routes.settings),
     ),
     if (banner != null) banner,
-    YouProfileHero(controller: controller),
+    if (profileFailed)
+      TdLoadFailed(
+        caption: YouCopy.profileCaption,
+        title: YouCopy.noProfile,
+        message: YouCopy.profileDidNotLoad,
+        tryAgainLabel: YouCopy.tryAgain,
+        onTryAgain: controller.retryProfile,
+        spacing: TdSize.sp8,
+      )
+    else
+      YouProfileHero(controller: controller),
     YouBaselinesCard(controller: controller),
     YouRecordsCard(controller: controller),
     YouEntryPills(
@@ -82,7 +97,7 @@ class YouView extends GetView<YouController> {
 
   /// The rows scroll when they outgrow the screen, and the tab bar stays
   /// pinned at the bottom.
-  Widget _page(BuildContext context, Widget? banner) {
+  Widget _page(BuildContext context, Widget? banner, bool profileFailed) {
     final gap = banner == null ? TdSize.sp8 : TdSize.sp7;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,7 +107,7 @@ class YouView extends GetView<YouController> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: gap,
-              children: _rows(context, banner),
+              children: _rows(context, banner, profileFailed),
             ),
           ),
         ),
@@ -102,8 +117,17 @@ class YouView extends GetView<YouController> {
     );
   }
 
-  /// The setup strip Pen adds above the hero for the two blocked states.
-  static Widget? _banner(YouPageState state) => switch (state) {
+  /// The strip Pen adds above the hero: the saved copy, or the setup strip for
+  /// the two blocked states.
+  Widget? _banner(YouPageState state) => switch (state) {
+    YouPageState.offline => TdBanner(
+      icon: TdIcons.cloudOff,
+      title: YouCopy.offlineTitle,
+      subtitle: YouCopy.offlineSub,
+      actionLabel: YouCopy.retry,
+      onAction: controller.load,
+      size: TdBannerSize.offline,
+    ),
     YouPageState.bandSetup => const TdBanner(
       icon: TdIcons.bell,
       title: YouCopy.alertsNeedSetup,

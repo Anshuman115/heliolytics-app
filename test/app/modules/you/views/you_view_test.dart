@@ -12,6 +12,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_copy.dart';
 import 'package:heliolytics/app/modules/you/views/you_menu_card.dart';
@@ -358,5 +359,55 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.strap);
+  });
+
+  testWidgets('saved copies draw the banner over the saved values', (
+    tester,
+  ) async {
+    final fixture = YouFixture.offline();
+    final controller = await _pump(tester, fixture);
+
+    expect(controller.pageState, YouPageState.offline);
+    expect(find.text(YouCopy.offlineTitle), findsOneWidget);
+    expect(find.text(YouCopy.offlineSub), findsOneWidget);
+    expect(find.text(YouCopy.retry), findsOneWidget);
+    expect(find.text('Anshu'), findsOneWidget);
+    expect(find.text('BASELINES'), findsOneWidget);
+
+    fixture.connectivity.markNetworkReply();
+    await tester.tap(find.text(YouCopy.retry));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, YouPageState.bandForwarding);
+    expect(find.text(YouCopy.offlineTitle), findsNothing);
+  });
+
+  testWidgets('a failed profile replaces only the profile card', (
+    tester,
+  ) async {
+    final fixture = YouFixture.profileFailed();
+    final controller = await _pump(tester, fixture);
+
+    expect(controller.pageState, YouPageState.profileFailed);
+    expect(find.text(YouCopy.profileCaption), findsOneWidget);
+    expect(find.text(YouCopy.noProfile), findsOneWidget);
+    expect(find.text(YouCopy.profileDidNotLoad), findsOneWidget);
+    expect(find.text(YouCopy.tryAgain), findsOneWidget);
+    expect(find.text('Anshu'), findsNothing);
+    expect(find.byIcon(TdIcons.pencil), findsNothing);
+    expect(find.text('BASELINES'), findsOneWidget);
+    expect(find.text(YouCopy.records), findsOneWidget);
+    expect(find.text(YouCopy.goals), findsOneWidget);
+    expect(find.text(YouCopy.bandAlerts), findsOneWidget);
+
+    when(
+      () => fixture.mocks.profile.fetchProfile(),
+    ).thenAnswer((_) async => youProfileDetails());
+    await tester.tap(find.text(YouCopy.tryAgain));
+    await tester.pumpAndSettle();
+
+    expect(controller.profileFailed, isFalse);
+    expect(find.text(YouCopy.profileDidNotLoad), findsNothing);
+    expect(find.text('Anshu'), findsOneWidget);
   });
 }
