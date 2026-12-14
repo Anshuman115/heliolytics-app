@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/relative_time.dart';
 import 'package:heliolytics/app/data/models/strap_hr_alerts.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
@@ -25,6 +26,9 @@ enum StrapHrAlertsPageState {
   strapOffline,
 }
 
+/// The irregular rhythm switch's four drawn states.
+enum AfRowState { off, on, sending, failed }
+
 /// Strap › Heart-rate alerts: the low and high bpm thresholds and the
 /// measuring interval, saved to the strap.
 ///
@@ -37,10 +41,12 @@ class StrapHrAlertsController extends GetxController {
     required StrapHrAlertsService hrAlerts,
     required BandSessionService band,
     required SyncOrchestratorService sync,
+    required AfMonitoringService afMonitoring,
     DateTime Function()? now,
   }) : _hrAlerts = hrAlerts,
        _band = band,
        _sync = sync,
+       _af = afMonitoring,
        _now = now ?? DateTime.now;
 
   static const String _logTag = 'hr_alerts';
@@ -48,6 +54,7 @@ class StrapHrAlertsController extends GetxController {
   final StrapHrAlertsService _hrAlerts;
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
+  final AfMonitoringService _af;
   final DateTime Function() _now;
 
   /// The settings read from the strap; null until they read.
@@ -80,6 +87,13 @@ class StrapHrAlertsController extends GetxController {
   /// True while the measuring interval sheet is open.
   final RxBool intervalSheetOpen = false.obs;
 
+  /// True while an irregular rhythm write runs.
+  final RxBool afSending = false.obs;
+
+  /// True when the last irregular rhythm write failed; cleared by the next
+  /// toggle and by a page load.
+  final RxBool afFailed = false.obs;
+
   /// True while a connect from the offline banner runs.
   final RxBool connecting = false.obs;
 
@@ -98,6 +112,7 @@ class StrapHrAlertsController extends GetxController {
   /// replaces a newer one.
   Future<void> load() async {
     final generation = ++_generation;
+    afFailed.value = false;
     status.value = LoadStatus.loading;
     try {
       final read = await _hrAlerts.fetch();
@@ -121,6 +136,38 @@ class StrapHrAlertsController extends GetxController {
         error: error,
       );
       status.value = LoadStatus.failed;
+    }
+  }
+
+  /// The irregular rhythm row's state. The switch shows the stored value;
+  /// a failed write leaves it unchanged. It does not depend on the save flow.
+  AfRowState get afRowState {
+    if (afSending.value) return AfRowState.sending;
+    if (afFailed.value) return AfRowState.failed;
+    return _af.enabled.value ? AfRowState.on : AfRowState.off;
+  }
+
+  /// The stored switch value, which the switch draws in every row state.
+  bool get afOn => _af.enabled.value;
+
+  /// Sends the opposite of the stored switch value to the strap. A tap while
+  /// a write runs is ignored. A failure keeps the stored value and marks the
+  /// failed state.
+  Future<void> toggleAf() async {
+    if (afSending.value) return;
+    afSending.value = true;
+    afFailed.value = false;
+    try {
+      await _af.setEnabled(!afOn);
+    } catch (error) {
+      AppLogger.instance.log(
+        'Irregular rhythm write failed',
+        tag: _logTag,
+        error: error,
+      );
+      afFailed.value = true;
+    } finally {
+      afSending.value = false;
     }
   }
 

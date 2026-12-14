@@ -170,4 +170,39 @@ void main() {
       });
     });
   }
+
+  // Ticket 124: the four AF types go through the same path as every other
+  // type, each from its own cursor, and their START reply is kept.
+  for (final (code, cursor) in [
+    (0x08, DateTime.utc(2026, 7, 1, 1)),
+    (0x0B, DateTime.utc(2026, 7, 2, 2)),
+    (0x11, DateTime.utc(2026, 7, 3, 3)),
+    (0x1E, DateTime.utc(2026, 7, 4, 4)),
+  ]) {
+    test('AF type 0x${code.toRadixString(16)} asks from its own cursor and '
+        'keeps the START reply', () {
+      fakeAsync((async) {
+        final sent = <List<int>>[];
+        final engine = TypeSyncEngine((cmd) async => sent.add(cmd));
+        final fetched = _capture(
+          engine.fetchType(code, cursor, timeout: const Duration(hours: 1)),
+        );
+        async.flushMicrotasks();
+
+        expect(sent.single[1], code);
+        final header = DateTime.utc(2026, 7, 5, 5);
+        engine.onControl(_start(8, header, expansion: const [0x00, 0x7f]));
+        engine.onData(Uint8List.fromList([0, 1, 2, 3, 4, 5, 6, 7, 8]));
+        engine.onControl(_completion([1, 2, 3, 4, 5, 6, 7, 8]));
+        async.elapse(_window);
+        async.flushMicrotasks();
+
+        final anchor = fetched()!.roundSegments.single;
+        expect(anchor.status, 0x01);
+        expect(anchor.size, 8);
+        expect(anchor.headerTime, header);
+        expect(anchor.expansionHex, '007f');
+      });
+    });
+  }
 }

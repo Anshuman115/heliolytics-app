@@ -26,6 +26,7 @@ abstract final class StrapHrAlertsCopy {
   static const String below = 'Below';
 
   static const String measuring = 'Measuring';
+  static const String irregularRhythm = 'Irregular rhythm monitoring';
   static const String measuringCaption = 'MEASURING';
   static const String alertsNeed = 'Alerts need Continuous or 1 min.';
   static const String heartRateStillLogs = 'Heart rate still logs.';
