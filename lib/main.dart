@@ -39,6 +39,7 @@ import 'package:heliolytics/app/data/services/strap/battery/battery_history_serv
 import 'package:heliolytics/app/data/services/strap/wear/strap_wear_contact_service.dart';
 import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/app/data/services/strap/battery/strap_battery_reminder_service.dart';
+import 'package:heliolytics/app/data/services/strap/firmware/strap_firmware_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/core/secure_store/secure_key_store.dart';
@@ -159,6 +160,7 @@ Future<void> main() async {
   Get.put(SleepService(apiConfig), permanent: true);
   Get.put(BatteryHistoryService(apiConfig), permanent: true);
   Get.put(StrapBatteryReminderService(apiConfig), permanent: true);
+  Get.put(StrapFirmwareService(apiConfig), permanent: true);
   Get.put(WearSegmentsService(apiConfig), permanent: true);
   Get.put(StrapWearContactService(apiConfig), permanent: true);
   Get.put(ActivitiesService(apiConfig), permanent: true);

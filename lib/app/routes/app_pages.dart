@@ -79,6 +79,8 @@ import 'package:heliolytics/app/modules/strap_wear/bindings/strap_wear_binding.d
 import 'package:heliolytics/app/modules/strap_wear/views/strap_wear_view.dart';
 import 'package:heliolytics/app/modules/strap_hr_alerts/bindings/strap_hr_alerts_binding.dart';
 import 'package:heliolytics/app/modules/strap_hr_alerts/views/strap_hr_alerts_view.dart';
+import 'package:heliolytics/app/modules/manage_strap/bindings/manage_strap_binding.dart';
+import 'package:heliolytics/app/modules/manage_strap/views/manage_strap_view.dart';
 import 'package:heliolytics/app/modules/strap_off_body/bindings/strap_off_body_binding.dart';
 import 'package:heliolytics/app/modules/strap_off_body/views/strap_off_body_view.dart';
 import 'package:heliolytics/app/modules/sync_kinds/views/sync_kinds_view.dart';
@@ -230,6 +232,11 @@ abstract final class AppPages {
       Routes.strapOffBody,
       () => const StrapOffBodyView(),
       binding: StrapOffBodyBinding(),
+    ),
+    _page(
+      Routes.manageStrap,
+      () => const ManageStrapView(),
+      binding: ManageStrapBinding(),
     ),
     _page(
       Routes.strapActions,
