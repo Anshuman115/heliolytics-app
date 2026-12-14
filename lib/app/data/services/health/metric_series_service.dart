@@ -106,8 +106,9 @@ class MetricSeriesService extends ApiService {
       query: {
         'from': dayKey,
         'to': dayKey,
-        if (detailFrom != null) 'detailFrom': detailFrom.toIso8601String(),
-        if (detailTo != null) 'detailTo': detailTo.toIso8601String(),
+        if (detailFrom != null)
+          'detailFrom': detailFrom.toUtc().toIso8601String(),
+        if (detailTo != null) 'detailTo': detailTo.toUtc().toIso8601String(),
       },
     );
     return parseModel(path, () {

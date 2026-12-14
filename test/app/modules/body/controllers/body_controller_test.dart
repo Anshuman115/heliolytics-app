@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/data/models/hr_detail.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
@@ -289,5 +292,30 @@ void main() {
       ),
     ).called(1);
     expect(controller.pageState, BodyPageState.latest);
+  });
+
+  test('a stale detail reply never replaces a newer one', () async {
+    final fixture = BodyFixture()..hrDetail();
+    final controller = fixture.put();
+    await pumpEventQueue();
+    final first = Completer<HrDetail>();
+    final second = Completer<HrDetail>();
+    var calls = 0;
+    when(
+      () => fixture.seriesService.fetchHrDetail(
+        bodyDay,
+        detailFrom: any(named: 'detailFrom'),
+        detailTo: any(named: 'detailTo'),
+      ),
+    ).thenAnswer((_) => (calls++ == 0 ? first : second).future);
+
+    final older = controller.openDetailAt(_at(10, 20));
+    final newer = controller.closeDetail();
+    second.complete(const HrDetail(latest: HrReading(bpm: 70)));
+    await newer;
+    first.complete(const HrDetail(latest: HrReading(bpm: 99)));
+    await older;
+
+    expect(controller.detail.value?.latest?.bpm, 70);
   });
 }
