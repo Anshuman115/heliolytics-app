@@ -38,9 +38,6 @@ class ProfileService extends ApiService {
 
   static const String profilePath = '/api/profile';
 
-  /// The route fixture that stands in while `GET /api/profile` answers 404.
-  static const String fixture = 'profile';
-
   /// True while the profile on screen is the phone copy, because the last
   /// read could not reach the server. Any later live reply clears it.
   final RxBool showingPhoneCopy = false.obs;
@@ -53,13 +50,12 @@ class ProfileService extends ApiService {
   /// authoritative: a 200 with every field null is an empty profile, and any
   /// other failure is rethrown. Only when the phone cannot reach the server
   /// does the profile saved on the phone stand in, and with no phone profile
-  /// the network error is rethrown. A bare 404 still returns the bundled
-  /// fixture until the server serves the route.
+  /// the network error is rethrown. A 404 or 405 is an error like any other.
   Future<UserProfileDetails> fetchProfile() async {
     final read = ++_reads;
     final Map<String, dynamic> data;
     try {
-      data = await getJsonObjectOrFixture(profilePath, fixture: fixture);
+      data = await getJsonObject(profilePath);
     } on DioException catch (error) {
       if (!_networkFailure(error)) rethrow;
       final phone = await _phone.readProfile();

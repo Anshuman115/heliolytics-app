@@ -57,20 +57,21 @@ void main() {
       expect(goals.isSet, isTrue);
     });
 
-    test('a 404 without a body reads the route fixture', () async {
-      final dio = _dio();
-      DioAdapter(
-        dio: dio,
-      ).onGet('$_baseUrl/api/goals', (server) => server.reply(404, null));
+    for (final status in [404, 405]) {
+      test('a $status without a body is an error, not a fixture', () async {
+        final dio = _dio();
+        DioAdapter(
+          dio: dio,
+        ).onGet('$_baseUrl/api/goals', (server) => server.reply(status, null));
 
-      final goals = await _service(dio).fetch();
-
-      expect(goals.steps, 11000);
-      expect(goals.sleepMin, 465);
-      expect(goals.limit(GoalKind.steps).max, 50000);
-      expect(goals.suggestion(GoalKind.steps), 11000);
-      expect(goals.suggestion(GoalKind.activeKcal), isNull);
-    });
+        await expectLater(
+          _service(dio).fetch(),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', status),
+          ),
+        );
+      });
+    }
 
     test('a server error is not replaced by the fixture', () async {
       final dio = _dio();
@@ -410,7 +411,7 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = ['assets/fixtures/routes/goals.json'];
+const _assets = ['assets/fixtures/demo/goals.json'];
 
 class _MemoryBundle extends CachingAssetBundle {
   _MemoryBundle(this.values);

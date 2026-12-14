@@ -128,38 +128,42 @@ void main() {
       expect(day.segments.single.end, '24:00');
     });
 
-    test('a 404 without a code reads the route fixture', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl/api/wear-segments?date=2026-12-06',
-        (server) => server.reply(404, null),
+    for (final status in [404, 405]) {
+      test('a $status without a body is an error, not a fixture', () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          '$_baseUrl/api/wear-segments?date=2026-12-06',
+          (server) => server.reply(status, null),
+        );
+
+        await expectLater(
+          _service(dio).fetch(date: '2026-12-06'),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', status),
+          ),
+        );
+      });
+    }
+
+    for (final status in [404, 405]) {
+      test(
+        'a range $status without a body is an error, not a fixture',
+        () async {
+          final dio = _dio();
+          DioAdapter(dio: dio).onGet(
+            '$_baseUrl/api/wear-segments?from=2026-12-05&to=2026-12-07',
+            (server) => server.reply(status, null),
+          );
+
+          await expectLater(
+            _service(dio).fetchRange(from: '2026-12-05', to: '2026-12-07'),
+            throwsA(
+              isA<ApiException>().having((e) => e.statusCode, 'status', status),
+            ),
+          );
+        },
       );
-
-      final day = await _service(dio).fetch(date: '2026-12-06');
-
-      expect(day.dayKey, '2026-12-06');
-      expect(day.wornMin, 1350);
-      expect(day.partial, isFalse);
-      expect(day.thresholdMin, 600);
-      expect(day.segments, hasLength(3));
-      expect(day.segments.last.end, '24:00');
-    });
-
-    test('a range 404 without a code reads the range fixture', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl/api/wear-segments?from=2026-12-05&to=2026-12-07',
-        (server) => server.reply(404, null),
-      );
-
-      final range = await _service(
-        dio,
-      ).fetchRange(from: '2026-12-05', to: '2026-12-07');
-
-      expect(range.days, hasLength(3));
-      expect(range.days.last.wornMin, isNull);
-      expect(range.days.last.partial, isTrue);
-    });
+    }
 
     test('an invalid_date 400 throws the server code', () async {
       final dio = _dio();
@@ -273,11 +277,7 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = [
-  'assets/fixtures/routes/wear-segments.json',
-  'assets/fixtures/routes/wear-segments-range.json',
-  'assets/fixtures/demo/wear-segments.json',
-];
+const _assets = ['assets/fixtures/demo/wear-segments.json'];
 
 class _MemoryBundle extends CachingAssetBundle {
   _MemoryBundle(this.values);

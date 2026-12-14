@@ -68,22 +68,22 @@ void main() {
       },
     );
 
-    test('a 404 without a code reads the route fixture', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl/api/battery-history?from=$_from&to=$_to',
-        (server) => server.reply(404, null),
-      );
+    for (final status in [404, 405]) {
+      test('a $status without a body is an error, not a fixture', () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          '$_baseUrl/api/battery-history?from=$_from&to=$_to',
+          (server) => server.reply(status, null),
+        );
 
-      final history = await _service(dio).fetch(from: _from, to: _to);
-
-      expect(history.from, '2026-11-17');
-      expect(history.to, '2026-11-30');
-      expect(history.points, hasLength(14));
-      expect(history.drainPerDayPct, 9);
-      expect(history.charges14, 2);
-      expect(history.lastFullChargeAt, DateTime.utc(2026, 11, 28, 18));
-    });
+        await expectLater(
+          _service(dio).fetch(from: _from, to: _to),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', status),
+          ),
+        );
+      });
+    }
 
     test('a server error is not replaced by the fixture', () async {
       final dio = _dio();
@@ -161,10 +161,7 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = [
-  'assets/fixtures/routes/battery-history.json',
-  'assets/fixtures/demo/battery-history.json',
-];
+const _assets = ['assets/fixtures/demo/battery-history.json'];
 
 class _MemoryBundle extends CachingAssetBundle {
   _MemoryBundle(this.values);

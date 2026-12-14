@@ -7,21 +7,16 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// The saved goals, their ranges and the 30-day suggestions from
 /// `GET /api/goals`, and their write.
-///
-/// Until the server serves the route, a 404 without an error body returns the
-/// bundled `goals` fixture, which has the served shape. Every other failure is
-/// rethrown unchanged.
 class GoalsService extends ApiService {
   GoalsService(super.config, {super.dio, super.policy, super.signer});
 
   static const String path = '/api/goals';
-  static const String fixture = 'goals';
 
   final Lock _writeLock = Lock();
 
   /// The goals as stored, with every range and suggestion.
   Future<Goals> fetch() async {
-    final data = await getJsonObjectOrFixture(path, fixture: fixture);
+    final data = await getJsonObject(path);
     return parseModel(path, () => Goals.fromJson(data));
   }
 

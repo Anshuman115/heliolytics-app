@@ -12,7 +12,7 @@ void main() {
     setUp(() {
       json =
           jsonDecode(
-                File('assets/fixtures/routes/steps.json').readAsStringSync(),
+                File('test/contract_fixtures/live/steps.json').readAsStringSync(),
               )
               as Map<String, dynamic>;
     });

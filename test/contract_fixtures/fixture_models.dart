@@ -97,11 +97,11 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: StrapWearContact.fromJson,
     toJson: (model) => (model as StrapWearContact).toJson(),
   ),
-  'routes/wear-segments': (
+  'live/wear-segments': (
     fromJson: WearSegmentsDay.fromJson,
     toJson: (model) => (model as WearSegmentsDay).toJson(),
   ),
-  'routes/wear-segments-range': (
+  'live/wear-segments-range': (
     fromJson: WearSegmentsRange.fromJson,
     toJson: (model) => (model as WearSegmentsRange).toJson(),
   ),
@@ -161,11 +161,11 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: EnergyDay.fromJson,
     toJson: (model) => (model as EnergyDay).toJson(),
   ),
-  'routes/steps': (
+  'live/steps': (
     fromJson: StepsDay.fromJson,
     toJson: (model) => (model as StepsDay).toJson(),
   ),
-  'routes/battery-history': (
+  'live/battery-history': (
     fromJson: BatteryHistory.fromJson,
     toJson: (model) => (model as BatteryHistory).toJson(),
   ),
@@ -234,7 +234,7 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: NightVitals.fromJson,
     toJson: (model) => (model as NightVitals).toJson(),
   ),
-  'routes/profile': (
+  'live/profile': (
     fromJson: UserProfileDetails.fromJson,
     toJson: (model) => (model as UserProfileDetails).toJson(),
   ),
@@ -274,7 +274,7 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: DistanceDay.fromJson,
     toJson: (model) => (model as DistanceDay).toJson(),
   ),
-  'routes/goals': (
+  'live/goals': (
     fromJson: Goals.fromJson,
     toJson: (model) => (model as Goals).toJson(),
   ),

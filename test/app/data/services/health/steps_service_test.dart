@@ -118,22 +118,22 @@ void main() {
       },
     );
 
-    test('a 404 without a code reads the route fixture', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl/api/steps?date=$_dayKey',
-        (server) => server.reply(404, null),
-      );
+    for (final status in [404, 405]) {
+      test('a $status without a body is an error, not a fixture', () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          '$_baseUrl/api/steps?date=$_dayKey',
+          (server) => server.reply(status, null),
+        );
 
-      final day = await _service(dio).fetchDay(_dayKey);
-
-      expect(day.dayKey, '2026-12-06');
-      expect(day.hourly, hasLength(24));
-      expect(day.goal, 10000);
-      expect(day.usualByNow, 6100);
-      expect(day.totals30, hasLength(30));
-      expect(day.asOfAt, DateTime.utc(2026, 12, 6, 9, 40));
-    });
+        await expectLater(
+          _service(dio).fetchDay(_dayKey),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', status),
+          ),
+        );
+      });
+    }
 
     test('a server error is not replaced by the fixture', () async {
       final dio = _dio();
@@ -154,7 +154,7 @@ void main() {
       );
     });
 
-    test('demo mode reads the route fixture while none is bundled', () async {
+    test('demo mode reads the demo file', () async {
       final service = _service(_dio())..demo = true;
 
       final day = await service.fetchDay(todayDayKey());
@@ -184,7 +184,7 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = ['assets/fixtures/routes/steps.json'];
+const _assets = ['assets/fixtures/demo/steps.json'];
 
 class _MemoryBundle extends CachingAssetBundle {
   _MemoryBundle(this.values);

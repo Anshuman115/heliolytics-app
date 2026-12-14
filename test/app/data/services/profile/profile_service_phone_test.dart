@@ -71,19 +71,17 @@ void main() {
       },
     );
 
-    test(
-      'a 404 with no body keeps the fixture, not the phone profile',
-      () async {
-        final dio = _dio();
-        DioAdapter(dio: dio).onGet(_route, (server) => server.reply(404, null));
-        final mocked = _service(dio, phone: _ana);
+    test('a 404 with no body is an error, not the phone profile', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(_route, (server) => server.reply(404, null));
+      final mocked = _service(dio, phone: _ana);
 
-        final details = await mocked.service.fetchProfile();
-
-        expect(details.name, 'Anshuman');
-        expect(mocked.service.showingPhoneCopy.value, isFalse);
-      },
-    );
+      await expectLater(
+        mocked.service.fetchProfile(),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 404)),
+      );
+      expect(mocked.service.showingPhoneCopy.value, isFalse);
+    });
 
     test('a served profile wins over the phone profile', () async {
       final dio = _dio();
@@ -338,7 +336,7 @@ const _servedKeys = [
   'sleepNeedAgeRangeMax',
 ];
 
-const _assets = ['assets/fixtures/routes/profile.json'];
+const _assets = ['assets/fixtures/demo/profile.json'];
 
 class _RecordingAdapter implements HttpClientAdapter {
   _RecordingAdapter(this._respond);
