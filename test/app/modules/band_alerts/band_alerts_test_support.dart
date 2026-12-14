@@ -93,6 +93,8 @@ class BandAlertsFixture {
     when(
       () => appPatterns.patternFor(any()),
     ).thenReturn(VibrationSlot.appAlerts.defaultPattern);
+    when(() => appPatterns.ensureLoaded()).thenAnswer((_) async {});
+    when(() => callPattern.ensureLoaded()).thenAnswer((_) async {});
     when(
       () => callPattern.current,
     ).thenReturn(VibrationSlot.incomingCall.defaultPattern);
@@ -122,5 +124,12 @@ class BandAlertsFixture {
     final controller = BandAlertsController(alerts: alerts, band: band);
     Get.put(controller);
     return controller;
+  }
+
+  /// Registers the mocked services the pattern binding finds, without
+  /// replacing the band alerts controller [put] registered.
+  void putServicesOnly() {
+    Get.put<BandAlertsService>(alerts);
+    Get.put<BandSessionService>(band);
   }
 }

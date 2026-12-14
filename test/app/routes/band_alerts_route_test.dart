@@ -34,13 +34,14 @@ void main() {
       isA<BandAlertsBinding>(),
     );
     expect(
-      AppPages.pages.where(
-        (p) =>
-            p.name == Routes.settingsBandAlertsCallPattern ||
-            p.name == Routes.settingsBandAlertsAppPattern,
-      ),
-      hasLength(2),
-      reason: 'the 073 pattern routes stay wired',
+      AppPages.pages.map((p) => p.name),
+      isNot(contains('/settings/band-alerts/call-pattern')),
+      reason: 'the legacy call pattern route is deleted',
+    );
+    expect(
+      AppPages.pages.map((p) => p.name),
+      isNot(contains('/settings/band-alerts/pattern')),
+      reason: 'the legacy app pattern route is deleted',
     );
   });
 

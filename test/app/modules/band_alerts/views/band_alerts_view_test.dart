@@ -14,6 +14,8 @@ import 'package:heliolytics/app/data/models/band_alerts_runtime.dart';
 import 'package:heliolytics/app/data/models/band_alerts_readiness.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/modules/band_alerts/views/allowed_apps_view.dart';
+import 'package:heliolytics/app/modules/band_alert_patterns/controllers/band_alert_patterns_controller.dart';
+import 'package:heliolytics/app/modules/band_alert_patterns/views/band_alert_patterns_view.dart';
 import 'package:heliolytics/app/modules/band_alerts/views/band_alerts_view.dart';
 import 'package:heliolytics/app/modules/phone_alert_options/bindings/phone_alert_options_binding.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -365,6 +367,7 @@ void main() {
         ),
       );
       fixture.put();
+      fixture.putServicesOnly();
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 760);
       addTearDown(tester.view.reset);
@@ -389,6 +392,48 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AllowedAppsView), findsOneWidget);
+    });
+
+    testWidgets('the Call pattern row opens the Call pattern page', (
+      tester,
+    ) async {
+      final fixture = BandAlertsFixture(
+        alerts: stateWith(
+          config: const BandAlertsConfig(allowedPackages: {_whatsapp}),
+        ),
+      );
+      fixture.put();
+      fixture.putServicesOnly();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      final patternPage = AppPages.pages.firstWhere(
+        (p) => p.name == Routes.bandAlertCallPattern,
+      );
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: tdTheme(TdMode.light, TdDayState.on),
+          home: SizedBox.fromSize(
+            size: const Size(360, 760),
+            child: themed(TdMode.light, TdDayState.on, const BandAlertsView()),
+          ),
+          getPages: [
+            GetPage<void>(
+              name: Routes.bandAlertCallPattern,
+              page: patternPage.page,
+              binding: patternPage.binding,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Call pattern'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BandAlertPatternsView), findsOneWidget);
+      expect(find.text('Calls'), findsOneWidget);
+      expect(Get.find<BandAlertPatternsController>().slot, PatternSlot.call);
     });
 
     testWidgets('reconnect calls retry once while busy', (tester) async {
@@ -485,6 +530,44 @@ void main() {
       await tester.pump();
 
       verify(() => fixture.alerts.togglePackage(_whatsapp, true)).called(1);
+    });
+
+    testWidgets('tapping a wave opens that app pattern page', (tester) async {
+      final fixture = BandAlertsFixture();
+      fixture.put();
+      fixture.putServicesOnly();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      final patternPage = AppPages.pages.firstWhere(
+        (p) => p.name == Routes.bandAlertAppPattern,
+      );
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: tdTheme(TdMode.light, TdDayState.on),
+          home: SizedBox.fromSize(
+            size: const Size(360, 760),
+            child: themed(TdMode.light, TdDayState.on, const AllowedAppsView()),
+          ),
+          getPages: [
+            GetPage<void>(
+              name: Routes.bandAlertAppPattern,
+              page: patternPage.page,
+              binding: patternPage.binding,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(TdIcons.audioWaveform).first);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BandAlertPatternsView), findsOneWidget);
+      expect(find.text('WhatsApp'), findsOneWidget);
+      final controller = Get.find<BandAlertPatternsController>();
+      expect(controller.packageId, _whatsapp);
+      expect(controller.packageLabel, 'WhatsApp');
     });
 
     testWidgets('dark mode draws the same page', (tester) async {

@@ -143,6 +143,7 @@ abstract final class TdIcons {
   static const IconData route = LucideIcons.route;
   static const IconData ruler = LucideIcons.ruler;
   static const IconData satellite = LucideIcons.satellite;
+  static const IconData save = LucideIcons.save;
   static const IconData scrollText = LucideIcons.scrollText;
   static const IconData sendHorizontal = LucideIcons.sendHorizontal;
   static const IconData search = LucideIcons.search;
