@@ -195,7 +195,7 @@ void main() {
       final mocked = _mockDio();
       mocked.adapter.onGet('$_baseUrl$_getPath', (server) {
         server.reply(404, {
-          'error': {'code': 'not_found'},
+          'error': {'code': 'day_not_found'},
         });
       });
 
@@ -207,7 +207,7 @@ void main() {
       );
 
       expect(error, isA<ApiException>());
-      expect((error as ApiException).code, 'not_found');
+      expect((error as ApiException).code, 'day_not_found');
     });
   });
 }

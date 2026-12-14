@@ -182,7 +182,7 @@ void main() {
       final mocked = _mockDio();
       mocked.adapter.onGet(_detailRoute, (server) {
         server.reply(404, {
-          'error': {'code': 'not_found', 'message': 'no such workout'},
+          'error': {'code': 'workout_not_found', 'message': 'no such workout'},
         });
       });
       final service = _service(mocked.dio)

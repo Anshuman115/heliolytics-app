@@ -29,6 +29,17 @@ class ApiException implements Exception {
     this.cause,
   });
 
+  /// The backend's code for a route it does not serve
+  /// (`internal/middleware/response.go`, `CodeNotFound`).
+  static const String unservedRouteCode = 'not_found';
+
+  /// A 404 for a route this server does not serve yet: either a bare 404 with
+  /// no error object or the backend's `not_found` error. A 404 with any other
+  /// error is the route answering that the thing asked for is missing.
+  bool get isUnservedRoute =>
+      type == ApiFailureType.notFound &&
+      ((code == null && message == null) || code == unservedRouteCode);
+
   factory ApiException.malformed({
     required String path,
     Object? cause,

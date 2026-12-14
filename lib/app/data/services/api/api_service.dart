@@ -318,11 +318,7 @@ class ApiService extends GetxService {
     try {
       return await read();
     } on ApiException catch (error) {
-      if (error.type == ApiFailureType.notFound &&
-          error.code == null &&
-          error.message == null &&
-          fixturesAllowed &&
-          !write) {
+      if (error.isUnservedRoute && fixturesAllowed && !write) {
         return fixtures.route(fixture);
       }
       rethrow;

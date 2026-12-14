@@ -43,11 +43,31 @@ void main() {
       expect(result, {'days': <dynamic>[]});
     });
 
-    test('404 with an error body still throws notFound', () async {
+    test("the backend's no-such-route 404 returns the route fixture", () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_route, (server) {
         server.reply(404, {
-          'error': {'code': 'not_found', 'message': 'x'},
+          'error': {'code': 'not_found', 'message': 'no such route'},
+        });
+      });
+      final service = _service(mocked.dio)
+        ..fixtures = FixtureStore(
+          bundle: _MemoryBundle({_fixtureAsset: '{"days": []}'}),
+        );
+
+      final result = await service.getJsonObjectOrFixture(
+        _path,
+        fixture: 'daily-metrics',
+      );
+
+      expect(result, {'days': <dynamic>[]});
+    });
+
+    test('404 with another error code still throws notFound', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_route, (server) {
+        server.reply(404, {
+          'error': {'code': 'day_not_found', 'message': 'x'},
         });
       });
       final service = _service(mocked.dio)
@@ -60,7 +80,7 @@ void main() {
       expect(error, isA<ApiException>());
       final failure = error as ApiException;
       expect(failure.type, ApiFailureType.notFound);
-      expect(failure.code, 'not_found');
+      expect(failure.code, 'day_not_found');
     });
 
     test('404 with only a message still throws notFound', () async {
