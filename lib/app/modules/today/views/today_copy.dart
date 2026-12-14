@@ -84,6 +84,9 @@ abstract final class TodayCopy {
   static const String setUp = 'Set up';
   static const String couldNotLoad = "Couldn't load today";
   static const String checkConnection = 'Check your connection.';
+  static const String keyRefused = 'Refused';
+  static const String keyRefusedBody =
+      'The server refused the phone key. Update it in Cloud API settings.';
   static const String retry = 'Retry';
   static const String cloudApiSettings = 'Cloud API settings';
   static const String waitingForSync = 'WAITING FOR SYNC';

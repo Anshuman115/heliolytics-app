@@ -121,8 +121,15 @@ class TodayCloudStrip extends StatelessWidget {
 
 /// The failed day's card: what happened and the two ways forward.
 class TodayErrorCard extends StatelessWidget {
-  const TodayErrorCard({super.key, this.onRetry, this.onCloudSettings});
+  const TodayErrorCard({
+    super.key,
+    this.keyRefused = false,
+    this.onRetry,
+    this.onCloudSettings,
+  });
 
+  /// The server refused the phone key: the fix is the key, not the network.
+  final bool keyRefused;
   final VoidCallback? onRetry;
   final VoidCallback? onCloudSettings;
 
@@ -156,7 +163,7 @@ class TodayErrorCard extends StatelessWidget {
           ),
         ),
         Text(
-          TodayCopy.checkConnection,
+          keyRefused ? TodayCopy.keyRefusedBody : TodayCopy.checkConnection,
           style: todaySans(size: TdSize.fsSm, color: td.mut),
         ),
         TdButton(

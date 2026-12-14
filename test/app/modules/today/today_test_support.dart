@@ -312,6 +312,9 @@ class TodayFixture {
   int battery = 84;
   bool reminderOn = false;
   bool failing = false;
+
+  /// What a [failing] read throws.
+  ApiFailureType failureType = ApiFailureType.serverError;
   bool notesFail = false;
   bool bodyFail = false;
   Completer<YourNormal>? bodyCompleter;
@@ -372,28 +375,19 @@ class TodayFixture {
     when(() => metrics.fetchDay(any())).thenAnswer((invocation) async {
       if (pending) return Completer<DayMetric?>().future;
       if (failing) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/daily-metrics',
-        );
+        throw ApiException(type: failureType, path: '/api/daily-metrics');
       }
       return metric(invocation.positionalArguments.first as String);
     });
     when(() => sleepService.fetchDay(any())).thenAnswer((invocation) async {
       if (failing) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/sleep',
-        );
+        throw ApiException(type: failureType, path: '/api/sleep');
       }
       return sleep;
     });
     when(() => activitiesService.fetchDay(any())).thenAnswer((_) async {
       if (failing) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: '/api/activities',
-        );
+        throw ApiException(type: failureType, path: '/api/activities');
       }
       return activities;
     });

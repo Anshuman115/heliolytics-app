@@ -525,7 +525,9 @@ class TodayView extends GetView<TodayController> {
       TodayPageState.failedToLoad => TdTopBar(
         kind: TopBarKind.todayEdit,
         title: controller.title,
-        status: TodayCopy.offline,
+        status: controller.keyRefused.value
+            ? TodayCopy.keyRefused
+            : TodayCopy.offline,
         statusDotColor: td.df,
         onEdit: onEdit,
       ),
@@ -893,6 +895,7 @@ class TodayView extends GetView<TodayController> {
       spacing: TdSize.sp6,
       children: [
         TodayErrorCard(
+          keyRefused: controller.keyRefused.value,
           onRetry: controller.load,
           onCloudSettings: onOpenSettings,
         ),

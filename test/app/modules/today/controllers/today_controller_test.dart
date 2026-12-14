@@ -182,6 +182,46 @@ void main() {
       expect(controller.state, TodayPageState.failedToLoad);
     });
 
+    for (final type in [ApiFailureType.unauthorized, ApiFailureType.forbidden]) {
+      test('a refused key ($type) is failedToLoad, not offline', () async {
+        final fixture = TodayFixture();
+        final controller = fixture.put();
+        when(() => fixture.metrics.fetchDay(any())).thenThrow(
+          ApiException(type: type, path: '/api/daily-metrics'),
+        );
+
+        await controller.load();
+
+        expect(controller.state, TodayPageState.failedToLoad);
+        expect(controller.keyRefused.value, isTrue);
+        expect(controller.offline, isFalse);
+      });
+    }
+
+    test('a later failure that is not the key clears the refusal', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put();
+      when(() => fixture.metrics.fetchDay(any())).thenThrow(
+        const ApiException(
+          type: ApiFailureType.unauthorized,
+          path: '/api/daily-metrics',
+        ),
+      );
+      await controller.load();
+      expect(controller.keyRefused.value, isTrue);
+
+      when(() => fixture.metrics.fetchDay(any())).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/daily-metrics',
+        ),
+      );
+      await controller.load();
+
+      expect(controller.keyRefused.value, isFalse);
+      expect(controller.state, TodayPageState.failedToLoad);
+    });
+
     test('nothing served for the day is noDataForDay', () async {
       final fixture = TodayFixture()
         ..sleep = null

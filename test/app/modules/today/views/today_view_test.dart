@@ -12,6 +12,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
@@ -261,6 +262,24 @@ void main() {
     expect(find.text('Sat 28'), findsOneWidget);
     expect(find.text('RECOVERY'), findsNothing);
     expect(find.text('STRESS'), findsNothing);
+  });
+
+  testWidgets('a refused key says so instead of offline', (tester) async {
+    await _pump(
+      tester,
+      penFailedToLoad()..failureType = ApiFailureType.unauthorized,
+    );
+
+    expect(find.text('Refused'), findsOneWidget);
+    expect(find.text('Offline'), findsNothing);
+    expect(
+      find.text(
+        'The server refused the phone key. Update it in Cloud API settings.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Check your connection.'), findsNothing);
+    expect(find.text('Cloud API settings'), findsOneWidget);
   });
 
   testWidgets('a missing Cloud API draws the strip over the saved day', (

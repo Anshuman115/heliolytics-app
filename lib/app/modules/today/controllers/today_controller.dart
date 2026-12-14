@@ -323,6 +323,10 @@ class TodayController extends GetxController {
   /// the server.
   bool get offline => _connectivity.offline.value;
 
+  /// True when the last day read was refused for the phone key (401 or 403):
+  /// the server answered, so the page is not offline.
+  final RxBool keyRefused = false.obs;
+
   final RxBool calendarOpen = false.obs;
   final RxBool bluetoothPromptOpen = false.obs;
   final Rx<BandRadioState?> bluetoothState = Rx<BandRadioState?>(null);
@@ -434,13 +438,18 @@ class TodayController extends GetxController {
     try {
       loaded = await bundle;
       status.value = LoadStatus.ready;
+      keyRefused.value = false;
     } on ApiException catch (error) {
       status.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
+      keyRefused.value =
+          error.type == ApiFailureType.unauthorized ||
+          error.type == ApiFailureType.forbidden;
     } catch (error) {
       AppLogger.instance.log('Today day failed', tag: 'today', error: error);
       status.value = LoadStatus.failed;
+      keyRefused.value = false;
     }
     if (generation != _generation) return;
 
