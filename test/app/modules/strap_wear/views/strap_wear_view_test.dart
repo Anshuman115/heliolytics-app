@@ -124,21 +124,57 @@ void main() {
       tester,
       StrapWearFixture(
         today: penToday(
-          wornMin: 760,
+          wornMin: 540,
           segments: const [
             WearSegment(start: '00:00', end: '06:40', state: 'worn'),
             WearSegment(start: '06:40', end: '14:00', state: 'off'),
-            WearSegment(start: '14:00', end: '22:00', state: 'worn'),
+            WearSegment(start: '14:00', end: '18:00', state: 'worn'),
           ],
         ),
       ),
     );
     expect(find.text('Part day'), findsOneWidget);
     expect(find.text('Gaps today'), findsOneWidget);
-    expect(find.text('Scores need 18h'), findsOneWidget);
-    expect(find.text('12h 40m worn'), findsNWidgets(2));
-    expect(find.text('Needs 18h'), findsOneWidget);
+    expect(find.text('Scores need 10h'), findsOneWidget);
+    expect(find.text('9h worn'), findsNWidgets(2));
+    expect(find.text('Needs 10h'), findsOneWidget);
     expect(find.text('gaps hurt scores'), findsOneWidget);
+  });
+
+  testWidgets('the threshold copy is 10h for the served 600', (tester) async {
+    await _pump(
+      tester,
+      StrapWearFixture(today: penToday(wornMin: 540, thresholdMin: 600)),
+    );
+    expect(find.text('Scores need 10h'), findsOneWidget);
+    expect(find.text('Needs 10h'), findsOneWidget);
+  });
+
+  testWidgets('the threshold copy follows another thresholdMin', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      StrapWearFixture(today: penToday(wornMin: 540, thresholdMin: 720)),
+    );
+    expect(find.text('Scores need 12h'), findsOneWidget);
+    expect(find.text('Needs 12h'), findsOneWidget);
+  });
+
+  testWidgets('no data draws no worn text', (tester) async {
+    await _pump(
+      tester,
+      StrapWearFixture(today: penToday(wornMin: null, segments: const [])),
+    );
+    expect(find.text('No data'), findsOneWidget);
+    expect(find.text('Part day'), findsNothing);
+    expect(find.text('Gaps today'), findsNothing);
+    expect(find.text('No wear data'), findsNWidgets(2));
+    expect(find.text('Needs 10h'), findsOneWidget);
+    expect(find.textContaining('worn'), findsNothing);
+    expect(find.text('0h'), findsNothing);
+    expect(find.textContaining('0h worn'), findsNothing);
+    expect(find.text('gaps hurt scores'), findsNothing);
   });
 
   testWidgets('strap away shows unknown and scan', (tester) async {

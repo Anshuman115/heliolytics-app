@@ -130,7 +130,10 @@ void screenCaptureTests(
           _Capture(
             entry.key,
             TdMode.values.byName((theme?['mode'] ?? fileMode) as String),
-            dayState ?? (theme == null ? TdDayState.on : _dayStateFrom(theme['state'])),
+            dayState ??
+                (theme?['state'] == null
+                    ? TdDayState.on
+                    : _dayStateFrom(theme!['state'])),
             _frameSize(root),
           ),
         );

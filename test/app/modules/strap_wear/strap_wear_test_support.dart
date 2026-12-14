@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/models/strap_wear_contact.dart';
 import 'package:heliolytics/app/data/models/wear_segments.dart';
@@ -51,12 +52,13 @@ class MockFind extends Mock
 final DateTime wearNow = DateTime.utc(2026, 12, 11, 16);
 final DateTime wearSyncedAt = DateTime.utc(2026, 12, 11, 15, 48);
 
-/// One day with the given worn minutes and segments.
+/// One day with the given worn minutes and segments. A null [wornMin] is a
+/// day with no usable minute; [partial] defaults to what the server derives.
 WearSegmentsDay wearDay(
   String dayKey, {
-  int wornMin = 1240,
-  bool partial = false,
-  int thresholdMin = 1080,
+  int? wornMin = 1240,
+  bool? partial,
+  int thresholdMin = 600,
   List<WearSegment> segments = const [
     WearSegment(start: '00:00', end: '07:00', state: 'worn'),
     WearSegment(start: '07:00', end: '08:05', state: 'off'),
@@ -65,20 +67,26 @@ WearSegmentsDay wearDay(
 }) => WearSegmentsDay(
   dayKey: dayKey,
   wornMin: wornMin,
-  partial: partial,
+  partial: partial ?? (wornMin == null || wornMin < thresholdMin),
   thresholdMin: thresholdMin,
   segments: segments,
 );
 
 /// Today's day for the on-wrist Pen frame: worn since 08:05, 20h 40m worn.
 WearSegmentsDay penToday({
-  int wornMin = 1240,
+  int? wornMin = 1240,
+  int thresholdMin = 600,
   List<WearSegment> segments = const [
     WearSegment(start: '00:00', end: '07:00', state: 'worn'),
     WearSegment(start: '07:00', end: '08:05', state: 'off'),
     WearSegment(start: '08:05', end: '22:00', state: 'worn'),
   ],
-}) => wearDay('2026-12-11', wornMin: wornMin, segments: segments);
+}) => wearDay(
+  '2026-12-11',
+  wornMin: wornMin,
+  thresholdMin: thresholdMin,
+  segments: segments,
+);
 
 /// The week behind today: good, good, fair, good, good, good and today.
 Map<String, WearSegmentsDay> penWeek() => {
@@ -115,6 +123,7 @@ class StrapWearFixture {
     WearSegmentsDay? today,
     this.todayError,
     Map<String, WearSegmentsDay>? week,
+    this.weekError,
     StrapWearContact? contact,
     bool granted = true,
     DateTime? syncedAt,
@@ -193,9 +202,31 @@ class StrapWearFixture {
         if (error != null) throw error;
         return todayValue;
       }
+      return wearDay(date, wornMin: 1240);
+    });
+    when(
+      () => wearService.fetchRange(
+        from: any(named: 'from'),
+        to: any(named: 'to'),
+      ),
+    ).thenAnswer((call) async {
+      final from = call.namedArguments[#from] as String;
+      final to = call.namedArguments[#to] as String;
+      rangeCalls.add((from: from, to: to));
       final gate = weekCompleter;
-      if (gate != null && date == '2026-12-10') return gate.future;
-      return weekValue[date] ?? wearDay(date, wornMin: 1240);
+      if (gate != null) return gate.future;
+      final error = weekError;
+      if (error != null) throw error;
+      return WearSegmentsRange(
+        days: [
+          for (
+            var key = from;
+            key.compareTo(to) <= 0;
+            key = shiftDayKey(key, 1)
+          )
+            weekValue[key] ?? wearDay(key, wornMin: 1240),
+        ],
+      );
     });
   }
 
@@ -211,6 +242,7 @@ class StrapWearFixture {
   final WearSegmentsDay todayValue;
   Object? todayError;
   final Map<String, WearSegmentsDay> weekValue;
+  Object? weekError;
   final StrapWearContact contactValue;
   Object? contactServiceError;
   bool grantedValue;
@@ -219,11 +251,12 @@ class StrapWearFixture {
 
   int scans = 0;
   int wearCalls = 0;
+  final List<({String from, String to})> rangeCalls = [];
   int findCalls = 0;
   int permissionRequests = 0;
   final List<bool> reminderCalls = [];
   Completer<WearSegmentsDay>? todayCompleter;
-  Completer<WearSegmentsDay>? weekCompleter;
+  Completer<WearSegmentsRange>? weekCompleter;
   Completer<StrapWearContact>? reminderGate;
   Completer<void>? findGate;
 

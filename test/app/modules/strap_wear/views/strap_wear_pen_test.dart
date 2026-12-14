@@ -24,6 +24,19 @@ const _partSegments = [
   WearSegment(start: '14:00', end: '22:00', state: 'worn'),
 ];
 
+const _gapSegments = [
+  WearSegment(start: '00:00', end: '07:00', state: 'worn'),
+  WearSegment(start: '07:00', end: '13:00', state: 'off'),
+  WearSegment(start: '15:00', end: '19:00', state: 'worn'),
+  WearSegment(start: '19:00', end: '22:00', state: 'off'),
+  WearSegment(start: '22:00', end: '23:00', state: 'worn'),
+];
+
+/// Pen draws 12h 40m worn under a Part day / Gaps today banner: the server
+/// flags the day partial, which a 600 floor would not.
+WearSegmentsDay _partialToday(List<WearSegment> segments) =>
+    wearDay('2026-12-11', wornMin: 760, partial: true, segments: segments);
+
 const _offSegments = [
   WearSegment(start: '00:00', end: '14:20', state: 'worn'),
   WearSegment(start: '14:20', end: '21:30', state: 'off'),
@@ -56,9 +69,13 @@ void main() {
         ),
       ),
     ),
-    'part-day': () => _screen(
-      StrapWearFixture(today: penToday(wornMin: 760, segments: _partSegments)),
+    'part-day': () =>
+        _screen(StrapWearFixture(today: _partialToday(_partSegments))),
+    '10-no-data': () => _screen(
+      StrapWearFixture(today: penToday(wornMin: null, segments: const [])),
     ),
+    '11-gaps': () =>
+        _screen(StrapWearFixture(today: _partialToday(_gapSegments))),
     'strap-away': () => _screen(
       StrapWearFixture(
         bandState: const BandSessionSnapshot(),

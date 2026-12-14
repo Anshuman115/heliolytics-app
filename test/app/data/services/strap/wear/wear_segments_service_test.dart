@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -51,6 +52,82 @@ void main() {
       expect(day.segments[1].start, '12:10');
     });
 
+    test('a range reads one request, oldest day first', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/wear-segments?from=2026-12-05&to=2026-12-06',
+        (server) {
+          server.reply(200, {
+            'days': [
+              {
+                'dayKey': '2026-12-05',
+                'wornMin': 1300,
+                'partial': false,
+                'thresholdMin': 600,
+                'segments': [],
+              },
+              {
+                'dayKey': '2026-12-06',
+                'wornMin': 0,
+                'partial': true,
+                'thresholdMin': 600,
+                'segments': [],
+              },
+            ],
+          });
+        },
+      );
+
+      final range = await _service(
+        dio,
+      ).fetchRange(from: '2026-12-05', to: '2026-12-06');
+
+      expect(range.days.map((d) => d.dayKey), ['2026-12-05', '2026-12-06']);
+      expect(range.days.first.wornMin, 1300);
+      expect(range.days.last.wornMin, 0);
+      expect(range.days.last.partial, isTrue);
+    });
+
+    test('an empty day is null worn minutes and partial', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/wear-segments?date=2026-12-06',
+        (server) => server.reply(200, {
+          'dayKey': '2026-12-06',
+          'wornMin': null,
+          'partial': true,
+          'thresholdMin': 600,
+          'segments': [],
+        }),
+      );
+
+      final day = await _service(dio).fetch(date: '2026-12-06');
+
+      expect(day.wornMin, isNull);
+      expect(day.partial, isTrue);
+      expect(day.segments, isEmpty);
+    });
+
+    test('a segment that runs to midnight keeps its 24:00 end', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/wear-segments?date=2026-12-06',
+        (server) => server.reply(200, {
+          'dayKey': '2026-12-06',
+          'wornMin': 60,
+          'partial': true,
+          'thresholdMin': 600,
+          'segments': [
+            {'start': '23:00', 'end': '24:00', 'state': 'worn'},
+          ],
+        }),
+      );
+
+      final day = await _service(dio).fetch(date: '2026-12-06');
+
+      expect(day.segments.single.end, '24:00');
+    });
+
     test('a 404 without a code reads the route fixture', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onGet(
@@ -61,10 +138,47 @@ void main() {
       final day = await _service(dio).fetch(date: '2026-12-06');
 
       expect(day.dayKey, '2026-12-06');
-      expect(day.wornMin, 1240);
+      expect(day.wornMin, 1350);
       expect(day.partial, isFalse);
-      expect(day.thresholdMin, 1080);
+      expect(day.thresholdMin, 600);
       expect(day.segments, hasLength(3));
+      expect(day.segments.last.end, '24:00');
+    });
+
+    test('a range 404 without a code reads the range fixture', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/wear-segments?from=2026-12-05&to=2026-12-07',
+        (server) => server.reply(404, null),
+      );
+
+      final range = await _service(
+        dio,
+      ).fetchRange(from: '2026-12-05', to: '2026-12-07');
+
+      expect(range.days, hasLength(3));
+      expect(range.days.last.wornMin, isNull);
+      expect(range.days.last.partial, isTrue);
+    });
+
+    test('an invalid_date 400 throws the server code', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/wear-segments?from=2026-12-05&to=2026-12-01',
+        (server) => server.reply(400, {
+          'error': {'code': 'invalid_date', 'message': 'Bad range'},
+        }),
+      );
+
+      await expectLater(
+        _service(dio).fetchRange(from: '2026-12-05', to: '2026-12-01'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.type, 'type', ApiFailureType.clientError)
+              .having((e) => e.statusCode, 'statusCode', 400)
+              .having((e) => e.code, 'code', 'invalid_date'),
+        ),
+      );
     });
 
     test('a server error is not replaced by the fixture', () async {
@@ -86,24 +200,40 @@ void main() {
       );
     });
 
-    test('demo mode reads the demo file', () async {
+    test('demo mode reads the demo files', () async {
       final service = _service(_dio())..demo = true;
 
       final day = await service.fetch(date: '2026-12-06');
+      final today = todayDayKey();
+      final from = shiftDayKey(today, -6);
+      final range = await service.fetchRange(
+        from: from,
+        to: shiftDayKey(today, -1),
+      );
 
-      expect(day.wornMin, 1240);
+      expect(day.wornMin, 1350);
       expect(day.segments, hasLength(3));
+      expect(range.days, hasLength(6));
+      expect(range.days.first.dayKey, from);
+      expect(range.days[4].wornMin, isNull);
     });
   });
 
   group('WearSegmentsDay', () {
+    test('keeps an explicit null wornMin and drops a null threshold', () {
+      const empty = WearSegmentsDay(dayKey: '2026-12-06', partial: true);
+      final json = empty.toJson();
+      expect(json.containsKey('wornMin'), isTrue);
+      expect(json['wornMin'], isNull);
+      expect(json.containsKey('thresholdMin'), isFalse);
+      expect(WearSegmentsDay.fromJson(json).wornMin, isNull);
+    });
+
     test('round-trips through JSON keeping the null threshold out', () {
       const day = WearSegmentsDay(
         dayKey: '2026-12-06',
         wornMin: 540,
-        segments: [
-          WearSegment(start: '06:40', end: '12:10', state: 'worn'),
-        ],
+        segments: [WearSegment(start: '06:40', end: '12:10', state: 'worn')],
       );
 
       final json = day.toJson();
@@ -145,6 +275,7 @@ FixtureStore _fixtures() => FixtureStore(
 
 const _assets = [
   'assets/fixtures/routes/wear-segments.json',
+  'assets/fixtures/routes/wear-segments-range.json',
   'assets/fixtures/demo/wear-segments.json',
 ];
 
