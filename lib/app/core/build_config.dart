@@ -6,9 +6,16 @@ import 'package:flutter/foundation.dart';
 const bool demoMode = bool.fromEnvironment('HELIO_DEMO') && kDebugMode;
 
 /// Optional API origin seed from `--dart-define=API_URL=...` at build time.
-/// The API key is never seeded: it is entered through secure settings.
 const String defaultApiUrl = String.fromEnvironment(
   'API_URL',
+  defaultValue: '',
+);
+
+/// Optional phone API key seed (`kid.secret`) from `--dart-define=API_KEY=...`
+/// for the owner's personal builds. It is compiled into the binary, so never
+/// set it for a build that leaves the owner's phone.
+const String defaultApiKey = String.fromEnvironment(
+  'API_KEY',
   defaultValue: '',
 );
 

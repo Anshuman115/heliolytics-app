@@ -97,6 +97,49 @@ void main() {
     });
   });
 
+  group('build-time phone key', () {
+    test('is written when no key is stored, and the API is configured',
+        () async {
+      final store = _MemoryStore();
+      final config = ApiConfigStorage(store);
+
+      await config.ensureDevDefaults(
+        seed: 'https://new.trycloudflare.com',
+        keySeed: _key,
+      );
+
+      expect(store.values['api_key'], _key);
+      expect(await config.isConfigured(), isTrue);
+    });
+
+    const rotated =
+        'phone.ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100';
+
+    test('replaces the key an earlier build seeded', () async {
+      final store = _MemoryStore();
+      final config = ApiConfigStorage(store);
+
+      await config.ensureDevDefaults(keySeed: _key);
+      await config.ensureDevDefaults(keySeed: rotated);
+
+      expect(store.values['api_key'], rotated);
+    });
+
+    test('keeps a key typed in Settings', () async {
+      final store = _MemoryStore();
+      final config = ApiConfigStorage(store);
+      await config.ensureDevDefaults(keySeed: _key);
+      await config.save(ApiConfig.parse('https://api.example.com', rotated));
+
+      await config.ensureDevDefaults(
+        keySeed:
+            'phone.0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
+      );
+
+      expect(store.values['api_key'], rotated);
+    });
+  });
+
   test('a stored malformed key is not configured', () async {
     final store = _MemoryStore()
       ..values['api_base_url'] = 'https://api.example.com'

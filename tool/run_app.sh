@@ -23,6 +23,10 @@ args=(
   --dart-define="API_URL=${API_URL}"
 )
 
+if [[ -n "${API_KEY:-}" ]]; then
+  args+=(--dart-define="API_KEY=${API_KEY}")
+fi
+
 if [[ -n "$DEVICE_ID" ]]; then
   args+=(--device-id "$DEVICE_ID")
 fi
