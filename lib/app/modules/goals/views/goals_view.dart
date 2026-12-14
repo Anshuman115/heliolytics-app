@@ -28,31 +28,35 @@ class GoalsView extends GetView<GoalsController> {
       return Material(
         type: MaterialType.transparency,
         child: DayTone(
-        state: off ? TdDayState.off : TdDayState.on,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (state == GoalsPageState.saved)
-              _toast()
-            else ...[
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _cancel,
-                  child: ColoredBox(
-                    color: context.td.ink.withValues(alpha: 0.45),
+          state: off ? TdDayState.off : TdDayState.on,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (state == GoalsPageState.saved)
+                _toast()
+              else ...[
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _cancel,
+                    child: ColoredBox(
+                      color: context.td.ink.withValues(alpha: 0.45),
+                    ),
                   ),
                 ),
-              ),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: SafeArea(
-                  top: false,
-                  child: GoalsSheet(controller: controller, onCancel: _cancel),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SafeArea(
+                    top: false,
+                    child: GoalsSheet(
+                      controller: controller,
+                      onCancel: _cancel,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       );
     });

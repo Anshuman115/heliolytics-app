@@ -32,35 +32,35 @@ class DeleteSleepView extends GetView<DeleteSleepController> {
       return Material(
         type: MaterialType.transparency,
         child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (sheet)
-            ColoredBox(
-              color: colors.ink.withValues(alpha: SleepSheet.scrimAlpha),
-            ),
-          if (sheet)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: DeleteSleepSheet(controller: controller),
-            ),
-          if (state == DeleteSleepState.deletedUndo)
-            Positioned(
-              left: TdSize.sp16,
-              right: TdSize.sp16,
-              bottom: TdSize.sp16,
-              child: TdToast(
-                icon: TdIcons.trash2,
-                iconColor: colors.acx,
-                label: SleepEditCopy.lastNightDeleted,
-                action: TdPill(
-                  label: SleepEditCopy.undo,
-                  fillColor: colors.bg,
-                  labelColor: colors.ink,
-                  onTap: controller.undo,
+          fit: StackFit.expand,
+          children: [
+            if (sheet)
+              ColoredBox(
+                color: colors.ink.withValues(alpha: SleepSheet.scrimAlpha),
+              ),
+            if (sheet)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: DeleteSleepSheet(controller: controller),
+              ),
+            if (state == DeleteSleepState.deletedUndo)
+              Positioned(
+                left: TdSize.sp16,
+                right: TdSize.sp16,
+                bottom: TdSize.sp16,
+                child: TdToast(
+                  icon: TdIcons.trash2,
+                  iconColor: colors.acx,
+                  label: SleepEditCopy.lastNightDeleted,
+                  action: TdPill(
+                    label: SleepEditCopy.undo,
+                    fillColor: colors.bg,
+                    labelColor: colors.ink,
+                    onTap: controller.undo,
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
         ),
       );
     });

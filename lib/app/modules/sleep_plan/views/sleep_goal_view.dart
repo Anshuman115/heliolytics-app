@@ -29,24 +29,25 @@ class SleepGoalView extends GetView<SleepGoalController> {
         child: Material(
           type: MaterialType.transparency,
           child: DayTone(
-          state: failed ? TdDayState.off : TdDayState.on,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _Scrim(onTap: saving ? null : _cancel),
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: SafeArea(
-                  top: false,
-                  child: SleepGoalSheet(
-                    controller: controller,
-                    state: state,
-                    onCancel: _cancel,
-                    onSaved: _saved,
+            state: failed ? TdDayState.off : TdDayState.on,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _Scrim(onTap: saving ? null : _cancel),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SafeArea(
+                    top: false,
+                    child: SleepGoalSheet(
+                      controller: controller,
+                      state: state,
+                      onCancel: _cancel,
+                      onSaved: _saved,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
