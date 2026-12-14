@@ -68,23 +68,22 @@ void main() {
       expect(profile.weightKg, 62);
     });
 
-    test('a 404 without a code reads the route fixture', () async {
-      final dio = _dio();
-      DioAdapter(
-        dio: dio,
-      ).onGet('$_baseUrl/api/profile', (server) => server.reply(404, null));
+    for (final status in [404, 405]) {
+      test('a $status without a body is an error, not a fixture', () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          '$_baseUrl/api/profile',
+          (server) => server.reply(status, null),
+        );
 
-      final details = await _service(dio, fixtures: _fixtures()).fetchProfile();
-
-      expect(details.name, 'Anshuman');
-      expect(details.birthDate, DateTime.utc(1990, 4, 12));
-      expect(details.heightCm, 178);
-      expect(details.weightKg, 74);
-      expect(details.units, 'metric');
-      expect(details.sleepNeedMin, 480);
-      expect(details.sleepNeedAgeRangeMin, 420);
-      expect(details.sleepNeedAgeRangeMax, 540);
-    });
+        await expectLater(
+          _service(dio, fixtures: _fixtures()).fetchProfile(),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', status),
+          ),
+        );
+      });
+    }
 
     test('a server error is not replaced by the fixture', () async {
       final dio = _dio();
@@ -104,7 +103,7 @@ void main() {
       );
     });
 
-    test('demo mode falls back to the route fixture', () async {
+    test('demo mode reads the demo file', () async {
       final service = _service(_dio(), fixtures: _fixtures())..demo = true;
 
       final details = await service.fetchProfile();
@@ -135,7 +134,7 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = ['assets/fixtures/routes/profile.json'];
+const _assets = ['assets/fixtures/demo/profile.json'];
 
 class _MemoryBundle extends CachingAssetBundle {
   _MemoryBundle(this.values);

@@ -6,6 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fixture_models.dart';
 
 const _areas = ['routes', 'capabilities'];
+
+/// Test-only JSON for routes the server now serves. It pins the live shape
+/// and has no copy under `assets/fixtures`.
+const _liveArea = 'live';
 const _emptySuffix = '.empty.json';
 
 void main() {
@@ -154,7 +158,7 @@ Map<String, File> _jsonFiles(Directory directory) {
 }
 
 List<File> _contractFixtures() => [
-  for (final area in _areas)
+  for (final area in [..._areas, _liveArea])
     ..._jsonFiles(Directory('test/contract_fixtures/$area')).values,
 ];
 
