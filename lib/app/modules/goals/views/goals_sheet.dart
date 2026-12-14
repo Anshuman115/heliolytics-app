@@ -490,8 +490,10 @@ class _GoalEditorState extends State<_GoalEditor> {
     GoalLimit? limit,
     int? value,
   ) {
-    final error = controller.saveError.value?.message;
-    if (error != null) return error;
+    final error = controller.saveError.value;
+    if (error != null && (error.message ?? error.code) != null) {
+      return (error.message ?? error.code)!;
+    }
     if (limit == null) return '';
     return controller.outOfRangeOverMax
         ? GoalsCopy.maxNote(kind, limit)

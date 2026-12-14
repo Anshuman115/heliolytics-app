@@ -8,9 +8,9 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 /// The saved goals, their ranges and the 30-day suggestions from
 /// `GET /api/goals`, and their write.
 ///
-/// The route is not registered on the server yet, so a 404 without an error
-/// body returns the bundled `goals` fixture. Every other failure is rethrown
-/// unchanged.
+/// Until the server serves the route, a 404 without an error body returns the
+/// bundled `goals` fixture, which has the served shape. Every other failure is
+/// rethrown unchanged.
 class GoalsService extends ApiService {
   GoalsService(super.config, {super.dio, super.policy, super.signer});
 
@@ -41,9 +41,10 @@ class GoalsService extends ApiService {
     });
   }
 
-  /// Stores every goal at once. Any 2xx outcome counts as saved; a value
-  /// outside its range answers 4xx with the limit, reported here as an
-  /// [ApiException] carrying the server's message.
+  /// Stores every goal at once. The server answers 204 with no body. A value
+  /// off its range answers 422 `goal_out_of_range` with the limit in the
+  /// message, reported here as an [ApiException] carrying that code and
+  /// message.
   @visibleForTesting
   Future<void> save(GoalTargets targets) async {
     final request = await buildJsonPut(path, targets.toJson());

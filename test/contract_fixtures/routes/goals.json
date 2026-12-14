@@ -14,8 +14,8 @@
   "suggested": {
     "steps": 11000,
     "sleepMin": 465,
-    "activeHours": 10,
+    "activeHours": null,
     "workoutsPerWeek": 4,
-    "activeKcal": 450
+    "activeKcal": null
   }
 }

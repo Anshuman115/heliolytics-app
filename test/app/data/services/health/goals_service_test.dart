@@ -68,7 +68,8 @@ void main() {
       expect(goals.steps, 11000);
       expect(goals.sleepMin, 465);
       expect(goals.limit(GoalKind.steps).max, 50000);
-      expect(goals.suggestion(GoalKind.activeKcal), 450);
+      expect(goals.suggestion(GoalKind.steps), 11000);
+      expect(goals.suggestion(GoalKind.activeKcal), isNull);
     });
 
     test('a server error is not replaced by the fixture', () async {
@@ -93,7 +94,7 @@ void main() {
       final dio = _dio();
       DioAdapter(dio: dio).onPut(
         '$_baseUrl/api/goals',
-        (server) => server.reply(200, {}),
+        (server) => server.reply(204, null),
         data: utf8.encode(
           jsonEncode({
             'steps': 12000,
@@ -207,6 +208,107 @@ void main() {
       expect(saved.single.activeKcal, 450);
     });
 
+    test('parses the served shape with no goals set', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/goals',
+        (server) => server.reply(200, {
+          'steps': null,
+          'sleepMin': null,
+          'activeHours': null,
+          'workoutsPerWeek': null,
+          'activeKcal': null,
+          'limits': {
+            'steps': {'min': 1000, 'max': 50000, 'step': 500},
+            'sleepMin': {'min': 300, 'max': 720, 'step': 15},
+            'activeHours': {'min': 1, 'max': 24, 'step': 1},
+            'workoutsPerWeek': {'min': 1, 'max': 14, 'step': 1},
+            'activeKcal': {'min': 100, 'max': 2000, 'step': 50},
+          },
+          'suggested': null,
+        }),
+      );
+
+      final goals = await _service(dio).fetch();
+
+      expect(goals.isSet, isFalse);
+      expect(goals.steps, isNull);
+      expect(goals.suggested, isNull);
+      expect(goals.limit(GoalKind.sleepMin).step, 15);
+    });
+
+    test('parses a suggestion with null goals inside it', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/goals',
+        (server) => server.reply(200, {
+          'steps': null,
+          'sleepMin': null,
+          'activeHours': null,
+          'workoutsPerWeek': null,
+          'activeKcal': null,
+          'limits': {
+            'steps': {'min': 1000, 'max': 50000, 'step': 500},
+            'sleepMin': {'min': 300, 'max': 720, 'step': 15},
+            'activeHours': {'min': 1, 'max': 24, 'step': 1},
+            'workoutsPerWeek': {'min': 1, 'max': 14, 'step': 1},
+            'activeKcal': {'min': 100, 'max': 2000, 'step': 50},
+          },
+          'suggested': {
+            'steps': 8000,
+            'sleepMin': null,
+            'activeHours': null,
+            'workoutsPerWeek': 3,
+            'activeKcal': null,
+          },
+        }),
+      );
+
+      final goals = await _service(dio).fetch();
+
+      expect(goals.suggestion(GoalKind.steps), 8000);
+      expect(goals.suggestion(GoalKind.sleepMin), isNull);
+      expect(goals.suggestion(GoalKind.workoutsPerWeek), 3);
+    });
+
+    test('offline fails the read and does not use the fixture', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/goals',
+        (server) => server.throws(
+          0,
+          DioException.connectionError(
+            requestOptions: RequestOptions(path: '/api/goals'),
+            reason: 'offline',
+          ),
+        ),
+      );
+
+      await expectLater(_service(dio).fetch(), throwsA(isA<DioException>()));
+    });
+
+    test('a 500 on save is reported with its status', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onPut(
+        '$_baseUrl/api/goals',
+        (server) => server.reply(500, null),
+        data: Matchers.any,
+      );
+
+      await expectLater(
+        _service(dio).save(
+          const GoalTargets(
+            steps: 8000,
+            sleepMin: 480,
+            activeHours: 8,
+            workoutsPerWeek: 4,
+            activeKcal: 500,
+          ),
+        ),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 500)),
+      );
+    });
+
     test('a value outside its range reports the limit', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onPut(
@@ -214,7 +316,9 @@ void main() {
         (server) => server.reply(422, {
           'error': {
             'code': 'goal_out_of_range',
-            'message': 'Max 50,000 steps a day',
+            'message':
+                'steps must be an integer from 1000 to 50000 in '
+                'increments of 500',
           },
         }),
         data: Matchers.any,
@@ -234,7 +338,12 @@ void main() {
           isA<ApiException>()
               .having((e) => e.type, 'type', ApiFailureType.clientError)
               .having((e) => e.code, 'code', 'goal_out_of_range')
-              .having((e) => e.message, 'message', 'Max 50,000 steps a day'),
+              .having(
+                (e) => e.message,
+                'message',
+                'steps must be an integer from 1000 to 50000 in '
+                    'increments of 500',
+              ),
         ),
       );
     });

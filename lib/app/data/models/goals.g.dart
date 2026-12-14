@@ -48,11 +48,11 @@ GoalSuggestions _$GoalSuggestionsFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$GoalSuggestionsToJson(GoalSuggestions instance) =>
     <String, dynamic>{
-      'steps': ?instance.steps,
-      'sleepMin': ?instance.sleepMin,
-      'activeHours': ?instance.activeHours,
-      'workoutsPerWeek': ?instance.workoutsPerWeek,
-      'activeKcal': ?instance.activeKcal,
+      'steps': instance.steps,
+      'sleepMin': instance.sleepMin,
+      'activeHours': instance.activeHours,
+      'workoutsPerWeek': instance.workoutsPerWeek,
+      'activeKcal': instance.activeKcal,
     };
 
 GoalTargets _$GoalTargetsFromJson(Map<String, dynamic> json) => GoalTargets(
@@ -85,11 +85,11 @@ Goals _$GoalsFromJson(Map<String, dynamic> json) => Goals(
 );
 
 Map<String, dynamic> _$GoalsToJson(Goals instance) => <String, dynamic>{
-  'steps': ?instance.steps,
-  'sleepMin': ?instance.sleepMin,
-  'activeHours': ?instance.activeHours,
-  'workoutsPerWeek': ?instance.workoutsPerWeek,
-  'activeKcal': ?instance.activeKcal,
+  'steps': instance.steps,
+  'sleepMin': instance.sleepMin,
+  'activeHours': instance.activeHours,
+  'workoutsPerWeek': instance.workoutsPerWeek,
+  'activeKcal': instance.activeKcal,
   'limits': instance.limits.toJson(),
-  'suggested': ?instance.suggested?.toJson(),
+  'suggested': instance.suggested?.toJson(),
 };
