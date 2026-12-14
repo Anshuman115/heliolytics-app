@@ -32,7 +32,15 @@ void main() {
     expect(details.toJson()['birthDate'], '1990-04-12');
   });
 
-  test('an empty profile leaves every field null and drops null keys', () {
+  test('a served empty profile is all explicit nulls and round trips', () {
+    final served = {for (final key in _detailsJson().keys) key: null};
+    final details = UserProfileDetails.fromJson(served);
+
+    expect(details.toJson(), served);
+    expect(details.profile.name, isNull);
+  });
+
+  test('an empty profile leaves every field null', () {
     final details = UserProfileDetails.fromJson(const {});
 
     expect(details.name, isNull);
@@ -40,7 +48,6 @@ void main() {
     expect(details.heightCm, isNull);
     expect(details.units, isNull);
     expect(details.sleepNeedMin, isNull);
-    expect(details.toJson(), isEmpty);
     expect(details.profile.name, isNull);
     expect(details.profile.heightCm, isNull);
   });

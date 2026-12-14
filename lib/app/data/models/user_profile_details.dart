@@ -6,7 +6,9 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 part 'user_profile_details.g.dart';
 
 /// `GET /api/profile`: the fields the profile screens edit plus the settings
-/// fields read beside them. A field the server leaves out stays null.
+/// fields read beside them. The server always sends every key, with an
+/// explicit null for a field the profile has not set; a profile never saved
+/// is all nulls. A key left out also reads as null.
 @JsonSerializable()
 class UserProfileDetails {
   const UserProfileDetails({
@@ -27,53 +29,35 @@ class UserProfileDetails {
     this.sleepNeedAgeRangeMax,
   });
 
-  @JsonKey(includeIfNull: false)
   final String? name;
 
   /// Date only, carried as UTC midnight.
-  @JsonKey(
-    includeIfNull: false,
-    fromJson: _birthDateFromJson,
-    toJson: _birthDateToJson,
-  )
+  @JsonKey(fromJson: _birthDateFromJson, toJson: _birthDateToJson)
   final DateTime? birthDate;
 
-  @JsonKey(includeIfNull: false)
   final String? sex;
-  @JsonKey(includeIfNull: false)
   final double? heightCm;
-  @JsonKey(includeIfNull: false)
   final double? weightKg;
 
   /// `metric` or `imperial`.
-  @JsonKey(includeIfNull: false)
   final String? units;
 
   /// `24h` or `12h`.
-  @JsonKey(includeIfNull: false)
   final String? timeFormat;
 
   /// `monday`, `sunday` or `saturday`.
-  @JsonKey(includeIfNull: false)
   final String? weekStart;
 
   /// `none`, `light`, `low`, `mid` or `high`.
-  @JsonKey(includeIfNull: false)
   final String? activityLevel;
-  @JsonKey(includeIfNull: false)
   final bool? onBetaBlockers;
-  @JsonKey(includeIfNull: false)
   final bool? pregnant;
-  @JsonKey(includeIfNull: false)
   final int? sleepNeedMin;
-  @JsonKey(includeIfNull: false)
   final String? sleepNeedSource;
 
   /// The age guideline beside the age on the need-from-age sheet, in
   /// minutes. Null until the server sends it.
-  @JsonKey(includeIfNull: false)
   final int? sleepNeedAgeRangeMin;
-  @JsonKey(includeIfNull: false)
   final int? sleepNeedAgeRangeMax;
 
   /// The five fields the profile write sends.
