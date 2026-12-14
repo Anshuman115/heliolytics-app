@@ -1,0 +1,6 @@
+{
+  "linked": true,
+  "supported": true,
+  "reconnectTries": 5,
+  "reconnectDelaySeconds": 8
+}

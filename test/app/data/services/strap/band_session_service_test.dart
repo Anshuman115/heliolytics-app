@@ -783,6 +783,35 @@ void main() {
     });
   });
 
+  group('forget', () {
+    test('disconnects, forgets the saved strap, then reports the pairing '
+        'change', () async {
+      final log = <String>[];
+      final session = _LoggingSession(log);
+      final auth = _LoggingAuth(log, MemoryStore());
+      await auth.save('0102030405060708090a0b0c0d0e0f10');
+      await auth.saveMac('AA:BB:CC:DD:EE:FF');
+      await auth.saveName('HELIO');
+      final service = BandSessionService(
+        session: session,
+        auth: auth,
+        radio: FakeBandRadio(),
+        scanner: FakeBandScanner(),
+      );
+      (await service.open(BandSessionOp.sync)).release();
+      log.clear();
+
+      await service.forget();
+
+      // pairingChanged drops the link a second time, after the auth forget.
+      expect(log, ['disconnect', 'auth.forget', 'disconnect']);
+      expect(await service.savedStrapMac(), isNull);
+      expect(await service.savedStrapName(), isNull);
+      expect(await auth.read(), isNull);
+      expect(service.snapshot.value.linkState, BandLinkState.disconnected);
+    });
+  });
+
   group('setup Bluetooth state', () {
     test('reads the adapter without the permission check', () async {
       final radio = FakeBandRadio(BandRadioState.off);
@@ -911,6 +940,30 @@ void main() {
       expect(service.connectPhase.value, BandConnectPhase.retrying);
     });
   });
+}
+
+class _LoggingSession extends _FakeSession {
+  _LoggingSession(this.log);
+
+  final List<String> log;
+
+  @override
+  Future<void> disconnect() async {
+    log.add('disconnect');
+    await super.disconnect();
+  }
+}
+
+class _LoggingAuth extends AuthKeyStorage {
+  _LoggingAuth(this.log, MemoryStore store) : super(store: store);
+
+  final List<String> log;
+
+  @override
+  Future<void> forget() async {
+    log.add('auth.forget');
+    await super.forget();
+  }
 }
 
 class _Probe {
