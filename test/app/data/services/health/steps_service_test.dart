@@ -25,21 +25,19 @@ void main() {
   group('StepsService', () {
     test('parses the hours, the goal and the usual count by now', () async {
       final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl/api/steps?date=$_dayKey',
-        (server) {
-          server.reply(200, {
-            'dayKey': _dayKey,
-            'hourly': [0, 0, 0, 0, 0, 0, 120, 640],
-            'goal': 8000,
-            'goalMetAt': '2026-12-06T13:02:00Z',
-            'usualByNow': 6400,
-            'totals30': [
-              {'dayKey': '2026-12-05', 'steps': 7420, 'classification': 'low'},
-            ],
-          });
-        },
-      );
+      DioAdapter(dio: dio).onGet('$_baseUrl/api/steps?date=$_dayKey', (server) {
+        server.reply(200, {
+          'dayKey': _dayKey,
+          'hourly': [0, 0, 0, 0, 0, 0, 120, 640],
+          'goal': 8000,
+          'goalMetAt': '2026-12-06T13:02:00Z',
+          'usualByNow': 6400,
+          'totals30': [
+            {'dayKey': '2026-12-05', 'steps': 7420, 'classification': 'low'},
+          ],
+          'asOfAt': '2026-12-06T13:10:00Z',
+        });
+      });
 
       final day = await _service(dio).fetchDay(_dayKey);
 
@@ -48,7 +46,77 @@ void main() {
       expect(day.goalMetAt, DateTime.utc(2026, 12, 6, 13, 2));
       expect(day.usualByNow, 6400);
       expect(day.totals30.single.classification, StepsDayBand.low);
+      expect(day.asOfAt, DateTime.utc(2026, 12, 6, 13, 10));
     });
+
+    test(
+      'a live day with no steps and no goal reads the served nulls',
+      () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          '$_baseUrl/api/steps?date=$_dayKey',
+          (server) => server.reply(200, {
+            'dayKey': _dayKey,
+            'hourly': <int>[],
+            'goal': null,
+            'goalMetAt': null,
+            'usualByNow': null,
+            'totals30': <Object>[],
+            'asOfAt': null,
+          }),
+        );
+
+        final day = await _service(dio).fetchDay(_dayKey);
+
+        expect(day.hourly, isEmpty);
+        expect(day.goal, isNull);
+        expect(day.goalMetAt, isNull);
+        expect(day.usualByNow, isNull);
+        expect(day.totals30, isEmpty);
+        expect(day.asOfAt, isNull);
+      },
+    );
+
+    test('a bad date keeps the server code and is not the fixture', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/steps?date=$_dayKey',
+        (server) => server.reply(400, {
+          'error': {'code': 'invalid_date', 'message': 'bad date'},
+        }),
+      );
+
+      await expectLater(
+        _service(dio).fetchDay(_dayKey),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'status', 400)
+              .having((e) => e.code, 'code', 'invalid_date'),
+        ),
+      );
+    });
+
+    test(
+      'a dropped connection is thrown, not replaced by the fixture',
+      () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          '$_baseUrl/api/steps?date=$_dayKey',
+          (server) => server.throws(
+            0,
+            DioException.connectionError(
+              requestOptions: RequestOptions(path: '/api/steps'),
+              reason: 'offline',
+            ),
+          ),
+        );
+
+        await expectLater(
+          _service(dio).fetchDay(_dayKey),
+          throwsA(isA<DioException>()),
+        );
+      },
+    );
 
     test('a 404 without a code reads the route fixture', () async {
       final dio = _dio();

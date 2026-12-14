@@ -45,8 +45,58 @@ void main() {
 
       expect(day.totals30, hasLength(30));
       expect(day.totals30.first.dayKey, '2026-11-07');
-      expect(day.totals30.last.steps, 7480);
+      expect(day.totals30.last.steps, 8590);
       expect(day.totals30.last.classification, StepsDayBand.close);
+    });
+
+    test(
+      'the served day total matches the hours and the strap is untouched',
+      () {
+        final day = StepsDay.fromJson(json);
+
+        expect(day.totals30.last.steps, day.hourly.reduce((a, b) => a + b));
+        expect(day.hourly.sublist(16).every((v) => v == 0), isTrue);
+      },
+    );
+
+    test('a live day with no steps parses as served: empty hours, nulls', () {
+      final day = StepsDay.fromJson({
+        'dayKey': '2026-12-06',
+        'hourly': <int>[],
+        'goal': 10000,
+        'goalMetAt': null,
+        'usualByNow': 6100,
+        'totals30': <Object>[],
+        'asOfAt': null,
+      });
+
+      expect(day.hourly, isEmpty);
+      expect(day.goal, 10000);
+      expect(day.asOfAt, isNull);
+      expect(day.toJson()['asOfAt'], isNull);
+      expect(day.toJson().containsKey('goalMetAt'), isTrue);
+    });
+
+    test('no saved goal serves null goal and days without a weight', () {
+      final day = StepsDay.fromJson({
+        'dayKey': '2026-12-06',
+        'hourly': List<int>.filled(24, 0),
+        'goal': null,
+        'goalMetAt': null,
+        'usualByNow': null,
+        'totals30': [
+          {'dayKey': '2026-12-06', 'steps': 900},
+        ],
+        'asOfAt': '2026-12-06T09:40:00Z',
+      });
+
+      expect(day.goal, isNull);
+      expect(day.usualByNow, isNull);
+      expect(day.totals30.single.classification, isNull);
+      expect(
+        day.totals30.single.toJson().containsKey('classification'),
+        isFalse,
+      );
     });
 
     test('an unknown dot weight parses to null', () {
