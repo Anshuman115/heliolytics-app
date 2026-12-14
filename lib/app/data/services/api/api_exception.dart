@@ -18,6 +18,18 @@ enum ApiFailureType {
   malformedResponse,
 }
 
+/// [read]'s value, or [empty] when its route is one this server does not
+/// serve yet ([ApiException.isUnservedRoute]). Every other failure is
+/// rethrown, so a section the server serves still fails loudly.
+Future<T> unlessUnserved<T>(Future<T> Function() read, T empty) async {
+  try {
+    return await read();
+  } on ApiException catch (error) {
+    if (error.isUnservedRoute) return empty;
+    rethrow;
+  }
+}
+
 class ApiException implements Exception {
   const ApiException({
     required this.type,

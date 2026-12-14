@@ -184,7 +184,9 @@ class BodyController extends GetxController {
         [
           _metrics.fetchRange(from: shiftDayKey(dayKey, -29), to: dayKey),
           _series.fetchHrDetail(dayKey),
-          _normal.fetchDay(dayKey),
+          // Your normal is a later milestone's route: until the server serves
+          // it, the page shows no normal bands instead of failing.
+          unlessUnserved<YourNormal?>(() => _normal.fetchDay(dayKey), null),
           _fetchNotes(),
         ],
         eagerError: true,

@@ -32,6 +32,19 @@ void main() {
     expect(fixture.liveHr.stops, 1);
   });
 
+  test('an unserved your-normal route still loads the page', () async {
+    final controller =
+        (BodyFixture()
+              ..latest()
+              ..normalUnserved = true)
+            .put();
+    await pumpEventQueue();
+
+    expect(controller.status.value, LoadStatus.ready);
+    expect(controller.normal.value, isNull);
+    expect(controller.hrBpm, 68);
+  });
+
   test('latest shows the latest reading and the minute numbers', () async {
     final controller = (BodyFixture()..latest()).put();
     await pumpEventQueue();

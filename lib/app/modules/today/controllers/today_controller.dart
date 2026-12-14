@@ -1295,7 +1295,10 @@ class TodayController extends GetxController {
     ];
   }
 
-  Future<YourNormal?> _fetchNormal(String dayKey) => _normal.fetchDay(dayKey);
+  /// Your normal is a later milestone's route: until the server serves it,
+  /// the body card shows no normal bands instead of failing.
+  Future<YourNormal?> _fetchNormal(String dayKey) =>
+      unlessUnserved<YourNormal?>(() => _normal.fetchDay(dayKey), null);
 
   /// Reads the steps and week data the Today cards draw. Each read lands on
   /// its own; a failure leaves that value null and never fails the page.

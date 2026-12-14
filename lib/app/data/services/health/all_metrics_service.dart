@@ -42,35 +42,35 @@ class AllMetricsService {
   Future<AllMetricsDay> fetchDay(String dayKey) async {
     final responses = await Future.wait<Object?>([
       _dailyMetrics.fetchDay(dayKey),
-      _unlessUnserved(
+      unlessUnserved(
         () => _energy.fetchDay(dayKey),
         EnergyDay(dayKey: dayKey),
       ),
-      _unlessUnserved(
+      unlessUnserved(
         () => _recoveryTime.fetchDay(dayKey),
         RecoveryTime(dayKey: dayKey),
       ),
-      _unlessUnserved(
+      unlessUnserved(
         () => _healthMetrics.fetchVo2Max(dayKey),
         Vo2MaxDay(dayKey: dayKey),
       ),
-      _unlessUnserved(
+      unlessUnserved(
         () => _healthMetrics.fetchRegularity(dayKey),
         RegularityDay(dayKey: dayKey),
       ),
-      _unlessUnserved(
+      unlessUnserved(
         () => _healthMetrics.fetchBreathing(dayKey),
         BreathingDay(dayKey: dayKey),
       ),
-      _unlessUnserved(
+      unlessUnserved(
         () => _healthMetrics.fetchHeartPoints(dayKey),
         HeartPointsDay(dayKey: dayKey),
       ),
-      _unlessUnserved(
+      unlessUnserved(
         () => _healthMetrics.fetchActiveMinutes(dayKey),
         ActiveMinutesDay(dayKey: dayKey),
       ),
-      _unlessUnserved(
+      unlessUnserved(
         () => _healthMetrics.fetchDistance(dayKey),
         DistanceDay(dayKey: dayKey),
       ),
@@ -88,17 +88,5 @@ class AllMetricsService {
       activeMinutes: responses[7] as ActiveMinutesDay,
       distance: responses[8] as DistanceDay,
     );
-  }
-
-  static Future<T> _unlessUnserved<T>(
-    Future<T> Function() read,
-    T empty,
-  ) async {
-    try {
-      return await read();
-    } on ApiException catch (error) {
-      if (error.isUnservedRoute) return empty;
-      rethrow;
-    }
   }
 }
