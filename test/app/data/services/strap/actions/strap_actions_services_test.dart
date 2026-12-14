@@ -81,10 +81,22 @@ void main() {
   });
 
   group('StrapRestartService', () {
-    test('returns the time the Pen draws', () async {
+    test('read returns the time the Pen draws', () async {
+      final found = await _restart().read();
+
+      expect(found.backInSeconds, 30);
+    });
+
+    test('restart answers like read and sends nothing', () async {
       final found = await _restart().restart();
 
       expect(found.backInSeconds, 30);
+    });
+
+    test('read refuses the fixture when fixtures are not allowed', () async {
+      final service = _restart()..fixturesAllowed = false;
+
+      await expectLater(service.read(), throwsA(isA<CapabilityUnavailable>()));
     });
 
     test('refuses the fixture when fixtures are not allowed', () async {
