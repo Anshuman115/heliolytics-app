@@ -169,6 +169,16 @@ class StrapEntryChips extends StatelessWidget {
     );
   }
 
+  /// The page each built entry opens; an entry not listed is drawn unwired
+  /// until its page exists.
+  static const _routes = {
+    StrapCopy.batteryEntry: Routes.strapBattery,
+    StrapCopy.wearEntry: Routes.strapWear,
+    StrapCopy.alarmsEntry: Routes.strapAlarms,
+    StrapCopy.hrAlertsEntry: Routes.strapHrAlerts,
+    StrapCopy.offBodyEntry: Routes.strapOffBody,
+  };
+
   static Widget _row(List<String> labels) => Wrap(
     spacing: TdSize.sp6,
     runSpacing: TdSize.sp5,
@@ -177,19 +187,12 @@ class StrapEntryChips extends StatelessWidget {
         TdPill(
           label: label,
           tone: PillTone.well,
-          onTap: StrapCopy.isSyncEntry(label)
-              ? () => Get.toNamed<void>(Routes.syncKinds)
-              : label == StrapCopy.batteryEntry
-              ? () => Get.toNamed<void>(Routes.strapBattery)
-              : label == StrapCopy.alarmsEntry
-              ? () => Get.toNamed<void>(Routes.strapAlarms)
-              : label == StrapCopy.wearEntry
-              ? () => Get.toNamed<void>(Routes.strapWear)
-              : label == StrapCopy.hrAlertsEntry
-              ? () => Get.toNamed<void>(Routes.strapHrAlerts)
-              : label == StrapCopy.offBodyEntry
-              ? () => Get.toNamed<void>(Routes.strapOffBody)
-              : null,
+          onTap: switch (StrapCopy.isSyncEntry(label)
+              ? Routes.syncKinds
+              : _routes[label]) {
+            final route? => () => Get.toNamed<void>(route),
+            null => null,
+          },
         ),
     ],
   );
