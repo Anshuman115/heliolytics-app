@@ -111,6 +111,21 @@ void main() {
     expect(controller.pageState, StepsPageState.noSteps);
   });
 
+  test('a day with no saved goal has no fill, percent or usual mark', () async {
+    final controller = await _load(StepsFixture.hourlyBars());
+    controller.steps.value = const StepsDay(
+      dayKey: healthDayKey,
+      hourly: [0, 0, 0, 0, 0, 0, 120],
+      asOfAt: null,
+    );
+
+    expect(controller.goal, isNull);
+    expect(controller.fillFraction, 0);
+    expect(controller.percentOfGoal, isNull);
+    expect(controller.usualFraction, isNull);
+    expect(controller.chip, StepsChip.ahead);
+  });
+
   test('a failed request draws the notice', () async {
     final controller = await _load(StepsFixture.failed());
 
