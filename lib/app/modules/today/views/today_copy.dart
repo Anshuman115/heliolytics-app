@@ -32,6 +32,8 @@ abstract final class TodayCopy {
   static const String done = 'Done';
   static const String notWorn = 'Not worn';
   static const String noSession = 'No session';
+  static const String sleepNotYet = 'Not yet';
+  static const String sleepAfterWake = 'Shows after you wake';
   static const String noActivities = 'No activities';
   static const String autoDetectOn = 'Auto-detect is on';
   static const String stale = 'Stale';

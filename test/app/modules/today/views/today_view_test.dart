@@ -604,6 +604,16 @@ void main() {
     expect(find.text('Low'), findsOneWidget);
   });
 
+  testWidgets('before 05:00 a missing night is not yet, not unworn', (
+    tester,
+  ) async {
+    await _pump(tester, penNoSleep()..now = istAt(2, 50));
+
+    expect(find.text('Not yet'), findsOneWidget);
+    expect(find.text('Shows after you wake'), findsOneWidget);
+    expect(find.text('Not worn'), findsNothing);
+  });
+
   testWidgets('a night without a session says so on the sleep card', (
     tester,
   ) async {

@@ -290,6 +290,9 @@ abstract final class AppPages {
       binding: DeleteSleepBinding(),
       opaque: false,
       transition: Transition.noTransition,
+      // A full-screen dialog keeps the page beneath from playing its exit
+      // transition, which on Android fades it out and leaves a bare scrim.
+      fullscreenDialog: true,
       middlewares: [
         SetupGateMiddleware(),
         RouteParamsMiddleware(Routes.sleepDelete),
@@ -323,6 +326,9 @@ abstract final class AppPages {
       binding: SleepGoalBinding(),
       opaque: false,
       transition: Transition.noTransition,
+      // A full-screen dialog keeps the page beneath from playing its exit
+      // transition, which on Android fades it out and leaves a bare scrim.
+      fullscreenDialog: true,
       middlewares: [
         SetupGateMiddleware(),
         RouteParamsMiddleware(Routes.sleepGoal),
@@ -463,6 +469,9 @@ abstract final class AppPages {
       binding: GoalsBinding(),
       opaque: false,
       transition: Transition.noTransition,
+      // A full-screen dialog keeps the page beneath from playing its exit
+      // transition, which on Android fades it out and leaves a bare scrim.
+      fullscreenDialog: true,
     ),
     _page(
       Routes.goalsBests,
@@ -585,12 +594,14 @@ abstract final class AppPages {
     Widget Function() page, {
     Bindings? binding,
     bool opaque = true,
+    bool fullscreenDialog = false,
     Transition? transition,
   }) => GetPage(
     name: name,
     page: page,
     binding: binding,
     opaque: opaque,
+    fullscreenDialog: fullscreenDialog,
     transition: transition,
     middlewares: [SetupGateMiddleware(), RouteParamsMiddleware(name)],
   );

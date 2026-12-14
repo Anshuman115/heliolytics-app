@@ -649,6 +649,10 @@ class TodayController extends GetxController {
   /// The sleep debt for the coming night in minutes; null until served.
   int? get sleepDebtMin => day.value?.sleepDebtMin;
 
+  /// True on today before the waking window opens (05:00 IST): the night is
+  /// still going, so a missing session is not yet a night without the strap.
+  bool get nightAhead => isTodaySelected && _wallMinutes < wakingStartMin;
+
   /// True while Today shows the morning check-in: the local today, from
   /// 05:00 to 12:00 IST (the old waking window).
   bool get showsCheckIn =>

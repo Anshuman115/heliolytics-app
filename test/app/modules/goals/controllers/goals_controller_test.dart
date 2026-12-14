@@ -238,18 +238,43 @@ void main() {
     expect(controller.value(GoalKind.steps), 10000);
   });
 
-  test('use these without every suggestion only fills the draft', () async {
+  test('use these without every suggestion saves the suggested rows', () async {
+    when(() => service.update(any())).thenAnswer(
+      (invocation) async =>
+          _merged(invocation.positionalArguments.first as Map<GoalKind, int>),
+    );
     final controller = await loaded(
       noGoals(suggested: const GoalSuggestions(steps: 10000, sleepMin: 465)),
     );
 
     final saved = await controller.useThese();
 
-    expect(saved, isFalse);
-    verifyNever(() => service.update(any()));
-    expect(controller.value(GoalKind.steps), 10000);
+    expect(saved, isTrue);
+    verify(
+      () => service.update({GoalKind.steps: 10000, GoalKind.sleepMin: 465}),
+    ).called(1);
+  });
+
+  test('one changed goal can be saved while others stay unset', () async {
+    final controller = await loaded(
+      noGoals(suggested: const GoalSuggestions(steps: 3000)),
+    );
+
+    controller.step(GoalKind.steps, 1);
+
     expect(controller.value(GoalKind.activeHours), isNull);
-    expect(controller.canSave, isFalse);
+    expect(controller.canSave, isTrue);
+  });
+
+  test('stepping an unset goal moves from its suggestion', () async {
+    final controller = await loaded(
+      noGoals(suggested: const GoalSuggestions(steps: 3000)),
+    );
+    final step = controller.stepOf(GoalKind.steps);
+
+    controller.step(GoalKind.steps, 1);
+
+    expect(controller.value(GoalKind.steps), 3000 + step);
   });
 
   test('saving shows saving and then saved', () async {

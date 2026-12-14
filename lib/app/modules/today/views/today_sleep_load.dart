@@ -46,6 +46,7 @@ class TodaySleepLoad extends StatelessWidget {
               session: controller.mainSleep,
               score: controller.sleepScore,
               dimmed: dimmed,
+              tonight: controller.nightAhead,
             ),
           ),
         if (showLoad)
@@ -67,6 +68,7 @@ class _SleepCard extends StatelessWidget {
     required this.session,
     required this.score,
     required this.dimmed,
+    required this.tonight,
   });
 
   static const double _height = TdSize.sp64 + TdSize.sp40 + TdSize.sp6;
@@ -74,6 +76,10 @@ class _SleepCard extends StatelessWidget {
   final SleepSession? session;
   final int? score;
   final bool dimmed;
+
+  /// Today before the waking window: the night is still going, so the card
+  /// must not claim the strap was off.
+  final bool tonight;
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +123,7 @@ class _SleepCard extends StatelessWidget {
         ),
         Text(
           night == null
-              ? TodayCopy.notWorn
+              ? (tonight ? TodayCopy.sleepNotYet : TodayCopy.notWorn)
               : TodayCopy.sleepDuration(night.totalMins),
           style: todaySans(
             size: TdSize.fsH3,
@@ -145,7 +151,7 @@ class _SleepCard extends StatelessWidget {
           ),
         Text(
           night == null
-              ? TodayCopy.noSession
+              ? (tonight ? TodayCopy.sleepAfterWake : TodayCopy.noSession)
               : '${formatChartTime(night.startedAt)}'
                     '${TodayCopy.range}'
                     '${formatChartTime(night.endedAt)}',

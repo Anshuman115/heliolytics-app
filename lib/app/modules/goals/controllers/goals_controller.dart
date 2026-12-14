@@ -157,9 +157,6 @@ class GoalsController extends GetxController {
   /// True when at least one goal is stored.
   bool get anySet => GoalKind.values.any((kind) => value(kind) != null);
 
-  /// True when every goal has a value.
-  bool get allSet => GoalKind.values.every((kind) => value(kind) != null);
-
   /// True when every shown value sits inside its range.
   bool get inRange => GoalKind.values.every((kind) {
     final value = this.value(kind);
@@ -170,8 +167,10 @@ class GoalsController extends GetxController {
   /// True while the goals can be changed: read, and not the saved copy.
   bool get editable => status.value == LoadStatus.ready && !offline.value;
 
-  /// True when Save may send the draft.
-  bool get canSave => editable && !saving.value && allSet && inRange;
+  /// True when Save may send the draft. A goal left unset stays unset: the
+  /// server stores it as null, so Save waits only for one goal to have a
+  /// value.
+  bool get canSave => editable && !saving.value && anySet && inRange;
 
   /// The slider's step for [kind]; one before the read lands.
   int stepOf(GoalKind kind) => limit(kind)?.step ?? 1;
@@ -215,11 +214,12 @@ class GoalsController extends GetxController {
     _clearSaveReport();
   }
 
-  /// Moves [kind] by [direction] steps, held inside its range.
+  /// Moves [kind] by [direction] steps, held inside its range. An unset goal
+  /// moves from the suggestion it shows, else from the bottom of its range.
   void step(GoalKind kind, int direction) {
     final limit = this.limit(kind);
     if (limit == null || !editable) return;
-    final current = value(kind) ?? limit.min;
+    final current = value(kind) ?? suggestion(kind) ?? limit.min;
     final next = (current + direction * limit.step).clamp(limit.min, limit.max);
     draft[kind] = next;
     outOfRange.value = null;
@@ -236,8 +236,8 @@ class GoalsController extends GetxController {
     _clearSaveReport();
   }
 
-  /// The none set sheet's action: fills every row from its suggestion and
-  /// stores them, so the person leaves the sheet with goals set.
+  /// The none set sheet's action: fills every row that has a suggestion and
+  /// stores them; a row without one stays unset.
   Future<bool> useThese() async {
     if (!editable) return false;
     for (final kind in GoalKind.values) {
@@ -246,7 +246,6 @@ class GoalsController extends GetxController {
     }
     outOfRange.value = null;
     _clearSaveReport();
-    if (!allSet) return false;
     return save();
   }
 
