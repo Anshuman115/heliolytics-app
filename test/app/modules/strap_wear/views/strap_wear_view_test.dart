@@ -1,0 +1,221 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/data/models/strap_battery_status.dart';
+import 'package:heliolytics/app/data/models/strap_wear_contact.dart';
+import 'package:heliolytics/app/data/models/wear_segments.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/modules/strap_wear/views/strap_wear_view.dart';
+
+import '../../../../app/core/support/component_harness.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../strap_wear_test_support.dart';
+
+Future<void> _pump(
+  WidgetTester tester,
+  StrapWearFixture fixture, {
+  TdMode mode = TdMode.light,
+}) async {
+  fixture.put();
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 760);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: SizedBox.fromSize(
+        size: const Size(360, 760),
+        child: themed(mode, TdDayState.on, const StrapWearView()),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+const _offSegments = [
+  WearSegment(start: '00:00', end: '14:20', state: 'worn'),
+  WearSegment(start: '14:20', end: '21:30', state: 'off'),
+];
+
+void main() {
+  setUpAll(loadPenFonts);
+  tearDown(resetGetx);
+
+  testWidgets('loading shows the reading wrist note', (tester) async {
+    final fixture = StrapWearFixture(todayGate: true)
+      ..todayCompleter = Completer();
+    await _pump(tester, fixture);
+    expect(find.text('Wear'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('Loading'), findsWidgets);
+    expect(find.text('reading wrist'), findsOneWidget);
+    fixture.todayCompleter!.complete(penToday());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('on wrist shows contact, today and the week', (tester) async {
+    await _pump(tester, StrapWearFixture());
+    expect(find.text('On wrist'), findsOneWidget);
+    expect(find.text('Good contact'), findsOneWidget);
+    expect(find.text('20h 40m worn'), findsOneWidget);
+    expect(find.text('Full day = 20h+'), findsOneWidget);
+    expect(find.text('Off-body reminder'), findsOneWidget);
+    expect(find.text('Strap buzzes when removed'), findsOneWidget);
+    expect(find.text('snug fit'), findsOneWidget);
+  });
+
+  testWidgets('loose fit shows the tips and fit card', (tester) async {
+    await _pump(
+      tester,
+      StrapWearFixture(
+        contact: StrapWearContact(
+          contactScore: 2,
+          reminderEnabled: true,
+          weakSince: DateTime.utc(2026, 12, 11, 4, 30),
+        ),
+      ),
+    );
+    expect(find.text('Loose fit'), findsOneWidget);
+    expect(find.text('Strap is loose'), findsOneWidget);
+    expect(find.text('Signal keeps dropping'), findsOneWidget);
+    expect(find.text('Weak signal'), findsOneWidget);
+    expect(find.text('Contact 2 of 5'), findsOneWidget);
+    expect(find.text('Tighten one notch'), findsOneWidget);
+    expect(find.text('Wear above wrist bone'), findsOneWidget);
+    expect(find.text('one notch tighter'), findsOneWidget);
+  });
+
+  testWidgets('off wrist shows the find banner', (tester) async {
+    await _pump(
+      tester,
+      StrapWearFixture(today: penToday(wornMin: 800, segments: _offSegments)),
+    );
+    expect(find.text('Off wrist'), findsOneWidget);
+    expect(find.text('Strap is off'), findsOneWidget);
+    expect(find.text('Tracking paused since 14:20'), findsOneWidget);
+    expect(find.text('Find'), findsOneWidget);
+    expect(find.text('Off 7h 10m'), findsOneWidget);
+    expect(find.text('put it on'), findsOneWidget);
+  });
+
+  testWidgets('charging shows the charger state', (tester) async {
+    await _pump(
+      tester,
+      StrapWearFixture(
+        battery: const StrapBatteryStatus(
+          flags: 0,
+          level: 62,
+          chargeState: StrapChargeState.charging,
+        ),
+      ),
+    );
+    expect(find.text('Charging'), findsOneWidget);
+    expect(find.text('On charger'), findsOneWidget);
+    expect(find.text('Wear data paused'), findsOneWidget);
+    expect(find.text('see you soon'), findsOneWidget);
+  });
+
+  testWidgets('part day shows the gaps banner', (tester) async {
+    await _pump(
+      tester,
+      StrapWearFixture(
+        today: penToday(
+          wornMin: 760,
+          segments: const [
+            WearSegment(start: '00:00', end: '06:40', state: 'worn'),
+            WearSegment(start: '06:40', end: '14:00', state: 'off'),
+            WearSegment(start: '14:00', end: '22:00', state: 'worn'),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Part day'), findsOneWidget);
+    expect(find.text('Gaps today'), findsOneWidget);
+    expect(find.text('Scores need 18h'), findsOneWidget);
+    expect(find.text('12h 40m worn'), findsNWidgets(2));
+    expect(find.text('Needs 18h'), findsOneWidget);
+    expect(find.text('gaps hurt scores'), findsOneWidget);
+  });
+
+  testWidgets('strap away shows unknown and scan', (tester) async {
+    await _pump(
+      tester,
+      StrapWearFixture(
+        bandState: const BandSessionSnapshot(),
+        syncedAt: wearNow.subtract(const Duration(hours: 2)),
+      ),
+    );
+    expect(find.text('Unknown'), findsOneWidget);
+    expect(find.text('Strap not connected'), findsOneWidget);
+    expect(find.text('Wear unknown now'), findsOneWidget);
+    expect(find.text('Seen 2h ago'), findsOneWidget);
+    expect(find.text('Until 22:00'), findsOneWidget);
+    expect(find.text('out of range'), findsOneWidget);
+  });
+
+  testWidgets('offline shows the saved copy banner', (tester) async {
+    await _pump(tester, StrapWearFixture(offline: true));
+    expect(find.text("You're offline"), findsOneWidget);
+    expect(find.text('Showing saved copy'), findsOneWidget);
+    expect(find.text('Saved copy'), findsOneWidget);
+    expect(find.text('Saved 12m ago'), findsOneWidget);
+    expect(find.text('offline'), findsOneWidget);
+  });
+
+  testWidgets('history failed shows retry', (tester) async {
+    await _pump(tester, StrapWearFixture(todayError: StateError('cloud')));
+    expect(find.text("Couldn't load wear"), findsOneWidget);
+    expect(find.text("Cloud didn't answer"), findsOneWidget);
+    expect(find.text('No history'), findsOneWidget);
+    expect(find.text('Unavailable'), findsWidgets);
+    expect(find.text('try again'), findsOneWidget);
+  });
+
+  testWidgets('no permission shows the allow banner', (tester) async {
+    await _pump(tester, StrapWearFixture(granted: false));
+    expect(find.text('Phone alerts are off'), findsOneWidget);
+    expect(find.text('Allow notifications'), findsOneWidget);
+    expect(find.text('Allow'), findsOneWidget);
+    expect(find.text('Strap still buzzes'), findsOneWidget);
+    expect(find.text('snug fit'), findsOneWidget);
+  });
+
+  testWidgets('the reminder toggle calls the controller once', (tester) async {
+    final fixture = StrapWearFixture();
+    await _pump(tester, fixture);
+    expect(find.text('Off-body reminder'), findsOneWidget);
+    await tester.ensureVisible(find.text('Off-body reminder'));
+    await tester.tap(find.byType(GestureDetector).last);
+    await tester.pumpAndSettle();
+    expect(fixture.reminderCalls, [false]);
+  });
+
+  testWidgets('find calls once and a second tap does nothing', (tester) async {
+    final fixture = StrapWearFixture(
+      today: penToday(wornMin: 800, segments: _offSegments),
+    )..findGate = Completer<void>();
+    await _pump(tester, fixture);
+    expect(find.text('Find'), findsOneWidget);
+    await tester.tap(find.text('Find'));
+    await tester.pump();
+    await tester.tap(find.text('Find'));
+    await tester.pump();
+    expect(fixture.findCalls, 1);
+    fixture.findGate!.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('scan on strap away calls the controller', (tester) async {
+    final fixture = StrapWearFixture(bandState: const BandSessionSnapshot());
+    await _pump(tester, fixture);
+    expect(find.text('Scan'), findsOneWidget);
+    await tester.tap(find.text('Scan'));
+    await tester.pumpAndSettle();
+    expect(fixture.scans, 1);
+    expect(find.text('Strap not connected'), findsOneWidget);
+  });
+}

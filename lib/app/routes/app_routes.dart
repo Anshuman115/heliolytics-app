@@ -51,6 +51,9 @@ abstract final class Routes {
   /// Strap › Alarms, opened from the Strap page Alarms entry.
   static const strapAlarms = '/strap/alarms';
 
+  /// Strap › Wear, opened from the Strap page Wear entry.
+  static const strapWear = '/strap/wear';
+
   /// Strap › Phone alert options: quiet hours and the calls switch.
   static const phoneAlertOptions = '/strap/phone-alerts';
 
