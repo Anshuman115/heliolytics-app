@@ -2,7 +2,6 @@
 
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -52,13 +51,7 @@ void main() {
       controller.setAuthKey(_validKey);
       controller.authKeySaving.value = true;
       Get.put(controller);
-      // The Saving button spins; Pen's frame is the still spinner.
-      return Builder(
-        builder: (context) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: const AuthKeyView(),
-        ),
-      );
+      return const AuthKeyView();
     },
     'save-failed': () {
       final services = SetupTestServices();
