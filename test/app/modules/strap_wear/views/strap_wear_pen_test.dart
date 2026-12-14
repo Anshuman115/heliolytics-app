@@ -57,7 +57,13 @@ void main() {
       ),
     ),
     'part-day': () => _screen(
-      StrapWearFixture(today: penToday(wornMin: 760, segments: _partSegments)),
+      StrapWearFixture(
+        today: penToday(
+          wornMin: 760,
+          thresholdMin: 1080,
+          segments: _partSegments,
+        ),
+      ),
     ),
     'strap-away': () => _screen(
       StrapWearFixture(

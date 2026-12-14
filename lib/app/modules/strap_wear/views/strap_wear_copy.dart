@@ -46,7 +46,6 @@ abstract final class StrapWearCopy {
   static const String allowNotifications = 'Allow notifications';
   static const String offTitle = 'Strap is off';
   static const String partDayTitle = 'Gaps today';
-  static const String scoresNeed18h = 'Scores need 18h';
 
   static const String onCharger = 'On charger';
   static const String wearDataPaused = 'Wear data paused';
@@ -77,7 +76,7 @@ abstract final class StrapWearCopy {
     StrapWearPageState.charging => 'Charging',
     StrapWearPageState.offWrist => 'Off wrist',
     StrapWearPageState.looseFit => 'Loose fit',
-    StrapWearPageState.partDay => 'Part day',
+    StrapWearPageState.partDay || StrapWearPageState.noData => 'Part day',
     StrapWearPageState.strapAway => 'Unknown',
     _ => 'On wrist',
   };
@@ -99,7 +98,11 @@ abstract final class StrapWearCopy {
   /// `Weak 11h`.
   static String weakLine(int minutes) => 'Weak ${duration(minutes)}';
 
-  /// `Needs 18h`.
+  /// `Scores need 10h`, from the scoring floor in minutes.
+  static String scoresNeedLine(int minutes) =>
+      'Scores need ${duration(minutes)}';
+
+  /// `Needs 10h`, from the scoring floor in minutes.
   static String needsLine(int minutes) => 'Needs ${duration(minutes)}';
 
   /// `Contact 2 of 5`.

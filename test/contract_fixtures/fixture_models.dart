@@ -101,6 +101,10 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: WearSegmentsDay.fromJson,
     toJson: (model) => (model as WearSegmentsDay).toJson(),
   ),
+  'routes/wear-segments-range': (
+    fromJson: WearSegmentsRange.fromJson,
+    toJson: (model) => (model as WearSegmentsRange).toJson(),
+  ),
   'capabilities/strap-battery-reminder': (
     fromJson: StrapBatteryReminder.fromJson,
     toJson: (model) => (model as StrapBatteryReminder).toJson(),

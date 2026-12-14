@@ -21,6 +21,7 @@ import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.d
 enum StrapWearPageState {
   loading,
   historyFailed,
+  noData,
   offline,
   noPermission,
   strapAway,
@@ -45,16 +46,19 @@ enum WearFooterNote {
   none,
 }
 
-/// One hour of today on the wear strip: worn, weak, off, charging, or not
-/// yet known.
-enum WearHourKind { worn, weak, off, charging, upcoming, accent }
+/// One hour of today on the wear strip: worn, weak, off, charging, a gap with
+/// no wear evidence, or not yet known.
+enum WearHourKind { worn, weak, off, charging, gap, upcoming, accent }
+
+/// How a past day reads on the week dots.
+enum WearDayKind { good, fair, low, empty }
 
 /// Strap › Wear: today's wear segments from the server route, contact
 /// quality from the capability fixture, and the live strap link state.
 ///
 /// Rules from `notes/strap-setup-you.md`: contact 3 or more is a snug fit,
-/// 2 or less is loose, and a part day is today's worn time below the 18 h
-/// scoring floor the server sends as the threshold.
+/// 2 or less is loose, and a part day is today's worn time below the scoring
+/// floor the server sends as `thresholdMin`, flagged by its `partial`.
 class StrapWearController extends GetxController {
   StrapWearController({
     required BandSessionService band,
@@ -89,14 +93,11 @@ class StrapWearController extends GetxController {
 
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
-  /// The scoring floor Pen draws for a part day, in minutes (18 h).
-  static const int partialThresholdMin = 1080;
+  /// The scoring floor in minutes when the server sent none (10 h).
+  static const int defaultScoringFloorMin = 600;
 
   /// Worn minutes that make a full day for the week dots (20 h).
   static const int fullDayMin = 1200;
-
-  /// Below this many worn minutes a day is `fair`; at or above it, `good`.
-  static const int fairDayMin = 600;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<WearSegmentsDay> today = Rxn<WearSegmentsDay>();
@@ -152,18 +153,27 @@ class StrapWearController extends GetxController {
   /// When the strap last reported worn, on the away frame.
   DateTime? get lastSeenAt => lastSyncAt.value;
 
-  /// Worn minutes today, from the saved copy when offline.
-  int? get shownWornMin => (offline ? savedToday.value : today.value)?.wornMin;
+  WearSegmentsDay? get _shownDay => offline ? savedToday.value : today.value;
 
-  /// The scoring floor for today; the server threshold, else 18 h.
+  /// Worn minutes today, from the saved copy when offline; null when the day
+  /// has no usable minute or is not read yet.
+  int? get shownWornMin => _shownDay?.wornMin;
+
+  /// The scoring floor for today; the server threshold, else 10 h.
   int get scoringFloorMin =>
-      (today.value ?? savedToday.value)?.thresholdMin ?? partialThresholdMin;
+      (today.value ?? savedToday.value)?.thresholdMin ?? defaultScoringFloorMin;
 
-  /// True when today's worn time is below the scoring floor.
+  /// True when today has worn minutes and the server flags the day partial.
   bool get partDay {
-    final worn = shownWornMin;
-    if (worn == null) return false;
-    return worn < scoringFloorMin;
+    final day = _shownDay;
+    return day != null && day.wornMin != null && day.partial;
+  }
+
+  /// True when today was read and has no usable minute (`wornMin` is null).
+  /// This is never zero worn time and never a part day.
+  bool get noData {
+    final day = _shownDay;
+    return day != null && day.wornMin == null;
   }
 
   /// The state Pen draws. The first match wins:
@@ -171,12 +181,13 @@ class StrapWearController extends GetxController {
   /// 2. the phone is offline with a saved copy,
   /// 3. notifications are off,
   /// 4. the history read failed,
-  /// 5. the strap link is not connected,
-  /// 6. the strap is charging,
-  /// 7. the latest segment is off wrist,
-  /// 8. contact is loose,
-  /// 9. today is a part day,
-  /// 10. everything else.
+  /// 5. today has no usable minute (no data),
+  /// 6. the strap link is not connected,
+  /// 7. the strap is charging,
+  /// 8. the latest segment is off wrist,
+  /// 9. contact is loose,
+  /// 10. today is a part day,
+  /// 11. everything else.
   StrapWearPageState get state {
     if (status.value == LoadStatus.loading) {
       return StrapWearPageState.loading;
@@ -188,6 +199,7 @@ class StrapWearController extends GetxController {
       return StrapWearPageState.noPermission;
     }
     if (historyFailed.value) return StrapWearPageState.historyFailed;
+    if (noData) return StrapWearPageState.noData;
     if (!strapConnected) return StrapWearPageState.strapAway;
     if (charging) return StrapWearPageState.charging;
     if (_latestState == 'off') return StrapWearPageState.offWrist;
@@ -237,6 +249,7 @@ class StrapWearController extends GetxController {
   WearFooterNote get footerNote => switch (state) {
     StrapWearPageState.loading => WearFooterNote.readingWrist,
     StrapWearPageState.historyFailed => WearFooterNote.tryAgain,
+    StrapWearPageState.noData => WearFooterNote.none,
     StrapWearPageState.offline => WearFooterNote.offline,
     StrapWearPageState.noPermission => WearFooterNote.snugFit,
     StrapWearPageState.strapAway => WearFooterNote.outOfRange,
@@ -247,7 +260,7 @@ class StrapWearController extends GetxController {
     StrapWearPageState.onWrist => WearFooterNote.snugFit,
   };
 
-  /// Reads today's segments, the last 7 days, the saved sync time, the
+  /// Reads today's segments, the six days before it in one range request, the saved sync time, the
   /// contact fixture and the notification permission. A reply from an
   /// older load never replaces a newer one.
   Future<void> load() {
@@ -286,18 +299,19 @@ class StrapWearController extends GetxController {
   }
 
   Future<void> _readWeek(int generation, String todayKey) async {
-    for (var offset = 6; offset >= 1; offset--) {
+    try {
+      final read = await _wear.fetchRange(
+        from: shiftDayKey(todayKey, -6),
+        to: shiftDayKey(todayKey, -1),
+      );
       if (generation != _generation) return;
-      final dayKey = shiftDayKey(todayKey, -offset);
-      try {
-        final read = await _wear.fetch(date: dayKey);
-        if (generation != _generation) return;
-        week[dayKey] = read;
-        savedWeek[dayKey] = read;
-      } catch (_) {
-        if (generation != _generation) return;
-        // A missing past day keeps its saved copy, if any.
+      for (final day in read.days) {
+        week[day.dayKey] = day;
+        savedWeek[day.dayKey] = day;
       }
+    } catch (_) {
+      if (generation != _generation) return;
+      // A failed range keeps the saved copies, if any.
     }
   }
 
@@ -447,24 +461,29 @@ class StrapWearController extends GetxController {
     return result;
   }
 
+  /// The kind of the segment that covers most of [hour]; [WearHourKind.gap]
+  /// when no segment touches the hour. A gap is no wear evidence, not off.
   WearHourKind _kindAt(List<WearSegment> segments, int hour) {
+    final hourStart = hour * 60;
+    final hourEnd = hourStart + 60;
+    WearSegment? best;
+    var bestOverlap = 0;
     for (final segment in segments) {
-      final start = _hourOf(segment.start);
-      final end = _hourOf(segment.end);
-      if (hour >= start && hour < end) {
-        return switch (segment.state) {
-          'charging' => WearHourKind.charging,
-          'off' => WearHourKind.off,
-          _ => looseFit && hour >= 10 ? WearHourKind.weak : WearHourKind.worn,
-        };
+      final from = _toMinutes(segment.start);
+      final to = _toMinutes(segment.end);
+      final overlap =
+          (to < hourEnd ? to : hourEnd) - (from > hourStart ? from : hourStart);
+      if (overlap > bestOverlap) {
+        best = segment;
+        bestOverlap = overlap;
       }
     }
-    return WearHourKind.off;
-  }
-
-  static int _hourOf(String time) {
-    final parts = time.split(':');
-    return parts.isEmpty ? 0 : int.tryParse(parts.first) ?? 0;
+    if (best == null) return WearHourKind.gap;
+    return switch (best.state) {
+      'charging' => WearHourKind.charging,
+      'off' => WearHourKind.off,
+      _ => looseFit && hour >= 10 ? WearHourKind.weak : WearHourKind.worn,
+    };
   }
 
   /// Minutes between two `HH:mm` times of day, never negative.
@@ -473,6 +492,7 @@ class StrapWearController extends GetxController {
     return diff < 0 ? 0 : diff;
   }
 
+  /// Minutes into the day for `HH:mm`; `24:00` is 1440.
   static int _toMinutes(String time) {
     final parts = time.split(':');
     if (parts.length < 2) return 0;
@@ -484,6 +504,17 @@ class StrapWearController extends GetxController {
   /// The worn minutes for the day at [dayKey]; null when unknown.
   int? wornMinFor(String dayKey) =>
       (week[dayKey] ?? savedWeek[dayKey])?.wornMin;
+
+  /// The week dot for the day at [dayKey]: good at a full day, fair when the
+  /// server does not flag it partial, low when partial with worn minutes,
+  /// empty when it has no usable minute or was not served.
+  WearDayKind dayKindFor(String dayKey) {
+    final day = week[dayKey] ?? savedWeek[dayKey];
+    final worn = day?.wornMin;
+    if (day == null || worn == null) return WearDayKind.empty;
+    if (worn >= fullDayMin) return WearDayKind.good;
+    return day.partial ? WearDayKind.low : WearDayKind.fair;
+  }
 
   @override
   void onClose() {

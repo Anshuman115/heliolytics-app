@@ -21,6 +21,7 @@ class StrapWearView extends GetView<StrapWearController> {
     StrapWearPageState.looseFit,
     StrapWearPageState.offWrist,
     StrapWearPageState.partDay,
+    StrapWearPageState.noData,
     StrapWearPageState.historyFailed,
     StrapWearPageState.offline,
     StrapWearPageState.strapAway,
@@ -111,10 +112,10 @@ class StrapWearView extends GetView<StrapWearController> {
       subtitle: StrapWearCopy.signalKeepsDropping,
       actionLabel: StrapWearCopy.tips,
     ),
-    StrapWearPageState.partDay => TdBanner(
+    StrapWearPageState.partDay || StrapWearPageState.noData => TdBanner(
       icon: TdIcons.clock3,
       title: StrapWearCopy.partDayTitle,
-      subtitle: StrapWearCopy.scoresNeed18h,
+      subtitle: StrapWearCopy.scoresNeedLine(controller.scoringFloorMin),
       actionLabel: StrapWearCopy.why,
       onAction: controller.retryHistory,
     ),
@@ -209,6 +210,9 @@ class _Hero extends StatelessWidget {
   }
 
   Widget _chip() => switch (state) {
+    // Open design state 'no data' pending owner approval (ticket 181)
+    // Drawn as the part-day frame without the worn text.
+    StrapWearPageState.noData => const SizedBox.shrink(),
     StrapWearPageState.charging => const _HeroChip(
       icon: TdIcons.zap,
       label: StrapWearCopy.onCharger,
@@ -263,9 +267,8 @@ class _Hero extends StatelessWidget {
           : StrapWearCopy.sinceTime(
               controller.today.value?.segments.lastOrNull?.start,
             ),
-    StrapWearPageState.partDay => StrapWearCopy.needsLine(
-      controller.scoringFloorMin,
-    ),
+    StrapWearPageState.partDay || StrapWearPageState.noData =>
+      StrapWearCopy.needsLine(controller.scoringFloorMin),
     _ => StrapWearCopy.sinceTime(
       controller.today.value?.segments
           .where((s) => s.state == 'worn')
@@ -376,6 +379,8 @@ class _TodayCard extends StatelessWidget {
         ? StrapWearCopy.untilTime(controller.latestSegmentEnd)
         : state == StrapWearPageState.looseFit
         ? StrapWearCopy.weakLine(controller.weakMinutes)
+        : state == StrapWearPageState.noData
+        ? ''
         : StrapWearCopy.wornLine(controller.shownWornMin);
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
@@ -476,6 +481,8 @@ class _TodayCard extends StatelessWidget {
       WearHourKind.weak => (colors.df, 22.0, false),
       WearHourKind.off => (colors.dl, 10.0, false),
       WearHourKind.charging => (colors.dl, 10.0, false),
+      // A gap has no wear evidence: the empty track, no fill, no legend entry.
+      WearHourKind.gap => (colors.well, 34.0, false),
       WearHourKind.accent => (colors.ac, 34.0, false),
       WearHourKind.upcoming => (colors.dl, 10.0, true),
     };
@@ -662,15 +669,12 @@ class _WeekCard extends StatelessWidget {
     if (state == StrapWearPageState.historyFailed) {
       return const TdDot(kind: DotKind.empty, size: 20);
     }
-    final worn = controller.wornMinFor(dayKey);
-    if (worn == null) return const TdDot(kind: DotKind.empty, size: 20);
-    if (worn >= StrapWearController.fullDayMin) {
-      return const TdDot(kind: DotKind.good, size: 20);
-    }
-    if (worn >= StrapWearController.fairDayMin) {
-      return const TdDot(kind: DotKind.fair, size: 20);
-    }
-    return const TdDot(kind: DotKind.low, size: 20);
+    return switch (controller.dayKindFor(dayKey)) {
+      WearDayKind.good => const TdDot(kind: DotKind.good, size: 20),
+      WearDayKind.fair => const TdDot(kind: DotKind.fair, size: 20),
+      WearDayKind.low => const TdDot(kind: DotKind.low, size: 20),
+      WearDayKind.empty => const TdDot(kind: DotKind.empty, size: 20),
+    };
   }
 
   String _weekdayLetter(String dayKey) {

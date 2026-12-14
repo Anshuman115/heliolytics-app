@@ -87,7 +87,7 @@ void main() {
   test('part day when worn minutes are below the floor', () async {
     final controller = StrapWearFixture(
       today: penToday(
-        wornMin: 760,
+        wornMin: 540,
         segments: const [
           WearSegment(start: '00:00', end: '06:40', state: 'worn'),
           WearSegment(start: '06:40', end: '14:00', state: 'off'),
@@ -97,11 +97,11 @@ void main() {
     ).put();
     await controller.loaded;
     expect(controller.state, StrapWearPageState.partDay);
-    expect(controller.scoringFloorMin, 1080);
+    expect(controller.scoringFloorMin, 600);
     expect(controller.footerNote, WearFooterNote.gapsHurtScores);
   });
 
-  test('the server threshold replaces the 18 h floor', () async {
+  test('the server threshold sets the scoring floor', () async {
     final controller = StrapWearFixture(
       today: wearDay('2026-12-11', wornMin: 760, thresholdMin: 600),
     ).put();
@@ -227,7 +227,140 @@ void main() {
     // 21:30 IST is hour 21.
     expect(controller.hourKinds[21], WearHourKind.accent);
     expect(controller.hourKinds[7], WearHourKind.off);
-    expect(controller.hourKinds[23], WearHourKind.off);
+    // Nothing covers 22:00 to 24:00: no wear evidence, not off wrist.
+    expect(controller.hourKinds[23], WearHourKind.gap);
+  });
+
+  test('a gap between segments is a gap hour, never off', () async {
+    final controller = StrapWearFixture(
+      today: penToday(
+        segments: const [
+          WearSegment(start: '00:00', end: '04:00', state: 'worn'),
+          WearSegment(start: '06:00', end: '24:00', state: 'worn'),
+        ],
+      ),
+    ).put();
+    await controller.loaded;
+    expect(controller.hourKinds[3], WearHourKind.worn);
+    expect(controller.hourKinds[4], WearHourKind.gap);
+    expect(controller.hourKinds[5], WearHourKind.gap);
+    expect(controller.hourKinds[6], WearHourKind.worn);
+  });
+
+  test('a segment ending at 24:00 covers hour 23', () async {
+    final controller = StrapWearFixture(
+      today: penToday(
+        segments: const [
+          WearSegment(start: '00:00', end: '23:00', state: 'worn'),
+          WearSegment(start: '23:00', end: '24:00', state: 'charging'),
+        ],
+      ),
+    ).put();
+    await controller.loaded;
+    expect(controller.hourKinds[22], WearHourKind.worn);
+    expect(controller.hourKinds[23], WearHourKind.charging);
+  });
+
+  test('null worn minutes is no data, never zero or a part day', () async {
+    final controller = StrapWearFixture(
+      today: penToday(wornMin: null, segments: const []),
+    ).put();
+    await controller.loaded;
+    expect(controller.shownWornMin, isNull);
+    expect(controller.noData, isTrue);
+    expect(controller.partDay, isFalse);
+    expect(controller.state, StrapWearPageState.noData);
+    expect(controller.footerNote, WearFooterNote.none);
+  });
+
+  test('zero worn minutes is a part day, not no data', () async {
+    final controller = StrapWearFixture(today: penToday(wornMin: 0)).put();
+    await controller.loaded;
+    expect(controller.shownWornMin, 0);
+    expect(controller.noData, isFalse);
+    expect(controller.state, StrapWearPageState.partDay);
+  });
+
+  test('exactly the threshold is not a part day', () async {
+    final controller = StrapWearFixture(today: penToday(wornMin: 600)).put();
+    await controller.loaded;
+    expect(controller.state, StrapWearPageState.onWrist);
+  });
+
+  test('one minute under the threshold is a part day', () async {
+    final controller = StrapWearFixture(today: penToday(wornMin: 599)).put();
+    await controller.loaded;
+    expect(controller.state, StrapWearPageState.partDay);
+  });
+
+  test('the part day follows the served partial flag', () async {
+    final controller = StrapWearFixture(
+      today: wearDay('2026-12-11', wornMin: 900, partial: true),
+    ).put();
+    await controller.loaded;
+    expect(controller.state, StrapWearPageState.partDay);
+  });
+
+  test('no data ranks above strap away and below history failed', () async {
+    final away = StrapWearFixture(
+      bandState: const BandSessionSnapshot(),
+      today: penToday(wornMin: null, segments: const []),
+    ).put();
+    await away.loaded;
+    expect(away.state, StrapWearPageState.noData);
+  });
+
+  test('the week reads one range request, six days before today', () async {
+    final fixture = StrapWearFixture();
+    final controller = fixture.put();
+    await controller.loaded;
+    expect(fixture.rangeCalls, [(from: '2026-12-05', to: '2026-12-10')]);
+    expect(fixture.wearCalls, 1);
+  });
+
+  test('a failed range keeps the saved week copies', () async {
+    final fixture = StrapWearFixture();
+    final controller = fixture.put();
+    await controller.loaded;
+    fixture.weekError = StateError('cloud');
+    await controller.load();
+    expect(controller.status.value, LoadStatus.ready);
+    expect(controller.wornMinFor('2026-12-05'), 1300);
+    expect(controller.state, StrapWearPageState.onWrist);
+  });
+
+  test('a stale range reply never replaces a newer one', () async {
+    final fixture = StrapWearFixture()..weekCompleter = Completer();
+    final controller = fixture.put();
+    final first = fixture.weekCompleter!;
+    fixture.weekCompleter = null;
+    final newer = controller.load();
+    await newer;
+    expect(controller.wornMinFor('2026-12-05'), 1300);
+    first.complete(
+      WearSegmentsRange(days: [wearDay('2026-12-05', wornMin: 100)]),
+    );
+    await controller.loaded;
+    expect(controller.wornMinFor('2026-12-05'), 1300);
+  });
+
+  test('week dots: good, fair, low and empty', () async {
+    final controller = StrapWearFixture(
+      week: {
+        '2026-12-05': wearDay('2026-12-05', wornMin: 1200),
+        '2026-12-06': wearDay('2026-12-06', wornMin: 600),
+        '2026-12-07': wearDay('2026-12-07', wornMin: 0),
+        '2026-12-08': wearDay('2026-12-08', wornMin: null),
+        '2026-12-09': wearDay('2026-12-09', wornMin: 1199),
+      },
+    ).put();
+    await controller.loaded;
+    expect(controller.dayKindFor('2026-12-05'), WearDayKind.good);
+    expect(controller.dayKindFor('2026-12-06'), WearDayKind.fair);
+    expect(controller.dayKindFor('2026-12-07'), WearDayKind.low);
+    expect(controller.dayKindFor('2026-12-08'), WearDayKind.empty);
+    expect(controller.dayKindFor('2026-12-09'), WearDayKind.fair);
+    expect(controller.dayKindFor('2026-12-01'), WearDayKind.empty);
   });
 
   test('week worn minutes come from the fetched week', () async {

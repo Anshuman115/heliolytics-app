@@ -22,7 +22,7 @@ Map<String, dynamic> _$WearSegmentToJson(WearSegment instance) =>
 WearSegmentsDay _$WearSegmentsDayFromJson(Map<String, dynamic> json) =>
     WearSegmentsDay(
       dayKey: json['dayKey'] as String,
-      wornMin: (json['wornMin'] as num?)?.toInt() ?? 0,
+      wornMin: (json['wornMin'] as num?)?.toInt(),
       partial: json['partial'] as bool? ?? false,
       thresholdMin: (json['thresholdMin'] as num?)?.toInt(),
       segments:
@@ -40,3 +40,15 @@ Map<String, dynamic> _$WearSegmentsDayToJson(WearSegmentsDay instance) =>
       'thresholdMin': ?instance.thresholdMin,
       'segments': instance.segments.map((e) => e.toJson()).toList(),
     };
+
+WearSegmentsRange _$WearSegmentsRangeFromJson(Map<String, dynamic> json) =>
+    WearSegmentsRange(
+      days:
+          (json['days'] as List<dynamic>?)
+              ?.map((e) => WearSegmentsDay.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const <WearSegmentsDay>[],
+    );
+
+Map<String, dynamic> _$WearSegmentsRangeToJson(WearSegmentsRange instance) =>
+    <String, dynamic>{'days': instance.days.map((e) => e.toJson()).toList()};
