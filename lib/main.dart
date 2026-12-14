@@ -20,6 +20,7 @@ import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_actions_background_service.dart';
+import 'package:heliolytics/app/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
@@ -38,6 +39,7 @@ import 'package:heliolytics/app/data/services/strap/battery/battery_history_serv
 import 'package:heliolytics/app/data/services/strap/wear/strap_wear_contact_service.dart';
 import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/app/data/services/strap/battery/strap_battery_reminder_service.dart';
+import 'package:heliolytics/app/data/services/strap/firmware/strap_firmware_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/core/secure_store/secure_key_store.dart';
@@ -144,6 +146,7 @@ Future<void> main() async {
   Get.put(StrapAlarmService(apiConfig), permanent: true);
   Get.put(StrapActionsBackgroundService(apiConfig), permanent: true);
   Get.put(StrapRestartService(apiConfig), permanent: true);
+  Get.put(PhoneSettingsService(), permanent: true);
   Get.put(StrapHrAlertsService(apiConfig), permanent: true);
   Get.put(StrapOffBodyService(apiConfig), permanent: true);
   Get.put(
@@ -157,6 +160,7 @@ Future<void> main() async {
   Get.put(SleepService(apiConfig), permanent: true);
   Get.put(BatteryHistoryService(apiConfig), permanent: true);
   Get.put(StrapBatteryReminderService(apiConfig), permanent: true);
+  Get.put(StrapFirmwareService(apiConfig), permanent: true);
   Get.put(WearSegmentsService(apiConfig), permanent: true);
   Get.put(StrapWearContactService(apiConfig), permanent: true);
   Get.put(ActivitiesService(apiConfig), permanent: true);

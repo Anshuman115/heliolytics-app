@@ -64,6 +64,13 @@ abstract final class Routes {
   /// Strap › Off-body reminder, opened from the Strap page Off-body entry.
   static const strapOffBody = '/strap/off-body';
 
+  /// Strap › Manage strap, opened from the Strap page Manage entry.
+  static const manageStrap = '/strap/manage';
+
+  /// Strap › Manage strap: background link, disconnect, restart and forget,
+  /// opened from the Strap page Actions entry.
+  static const strapActions = '/strap/actions';
+
   /// Strap › Phone alert options: quiet hours and the calls switch.
   static const phoneAlertOptions = '/strap/phone-alerts';
 

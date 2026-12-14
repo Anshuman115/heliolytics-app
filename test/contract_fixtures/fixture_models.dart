@@ -41,6 +41,7 @@ import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
+import 'package:heliolytics/app/data/models/strap_firmware.dart';
 import 'package:heliolytics/app/data/models/strap_actions_background.dart';
 import 'package:heliolytics/app/data/models/strap_alarm_slots.dart';
 import 'package:heliolytics/app/data/models/strap_restart.dart';
@@ -98,6 +99,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'capabilities/strap-battery-reminder': (
     fromJson: StrapBatteryReminder.fromJson,
     toJson: (model) => (model as StrapBatteryReminder).toJson(),
+  ),
+  'capabilities/strap-firmware': (
+    fromJson: StrapFirmware.fromJson,
+    toJson: (model) => (model as StrapFirmware).toJson(),
   ),
   'capabilities/backup-folder': (
     fromJson: BackupFolder.fromJson,

@@ -11,10 +11,14 @@ class StrapRestartService extends ApiService {
 
   static const String capability = 'strap-restart';
 
-  /// Reads the capability fixture; outside debug and tests it throws
-  /// [CapabilityUnavailable].
-  Future<StrapRestart> restart() async {
+  /// How long a restart takes. Sends nothing to the strap; opening the page
+  /// reads this. Outside debug and tests it throws [CapabilityUnavailable].
+  Future<StrapRestart> read() async {
     final data = await capabilityFixture(capability);
     return parseModel(capability, () => StrapRestart.fromJson(data));
   }
+
+  /// The restart command. The app has no strap restart command yet, so this
+  /// sends nothing and answers like [read].
+  Future<StrapRestart> restart() => read();
 }

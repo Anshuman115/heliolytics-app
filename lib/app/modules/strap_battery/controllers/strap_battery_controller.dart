@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/strap_label.dart';
 import 'package:heliolytics/app/data/models/strap_battery_reminder.dart';
 import 'package:heliolytics/app/data/models/battery_history.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
@@ -446,21 +447,6 @@ class StrapBatteryController extends GetxController {
     final middle = sorted.length ~/ 2;
     if (sorted.length.isOdd) return sorted[middle];
     return ((sorted[middle - 1] + sorted[middle]) / 2).round();
-  }
-
-  /// `HELIO ..A3F2` from the saved name and MAC, as the Strap page draws it.
-  static String buildStrapLabel(String? name, String? mac) {
-    final hex = (mac ?? '')
-        .replaceAll(':', '')
-        .replaceAll('-', '')
-        .replaceAll(' ', '')
-        .toUpperCase();
-    final suffix = hex.length >= 4 ? hex.substring(hex.length - 4) : hex;
-    final shown = (name ?? '').trim();
-    final base = shown.isEmpty
-        ? (suffix.isEmpty ? '' : '..$suffix')
-        : (suffix.isEmpty ? shown : '$shown ..$suffix');
-    return base.isEmpty ? '' : base.toUpperCase();
   }
 
   @override

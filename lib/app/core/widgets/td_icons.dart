@@ -26,6 +26,7 @@ abstract final class TdIcons {
   static const IconData backpack = LucideIcons.backpack;
   static const IconData ban = LucideIcons.ban;
   static const IconData battery = LucideIcons.battery;
+  static const IconData batteryCharging = LucideIcons.batteryCharging;
   static const IconData batteryFull = LucideIcons.batteryFull;
   static const IconData batteryLow = LucideIcons.batteryLow;
   static const IconData batteryMedium = LucideIcons.batteryMedium;
@@ -58,6 +59,7 @@ abstract final class TdIcons {
   static const IconData cloudOff = LucideIcons.cloudOff;
   static const IconData compass = LucideIcons.compass;
   static const IconData copy = LucideIcons.copy;
+  static const IconData cpu = LucideIcons.cpu;
   static const IconData database = LucideIcons.database;
   static const IconData delete = LucideIcons.delete;
   static const IconData dog = LucideIcons.dog;
@@ -172,6 +174,7 @@ abstract final class TdIcons {
   static const IconData sunMoon = LucideIcons.sunMoon;
   static const IconData sunrise = LucideIcons.sunrise;
   static const IconData sunset = LucideIcons.sunset;
+  static const IconData tag = LucideIcons.tag;
   static const IconData tags = LucideIcons.tags;
   static const IconData target = LucideIcons.target;
   static const IconData thermometer = LucideIcons.thermometer;

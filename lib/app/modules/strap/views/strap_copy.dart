@@ -311,15 +311,21 @@ abstract final class StrapCopy {
     _ => uploadFailed,
   };
 
+  /// `12m ago`, `3h ago` or `2d ago`; null under a minute.
+  static String? agoShort(Duration ago) {
+    final minutes = ago.inMinutes;
+    if (minutes < 1) return null;
+    if (minutes < 60) return '${minutes}m ago';
+    final hours = ago.inHours;
+    if (hours < 24) return '${hours}h ago';
+    return '${ago.inDays}d ago';
+  }
+
   /// `Synced 12m ago`, `Synced 3h ago`, `Synced just now`, or `Never synced`.
   static String synced(Duration? ago) {
     if (ago == null) return neverSynced;
-    final minutes = ago.inMinutes;
-    if (minutes < 1) return syncedJustNow;
-    if (minutes < 60) return 'Synced ${minutes}m ago';
-    final hours = ago.inHours;
-    if (hours < 24) return 'Synced ${hours}h ago';
-    return 'Synced ${ago.inDays}d ago';
+    final shown = agoShort(ago);
+    return shown == null ? syncedJustNow : 'Synced $shown';
   }
 
   /// `Off`, `80`, `85`, `90`: the threshold segment labels.
