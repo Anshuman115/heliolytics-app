@@ -81,6 +81,10 @@ class ProfileExtrasController extends GetxController {
 
   int _loadGeneration = 0;
 
+  /// The error the last failed save reported, with the server's code and
+  /// message; null after any other outcome.
+  final Rxn<ApiException> saveError = Rxn<ApiException>();
+
   /// `profile` is the contract's explicit source; `age` and `default` are
   /// derived needs.
   static const Set<String> _explicitNeedSources = {'profile'};
@@ -238,6 +242,7 @@ class ProfileExtrasController extends GetxController {
   Future<void> _send(_ExtrasDraft draft) async {
     saveStatus.value = ProfileExtrasSaveStatus.saving;
     _failedDraft = null;
+    saveError.value = null;
     try {
       await _profile.submitProfileExtras(
         activityLevel: draft.activityLevel,
@@ -251,6 +256,7 @@ class ProfileExtrasController extends GetxController {
           : ProfileExtrasSaveStatus.saved;
     } catch (error) {
       _failedDraft = draft;
+      saveError.value = error is ApiException ? error : null;
       AppLogger.instance.log(
         'Profile extras save failed',
         tag: 'profile',

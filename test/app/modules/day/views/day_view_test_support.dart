@@ -9,12 +9,13 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
 
@@ -35,7 +36,7 @@ class _MockActivities extends Mock implements ActivitiesService {}
 
 class _MockSeries extends Mock implements MetricSeriesService {}
 
-class _MockProfileStorage extends Mock implements UserProfileStorage {}
+class _MockProfileService extends Mock implements ProfileService {}
 
 class _MockAuthStorage extends Mock implements AuthKeyStorage {}
 
@@ -54,7 +55,7 @@ class DayViewFixture {
   final _MockDailyMetrics _metrics = _MockDailyMetrics();
   final _MockActivities _activities = _MockActivities();
   final _MockSeries _series = _MockSeries();
-  final _MockProfileStorage _profile = _MockProfileStorage();
+  final _MockProfileService _profile = _MockProfileService();
   final _MockAuthStorage _auth = _MockAuthStorage();
   final _MockNotes _notes = _MockNotes();
 
@@ -153,9 +154,10 @@ class DayViewFixture {
     when(
       () => _activities.fetchDay(_dayKey),
     ).thenAnswer((_) async => const <ActivityMetric>[]);
+    when(() => _profile.showingPhoneCopy).thenReturn(false.obs);
     when(
-      () => _profile.readProfile(),
-    ).thenAnswer((_) async => dayCompleteProfile);
+      () => _profile.fetchProfile(),
+    ).thenAnswer((_) async => _profileDetails(dayCompleteProfile));
     when(() => _auth.readBattery()).thenAnswer((_) async => 84);
   }
 
@@ -192,9 +194,10 @@ class DayViewFixture {
     when(
       () => _activities.fetchDay(_dayKey),
     ).thenAnswer((_) async => activities);
-    when(
-      () => _profile.readProfile(),
-    ).thenAnswer((_) async => noProfile ? null : dayCompleteProfile);
+    when(() => _profile.showingPhoneCopy).thenReturn(false.obs);
+    when(() => _profile.fetchProfile()).thenAnswer(
+      (_) async => _profileDetails(noProfile ? null : dayCompleteProfile),
+    );
     when(() => _auth.readBattery()).thenAnswer((_) async => 84);
   }
 
@@ -364,3 +367,11 @@ List<ActivityMetric> _pastActivities() => [
     sportType: 3,
   ),
 ];
+
+UserProfileDetails _profileDetails(UserProfile? profile) => UserProfileDetails(
+  name: profile?.name,
+  birthDate: profile?.birthDate,
+  sex: profile?.sex,
+  heightCm: profile?.heightCm,
+  weightKg: profile?.weightKg,
+);

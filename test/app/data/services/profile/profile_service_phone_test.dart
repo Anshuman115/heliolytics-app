@@ -11,6 +11,7 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
@@ -34,35 +35,12 @@ const _ana = UserProfile(
 
 void main() {
   group('fetchProfile', () {
-    test('a 405 uses the phone profile', () async {
-      final dio = _dio();
-      DioAdapter(dio: dio).onGet(_route, (server) => server.reply(405, null));
-
-      final details = await _service(dio, phone: _ana).service.fetchProfile();
-
-      expect(details.name, 'Ana');
-      expect(details.sex, UserProfile.female);
-      expect(details.heightCm, 165);
-      expect(details.weightKg, 58);
-    });
-
-    test('a served profile wins over the phone profile', () async {
-      final dio = _dio();
-      DioAdapter(
-        dio: dio,
-      ).onGet(_route, (server) => server.reply(200, {'name': 'Server'}));
-
-      final details = await _service(dio, phone: _ana).service.fetchProfile();
-
-      expect(details.name, 'Server');
-    });
-
-    test('a 405 with no phone profile throws', () async {
+    test('a 405 is an error, never the phone profile', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onGet(_route, (server) => server.reply(405, null));
 
       await expectLater(
-        _service(dio).service.fetchProfile(),
+        _service(dio, phone: _ana).service.fetchProfile(),
         throwsA(
           isA<ApiException>().having(
             (e) => e.type,
@@ -73,16 +51,165 @@ void main() {
       );
     });
 
-    test('a 404 with no phone profile keeps the fixture', () async {
+    test(
+      'a 404 with an error body is an error, not the phone profile',
+      () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          _route,
+          (server) => server.reply(404, {
+            'error': {'code': 'not_found', 'message': 'No'},
+          }),
+        );
+
+        await expectLater(
+          _service(dio, phone: _ana).service.fetchProfile(),
+          throwsA(
+            isA<ApiException>().having((e) => e.code, 'code', 'not_found'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'a 404 with no body keeps the fixture, not the phone profile',
+      () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(_route, (server) => server.reply(404, null));
+        final mocked = _service(dio, phone: _ana);
+
+        final details = await mocked.service.fetchProfile();
+
+        expect(details.name, 'Anshuman');
+        expect(mocked.service.showingPhoneCopy.value, isFalse);
+      },
+    );
+
+    test('a served profile wins over the phone profile', () async {
       final dio = _dio();
-      DioAdapter(dio: dio).onGet(_route, (server) => server.reply(404, null));
+      DioAdapter(
+        dio: dio,
+      ).onGet(_route, (server) => server.reply(200, {'name': 'Server'}));
+      final mocked = _service(dio, phone: _ana);
 
-      final details = await _service(
-        dio,
-        fixtures: _fixtures(),
-      ).service.fetchProfile();
+      final details = await mocked.service.fetchProfile();
 
-      expect(details.name, 'Anshuman');
+      expect(details.name, 'Server');
+      expect(mocked.service.showingPhoneCopy.value, isFalse);
+    });
+
+    test(
+      'a 200 with every field null is an empty profile, not the phone',
+      () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          _route,
+          (server) =>
+              server.reply(200, {for (final key in _servedKeys) key: null}),
+        );
+        final mocked = _service(dio, phone: _ana);
+
+        final details = await mocked.service.fetchProfile();
+
+        expect(details.name, isNull);
+        expect(details.birthDate, isNull);
+        expect(details.sleepNeedMin, isNull);
+        expect(mocked.service.showingPhoneCopy.value, isFalse);
+      },
+    );
+
+    test('a server error is rethrown, not the phone profile', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(_route, (server) => server.reply(500, null));
+
+      await expectLater(
+        _service(dio, phone: _ana).service.fetchProfile(),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.serverError,
+          ),
+        ),
+      );
+    });
+
+    test(
+      'a network failure shows the phone profile and the offline flag',
+      () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          _route,
+          (server) => server.throws(
+            0,
+            DioException.connectionError(
+              requestOptions: RequestOptions(path: _route),
+              reason: 'offline',
+            ),
+          ),
+        );
+        final mocked = _service(dio, phone: _ana);
+
+        final details = await mocked.service.fetchProfile();
+
+        expect(details.name, 'Ana');
+        expect(details.sex, UserProfile.female);
+        expect(details.heightCm, 165);
+        expect(details.weightKg, 58);
+        expect(mocked.service.showingPhoneCopy.value, isTrue);
+      },
+    );
+
+    test('a network failure with no phone profile rethrows', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        _route,
+        (server) => server.throws(
+          0,
+          DioException.connectionError(
+            requestOptions: RequestOptions(path: _route),
+            reason: 'offline',
+          ),
+        ),
+      );
+
+      await expectLater(
+        _service(dio).service.fetchProfile(),
+        throwsA(isA<DioException>()),
+      );
+    });
+
+    test('a newer live read beats a stale phone read', () {
+      fakeAsync((async) {
+        final dio = _dio();
+        var calls = 0;
+        dio.httpClientAdapter = _RecordingAdapter((options, body) async {
+          calls++;
+          if (calls == 1) {
+            await Future<void>.delayed(const Duration(seconds: 2));
+            throw DioException.connectionError(
+              requestOptions: options,
+              reason: 'offline',
+            );
+          }
+          return ResponseBody.fromString('{"name":"Server"}', 200);
+        });
+        final service = _service(dio, phone: _ana).service;
+
+        final stale = service.fetchProfile();
+        final fresh = service.fetchProfile();
+        async.elapse(const Duration(seconds: 3));
+
+        UserProfileDetails? staleResult;
+        UserProfileDetails? freshResult;
+        unawaited(stale.then((value) => staleResult = value));
+        unawaited(fresh.then((value) => freshResult = value));
+        async.flushMicrotasks();
+
+        expect(freshResult?.name, 'Server');
+        expect(staleResult?.name, 'Ana');
+        expect(service.showingPhoneCopy.value, isFalse);
+      });
     });
   });
 
@@ -191,6 +318,25 @@ FixtureStore _fixtures() => FixtureStore(
     for (final path in _assets) path: File(path).readAsStringSync(),
   }),
 );
+
+/// Every key `GET /api/profile` serves, each null on a profile never saved.
+const _servedKeys = [
+  'name',
+  'birthDate',
+  'sex',
+  'heightCm',
+  'weightKg',
+  'units',
+  'timeFormat',
+  'weekStart',
+  'activityLevel',
+  'onBetaBlockers',
+  'pregnant',
+  'sleepNeedMin',
+  'sleepNeedSource',
+  'sleepNeedAgeRangeMin',
+  'sleepNeedAgeRangeMax',
+];
 
 const _assets = ['assets/fixtures/routes/profile.json'];
 

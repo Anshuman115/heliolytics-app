@@ -132,6 +132,50 @@ void main() {
     });
   });
 
+  group('stale reads and server errors', () {
+    test('a newer read beats a slower earlier one', () async {
+      final slow = Completer<UserProfileDetails>();
+      final calls = <Completer<UserProfileDetails>>[slow];
+      when(() => profile.fetchProfile()).thenAnswer((_) {
+        if (calls.isNotEmpty) return calls.removeAt(0).future;
+        return Future.value(const UserProfileDetails(name: 'Newer'));
+      });
+      final controller = build();
+
+      final first = controller.load();
+      await controller.load();
+      slow.complete(const UserProfileDetails(name: 'Older'));
+      await first;
+
+      expect(controller.name.value, 'Newer');
+      expect(controller.loadStatus.value, LoadStatus.ready);
+    });
+
+    test(
+      'a failed save keeps the draft and the server code and message',
+      () async {
+        when(() => profile.submitProfile(any())).thenThrow(
+          const ApiException(
+            type: ApiFailureType.clientError,
+            path: '/api/profile',
+            statusCode: 422,
+            code: 'invalid_profile',
+            message: 'Profile is invalid',
+          ),
+        );
+        final controller = await loaded();
+        controller.setHeight('180');
+
+        await controller.save();
+
+        expect(controller.saveStatus.value, ProfileSaveStatus.cloudSaveFailed);
+        expect(controller.height.value, '180');
+        expect(controller.saveError.value?.code, 'invalid_profile');
+        expect(controller.saveError.value?.message, 'Profile is invalid');
+      },
+    );
+  });
+
   group('field issues', () {
     test('name length: 100 characters pass, 101 fail', () async {
       final controller = await loaded();

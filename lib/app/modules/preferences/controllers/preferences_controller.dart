@@ -94,6 +94,14 @@ class PreferencesController extends GetxController {
 
   final Rx<PreferencesSection> section = PreferencesSection.units.obs;
 
+  /// The error the last failed save reported, with the server's code and
+  /// message; null after any other outcome.
+  final Rxn<ApiException> saveError = Rxn<ApiException>();
+
+  /// Moves on every [load], so a slow earlier profile read cannot write over
+  /// a newer one.
+  int _loadGeneration = 0;
+
   final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
   final Rxn<DistanceDay> distance = Rxn<DistanceDay>();
   final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
@@ -114,19 +122,22 @@ class PreferencesController extends GetxController {
   /// screen. A failed profile read leaves the draft on its defaults so the
   /// chips can still be edited.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     loadStatus.value = LoadStatus.loading;
     saveStatus.value = PreferencesSaveStatus.idle;
+    saveError.value = null;
     await Future.wait([
-      _readProfile(),
+      _readProfile(generation),
       _readDistance(),
       _readPlan(),
       _readWeek(),
     ]);
   }
 
-  Future<void> _readProfile() async {
+  Future<void> _readProfile(int generation) async {
     try {
       final details = await _profile.fetchProfile();
+      if (generation != _loadGeneration) return;
       profile.value = details;
       units.value = _known(details.units, unitOptions) ?? unitOptions.first;
       timeFormat.value =
@@ -136,6 +147,7 @@ class PreferencesController extends GetxController {
           _known(details.weekStart, weekStartOptions) ?? weekStartOptions.first;
       loadStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
+      if (generation != _loadGeneration) return;
       loadStatus.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
@@ -145,6 +157,7 @@ class PreferencesController extends GetxController {
         error: error,
       );
     } catch (error) {
+      if (generation != _loadGeneration) return;
       loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Preferences load failed',
@@ -329,6 +342,7 @@ class PreferencesController extends GetxController {
   Future<void> save() async {
     if (!canSave) return;
     saveStatus.value = PreferencesSaveStatus.saving;
+    saveError.value = null;
     try {
       await _profile.submitPreferences(
         units: units.value,
@@ -342,6 +356,7 @@ class PreferencesController extends GetxController {
         tag: 'preferences',
         error: error,
       );
+      saveError.value = error is ApiException ? error : null;
       saveStatus.value = PreferencesSaveStatus.failed;
     }
   }

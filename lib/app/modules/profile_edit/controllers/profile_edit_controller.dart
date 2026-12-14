@@ -58,6 +58,14 @@ class ProfileEditController extends GetxController {
   final Rx<LoadStatus> loadStatus = LoadStatus.loading.obs;
   final Rx<ProfileSaveStatus> saveStatus = ProfileSaveStatus.idle.obs;
 
+  /// The error the last failed cloud save reported, with the server's code
+  /// and message; null after any other outcome.
+  final Rxn<ApiException> saveError = Rxn<ApiException>();
+
+  /// Moves on every [load], so a slow earlier read cannot write over a newer
+  /// one.
+  int _loadGeneration = 0;
+
   /// The field text exactly as the form shows it.
   final RxString name = ''.obs;
   final RxString birthDate = ''.obs;
@@ -73,12 +81,17 @@ class ProfileEditController extends GetxController {
 
   /// Reads the served profile into the form.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     loadStatus.value = LoadStatus.loading;
     saveStatus.value = ProfileSaveStatus.idle;
+    saveError.value = null;
     try {
-      _apply(await _profileService.fetchProfile());
+      final details = await _profileService.fetchProfile();
+      if (generation != _loadGeneration) return;
+      _apply(details);
       loadStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
+      if (generation != _loadGeneration) return;
       loadStatus.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
@@ -88,6 +101,7 @@ class ProfileEditController extends GetxController {
         error: error,
       );
     } catch (error) {
+      if (generation != _loadGeneration) return;
       loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Profile edit load failed',
@@ -218,6 +232,7 @@ class ProfileEditController extends GetxController {
 
   Future<void> _submit(UserProfile profile) async {
     try {
+      saveError.value = null;
       await _profileService.submitProfile(profile);
       saveStatus.value = ProfileSaveStatus.saved;
     } catch (error) {
@@ -226,6 +241,7 @@ class ProfileEditController extends GetxController {
         tag: 'profile',
         error: error,
       );
+      saveError.value = error is ApiException ? error : null;
       saveStatus.value = ProfileSaveStatus.cloudSaveFailed;
     }
   }

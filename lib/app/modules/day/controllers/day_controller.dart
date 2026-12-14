@@ -19,7 +19,7 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 
 /// The Day states Pen draws.
@@ -65,7 +65,7 @@ class DayController extends GetxController {
     required DailyMetricsService metrics,
     required ActivitiesService activities,
     required MetricSeriesService series,
-    required UserProfileStorage profile,
+    required ProfileService profile,
     required AuthKeyStorage auth,
     required NotesService notes,
     DateTime Function()? now,
@@ -87,7 +87,7 @@ class DayController extends GetxController {
   final DailyMetricsService _metrics;
   final ActivitiesService _activities;
   final MetricSeriesService _series;
-  final UserProfileStorage _profile;
+  final ProfileService _profile;
   final AuthKeyStorage _auth;
   final NotesService _notes;
   final DateTime Function() _now;
@@ -232,6 +232,7 @@ class DayController extends GetxController {
       case LoadStatus.ready:
         break;
     }
+    if (_profile.showingPhoneCopy.value) return DayStatusKind.offline;
     return isToday ? DayStatusKind.battery : DayStatusKind.saved;
   }
 
@@ -347,7 +348,7 @@ class DayController extends GetxController {
 
   Future<UserProfile?> _readProfile() async {
     try {
-      return await _profile.readProfile();
+      return (await _profile.fetchProfile()).profile;
     } catch (_) {
       return null;
     }

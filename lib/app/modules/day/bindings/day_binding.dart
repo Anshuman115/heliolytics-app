@@ -5,7 +5,7 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -20,7 +20,7 @@ class DayBinding extends Bindings {
         metrics: Get.find<DailyMetricsService>(),
         activities: Get.find<ActivitiesService>(),
         series: Get.find<MetricSeriesService>(),
-        profile: Get.find<UserProfileStorage>(),
+        profile: Get.find<ProfileService>(),
         auth: Get.find<AuthKeyStorage>(),
         notes: Get.find<NotesService>(),
       ),
