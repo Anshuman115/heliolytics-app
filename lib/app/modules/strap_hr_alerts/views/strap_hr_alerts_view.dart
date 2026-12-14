@@ -81,6 +81,9 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
                   if (state != StrapHrAlertsPageState.reading &&
                       state != StrapHrAlertsPageState.readFailed)
                     _MeasuringCard(controller: controller, state: state),
+                  if (state != StrapHrAlertsPageState.reading &&
+                      state != StrapHrAlertsPageState.readFailed)
+                    _IrregularRhythmCard(controller: controller),
                   const Spacer(),
                   if (state == StrapHrAlertsPageState.reading) ...[
                     const _LoadingDots(),
@@ -118,6 +121,21 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
                       label: StrapHrAlertsCopy.savedToast,
                       size: TdToastSize.card,
                     ),
+                  ),
+                ),
+              ),
+            if (controller.afFailed.value &&
+                state != StrapHrAlertsPageState.saveFailed)
+              const Positioned(
+                left: TdSize.sp16 + TdSize.sp20,
+                right: TdSize.sp16 + TdSize.sp20,
+                bottom: 78,
+                child: SizedBox(
+                  height: 46,
+                  child: TdToast(
+                    icon: TdIcons.triangleAlert,
+                    label: StrapHrAlertsCopy.saveFailedToast,
+                    size: TdToastSize.card,
                   ),
                 ),
               ),
@@ -869,6 +887,109 @@ class _MeasuringCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The irregular rhythm switch under the measuring row. While a write runs
+/// the switch is dimmed with the loader beside it and taps do nothing.
+class _IrregularRhythmCard extends StatelessWidget {
+  const _IrregularRhythmCard({required this.controller});
+
+  final StrapHrAlertsController controller;
+
+  @override
+  Widget build(BuildContext context) => Obx(() => _card(context));
+
+  Widget _card(BuildContext context) {
+    final colors = context.td;
+    final row = controller.afRowState;
+    final sending = row == AfRowState.sending;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp6,
+        horizontal: TdSize.sp20,
+      ),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(TdSize.rCard),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
+        child: Row(
+          spacing: TdSize.sp12,
+          children: [
+            Icon(TdIcons.vibrate, size: 20, color: colors.acx),
+            Expanded(
+              child: Text(
+                StrapHrAlertsCopy.irregularRhythm,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsBodyLg,
+                  fontWeight: TdWeight.fwBold,
+                  color: colors.ink,
+                  height: 19 / TdSize.fsBodyLg,
+                ),
+              ),
+            ),
+            if (sending)
+              _Spinning(
+                child: Icon(TdIcons.loader, size: 11, color: colors.ink),
+              ),
+            Opacity(
+              opacity: sending ? 0.45 : 1,
+              child: TdToggle(
+                value: controller.afOn,
+                onChanged: sending
+                    ? null
+                    : (_) => unawaited(controller.toggleAf()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Turns [child] continuously while the framework animations are enabled.
+class _Spinning extends StatefulWidget {
+  const _Spinning({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Spinning> createState() => _SpinningState();
+}
+
+class _SpinningState extends State<_Spinning>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      if (!_controller.isAnimating) unawaited(_controller.repeat());
+    } else {
+      _controller.stop();
+      _controller.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RotationTransition(turns: _controller, child: widget.child);
   }
 }
 

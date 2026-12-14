@@ -78,6 +78,7 @@ class BandLink implements BandLinkPort {
   BluetoothCharacteristic? _control;
   BluetoothCharacteristic? _data;
   BluetoothCharacteristic? _hrChar;
+  BluetoothCharacteristic? _hrControl;
   BluetoothCharacteristic? _batteryChar;
 
   DeviceHandshake? _auth;
@@ -333,6 +334,7 @@ class BandLink implements BandLinkPort {
         if (u == controlUuid) _control = c;
         if (u == dataUuid) _data = c;
         if (u.contains('2a37')) _hrChar = c;
+        if (u.contains('2a39')) _hrControl = c;
       }
     }
     if (_write == null || _notify == null) {
@@ -340,7 +342,7 @@ class BandLink implements BandLinkPort {
       return BandFailure.protocol;
     }
     log(
-      'char resolution: write=${_write != null}, notify=${_notify != null}, control=${_control != null}, data=${_data != null}, hrChar=${_hrChar != null}',
+      'char resolution: write=${_write != null}, notify=${_notify != null}, control=${_control != null}, data=${_data != null}, hrChar=${_hrChar != null}, hrControl=${_hrControl != null}',
     );
     log('✓ found chunked chars');
 
@@ -706,6 +708,44 @@ class BandLink implements BandLinkPort {
       log('• strap clock write failed: $e (link kept)');
       return false;
     }
+  }
+
+  /// Turns irregular rhythm monitoring on or off with `15 03 01` or `15 03 00`
+  /// on the heart-rate control point. Every attempt is kept as a probe entry
+  /// with the written bytes. True only when the strap accepted the write; a
+  /// missing characteristic or a failed write is false and the link stays up.
+  Future<bool> writeAfMonitoring(bool on) async {
+    final command = <int>[0x15, 0x03, on ? 0x01 : 0x00];
+    var accepted = false;
+    try {
+      accepted = await writeHrControlPoint(command);
+    } catch (e) {
+      log('• AF monitoring write failed: $e');
+    }
+    recordProbe(
+      accepted
+          ? ProbeKind.afMonitoringWrite
+          : ProbeKind.afMonitoringWriteFailed,
+      Uint8List.fromList(command),
+    );
+    log(
+      '• AF monitoring ${on ? 'on' : 'off'}: ${accepted ? 'sent' : 'failed'}',
+    );
+    return accepted;
+  }
+
+  /// Writes [command] on the heart-rate control point (0x2A39) as a write
+  /// request, so the strap answers at the GATT level. False when the strap
+  /// has no such characteristic. Tests override it to run without GATT.
+  @visibleForTesting
+  Future<bool> writeHrControlPoint(List<int> command) async {
+    final control = _hrControl;
+    if (control == null) {
+      log('• heart-rate control point (2A39) not found');
+      return false;
+    }
+    await control.write(command, withoutResponse: false);
+    return true;
   }
 
   /// Fetches one production record type while the sync has time left.

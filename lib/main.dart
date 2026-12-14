@@ -23,6 +23,7 @@ import 'package:heliolytics/app/data/services/strap/actions/strap_actions_backgr
 import 'package:heliolytics/app/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
+import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/app/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
@@ -150,6 +151,13 @@ Future<void> main() async {
   Get.put(StrapRestartService(apiConfig), permanent: true);
   Get.put(PhoneSettingsService(), permanent: true);
   Get.put(StrapHrAlertsService(apiConfig), permanent: true);
+  Get.put(
+    await AfMonitoringService(
+      container.read(authKeyStoreProvider),
+      container.read(bandSessionServiceProvider),
+    ).init(),
+    permanent: true,
+  );
   Get.put(StrapOffBodyService(apiConfig), permanent: true);
   Get.put(
     PhoneAlertOptionsService(

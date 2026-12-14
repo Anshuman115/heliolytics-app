@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
@@ -37,6 +38,7 @@ void main() {
     Get.put<StrapHrAlertsService>(fixture.hrAlerts, permanent: true);
     Get.put<BandSessionService>(fixture.band, permanent: true);
     Get.put<SyncOrchestratorService>(fixture.sync, permanent: true);
+    Get.put<AfMonitoringService>(fixture.afMonitoring, permanent: true);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 1600);
     addTearDown(tester.view.reset);

@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
@@ -15,6 +16,7 @@ class StrapHrAlertsBinding extends Bindings {
         hrAlerts: Get.find<StrapHrAlertsService>(),
         band: Get.find<BandSessionService>(),
         sync: Get.find<SyncOrchestratorService>(),
+        afMonitoring: Get.find<AfMonitoringService>(),
       ),
     );
   }

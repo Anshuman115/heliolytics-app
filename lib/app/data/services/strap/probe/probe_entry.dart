@@ -90,6 +90,12 @@ abstract final class ProbeKind {
   static const sportList = 'sport_list';
   static const paiVersion = 'pai_version';
   static const sleepVersion = 'sleep_version';
+
+  /// The bytes written to switch AF monitoring, after the strap accepted them.
+  static const afMonitoringWrite = 'af_monitoring_write';
+
+  /// The same bytes when the write failed or the characteristic was missing.
+  static const afMonitoringWriteFailed = 'af_monitoring_write_failed';
 }
 
 /// Endpoints the app does not decode yet, with the kind their messages are

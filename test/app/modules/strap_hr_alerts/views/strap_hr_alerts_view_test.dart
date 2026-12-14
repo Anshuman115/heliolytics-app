@@ -218,12 +218,100 @@ void main() {
   testWidgets('toggles turn each alert off and on', (tester) async {
     final fixture = await _pump(tester, HrAlertsFixture());
     final toggles = find.byType(TdToggle);
-    expect(toggles, findsNWidgets(2));
+    // High, low and the irregular rhythm switch.
+    expect(toggles, findsNWidgets(3));
     await tester.tap(toggles.first);
     await tester.pumpAndSettle();
     expect(fixture.controller.highBpm.value, 0);
     await tester.tap(toggles.first);
     await tester.pumpAndSettle();
     expect(fixture.controller.highBpm.value, 200);
+  });
+
+  group('irregular rhythm row', () {
+    bool switchOn(WidgetTester tester) => tester
+        .widget<TdToggle>(
+          find.descendant(
+            of: find.ancestor(
+              of: find.text('Irregular rhythm monitoring'),
+              matching: find.byType(Row),
+            ),
+            matching: find.byType(TdToggle),
+          ),
+        )
+        .value;
+
+    testWidgets('off: the card sits under Measuring with the switch off', (
+      tester,
+    ) async {
+      await _pump(tester, HrAlertsFixture());
+      expect(find.text('Irregular rhythm monitoring'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Irregular rhythm monitoring')).dy,
+        greaterThan(tester.getTopLeft(find.text('Measuring')).dy),
+      );
+      expect(switchOn(tester), isFalse);
+      expect(find.byIcon(TdIcons.loader), findsNothing);
+    });
+
+    testWidgets('on: a tap writes, then the switch shows on', (tester) async {
+      final fixture = await _pump(tester, HrAlertsFixture());
+      await tester.ensureVisible(find.byType(TdToggle).last);
+      await tester.tap(find.byType(TdToggle).last);
+      await tester.pumpAndSettle();
+      expect(fixture.afWrites, [true]);
+      expect(switchOn(tester), isTrue);
+    });
+
+    testWidgets('sending: the loader shows and the switch ignores taps', (
+      tester,
+    ) async {
+      final fixture = HrAlertsFixture()..afGate = Completer<void>();
+      fixture.put();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 760),
+              disableAnimations: true,
+            ),
+            child: themed(
+              TdMode.light,
+              TdDayState.on,
+              const StrapHrAlertsView(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byType(TdToggle).last);
+      await tester.tap(find.byType(TdToggle).last);
+      await tester.pump();
+      expect(find.byIcon(TdIcons.loader), findsOneWidget);
+      await tester.tap(find.byType(TdToggle).last);
+      await tester.pump();
+      expect(fixture.afWrites, [true]);
+
+      fixture.afGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byIcon(TdIcons.loader), findsNothing);
+      expect(switchOn(tester), isTrue);
+    });
+
+    testWidgets('failed: the switch stays off and the toast shows', (
+      tester,
+    ) async {
+      final fixture = HrAlertsFixture()..afAccepts = false;
+      await _pump(tester, fixture);
+      await tester.ensureVisible(find.byType(TdToggle).last);
+      await tester.tap(find.byType(TdToggle).last);
+      await tester.pumpAndSettle();
+      expect(switchOn(tester), isFalse);
+      expect(find.text("Strap didn't accept it"), findsOneWidget);
+    });
   });
 }

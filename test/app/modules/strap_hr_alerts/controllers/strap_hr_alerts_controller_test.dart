@@ -235,4 +235,80 @@ void main() {
     expect(HrMeasuringInterval.every10Min.alertsOn, isFalse);
     expect(HrMeasuringInterval.every30Min.alertsOn, isFalse);
   });
+
+  group('irregular rhythm row', () {
+    test('load shows the stored value and clears an old failure', () async {
+      f.afStore.data['af_monitoring'] = '1';
+      await f.afMonitoring.init();
+      f.controller.afFailed.value = true;
+
+      await f.controller.load();
+
+      expect(f.controller.afRowState, AfRowState.on);
+      expect(f.controller.afFailed.value, isFalse);
+    });
+
+    test('a tap writes the opposite once and stores it', () async {
+      await f.afMonitoring.init();
+
+      await f.controller.toggleAf();
+
+      expect(f.afWrites, [true]);
+      expect(f.controller.afRowState, AfRowState.on);
+      expect(f.afStore.data['af_monitoring'], '1');
+    });
+
+    test('a second tap while sending sends nothing', () async {
+      f.afGate = Completer<void>();
+      final first = f.controller.toggleAf();
+      await Future<void>.delayed(Duration.zero);
+      expect(f.controller.afRowState, AfRowState.sending);
+
+      await f.controller.toggleAf();
+      f.afGate!.complete();
+      await first;
+
+      expect(f.afWrites, [true]);
+      expect(f.controller.afRowState, AfRowState.on);
+    });
+
+    test('a refused write keeps the stored value and marks failed', () async {
+      f.afAccepts = false;
+
+      await f.controller.toggleAf();
+
+      expect(f.controller.afRowState, AfRowState.failed);
+      expect(f.controller.afOn, isFalse);
+      expect(f.afStore.data, isEmpty);
+    });
+
+    test('an unavailable strap marks failed', () async {
+      f.afUnavailable = true;
+
+      await f.controller.toggleAf();
+
+      expect(f.controller.afRowState, AfRowState.failed);
+      expect(f.controller.afOn, isFalse);
+    });
+
+    test('the next toggle clears the failure', () async {
+      f.afAccepts = false;
+      await f.controller.toggleAf();
+      f.afAccepts = true;
+
+      await f.controller.toggleAf();
+
+      expect(f.controller.afFailed.value, isFalse);
+      expect(f.controller.afRowState, AfRowState.on);
+    });
+
+    test('the row does not change the page state', () async {
+      await f.controller.load();
+      f.afAccepts = false;
+
+      await f.controller.toggleAf();
+
+      expect(f.controller.state, StrapHrAlertsPageState.thresholds);
+    });
+  });
 }
