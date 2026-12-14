@@ -843,6 +843,37 @@ void main() {
       expect(h.afterUploads, 0);
     });
 
+    test('the pending summary follows the held upload and clears on accept', () async {
+      final h = await _harness();
+      expect(h.service.pendingSummary.value, PendingUploadSummary.none);
+      h.repository.error = Exception('offline');
+
+      await h.service.connect();
+
+      final held = h.service.pendingSummary.value;
+      expect(held.hasPending, isTrue);
+      expect(held.parts, 1);
+      expect(held.bytes, h.repository.requests[0].body.length);
+      expect(held.totalBytes, held.bytes);
+      expect(held.sentBytes, 0);
+
+      h.repository.error = null;
+      await h.service.retryLastUpload();
+
+      expect(h.service.pendingSummary.value, PendingUploadSummary.none);
+    });
+
+    test('the pending summary clears when a settings change drops the upload', () async {
+      final h = await _harness();
+      h.repository.error = Exception('offline');
+      await h.service.connect();
+      expect(h.service.pendingSummary.value.hasPending, isTrue);
+
+      h.invalidation.invalidate();
+
+      expect(h.service.pendingSummary.value, PendingUploadSummary.none);
+    });
+
     test('a retry with no pending upload reports it and keeps the error', () async {
       final h = await _harness();
 
@@ -922,6 +953,27 @@ void main() {
       expect(h.afterUploads, 1);
       expect(h.service.hasPendingUpload, isFalse);
       expect(h.service.lastError.value, isNull);
+    });
+
+    test('the pending summary counts the confirmed part bytes of a refused part 2', () async {
+      final h = await _harness(encoder: smallEncoder());
+      h.session.results = overBudget();
+      h.repository.respond = (request) {
+        if (request.sessionId.endsWith('-p2')) {
+          throw TimeoutException('no answer');
+        }
+        return IngestResult(sessionId: request.sessionId, complete: true);
+      };
+
+      await h.service.connect();
+
+      final summary = h.service.pendingSummary.value;
+      final first = h.repository.requests[0].body.length;
+      final second = h.repository.requests[1].body.length;
+      expect(summary.parts, 1);
+      expect(summary.bytes, second);
+      expect(summary.totalBytes, first + second);
+      expect(summary.sentBytes, first);
     });
   });
 

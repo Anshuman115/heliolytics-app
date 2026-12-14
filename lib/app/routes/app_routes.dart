@@ -51,6 +51,9 @@ abstract final class Routes {
   /// Strap › Alarms, opened from the Strap page Alarms entry.
   static const strapAlarms = '/strap/alarms';
 
+  /// Strap › Upload queue, opened from the Strap page Queue entry.
+  static const uploadQueue = '/strap/upload-queue';
+
   /// Strap › Wear, opened from the Strap page Wear entry.
   static const strapWear = '/strap/wear';
 

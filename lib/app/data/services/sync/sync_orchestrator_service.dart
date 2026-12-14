@@ -91,10 +91,44 @@ class SyncOrchestratorService extends GetxService {
   final Future<void> Function(Duration) _delay;
 
   /// At most one upload is held for a manual retry.
-  PendingUpload? _pending;
+  PendingUpload? _held;
+
+  PendingUpload? get _pending => _held;
+
+  set _pending(PendingUpload? value) {
+    _held = value;
+    if (value == null) {
+      _sendSentBytes = 0;
+      _sendTotalBytes = 0;
+    }
+    _publishPending();
+  }
 
   /// The parts after [_pending], in send order.
   final List<PendingUpload> _queue = [];
+
+  /// What the current send started with and how much the server confirmed.
+  int _sendTotalBytes = 0;
+  int _sendSentBytes = 0;
+
+  /// The waiting parts and the bytes of the current send, for the Upload
+  /// queue page. Read-only.
+  final Rx<PendingUploadSummary> pendingSummary = Rx(PendingUploadSummary.none);
+
+  void _publishPending() {
+    final held = _held;
+    pendingSummary.value = held == null
+        ? PendingUploadSummary.none
+        : PendingUploadSummary(
+            parts: 1 + _queue.length,
+            bytes:
+                held.body.length +
+                _queue.fold<int>(0, (sum, part) => sum + part.body.length),
+            sentBytes: _sendSentBytes,
+            totalBytes: _sendTotalBytes,
+          );
+  }
+
   bool _running = false;
 
   /// The one restore of the saved upload; every entry point awaits it.
@@ -150,6 +184,7 @@ class SyncOrchestratorService extends GetxService {
       _queue
         ..clear()
         ..addAll(parts.skip(1));
+      _publishPending();
       syncLog('• restored saved upload ${parts.first.sessionId}');
     } catch (e) {
       syncLog('• saved upload not restored', error: e);
@@ -506,6 +541,7 @@ class SyncOrchestratorService extends GetxService {
     _queue
       ..clear()
       ..addAll(parts.skip(1));
+    _publishPending();
     try {
       return await _uploadAll();
     } catch (e) {
@@ -553,10 +589,15 @@ class SyncOrchestratorService extends GetxService {
     var storedRows = 0;
     final totalParts = 1 + _queue.length;
     var acceptedParts = 0;
+    _sendSentBytes = 0;
+    _sendTotalBytes = pendingSummary.value.bytes;
+    _publishPending();
     _enter(SyncPhase.uploading);
     while (true) {
-      final outcome = await _upload(_pending!);
+      final sending = _pending!;
+      final outcome = await _upload(sending);
       if (outcome is! SyncAccepted) return outcome;
+      _sendSentBytes += sending.body.length;
       partial = partial || outcome.partial;
       partialCodes.addAll(outcome.partialCodes);
       rejectedCodes.addAll(outcome.rejectedCodes);

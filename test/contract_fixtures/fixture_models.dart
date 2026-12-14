@@ -6,6 +6,7 @@ import 'package:heliolytics/app/data/models/backup_save_status.dart';
 import 'package:heliolytics/app/data/models/backup_schedule_status.dart';
 import 'package:heliolytics/app/data/models/backup_zip.dart';
 import 'package:heliolytics/app/data/models/battery_history.dart';
+import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/models/strap_wear_contact.dart';
 import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/models/strap_battery_reminder.dart';
@@ -75,6 +76,10 @@ final Map<String, FixtureModel> fixtureModels = {
   'capabilities/strap-alarms': (
     fromJson: StrapAlarmSlots.fromJson,
     toJson: (slots) => (slots as StrapAlarmSlots).toJson(),
+  ),
+  'capabilities/strap-upload-queue': (
+    fromJson: StrapUploadQueue.fromJson,
+    toJson: (queue) => (queue as StrapUploadQueue).toJson(),
   ),
   'capabilities/strap-hr-alerts': (
     fromJson: StrapHrAlerts.fromJson,

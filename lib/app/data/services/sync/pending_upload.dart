@@ -30,6 +30,45 @@ class PendingUpload {
   final Map<String, TypeFetchOutcome> missingTypes;
 }
 
+/// What the phone holds for the upload queue, and how much of the current
+/// send has been confirmed. Read-only: nothing here changes what is sent.
+class PendingUploadSummary {
+  const PendingUploadSummary({
+    this.parts = 0,
+    this.bytes = 0,
+    this.sentBytes = 0,
+    this.totalBytes = 0,
+  });
+
+  /// Nothing is waiting.
+  static const PendingUploadSummary none = PendingUploadSummary();
+
+  /// How many frozen parts still wait, the one being sent included.
+  final int parts;
+
+  /// The bytes of every part that still waits, the one being sent included.
+  final int bytes;
+
+  /// The bytes of the parts the server confirmed in the current send.
+  final int sentBytes;
+
+  /// The bytes the current send started with; 0 before a send starts.
+  final int totalBytes;
+
+  bool get hasPending => parts > 0;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PendingUploadSummary &&
+      other.parts == parts &&
+      other.bytes == bytes &&
+      other.sentBytes == sentBytes &&
+      other.totalBytes == totalBytes;
+
+  @override
+  int get hashCode => Object.hash(parts, bytes, sentBytes, totalBytes);
+}
+
 /// Carries a Cloud API configuration change to whoever holds a pending upload,
 /// without the configuration code knowing the sync orchestrator.
 class PendingUploadInvalidation {
