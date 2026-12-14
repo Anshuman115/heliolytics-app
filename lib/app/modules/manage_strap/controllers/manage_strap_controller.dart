@@ -7,13 +7,12 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/strap_label.dart';
 import 'package:heliolytics/app/data/models/strap_firmware.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/firmware/strap_firmware_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/strap_proximity.dart';
-import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 
 /// The Manage strap states Pen draws. The sheet states come first, then the
 /// firmware flow, then the page states.
@@ -74,15 +73,15 @@ class ManageStrapController extends GetxController {
     required AuthKeyStorage auth,
     required ConnectivityState connectivity,
     required StrapFirmwareService firmware,
+    required SetupStateService setupState,
     DateTime Function()? now,
-    void Function(String route)? goTo,
     this.scanWindow = const Duration(seconds: 15),
   }) : _band = band,
        _auth = auth,
        _connectivity = connectivity,
        _firmwareService = firmware,
        _now = now ?? DateTime.now,
-       _goTo = goTo ?? _replaceAll {
+       _setupState = setupState {
     _subscriptions.add(_band.snapshot.listen((_) => update()));
     _subscriptions.add(_band.batteryStatus.listen((_) => update()));
     _loading = load();
@@ -93,9 +92,7 @@ class ManageStrapController extends GetxController {
   final ConnectivityState _connectivity;
   final StrapFirmwareService _firmwareService;
   final DateTime Function() _now;
-  final void Function(String route) _goTo;
-
-  static void _replaceAll(String route) => Get.offAllNamed<void>(route);
+  final SetupStateService _setupState;
 
   /// How long one pair-another discovery window stays open. Pen gives no
   /// duration; this matches the setup find-strap window.
@@ -343,11 +340,11 @@ class ManageStrapController extends GetxController {
 
   void cancelForget() => forgetOpen.value = false;
 
-  /// Forgets the strap through [BandSessionService.forget], which drops the
-  /// link and deletes the key, address and name. A second tap while one runs
-  /// returns the open call. A failure is logged and keeps the sheet open, so
-  /// the same button tries again. Success closes the sheet and replaces every
-  /// page with the one the setup gate sends a phone without a strap to.
+  /// Forgets the strap through [SetupStateService.forgetStrap], which drops
+  /// the link, deletes the key, address and name and re-reads the key status;
+  /// the setup gate then moves the app to the Auth key step. A second tap
+  /// while one runs returns the open call. A failure is logged and keeps the
+  /// sheet open, so the same button tries again.
   Future<void> confirmForget() {
     final open = _forgetInFlight;
     if (open != null) return open;
@@ -361,7 +358,7 @@ class ManageStrapController extends GetxController {
 
   Future<void> _forget() async {
     try {
-      await _band.forget();
+      await _setupState.forgetStrap();
     } catch (error) {
       AppLogger.instance.log(
         'Forget strap failed',
@@ -371,13 +368,6 @@ class ManageStrapController extends GetxController {
       return;
     }
     forgetOpen.value = false;
-    _goTo(
-      setupRedirect(
-        location: Routes.manageStrap,
-        onboardingComplete: true,
-        hasKey: false,
-      )!,
-    );
   }
 
   /// Looks for the paired strap again after it went out of range. A second

@@ -488,7 +488,7 @@ void main() {
       expect(harness.forgetCalls, 0);
     });
 
-    testWidgets('Forget twice forgets once, then leaves the page', (
+    testWidgets('Forget twice forgets once, then closes the sheet', (
       tester,
     ) async {
       final harness = ManageStrapHarness()..forgetGate = Completer<void>();
@@ -503,7 +503,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(harness.events, ['forget', 'go /auth']);
+      expect(harness.events, ['forget']);
     });
 
     testWidgets('a failed forget keeps the sheet', (tester) async {

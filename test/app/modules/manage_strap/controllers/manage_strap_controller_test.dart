@@ -459,7 +459,7 @@ void main() {
   });
 
   group('forget', () {
-    test('success forgets first, then closes the sheet and leaves', () async {
+    test('success forgets, then closes the sheet', () async {
       final harness = ManageStrapHarness();
       final controller = harness.controller();
       await controller.loaded;
@@ -467,12 +467,12 @@ void main() {
 
       await controller.confirmForget();
 
-      expect(harness.events, ['forget', 'go /auth']);
+      expect(harness.events, ['forget']);
       expect(controller.forgetOpen.value, isFalse);
-      verify(() => harness.band.forget()).called(1);
+      verify(() => harness.setup.forgetStrap()).called(1);
     });
 
-    test('a failure keeps the sheet open and goes nowhere', () async {
+    test('a failure keeps the sheet open and stays', () async {
       final harness = ManageStrapHarness(forgetFails: true);
       final controller = harness.controller();
       await controller.loaded;
@@ -497,7 +497,7 @@ void main() {
       await Future.wait([first, second]);
 
       expect(harness.forgetCalls, 1);
-      expect(harness.events, ['forget', 'go /auth']);
+      expect(harness.events, ['forget']);
     });
 
     test('after a failure the same button tries again', () async {

@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/models/strap_firmware.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/firmware/strap_firmware_service.dart';
@@ -23,6 +24,10 @@ class MockBand extends Mock
     implements BandSessionService {}
 
 class MockAuth extends Mock with _ServiceLifecycle implements AuthKeyStorage {}
+
+class MockSetup extends Mock
+    with _ServiceLifecycle
+    implements SetupStateService {}
 
 class MockFirmware extends Mock
     with _ServiceLifecycle
@@ -90,7 +95,7 @@ class ManageStrapHarness {
       final gate = pairGate;
       if (gate != null) await gate.future;
     });
-    when(() => band.forget()).thenAnswer((_) async {
+    when(() => setup.forgetStrap()).thenAnswer((_) async {
       forgetCalls++;
       final gate = forgetGate;
       if (gate != null) await gate.future;
@@ -127,6 +132,7 @@ class ManageStrapHarness {
 
   final MockBand band = MockBand();
   final MockAuth auth = MockAuth();
+  final MockSetup setup = MockSetup();
   final MockFirmware firmwareSvc = MockFirmware();
   final StreamController<List<BandScanHit>> scanHits =
       StreamController<List<BandScanHit>>.broadcast();
@@ -153,7 +159,7 @@ class ManageStrapHarness {
   final bool forgetFails;
   final DateTime syncedAt;
 
-  /// What happened, in order: `forget`, then `go <route>`.
+  /// What happened, in order.
   final List<String> events = <String>[];
 
   Completer<void>? saveGate;
@@ -173,7 +179,7 @@ class ManageStrapHarness {
         connectivity: connectivity,
         firmware: firmwareSvc,
         now: () => manageNow,
-        goTo: (route) => events.add('go $route'),
+        setupState: setup,
         scanWindow: scanWindow ?? const Duration(seconds: 15),
       );
 }
