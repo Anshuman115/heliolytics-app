@@ -265,28 +265,31 @@ void main() {
       expect(harness.savedNames, ['Helio strap']);
     });
 
-    test('a failed rename keeps the old name and Retry sends the draft', () async {
-      final harness = ManageStrapHarness();
-      var calls = 0;
-      when(() => harness.auth.saveName(any())).thenAnswer((call) async {
-        calls++;
-        harness.savedNames.add(call.positionalArguments.first as String);
-        if (calls == 1) throw Exception('offline');
-      });
-      final controller = harness.controller();
-      await controller.loaded;
-      controller.openRename();
-      controller.updateRenameDraft('Wrist strap');
+    test(
+      'a failed rename keeps the old name and Retry sends the draft',
+      () async {
+        final harness = ManageStrapHarness();
+        var calls = 0;
+        when(() => harness.auth.saveName(any())).thenAnswer((call) async {
+          calls++;
+          harness.savedNames.add(call.positionalArguments.first as String);
+          if (calls == 1) throw Exception('offline');
+        });
+        final controller = harness.controller();
+        await controller.loaded;
+        controller.openRename();
+        controller.updateRenameDraft('Wrist strap');
 
-      await controller.saveRename();
-      expect(controller.strapName.value, 'Helio strap');
-      expect(controller.renameSaveFailed.value, isTrue);
+        await controller.saveRename();
+        expect(controller.strapName.value, 'Helio strap');
+        expect(controller.renameSaveFailed.value, isTrue);
 
-      await controller.retryRename();
-      expect(harness.savedNames, ['Wrist strap', 'Wrist strap']);
-      expect(controller.strapName.value, 'Wrist strap');
-      expect(controller.renameSaveFailed.value, isFalse);
-    });
+        await controller.retryRename();
+        expect(harness.savedNames, ['Wrist strap', 'Wrist strap']);
+        expect(controller.strapName.value, 'Wrist strap');
+        expect(controller.renameSaveFailed.value, isFalse);
+      },
+    );
 
     test('a second firmware check returns the open one', () async {
       final harness = ManageStrapHarness()..checkGate = Completer<void>();
@@ -416,7 +419,12 @@ void main() {
       final controller = harness.controller();
       await controller.loaded;
       await controller.startPair();
-      const candidate = PairCandidate(id: 'AA:BB', name: 'Helio', rssi: -52, near: true);
+      const candidate = PairCandidate(
+        id: 'AA:BB',
+        name: 'Helio',
+        rssi: -52,
+        near: true,
+      );
 
       final first = controller.pairWith(candidate);
       final second = controller.pairWith(candidate);
@@ -435,13 +443,113 @@ void main() {
       final controller = harness.controller();
       await controller.loaded;
       await controller.startPair();
-      const candidate = PairCandidate(id: 'AA:BB', name: 'Helio', rssi: -52, near: true);
+      const candidate = PairCandidate(
+        id: 'AA:BB',
+        name: 'Helio',
+        rssi: -52,
+        near: true,
+      );
 
       await controller.pairWith(candidate);
 
       expect(controller.pairFailed.value, isTrue);
       expect(controller.pairOpen.value, isTrue);
       await controller.stopPair();
+    });
+  });
+
+  group('forget', () {
+    test('success forgets first, then closes the sheet and leaves', () async {
+      final harness = ManageStrapHarness();
+      final controller = harness.controller();
+      await controller.loaded;
+      controller.openForget();
+
+      await controller.confirmForget();
+
+      expect(harness.events, ['forget', 'go /auth']);
+      expect(controller.forgetOpen.value, isFalse);
+      verify(() => harness.band.forget()).called(1);
+    });
+
+    test('a failure keeps the sheet open and goes nowhere', () async {
+      final harness = ManageStrapHarness(forgetFails: true);
+      final controller = harness.controller();
+      await controller.loaded;
+      controller.openForget();
+
+      await controller.confirmForget();
+
+      expect(controller.forgetOpen.value, isTrue);
+      expect(controller.state, ManageStrapState.forgetConfirm);
+      expect(harness.events, isEmpty);
+    });
+
+    test('a second confirm while one runs does nothing', () async {
+      final harness = ManageStrapHarness()..forgetGate = Completer<void>();
+      final controller = harness.controller();
+      await controller.loaded;
+      controller.openForget();
+
+      final first = controller.confirmForget();
+      final second = controller.confirmForget();
+      harness.forgetGate!.complete();
+      await Future.wait([first, second]);
+
+      expect(harness.forgetCalls, 1);
+      expect(harness.events, ['forget', 'go /auth']);
+    });
+
+    test('after a failure the same button tries again', () async {
+      final harness = ManageStrapHarness(forgetFails: true);
+      final controller = harness.controller();
+      await controller.loaded;
+      controller.openForget();
+      await controller.confirmForget();
+
+      await controller.confirmForget();
+
+      expect(harness.forgetCalls, 2);
+    });
+  });
+
+  group('scan and toast', () {
+    test('scanStrap opens one window and a second call joins it', () async {
+      final harness = ManageStrapHarness();
+      final controller = harness.controller();
+      await controller.loaded;
+
+      final first = controller.scanStrap();
+      final second = controller.scanStrap();
+      await Future.wait([first, second]);
+
+      expect(harness.scanStarts, 1);
+    });
+
+    test('a failed scan is logged and the state stays', () async {
+      final harness = ManageStrapHarness(connected: false);
+      when(
+        () => harness.band.startScan(window: any(named: 'window')),
+      ).thenAnswer((_) async => throw StateError('scan failed'));
+      final controller = harness.controller();
+      await controller.loaded;
+
+      await controller.scanStrap();
+
+      expect(controller.state, ManageStrapState.strapAway);
+    });
+
+    test('dismissRenamed clears the Renamed state', () async {
+      final harness = ManageStrapHarness();
+      final controller = harness.controller();
+      await controller.loaded;
+      controller.openRename();
+      await controller.saveRename();
+      expect(controller.state, ManageStrapState.renamed);
+
+      controller.dismissRenamed();
+
+      expect(controller.state, ManageStrapState.details);
     });
   });
 

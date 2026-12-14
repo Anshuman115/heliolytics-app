@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/strap_label.dart';
 import 'package:heliolytics/app/data/models/strap_firmware.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -11,6 +12,8 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/firmware/strap_firmware_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/strap_proximity.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 
 /// The Manage strap states Pen draws. The sheet states come first, then the
 /// firmware flow, then the page states.
@@ -72,12 +75,14 @@ class ManageStrapController extends GetxController {
     required ConnectivityState connectivity,
     required StrapFirmwareService firmware,
     DateTime Function()? now,
+    void Function(String route)? goTo,
     this.scanWindow = const Duration(seconds: 15),
   }) : _band = band,
        _auth = auth,
        _connectivity = connectivity,
        _firmwareService = firmware,
-       _now = now ?? DateTime.now {
+       _now = now ?? DateTime.now,
+       _goTo = goTo ?? _replaceAll {
     _subscriptions.add(_band.snapshot.listen((_) => update()));
     _subscriptions.add(_band.batteryStatus.listen((_) => update()));
     _loading = load();
@@ -88,6 +93,9 @@ class ManageStrapController extends GetxController {
   final ConnectivityState _connectivity;
   final StrapFirmwareService _firmwareService;
   final DateTime Function() _now;
+  final void Function(String route) _goTo;
+
+  static void _replaceAll(String route) => Get.offAllNamed<void>(route);
 
   /// How long one pair-another discovery window stays open. Pen gives no
   /// duration; this matches the setup find-strap window.
@@ -159,6 +167,8 @@ class ManageStrapController extends GetxController {
   Future<void>? _checkInFlight;
   Future<void>? _installInFlight;
   Future<void>? _pairInFlight;
+  Future<void>? _forgetInFlight;
+  Future<void>? _scanStrapInFlight;
   int _generation = 0;
 
   /// Completes when the first [load] finishes; tests use it.
@@ -316,11 +326,15 @@ class ManageStrapController extends GetxController {
         })
         .whenComplete(() => _renameInFlight = null);
     _renameInFlight = call;
+    update();
     return call;
   }
 
   /// Sends the draft again after a failed save.
   Future<void> retryRename() => saveRename();
+
+  /// Hides the Renamed toast.
+  void dismissRenamed() => justRenamed.value = false;
 
   void openForget() {
     forgetOpen.value = true;
@@ -328,6 +342,66 @@ class ManageStrapController extends GetxController {
   }
 
   void cancelForget() => forgetOpen.value = false;
+
+  /// Forgets the strap through [BandSessionService.forget], which drops the
+  /// link and deletes the key, address and name. A second tap while one runs
+  /// returns the open call. A failure is logged and keeps the sheet open, so
+  /// the same button tries again. Success closes the sheet and replaces every
+  /// page with the one the setup gate sends a phone without a strap to.
+  Future<void> confirmForget() {
+    final open = _forgetInFlight;
+    if (open != null) return open;
+    late final Future<void> call;
+    call = _forget().whenComplete(() {
+      if (identical(_forgetInFlight, call)) _forgetInFlight = null;
+    });
+    _forgetInFlight = call;
+    return call;
+  }
+
+  Future<void> _forget() async {
+    try {
+      await _band.forget();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Forget strap failed',
+        tag: 'manage-strap',
+        error: error,
+      );
+      return;
+    }
+    forgetOpen.value = false;
+    _goTo(
+      setupRedirect(
+        location: Routes.manageStrap,
+        onboardingComplete: true,
+        hasKey: false,
+      )!,
+    );
+  }
+
+  /// Looks for the paired strap again after it went out of range. A second
+  /// call while one runs returns the open one; a failure is logged and the
+  /// page keeps the strap-away state.
+  Future<void> scanStrap() {
+    final open = _scanStrapInFlight;
+    if (open != null) return open;
+    late final Future<void> call;
+    call = _band
+        .startScan(window: scanWindow)
+        .catchError((Object error) {
+          AppLogger.instance.log(
+            'Strap scan failed',
+            tag: 'manage-strap',
+            error: error,
+          );
+        })
+        .whenComplete(() {
+          if (identical(_scanStrapInFlight, call)) _scanStrapInFlight = null;
+        });
+    _scanStrapInFlight = call;
+    return call;
+  }
 
   /// Starts looking for another strap. A second call while scanning returns
   /// the open window.
@@ -362,7 +436,8 @@ class ManageStrapController extends GetxController {
       _heard[hit.id] = hit;
       _proximity.add(hit.id, hit.rssi);
     }
-    final list = _heard.values.toList()..sort((a, b) => b.rssi.compareTo(a.rssi));
+    final list = _heard.values.toList()
+      ..sort((a, b) => b.rssi.compareTo(a.rssi));
     candidates.assignAll([
       for (final hit in list)
         PairCandidate(

@@ -177,6 +177,7 @@ class StrapEntryChips extends StatelessWidget {
     StrapCopy.alarmsEntry: Routes.strapAlarms,
     StrapCopy.hrAlertsEntry: Routes.strapHrAlerts,
     StrapCopy.offBodyEntry: Routes.strapOffBody,
+    StrapCopy.manageEntry: Routes.manageStrap,
   };
 
   static Widget _row(List<String> labels) => Wrap(

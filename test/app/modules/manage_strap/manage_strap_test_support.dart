@@ -18,11 +18,15 @@ mixin _ServiceLifecycle {
   final onDelete = InternalFinalCallback<void>(callback: () {});
 }
 
-class MockBand extends Mock with _ServiceLifecycle implements BandSessionService {}
+class MockBand extends Mock
+    with _ServiceLifecycle
+    implements BandSessionService {}
 
 class MockAuth extends Mock with _ServiceLifecycle implements AuthKeyStorage {}
 
-class MockFirmware extends Mock with _ServiceLifecycle implements StrapFirmwareService {}
+class MockFirmware extends Mock
+    with _ServiceLifecycle
+    implements StrapFirmwareService {}
 
 /// Registers the values mocktail needs for `any()` matchers.
 void registerManageStrapFallbacks() {
@@ -50,8 +54,11 @@ class ManageStrapHarness {
     this.savedLevel = 84,
     this.name = 'Helio strap',
     this.mac = 'C8:0F:10:5E:A3:F2',
+    this.forgetFails = false,
+    DateTime? syncedAt,
     StrapFirmware? firmware,
-  }) : firmwareValue = firmware ?? penFirmware {
+  }) : firmwareValue = firmware ?? penFirmware,
+       syncedAt = syncedAt ?? manageSyncedAt {
     bandRx = Rx<BandSessionSnapshot>(
       BandSessionSnapshot(
         linkState: connected
@@ -83,10 +90,17 @@ class ManageStrapHarness {
       final gate = pairGate;
       if (gate != null) await gate.future;
     });
+    when(() => band.forget()).thenAnswer((_) async {
+      forgetCalls++;
+      final gate = forgetGate;
+      if (gate != null) await gate.future;
+      if (forgetFails) throw StateError('forget failed');
+      events.add('forget');
+    });
     when(() => auth.readName()).thenAnswer((_) async => name);
     when(() => auth.readMac()).thenAnswer((_) async => mac);
     when(() => auth.readBattery()).thenAnswer((_) async => savedLevel);
-    when(() => auth.readLastFetchAt()).thenAnswer((_) async => manageSyncedAt);
+    when(() => auth.readLastFetchAt()).thenAnswer((_) async => this.syncedAt);
     when(() => auth.saveName(any())).thenAnswer((call) async {
       final value = call.positionalArguments.first as String;
       savedNames.add(value);
@@ -94,7 +108,9 @@ class ManageStrapHarness {
       if (gate != null) await gate.future;
     });
     when(() => firmwareSvc.fetch()).thenAnswer((_) async => firmwareValue);
-    when(() => firmwareSvc.check(at: any(named: 'at'))).thenAnswer((call) async {
+    when(() => firmwareSvc.check(at: any(named: 'at'))).thenAnswer((
+      call,
+    ) async {
       checkCalls.add(call.namedArguments[#at] as DateTime);
       final gate = checkGate;
       if (gate != null) await gate.future;
@@ -104,10 +120,7 @@ class ManageStrapHarness {
       installCalls++;
       final gate = installGate;
       if (gate != null) await gate.future;
-      return const StrapFirmware(
-        installedVersion: 'v2.2.0',
-        installPct: 100,
-      );
+      return const StrapFirmware(installedVersion: 'v2.2.0', installPct: 100);
     });
     connectivity = ConnectivityState();
   }
@@ -136,11 +149,22 @@ class ManageStrapHarness {
   int scanStarts = 0;
   int scanStops = 0;
   int installCalls = 0;
+  int forgetCalls = 0;
+  final bool forgetFails;
+  final DateTime syncedAt;
+
+  /// What happened, in order: `forget`, then `go <route>`.
+  final List<String> events = <String>[];
 
   Completer<void>? saveGate;
   Completer<void>? checkGate;
   Completer<void>? installGate;
   Completer<void>? pairGate;
+  Completer<void>? forgetGate;
+
+  /// Registers the controller the way the binding does and returns it.
+  ManageStrapController put({Duration? scanWindow}) =>
+      Get.put<ManageStrapController>(controller(scanWindow: scanWindow));
 
   ManageStrapController controller({Duration? scanWindow}) =>
       ManageStrapController(
@@ -149,6 +173,7 @@ class ManageStrapHarness {
         connectivity: connectivity,
         firmware: firmwareSvc,
         now: () => manageNow,
+        goTo: (route) => events.add('go $route'),
         scanWindow: scanWindow ?? const Duration(seconds: 15),
       );
 }
