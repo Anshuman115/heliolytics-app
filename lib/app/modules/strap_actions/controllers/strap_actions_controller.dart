@@ -5,6 +5,8 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/strap_actions_background.dart';
+import 'package:heliolytics/app/data/services/phone/phone_settings_service.dart';
+import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_actions_background_service.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -49,17 +51,23 @@ class StrapActionsController extends GetxController {
     required AuthKeyStorage auth,
     required StrapActionsBackgroundService background,
     required StrapRestartService restartService,
+    required PhoneSettingsService phone,
+    required SetupStateService setupState,
     DateTime Function()? now,
   }) : _band = band,
        _auth = auth,
        _background = background,
        _restartService = restartService,
+       _phone = phone,
+       _setupState = setupState,
        _now = now ?? DateTime.now;
 
   final BandSessionService _band;
   final AuthKeyStorage _auth;
   final StrapActionsBackgroundService _background;
   final StrapRestartService _restartService;
+  final PhoneSettingsService _phone;
+  final SetupStateService _setupState;
   final DateTime Function() _now;
 
   static const String _logTag = 'strap-actions';
@@ -73,6 +81,7 @@ class StrapActionsController extends GetxController {
   Future<void>? _forgetInFlight;
   Future<void>? _backgroundInFlight;
   Future<void>? _connectInFlight;
+  Future<void>? _batterySettingsInFlight;
 
   /// The last read state of the page data.
   final Rx<LoadStatus> status = Rx(LoadStatus.loading);
@@ -167,6 +176,7 @@ class StrapActionsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    unawaited(load());
     _subscriptions.addAll([
       _band.snapshot.listen((_) => update()),
       _band.batteryStatus.listen((_) => update()),
@@ -189,9 +199,10 @@ class StrapActionsController extends GetxController {
 
   Future<void> _load(int generation) async {
     try {
-      final (identity, backgroundValue) = await (
+      final (identity, backgroundValue, backIn) = await (
         _readIdentity(),
         _background.fetch(),
+        _readRestartTime(),
       ).wait;
       // A reply from an older load never replaces a newer one.
       if (generation != _generation) return;
@@ -199,6 +210,7 @@ class StrapActionsController extends GetxController {
       battery.value = identity.battery;
       lastSyncAt.value = identity.lastSyncAt;
       background.value = backgroundValue;
+      if (backIn != null) restartBackInSeconds.value = backIn;
       status.value = LoadStatus.ready;
     } catch (error) {
       if (generation != _generation) return;
@@ -211,6 +223,21 @@ class StrapActionsController extends GetxController {
       status.value = LoadStatus.failed;
     }
     update();
+  }
+
+  /// How long a restart takes, from the restart capability; null when the
+  /// read fails, so the page leaves the time out and still loads.
+  Future<int?> _readRestartTime() async {
+    try {
+      return (await _restartService.read()).backInSeconds;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Strap restart time read failed',
+        tag: _logTag,
+        error: error,
+      );
+      return null;
+    }
   }
 
   Future<({String label, int? battery, DateTime? lastSyncAt})>
@@ -329,7 +356,7 @@ class StrapActionsController extends GetxController {
     forgetFailed.value = false;
     notice.value = null;
     try {
-      await _band.forget();
+      await _setupState.forgetStrap();
       strapLabel.value = _label(null, null);
       battery.value = null;
       lastSyncAt.value = null;
@@ -388,6 +415,33 @@ class StrapActionsController extends GetxController {
       );
       connectFailed.value = true;
       notice.value = StrapActionsNotice.connectFailed;
+    }
+  }
+
+  /// Opens the phone's battery optimisation settings. A second tap while one
+  /// runs returns the open call. A failure is logged and nothing is drawn.
+  Future<void> openBatterySettings() {
+    final open = _batterySettingsInFlight;
+    if (open != null) return open;
+    late final Future<void> call;
+    call = _openBatterySettings().whenComplete(() {
+      if (identical(_batterySettingsInFlight, call)) {
+        _batterySettingsInFlight = null;
+      }
+    });
+    _batterySettingsInFlight = call;
+    return call;
+  }
+
+  Future<void> _openBatterySettings() async {
+    try {
+      await _phone.openBatteryOptimisation();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Battery settings did not open',
+        tag: _logTag,
+        error: error,
+      );
     }
   }
 

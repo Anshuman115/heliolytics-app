@@ -65,6 +65,10 @@ class SetupStateService extends GetxService {
     return _container.read(strapPairingProvider).saveAuthKey(key);
   }
 
+  /// Removes the saved strap and its key from this phone; [_enforce] then
+  /// moves the app to the Auth key step.
+  Future<void> forgetStrap() => _container.read(strapPairingProvider).forget();
+
   @override
   void onInit() {
     super.onInit();
