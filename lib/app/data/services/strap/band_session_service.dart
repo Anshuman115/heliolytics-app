@@ -144,6 +144,14 @@ class BandSessionService extends GetxService {
     await pairingChanged();
   }
 
+  /// Removes the strap's address, name and key from this phone and drops the
+  /// link. Health data saved on the phone stays.
+  Future<void> forget() async {
+    await disconnect();
+    await _auth.forget();
+    await pairingChanged();
+  }
+
   Future<String?> savedStrapMac() => _auth.readMac();
 
   Future<String?> savedStrapName() => _auth.readName();
