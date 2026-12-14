@@ -174,6 +174,7 @@ class StrapEntryChips extends StatelessWidget {
   static const _routes = {
     StrapCopy.batteryEntry: Routes.strapBattery,
     StrapCopy.wearEntry: Routes.strapWear,
+    StrapCopy.queueEntry: Routes.uploadQueue,
     StrapCopy.alarmsEntry: Routes.strapAlarms,
     StrapCopy.hrAlertsEntry: Routes.strapHrAlerts,
     StrapCopy.offBodyEntry: Routes.strapOffBody,

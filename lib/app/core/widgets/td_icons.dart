@@ -193,6 +193,7 @@ abstract final class TdIcons {
   static const IconData vibrate = LucideIcons.vibrate;
   static const IconData watch = LucideIcons.watch;
   static const IconData waves = LucideIcons.waves;
+  static const IconData wifi = LucideIcons.wifi;
   static const IconData wifiOff = LucideIcons.wifiOff;
   static const IconData wind = LucideIcons.wind;
   static const IconData x = LucideIcons.x;
