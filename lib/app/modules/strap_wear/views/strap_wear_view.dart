@@ -112,7 +112,7 @@ class StrapWearView extends GetView<StrapWearController> {
       subtitle: StrapWearCopy.signalKeepsDropping,
       actionLabel: StrapWearCopy.tips,
     ),
-    StrapWearPageState.partDay || StrapWearPageState.noData => TdBanner(
+    StrapWearPageState.partDay => TdBanner(
       icon: TdIcons.clock3,
       title: StrapWearCopy.partDayTitle,
       subtitle: StrapWearCopy.scoresNeedLine(controller.scoringFloorMin),
@@ -210,9 +210,11 @@ class _Hero extends StatelessWidget {
   }
 
   Widget _chip() => switch (state) {
-    // Open design state 'no data' pending owner approval (ticket 181)
-    // Drawn as the part-day frame without the worn text.
-    StrapWearPageState.noData => const SizedBox.shrink(),
+    StrapWearPageState.noData => const _HeroChip(
+      icon: TdIcons.watch,
+      label: StrapWearCopy.noWearData,
+      accent: true,
+    ),
     StrapWearPageState.charging => const _HeroChip(
       icon: TdIcons.zap,
       label: StrapWearCopy.onCharger,
@@ -380,7 +382,7 @@ class _TodayCard extends StatelessWidget {
         : state == StrapWearPageState.looseFit
         ? StrapWearCopy.weakLine(controller.weakMinutes)
         : state == StrapWearPageState.noData
-        ? ''
+        ? StrapWearCopy.noWearData
         : StrapWearCopy.wornLine(controller.shownWornMin);
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
@@ -481,8 +483,9 @@ class _TodayCard extends StatelessWidget {
       WearHourKind.weak => (colors.df, 22.0, false),
       WearHourKind.off => (colors.dl, 10.0, false),
       WearHourKind.charging => (colors.dl, 10.0, false),
-      // A gap has no wear evidence: the empty track, no fill, no legend entry.
-      WearHourKind.gap => (colors.well, 34.0, false),
+      // A gap has no wear evidence: the empty full-height track, outlined,
+      // no fill, no legend entry.
+      WearHourKind.gap => (colors.dl, 34.0, true),
       WearHourKind.accent => (colors.ac, 34.0, false),
       WearHourKind.upcoming => (colors.dl, 10.0, true),
     };

@@ -45,6 +45,7 @@ abstract final class StrapWearCopy {
   static const String noPermissionTitle = 'Phone alerts are off';
   static const String allowNotifications = 'Allow notifications';
   static const String offTitle = 'Strap is off';
+  static const String noWearData = 'No wear data';
   static const String partDayTitle = 'Gaps today';
 
   static const String onCharger = 'On charger';
@@ -76,7 +77,8 @@ abstract final class StrapWearCopy {
     StrapWearPageState.charging => 'Charging',
     StrapWearPageState.offWrist => 'Off wrist',
     StrapWearPageState.looseFit => 'Loose fit',
-    StrapWearPageState.partDay || StrapWearPageState.noData => 'Part day',
+    StrapWearPageState.partDay => 'Part day',
+    StrapWearPageState.noData => 'No data',
     StrapWearPageState.strapAway => 'Unknown',
     _ => 'On wrist',
   };

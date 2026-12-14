@@ -141,13 +141,24 @@ void main() {
     expect(find.text('gaps hurt scores'), findsOneWidget);
   });
 
-  testWidgets('the threshold copy follows thresholdMin', (tester) async {
+  testWidgets('the threshold copy is 10h for the served 600', (tester) async {
     await _pump(
       tester,
-      StrapWearFixture(today: penToday(wornMin: 760, thresholdMin: 1080)),
+      StrapWearFixture(today: penToday(wornMin: 540, thresholdMin: 600)),
     );
-    expect(find.text('Scores need 18h'), findsOneWidget);
-    expect(find.text('Needs 18h'), findsOneWidget);
+    expect(find.text('Scores need 10h'), findsOneWidget);
+    expect(find.text('Needs 10h'), findsOneWidget);
+  });
+
+  testWidgets('the threshold copy follows another thresholdMin', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      StrapWearFixture(today: penToday(wornMin: 540, thresholdMin: 720)),
+    );
+    expect(find.text('Scores need 12h'), findsOneWidget);
+    expect(find.text('Needs 12h'), findsOneWidget);
   });
 
   testWidgets('no data draws no worn text', (tester) async {
@@ -155,9 +166,10 @@ void main() {
       tester,
       StrapWearFixture(today: penToday(wornMin: null, segments: const [])),
     );
-    expect(find.text('Part day'), findsOneWidget);
-    expect(find.text('Gaps today'), findsOneWidget);
-    expect(find.text('Scores need 10h'), findsOneWidget);
+    expect(find.text('No data'), findsOneWidget);
+    expect(find.text('Part day'), findsNothing);
+    expect(find.text('Gaps today'), findsNothing);
+    expect(find.text('No wear data'), findsNWidgets(2));
     expect(find.text('Needs 10h'), findsOneWidget);
     expect(find.textContaining('worn'), findsNothing);
     expect(find.text('0h'), findsNothing);
