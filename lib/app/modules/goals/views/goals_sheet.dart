@@ -259,7 +259,9 @@ class _GoalRow extends StatelessWidget {
             ),
           ),
           _Stepper(
-            value: shown == null ? '' : GoalsCopy.value(kind, shown),
+            value: shown == null
+                ? GoalsCopy.noValue
+                : GoalsCopy.value(kind, shown),
             muted: showsSuggestion,
             enabled: controller.editable,
             onStep: (direction) {

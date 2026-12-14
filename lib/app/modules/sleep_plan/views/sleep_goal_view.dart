@@ -22,9 +22,13 @@ class SleepGoalView extends GetView<SleepGoalController> {
       final state = controller.state;
       final failed = state == SleepGoalState.saveFailed;
       final saving = controller.saving.value;
+      // A see-through route has no Scaffold: the Material gives its text the
+      // theme's style instead of the debug underline.
       return PopScope(
         canPop: !saving,
-        child: DayTone(
+        child: Material(
+          type: MaterialType.transparency,
+          child: DayTone(
           state: failed ? TdDayState.off : TdDayState.on,
           child: Stack(
             fit: StackFit.expand,

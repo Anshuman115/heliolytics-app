@@ -27,7 +27,11 @@ class DeleteSleepView extends GetView<DeleteSleepController> {
       final sheet =
           state == DeleteSleepState.confirm ||
           state == DeleteSleepState.deleteFailed;
-      return Stack(
+      // A see-through route has no Scaffold: the Material gives its text the
+      // theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
         fit: StackFit.expand,
         children: [
           if (sheet)
@@ -57,6 +61,7 @@ class DeleteSleepView extends GetView<DeleteSleepController> {
               ),
             ),
         ],
+        ),
       );
     });
   }

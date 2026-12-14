@@ -7,6 +7,9 @@ abstract final class GoalsCopy {
   static const String title = 'Goals';
   static const String suggestedFromMonth = 'Suggested from your last 30 days';
   static const String cancel = 'Cancel';
+
+  /// An unset goal the server has no suggestion for.
+  static const String noValue = '—';
   static const String save = 'Save';
   static const String saving = 'Saving';
   static const String useThese = 'Use these';

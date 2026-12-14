@@ -23,7 +23,11 @@ class GoalsView extends GetView<GoalsController> {
       final off =
           state == GoalsPageState.outOfRange ||
           state == GoalsPageState.saveFailed;
-      return DayTone(
+      // A see-through route has no Scaffold: the Material gives its text the
+      // theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: DayTone(
         state: off ? TdDayState.off : TdDayState.on,
         child: Stack(
           fit: StackFit.expand,

@@ -82,6 +82,26 @@ void main() {
     expect(find.text('Use these'), findsOneWidget);
   });
 
+  testWidgets('an unset goal with no suggestion draws the dash', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      GoalsScreen(
+        value: noGoals(
+          suggested: const GoalSuggestions(
+            steps: 3000,
+            sleepMin: 375,
+            workoutsPerWeek: 2,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('—'), findsNWidgets(2));
+    expect(find.text('3,000'), findsOneWidget);
+  });
+
   testWidgets('stored goals draw their values and offer the calories one', (
     tester,
   ) async {
