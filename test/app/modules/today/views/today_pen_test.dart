@@ -172,6 +172,8 @@ void main() {
       addTearDown(fixture.liveGlance!.dispose);
       return _screen(fixture);
     },
+    // The good morning page drawn tall enough to show the row after the cards.
+    '22-all-metrics-entry': () => _screen(penGoodMorning()),
   });
   // Pen draws every gesture frame on a good day, though the sync failed
   // export's theme metadata says off: the frame itself uses the on palette.

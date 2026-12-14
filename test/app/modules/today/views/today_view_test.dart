@@ -113,6 +113,7 @@ Future<void> _systemBack(WidgetTester tester) async {
 /// The pages the cards open, stubbed so a tap can be read back from the route.
 final List<GetPage<void>> _routeTargets = [
   GetPage<void>(name: Routes.strap, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.allMetrics, page: () => const SizedBox()),
   GetPage<void>(name: Routes.recoveryPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.bodyPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.stressPattern, page: () => const SizedBox()),
@@ -797,6 +798,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.body(todayKey));
+  });
+
+  testWidgets('the All metrics row after the cards opens All metrics', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, penGoodMorning());
+
+    final row = find.text('All metrics');
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.allMetrics);
   });
 
   testWidgets('the sleep card opens the night page for the shown day', (

@@ -11,6 +11,7 @@ abstract final class TodayCopy {
   static const String body = 'BODY';
   static const String stress = 'STRESS';
   static const String day = 'DAY';
+  static const String allMetrics = 'All metrics';
 
   static const String today = 'Today';
   static const String activitiesCaption = 'ACTIVITIES';

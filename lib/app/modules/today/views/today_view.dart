@@ -84,6 +84,8 @@ class TodayView extends GetView<TodayController> {
   void _openBody() =>
       Get.toNamed<void>(Routes.body(controller.displayedDayKey));
 
+  void _openAllMetrics() => Get.toNamed<void>(Routes.allMetrics);
+
   /// The stress page for the day on screen.
   void _openStress() =>
       Get.toNamed<void>(Routes.stress(controller.displayedDayKey));
@@ -803,6 +805,20 @@ class TodayView extends GetView<TodayController> {
               onActivityTap: _openActivityDay,
             ),
           },
+      if (!editing)
+        TodayCard(
+          padding: const EdgeInsets.symmetric(
+            horizontal: TdSize.sp14,
+            vertical: TdSize.sp10,
+          ),
+          children: [
+            TdListRow(
+              icon: TdIcons.layoutGrid,
+              label: TodayCopy.allMetrics,
+              onTap: _openAllMetrics,
+            ),
+          ],
+        ),
     ];
   }
 
