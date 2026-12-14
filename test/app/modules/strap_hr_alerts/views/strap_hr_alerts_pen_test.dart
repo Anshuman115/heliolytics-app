@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/strap_hr_alerts.dart';
 import 'package:heliolytics/app/modules/strap_hr_alerts/controllers/strap_hr_alerts_controller.dart';
 import 'package:heliolytics/app/modules/strap_hr_alerts/views/strap_hr_alerts_view.dart';
@@ -102,6 +101,5 @@ void main() {
       '13-af-failed': () => _screen('13-af-failed', HrAlertsFixture()),
     },
     beforeCapture: _beforeCapture,
-    dayState: TdDayState.on,
   );
 }

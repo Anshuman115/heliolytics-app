@@ -13,6 +13,7 @@ export 'td_pill.dart';
 export 'td_round_control.dart';
 export 'td_tab_bar.dart';
 export 'td_signal.dart';
+export 'td_spinning.dart';
 export 'td_toast.dart';
 export 'td_toggle.dart';
 export 'td_top_bar.dart';
