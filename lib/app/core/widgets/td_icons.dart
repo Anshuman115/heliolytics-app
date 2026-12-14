@@ -154,6 +154,7 @@ abstract final class TdIcons {
   static const IconData share2 = LucideIcons.share2;
   static const IconData shieldAlert = LucideIcons.shieldAlert;
   static const IconData shieldCheck = LucideIcons.shieldCheck;
+  static const IconData signal = LucideIcons.signal;
   static const IconData shuffle = LucideIcons.shuffle;
   static const IconData skipForward = LucideIcons.skipForward;
   static const IconData slidersHorizontal = LucideIcons.slidersHorizontal;
