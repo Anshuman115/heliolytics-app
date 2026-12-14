@@ -32,6 +32,10 @@ abstract final class Routes {
   /// Strap › Sync by kind, opened from the Strap page and First sync.
   static const syncKinds = '/strap/sync';
 
+  /// Strap › Zepp sign-in, opened from the Auth key page and the setup key
+  /// gate. It returns the fetched key as the route result.
+  static const zeppSignIn = '/strap/zepp-sign-in';
+
   /// Strap › Band alerts, opened from the You settings list.
   static const bandAlerts = '/strap/band-alerts';
 

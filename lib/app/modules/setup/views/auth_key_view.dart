@@ -12,6 +12,8 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
+import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_link_row.dart';
+import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Auth key: paste the 32-character strap key kept on this phone.
@@ -61,9 +63,17 @@ class AuthKeyView extends GetView<SetupController> {
               onChanged: controller.setAuthKey,
             ),
             if (saveFailed) const _SaveFailedBanner(),
-            const _ZeppEntry(),
+            ZeppLinkRow(
+              enabled: controller.canSignInWithZepp,
+              fetched: controller.authKeyFromZepp.value,
+              onKey: controller.fillAuthKeyFromZepp,
+            ),
             const Spacer(),
-            const _StoredNote(),
+            _StoredNote(
+              controller.authKeyFromZepp.value
+                  ? ZeppSignInCopy.filledNote
+                  : 'stored on this device',
+            ),
           ],
         ),
         action: SetupCta(
@@ -110,13 +120,15 @@ class _FoundNote extends StatelessWidget {
 }
 
 class _StoredNote extends StatelessWidget {
-  const _StoredNote();
+  const _StoredNote(this.text);
+
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     return Text(
-      'stored on this device',
+      text,
       style: TextStyle(
         fontFamily: TdFont.fontHand,
         fontSize: TdSize.fsH3,
@@ -438,45 +450,6 @@ class _SaveFailedBanner extends StatelessWidget {
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ZeppEntry extends StatelessWidget {
-  const _ZeppEntry();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
-      width: double.infinity,
-      height: 34,
-      padding: const EdgeInsets.symmetric(
-        horizontal: TdSize.sp10,
-        vertical: TdSize.sp8,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rTile),
-      ),
-      child: Row(
-        spacing: TdSize.sp8,
-        children: [
-          Icon(TdIcons.keyRound, size: 16, color: colors.acx),
-          Text(
-            'Sign in with Zepp',
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBody,
-              fontWeight: TdWeight.fwBold,
-              height: 18 / TdSize.fsBody,
-              color: colors.ink,
-            ),
-          ),
-          const Spacer(),
-          Icon(TdIcons.chevronRight, size: 14, color: colors.mut),
         ],
       ),
     );

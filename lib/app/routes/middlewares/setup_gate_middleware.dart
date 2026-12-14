@@ -15,6 +15,9 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 /// [strapSetupResume]). Pass it only for the route chosen at cold start: Home
 /// stays open while the first sync runs, so later routes must not get it.
 ///
+/// The Zepp sign-in page stays reachable without a key: the Auth key gate
+/// opens it to fetch one.
+///
 /// [backTo] is the step the user just went back to on purpose. About you
 /// (key still missing) and Auth key (key already saved) stay open there; the
 /// next save clears it and the gate moves forward again.
@@ -37,7 +40,9 @@ String? setupRedirect({
   if (location == backTo && (onAuth || location == Routes.setupAboutYou)) {
     return null;
   }
-  if (hasKey == false && !onAuth) return Routes.auth;
+  if (hasKey == false && !onAuth && location != Routes.zeppSignIn) {
+    return Routes.auth;
+  }
   if (hasKey != false && onAuth) return SetupWizard.first;
   if (hasKey != false &&
       coldStartResume != null &&

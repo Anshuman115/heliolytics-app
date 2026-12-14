@@ -112,6 +112,8 @@ abstract final class TdIcons {
   static const IconData loader = LucideIcons.loader;
   static const IconData locateFixed = LucideIcons.locateFixed;
   static const IconData lock = LucideIcons.lock;
+  static const IconData logIn = LucideIcons.logIn;
+  static const IconData mail = LucideIcons.mail;
   static const IconData mapPin = LucideIcons.mapPin;
   static const IconData messagesSquare = LucideIcons.messagesSquare;
   static const IconData mapPinOff = LucideIcons.mapPinOff;

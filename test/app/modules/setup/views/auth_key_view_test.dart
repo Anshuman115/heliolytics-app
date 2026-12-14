@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -12,6 +13,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 import 'package:heliolytics/app/modules/setup/views/auth_key_view.dart';
+import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_link_row.dart';
 
 import '../../../../support/getx_test_helpers.dart';
 import '../support/setup_test_services.dart';
@@ -135,6 +137,90 @@ void main() {
     expect(find.byIcon(TdIcons.lock), findsOneWidget);
     expect(find.byIcon(TdIcons.refreshCw), findsOneWidget);
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+  });
+
+  group('Zepp link', () {
+    TdPill pill(WidgetTester tester) =>
+        tester.widget<TdPill>(find.byKey(ZeppLinkRow.pillKey));
+
+    testWidgets('06: the link row sits under the key card', (tester) async {
+      final services = SetupTestServices()..zeppAvailable = true;
+      addTearDown(services.dispose);
+      await _pump(tester, services.create());
+
+      expect(find.text('Paste a key, or'), findsOneWidget);
+      expect(find.text('Sign in with Zepp'), findsOneWidget);
+      expect(find.text('stored on this device'), findsOneWidget);
+      expect(pill(tester).tone, PillTone.ink);
+      expect(pill(tester).onTap, isNotNull);
+    });
+
+    testWidgets('while sign in is not built the pill is drawn disabled', (
+      tester,
+    ) async {
+      final services = SetupTestServices();
+      addTearDown(services.dispose);
+      await _pump(tester, services.create());
+
+      expect(pill(tester).tone, PillTone.well);
+      expect(pill(tester).onTap, isNull);
+    });
+
+    testWidgets('a key from Zepp fills the field, enables Save key and says so', (
+      tester,
+    ) async {
+      final services = SetupTestServices()..zeppAvailable = true;
+      addTearDown(services.dispose);
+      final controller = services.create();
+      await _pump(tester, controller);
+
+      controller.fillAuthKeyFromZepp('4a9f22b1c0d38e7f5a162c9b44de10f2');
+      await tester.pump();
+
+      expect(_keyText(tester), '4a9f 22b1 c0d3 8e7f\n5a16 2c9b 44de 10f2');
+      expect(find.text('filled in for you'), findsOneWidget);
+      expect(find.text('stored on this device'), findsNothing);
+      expect(find.text('Fetched from Zepp'), findsOneWidget);
+      expect(find.text('Sign in again'), findsOneWidget);
+      expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
+    });
+
+    testWidgets('Save key after Zepp stores the key', (tester) async {
+      final services = SetupTestServices()..zeppAvailable = true;
+      addTearDown(services.dispose);
+      final controller = services.create();
+      await _pump(tester, controller);
+      controller.fillAuthKeyFromZepp('4a9f22b1c0d38e7f5a162c9b44de10f2');
+      await tester.pump();
+
+      await tester.tap(find.text('Save key'));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => services.setup.saveAuthKey('4a9f22b1c0d38e7f5a162c9b44de10f2'),
+      ).called(1);
+    });
+
+    testWidgets('a second tap on Save key while it runs stores nothing more', (
+      tester,
+    ) async {
+      final services = SetupTestServices()..zeppAvailable = true;
+      addTearDown(services.dispose);
+      when(
+        () => services.setup.saveAuthKey(any()),
+      ).thenAnswer((_) => Completer<void>().future);
+      final controller = services.create();
+      await _pump(tester, controller);
+      controller.fillAuthKeyFromZepp('4a9f22b1c0d38e7f5a162c9b44de10f2');
+      await tester.pump();
+
+      await tester.tap(find.text('Save key'));
+      await tester.pump();
+      await tester.tap(find.text('Saving…'));
+      await tester.pump();
+
+      verify(() => services.setup.saveAuthKey(any())).called(1);
+    });
   });
 }
 

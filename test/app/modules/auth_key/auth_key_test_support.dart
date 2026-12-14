@@ -146,6 +146,8 @@ class AuthKeyPenFixture {
       case AuthKeyPageState.keyShown:
         controller.savedKey.value = authKeyValue;
         controller.toggleMasked();
+      case AuthKeyPageState.filledFromZepp:
+        controller.fillFromZepp(authKeyValue);
       case AuthKeyPageState.saving:
         controller.setDraft(authKeyValue);
         controller.saveStatus.value = AuthKeySaveStatus.saving;

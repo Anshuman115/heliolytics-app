@@ -6,10 +6,13 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
+import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
+
+import '../../auth_key/auth_key_test_support.dart' show MockZeppSignInService;
 
 class _MockSetupStateService extends Mock implements SetupStateService {}
 
@@ -27,6 +30,7 @@ const _validKeyStored = '4a9f22b1c0d38e7f5a162c9b44de10f2';
 void main() {
   late _MockSetupStateService setup;
   late _MockProfileService profile;
+  late MockZeppSignInService zepp;
 
   setUpAll(() => registerFallbackValue(const UserProfile()));
 
@@ -35,6 +39,10 @@ void main() {
     profile = _MockProfileService();
     when(() => setup.readProfile()).thenAnswer((_) async => null);
     when(() => setup.readAuthKey()).thenAnswer((_) async => null);
+    zepp = MockZeppSignInService();
+    when(() => zepp.availability()).thenAnswer(
+      (_) async => const ZeppSignInCapability(available: false),
+    );
     when(() => profile.submitProfile(any())).thenAnswer((_) async {});
     Get.put<ProfileService>(profile);
   });
@@ -44,7 +52,7 @@ void main() {
   });
 
   SetupController controller() {
-    final c = SetupController(setup: setup);
+    final c = SetupController(setup: setup, zepp: zepp);
     addTearDown(c.onClose);
     return c;
   }
@@ -316,6 +324,88 @@ void main() {
       expect(c.authKeyAttempted.value, isFalse);
       expect(c.authKeyState, AuthKeyState.empty);
       verifyNever(() => setup.saveAuthKey(any()));
+    });
+  });
+
+  group('Zepp sign in', () {
+    test('the capability comes from its service', () async {
+      when(
+        () => zepp.availability(),
+      ).thenAnswer((_) async => const ZeppSignInCapability(available: true));
+      final ready = controller();
+      await ready.load();
+      expect(ready.canSignInWithZepp, isTrue);
+
+      when(
+        () => zepp.availability(),
+      ).thenAnswer((_) async => const ZeppSignInCapability(available: false));
+      final off = controller();
+      await off.load();
+      expect(off.canSignInWithZepp, isFalse);
+    });
+
+    test('a refused capability read reads as unavailable', () async {
+      when(
+        () => zepp.availability(),
+      ).thenAnswer((_) async => throw StateError('no fixture'));
+      final c = controller();
+
+      await c.load();
+
+      expect(c.canSignInWithZepp, isFalse);
+      expect(c.aboutYouLoad.value, LoadStatus.ready);
+    });
+
+    test(
+      'a key from Zepp fills the field and is marked, saving nothing',
+      () async {
+        final c = controller();
+        await c.load();
+
+        c.fillAuthKeyFromZepp(_validKeyStored);
+
+        expect(c.authKeyText.value, _validKeyStored);
+        expect(c.authKeyFromZepp.value, isTrue);
+        expect(c.authKeyState, AuthKeyState.empty);
+        verifyNever(() => setup.saveAuthKey(any()));
+      },
+    );
+
+    test('typing over a key from Zepp ends the mark', () async {
+      final c = controller();
+      await c.load();
+      c.fillAuthKeyFromZepp(_validKeyStored);
+
+      c.setAuthKey('${_validKeyStored}0');
+
+      expect(c.authKeyFromZepp.value, isFalse);
+    });
+
+    test('a key from Zepp is saved through the normal save', () async {
+      when(() => setup.saveAuthKey(any())).thenAnswer((_) async {});
+      final c = controller();
+      await c.load();
+      c.fillAuthKeyFromZepp(_validKeyStored);
+
+      expect(await c.saveAuthKey(), isTrue);
+
+      verify(() => setup.saveAuthKey(_validKeyStored)).called(1);
+    });
+
+    test('a key from Zepp is ignored while a save runs', () async {
+      final gate = Completer<void>();
+      when(() => setup.saveAuthKey(any())).thenAnswer((_) => gate.future);
+      final c = controller();
+      await c.load();
+      c.setAuthKey(_validKey);
+      final saving = c.saveAuthKey();
+
+      c.fillAuthKeyFromZepp('0' * 32);
+
+      expect(c.authKeyText.value, _validKey);
+      expect(c.authKeyFromZepp.value, isFalse);
+      gate.complete();
+      await saving;
     });
   });
 }

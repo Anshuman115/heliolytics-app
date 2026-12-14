@@ -51,6 +51,14 @@ void main() {
       expect(go(Routes.auth, hasKey: false), isNull);
     });
 
+    test('the key gate can open Zepp sign-in without a key', () {
+      expect(go(Routes.zeppSignIn, hasKey: false), isNull);
+      expect(
+        go(Routes.zeppSignIn, onboarded: false, hasKey: false),
+        Routes.intro,
+      );
+    });
+
     test(
       'auth leaves to the strap steps once a key exists or storage is unread',
       () {

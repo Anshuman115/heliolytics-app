@@ -24,6 +24,9 @@ enum AuthKeyPageState {
   /// A key is on screen and readable.
   keyShown,
 
+  /// The key came from Zepp sign-in and nothing was typed over it.
+  filledFromZepp,
+
   /// A save is running.
   saving,
 
@@ -80,6 +83,10 @@ class AuthKeyController extends GetxController {
   final RxBool masked = true.obs;
 
   final Rx<AuthKeySaveStatus> saveStatus = AuthKeySaveStatus.idle.obs;
+
+  /// True while the key on screen is the one Zepp sign-in returned. Typing,
+  /// clearing and a finished save end it.
+  final RxBool zeppFilled = false.obs;
 
   /// Whether Zepp sign in exists in this build, from its capability fixture.
   final RxnBool zeppSignInAvailable = RxnBool();
@@ -142,7 +149,8 @@ class AuthKeyController extends GetxController {
 
   /// The frame this screen shows. First match wins:
   /// the save report (saving, failed, saved), then the draft's problem in Pen
-  /// order (wrong length, not hex), then the empty field, then the key shown.
+  /// order (wrong length, not hex), then a key from Zepp that is not being
+  /// edited, then the empty field, then the key shown.
   AuthKeyPageState get state {
     switch (saveStatus.value) {
       case AuthKeySaveStatus.saving:
@@ -162,7 +170,23 @@ class AuthKeyController extends GetxController {
       case null:
         break;
     }
+    if (hasKey && zeppFilled.value && !editing.value) {
+      return AuthKeyPageState.filledFromZepp;
+    }
     return hasKey ? AuthKeyPageState.keyShown : AuthKeyPageState.empty;
+  }
+
+  /// Takes the key Zepp sign-in returned as the draft, masked, and marks it
+  /// as filled in. It saves nothing; Save does that through [save]. Ignored
+  /// while a save runs.
+  void fillFromZepp(String key) {
+    if (saveStatus.value == AuthKeySaveStatus.saving) return;
+    draft.value = AuthKeyValidator.normalize(key);
+    hasDraft.value = true;
+    editing.value = false;
+    masked.value = true;
+    zeppFilled.value = true;
+    _clearTerminalSaveStatus();
   }
 
   /// Opens in-place editing, seeding the draft from any stored key first.
@@ -184,6 +208,7 @@ class AuthKeyController extends GetxController {
     hasDraft.value = true;
     editing.value = true;
     masked.value = false;
+    zeppFilled.value = false;
     _clearTerminalSaveStatus();
   }
 
@@ -194,6 +219,7 @@ class AuthKeyController extends GetxController {
       value.replaceAll(RegExp(r'\s+'), ''),
     );
     hasDraft.value = true;
+    zeppFilled.value = false;
     _clearTerminalSaveStatus();
   }
 
@@ -235,6 +261,7 @@ class AuthKeyController extends GetxController {
     editing.value = false;
     savedKey.value = key;
     masked.value = true;
+    zeppFilled.value = false;
     unawaited(_scheduleAutoConnect());
     saveStatus.value = AuthKeySaveStatus.saved;
   }
