@@ -3,6 +3,8 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/strap_actions_background.dart';
 import 'package:heliolytics/app/data/models/strap_restart.dart';
+import 'package:heliolytics/app/data/services/phone/phone_settings_service.dart';
+import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_actions_background_service.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -28,6 +30,14 @@ class MockBackground extends Mock
 class MockRestart extends Mock
     with _ServiceLifecycle
     implements StrapRestartService {}
+
+class MockPhone extends Mock
+    with _ServiceLifecycle
+    implements PhoneSettingsService {}
+
+class MockSetup extends Mock
+    with _ServiceLifecycle
+    implements SetupStateService {}
 
 class MockLease extends Mock implements BandLease {}
 
@@ -69,6 +79,7 @@ class StrapActionsFixture {
     this.openFails = false,
     this.forgetFails = false,
     this.restartFails = false,
+    this.batterySettingsFail = false,
   }) : bandRx = Rx<BandSessionSnapshot>(bandState),
        phaseRx = Rx<BandConnectPhase?>(phase),
        backgroundRx = Rx<StrapActionsBackground?>(
@@ -95,7 +106,7 @@ class StrapActionsFixture {
       if (disconnectFails) throw StateError('disconnect');
       bandRx.value = unlinked;
     });
-    when(() => band.forget()).thenAnswer((_) async {
+    when(() => setup.forgetStrap()).thenAnswer((_) async {
       if (forgetFails) throw StateError('forget');
       strapName = null;
       strapMac = null;
@@ -116,17 +127,26 @@ class StrapActionsFixture {
       );
       return backgroundRx.value!;
     });
+    when(() => restart.read()).thenAnswer((_) async {
+      if (restartFails) throw StateError('restart');
+      return const StrapRestart(backInSeconds: 30);
+    });
     when(() => restart.restart()).thenAnswer((_) async {
       if (restartFails) throw StateError('restart');
       return const StrapRestart(backInSeconds: 30);
     });
     when(() => lease.release()).thenReturn(null);
+    when(() => phone.openBatteryOptimisation()).thenAnswer((_) async {
+      if (batterySettingsFail) throw StateError('settings');
+    });
   }
 
   final MockBand band = MockBand();
   final MockAuth auth = MockAuth();
   final MockBackground background = MockBackground();
   final MockRestart restart = MockRestart();
+  final MockPhone phone = MockPhone();
+  final MockSetup setup = MockSetup();
   final MockLease lease = MockLease();
 
   final Rx<BandSessionSnapshot> bandRx;
@@ -143,6 +163,7 @@ class StrapActionsFixture {
   bool openFails;
   bool forgetFails;
   bool restartFails;
+  bool batterySettingsFail;
 
   StrapActionsController put() {
     final controller = StrapActionsController(
@@ -150,6 +171,8 @@ class StrapActionsFixture {
       auth: auth,
       background: background,
       restartService: restart,
+      phone: phone,
+      setupState: setup,
       now: () => actionsNow,
     );
     Get.put(controller);
@@ -158,7 +181,7 @@ class StrapActionsFixture {
 
   Future<StrapActionsController> putAndLoad() async {
     final controller = put();
-    await controller.load();
+    await controller.loaded;
     return controller;
   }
 }

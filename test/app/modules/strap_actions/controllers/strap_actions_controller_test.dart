@@ -150,6 +150,55 @@ void main() {
     });
   });
 
+  group('load', () {
+    test('load reads the restart time and never restarts', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+
+      verify(() => fixture.restart.read()).called(1);
+      verifyNever(() => fixture.restart.restart());
+
+      expect(controller.restartBackInSeconds.value, 30);
+    });
+
+    test('a failed restart time read leaves it out, not the page', () async {
+      final fixture = StrapActionsFixture(restartFails: true);
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.restartBackInSeconds.value, isNull);
+      expect(controller.state, StrapActionsPageState.manage);
+    });
+  });
+
+  group('battery settings', () {
+    test('opens the phone settings once for two taps', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+      final gate = Completer<void>();
+      when(
+        () => fixture.phone.openBatteryOptimisation(),
+      ).thenAnswer((_) => gate.future);
+
+      final first = controller.openBatterySettings();
+      final second = controller.openBatterySettings();
+      gate.complete();
+      await Future.wait([first, second]);
+
+      verify(() => fixture.phone.openBatteryOptimisation()).called(1);
+    });
+
+    test('a failure keeps the page', () async {
+      final fixture = StrapActionsFixture(batterySettingsFail: true);
+      final controller = await fixture.putAndLoad();
+
+      await controller.openBatterySettings();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.notice.value, isNull);
+    });
+  });
+
   group('restart', () {
     test('sends nothing to the strap, then reconnects once', () async {
       final fixture = StrapActionsFixture();
@@ -273,7 +322,7 @@ void main() {
 
       expect(controller.strapLabel.value, '..');
       expect(controller.battery.value, isNull);
-      verify(() => fixture.band.forget()).called(1);
+      verify(() => fixture.setup.forgetStrap()).called(1);
     });
 
     test('a failed forget keeps the saved details', () async {

@@ -17,6 +17,13 @@ class StrapPairing {
     await _ref.read(bandSessionServiceProvider).pairingChanged();
   }
 
+  /// Removes the strap's key, address and name from this phone, then
+  /// re-reads the key status so the setup gate moves the app to Auth key.
+  Future<void> forget() async {
+    await _ref.read(bandSessionServiceProvider).forget();
+    _ref.invalidate(authKeyStatusProvider);
+  }
+
   /// Setup stays pending until the first sync has been uploaded.
   Future<void> beginPairing(String mac) async {
     await _storage.markSetupPending();
