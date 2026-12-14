@@ -132,6 +132,12 @@ class BodyController extends GetxController {
   String? get note => dayNotes.value?.text(noteSlot);
 
   DateTime? _detailFrom;
+
+  /// Bumped by every day load and every detail request. A detail reply from
+  /// an older request is dropped so it never replaces a newer one; a day
+  /// load is dropped only by a newer day load.
+  int _hrGeneration = 0;
+  int _loadGeneration = 0;
   bool _sawLiveSample = false;
   Worker? _liveWorker;
 
@@ -163,6 +169,8 @@ class BodyController extends GetxController {
     detail.value = null;
     detailMode.value = false;
     _detailFrom = null;
+    final generation = ++_loadGeneration;
+    final detailGeneration = ++_hrGeneration;
     final device = await Future.wait<Object?>([
       _readStrapSuffix(),
       _readSyncedAt(),
@@ -181,8 +189,11 @@ class BodyController extends GetxController {
         ],
         eagerError: true,
       );
+      if (generation != _loadGeneration) return;
       final days = responses[0]! as List<DayMetric>;
-      detail.value = responses[1]! as HrDetail;
+      if (detailGeneration == _hrGeneration) {
+        detail.value = responses[1]! as HrDetail;
+      }
       normal.value = responses[2] as YourNormal?;
       dayNotes.value = responses[3] as DayNotes?;
       final byKey = <String, DayMetric>{
@@ -195,10 +206,12 @@ class BodyController extends GetxController {
       ]);
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
+      if (generation != _loadGeneration) return;
       status.value = error.type == ApiFailureType.notConfigured
           ? LoadStatus.notConfigured
           : LoadStatus.failed;
     } catch (_) {
+      if (generation != _loadGeneration) return;
       status.value = LoadStatus.failed;
     }
   }
@@ -487,14 +500,17 @@ class BodyController extends GetxController {
 
   Future<void> _loadDetail() async {
     final from = _detailFrom;
+    final generation = ++_hrGeneration;
     try {
       final payload = await _series.fetchHrDetail(
         dayKey,
         detailFrom: from,
         detailTo: from?.add(windowLength),
       );
+      if (generation != _hrGeneration) return;
       detail.value = payload;
     } on ApiException {
+      if (generation != _hrGeneration) return;
       // Pen draws no failed state for the detail window; stay on the day.
       detailMode.value = false;
       _detailFrom = null;
