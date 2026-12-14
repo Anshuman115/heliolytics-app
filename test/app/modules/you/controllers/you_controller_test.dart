@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -509,14 +510,17 @@ void main() {
       expect(controller.pageState, YouPageState.recordsError);
     });
 
-    test('a profile failure leaves the hero empty', () async {
+    test('a profile failure replaces only the profile card', () async {
       final controller = YouFixture(profileFails: true).build();
 
       await controller.load();
 
       expect(controller.profile.value, isNull);
-      expect(controller.pageState, YouPageState.profileEmpty);
+      expect(controller.profileStatus.value, LoadStatus.failed);
+      expect(controller.profileFailed, isTrue);
+      expect(controller.pageState, YouPageState.profileFailed);
       expect(controller.days, hasLength(YouController.recordDays));
+      expect(controller.hrvBaseline, isNotNull);
     });
 
     test(
@@ -568,6 +572,159 @@ void main() {
       expect(controller.recordsStatus.value, LoadStatus.ready);
       expect(controller.days, hasLength(YouController.recordDays));
       expect(controller.pageState, YouPageState.bandForwarding);
+    });
+  });
+
+  group('offline and failed profile', () {
+    test('saved copies load as offline', () async {
+      final controller = YouFixture.offline().build();
+
+      await controller.load();
+
+      expect(controller.offline.value, isTrue);
+      expect(controller.pageState, YouPageState.offline);
+      expect(controller.profile.value?.name, 'Anshu Tripathy');
+      expect(controller.profileFailed, isFalse);
+    });
+
+    test('reads from the server are not offline', () async {
+      final controller = YouFixture.loaded().build();
+
+      await controller.load();
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.pageState, YouPageState.bandForwarding);
+    });
+
+    for (final failure in <String, ApiFailureType>{
+      'a server error': ApiFailureType.serverError,
+      'a 404': ApiFailureType.notFound,
+      'a 405': ApiFailureType.clientError,
+    }.entries) {
+      test('${failure.key} on the profile is a failed profile card', () async {
+        final controller = YouFixture(
+          profileFails: true,
+          profileFailure: failure.value,
+        ).build();
+
+        await controller.load();
+
+        expect(controller.profileStatus.value, LoadStatus.failed);
+        expect(controller.pageState, YouPageState.profileFailed);
+      });
+    }
+
+    test(
+      'a network failure with no saved copy is a failed profile card',
+      () async {
+        final fixture = YouFixture();
+        final controller = fixture.build();
+        when(() => fixture.mocks.profile.fetchProfile()).thenThrow(
+          DioException.connectionError(
+            requestOptions: RequestOptions(path: '/api/profile'),
+            reason: 'offline',
+          ),
+        );
+
+        await controller.load();
+
+        expect(controller.profileStatus.value, LoadStatus.failed);
+        expect(controller.offline.value, isFalse);
+        expect(controller.pageState, YouPageState.profileFailed);
+      },
+    );
+
+    test('a missing cloud is not a failed profile', () async {
+      final controller = YouFixture(
+        profileFails: true,
+        profileFailure: ApiFailureType.notConfigured,
+        cloudConfigured: false,
+      ).build();
+
+      await controller.load();
+
+      expect(controller.profileStatus.value, LoadStatus.notConfigured);
+      expect(controller.profileFailed, isFalse);
+      expect(controller.pageState, YouPageState.cloudMissing);
+    });
+
+    test('Try again reads only the profile', () async {
+      final fixture = YouFixture(profileFails: true);
+      final controller = fixture.build();
+      await controller.load();
+      expect(controller.pageState, YouPageState.profileFailed);
+
+      when(
+        () => fixture.mocks.profile.fetchProfile(),
+      ).thenAnswer((_) async => youProfileDetails());
+      await controller.retryProfile();
+
+      expect(controller.profileStatus.value, LoadStatus.ready);
+      expect(controller.profile.value?.name, 'Anshu Tripathy');
+      expect(controller.pageState, YouPageState.bandForwarding);
+      verify(() => fixture.mocks.notes.fetchDay(youTodayKey)).called(1);
+    });
+
+    test('Retry from saved copies loads the served page', () async {
+      final fixture = YouFixture.offline();
+      final controller = fixture.build();
+      await controller.load();
+      expect(controller.pageState, YouPageState.offline);
+
+      fixture.connectivity.markNetworkReply();
+      await controller.load();
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.pageState, YouPageState.bandForwarding);
+    });
+
+    test('a stale Try again does not replace a newer reply', () async {
+      final fixture = YouFixture(profileFails: true);
+      final controller = fixture.build();
+      await controller.load();
+      final older = Completer<UserProfileDetails>();
+      final newer = Completer<UserProfileDetails>();
+      final replies = [older, newer];
+      when(
+        () => fixture.mocks.profile.fetchProfile(),
+      ).thenAnswer((_) => replies.removeAt(0).future);
+
+      final first = controller.retryProfile();
+      final second = controller.retryProfile();
+      newer.complete(const UserProfileDetails(name: 'Newer'));
+      await second;
+      older.complete(const UserProfileDetails(name: 'Older'));
+      await first;
+
+      expect(controller.profile.value?.name, 'Newer');
+      expect(controller.profileStatus.value, LoadStatus.ready);
+    });
+
+    test('a stale failure does not replace a newer profile', () async {
+      final fixture = YouFixture();
+      final controller = fixture.build();
+      await controller.load();
+      final older = Completer<UserProfileDetails>();
+      final newer = Completer<UserProfileDetails>();
+      final replies = [older, newer];
+      when(
+        () => fixture.mocks.profile.fetchProfile(),
+      ).thenAnswer((_) => replies.removeAt(0).future);
+
+      final first = controller.retryProfile();
+      final second = controller.retryProfile();
+      newer.complete(const UserProfileDetails(name: 'Newer'));
+      await second;
+      older.completeError(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/profile',
+        ),
+      );
+      await first;
+
+      expect(controller.profile.value?.name, 'Newer');
+      expect(controller.profileFailed, isFalse);
     });
   });
 }

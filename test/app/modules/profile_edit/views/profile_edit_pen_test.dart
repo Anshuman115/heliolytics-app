@@ -27,5 +27,7 @@ void main() {
     '09-saving': () => _screen(ProfileEditState.saving),
     '10-cloud-save-failed': () => _screen(ProfileEditState.cloudSaveFailed),
     '11-saved': () => _screen(ProfileEditState.saved),
+    '12-offline': () => _screen(ProfileEditState.offline),
+    '13-load-failed': () => _screen(ProfileEditState.loadFailed),
   });
 }

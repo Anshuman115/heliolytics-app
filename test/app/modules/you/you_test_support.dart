@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -220,6 +221,8 @@ class YouFixture {
     this.recordsPending = false,
     this.syncedAgo,
     this.profileFails = false,
+    this.profileFailure = ApiFailureType.serverError,
+    this.savedCopy = false,
     this.normalFails = false,
     this.notesFails = false,
     this.deviceFails = false,
@@ -230,6 +233,14 @@ class YouFixture {
   /// The full page Pen draws with everything present.
   factory YouFixture.loaded({Duration? syncedAgo}) =>
       YouFixture(syncedAgo: syncedAgo);
+
+  /// The reads are saved copies: the phone could not reach the server.
+  factory YouFixture.offline({Duration? syncedAgo}) =>
+      YouFixture(savedCopy: true, syncedAgo: syncedAgo);
+
+  /// The profile read failed; every other read answers.
+  factory YouFixture.profileFailed({Duration? syncedAgo}) =>
+      YouFixture(profileFails: true, syncedAgo: syncedAgo);
 
   /// Fewer than [YouController.recordMinDays] days carry a card value.
   factory YouFixture.noRecords({Duration? syncedAgo}) =>
@@ -292,16 +303,26 @@ class YouFixture {
   /// relative line Pen draws, e.g. `Synced 12m ago`.
   final Duration? syncedAgo;
   final bool profileFails;
+
+  /// How the profile read fails when [profileFails] is set.
+  final ApiFailureType profileFailure;
+
+  /// The reads are saved copies: the phone could not reach the server.
+  final bool savedCopy;
   final bool normalFails;
   final bool notesFails;
   final bool deviceFails;
 
   final YouMocks mocks = YouMocks();
+  final ConnectivityState connectivity = ConnectivityState();
   final StreamController<void> configChanges =
       StreamController<void>.broadcast();
 
   YouController build({String todayKey = youTodayKey}) {
     _stub();
+    if (savedCopy) {
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
+    }
     return YouController(
       todayKey: todayKey,
       profile: mocks.profile,
@@ -310,6 +331,7 @@ class YouFixture {
       notes: mocks.notes,
       auth: mocks.auth,
       cloud: mocks.cloud,
+      connectivity: connectivity,
       bandAlerts: mocks.bandAlerts,
       band: mocks.band,
     );
@@ -321,8 +343,8 @@ class YouFixture {
   void _stub() {
     when(() => mocks.profile.fetchProfile()).thenAnswer((_) async {
       if (profileFails) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
+        throw ApiException(
+          type: profileFailure,
           path: ProfileService.profilePath,
         );
       }

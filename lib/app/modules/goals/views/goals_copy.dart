@@ -18,6 +18,13 @@ abstract final class GoalsCopy {
   static const String retry = 'Retry';
   static const String savedToast = 'Goals saved';
 
+  static const String offlineTitle = "You're offline";
+  static const String offlineSub = 'Showing saved copy';
+  static const String caption = 'GOALS';
+  static const String notLoaded = 'Not loaded';
+  static const String loadFailed = 'Goals didn\u2019t load.';
+  static const String tryAgain = 'Try again';
+
   /// The row's name: Steps, Sleep, Active hours, Workouts, Calories.
   static String label(GoalKind kind) => switch (kind) {
     GoalKind.steps => 'Steps',

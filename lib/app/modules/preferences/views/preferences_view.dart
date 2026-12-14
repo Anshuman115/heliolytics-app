@@ -27,11 +27,37 @@ class PreferencesView extends GetView<PreferencesController> {
       child: Obx(() {
         final state = controller.pageState;
         final loading = state == PreferencesPageState.loading;
+        if (state == PreferencesPageState.loadFailed) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              const PreferencesHeader(),
+              TdLoadFailed(
+                caption: PreferencesCopy.caption,
+                title: PreferencesCopy.notLoaded,
+                message: PreferencesCopy.loadFailed,
+                tryAgainLabel: PreferencesCopy.tryAgain,
+                onTryAgain: controller.load,
+              ),
+              PreferencesRowsCard(controller: controller, loading: false),
+            ],
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
             const PreferencesHeader(),
+            if (state == PreferencesPageState.offline)
+              TdBanner(
+                icon: TdIcons.cloudOff,
+                title: PreferencesCopy.offlineTitle,
+                subtitle: PreferencesCopy.offlineSub,
+                actionLabel: PreferencesCopy.retry,
+                onAction: controller.load,
+                size: TdBannerSize.offline,
+              ),
             if (state == PreferencesPageState.saveFailed)
               TdBanner(
                 icon: TdIcons.cloudOff,

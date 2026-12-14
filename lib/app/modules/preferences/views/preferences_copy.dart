@@ -90,4 +90,11 @@ abstract final class PreferencesCopy {
   static const String failedSub = "Cloud didn't answer";
   static const String retry = 'Retry';
   static const String reading = 'Reading your choices';
+
+  static const String offlineTitle = "You're offline";
+  static const String offlineSub = 'Showing saved copy';
+  static const String caption = 'PREFERENCES';
+  static const String notLoaded = 'Not loaded';
+  static const String loadFailed = "Preferences didn't load.";
+  static const String tryAgain = 'Try again';
 }

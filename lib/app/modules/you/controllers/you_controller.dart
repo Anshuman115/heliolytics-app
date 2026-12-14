@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -28,6 +29,8 @@ enum YouPageState {
   scoresMissing,
   recordsLoading,
   recordsError,
+  profileFailed,
+  offline,
   bandOff,
   bandSetup,
   bandForwarding,
@@ -68,6 +71,7 @@ class YouController extends GetxController {
     required NotesService notes,
     required AuthKeyStorage auth,
     required ApiConfigStorage cloud,
+    required ConnectivityState connectivity,
     required BandAlertsService bandAlerts,
     required BandSessionService band,
   }) : _profileService = profile,
@@ -76,6 +80,7 @@ class YouController extends GetxController {
        _notes = notes,
        _auth = auth,
        _cloud = cloud,
+       _connectivity = connectivity,
        _bandAlerts = bandAlerts,
        _band = band;
 
@@ -100,6 +105,7 @@ class YouController extends GetxController {
   final NotesService _notes;
   final AuthKeyStorage _auth;
   final ApiConfigStorage _cloud;
+  final ConnectivityState _connectivity;
   final BandAlertsService _bandAlerts;
   final BandSessionService _band;
 
@@ -113,6 +119,14 @@ class YouController extends GetxController {
   final Rxn<DayMetric> today = Rxn<DayMetric>();
 
   final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
+
+  /// The profile read: loading, the served profile, or the profile card's own
+  /// failure. Only [LoadStatus.failed] replaces the profile card.
+  final Rx<LoadStatus> profileStatus = LoadStatus.loading.obs;
+
+  /// True when the page shows saved copies, because the phone could not reach
+  /// the server. Taken when the reads of a load are done.
+  final RxBool offline = false.obs;
   final Rxn<YourNormal> normal = Rxn<YourNormal>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
   final RxnBool cloudConfigured = RxnBool();
@@ -127,6 +141,10 @@ class YouController extends GetxController {
   /// Moves on every [load], so a slow earlier read cannot write over a
   /// newer one.
   int _generation = 0;
+
+  /// Moves on every profile read, so a slow earlier Try again cannot write
+  /// over a newer one.
+  int _profileReads = 0;
 
   @override
   void onInit() {
@@ -149,6 +167,8 @@ class YouController extends GetxController {
     days.clear();
     today.value = null;
     profile.value = null;
+    profileStatus.value = LoadStatus.loading;
+    offline.value = false;
     normal.value = null;
     dayNotes.value = null;
     cloudConfigured.value = null;
@@ -164,11 +184,24 @@ class YouController extends GetxController {
       _readNotes(generation),
       _readRecords(generation),
     ]);
+    _syncOffline(generation);
   }
 
   /// Reads the records card again after its own error. It belongs to the
   /// current load, so it does not drop that load's other reads.
-  Future<void> retryRecords() => _readRecords(_generation);
+  Future<void> retryRecords() async {
+    final generation = _generation;
+    await _readRecords(generation);
+    _syncOffline(generation);
+  }
+
+  /// Reads the profile again after the profile card's own failure. It belongs
+  /// to the current load, so it does not drop that load's other reads.
+  Future<void> retryProfile() async {
+    final generation = _generation;
+    await _readProfile(generation);
+    _syncOffline(generation);
+  }
 
   /// The page state Pen names, from the loaded data. First match wins:
   ///
@@ -176,15 +209,18 @@ class YouController extends GetxController {
   ///    frame stands for the first paint.
   /// 2. `cloudMissing`: no cloud origin and key, which stops every read.
   /// 3. `recordsError`: the records run failed.
-  /// 4. `bandSetup`: a permission or a forwarding target is missing.
-  /// 5. `profileEmpty`: the profile has no name.
-  /// 6. `scoresMissing`: today has neither a readiness nor a sleep score.
-  /// 7. `noRecords`: fewer than [recordMinDays] days carry a card value.
-  /// 8. `keyMissing`: no strap auth key on the phone.
-  /// 9. `bandDisconnected`: alerts on, gates pass, the strap is away.
-  /// 10. `bandOff`: gates pass, alerts off.
-  /// 11. `bandForwarding`: alerts on and forwarding.
-  /// 12. `loaded`: everything present. Pen draws this and `bandForwarding`
+  /// 4. `profileFailed`: the profile read failed; the card says so and the
+  ///    rest of the page stays.
+  /// 5. `offline`: the page shows saved copies.
+  /// 6. `bandSetup`: a permission or a forwarding target is missing.
+  /// 7. `profileEmpty`: the profile has no name.
+  /// 8. `scoresMissing`: today has neither a readiness nor a sleep score.
+  /// 9. `noRecords`: fewer than [recordMinDays] days carry a card value.
+  /// 10. `keyMissing`: no strap auth key on the phone.
+  /// 11. `bandDisconnected`: alerts on, gates pass, the strap is away.
+  /// 12. `bandOff`: gates pass, alerts off.
+  /// 13. `bandForwarding`: alerts on and forwarding.
+  /// 14. `loaded`: everything present. Pen draws this and `bandForwarding`
   ///     the same, so this state stands for the page before the alert
   ///     service reports its saved choice.
   YouPageState get pageState {
@@ -195,6 +231,8 @@ class YouController extends GetxController {
     if (recordsStatus.value != LoadStatus.ready) {
       return YouPageState.recordsError;
     }
+    if (profileFailed) return YouPageState.profileFailed;
+    if (offline.value) return YouPageState.offline;
     final alerts = bandAlertsStatus;
     if (alerts == YouBandAlertsStatus.setupRequired) {
       return YouPageState.bandSetup;
@@ -216,6 +254,9 @@ class YouController extends GetxController {
         return YouPageState.loaded;
     }
   }
+
+  /// True when the profile read failed and the profile card says so.
+  bool get profileFailed => profileStatus.value == LoadStatus.failed;
 
   /// The profile hero's name; null until the profile has one.
   String? get name => profile.value?.name;
@@ -373,13 +414,30 @@ class YouController extends GetxController {
   }
 
   Future<void> _readProfile(int generation) async {
+    final read = ++_profileReads;
+    profileStatus.value = LoadStatus.loading;
     try {
       final loaded = await _profileService.fetchProfile();
-      if (generation != _generation) return;
+      if (generation != _generation || read != _profileReads) return;
       profile.value = loaded;
+      profileStatus.value = LoadStatus.ready;
+    } on ApiException catch (error) {
+      if (generation != _generation || read != _profileReads) return;
+      profileStatus.value = error.type == ApiFailureType.notConfigured
+          ? LoadStatus.notConfigured
+          : LoadStatus.failed;
+      _log('You profile failed', error);
     } catch (error) {
+      if (generation != _generation || read != _profileReads) return;
+      profileStatus.value = LoadStatus.failed;
       _log('You profile failed', error);
     }
+  }
+
+  /// Takes the saved-copy report once the reads of load [generation] are done.
+  void _syncOffline(int generation) {
+    if (generation != _generation) return;
+    offline.value = _connectivity.offline.value;
   }
 
   Future<void> _readNormal(int generation) async {

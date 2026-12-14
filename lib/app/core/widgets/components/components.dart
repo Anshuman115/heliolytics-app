@@ -8,6 +8,7 @@ export 'td_grab_handle.dart';
 export 'td_hand_note.dart';
 export 'td_icon_button.dart';
 export 'td_list_row.dart';
+export 'td_load_failed.dart';
 export 'td_nav.dart';
 export 'td_pill.dart';
 export 'td_round_control.dart';

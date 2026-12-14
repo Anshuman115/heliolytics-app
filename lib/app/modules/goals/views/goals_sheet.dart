@@ -27,8 +27,8 @@ class GoalsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final state = controller.pageState;
-    final editable =
-        state != GoalsPageState.loading && state != GoalsPageState.failed;
+    final failed = state == GoalsPageState.failed;
+    final shown = state != GoalsPageState.loading && !failed;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
@@ -52,11 +52,31 @@ class GoalsSheet extends StatelessWidget {
             height: TdSize.sp8,
             child: Center(child: TdGrabHandle()),
           ),
+          if (state == GoalsPageState.offline)
+            TdBanner(
+              icon: TdIcons.cloudOff,
+              title: GoalsCopy.offlineTitle,
+              subtitle: GoalsCopy.offlineSub,
+              actionLabel: GoalsCopy.retry,
+              onAction: controller.load,
+              size: TdBannerSize.offline,
+            ),
           _head(context, state),
-          if (editable) _list(context),
-          if (state == GoalsPageState.saveFailed)
-            _Problem(controller: controller),
-          _buttons(context, state),
+          if (failed)
+            TdLoadFailed(
+              caption: GoalsCopy.caption,
+              title: GoalsCopy.notLoaded,
+              message: GoalsCopy.loadFailed,
+              tryAgainLabel: GoalsCopy.tryAgain,
+              onTryAgain: controller.load,
+              spacing: TdSize.sp12,
+            )
+          else ...[
+            if (shown) _list(context),
+            if (state == GoalsPageState.saveFailed)
+              _Problem(controller: controller),
+            _buttons(context, state),
+          ],
         ],
       ),
     );
@@ -142,10 +162,12 @@ class GoalsSheet extends StatelessWidget {
         ),
       );
     }
+    final offline = state == GoalsPageState.offline;
     return TdButton(
       label: GoalsCopy.save,
       icon: TdIcons.check,
-      disabled: !controller.canSave,
+      disabled: !controller.canSave && !offline,
+      dimmed: offline,
       onPressed: controller.save,
     );
   }
@@ -239,6 +261,7 @@ class _GoalRow extends StatelessWidget {
           _Stepper(
             value: shown == null ? '' : GoalsCopy.value(kind, shown),
             muted: showsSuggestion,
+            enabled: controller.editable,
             onStep: (direction) {
               controller.openEditor(kind);
               controller.step(kind, direction);
@@ -255,11 +278,16 @@ class _Stepper extends StatelessWidget {
   const _Stepper({
     required this.value,
     required this.muted,
+    required this.enabled,
     required this.onStep,
   });
 
   final String value;
   final bool muted;
+
+  /// False while the goals are the saved copy: the buttons draw at 40 %
+  /// opacity and take no tap.
+  final bool enabled;
   final void Function(int direction) onStep;
 
   @override
@@ -268,7 +296,10 @@ class _Stepper extends StatelessWidget {
     return Row(
       spacing: TdSize.sp6,
       children: [
-        _StepButton(icon: TdIcons.minus, onTap: () => onStep(-1)),
+        _StepButton(
+          icon: TdIcons.minus,
+          onTap: enabled ? () => onStep(-1) : null,
+        ),
         SizedBox(
           width: 66,
           child: Text(
@@ -284,7 +315,10 @@ class _Stepper extends StatelessWidget {
             ),
           ),
         ),
-        _StepButton(icon: TdIcons.plus, onTap: () => onStep(1)),
+        _StepButton(
+          icon: TdIcons.plus,
+          onTap: enabled ? () => onStep(1) : null,
+        ),
       ],
     );
   }
@@ -294,12 +328,14 @@ class _StepButton extends StatelessWidget {
   const _StepButton({required this.icon, required this.onTap});
 
   final IconData icon;
-  final VoidCallback onTap;
+
+  /// Null draws the button at 40 % opacity with no tap.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return GestureDetector(
+    final button = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
@@ -310,6 +346,7 @@ class _StepButton extends StatelessWidget {
         child: Icon(icon, size: 14, color: colors.ink),
       ),
     );
+    return onTap == null ? Opacity(opacity: 0.4, child: button) : button;
   }
 }
 

@@ -22,11 +22,37 @@ class ProfileEditView extends GetView<ProfileEditController> {
     return TdScreen(
       child: Obx(() {
         final state = controller.state;
+        if (state == ProfileEditState.loadFailed) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              const _BackBar(),
+              TdLoadFailed(
+                caption: ProfileEditCopy.caption,
+                title: ProfileEditCopy.noProfile,
+                message: ProfileEditCopy.loadFailed,
+                tryAgainLabel: ProfileEditCopy.tryAgain,
+                onTryAgain: controller.load,
+              ),
+              const ProfileExtrasRow(),
+            ],
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
             const _BackBar(),
+            if (state == ProfileEditState.offline)
+              TdBanner(
+                icon: TdIcons.cloudOff,
+                title: ProfileEditCopy.offlineTitle,
+                subtitle: ProfileEditCopy.offlineSub,
+                actionLabel: ProfileEditCopy.retry,
+                onAction: controller.load,
+                size: TdBannerSize.offline,
+              ),
             _Hero(
               controller: controller,
               empty: state == ProfileEditState.empty,
@@ -53,6 +79,7 @@ class ProfileEditView extends GetView<ProfileEditController> {
                   ? TdIcons.loader
                   : TdIcons.check,
               disabled: state == ProfileEditState.empty,
+              dimmed: state == ProfileEditState.offline,
               onPressed: controller.save,
             ),
             if (state == ProfileEditState.saved)

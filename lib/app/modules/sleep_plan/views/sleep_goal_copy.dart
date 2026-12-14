@@ -17,6 +17,11 @@ abstract final class SleepGoalCopy {
   static const String setNeedInProfile = 'Set need in Profile to override.';
   static const String pickMyOwn = 'Pick my own';
   static const String missing = '\u2014';
+  static const String offlineTitle = "You're offline";
+  static const String offlineSub = 'Showing saved copy';
+  static const String notLoaded = 'Not loaded';
+  static const String loadFailed = 'Sleep goal didn\u2019t load.';
+  static const String tryAgain = 'Try again';
 
   static String overNeed(int minutes) => '+${minutes}m over need';
 

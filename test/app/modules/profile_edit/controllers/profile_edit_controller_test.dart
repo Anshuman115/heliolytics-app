@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -9,6 +10,7 @@ import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/modules/profile_edit/controllers/profile_edit_controller.dart';
 import '../profile_edit_test_support.dart';
 
@@ -17,8 +19,10 @@ void main() {
 
   late MockProfileService profile;
   late MockUserProfileStorage storage;
+  late ConnectivityState connectivity;
 
   setUp(() {
+    connectivity = ConnectivityState();
     profile = MockProfileService();
     storage = MockUserProfileStorage();
     when(
@@ -28,8 +32,11 @@ void main() {
     when(() => profile.submitProfile(any())).thenAnswer((_) async {});
   });
 
-  ProfileEditController build() =>
-      ProfileEditController(profile: profile, storage: storage);
+  ProfileEditController build() => ProfileEditController(
+    profile: profile,
+    storage: storage,
+    connectivity: connectivity,
+  );
 
   Future<ProfileEditController> loaded() async {
     final controller = build();
@@ -113,7 +120,7 @@ void main() {
       await controller.load();
 
       expect(controller.loadStatus.value, LoadStatus.failed);
-      expect(controller.state, ProfileEditState.empty);
+      expect(controller.state, ProfileEditState.loadFailed);
       expect(controller.canSave, isFalse);
     });
 
@@ -481,5 +488,145 @@ void main() {
 
     controller.setName('');
     expect(controller.avatarInitials, '?');
+  });
+
+  group('offline and failed reads', () {
+    test('a saved copy loads as offline and blocks Save', () async {
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
+      final controller = await loaded();
+
+      expect(controller.loadStatus.value, LoadStatus.ready);
+      expect(controller.offline.value, isTrue);
+      expect(controller.state, ProfileEditState.offline);
+      expect(controller.name.value, 'Anshu Tripathy');
+      expect(controller.canSave, isFalse);
+
+      await controller.save();
+
+      verifyNever(() => storage.saveProfile(any()));
+      verifyNever(() => profile.submitProfile(any()));
+    });
+
+    test('a read from the server is not offline', () async {
+      final controller = await loaded();
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.state, ProfileEditState.filled);
+    });
+
+    for (final failure in <String, Object>{
+      'a server error': const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/profile',
+      ),
+      'a 404': const ApiException(
+        type: ApiFailureType.notFound,
+        path: '/api/profile',
+        statusCode: 404,
+      ),
+      'a 405': const ApiException(
+        type: ApiFailureType.clientError,
+        path: '/api/profile',
+        statusCode: 405,
+      ),
+      'a network failure with no saved copy': DioException.connectionError(
+        requestOptions: RequestOptions(path: '/api/profile'),
+        reason: 'offline',
+      ),
+    }.entries) {
+      test('${failure.key} is a failed load with no form', () async {
+        when(() => profile.fetchProfile()).thenThrow(failure.value);
+        final controller = build();
+
+        await controller.load();
+
+        expect(controller.loadStatus.value, LoadStatus.failed);
+        expect(controller.offline.value, isFalse);
+        expect(controller.state, ProfileEditState.loadFailed);
+        expect(controller.canSave, isFalse);
+      });
+    }
+
+    test('Try again after a failure loads the profile', () async {
+      when(() => profile.fetchProfile()).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/profile',
+        ),
+      );
+      final controller = build();
+      await controller.load();
+      expect(controller.state, ProfileEditState.loadFailed);
+
+      when(
+        () => profile.fetchProfile(),
+      ).thenAnswer((_) async => filledProfileDetails());
+      await controller.load();
+
+      expect(controller.state, ProfileEditState.filled);
+      expect(controller.name.value, 'Anshu Tripathy');
+    });
+
+    test('Retry from the saved copy loads the served profile', () async {
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
+      final controller = await loaded();
+      expect(controller.state, ProfileEditState.offline);
+
+      when(() => profile.fetchProfile()).thenAnswer((_) async {
+        connectivity.markNetworkReply();
+        return const UserProfileDetails(name: 'Ana');
+      });
+      await controller.load();
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.name.value, 'Ana');
+      expect(controller.canSave, isTrue);
+    });
+
+    test('a stale reply does not replace a newer one', () async {
+      final first = Completer<UserProfileDetails>();
+      final second = Completer<UserProfileDetails>();
+      final replies = [first, second];
+      when(
+        () => profile.fetchProfile(),
+      ).thenAnswer((_) => replies.removeAt(0).future);
+      final controller = build();
+
+      final older = controller.load();
+      final newer = controller.load();
+      second.complete(const UserProfileDetails(name: 'Newer'));
+      await newer;
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
+      first.complete(const UserProfileDetails(name: 'Older'));
+      await older;
+
+      expect(controller.name.value, 'Newer');
+      expect(controller.offline.value, isFalse);
+      expect(controller.state, ProfileEditState.filled);
+    });
+
+    test('a stale failure does not replace a newer reply', () async {
+      final first = Completer<UserProfileDetails>();
+      final second = Completer<UserProfileDetails>();
+      final replies = [first, second];
+      when(
+        () => profile.fetchProfile(),
+      ).thenAnswer((_) => replies.removeAt(0).future);
+      final controller = build();
+
+      final older = controller.load();
+      final newer = controller.load();
+      second.complete(filledProfileDetails());
+      await newer;
+      first.completeError(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/profile',
+        ),
+      );
+      await older;
+
+      expect(controller.state, ProfileEditState.filled);
+    });
   });
 }

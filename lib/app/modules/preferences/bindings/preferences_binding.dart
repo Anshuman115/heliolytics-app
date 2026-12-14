@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -15,6 +16,7 @@ class PreferencesBinding extends Bindings {
     Get.lazyPut<PreferencesController>(
       () => PreferencesController(
         profile: Get.find<ProfileService>(),
+        connectivity: Get.find<ConnectivityState>(),
         metrics: Get.find<HealthMetricsService>(),
         daily: Get.find<DailyMetricsService>(),
         sleep: Get.find<SleepService>(),

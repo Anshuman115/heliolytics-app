@@ -28,6 +28,12 @@ abstract final class ProfileEditCopy {
   static const String cloudSaveFailed = 'Cloud save failed';
   static const String retry = 'Retry';
 
+  static const String offlineTitle = "You're offline";
+  static const String offlineSub = 'Showing saved copy';
+  static const String noProfile = 'No profile';
+  static const String loadFailed = "Profile didn't load.";
+  static const String tryAgain = 'Try again';
+
   static const String nameTooLong = 'Keep under 100 characters.';
   static const String controlCharacters = 'Remove control characters.';
   static const String birthDateFormat = 'Use YYYY-MM-DD.';

@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_binding.dart';
@@ -51,6 +52,7 @@ void main() {
       () => profile.fetchProfile(),
     ).thenAnswer((_) async => filledProfileDetails());
     Get.put<ProfileService>(profile);
+    Get.put<ConnectivityState>(ConnectivityState());
     Get.put<UserProfileStorage>(MockUserProfileStorage());
 
     await tester.pumpWidget(

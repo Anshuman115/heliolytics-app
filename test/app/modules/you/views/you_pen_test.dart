@@ -41,5 +41,10 @@ void main() {
         _screen(YouFixture.cloudMissing(syncedAgo: const Duration(hours: 3))),
     'key-missing': () =>
         _screen(YouFixture.keyMissing(syncedAgo: const Duration(minutes: 12))),
+    '12-offline': () =>
+        _screen(YouFixture.offline(syncedAgo: const Duration(minutes: 12))),
+    '13-load-failed': () => _screen(
+      YouFixture.profileFailed(syncedAgo: const Duration(minutes: 12)),
+    ),
   });
 }

@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -12,6 +14,7 @@ import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -59,14 +62,17 @@ void main() {
   late _MockMetrics metrics;
   late _MockSleep sleep;
   late _MockDaily daily;
+  late ConnectivityState connectivity;
   late NumberStyleStorage numberStyle;
   late ThemeService theme;
 
   setUp(() async {
     profile = _MockProfile();
+    when(() => profile.showingPhoneCopy).thenReturn(false.obs);
     metrics = _MockMetrics();
     sleep = _MockSleep();
     daily = _MockDaily();
+    connectivity = ConnectivityState();
     final store = _MemoryKeyStore();
     numberStyle = await NumberStyleStorage(store).init();
     theme = await ThemeService(store).init();
@@ -89,6 +95,7 @@ void main() {
     String Function()? today,
   }) => PreferencesController(
     profile: profile,
+    connectivity: connectivity,
     metrics: metrics,
     sleep: sleep,
     daily: daily,
@@ -266,7 +273,7 @@ void main() {
     expect(controller.pageState, PreferencesPageState.unitsMetric);
   });
 
-  test('a failed profile read keeps the default draft', () async {
+  test('a failed profile read shows no choices and blocks Save', () async {
     when(() => profile.fetchProfile()).thenThrow(
       const ApiException(
         type: ApiFailureType.serverError,
@@ -278,10 +285,16 @@ void main() {
     await controller.load();
 
     expect(controller.loadStatus.value, LoadStatus.failed);
-    expect(controller.units.value, 'metric');
-    expect(controller.timeFormat.value, '24h');
-    expect(controller.weekStart.value, 'monday');
-    expect(controller.pageState, PreferencesPageState.unitsMetric);
+    expect(controller.pageState, PreferencesPageState.loadFailed);
+    expect(controller.canSave, isFalse);
+    await controller.save();
+    verifyNever(
+      () => profile.submitPreferences(
+        units: any(named: 'units'),
+        timeFormat: any(named: 'timeFormat'),
+        weekStart: any(named: 'weekStart'),
+      ),
+    );
   });
 
   test('unknown served values fall back to the defaults', () async {
@@ -382,5 +395,162 @@ void main() {
 
     expect(controller.numberStyle, NumberStyle.dots);
     expect(controller.themeMode, ThemeMode.dark);
+  });
+
+  group('offline and failed reads', () {
+    test('a saved copy loads as offline and blocks Save', () async {
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.loadStatus.value, LoadStatus.ready);
+      expect(controller.offline.value, isTrue);
+      expect(controller.pageState, PreferencesPageState.offline);
+      expect(controller.unitsPreview, '178 cm · 72 kg · 4.2 km');
+      expect(controller.canSave, isFalse);
+
+      await controller.save();
+
+      verifyNever(
+        () => profile.submitPreferences(
+          units: any(named: 'units'),
+          timeFormat: any(named: 'timeFormat'),
+          weekStart: any(named: 'weekStart'),
+        ),
+      );
+    });
+
+    test('the phone profile is a failed load, not a saved copy', () async {
+      when(() => profile.showingPhoneCopy).thenReturn(true.obs);
+      connectivity.markPhoneCopy();
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.loadStatus.value, LoadStatus.failed);
+      expect(controller.offline.value, isFalse);
+      expect(controller.pageState, PreferencesPageState.loadFailed);
+      expect(controller.canSave, isFalse);
+    });
+
+    test('a read from the server is not offline', () async {
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.pageState, PreferencesPageState.unitsMetric);
+      expect(controller.canSave, isTrue);
+    });
+
+    for (final failure in <String, Object>{
+      'a 404': const ApiException(
+        type: ApiFailureType.notFound,
+        path: '/api/profile',
+        statusCode: 404,
+      ),
+      'a 405': const ApiException(
+        type: ApiFailureType.clientError,
+        path: '/api/profile',
+        statusCode: 405,
+      ),
+      'a network failure with no saved copy': DioException.connectionError(
+        requestOptions: RequestOptions(path: '/api/profile'),
+        reason: 'offline',
+      ),
+    }.entries) {
+      test('${failure.key} is a failed load, never a fallback', () async {
+        when(() => profile.fetchProfile()).thenThrow(failure.value);
+        final controller = newController();
+
+        await controller.load();
+
+        expect(controller.loadStatus.value, LoadStatus.failed);
+        expect(controller.offline.value, isFalse);
+        expect(controller.pageState, PreferencesPageState.loadFailed);
+      });
+    }
+
+    test('Try again after a failure loads the choices', () async {
+      when(() => profile.fetchProfile()).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/profile',
+        ),
+      );
+      final controller = newController();
+      await controller.load();
+      expect(controller.pageState, PreferencesPageState.loadFailed);
+
+      when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
+      await controller.load();
+
+      expect(controller.pageState, PreferencesPageState.unitsMetric);
+      expect(controller.canSave, isTrue);
+    });
+
+    test('Retry from the saved copy loads the served choices', () async {
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
+      final controller = newController();
+      await controller.load();
+      expect(controller.pageState, PreferencesPageState.offline);
+
+      when(() => profile.fetchProfile()).thenAnswer((_) async {
+        connectivity.markNetworkReply();
+        return const UserProfileDetails(units: 'imperial');
+      });
+      await controller.load();
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.units.value, 'imperial');
+      expect(controller.pageState, PreferencesPageState.unitsImperial);
+    });
+
+    test('a stale reply does not replace a newer one', () async {
+      final first = Completer<UserProfileDetails>();
+      final second = Completer<UserProfileDetails>();
+      final replies = [first, second];
+      when(
+        () => profile.fetchProfile(),
+      ).thenAnswer((_) => replies.removeAt(0).future);
+      final controller = newController();
+
+      final older = controller.load();
+      final newer = controller.load();
+      second.complete(const UserProfileDetails(units: 'imperial'));
+      await newer;
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
+      first.complete(const UserProfileDetails(units: 'metric'));
+      await older;
+
+      expect(controller.units.value, 'imperial');
+      expect(controller.offline.value, isFalse);
+      expect(controller.pageState, PreferencesPageState.unitsImperial);
+    });
+
+    test('a stale failure does not replace a newer reply', () async {
+      final first = Completer<UserProfileDetails>();
+      final second = Completer<UserProfileDetails>();
+      final replies = [first, second];
+      when(
+        () => profile.fetchProfile(),
+      ).thenAnswer((_) => replies.removeAt(0).future);
+      final controller = newController();
+
+      final older = controller.load();
+      final newer = controller.load();
+      second.complete(_details);
+      await newer;
+      first.completeError(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/profile',
+        ),
+      );
+      await older;
+
+      expect(controller.pageState, PreferencesPageState.unitsMetric);
+    });
   });
 }

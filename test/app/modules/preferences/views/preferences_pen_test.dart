@@ -19,5 +19,7 @@ void main() {
     '04-saved': () => _screen(PreferencesFixture.saved()),
     '05-save-failed': () => _screen(PreferencesFixture.saveFailed()),
     '06-loading': () => _screen(PreferencesFixture.loading()),
+    '07-offline': () => _screen(PreferencesFixture.offline()),
+    '08-load-failed': () => _screen(PreferencesFixture.loadFailed()),
   });
 }

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -105,6 +106,55 @@ void main() {
     expect(find.text(PreferencesCopy.reading), findsOneWidget);
     expect(find.text(PreferencesCopy.appearance), findsOneWidget);
     expect(find.text(PreferencesCopy.metric), findsNothing);
+  });
+
+  testWidgets('the offline frame banners the saved copy over the choices', (
+    tester,
+  ) async {
+    final fixture = PreferencesFixture.offline();
+    final controller = await _pump(tester, fixture);
+
+    expect(controller.pageState, PreferencesPageState.offline);
+    expect(find.text(PreferencesCopy.offlineTitle), findsOneWidget);
+    expect(find.text(PreferencesCopy.offlineSub), findsOneWidget);
+    expect(find.text(PreferencesCopy.retry), findsOneWidget);
+    expect(find.text('178 cm · 72 kg · 4.2 km'), findsOneWidget);
+    expect(find.text(PreferencesCopy.unitsCaption), findsOneWidget);
+    expect(controller.canSave, isFalse);
+
+    fixture.connectivity.markNetworkReply();
+    await tester.tap(find.text(PreferencesCopy.retry));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, PreferencesPageState.unitsMetric);
+    expect(find.text(PreferencesCopy.offlineTitle), findsNothing);
+  });
+
+  testWidgets('a failed load draws only the card, the rows and Try again', (
+    tester,
+  ) async {
+    final fixture = PreferencesFixture.loadFailed();
+    final controller = await _pump(tester, fixture);
+
+    expect(controller.pageState, PreferencesPageState.loadFailed);
+    expect(find.text(PreferencesCopy.title), findsOneWidget);
+    expect(find.text(PreferencesCopy.caption), findsOneWidget);
+    expect(find.text(PreferencesCopy.notLoaded), findsOneWidget);
+    expect(find.text(PreferencesCopy.loadFailed), findsOneWidget);
+    expect(find.text(PreferencesCopy.tryAgain), findsOneWidget);
+    expect(find.text(PreferencesCopy.appearance), findsOneWidget);
+    expect(find.text(PreferencesCopy.profileExtras), findsOneWidget);
+    expect(find.text(PreferencesCopy.unitsCaption), findsNothing);
+    expect(find.text(PreferencesCopy.metric), findsNothing);
+
+    when(
+      () => fixture.profile.fetchProfile(),
+    ).thenAnswer((_) async => metricProfile);
+    await tester.tap(find.text(PreferencesCopy.tryAgain));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, PreferencesPageState.unitsMetric);
+    expect(find.text(PreferencesCopy.loadFailed), findsNothing);
   });
 
   testWidgets('the Profile extras row opens /profile/extras', (tester) async {

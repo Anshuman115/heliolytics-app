@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 
 /// Profile read and full-replacement write. The write throws on any non-204
@@ -60,7 +61,12 @@ class ProfileService extends ApiService {
       if (!_networkFailure(error)) rethrow;
       final phone = await _phone.readProfile();
       if (phone == null) rethrow;
-      if (read == _reads) showingPhoneCopy.value = true;
+      if (read == _reads) {
+        showingPhoneCopy.value = true;
+        if (Get.isRegistered<ConnectivityState>()) {
+          Get.find<ConnectivityState>().markPhoneCopy();
+        }
+      }
       return _phoneDetails(phone);
     }
     final details = parseModel(

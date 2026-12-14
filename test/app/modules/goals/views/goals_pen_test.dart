@@ -68,6 +68,23 @@ Widget _saved() {
   return goalsOverYou(screen.view());
 }
 
+Widget _offline() => goalsOverYou(
+  GoalsScreen(
+    value: goals(
+      suggested: const GoalSuggestions(
+        steps: 11000,
+        sleepMin: 465,
+        activeHours: 10,
+        workoutsPerWeek: 4,
+        activeKcal: 450,
+      ),
+    ),
+    savedCopy: true,
+  ).view(),
+);
+
+Widget _loadFailed() => goalsOverYou(GoalsScreen(fails: true).view());
+
 Widget _bests() => BestsScreen().view();
 
 Widget _nextBadge() => ScrolledTo(
@@ -103,6 +120,8 @@ void main() {
     '04-out-of-range': _outOfRange,
     '05-saving': _saving,
     '06-save-failed': _saveFailed,
+    '07-offline': _offline,
+    '08-load-failed': _loadFailed,
   });
   screenCaptureTests('goals-recaps/goals-and-bests', {
     '00-week-and-bests': _bests,

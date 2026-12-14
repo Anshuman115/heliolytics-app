@@ -7,6 +7,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart' hide Response;
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/data/models/api_config.dart';
@@ -14,6 +15,7 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
@@ -155,6 +157,53 @@ void main() {
         expect(details.heightCm, 165);
         expect(details.weightKg, 58);
         expect(mocked.service.showingPhoneCopy.value, isTrue);
+      },
+    );
+
+    test('the phone profile marks the app as showing a saved copy', () async {
+      final connectivity = Get.put(ConnectivityState());
+      addTearDown(Get.reset);
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        _route,
+        (server) => server.throws(
+          0,
+          DioException.connectionError(
+            requestOptions: RequestOptions(path: _route),
+            reason: 'offline',
+          ),
+        ),
+      );
+
+      await _service(dio, phone: _ana).service.fetchProfile();
+
+      expect(connectivity.offline.value, isTrue);
+      expect(connectivity.savedCopyAt.value, isNull);
+    });
+
+    test(
+      'a network failure with no phone profile does not mark offline',
+      () async {
+        final connectivity = Get.put(ConnectivityState());
+        addTearDown(Get.reset);
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          _route,
+          (server) => server.throws(
+            0,
+            DioException.connectionError(
+              requestOptions: RequestOptions(path: _route),
+              reason: 'offline',
+            ),
+          ),
+        );
+
+        await expectLater(
+          _service(dio).service.fetchProfile(),
+          throwsA(isA<DioException>()),
+        );
+
+        expect(connectivity.offline.value, isFalse);
       },
     );
 

@@ -26,9 +26,23 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
     return TdScreen(
       child: Obx(() {
         final state = controller.state;
-        final loading =
-            state == ProfileExtrasState.loading ||
-            state == ProfileExtrasState.failed;
+        if (state == ProfileExtrasState.failed) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              const ProfileExtrasHeader(),
+              TdLoadFailed(
+                caption: ProfileExtrasCopy.detailsCaption,
+                title: ProfileExtrasCopy.notLoaded,
+                message: ProfileExtrasCopy.loadFailed,
+                tryAgainLabel: ProfileExtrasCopy.tryAgain,
+                onTryAgain: controller.load,
+              ),
+            ],
+          );
+        }
+        final loading = state == ProfileExtrasState.loading;
         final saved = state == ProfileExtrasState.saved;
         final saving = state == ProfileExtrasState.saving;
         final enabled = controller.canSave && !saved;
@@ -37,14 +51,14 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
           spacing: TdSize.sp10,
           children: [
             const ProfileExtrasHeader(),
-            if (state == ProfileExtrasState.failed)
+            if (state == ProfileExtrasState.offline)
               TdBanner(
                 icon: TdIcons.cloudOff,
-                title: ProfileExtrasCopy.couldNotLoad,
-                subtitle: ProfileExtrasCopy.checkConnection,
+                title: ProfileExtrasCopy.offlineTitle,
+                subtitle: ProfileExtrasCopy.offlineSub,
                 actionLabel: ProfileExtrasCopy.retry,
                 onAction: controller.load,
-                size: TdBannerSize.problem,
+                size: TdBannerSize.offline,
               ),
             if (state == ProfileExtrasState.saveFailed)
               TdBanner(
@@ -94,7 +108,8 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
             TdButton(
               label: saving ? ProfileExtrasCopy.saving : ProfileExtrasCopy.save,
               icon: saving ? TdIcons.loader : TdIcons.check,
-              disabled: !enabled,
+              disabled: !enabled && state != ProfileExtrasState.offline,
+              dimmed: state == ProfileExtrasState.offline,
               onPressed: controller.save,
             ),
           ],
