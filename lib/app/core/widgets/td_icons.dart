@@ -39,6 +39,7 @@ abstract final class TdIcons {
   static const IconData bluetoothOff = LucideIcons.bluetoothOff;
   static const IconData bookmarkPlus = LucideIcons.bookmarkPlus;
   static const IconData cake = LucideIcons.cake;
+  static const IconData camera = LucideIcons.camera;
   static const IconData calendar = LucideIcons.calendar;
   static const IconData calendarDays = LucideIcons.calendarDays;
   static const IconData check = LucideIcons.check;
@@ -71,6 +72,7 @@ abstract final class TdIcons {
   static const IconData fileSpreadsheet = LucideIcons.fileSpreadsheet;
   static const IconData fileX = LucideIcons.fileX;
   static const IconData flag = LucideIcons.flag;
+  static const IconData flashlight = LucideIcons.flashlight;
   static const IconData flaskConical = LucideIcons.flaskConical;
   static const IconData flame = LucideIcons.flame;
   static const IconData flower2 = LucideIcons.flower2;

@@ -57,6 +57,9 @@ abstract final class Routes {
   /// Strap › Heart-rate alerts, opened from the Strap page HR alerts entry.
   static const strapHrAlerts = '/strap/hr-alerts';
 
+  /// Strap › Off-body reminder, opened from the Strap page Off-body entry.
+  static const strapOffBody = '/strap/off-body';
+
   /// Strap › Phone alert options: quiet hours and the calls switch.
   static const phoneAlertOptions = '/strap/phone-alerts';
 

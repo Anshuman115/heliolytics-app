@@ -21,6 +21,7 @@ import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
+import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_provider.dart';
 import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.dart';
@@ -140,6 +141,7 @@ Future<void> main() async {
   Get.put(ApiService(apiConfig), permanent: true);
   Get.put(StrapAlarmService(apiConfig), permanent: true);
   Get.put(StrapHrAlertsService(apiConfig), permanent: true);
+  Get.put(StrapOffBodyService(apiConfig), permanent: true);
   Get.put(
     PhoneAlertOptionsService(
       Get.find<ApiService>(),
