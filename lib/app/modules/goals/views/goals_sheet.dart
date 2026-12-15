@@ -129,7 +129,8 @@ class GoalsSheet extends StatelessWidget {
   );
 
   Widget _buttons(BuildContext context, GoalsPageState state) {
-    return Row(
+    final unset = controller.editable ? controller.unset : const <GoalKind>[];
+    final row = Row(
       spacing: TdSize.sp10,
       children: [
         Expanded(
@@ -149,6 +150,7 @@ class GoalsSheet extends StatelessWidget {
       return TdButton(
         label: GoalsCopy.useThese,
         icon: TdIcons.check,
+        disabled: !controller.canSave,
         onPressed: controller.useThese,
       );
     }

@@ -10,6 +10,14 @@ abstract final class GoalsCopy {
 
   /// An unset goal the server has no suggestion for.
   static const String noValue = '—';
+
+  /// Why Save waits: the goals that still need a number.
+  static String setToSave(List<String> names) =>
+      'Set ${_joined(names)} to save';
+
+  static String _joined(List<String> names) => names.length < 2
+      ? names.join()
+      : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
   static const String save = 'Save';
   static const String saving = 'Saving';
   static const String useThese = 'Use these';

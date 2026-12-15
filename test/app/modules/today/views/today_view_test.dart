@@ -26,6 +26,8 @@ import 'package:heliolytics/app/modules/live_glance/views/live_glance_hero.dart'
 import 'package:heliolytics/app/modules/today/controllers/check_in_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/strap_alert_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/today/views/strap_alert_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_check_in_card.dart';
@@ -171,9 +173,9 @@ void main() {
     expect(find.text('7h 46m'), findsOneWidget);
     expect(find.text('22:58 \u2013 06:44'), findsOneWidget);
     expect(find.text('LOAD'), findsOneWidget);
-    expect(find.text('12.4'), findsOneWidget);
-    expect(find.text('TRIMP'), findsOneWidget);
-    expect(find.text('11,240 steps'), findsOneWidget);
+    expect(find.text('11,240'), findsOneWidget);
+    expect(find.text('steps'), findsOneWidget);
+    expect(find.text('12.4 TRIMP'), findsOneWidget);
     expect(find.text('BODY'), findsOneWidget);
     expect(find.text('All normal'), findsOneWidget);
     expect(find.text('52'), findsOneWidget);
@@ -206,7 +208,7 @@ void main() {
     expect(find.text('6h 02m'), findsOneWidget);
     expect(find.text('58'), findsOneWidget);
     expect(find.text('00:48 \u2013 06:50'), findsOneWidget);
-    expect(find.text('3,410 steps'), findsOneWidget);
+    expect(find.text('3,410'), findsOneWidget);
     expect(find.text('Med \u00b7 41'), findsOneWidget);
     expect(find.text('1,910 kcal'), findsOneWidget);
     expect(find.text('Walking'), findsOneWidget);
@@ -614,6 +616,20 @@ void main() {
     expect(find.text('Not worn'), findsNothing);
   });
 
+  testWidgets('after 05:00 with no sync since, the night is not yet', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      penNoSleep()
+        ..now = istAt(9, 40)
+        ..lastSyncedAt = istAt(2, 30),
+    );
+
+    expect(find.text('Not yet'), findsOneWidget);
+    expect(find.text('Not worn'), findsNothing);
+  });
+
   testWidgets('a night without a session says so on the sleep card', (
     tester,
   ) async {
@@ -808,6 +824,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.body(todayKey));
+  });
+
+  testWidgets('the ‹ arrow shows the day before; › is inert on today', (
+    tester,
+  ) async {
+    await _pump(tester, penGoodMorning());
+    final controller = Get.find<TodayController>();
+
+    await tester.tap(find.byIcon(TdIcons.chevronRight).first);
+    await tester.pumpAndSettle();
+    expect(controller.isTodaySelected, isTrue);
+
+    await tester.tap(find.byIcon(TdIcons.chevronLeft).first);
+    await tester.pumpAndSettle();
+    expect(controller.selectedDayKey.value, shiftDayKey(todayKey, -1));
   });
 
   testWidgets('the All metrics row after the cards opens All metrics', (

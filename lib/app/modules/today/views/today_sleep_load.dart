@@ -220,7 +220,7 @@ class _LoadCard extends StatelessWidget {
           spacing: TdSize.sp4,
           children: [
             Text(
-              TodayCopy.loadValue(value),
+              TodayCopy.stepsValue(steps),
               style: todaySans(
                 size: TdSize.fsH3,
                 weight: TdWeight.fwBold,
@@ -230,7 +230,7 @@ class _LoadCard extends StatelessWidget {
               ),
             ),
             Text(
-              TodayCopy.trimp,
+              TodayCopy.stepsUnit,
               style: todaySans(
                 size: TdSize.fsMicro,
                 color: td.mut,
@@ -265,7 +265,7 @@ class _LoadCard extends StatelessWidget {
           ),
         ),
         Text(
-          TodayCopy.steps(steps),
+          TodayCopy.loadLine(value),
           style: todaySans(size: TdSize.fsTiny, color: td.mut),
         ),
       ],

@@ -156,6 +156,14 @@ abstract final class TodayCopy {
 
   static String loadValue(double? value) => formatLoad(value);
 
+  /// The Load card's headline: the day's steps, or the dash.
+  static String stepsValue(int? value) =>
+      value == null ? dash : formatStepCount(value);
+  static const String stepsUnit = 'steps';
+
+  /// The Load card's small line: the training load with its unit.
+  static String loadLine(double? value) => '${formatLoad(value)} $trimp';
+
   /// `6.0 km` under ten kilometres, `12 km` from there up.
   static String distance(double metres) {
     final km = metres / 1000;

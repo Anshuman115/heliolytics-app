@@ -157,6 +157,16 @@ class GoalsController extends GetxController {
   /// True when at least one goal is stored.
   bool get anySet => GoalKind.values.any((kind) => value(kind) != null);
 
+  /// The number a row shows: its value, else its suggestion.
+  int? shown(GoalKind kind) => value(kind) ?? suggestion(kind);
+
+  /// The goals with neither a value nor a suggestion. The server stores all
+  /// five goals at once, so Save waits until the person sets these.
+  List<GoalKind> get unset => [
+    for (final kind in GoalKind.values)
+      if (shown(kind) == null) kind,
+  ];
+
   /// True when every shown value sits inside its range.
   bool get inRange => GoalKind.values.every((kind) {
     final value = this.value(kind);
@@ -167,10 +177,10 @@ class GoalsController extends GetxController {
   /// True while the goals can be changed: read, and not the saved copy.
   bool get editable => status.value == LoadStatus.ready && !offline.value;
 
-  /// True when Save may send the draft. A goal left unset stays unset: the
-  /// server stores it as null, so Save waits only for one goal to have a
-  /// value.
-  bool get canSave => editable && !saving.value && anySet && inRange;
+  /// True when Save may send the draft. The server stores all five goals at
+  /// once, so every row needs a number; a shown suggestion counts and is
+  /// saved with the rest.
+  bool get canSave => editable && !saving.value && unset.isEmpty && inRange;
 
   /// The slider's step for [kind]; one before the read lands.
   int stepOf(GoalKind kind) => limit(kind)?.step ?? 1;
@@ -236,14 +246,10 @@ class GoalsController extends GetxController {
     _clearSaveReport();
   }
 
-  /// The none set sheet's action: fills every row that has a suggestion and
-  /// stores them; a row without one stays unset.
+  /// The none set sheet's action: stores every row's suggestion. Rows with no
+  /// suggestion keep Save waiting; the sheet names them.
   Future<bool> useThese() async {
     if (!editable) return false;
-    for (final kind in GoalKind.values) {
-      final suggested = suggestion(kind);
-      if (suggested != null) draft[kind] = suggested;
-    }
     outOfRange.value = null;
     _clearSaveReport();
     return save();
@@ -254,6 +260,9 @@ class GoalsController extends GetxController {
   /// the draft and the server's message, so Save works as Try again.
   Future<bool> save() async {
     if (!canSave) return false;
+    for (final kind in GoalKind.values) {
+      if (value(kind) == null) draft[kind] = suggestion(kind)!;
+    }
     final changes = _changes;
     if (changes.isEmpty) {
       saved.value = true;

@@ -79,7 +79,8 @@ void main() {
     expect(controller.value(GoalKind.steps), isNull);
     expect(controller.suggestion(GoalKind.steps), 10000);
     expect(controller.canUseSuggestions, isTrue);
-    expect(controller.canSave, isFalse);
+    expect(controller.unset, isEmpty);
+    expect(controller.canSave, isTrue);
   });
 
   test('a missing API configuration maps to failed', () async {
@@ -238,32 +239,51 @@ void main() {
     expect(controller.value(GoalKind.steps), 10000);
   });
 
-  test('use these without every suggestion saves the suggested rows', () async {
-    when(() => service.update(any())).thenAnswer(
-      (invocation) async =>
-          _merged(invocation.positionalArguments.first as Map<GoalKind, int>),
-    );
+  test('rows with no number keep Save waiting and are named', () async {
     final controller = await loaded(
       noGoals(suggested: const GoalSuggestions(steps: 10000, sleepMin: 465)),
     );
 
     final saved = await controller.useThese();
 
-    expect(saved, isTrue);
-    verify(
-      () => service.update({GoalKind.steps: 10000, GoalKind.sleepMin: 465}),
-    ).called(1);
+    expect(saved, isFalse);
+    verifyNever(() => service.update(any()));
+    expect(controller.unset, [
+      GoalKind.activeHours,
+      GoalKind.workoutsPerWeek,
+      GoalKind.activeKcal,
+    ]);
   });
 
-  test('one changed goal can be saved while others stay unset', () async {
-    final controller = await loaded(
-      noGoals(suggested: const GoalSuggestions(steps: 3000)),
+  test('one changed goal saves with the shown suggestions', () async {
+    when(() => service.update(any())).thenAnswer(
+      (invocation) async =>
+          _merged(invocation.positionalArguments.first as Map<GoalKind, int>),
     );
-
+    final controller = await loaded(
+      noGoals(
+        suggested: const GoalSuggestions(
+          steps: 3000,
+          sleepMin: 375,
+          activeHours: 8,
+          workoutsPerWeek: 2,
+          activeKcal: 300,
+        ),
+      ),
+    );
     controller.step(GoalKind.steps, 1);
 
-    expect(controller.value(GoalKind.activeHours), isNull);
-    expect(controller.canSave, isTrue);
+    expect(await controller.save(), isTrue);
+
+    verify(
+      () => service.update({
+        GoalKind.steps: 3000 + controller.stepOf(GoalKind.steps),
+        GoalKind.sleepMin: 375,
+        GoalKind.activeHours: 8,
+        GoalKind.workoutsPerWeek: 2,
+        GoalKind.activeKcal: 300,
+      }),
+    ).called(1);
   });
 
   test('stepping an unset goal moves from its suggestion', () async {

@@ -355,6 +355,9 @@ void main() {
     expect(find.byIcon(TdIcons.chevronLeft), findsOneWidget);
 
     pending.complete(_day());
+    await tester.pumpAndSettle();
+
+    expect(find.text('RECOVERY'), findsOneWidget);
   });
 
   testWidgets('none today: a scored page without a strap reading', (

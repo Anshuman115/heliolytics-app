@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
@@ -67,13 +69,52 @@ class GoalsView extends GetView<GoalsController> {
       left: TdSize.sp16,
       right: TdSize.sp16,
       bottom: TdSize.sp16 + 54 + TdSize.sp12,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _cancel,
-        child: const TdToast(icon: TdIcons.check, label: GoalsCopy.savedToast),
+      child: _ClosesAfter(
+        onClose: _cancel,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _cancel,
+          child: const TdToast(
+            icon: TdIcons.check,
+            label: GoalsCopy.savedToast,
+          ),
+        ),
       ),
     );
   }
 
   void _cancel() => Get.back<void>();
+}
+
+/// Closes the route a moment after the saved toast shows: the route sits on
+/// top of the page, so while it stays the page below takes no taps.
+class _ClosesAfter extends StatefulWidget {
+  const _ClosesAfter({required this.onClose, required this.child});
+
+  static const Duration delay = Duration(seconds: 2);
+
+  final VoidCallback onClose;
+  final Widget child;
+
+  @override
+  State<_ClosesAfter> createState() => _ClosesAfterState();
+}
+
+class _ClosesAfterState extends State<_ClosesAfter> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(_ClosesAfter.delay, widget.onClose);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

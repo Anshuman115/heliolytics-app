@@ -504,6 +504,8 @@ class TodayView extends GetView<TodayController> {
       return TdTopBar(
         kind: TopBarKind.todayBell,
         title: controller.title,
+        onPreviousDay: controller.showPreviousDay,
+        onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
         status: TodayCopy.percent(controller.batteryPercent.value),
       );
     }
@@ -511,6 +513,8 @@ class TodayView extends GetView<TodayController> {
       return TdTopBar(
         kind: TopBarKind.todayBell,
         title: controller.title,
+        onPreviousDay: controller.showPreviousDay,
+        onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
         status: TodayCopy.offline,
         statusColor: td.acx,
       );
@@ -520,10 +524,14 @@ class TodayView extends GetView<TodayController> {
       TodayPageState.loading => TdTopBar(
         kind: TopBarKind.todayBellEdit,
         title: controller.title,
+        onPreviousDay: controller.showPreviousDay,
+        onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
         status: TodayCopy.ellipsis,
         statusMuted: true,
         onEdit: onEdit,
       ),
+      // No day arrows: the failed bar's status and Edit fill the row, and the
+      // header swipe still changes the day.
       TodayPageState.failedToLoad => TdTopBar(
         kind: TopBarKind.todayEdit,
         title: controller.title,
@@ -536,6 +544,8 @@ class TodayView extends GetView<TodayController> {
       TodayPageState.noDataForDay => TdTopBar(
         kind: TopBarKind.todayBellEdit,
         title: controller.title,
+        onPreviousDay: controller.showPreviousDay,
+        onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
         status: controller.offline ? TodayCopy.offline : TodayCopy.dash,
         statusDotColor: controller.offline ? td.df : td.dim,
         onEdit: onEdit,
@@ -545,11 +555,15 @@ class TodayView extends GetView<TodayController> {
       TodayPageState.bluetoothOff => TdTopBar(
         kind: TopBarKind.tab,
         title: controller.title,
+        onPreviousDay: controller.showPreviousDay,
+        onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
         status: TodayCopy.percent(controller.batteryPercent.value),
       ),
       TodayPageState.stale => TdTopBar(
         kind: TopBarKind.todayBell,
         title: controller.title,
+        onPreviousDay: controller.showPreviousDay,
+        onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
         status: TodayCopy.daysAgo(controller.notSyncedDays ?? 0),
         statusDotColor: td.df,
       ),
@@ -558,6 +572,8 @@ class TodayView extends GetView<TodayController> {
       TodayPageState.eveningWindDownNow => TdTopBar(
         kind: TopBarKind.eveningPlan,
         title: controller.title,
+        onPreviousDay: controller.showPreviousDay,
+        onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
         status: TodayCopy.percent(controller.batteryPercent.value),
         statusColor: edgeColor,
         onPlan: _openSleepPlan,
@@ -566,6 +582,8 @@ class TodayView extends GetView<TodayController> {
       _ => TdTopBar(
         kind: TopBarKind.todayBell,
         title: controller.title,
+        onPreviousDay: controller.showPreviousDay,
+        onNextDay: controller.isTodaySelected ? null : controller.showNextDay,
         status: controller.offline
             ? TodayCopy.offline
             : TodayCopy.percent(controller.batteryPercent.value),

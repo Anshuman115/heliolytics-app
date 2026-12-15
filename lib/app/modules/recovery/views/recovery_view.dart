@@ -29,13 +29,15 @@ class RecoveryView extends GetView<RecoveryController> {
   @override
   Widget build(BuildContext context) {
     return TdScreen(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          _BackBar(title: _title, dayKey: controller.dayKey),
-          ..._body(context, controller),
-        ],
+      child: Obx(
+        () => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            _BackBar(title: _title, dayKey: controller.dayKey),
+            ..._body(context, controller),
+          ],
+        ),
       ),
     );
   }
