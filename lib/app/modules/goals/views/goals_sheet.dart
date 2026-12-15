@@ -143,6 +143,27 @@ class GoalsSheet extends StatelessWidget {
         Expanded(child: _primary(state)),
       ],
     );
+    if (unset.isEmpty) return row;
+    final colors = context.td;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp10,
+      children: [
+        Text(
+          GoalsCopy.setToSave([
+            for (final kind in unset) GoalsCopy.label(kind),
+          ]),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwRegular,
+            color: colors.mut,
+          ),
+        ),
+        row,
+      ],
+    );
   }
 
   Widget _primary(GoalsPageState state) {

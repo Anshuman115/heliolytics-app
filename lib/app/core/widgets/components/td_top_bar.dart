@@ -91,18 +91,7 @@ class TdTopBar extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsTitleSm,
-              fontWeight: TdWeight.fwBold,
-              color: colors.ink,
-            ),
-          ),
-          _rightGroup(colors),
-        ],
+        children: [_titleGroup(colors), _rightGroup(colors)],
       ),
     );
   }

@@ -649,9 +649,19 @@ class TodayController extends GetxController {
   /// The sleep debt for the coming night in minutes; null until served.
   int? get sleepDebtMin => day.value?.sleepDebtMin;
 
-  /// True on today before the waking window opens (05:00 IST): the night is
-  /// still going, so a missing session is not yet a night without the strap.
-  bool get nightAhead => isTodaySelected && _wallMinutes < wakingStartMin;
+  /// True on today while last night cannot be known yet: before the waking
+  /// window opens (05:00 IST), or before the strap has synced since then. A
+  /// missing session is then not yet a night without the strap.
+  bool get nightAhead {
+    if (!isTodaySelected) return false;
+    if (_wallMinutes < wakingStartMin) return true;
+    final last = lastSyncedAt.value;
+    if (last == null) return true;
+    final wall = istWallClock(last);
+    final syncedDay = dayKeyFor(wall);
+    return syncedDay != todayKey ||
+        wall.hour * 60 + wall.minute < wakingStartMin;
+  }
 
   /// True while Today shows the morning check-in: the local today, from
   /// 05:00 to 12:00 IST (the old waking window).
@@ -717,7 +727,6 @@ class TodayController extends GetxController {
     if (hour == null || minute == null) return null;
     return hour * 60 + minute;
   }
-
 
   /// The night's efficiency share, as the server computes it.
   int? get sleepEfficiency => day.value?.sleepEfficiencyPct;
@@ -1128,8 +1137,7 @@ class TodayController extends GetxController {
   static const int syncDotCount = 10;
 
   /// Filled dots of [syncDotCount] for the current progress.
-  int get syncDots =>
-      (syncProgressPct ~/ 10).clamp(0, syncDotCount);
+  int get syncDots => (syncProgressPct ~/ 10).clamp(0, syncDotCount);
 
   /// Why the last run failed, or null when it did not. A strap that could not
   /// be reached is outOfRange; every other failure is other. A run that threw
@@ -1317,7 +1325,11 @@ class TodayController extends GetxController {
         if (generation != _generation) return;
         apply(value);
       } catch (error) {
-        AppLogger.instance.log('Today $label failed', tag: 'today', error: error);
+        AppLogger.instance.log(
+          'Today $label failed',
+          tag: 'today',
+          error: error,
+        );
       }
     }
 

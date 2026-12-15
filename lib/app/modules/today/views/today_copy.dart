@@ -130,8 +130,7 @@ abstract final class TodayCopy {
       DateFormat('MMMM yyyy').format(month);
 
   /// `M` for the calendar's weekday row.
-  static String weekdayInitial(DateTime day) =>
-      DateFormat('EEEEE').format(day);
+  static String weekdayInitial(DateTime day) => DateFormat('EEEEE').format(day);
 
   /// `1` for a calendar cell.
   static String dayNumber(DateTime day) => '${day.day}';
@@ -273,8 +272,9 @@ abstract final class TodayCopy {
   };
 
   /// `15% on the strap.`
-  static String batteryLine(int? percent) =>
-      percent == null ? '$dash on the strap.' : '$percent$percentSuffix on the strap.';
+  static String batteryLine(int? percent) => percent == null
+      ? '$dash on the strap.'
+      : '$percent$percentSuffix on the strap.';
 
   static final NumberFormat _spaced = NumberFormat.decimalPattern();
 

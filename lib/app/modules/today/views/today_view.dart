@@ -218,9 +218,7 @@ class TodayView extends GetView<TodayController> {
               const TodayScrim(),
               // Pen draws the dialog a little below the screen's centre.
               Padding(
-                padding: const EdgeInsets.only(
-                  top: TdSize.sp26 + TdSize.sp1,
-                ),
+                padding: const EdgeInsets.only(top: TdSize.sp26 + TdSize.sp1),
                 child: Center(
                   child: TodayBluetoothDialog(controller: controller),
                 ),
@@ -228,9 +226,7 @@ class TodayView extends GetView<TodayController> {
             ],
             if (!editing)
               if (_strapAlert case final alert?)
-                Positioned.fill(
-                  child: StrapAlertSheetLayer(controller: alert),
-                ),
+                Positioned.fill(child: StrapAlertSheetLayer(controller: alert)),
           ],
         ),
       ),
@@ -243,14 +239,12 @@ class TodayView extends GetView<TodayController> {
       ? Get.find<StrapAlertController>()
       : null;
 
-  bool get _pulling =>
-      controller.syncPull.value > 0 && !controller.syncRunning;
+  bool get _pulling => controller.syncPull.value > 0 && !controller.syncRunning;
 
   /// A downward drag on the content past the top of its scroll arms the pull
   /// and a release starts the sync.
   bool _onScroll(ScrollNotification notification) {
-    if (notification is OverscrollNotification &&
-        notification.overscroll < 0) {
+    if (notification is OverscrollNotification && notification.overscroll < 0) {
       controller.addSyncPull(-notification.overscroll);
     } else if (notification is ScrollEndNotification) {
       controller.releaseSyncPull();
@@ -321,8 +315,7 @@ class TodayView extends GetView<TodayController> {
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: TdSize.sp6,
         children: [
-          if (arrow != null)
-            Icon(arrow, size: 20, color: td.acx),
+          if (arrow != null) Icon(arrow, size: 20, color: td.acx),
           Opacity(
             opacity: faded ? 0.4 : 0.55,
             child: Text(
@@ -551,8 +544,7 @@ class TodayView extends GetView<TodayController> {
         onEdit: onEdit,
       ),
       // The sheet and the dialog take the screen: the bell steps aside.
-      TodayPageState.calendarSheet ||
-      TodayPageState.bluetoothOff => TdTopBar(
+      TodayPageState.calendarSheet || TodayPageState.bluetoothOff => TdTopBar(
         kind: TopBarKind.tab,
         title: controller.title,
         onPreviousDay: controller.showPreviousDay,
@@ -617,14 +609,16 @@ class TodayView extends GetView<TodayController> {
       TodayPageState.failedToLoad => _failed(),
       TodayPageState.cloudApiNotSet => _cloudMismatch(),
       TodayPageState.noDataForDay => _noData(),
-      TodayPageState.calendarSheet || TodayPageState.bluetoothOff =>
-        _underOverlay(),
+      TodayPageState.calendarSheet ||
+      TodayPageState.bluetoothOff => _underOverlay(),
       TodayPageState.stale => _stale(gap),
       TodayPageState.pastDaySelected => _standard(TodayHeroMode.pastDay, gap),
       TodayPageState.eveningWindDownSoon => _evening(
         TodayEveningPhase.windDownSoon,
       ),
-      TodayPageState.eveningWindDownNow => _evening(TodayEveningPhase.windDownNow),
+      TodayPageState.eveningWindDownNow => _evening(
+        TodayEveningPhase.windDownNow,
+      ),
       TodayPageState.baselineLearning => _standard(TodayHeroMode.learning, gap),
       TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore, gap),
       _ => _standard(TodayHeroMode.score, gap),
@@ -780,9 +774,7 @@ class TodayView extends GetView<TodayController> {
     final cards = controller.visibleCards;
     if (cards.isEmpty) {
       return [
-        TodayAllHiddenCard(
-          onShowCards: onShowCards ?? controller.showAllCards,
-        ),
+        TodayAllHiddenCard(onShowCards: onShowCards ?? controller.showAllCards),
       ];
     }
     final hasSleep = cards.contains(TodayCardId.sleep);
@@ -791,38 +783,38 @@ class TodayView extends GetView<TodayController> {
       for (final id in cards)
         if (id != TodayCardId.stress || (!stale && !hideStress))
           if (id != TodayCardId.load || !hasSleep)
-          switch (id) {
-            TodayCardId.sleep => _opens(
-              TodaySleepLoad(
+            switch (id) {
+              TodayCardId.sleep => _opens(
+                TodaySleepLoad(
+                  controller: controller,
+                  dimmed: dimmed,
+                  showLoad: hasLoad,
+                ),
+                _openNight,
+              ),
+              TodayCardId.load => TodaySleepLoad(
                 controller: controller,
                 dimmed: dimmed,
-                showLoad: hasLoad,
+                showSleep: false,
               ),
-              _openNight,
-            ),
-            TodayCardId.load => TodaySleepLoad(
-              controller: controller,
-              dimmed: dimmed,
-              showSleep: false,
-            ),
-            TodayCardId.body => _opens(
-              TodayBodyCard(controller: controller, stale: stale),
-              _openBody,
-            ),
-            TodayCardId.stress => _opens(
-              TodayStressCard(controller: controller),
-              _openStress,
-            ),
-            TodayCardId.day => TodayDayCard(
-              controller: controller,
-              stale: stale,
-              compact: editing,
-              showEdit: !editing,
-              onEdit: onEdit,
-              onAdd: onOpenActivity,
-              onActivityTap: _openActivityDay,
-            ),
-          },
+              TodayCardId.body => _opens(
+                TodayBodyCard(controller: controller, stale: stale),
+                _openBody,
+              ),
+              TodayCardId.stress => _opens(
+                TodayStressCard(controller: controller),
+                _openStress,
+              ),
+              TodayCardId.day => TodayDayCard(
+                controller: controller,
+                stale: stale,
+                compact: editing,
+                showEdit: !editing,
+                onEdit: onEdit,
+                onAdd: onOpenActivity,
+                onActivityTap: _openActivityDay,
+              ),
+            },
       if (!editing)
         TodayCard(
           padding: const EdgeInsets.symmetric(

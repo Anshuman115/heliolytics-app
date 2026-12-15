@@ -250,9 +250,8 @@ class _LoadCard extends StatelessWidget {
                   child: Container(
                     height: heights[i],
                     decoration: BoxDecoration(
-                      color: !dimmed &&
-                              i == highlighted &&
-                              tallest >= TdSize.sp14
+                      color:
+                          !dimmed && i == highlighted && tallest >= TdSize.sp14
                           ? td.ac
                           : heights[i] >= TdSize.sp11
                           ? td.df
