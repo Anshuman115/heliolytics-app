@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 
 /// The goal card shared by the Ready goal frames: a caption row and a stack
@@ -23,16 +24,12 @@ class ReadyHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

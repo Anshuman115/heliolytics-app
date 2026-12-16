@@ -267,14 +267,10 @@ class AllMetricsView extends GetView<AllMetricsController> {
 
   Widget _groupCard(BuildContext context, AllMetricGroupView view) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp10,
         horizontal: TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -406,15 +402,11 @@ class AllMetricsView extends GetView<AllMetricsController> {
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => controller.toggleGroup(group),
-            child: Container(
+            child: TdCard(
               height: TdSize.sp40 + TdSize.sp12,
               padding: const EdgeInsets.symmetric(
                 vertical: TdSize.sp16,
                 horizontal: TdSize.sp18,
-              ),
-              decoration: BoxDecoration(
-                color: td.card,
-                borderRadius: BorderRadius.circular(TdSize.rCard),
               ),
               child: Row(
                 spacing: TdSize.sp10,
@@ -493,15 +485,11 @@ class AllMetricsView extends GetView<AllMetricsController> {
       children: [
         CustomPaint(
           foregroundPainter: _DashedOutlinePainter(color: td.line),
-          child: Container(
+          child: TdCard(
             height: TdSize.sp64 * 3 + TdSize.sp40 + TdSize.sp15,
             padding: const EdgeInsets.symmetric(
               vertical: TdSize.sp24,
               horizontal: TdSize.sp20,
-            ),
-            decoration: BoxDecoration(
-              color: td.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
             child: Column(
               spacing: TdSize.sp12,
@@ -587,15 +575,11 @@ class AllMetricsView extends GetView<AllMetricsController> {
     required double height,
   }) {
     final td = context.td;
-    return Container(
+    return TdCard(
       height: height,
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp10,
         horizontal: TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -657,13 +641,9 @@ class AllMetricsView extends GetView<AllMetricsController> {
 
   Widget _failed(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       width: double.infinity,
       padding: const EdgeInsets.all(TdSize.sp18),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

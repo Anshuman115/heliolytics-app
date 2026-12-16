@@ -19,16 +19,12 @@ class DayStrainSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp22,
         TdSize.sp16,
         TdSize.sp22,
         TdSize.sp18 + _bottomInset,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

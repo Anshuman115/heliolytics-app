@@ -29,14 +29,10 @@ class StressNoData extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final width = _columns * _dot + (_columns - 1) * _gap;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp22,
         vertical: TdSize.sp26,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

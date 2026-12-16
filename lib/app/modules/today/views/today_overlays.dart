@@ -44,16 +44,12 @@ class TodayCalendarSheet extends StatelessWidget {
     final start = first.subtract(Duration(days: leading));
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: _minHeight),
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.fromLTRB(
           TdSize.sp18,
           TdSize.sp10,
           TdSize.sp18,
           TdSize.sp16,
-        ),
-        decoration: BoxDecoration(
-          color: td.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

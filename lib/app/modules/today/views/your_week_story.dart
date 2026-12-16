@@ -372,12 +372,8 @@ class _DayByDayLink extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: controller.openDayByDay,
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.all(TdSize.sp14),
-        decoration: BoxDecoration(
-          color: td.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
-        ),
         child: Row(
           spacing: TdSize.sp8,
           children: [

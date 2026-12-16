@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_distance_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_distance_copy.dart';
@@ -23,14 +24,10 @@ class LiveDistanceProgress extends StatelessWidget {
     final done = controller.kmDone;
     final goal = controller.kmGoal;
     final dots = goal.clamp(0, _maxDots);
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

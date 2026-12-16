@@ -128,7 +128,6 @@ class EditTodayView extends GetView<EditTodayController> {
   );
 
   Widget _sheet(BuildContext context, EditTodayPageState state) {
-    final td = context.td;
     return Positioned(
       left: 0,
       right: 0,
@@ -136,16 +135,12 @@ class EditTodayView extends GetView<EditTodayController> {
           ? TdSize.sp64 * 2 + TdSize.sp22
           : TdSize.sp64 * 2 + TdSize.sp40 + TdSize.sp2,
       bottom: 0,
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.fromLTRB(
           TdSize.sp18,
           TdSize.sp10,
           TdSize.sp18,
           TdSize.sp16,
-        ),
-        decoration: BoxDecoration(
-          color: td.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

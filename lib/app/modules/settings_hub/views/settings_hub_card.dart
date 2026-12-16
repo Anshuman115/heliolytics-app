@@ -40,14 +40,10 @@ class SettingsHubCard extends StatelessWidget {
         state == SettingsHubPageState.warning && controller.preferencesFailed;
     final dataWarning =
         state == SettingsHubPageState.warning && controller.dataNeedsFix;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp6,
         horizontal: TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         children: [

@@ -19,17 +19,13 @@ class ReadyLoadingPlans extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       height: 220,
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

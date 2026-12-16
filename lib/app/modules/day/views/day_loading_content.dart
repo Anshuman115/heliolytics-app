@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/modules/day/views/day_hero_card.dart';
 
 /// The loading state: the hero skeleton and four card skeletons.
@@ -29,14 +30,10 @@ class DayLoadingContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             horizontal: TdSize.sp20,
             vertical: TdSize.sp14,
-          ),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -74,14 +71,10 @@ class DayLoadingContent extends StatelessWidget {
           ),
         ),
         for (var card = 0; card < 4; card++)
-          Container(
+          TdCard(
             padding: const EdgeInsets.symmetric(
               horizontal: TdSize.sp18,
               vertical: TdSize.sp16,
-            ),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -85,12 +85,8 @@ class WorkoutSummaryFailed extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
       children: [
-        Container(
+        TdCard(
           padding: const EdgeInsets.all(TdSize.sp20),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp12,

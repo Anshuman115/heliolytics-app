@@ -187,15 +187,11 @@ class BackupView extends GetView<BackupController> {
     final colors = context.td;
     final bytes = controller.lastCopyBytes;
     final count = controller.tableCount;
-    return Container(
+    return TdCard(
       height: 68,
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         children: [

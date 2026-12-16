@@ -176,15 +176,12 @@ class _Hero extends StatelessWidget {
           )
         : StrapActionsCopy.lastSeen(controller.sinceLastSync);
     final ring = !connected && !restarting && !reconnecting;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp22,
       ),
-      decoration: BoxDecoration(
-        color: colors.ink,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
+      color: colors.ink,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
@@ -261,14 +258,10 @@ class _LinkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -372,7 +365,6 @@ class _ActionsCard extends StatelessWidget {
   Widget build(BuildContext context) => Obx(() => _content(context));
 
   Widget _content(BuildContext context) {
-    final colors = context.td;
     final restarting = state == StrapActionsPageState.restarting;
     final linkOffered = state == StrapActionsPageState.backgroundConnection;
     final supported = !controller.backgroundUnsupported;
@@ -391,14 +383,10 @@ class _ActionsCard extends StatelessWidget {
         ? StrapActionsCopy.linkedOn
         : StrapActionsCopy.linkedWaiting;
     final linkEnabled = supported && !restarting;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp6,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -585,13 +573,9 @@ class _Dialog extends StatelessWidget {
           ),
         ),
         Center(
-          child: Container(
+          child: TdCard(
             width: 320,
             padding: const EdgeInsets.all(TdSize.sp22),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
-            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

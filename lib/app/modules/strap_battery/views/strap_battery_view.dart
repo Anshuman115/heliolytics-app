@@ -168,12 +168,9 @@ class _Hero extends StatelessWidget {
     final unknown = state == StrapBatteryPageState.unknown;
     final away = state == StrapBatteryPageState.strapAway;
     final chip = _chip();
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      decoration: BoxDecoration(
-        color: colors.ink,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
+      color: colors.ink,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -495,12 +492,8 @@ class _ChargingCard extends StatelessWidget {
     final level = controller.shownLevel ?? 0;
     final filled = (level / 10).round().clamp(0, 10);
     final since = controller.chargingSince;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 15),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -576,12 +569,8 @@ class _DrainCard extends StatelessWidget {
     final usual = controller.usualDrain ?? 0;
     final now = controller.nowDrain ?? 0;
     final maxDrain = now > 0 ? now : 1;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -750,12 +739,8 @@ class _HistoryCard extends StatelessWidget {
         ? StrapBatteryCopy.noLevelsYet
         : StrapBatteryCopy.levelAtDayEnd;
     final days = _days();
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1036,14 +1021,10 @@ class _Reminder extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final sent = controller.reminderSentLabel;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: 20,
         vertical: TdSize.sp12,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         children: [

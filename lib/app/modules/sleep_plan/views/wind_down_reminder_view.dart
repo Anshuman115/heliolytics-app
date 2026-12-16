@@ -294,19 +294,14 @@ class _BuzzCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final blocked = !controller.notificationsGranted.value;
     final noStrap = !controller.strapConnected;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp4,
         TdSize.sp20,
         TdSize.sp4,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         children: [
@@ -441,16 +436,12 @@ class _LeadCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final selected = controller.leadMin.value;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

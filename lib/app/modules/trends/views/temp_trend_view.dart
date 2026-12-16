@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
@@ -79,14 +80,10 @@ class TempTrendView extends StatelessWidget {
   Widget _dayCard(BuildContext context, TempDaySummary? day) {
     final td = context.td;
     final band = trendBand(BandedMetric.temp, day?.minute.value);
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -180,15 +177,10 @@ class TempTrendView extends StatelessWidget {
   }
 
   Widget _minuteCard(BuildContext context, TempDaySummary? day) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -278,21 +270,16 @@ class TempTrendView extends StatelessWidget {
   }
 
   Widget _month(BuildContext context) {
-    final td = context.td;
     final trend = controller.tempTrend.value;
     final note = controller.noteFor(_noteRow);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp4,
       children: [
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp16,
             horizontal: TdSize.sp20,
-          ),
-          decoration: BoxDecoration(
-            color: td.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

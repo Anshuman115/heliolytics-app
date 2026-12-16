@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
@@ -66,15 +67,12 @@ class StrapBatteryHero extends StatelessWidget {
     };
     final pct = controller.syncProgressPct;
     final eta = StrapCopy.eta(controller.syncEstimateMinutes);
-    return Container(
+    return TdCard(
       padding: EdgeInsets.symmetric(
         vertical: snug ? TdSize.sp16 : TdSize.sp20,
         horizontal: snug ? TdSize.sp18 : TdSize.sp22,
       ),
-      decoration: BoxDecoration(
-        color: colors.ink,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
+      color: colors.ink,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,

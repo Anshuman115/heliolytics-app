@@ -25,15 +25,12 @@ class UploadQueueHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final loading = state == UploadQueueState.loading;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp18,
       ),
-      decoration: BoxDecoration(
-        color: colors.ink,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
+      color: colors.ink,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,

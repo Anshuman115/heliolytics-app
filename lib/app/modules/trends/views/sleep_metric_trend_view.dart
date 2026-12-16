@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
@@ -83,15 +84,10 @@ class SleepMetricTrendView extends StatelessWidget {
   }
 
   Widget _dayCard(BuildContext context, SleepMetricDaySummary? day) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: TrendCardHero(
         caption: _isSleep ? 'SLEEP · LAST NIGHT' : 'TIME IN BED · LAST NIGHT',
@@ -147,14 +143,10 @@ class SleepMetricTrendView extends StatelessWidget {
 
   Widget _compareCard(BuildContext context, SleepMetricDaySummary? day) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -267,15 +259,10 @@ class SleepMetricTrendView extends StatelessWidget {
     MetricTrendSummary? trend,
     TrendPeriod period,
   ) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

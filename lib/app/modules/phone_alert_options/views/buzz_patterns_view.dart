@@ -150,16 +150,12 @@ class _PresetsCard extends StatelessWidget {
       AppBuzzPreset.triple,
       AppBuzzPreset.long,
     ];
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp18,
         TdSize.sp20,
         TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -307,16 +303,12 @@ class _CustomRow extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => controller.setAppBuzz(AppBuzzPreset.custom),
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.fromLTRB(
           TdSize.sp18,
           TdSize.sp14,
           TdSize.sp18,
           TdSize.sp14,
-        ),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
         ),
         child: Row(
           spacing: TdSize.sp10,
@@ -371,13 +363,9 @@ class _PatternsLoading extends StatelessWidget {
       children: [
         bar(220, 48, TdSize.rTile),
         bar(150, 24, TdSize.rLg),
-        Container(
+        TdCard(
           height: 180,
           padding: const EdgeInsets.all(TdSize.sp18),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
-          ),
           child: Column(
             spacing: TdSize.sp12,
             children: [

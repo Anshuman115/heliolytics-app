@@ -34,14 +34,10 @@ class StressDayChart extends StatelessWidget {
         : state == StressPageState.noSleepStress
         ? StressCopy.noSleepSplit
         : controller.note;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -830,12 +830,8 @@ class _DumpCardState extends State<_DumpCard> {
         ),
       );
     }
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.all(TdSize.sp13),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
@@ -899,14 +895,10 @@ class _SessionCard extends StatelessWidget {
         controller.macTail != null ||
         controller.minutesSinceSync != null;
     final battery = controller.batteryPercent.value;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp12,
         horizontal: TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

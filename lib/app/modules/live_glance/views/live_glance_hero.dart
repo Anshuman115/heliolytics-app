@@ -55,15 +55,10 @@ class LiveGlanceHero extends StatelessWidget {
     LiveGlanceController controller,
     LiveGlanceState state,
   ) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -311,16 +306,12 @@ class LiveGlanceHero extends StatelessWidget {
     LiveGlanceController controller,
   ) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp14,
         TdSize.sp10,
         TdSize.sp10,
         TdSize.sp8,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         spacing: TdSize.sp10,

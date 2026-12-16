@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -540,14 +541,10 @@ class TimeToRecoverListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final source = showSource ? controller.sourceWorkout : null;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
         vertical: TdSize.sp4,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -664,16 +661,12 @@ class TimeToRecoverWorkoutsCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        Container(
+        TdCard(
           padding: const EdgeInsets.fromLTRB(
             TdSize.sp20,
             TdSize.sp16,
             TdSize.sp20,
             TdSize.sp8,
-          ),
-          decoration: BoxDecoration(
-            color: td.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -957,14 +950,10 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
         vertical: TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: child,
     );

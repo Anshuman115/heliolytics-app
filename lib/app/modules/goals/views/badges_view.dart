@@ -280,14 +280,10 @@ class _GroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -862,14 +858,10 @@ class _LoadingGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -930,12 +922,8 @@ class _Failed extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        Container(
+        TdCard(
           padding: const EdgeInsets.all(TdSize.sp20),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp12,
@@ -980,14 +968,10 @@ class _Failed extends StatelessWidget {
             ],
           ),
         ),
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp16,
             horizontal: TdSize.sp18,
-          ),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

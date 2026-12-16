@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
@@ -27,14 +28,10 @@ class Vo2MaxScaleCard extends StatelessWidget {
     if (bands.isEmpty) return const SizedBox.shrink();
     final selected = controller.bandIndex;
     final value = controller.value;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -168,14 +165,10 @@ class Vo2MaxChartCard extends StatelessWidget {
     final totals = controller.totals30;
     final points = vo2ChartPoints(totals);
     final band = controller.band;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -382,14 +375,10 @@ class Vo2MaxProfileBanner extends StatelessWidget {
       ),
       Vo2ProfileField.sex => (Vo2MaxCopy.addSex, Vo2MaxCopy.addSexSub),
     };
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp12,
         horizontal: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         spacing: TdSize.sp12,
@@ -474,16 +463,12 @@ class Vo2MaxSourcesSheet extends StatelessWidget {
   Widget _sheet(BuildContext context) {
     final td = context.td;
     final value = controller.value;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp12,
         TdSize.sp20,
         TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

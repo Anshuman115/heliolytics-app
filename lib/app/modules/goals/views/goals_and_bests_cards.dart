@@ -84,14 +84,10 @@ class WeekCard extends StatelessWidget {
     final colors = context.td;
     final goal = controller.weekGoal;
     final count = controller.weekCount;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -262,14 +258,10 @@ class StreakCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final best = controller.bestStreak;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -340,14 +332,10 @@ class BestsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final kinds = BestKind.values;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -533,14 +521,10 @@ class NextBadgeCard extends StatelessWidget {
     final colors = context.td;
     final badge = controller.nextBadge;
     if (badge == null) return const SizedBox.shrink();
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -706,14 +690,10 @@ class BadgesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -768,14 +748,9 @@ class BestsRowsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final goal = controller.weeklyWorkoutGoal;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         children: [
           _Row(
@@ -1065,16 +1040,11 @@ class _SkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
+    return TdCard(
       height: height,
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1099,12 +1069,8 @@ class BestsFailed extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          Container(
+          TdCard(
             padding: const EdgeInsets.all(TdSize.sp20),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TdSize.sp12,
@@ -1148,14 +1114,10 @@ class BestsFailed extends StatelessWidget {
               ],
             ),
           ),
-          Container(
+          TdCard(
             padding: const EdgeInsets.symmetric(
               vertical: TdSize.sp18,
               horizontal: TdSize.sp20,
-            ),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

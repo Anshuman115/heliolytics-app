@@ -28,14 +28,10 @@ class ProfileExtrasActivityCard extends StatelessWidget {
     final chosen = ProfileExtrasController.activityLevelOptions.indexOf(
       level ?? '',
     );
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

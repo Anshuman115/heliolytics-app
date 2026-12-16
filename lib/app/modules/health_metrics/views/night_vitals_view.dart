@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
@@ -161,14 +162,10 @@ class _HeroCard extends StatelessWidget {
     final td = context.td;
     final min = controller.hrMin;
     final avg = controller.hrAvgAsleep;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -258,14 +255,10 @@ class _NoNightHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -370,14 +363,10 @@ class _NightCard extends StatelessWidget {
     final td = context.td;
     final start = controller.sleepStartClock;
     final end = controller.sleepEndClock;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -709,14 +698,10 @@ class _NoNightCard extends StatelessWidget {
     final td = context.td;
     final start = controller.sleepStartClock;
     final end = controller.sleepEndClock;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -798,17 +783,12 @@ class _FailedHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
-    return Container(
-      padding: const EdgeInsets.symmetric(
+    return const TdCard(
+      padding: EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
       ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
-      child: const Column(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp6,
@@ -862,14 +842,10 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -912,14 +888,10 @@ class _HeroSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -942,14 +914,10 @@ class _ChartSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

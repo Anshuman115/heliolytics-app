@@ -401,16 +401,12 @@ class _BandCard extends StatelessWidget {
         controller.highBpm.value > 0;
     final min = controller.bandMin;
     final max = controller.bandMax;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp18,
         TdSize.sp20,
         TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -585,20 +581,15 @@ class _ThresholdsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final reading = state == StrapHrAlertsPageState.reading;
     final failed = state == StrapHrAlertsPageState.readFailed;
     final offline = state == StrapHrAlertsPageState.strapOffline;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp16,
         TdSize.sp20,
         TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -853,14 +844,10 @@ class _MeasuringCard extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: offline ? null : controller.openInterval,
-        child: Container(
+        child: TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp14,
             horizontal: TdSize.sp18,
-          ),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Row(
             spacing: TdSize.sp10,
@@ -904,14 +891,10 @@ class _IrregularRhythmCard extends StatelessWidget {
     final colors = context.td;
     final row = controller.afRowState;
     final sending = row == AfRowState.sending;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp6,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),

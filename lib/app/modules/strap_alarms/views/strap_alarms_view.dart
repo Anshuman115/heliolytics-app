@@ -367,16 +367,12 @@ class _Card extends StatelessWidget {
     final failed = state == StrapAlarmsPageState.readFailed;
     final empty = state == StrapAlarmsPageState.empty;
     final offline = state == StrapAlarmsPageState.strapOffline;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp18,
         TdSize.sp20,
         TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1043,13 +1039,9 @@ class _DeleteAllDialog extends StatelessWidget {
           ),
         ),
         Center(
-          child: Container(
+          child: TdCard(
             width: 320,
             padding: const EdgeInsets.all(TdSize.sp22),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
-            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

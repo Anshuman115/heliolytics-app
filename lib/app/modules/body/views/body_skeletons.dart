@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 
 /// The loading state: the OpenPencil's grey blocks where the hero, the vitals, the
 /// chart and the baseline card will be.
@@ -60,13 +61,9 @@ class BodySkeletons extends StatelessWidget {
         vertical: TdSize.sp14,
       ),
       double spacing = TdSize.sp8,
-    }) => Container(
+    }) => TdCard(
       height: height,
       padding: padding,
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: spacing,

@@ -360,12 +360,8 @@ class _FailedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.all(TdSize.sp18),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp10,

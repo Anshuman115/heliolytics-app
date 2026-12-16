@@ -237,18 +237,13 @@ class _AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
+    return TdCard(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp16,
         TdSize.sp6,
         TdSize.sp16,
         TdSize.sp6,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -361,13 +356,9 @@ class _CreditsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       width: double.infinity,
       padding: const EdgeInsets.all(TdSize.sp14),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp6,

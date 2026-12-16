@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_button.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
@@ -235,14 +236,10 @@ class _TimelineCard extends StatelessWidget {
       PatternPageState.testing => BandAlertPatternsCopy.timelinePlaying,
       _ => BandAlertPatternsCopy.timelineSummary(totalMs, controller.pairCount),
     };
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp13,
         horizontal: TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -459,14 +456,10 @@ class _PairsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final dimmed = state == PatternPageState.testing;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp13,
         horizontal: TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

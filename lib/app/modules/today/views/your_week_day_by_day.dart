@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/modules/today/controllers/your_week_controller.dart';
@@ -63,14 +64,10 @@ class YourWeekDayByDay extends StatelessWidget {
             ),
           ),
         ),
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp2,
             horizontal: _cardPadding,
-          ),
-          decoration: BoxDecoration(
-            color: td.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             children: [

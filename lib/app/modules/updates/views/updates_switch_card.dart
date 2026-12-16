@@ -28,11 +28,7 @@ class UpdatesSwitchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final openReleasePage = onReleasePage;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp4,
         horizontal: TdSize.sp18,

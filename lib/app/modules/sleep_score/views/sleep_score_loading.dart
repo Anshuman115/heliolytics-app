@@ -30,14 +30,10 @@ class SleepScoreLoading extends StatelessWidget {
             ],
           ),
         ),
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp18,
             horizontal: TdSize.sp20,
-          ),
-          decoration: BoxDecoration(
-            color: td.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

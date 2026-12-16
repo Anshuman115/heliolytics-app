@@ -331,12 +331,8 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = controller.targetMin;
     final goal = controller.targetSource == SleepTargetSource.goal;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         children: [
           _PlanRow(
@@ -442,18 +438,13 @@ class _WakeTimesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final days = controller.planDays;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -578,19 +569,14 @@ class _WeekCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final nights = controller.weekNights;
     final total = nights.length;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -679,16 +665,12 @@ class _PreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final need = controller.needMin;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp18,
         TdSize.sp20,
         TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -824,16 +806,12 @@ class _LearningCard extends StatelessWidget {
     final td = context.td;
     final grid = controller.learningGrid;
     final today = controller.learningTodayCell;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp18,
         TdSize.sp20,
         21,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -904,18 +882,13 @@ class _EstimateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final need = controller.needMin;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp18,
         TdSize.sp20,
         TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -980,14 +953,7 @@ class _Loading extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: Container(
-              width: 240,
-              height: 84,
-              decoration: BoxDecoration(
-                color: td.well,
-                borderRadius: BorderRadius.circular(TdSize.rCard),
-              ),
-            ),
+            child: TdCard(width: 240, height: 84, color: td.well),
           ),
           Align(
             alignment: Alignment.centerLeft,
@@ -1000,14 +966,10 @@ class _Loading extends StatelessWidget {
               ),
             ),
           ),
-          Container(
+          TdCard(
             padding: const EdgeInsets.symmetric(
               horizontal: TdSize.sp20,
               vertical: TdSize.sp18,
-            ),
-            decoration: BoxDecoration(
-              color: td.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
             child: Column(
               spacing: TdSize.sp16,

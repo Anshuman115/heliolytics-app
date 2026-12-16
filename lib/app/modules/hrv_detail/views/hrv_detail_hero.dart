@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/hrv_detail/controllers/hrv_detail_controller.dart';
 import 'package:heliolytics/app/modules/hrv_detail/views/hrv_detail_chart.dart';
@@ -19,20 +20,15 @@ class HrvHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final state = controller.pageState;
     final offline = state == HrvDetailPageState.offline;
     final failed = state == HrvDetailPageState.failed;
     return Opacity(
       opacity: offline ? 0.7 : (failed ? 0.8 : 1),
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.symmetric(
           horizontal: TdSize.sp20,
           vertical: TdSize.sp16,
-        ),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

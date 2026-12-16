@@ -193,16 +193,12 @@ class _QuietCard extends StatelessWidget {
     final colors = context.td;
     final on = controller.quietOn.value;
     final invalid = state == PhoneAlertPageState.quietWindowInvalid;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp16,
         TdSize.sp20,
         TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -428,16 +424,12 @@ class _CallsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final callsToo = controller.callsToo.value;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp6,
         TdSize.sp20,
         TdSize.sp6,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: SizedBox(
         height: 59,
@@ -667,17 +659,13 @@ class _Loading extends StatelessWidget {
       required double height,
       required List<Widget> children,
       double spacing = TdSize.sp12,
-    }) => Container(
+    }) => TdCard(
       height: height,
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

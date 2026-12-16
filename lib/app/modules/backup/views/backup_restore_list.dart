@@ -23,7 +23,6 @@ class BackupRestoreList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final copies = controller.copies.take(listedCopies).toList();
     final picked = controller.pickingFile.value;
     return TdScreen(
@@ -38,14 +37,10 @@ class BackupRestoreList extends StatelessWidget {
             chip: BackupCopy.copies,
             sub: BackupCopy.subOnThisPhone,
           ),
-          Container(
+          TdCard(
             padding: const EdgeInsets.symmetric(
               vertical: TdSize.sp4,
               horizontal: TdSize.sp18,
-            ),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
             child: Column(
               children: [

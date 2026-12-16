@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
@@ -29,15 +30,11 @@ class LiveDistanceMapHint extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: controller.toggleMap,
-      child: Container(
+      child: TdCard(
         height: 80,
         padding: const EdgeInsets.symmetric(
           horizontal: TdSize.sp14,
           vertical: TdSize.sp12,
-        ),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
         ),
         child: Row(
           spacing: TdSize.sp14,

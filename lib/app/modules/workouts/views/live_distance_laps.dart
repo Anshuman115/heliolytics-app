@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_distance_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_distance_copy.dart';
 
@@ -34,15 +35,11 @@ class LiveDistanceLaps extends StatelessWidget {
     final fastest = seconds.reduce((a, b) => a < b ? a : b);
     final slowest = seconds.reduce((a, b) => a > b ? a : b);
     final newest = rows.isEmpty ? null : rows.last.n;
-    return Container(
+    return TdCard(
       height: 126,
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

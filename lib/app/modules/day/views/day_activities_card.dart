@@ -23,14 +23,10 @@ class DayActivitiesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final rows = controller.activityRows;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp18,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

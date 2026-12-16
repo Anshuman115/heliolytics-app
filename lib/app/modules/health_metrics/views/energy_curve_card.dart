@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_signal.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
@@ -38,14 +39,10 @@ class EnergyCurveCard extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.symmetric(
           vertical: TdSize.sp14,
           horizontal: TdSize.sp20,
-        ),
-        decoration: BoxDecoration(
-          color: td.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

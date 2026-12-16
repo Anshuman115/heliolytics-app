@@ -23,14 +23,10 @@ class YouMenuCard extends StatelessWidget {
     final colors = context.td;
     final band = _bandStatus(colors);
     final keyMissing = controller.authKeySaved.value == false;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
         vertical: TdSize.sp2,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         children: [

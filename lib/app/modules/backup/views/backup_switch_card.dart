@@ -27,14 +27,10 @@ class BackupSwitchCard extends StatelessWidget {
     final colors = context.td;
     final folder = controller.folder;
     final hasFolder = controller.hasFolder;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp4,
         horizontal: TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         children: [

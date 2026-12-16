@@ -27,12 +27,8 @@ class DayErrorContent extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: TdSize.sp10,
       children: [
-        Container(
+        TdCard(
           padding: const EdgeInsets.all(TdSize.sp20),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp12,
@@ -82,16 +78,12 @@ class DayErrorContent extends StatelessWidget {
             ],
           ),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(
+        const TdCard(
+          padding: EdgeInsets.symmetric(
             horizontal: TdSize.sp18,
             vertical: TdSize.sp16,
           ),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
-          ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [

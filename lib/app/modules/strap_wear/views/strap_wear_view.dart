@@ -123,12 +123,9 @@ class _Hero extends StatelessWidget {
     final loading = state == StrapWearPageState.loading;
     final away = state == StrapWearPageState.strapAway;
     final chip = _chip();
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      decoration: BoxDecoration(
-        color: colors.ink,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
+      color: colors.ink,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -358,12 +355,8 @@ class _TodayCard extends StatelessWidget {
         : state == StrapWearPageState.noData
         ? StrapWearCopy.noWearData
         : StrapWearCopy.wornLine(controller.shownWornMin);
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -564,12 +557,8 @@ class _WeekCard extends StatelessWidget {
       for (var offset = 6; offset >= 0; offset--)
         shiftDayKey(todayKey, -offset),
     ];
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -671,14 +660,10 @@ class _OffBodySetting extends StatelessWidget {
       StrapWearPageState.offWrist => null,
       _ => StrapWearCopy.strapBuzzesWhenRemoved,
     };
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: 20,
         vertical: TdSize.sp12,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         children: [

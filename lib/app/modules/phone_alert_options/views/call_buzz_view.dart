@@ -154,16 +154,12 @@ class _IncomingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp6,
         TdSize.sp20,
         TdSize.sp6,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: SizedBox(
         height: 59,
@@ -229,16 +225,12 @@ class _StyleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final pulsed = controller.callPulsed.value;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -329,16 +321,12 @@ class _LengthCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp6,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -481,13 +469,9 @@ class _CallLoading extends StatelessWidget {
         bar(230, 56, TdSize.rTile),
         bar(150, 24, TdSize.rLg),
         const SizedBox(height: TdSize.sp12),
-        Container(
+        TdCard(
           height: 58,
           padding: const EdgeInsets.all(TdSize.sp14),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
-          ),
           child: Row(
             children: [
               bar(150, 18, TdSize.rPill),

@@ -145,12 +145,8 @@ class _ListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final items = controller.items;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: items.isEmpty
           ? const _EmptyCard()
           : Column(

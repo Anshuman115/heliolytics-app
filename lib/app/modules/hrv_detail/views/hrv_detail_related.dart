@@ -36,14 +36,10 @@ class HrvRelatedRows extends StatelessWidget {
             state == HrvDetailPageState.failed
         ? null
         : controller.stripBand(dayKey);
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp10,
         horizontal: TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

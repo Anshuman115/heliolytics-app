@@ -28,15 +28,12 @@ class YouProfileHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final empty = controller.profileEmpty;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
         vertical: TdSize.sp12,
       ),
-      decoration: BoxDecoration(
-        color: colors.ink,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
+      color: colors.ink,
       child: Row(
         spacing: TdSize.sp12,
         children: [

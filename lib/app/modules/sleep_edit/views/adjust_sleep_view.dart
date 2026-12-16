@@ -169,16 +169,12 @@ class _TrimCard extends StatelessWidget {
       height: 14 / TdSize.fsCaption,
       color: colors.mut,
     );
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp16,
         TdSize.sp20,
         TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
