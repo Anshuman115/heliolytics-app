@@ -2,20 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [upgrades-v4, v7, main]
   pull_request:
-    branches: [upgrades-v4, v7, main]
-  # The goldens are rendered by the engine of the machine that compares them,
-  # so the masters in test/app/core/components/goldens/ci and the views'
-  # goldens/ci folders are generated on the Linux image this workflow runs.
-  # Dispatch the branch with component-goldens on, download the artifact, and
-  # commit the images; the test step is skipped on such a run.
-  workflow_dispatch:
-    inputs:
-      component-goldens:
-        description: Regenerate the component, strap, Ready and Today view goldens on Linux and upload them
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -48,28 +35,7 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
-      - name: Regenerate component and view goldens
-        if: github.event_name == 'workflow_dispatch' && inputs.component-goldens
-        run: >-
-          flutter test --update-goldens test/app/core/components
-          test/app/modules/strap/views/strap_golden_test.dart
-          test/app/modules/workouts/views/ready_golden_test.dart
-          test/app/modules/today/views/today_golden_test.dart
-
-      - name: Upload component goldens
-        if: github.event_name == 'workflow_dispatch' && inputs.component-goldens
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        with:
-          name: component-goldens
-          path: |
-            test/app/core/components/goldens/ci
-            test/app/modules/workouts/views/goldens/ci
-            test/app/modules/strap/views/goldens/ci
-            test/app/modules/today/views/goldens/ci
-          if-no-files-found: error
-
       - name: Test
-        if: github.event_name != 'workflow_dispatch' || !inputs.component-goldens
         run: flutter test
 
       - name: Upload golden failures
