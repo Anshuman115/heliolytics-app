@@ -358,6 +358,20 @@ void main() {
     expect(h.band.snapshot.value.isConnected, isFalse);
   });
 
+  test('an unexpected failure ends the read in the error phase', () async {
+    final (h, _, _) = await harness(
+      TestBandSession(() => throw StateError('connect crashed')),
+    );
+
+    await h.health.load();
+
+    final state = h.health.state.value;
+    expect(state.phase, StrapHealthConfigPhase.error);
+    expect(state.isBusy, isFalse);
+    expect(state.error, isNotNull);
+    expect(h.band.snapshot.value.activeOp, BandSessionOp.none);
+  });
+
   test('blocked lane saves nothing', () async {
     final port = FakeHealthPort([]);
     final session = TestBandSession(() => HealthBandLink(port));

@@ -119,6 +119,9 @@ class StrapHealthConfigService extends GetxService {
     } on HealthConfigError catch (error) {
       _showError(error);
       rethrow;
+    } catch (error) {
+      _showUnexpected(error);
+      rethrow;
     }
   }
 
@@ -211,7 +214,20 @@ class StrapHealthConfigService extends GetxService {
       );
     } on HealthConfigError catch (error) {
       _showError(error);
+    } catch (error) {
+      _showUnexpected(error);
     }
+  }
+
+  /// Any other failure still ends the read: a phase left at loading would
+  /// draw the settings card as a skeleton for good.
+  void _showUnexpected(Object error) {
+    _log('health settings failed: $error');
+    state.value = state.value.copyWith(
+      phase: StrapHealthConfigPhase.error,
+      error: 'Could not read the strap settings.',
+      clearConfig: true,
+    );
   }
 
   void _showError(HealthConfigError error) {
