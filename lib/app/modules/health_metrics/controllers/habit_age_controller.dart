@@ -11,13 +11,12 @@ import 'package:heliolytics/app/core/utils/age.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/habit_age_week.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The Habit Age page states Pen draws (`health-metrics/habit-age`).
+/// The Habit Age page states OpenPencil draws (`health-metrics/habit-age`).
 enum HabitAgePageState {
   loading,
   failed,
@@ -85,7 +84,7 @@ class HabitAgeController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then the reason the server withheld the estimate,
   /// then the estimate itself.
   HabitAgePageState get pageState {
@@ -93,7 +92,6 @@ class HabitAgeController extends GetxController {
       case LoadStatus.loading:
         return HabitAgePageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return HabitAgePageState.failed;
       case LoadStatus.ready:
         break;
@@ -215,11 +213,6 @@ class HabitAgeController extends GetxController {
       if (generation != _generation) return;
       habitAge.value = week;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;

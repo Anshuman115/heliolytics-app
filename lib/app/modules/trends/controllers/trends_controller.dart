@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -11,11 +13,13 @@ import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
 /// The metric rows this module owns.
 enum TrendsMetric {
@@ -60,10 +64,10 @@ enum TrendsMetric {
   };
 }
 
-/// The Pen state the screen shows, derived from the selection, the load state
+/// The OpenPencil state the screen shows, derived from the selection, the load state
 /// and the loaded data.
 ///
-/// The Recovery year frame has its own five states, named after its Pen
+/// The Recovery year frame has its own five states, named after its OpenPencil
 /// frames: [recoveryYear] (0 Y view), [recoverySparseYear] (1 sparse year),
 /// [recoveryYearLoading] (2 loading), [recoveryYearFailed] (3 failed) and
 /// [recoveryYearOffline] (4 offline).
@@ -143,7 +147,6 @@ enum TrendsScreenState {
   unknownMetric,
   loading,
   failed,
-  notConfigured,
 }
 
 /// The pill beside the day on the shared Trends frames.
@@ -156,22 +159,25 @@ enum MetricPill { good, normal, low, high }
 /// Controller for Trends · Recovery, Sleep and Stress.
 ///
 /// It owns the selection, the load state and the loaded numbers. Labels,
-/// units, notes and other Pen copy live in the views.
+/// units, notes and other OpenPencil copy live in the views.
 class TrendsController extends GetxController {
   TrendsController(
     this._service, {
     required NotesService notes,
-    String Function()? today,
+    required TodayDayKeyService dayKeys,
     this.initialMetric,
     this.initialDay,
     YourNormalService? normal,
     ConnectivityState? connectivity,
+    SyncOrchestratorService? sync,
   }) : _notes = notes,
        _normal = normal,
        _connectivity = connectivity,
-       _today = today ?? todayDayKey {
+       _sync = sync,
+       _dayKeys = dayKeys {
+    _lastToday = _dayKeys.today.value;
     dayKey.value = (initialDay == null || initialDay!.isEmpty)
-        ? _today()
+        ? _lastToday
         : initialDay!;
   }
 
@@ -179,7 +185,17 @@ class TrendsController extends GetxController {
   final NotesService _notes;
   final YourNormalService? _normal;
   final ConnectivityState? _connectivity;
-  final String Function() _today;
+  final SyncOrchestratorService? _sync;
+  final TodayDayKeyService _dayKeys;
+
+  /// Today when the page last looked; a page on that day follows it to the
+  /// next.
+  late String _lastToday;
+  Worker? _newDay;
+
+  /// Reloads the page when an upload is accepted. The tab is built at launch,
+  /// so without this it keeps the days it read before the sync.
+  Worker? _uploaded;
 
   /// The metric name a link asked for, if it named one.
   final String? initialMetric;
@@ -258,11 +274,14 @@ class TrendsController extends GetxController {
 
   int _request = 0;
 
-  bool get isToday => dayKey.value == _today();
+  bool get isToday => dayKey.value == _dayKeys.today.value;
 
   @override
   void onInit() {
     super.onInit();
+    _newDay = ever<String>(_dayKeys.today, _onNewDay);
+    final sync = _sync;
+    if (sync != null) _uploaded = ever<SyncRunSnapshot>(sync.run, _onSyncRun);
     final requested = initialMetric;
     if (requested != null) {
       final resolved = TrendsMetric.fromLinkId(requested);
@@ -273,6 +292,30 @@ class TrendsController extends GetxController {
       metric.value = resolved;
     }
     load();
+  }
+
+  @override
+  void onClose() {
+    _newDay?.dispose();
+    _uploaded?.dispose();
+    super.onClose();
+  }
+
+  /// A run that uploaded new data moves what every frame reads, so the page
+  /// reads it again. A run with nothing new leaves the page as it is.
+  void _onSyncRun(SyncRunSnapshot run) {
+    if (!run.hasEnded || run.outcome is! SyncAccepted) return;
+    if (!unknownMetric.value) unawaited(load());
+  }
+
+  /// A new IST day: a page on the old today moves to the new one and reloads;
+  /// a page on a past day stays on it.
+  void _onNewDay(String newToday) {
+    final followedToday = dayKey.value == _lastToday;
+    _lastToday = newToday;
+    if (!followedToday) return;
+    dayKey.value = newToday;
+    if (!unknownMetric.value) unawaited(load());
   }
 
   /// Leaves the unknown-metric state for the default Day frame.
@@ -571,17 +614,6 @@ class TrendsController extends GetxController {
       if (request != _request) return;
       if (loadsTrend) trendStatus.value = LoadStatus.ready;
       status.value = LoadStatus.ready;
-    } on ApiNotConfigured {
-      if (request == _request) {
-        if (isYear) {
-          status.value = LoadStatus.notConfigured;
-          yearStatus.value = LoadStatus.notConfigured;
-        } else if (loadsTrend) {
-          trendStatus.value = LoadStatus.notConfigured;
-        } else {
-          status.value = LoadStatus.notConfigured;
-        }
-      }
     } catch (_) {
       if (request == _request) {
         if (isYear) {
@@ -684,7 +716,7 @@ class TrendsController extends GetxController {
   }
 
   /// Opens or closes the HRV measures row. The HRV chip's second tap is the
-  /// entry, since the Pen draws no separate control.
+  /// entry, since the OpenPencil draws no separate control.
   Future<void> toggleHrvMeasures() async {
     if (metric.value != TrendsMetric.hrv) return;
     if (measuresVisible.value) {
@@ -742,7 +774,6 @@ class TrendsController extends GetxController {
         case LoadStatus.loading:
           return TrendsScreenState.recoveryYearLoading;
         case LoadStatus.failed:
-        case LoadStatus.notConfigured:
           return TrendsScreenState.recoveryYearFailed;
         case LoadStatus.ready:
           break;
@@ -757,8 +788,6 @@ class TrendsController extends GetxController {
         return TrendsScreenState.loading;
       case LoadStatus.failed:
         return TrendsScreenState.failed;
-      case LoadStatus.notConfigured:
-        return TrendsScreenState.notConfigured;
       case LoadStatus.ready:
         break;
     }
@@ -773,7 +802,6 @@ class TrendsController extends GetxController {
         case LoadStatus.loading:
           return TrendsScreenState.trendLoading;
         case LoadStatus.failed:
-        case LoadStatus.notConfigured:
           return TrendsScreenState.trendError;
         case LoadStatus.ready:
           break;

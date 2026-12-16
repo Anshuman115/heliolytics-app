@@ -28,15 +28,26 @@ class WakeBuzzView extends GetView<WakeBuzzController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [
-              _Header(
-                showRemove:
-                    state == WakeBuzzPageState.on ||
-                    state == WakeBuzzPageState.strapLost,
-                onRemove: controller.removeAlarm,
+              TdBackBar(
+                title: WakeBuzzCopy.title,
+                actions: [
+                  if (state == WakeBuzzPageState.on ||
+                      state == WakeBuzzPageState.strapLost)
+                    TdIconButton(
+                      icon: TdIcons.trash2,
+                      iconSize: 17,
+                      onPressed: controller.removeAlarm,
+                    ),
+                ],
               ),
               _Hero(controller: controller, state: state),
               if (lost) const _StrapLostBanner(),
-              _SwitchRow(controller: controller),
+              TdSwitchRow(
+                title: WakeBuzzCopy.switchTitle,
+                subtitle: WakeBuzzCopy.switchSub,
+                value: controller.enabled.value,
+                onChanged: controller.setEnabled,
+              ),
               Opacity(
                 opacity: state == WakeBuzzPageState.off ? 0.55 : 1,
                 child: _AlarmCard(controller: controller),
@@ -49,75 +60,6 @@ class WakeBuzzView extends GetView<WakeBuzzController> {
           ),
         );
       }),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.showRemove, required this.onRemove});
-
-  final bool showRemove;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          TdSize.sp2,
-          TdSize.sp4,
-          TdSize.sp2,
-          TdSize.sp2,
-        ),
-        child: Row(
-          spacing: TdSize.sp10,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: Get.back<void>,
-              child: Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: td.card,
-                  borderRadius: BorderRadius.circular(TdSize.rButton),
-                ),
-                child: Icon(TdIcons.chevronLeft, size: 18, color: td.ink),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                WakeBuzzCopy.title,
-                maxLines: 1,
-                softWrap: false,
-                style: _sans(
-                  size: TdSize.fsTitle,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
-                ),
-              ),
-            ),
-            if (showRemove)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onRemove,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: td.card,
-                    borderRadius: BorderRadius.circular(TdSize.rButton),
-                  ),
-                  child: Icon(TdIcons.trash2, size: 17, color: td.ink),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -204,58 +146,6 @@ class _StrapLostBanner extends StatelessWidget {
   }
 }
 
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({required this.controller});
-
-  final WakeBuzzController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 39,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: TdSize.sp2,
-          horizontal: TdSize.sp4,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    WakeBuzzCopy.switchTitle,
-                    style: _sans(
-                      size: TdSize.fsTitleSm,
-                      weight: TdWeight.fwBold,
-                      color: td.ink,
-                      height: 20 / TdSize.fsTitleSm,
-                    ),
-                  ),
-                  Text(
-                    WakeBuzzCopy.switchSub,
-                    style: _sans(
-                      size: TdSize.fsSm,
-                      color: td.mut,
-                      height: 15 / TdSize.fsSm,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TdToggle(
-              value: controller.enabled.value,
-              onChanged: controller.setEnabled,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _AlarmCard extends StatelessWidget {
   const _AlarmCard({required this.controller});
 
@@ -266,14 +156,10 @@ class _AlarmCard extends StatelessWidget {
     final td = context.td;
     final days = controller.days;
     final pattern = controller.pattern.value;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

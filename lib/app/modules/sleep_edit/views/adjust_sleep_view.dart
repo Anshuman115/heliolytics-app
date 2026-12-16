@@ -8,7 +8,6 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/sleep_edit/controllers/adjust_sleep_controller.dart';
-import 'package:heliolytics/app/modules/sleep_edit/views/sleep_back_bar.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/sleep_edit_copy.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/sleep_trim_bar.dart';
 
@@ -30,7 +29,7 @@ class AdjustSleepView extends GetView<AdjustSleepController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            SleepBackBar(
+            TdBackBar(
               title: controller.nap
                   ? SleepEditCopy.napTimes
                   : SleepEditCopy.sleepTimes,
@@ -169,16 +168,12 @@ class _TrimCard extends StatelessWidget {
       height: 14 / TdSize.fsCaption,
       color: colors.mut,
     );
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp16,
         TdSize.sp20,
         TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -433,18 +428,14 @@ class _Loading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    Widget block(double height, [double radius = TdSize.rCard]) => Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-    );
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
-      children: [block(72, TdSize.rXl), block(273), block(66, TdSize.rButton)],
+      children: [
+        TdSkeleton(height: 72, radius: TdSize.rXl),
+        TdSkeleton(height: 273, radius: TdSize.rCard),
+        TdSkeleton(height: 66, radius: TdSize.rButton),
+      ],
     );
   }
 }

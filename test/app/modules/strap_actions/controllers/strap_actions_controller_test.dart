@@ -1,0 +1,393 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/strap_restart.dart';
+import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/modules/strap_actions/controllers/strap_actions_controller.dart';
+
+import '../../../../support/getx_test_helpers.dart';
+import '../strap_actions_test_support.dart';
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(BandSessionOp.none);
+  });
+
+  tearDown(resetGetx);
+
+  group('state', () {
+    test(
+      'manage when the strap is linked and the background link is on',
+      () async {
+        final fixture = StrapActionsFixture();
+        final controller = await fixture.putAndLoad();
+
+        expect(controller.state, StrapActionsPageState.manage);
+        expect(controller.strapLabel.value, 'HELIO ..A3F2');
+        expect(controller.batteryPercent, 84);
+      },
+    );
+
+    test('backgroundConnection when the background link is off', () async {
+      final fixture = StrapActionsFixture(
+        backgroundState: backgroundValues(linked: false),
+      );
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapActionsPageState.backgroundConnection);
+    });
+
+    test('backgroundUnsupported when the phone cannot keep the link', () async {
+      final fixture = StrapActionsFixture(
+        backgroundState: backgroundValues(supported: false, linked: false),
+      );
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapActionsPageState.backgroundUnsupported);
+    });
+
+    test('strapNotConnected when the link is down', () async {
+      final fixture = StrapActionsFixture(bandState: unlinked);
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.state, StrapActionsPageState.strapNotConnected);
+    });
+
+    test('reconnecting while the link attempt retries', () async {
+      final fixture = StrapActionsFixture(
+        bandState: const BandSessionSnapshot(
+          linkState: BandLinkState.connecting,
+        ),
+        phase: BandConnectPhase.retrying,
+      );
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.retrying, isTrue);
+      expect(controller.state, StrapActionsPageState.reconnecting);
+    });
+
+    test('restarting while a restart runs, then manage again', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+      final gate = Completer<void>();
+      when(() => fixture.band.open(any())).thenAnswer((_) async {
+        await gate.future;
+        return fixture.lease;
+      });
+
+      final call = controller.restart();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.state, StrapActionsPageState.restarting);
+      expect(controller.restartBackInSeconds.value, 30);
+
+      gate.complete();
+      await call;
+      expect(controller.state, StrapActionsPageState.manage);
+    });
+
+    test('restartFailed after a failed restart', () async {
+      final fixture = StrapActionsFixture(restartFails: true);
+      final controller = await fixture.putAndLoad();
+
+      await controller.restart();
+
+      expect(controller.state, StrapActionsPageState.restartFailed);
+      expect(controller.notice.value, StrapActionsNotice.restartFailed);
+    });
+
+    test('a dialog opens by a call, not by data', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+
+      controller.openForgetConfirm();
+      expect(controller.dialog.value, StrapActionsPageState.forgetConfirm);
+
+      controller.closeDialog();
+      expect(controller.dialog.value, isNull);
+    });
+  });
+
+  group('load', () {
+    test(
+      'keeps the last values and reports failed when a read throws',
+      () async {
+        final fixture = StrapActionsFixture(initialLastSyncAt: actionsNow);
+        final controller = await fixture.putAndLoad();
+        expect(controller.sinceLastSync, Duration.zero);
+
+        fixture.backgroundFails = true;
+        await controller.load();
+
+        expect(controller.status.value, LoadStatus.failed);
+        expect(controller.strapLabel.value, 'HELIO ..A3F2');
+      },
+    );
+
+    test('a reply from an older load never replaces a newer one', () async {
+      final gate = Completer<void>();
+      var reads = 0;
+      final fixture = StrapActionsFixture();
+      final controller = fixture.put();
+      when(() => fixture.band.savedStrapName()).thenAnswer((_) async {
+        reads++;
+        if (reads == 1) {
+          await gate.future;
+          return 'OLD';
+        }
+        return 'NEW';
+      });
+
+      final first = controller.load();
+      final second = controller.load();
+      await second;
+      gate.complete();
+      await first;
+
+      expect(controller.strapLabel.value, 'NEW ..A3F2');
+    });
+  });
+
+  group('load', () {
+    test('load reads the restart time and never restarts', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+
+      verify(() => fixture.restart.read()).called(1);
+      verifyNever(() => fixture.restart.restart());
+
+      expect(controller.restartBackInSeconds.value, 30);
+    });
+
+    test('a failed restart time read leaves it out, not the page', () async {
+      final fixture = StrapActionsFixture(restartFails: true);
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.restartBackInSeconds.value, isNull);
+      expect(controller.state, StrapActionsPageState.manage);
+    });
+  });
+
+  group('battery settings', () {
+    test('opens the phone settings once for two taps', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+      final gate = Completer<void>();
+      when(
+        () => fixture.phone.openBatteryOptimisation(),
+      ).thenAnswer((_) => gate.future);
+
+      final first = controller.openBatterySettings();
+      final second = controller.openBatterySettings();
+      gate.complete();
+      await Future.wait([first, second]);
+
+      verify(() => fixture.phone.openBatteryOptimisation()).called(1);
+    });
+
+    test('a failure keeps the page', () async {
+      final fixture = StrapActionsFixture(batterySettingsFail: true);
+      final controller = await fixture.putAndLoad();
+
+      await controller.openBatterySettings();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.notice.value, isNull);
+    });
+  });
+
+  group('restart', () {
+    test('sends nothing to the strap, then reconnects once', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+
+      await controller.restart();
+
+      verifyInOrder([
+        () => fixture.restart.restart(),
+        () => fixture.band.open(BandSessionOp.sync),
+        () => fixture.lease.release(),
+      ]);
+      verifyNever(() => fixture.band.disconnect());
+      expect(controller.restarting.value, isFalse);
+      expect(controller.restartFailed.value, isFalse);
+      expect(controller.notice.value, isNull);
+    });
+
+    test(
+      'a failed capability read opens no link and sets the notice',
+      () async {
+        final fixture = StrapActionsFixture(restartFails: true);
+        final controller = await fixture.putAndLoad();
+
+        await controller.restart();
+
+        verifyNever(() => fixture.band.open(any()));
+        expect(controller.restarting.value, isFalse);
+        expect(controller.restartFailed.value, isTrue);
+        expect(controller.notice.value, StrapActionsNotice.restartFailed);
+      },
+    );
+
+    test('a failed reconnect after the restart is a failed restart', () async {
+      final fixture = StrapActionsFixture(openFails: true);
+      final controller = await fixture.putAndLoad();
+
+      await controller.restart();
+
+      expect(controller.restartFailed.value, isTrue);
+      expect(controller.connectFailed.value, isFalse);
+      expect(controller.notice.value, StrapActionsNotice.restartFailed);
+    });
+
+    test('retry sends the restart again and clears the failure', () async {
+      final fixture = StrapActionsFixture(restartFails: true);
+      final controller = await fixture.putAndLoad();
+      await controller.restart();
+      expect(controller.restartFailed.value, isTrue);
+
+      fixture.restartFails = false;
+      await controller.restart();
+
+      expect(controller.restartFailed.value, isFalse);
+      expect(controller.notice.value, isNull);
+      expect(controller.state, StrapActionsPageState.manage);
+      verify(() => fixture.restart.restart()).called(2);
+      verify(() => fixture.band.open(BandSessionOp.sync)).called(1);
+    });
+
+    test('a second tap joins the open restart', () async {
+      final gate = Completer<StrapRestart>();
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+      when(() => fixture.restart.restart()).thenAnswer((_) => gate.future);
+
+      final first = controller.restart();
+      final second = controller.restart();
+      expect(identical(first, second), isTrue);
+
+      gate.complete(const StrapRestart(backInSeconds: 30));
+      await first;
+      verify(() => fixture.restart.restart()).called(1);
+      verify(() => fixture.band.open(BandSessionOp.sync)).called(1);
+    });
+  });
+
+  group('writes', () {
+    test(
+      'disconnect drops the link and a second tap joins the open call',
+      () async {
+        final gate = Completer<void>();
+        final fixture = StrapActionsFixture();
+        final controller = await fixture.putAndLoad();
+        when(() => fixture.band.disconnect()).thenAnswer((_) async {
+          await gate.future;
+        });
+
+        final first = controller.disconnect();
+        final second = controller.disconnect();
+        expect(identical(first, second), isTrue);
+
+        gate.complete();
+        await first;
+        verify(() => fixture.band.disconnect()).called(1);
+      },
+    );
+
+    test(
+      'a failed disconnect is kept as a notice and the retry is the same call',
+      () async {
+        final fixture = StrapActionsFixture(disconnectFails: true);
+        final controller = await fixture.putAndLoad();
+
+        await controller.disconnect();
+        expect(controller.disconnectFailed.value, isTrue);
+        expect(controller.notice.value, StrapActionsNotice.disconnectFailed);
+
+        fixture.disconnectFails = false;
+        await controller.disconnect();
+        expect(controller.disconnectFailed.value, isFalse);
+        expect(controller.notice.value, isNull);
+      },
+    );
+
+    test('forget clears the saved details on success', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+
+      await controller.forget();
+
+      expect(controller.strapLabel.value, '..');
+      expect(controller.battery.value, isNull);
+      verify(() => fixture.setup.forgetStrap()).called(1);
+    });
+
+    test('a failed forget keeps the saved details', () async {
+      final fixture = StrapActionsFixture(forgetFails: true);
+      final controller = await fixture.putAndLoad();
+
+      await controller.forget();
+
+      expect(controller.forgetFailed.value, isTrue);
+      expect(controller.notice.value, StrapActionsNotice.forgetFailed);
+      expect(controller.strapLabel.value, 'HELIO ..A3F2');
+    });
+
+    test(
+      'the background toggle saves the new value and joins a second tap',
+      () async {
+        final gate = Completer<void>();
+        final fixture = StrapActionsFixture();
+        final controller = await fixture.putAndLoad();
+        when(() => fixture.background.setLinked(any())).thenAnswer((_) async {
+          await gate.future;
+          return backgroundValues(linked: false);
+        });
+
+        final first = controller.setBackgroundLinked(false);
+        final second = controller.setBackgroundLinked(true);
+        expect(identical(first, second), isTrue);
+
+        gate.complete();
+        await first;
+        expect(controller.backgroundLinked, isFalse);
+        verify(() => fixture.background.setLinked(false)).called(1);
+      },
+    );
+
+    test('a failed link toggle keeps the old value', () async {
+      final fixture = StrapActionsFixture();
+      final controller = await fixture.putAndLoad();
+      when(
+        () => fixture.background.setLinked(any()),
+      ).thenThrow(StateError('write'));
+
+      await controller.setBackgroundLinked(false);
+
+      expect(controller.backgroundLinked, isTrue);
+      expect(controller.notice.value, StrapActionsNotice.linkFailed);
+    });
+
+    test(
+      'connect opens one attempt and a failure sets connectFailed',
+      () async {
+        final fixture = StrapActionsFixture(openFails: true);
+        final controller = await fixture.putAndLoad();
+
+        await controller.connect();
+
+        expect(controller.connectFailed.value, isTrue);
+        expect(controller.notice.value, StrapActionsNotice.connectFailed);
+
+        fixture.openFails = false;
+        await controller.connect();
+        expect(controller.connectFailed.value, isFalse);
+        expect(controller.notice.value, isNull);
+        verify(() => fixture.band.open(BandSessionOp.sync)).called(2);
+      },
+    );
+  });
+}

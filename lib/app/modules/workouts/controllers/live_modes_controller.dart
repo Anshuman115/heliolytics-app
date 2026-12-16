@@ -42,7 +42,7 @@ enum LiveMode {
   games,
 }
 
-/// The Live · modes frames Pen draws, highest priority first:
+/// The Live · modes frames OpenPencil draws, highest priority first:
 ///
 /// 1. [strapAway] while the strap is not connected.
 /// 2. [mindBodyDimmed] while a mind and body session has dimmed the screen.
@@ -98,7 +98,7 @@ class LiveModesController extends GetxController {
   /// Seconds one tap on the rest button adds.
   static const int restExtensionSec = 30;
 
-  /// The lowest zone Pen counts as Hard.
+  /// The lowest zone OpenPencil counts as Hard.
   static const int hardZoneLow = 4;
 
   /// The sport this workout records.
@@ -203,7 +203,7 @@ class LiveModesController extends GetxController {
     SportFamily.other => LiveMode.indoorCardio,
   };
 
-  /// The page state Pen names, in the documented priority order.
+  /// The page state OpenPencil names, in the documented priority order.
   LiveModesState get state {
     if (strapAway) return LiveModesState.strapAway;
     switch (mode) {

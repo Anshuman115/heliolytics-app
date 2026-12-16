@@ -22,11 +22,37 @@ class ProfileEditView extends GetView<ProfileEditController> {
     return TdScreen(
       child: Obx(() {
         final state = controller.state;
+        if (state == ProfileEditState.loadFailed) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              const TdBackBar(title: ProfileEditCopy.title),
+              TdLoadFailed(
+                caption: ProfileEditCopy.caption,
+                title: ProfileEditCopy.noProfile,
+                message: ProfileEditCopy.loadFailed,
+                tryAgainLabel: ProfileEditCopy.tryAgain,
+                onTryAgain: controller.load,
+              ),
+              const ProfileExtrasRow(),
+            ],
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const _BackBar(),
+            const TdBackBar(title: ProfileEditCopy.title),
+            if (state == ProfileEditState.offline)
+              TdBanner(
+                icon: TdIcons.cloudOff,
+                title: ProfileEditCopy.offlineTitle,
+                subtitle: ProfileEditCopy.offlineSub,
+                actionLabel: ProfileEditCopy.retry,
+                onAction: controller.load,
+                size: TdBannerSize.offline,
+              ),
             _Hero(
               controller: controller,
               empty: state == ProfileEditState.empty,
@@ -53,6 +79,7 @@ class ProfileEditView extends GetView<ProfileEditController> {
                   ? TdIcons.loader
                   : TdIcons.check,
               disabled: state == ProfileEditState.empty,
+              dimmed: state == ProfileEditState.offline,
               onPressed: controller.save,
             ),
             if (state == ProfileEditState.saved)
@@ -63,61 +90,6 @@ class ProfileEditView extends GetView<ProfileEditController> {
           ],
         );
       }),
-    );
-  }
-}
-
-class _BackBar extends StatelessWidget {
-  const _BackBar();
-
-  static const double _barHeight = 42;
-  static const double _buttonSize = 36;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return SizedBox(
-      height: _barHeight,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          TdSize.sp2,
-          TdSize.sp4,
-          TdSize.sp2,
-          TdSize.sp2,
-        ),
-        child: Row(
-          spacing: TdSize.sp10,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: Get.back<void>,
-              child: Container(
-                width: _buttonSize,
-                height: _buttonSize,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: colors.card,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(TdIcons.chevronLeft, size: 18, color: colors.ink),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                ProfileEditCopy.title,
-                maxLines: 1,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsTitle,
-                  fontWeight: TdWeight.fwBold,
-                  height: 22 / TdSize.fsTitle,
-                  color: colors.ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

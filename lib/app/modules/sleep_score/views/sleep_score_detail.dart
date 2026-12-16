@@ -122,14 +122,10 @@ class _NightCard extends StatelessWidget {
     final wakes = controller.wakeCount;
     final stages = main?.stages ?? const <SleepStagePoint>[];
     final times = controller.wakeTimes.take(4).toList();
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -236,15 +232,10 @@ class _ScaleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp12,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -2,28 +2,24 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
 /// The user's Light, Dark or System appearance choice.
 ///
 /// Screens switch the app theme from [mode]; the choice is stored with the
-/// app's existing key-value store.
+/// settings store.
 class ThemeService extends GetxService {
-  ThemeService(this._store);
+  ThemeService(this._store)
+    : mode = Rx(toThemeMode(_store.getString(storageKey)));
 
-  final AuthKeyStore _store;
+  final SettingsStore _store;
 
   static const String storageKey = 'theme_mode';
 
-  final Rx<ThemeMode> mode = ThemeMode.system.obs;
-
-  Future<ThemeService> init() async {
-    mode.value = toThemeMode(await _store.read(storageKey));
-    return this;
-  }
+  final Rx<ThemeMode> mode;
 
   Future<void> setMode(ThemeMode value) async {
-    await _store.write(storageKey, toStorageValue(value));
+    await _store.set(storageKey, toStorageValue(value));
     mode.value = value;
   }
 

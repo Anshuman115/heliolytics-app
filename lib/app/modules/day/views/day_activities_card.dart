@@ -16,21 +16,17 @@ class DayActivitiesCard extends StatelessWidget {
 
   final DayController controller;
 
-  // Pen draws the empty block 182 px wide; no single token matches.
+  // OpenPencil draws the empty block 182 px wide; no single token matches.
   static const double _emptyWidth = TdSize.sp64 * 2 + TdSize.sp40 + TdSize.sp14;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
     final rows = controller.activityRows;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp18,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

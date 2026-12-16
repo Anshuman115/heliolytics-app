@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -10,41 +9,25 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/app/modules/night/views/night_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/getx_test_helpers.dart';
-
-class _MemoryStore implements AuthKeyStore {
-  final Map<String, String> values = {};
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-}
+import '../../support/setup_state_support.dart';
+import '../../support/test_api_config.dart';
 
 class _StubMetrics extends DailyMetricsService {
-  _StubMetrics() : super(ApiConfigStorage(_MemoryStore()));
+  _StubMetrics() : super(testApiConfig);
 
   final List<String> ranges = [];
 
@@ -59,7 +42,7 @@ class _StubMetrics extends DailyMetricsService {
 }
 
 class _StubSeries extends MetricSeriesService {
-  _StubSeries() : super(ApiConfigStorage(_MemoryStore()));
+  _StubSeries() : super(testApiConfig);
 
   @override
   Future<List<HealthSample>> fetchSeriesForDay(String dayKey) async =>
@@ -67,7 +50,7 @@ class _StubSeries extends MetricSeriesService {
 }
 
 class _StubSleep extends SleepService {
-  _StubSleep({this.session}) : super(ApiConfigStorage(_MemoryStore()));
+  _StubSleep({this.session}) : super(testApiConfig);
 
   final SleepSession? session;
   final List<String> fetched = [];
@@ -82,14 +65,14 @@ class _StubSleep extends SleepService {
 }
 
 class _StubActivities extends ActivitiesService {
-  _StubActivities() : super(ApiConfigStorage(_MemoryStore()));
+  _StubActivities() : super(testApiConfig);
 
   @override
   Future<List<ActivityMetric>> fetchDay(String dayKey) async => const [];
 }
 
 class _StubNotes extends NotesService {
-  _StubNotes() : super(ApiConfigStorage(_MemoryStore()));
+  _StubNotes() : super(testApiConfig);
 
   @override
   Future<DayNotes> fetchDay(String dayKey) async => DayNotes(dayKey: dayKey);
@@ -115,37 +98,31 @@ SleepSession _night() => SleepSession(
   ],
 );
 
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late ProviderContainer container;
   late _StubSleep sleep;
 
   setUp(() {
-    container = ProviderContainer(
-      overrides: [
-        authKeyStatusProvider.overrideWith((ref) async => true),
-        onboardingProvider.overrideWith(_Onboarded.new),
-      ],
-    );
-    Get.put(SetupStateService(container), permanent: true);
+    Get.put(setupStateFor(), permanent: true);
     Get.put<DailyMetricsService>(_StubMetrics());
     Get.put<MetricSeriesService>(_StubSeries());
     sleep = _StubSleep(session: _night());
     Get.put<SleepService>(sleep);
     Get.put<ActivitiesService>(_StubActivities());
+    Get.put(
+      TrendsService(
+        dailyMetrics: Get.find<DailyMetricsService>(),
+        series: Get.find<MetricSeriesService>(),
+        sleep: Get.find<SleepService>(),
+        activities: Get.find<ActivitiesService>(),
+      ),
+    );
     Get.put<NotesService>(_StubNotes());
   });
 
   tearDown(() {
     resetGetx();
-    container.dispose();
   });
 
   testWidgets('the night route opens the page for the day in the path', (

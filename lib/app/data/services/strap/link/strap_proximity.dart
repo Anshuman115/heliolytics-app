@@ -12,7 +12,7 @@ const int proximityWindow = 5;
 
 /// Tracks how close each strap is from its recent advertisement strength.
 ///
-/// Pen draws -48 dBm as near and -82 dBm as far. This tracker uses the
+/// OpenPencil draws -48 dBm as near and -82 dBm as far. This tracker uses the
 /// median of the last [proximityWindow] advertisements to pick one of those
 /// two marks, and it needs [nearEnterDbm] to become near but [farEnterDbm]
 /// to stop being near. That 5 dB gap stops the mark from flickering on a

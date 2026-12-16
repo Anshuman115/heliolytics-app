@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/goals/controllers/badges_controller.dart';
@@ -64,7 +63,7 @@ void main() {
     });
 
     test('a loaded list reads groups', () async {
-      final controller = await loaded(penBadges());
+      final controller = await loaded(openPencilBadges());
 
       expect(controller.state, BadgesPageState.groups);
       expect(controller.loadFailed.value, isFalse);
@@ -73,7 +72,7 @@ void main() {
     test(
       'an earned badge reads badgeSheet and a locked one lockedSheet',
       () async {
-        final controller = await loaded(penBadges());
+        final controller = await loaded(openPencilBadges());
 
         controller.openBadge('activity');
         expect(controller.state, BadgesPageState.badgeSheet);
@@ -88,7 +87,7 @@ void main() {
     );
 
     test('an unknown badge id opens nothing', () async {
-      final controller = await loaded(penBadges());
+      final controller = await loaded(openPencilBadges());
 
       controller.openBadge('nope');
 
@@ -98,7 +97,7 @@ void main() {
     });
 
     test('a failure after a good load keeps the list', () async {
-      final controller = await loaded(penBadges());
+      final controller = await loaded(openPencilBadges());
       when(() => rewardsService.fetchBadges()).thenThrow(
         const ApiException(
           type: ApiFailureType.serverError,
@@ -116,7 +115,7 @@ void main() {
 
   group('counts', () {
     test('hero and group counts come from the list', () async {
-      final controller = await loaded(penBadges());
+      final controller = await loaded(openPencilBadges());
 
       expect(controller.earnedCount, 7);
       expect(controller.totalCount, 10);
@@ -128,7 +127,7 @@ void main() {
       expect(controller.groupTotal(BadgeGroup.streaks), 2);
     });
 
-    test('groups keep only groups with badges, in Pen order', () async {
+    test('groups keep only groups with badges, in OpenPencil order', () async {
       final controller = await loaded(
         Badges(
           badges: [
@@ -148,7 +147,7 @@ void main() {
 
   group('just earned', () {
     test('the first visit ever marks none', () async {
-      final controller = await loaded(penBadges(), lastSeen: null);
+      final controller = await loaded(openPencilBadges(), lastSeen: null);
 
       expect(controller.justEarned, isEmpty);
       expect(controller.toastBadge.value, isNull);
@@ -158,7 +157,7 @@ void main() {
 
     test('an older seen time marks every newer badge, newest first', () async {
       final controller = await loaded(
-        penBadges(),
+        openPencilBadges(),
         lastSeen: DateTime.utc(2026, 9, 2),
       );
 
@@ -176,7 +175,7 @@ void main() {
       'a badge earned exactly at the seen time is not just earned',
       () async {
         final controller = await loaded(
-          penBadges(),
+          openPencilBadges(),
           lastSeen: DateTime.utc(2026, 9, 6),
         );
 
@@ -186,7 +185,7 @@ void main() {
 
     test('a newer seen time marks none', () async {
       final controller = await loaded(
-        penBadges(),
+        openPencilBadges(),
         lastSeen: DateTime.utc(2026, 10, 1),
       );
 
@@ -222,7 +221,7 @@ void main() {
     test('a null seen time reads as the first visit', () async {
       when(
         () => rewardsService.fetchBadges(),
-      ).thenAnswer((_) async => penBadges());
+      ).thenAnswer((_) async => openPencilBadges());
       when(() => seen.read()).thenAnswer((_) async => null);
       final controller = newController();
 
@@ -236,7 +235,7 @@ void main() {
       'dismissing the toast hides it and keeps the just-earned marks',
       () async {
         final controller = await loaded(
-          penBadges(),
+          openPencilBadges(),
           lastSeen: DateTime.utc(2026, 9, 2),
         );
 
@@ -269,7 +268,7 @@ void main() {
     });
 
     test('retry repeats the same read', () async {
-      final controller = await loaded(penBadges());
+      final controller = await loaded(openPencilBadges());
 
       controller.retry();
       await pumpEventQueue();
@@ -277,21 +276,5 @@ void main() {
       verify(() => rewardsService.fetchBadges()).called(2);
       verify(() => seen.read()).called(2);
     });
-  });
-
-  test('a missing configuration with a list keeps the list', () async {
-    final controller = await loaded(penBadges());
-    when(() => rewardsService.fetchBadges()).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/badges',
-      ),
-    );
-
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
-    expect(controller.state, BadgesPageState.groups);
-    expect(controller.earnedCount, 7);
   });
 }

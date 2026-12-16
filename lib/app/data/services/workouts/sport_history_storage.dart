@@ -1,9 +1,8 @@
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/app/data/models/activity_metric.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
 const String sportHistoryStorageKey = 'heliolytics.sport_history';
 
@@ -12,10 +11,10 @@ const String sportHistoryStorageKey = 'heliolytics.sport_history';
 class SportHistoryStorage {
   SportHistoryStorage(this._store);
 
-  final AuthKeyStore _store;
+  final SettingsStore _store;
 
   Future<List<ActivityMetric>?> read() async {
-    final raw = await _store.read(sportHistoryStorageKey);
+    final raw = _store.getString(sportHistoryStorageKey);
     if (raw == null || raw.isEmpty) return null;
     try {
       final rows = jsonDecode(raw) as List;
@@ -29,12 +28,8 @@ class SportHistoryStorage {
     }
   }
 
-  Future<void> save(List<ActivityMetric> rows) => _store.write(
+  Future<void> save(List<ActivityMetric> rows) => _store.set(
     sportHistoryStorageKey,
     jsonEncode([for (final row in rows) row.toJson()]),
   );
 }
-
-final sportHistoryStorageProvider = Provider<SportHistoryStorage>((ref) {
-  return SportHistoryStorage(ref.watch(authKeyStoreProvider));
-});

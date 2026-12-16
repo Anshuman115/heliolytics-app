@@ -91,18 +91,6 @@ void main() {
     expect(controller.nightStatus.value, LoadStatus.failed);
   });
 
-  test('an unconfigured night read is the error state', () async {
-    when(
-      () => trends.sleepDay(sleepEditDayKey),
-    ).thenAnswer((_) async => throw const ApiNotConfigured());
-    final controller = night();
-
-    await controller.load();
-
-    expect(controller.pageState, DeleteSleepState.error);
-    expect(controller.nightStatus.value, LoadStatus.notConfigured);
-  });
-
   test('a delete lands and offers undo', () async {
     final controller = await loadedNight();
     when(() => sleep.deleteSession(sleepEditId)).thenAnswer((_) async {});

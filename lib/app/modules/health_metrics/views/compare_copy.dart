@@ -6,7 +6,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 
-/// Every word and number format on Health metrics › Compare. Pen's frames for
+/// Every word and number format on Health metrics › Compare. OpenPencil's frames for
 /// `health-metrics/compare` carry the text; the controller carries the numbers
 /// and the rules.
 abstract final class CompareCopy {
@@ -84,7 +84,7 @@ abstract final class CompareCopy {
     _ => id,
   };
 
-  /// The chart legend's name, with the unit that clarifies the line. Pen draws
+  /// The chart legend's name, with the unit that clarifies the line. OpenPencil draws
   /// only HRV and Sleep score; the other pairs reuse the picker's words.
   static String legendName(String id) => switch (id) {
     'hrv' => 'HRV ms',

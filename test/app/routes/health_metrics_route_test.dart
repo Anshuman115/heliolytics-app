@@ -1,10 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -19,7 +16,6 @@ import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/night_vitals.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
@@ -29,7 +25,6 @@ import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
@@ -38,12 +33,11 @@ import 'package:heliolytics/app/data/services/health/health_metrics_service.dart
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
@@ -69,16 +63,18 @@ import 'package:heliolytics/app/modules/health_metrics/views/distance_view.dart'
 import 'package:heliolytics/app/modules/health_metrics/views/vo2_max_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
-import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 
+import '../core/support/component_harness.dart';
 import '../../support/getx_test_helpers.dart';
+import '../../support/setup_state_support.dart';
+import '../../support/test_api_config.dart';
+import '../../support/memory_settings.dart';
 
 /// The energy route as GetX sees it: a real service, with the read stubbed.
 class _StubEnergy extends EnergyService {
-  _StubEnergy() : super(ApiConfigStorage(_MemoryStore()));
+  _StubEnergy() : super(testApiConfig);
 
   final List<String> fetched = [];
 
@@ -90,7 +86,7 @@ class _StubEnergy extends EnergyService {
 }
 
 class _StubSteps extends StepsService {
-  _StubSteps() : super(ApiConfigStorage(_MemoryStore()));
+  _StubSteps() : super(testApiConfig);
 
   final List<String> fetched = [];
 
@@ -102,7 +98,7 @@ class _StubSteps extends StepsService {
 }
 
 class _StubHealthMetrics extends HealthMetricsService {
-  _StubHealthMetrics() : super(ApiConfigStorage(_MemoryStore()));
+  _StubHealthMetrics() : super(testApiConfig);
 
   final List<String> fetched = [];
   final List<String> heartFetched = [];
@@ -196,8 +192,8 @@ class _StubHealthMetrics extends HealthMetricsService {
 class _StubProfile extends ProfileService {
   _StubProfile()
     : super(
-        ApiConfigStorage(_MemoryStore()),
-        phone: UserProfileStorage(_MemoryStore()),
+        testApiConfig,
+        phone: UserProfileStorage(testSettings),
       );
 
   @override
@@ -209,7 +205,7 @@ class _StubProfile extends ProfileService {
 }
 
 class _StubActivities extends ActivitiesService {
-  _StubActivities() : super(ApiConfigStorage(_MemoryStore()));
+  _StubActivities() : super(testApiConfig);
 
   @override
   Future<List<ActivityMetric>> fetchDay(String dayKey) async => [
@@ -228,7 +224,7 @@ class _StubActivities extends ActivitiesService {
 }
 
 class _StubNormal extends YourNormalService {
-  _StubNormal() : super(ApiConfigStorage(_MemoryStore()));
+  _StubNormal() : super(testApiConfig);
 
   final List<String> fetched = [];
 
@@ -253,7 +249,7 @@ class _StubNormal extends YourNormalService {
 }
 
 class _StubSleep extends SleepService {
-  _StubSleep() : super(ApiConfigStorage(_MemoryStore()));
+  _StubSleep() : super(testApiConfig);
 
   final List<String> nights = [];
 
@@ -283,7 +279,7 @@ class _StubSleep extends SleepService {
 }
 
 class _StubNotes extends NotesService {
-  _StubNotes() : super(ApiConfigStorage(_MemoryStore()));
+  _StubNotes() : super(testApiConfig);
 
   final List<String> fetched = [];
 
@@ -295,7 +291,7 @@ class _StubNotes extends NotesService {
 }
 
 class _StubMetrics extends DailyMetricsService {
-  _StubMetrics() : super(ApiConfigStorage(_MemoryStore()));
+  _StubMetrics() : super(testApiConfig);
 
   final List<String> fetched = [];
   final List<String> ranges = [];
@@ -337,49 +333,11 @@ class _StubMetrics extends DailyMetricsService {
   }
 }
 
-class _MemoryStore implements AuthKeyStore {
-  final Map<String, String> values = {};
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-}
-
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
-
-Future<void> _loadAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(_loadAppFonts);
+  setUpAll(loadOpenPencilFonts);
 
-  late ProviderContainer container;
   late _StubEnergy energy;
   late _StubHealthMetrics healthMetrics;
   late _StubSteps steps;
@@ -388,13 +346,7 @@ void main() {
   late _StubNormal normal;
 
   setUp(() {
-    container = ProviderContainer(
-      overrides: [
-        authKeyStatusProvider.overrideWith((ref) async => true),
-        onboardingProvider.overrideWith(_Onboarded.new),
-      ],
-    );
-    Get.put(SetupStateService(container), permanent: true);
+    Get.put(setupStateFor(), permanent: true);
     Get.put(ConnectivityState());
     energy = _StubEnergy();
     Get.put<EnergyService>(energy);
@@ -408,9 +360,17 @@ void main() {
     metrics = _StubMetrics();
     Get.put<DailyMetricsService>(metrics);
     Get.put<MetricSeriesService>(
-      MetricSeriesService(ApiConfigStorage(_MemoryStore())),
+      MetricSeriesService(testApiConfig),
     );
     Get.put<ActivitiesService>(_StubActivities());
+    Get.put(
+      TrendsService(
+        dailyMetrics: Get.find<DailyMetricsService>(),
+        series: Get.find<MetricSeriesService>(),
+        sleep: Get.find<SleepService>(),
+        activities: Get.find<ActivitiesService>(),
+      ),
+    );
     Get.put<ProfileService>(_StubProfile());
     normal = _StubNormal();
     Get.put<YourNormalService>(normal);
@@ -418,7 +378,6 @@ void main() {
 
   tearDown(() {
     resetGetx();
-    container.dispose();
   });
 
   Future<void> open(WidgetTester tester) async {

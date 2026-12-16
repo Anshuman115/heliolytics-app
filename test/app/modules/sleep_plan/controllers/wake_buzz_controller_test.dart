@@ -31,7 +31,7 @@ void main() {
     notes = MockNotesService();
     band = MockBandSessionService();
     snapshot = bandSnapshot();
-    settings = await wakeBuzzStorage();
+    settings = wakeBuzzStorage();
     today = sleepToday;
     when(() => sleep.fetchPlan()).thenAnswer((_) async => planFixture());
     when(() => sleep.fetchWakeAlarm()).thenAnswer(
@@ -155,19 +155,6 @@ void main() {
     await page.load();
 
     expect(page.pageState, WakeBuzzPageState.on);
-  });
-
-  test('a not configured plan is the failed state', () async {
-    when(() => sleep.fetchPlan()).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/sleep-plan',
-      ),
-    );
-    final page = controller();
-    await page.load();
-
-    expect(page.pageState, WakeBuzzPageState.failed);
   });
 
   test('following the plan takes the weekend wake on a Saturday', () async {

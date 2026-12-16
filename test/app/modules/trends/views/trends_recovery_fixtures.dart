@@ -13,10 +13,11 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import '../../../../support/fixed_today.dart';
 
 const recoveryDayKey = '2026-11-30';
 
-/// The Pen's hand note line for the Recovery range frames.
+/// The OpenPencil's hand note line for the Recovery range frames.
 const recoveryNotes = DayNotes(
   dayKey: recoveryDayKey,
   notes: {
@@ -40,7 +41,7 @@ MockNotesService notesService([DayNotes? dayNotes]) {
   return service;
 }
 
-/// Puts a controller loaded with the Pen's Recovery sample data.
+/// Puts a controller loaded with the OpenPencil's Recovery sample data.
 ///
 /// The year frame can be drawn sparse, failed or still loading, and its
 /// controller can be told the app is showing a saved copy.
@@ -77,7 +78,7 @@ TrendsController recoveryController(
     service,
     notes: notesService(recoveryNotes),
     connectivity: connectivity,
-    today: () => recoveryDayKey,
+    dayKeys: fixedToday(recoveryDayKey),
   );
   controller.period.value = period;
   Get.put(controller);
@@ -238,7 +239,7 @@ List<TrendPoint> _bucketPoints(String from, List<double> values) => [
     ),
 ];
 
-/// The Pen year frame's 52 weekly averages, read from its bar heights: the
+/// The OpenPencil year frame's 52 weekly averages, read from its bar heights: the
 /// 35 px bar is week 29's 54 and the 126 px bar is week 11's 79.
 const List<double> _yearAverages = [
   61.72, 65.88, 70.03, 74.18, 68.09, 71.97,

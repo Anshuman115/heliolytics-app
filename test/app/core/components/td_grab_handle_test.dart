@@ -7,7 +7,7 @@ void main() {
     'kind bar': () => const TdGrabHandle(),
   });
 
-  penCaptureTests('grab-handle', {
+  openPencilCaptureTests('grab-handle', {
     'kind-bar': () => const TdGrabHandle(),
   });
 }

@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/modules/backup/controllers/backup_controller.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_copy.dart';
-import 'package:heliolytics/app/modules/backup/views/backup_header.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_hero.dart';
 
 /// You and settings › Backup › Restore: the copies on this phone.
@@ -18,12 +17,11 @@ class BackupRestoreList extends StatelessWidget {
 
   final BackupController controller;
 
-  /// Pen draws four copies and the file entry.
+  /// OpenPencil draws four copies and the file entry.
   static const int listedCopies = 4;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final copies = controller.copies.take(listedCopies).toList();
     final picked = controller.pickingFile.value;
     return TdScreen(
@@ -31,21 +29,17 @@ class BackupRestoreList extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          const BackupHeader(title: BackupCopy.restoreTitle),
+          const TdBackBar(title: BackupCopy.restoreTitle),
           BackupHero(
             word: '${controller.copies.length}',
             number: true,
             chip: BackupCopy.copies,
             sub: BackupCopy.subOnThisPhone,
           ),
-          Container(
+          TdCard(
             padding: const EdgeInsets.symmetric(
               vertical: TdSize.sp4,
               horizontal: TdSize.sp18,
-            ),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
             child: Column(
               children: [

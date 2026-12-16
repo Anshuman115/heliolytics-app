@@ -6,6 +6,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/stress/controllers/stress_controller.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_copy.dart';
@@ -24,14 +25,10 @@ class StressHero extends StatelessWidget {
     final latestAt = controller.latestAt;
     final latest = controller.latestValue;
     final zone = controller.latestZone;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

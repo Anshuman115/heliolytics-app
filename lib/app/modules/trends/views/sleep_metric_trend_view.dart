@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
@@ -17,12 +18,12 @@ import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 /// The two rows ticket 045 draws with the sleep-night layout.
 enum SleepMetricKind { sleepHrs, inBed }
 
-/// The Pen W, M and 6M frames draw a hand note below the dots. When the
+/// The OpenPencil W, M and 6M frames draw a hand note below the dots. When the
 /// server has no line for the period, the line's height is kept so the cards
-/// stay where Pen draws them.
+/// stay where OpenPencil draws them.
 const double _rangeNoteSpace = 28;
 
-/// The Pen range frames draw a 112 px bar chart and scale it to ten hours.
+/// The OpenPencil range frames draw a 112 px bar chart and scale it to ten hours.
 const double _barChartHeight = 112;
 const double _barMaxMinutes = 600;
 
@@ -83,15 +84,10 @@ class SleepMetricTrendView extends StatelessWidget {
   }
 
   Widget _dayCard(BuildContext context, SleepMetricDaySummary? day) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: TrendCardHero(
         caption: _isSleep ? 'SLEEP · LAST NIGHT' : 'TIME IN BED · LAST NIGHT',
@@ -147,14 +143,10 @@ class SleepMetricTrendView extends StatelessWidget {
 
   Widget _compareCard(BuildContext context, SleepMetricDaySummary? day) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -267,15 +259,10 @@ class SleepMetricTrendView extends StatelessWidget {
     MetricTrendSummary? trend,
     TrendPeriod period,
   ) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -352,7 +339,7 @@ class SleepMetricTrendView extends StatelessWidget {
     );
   }
 
-  /// The Pen range frames draw every bar in ink except today's accent. The
+  /// The OpenPencil range frames draw every bar in ink except today's accent. The
   /// six-month frame instead matches each bar to its month dot.
   List<Color> _barColors(
     BuildContext context,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
@@ -25,14 +26,10 @@ class SportFamilyExpanded extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final sports = controller.familySports(family);
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -175,9 +172,9 @@ class _SportCell extends StatelessWidget {
                   Icon(TdIcons.mapPin, size: 12, color: colors.mut),
               ],
             ),
-            // Pen sets these names in a 73.5 px box. Flutter's advance for
+            // OpenPencil sets these names in a 73.5 px box. Flutter's advance for
             // "Free training" is a hair wider, so tighten the tracking to keep
-            // the one line Pen draws.
+            // the one line OpenPencil draws.
             Text(
               sport.name,
               maxLines: 2,

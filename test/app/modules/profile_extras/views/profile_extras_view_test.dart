@@ -1,10 +1,8 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,24 +19,6 @@ import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_view
 import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../profile_extras_test_support.dart';
-
-Future<void> _loadAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
 
 Future<ProfileExtrasController> _pump(
   WidgetTester tester,
@@ -62,7 +42,7 @@ Future<ProfileExtrasController> _pump(
 }
 
 void main() {
-  setUpAll(_loadAppFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('a profile with no extras draws the unset frame', (tester) async {
@@ -229,27 +209,68 @@ void main() {
     expect(attempts, 2);
   });
 
-  testWidgets('a failed load draws the banner over the skeleton and reloads', (
+  testWidgets('a failed load draws only the card and Try again reads again', (
     tester,
   ) async {
     final fixture = ProfileExtrasFixture.failed();
     final controller = await _pump(tester, fixture);
 
     expect(controller.state, ProfileExtrasState.failed);
-    expect(find.text(ProfileExtrasCopy.couldNotLoad), findsOneWidget);
-    expect(find.text(ProfileExtrasCopy.checkConnection), findsOneWidget);
-    expect(find.text(ProfileExtrasCopy.subReading), findsOneWidget);
-    expect(find.text(ProfileExtrasCopy.notSet), findsNothing);
+    expect(find.text(ProfileExtrasCopy.title), findsOneWidget);
+    expect(find.text(ProfileExtrasCopy.detailsCaption), findsOneWidget);
+    expect(find.text(ProfileExtrasCopy.notLoaded), findsOneWidget);
+    expect(find.text(ProfileExtrasCopy.loadFailed), findsOneWidget);
+    expect(find.text(ProfileExtrasCopy.tryAgain), findsOneWidget);
+    expect(find.text(ProfileExtrasCopy.activityCaption), findsNothing);
+    expect(find.text(ProfileExtrasCopy.sleepCaption), findsNothing);
+    expect(find.text(ProfileExtrasCopy.save), findsNothing);
 
     when(
       () => fixture.profile.fetchProfile(),
     ).thenAnswer((_) async => const UserProfileDetails());
+    await tester.tap(find.text(ProfileExtrasCopy.tryAgain));
+    await tester.pumpAndSettle();
+
+    expect(controller.state, ProfileExtrasState.view);
+    expect(find.text(ProfileExtrasCopy.loadFailed), findsNothing);
+    expect(find.text(ProfileExtrasCopy.notSet), findsNWidgets(2));
+  });
+
+  testWidgets('the offline frame banners the saved copy and disables Save', (
+    tester,
+  ) async {
+    final fixture = ProfileExtrasFixture.offline();
+    final controller = await _pump(tester, fixture);
+
+    expect(controller.state, ProfileExtrasState.offline);
+    expect(find.text("You're offline"), findsOneWidget);
+    expect(find.text('Showing saved copy'), findsOneWidget);
+    expect(find.text(ProfileExtrasCopy.retry), findsOneWidget);
+    expect(find.text(ProfileExtrasCopy.activityCaption), findsOneWidget);
+    final save = tester.widget<TdButton>(find.byType(TdButton));
+    expect(save.label, ProfileExtrasCopy.save);
+    expect(save.dimmed, isTrue);
+
+    controller.setBetaBlockers(true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(ProfileExtrasCopy.save));
+    await tester.pumpAndSettle();
+
+    verifyNever(
+      () => fixture.profile.submitProfileExtras(
+        activityLevel: any(named: 'activityLevel'),
+        onBetaBlockers: any(named: 'onBetaBlockers'),
+        pregnant: any(named: 'pregnant'),
+        sleepNeedMin: any(named: 'sleepNeedMin'),
+      ),
+    );
+
+    fixture.connectivity.markNetworkReply();
     await tester.tap(find.text(ProfileExtrasCopy.retry));
     await tester.pumpAndSettle();
 
     expect(controller.state, ProfileExtrasState.view);
-    expect(find.text(ProfileExtrasCopy.couldNotLoad), findsNothing);
-    expect(find.text(ProfileExtrasCopy.notSet), findsNWidgets(2));
+    expect(find.text("You're offline"), findsNothing);
   });
 
   testWidgets('the loading frame reads the profile', (tester) async {

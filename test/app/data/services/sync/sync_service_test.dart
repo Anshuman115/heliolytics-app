@@ -5,10 +5,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/core/errors/protocol_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/models/ingest_result.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -62,35 +61,25 @@ void main() {
   });
 
   group('SyncService destination', () {
-    test('is the origin and key fingerprint', () async {
+    test('is the origin and key fingerprint', () {
       final service = _service(_RecordingAdapter(_never));
 
-      final destination = await service.destination();
-
-      expect(destination, startsWith('$_baseUrl\n'));
-      expect(destination, isNot(contains(_apiKey)));
+      expect(service.destination, startsWith('$_baseUrl\n'));
+      expect(service.destination, isNot(contains(_apiKey)));
     });
 
-    test('is null when the Cloud API is not configured', () async {
-      final service = _service(
-        _RecordingAdapter(_never),
-        store: _MemoryStore(const {}),
+    test('changes when the origin or the key changes', () {
+      final adapter = _RecordingAdapter(_never);
+      final before = _service(adapter).destination;
+
+      expect(
+        _service(adapter, url: 'https://other.test').destination,
+        isNot(before),
       );
-
-      expect(await service.destination(), isNull);
-    });
-
-    test('changes when the origin changes', () async {
-      final store = _MemoryStore({
-        'api_base_url': _baseUrl,
-        'api_key': _apiKey,
-      });
-      final service = _service(_RecordingAdapter(_never), store: store);
-      final before = await service.destination();
-
-      store.values['api_base_url'] = 'https://other.test';
-
-      expect(await service.destination(), isNot(before));
+      expect(
+        _service(adapter, key: 'phone.${'a' * 64}').destination,
+        isNot(before),
+      );
     });
   });
 
@@ -234,67 +223,9 @@ void main() {
       );
     });
 
-    test('a configuration change drops the prepared bytes', () async {
-      final store = _MemoryStore({
-        'api_base_url': _baseUrl,
-        'api_key': _apiKey,
-      });
-      final adapter = _RecordingAdapter(
-        (options, body) => _json(options, 200, _ingestResponse()),
-      );
-      final service = _service(adapter, store: store);
-      final request = await _request(service);
-
-      store.values['api_base_url'] = 'https://other.test';
-
-      await expectLater(
-        service.uploadPayload(request),
-        throwsA(isA<StaleUploadTarget>()),
-      );
-      expect(adapter.requests, isEmpty);
-    });
-
-    test('a changed API key drops the prepared bytes', () async {
-      final store = _MemoryStore({
-        'api_base_url': _baseUrl,
-        'api_key': _apiKey,
-      });
-      final adapter = _RecordingAdapter(
-        (options, body) => _json(options, 200, _ingestResponse()),
-      );
-      final service = _service(adapter, store: store);
-      final request = await _request(service);
-
-      store.values['api_key'] =
-          'phone.${'a' * 64}';
-
-      await expectLater(
-        service.uploadPayload(request),
-        throwsA(isA<StaleUploadTarget>()),
-      );
-      expect(adapter.requests, isEmpty);
-    });
-
-    test('an unconfigured Cloud API sends nothing', () async {
-      final adapter = _RecordingAdapter(_never);
-      final service = _service(adapter, store: _MemoryStore(const {}));
-      final request = SyncUploadRequest(
-        sessionId: _sessionId,
-        body: Uint8List.fromList([1, 2, 3]),
-        contentType: 'multipart/form-data; boundary=test',
-        destination: 'gone',
-      );
-
-      await expectLater(
-        service.uploadPayload(request),
-        throwsA(isA<ApiNotConfigured>()),
-      );
-      expect(adapter.requests, isEmpty);
-    });
-
     test('demo mode accepts without sending', () async {
       final adapter = _RecordingAdapter(_never);
-      final service = _service(adapter, store: _MemoryStore(const {}));
+      final service = _service(adapter);
       service.demo = true;
       final request = SyncUploadRequest(
         sessionId: _sessionId,
@@ -340,7 +271,7 @@ Future<SyncUploadRequest> _request(SyncService service) async =>
       sessionId: _sessionId,
       body: Uint8List.fromList([0x00, 0xFF, 0x0D, 0x0A, 0x7F, 0x80]),
       contentType: 'multipart/form-data; boundary=test',
-      destination: (await service.destination())!,
+      destination: service.destination,
     );
 
 ResponseBody _json(RequestOptions options, int status, Object body) =>
@@ -357,19 +288,14 @@ ResponseBody _never(RequestOptions options, Uint8List body) =>
 
 SyncService _service(
   HttpClientAdapter adapter, {
-  _MemoryStore? store,
+  String url = _baseUrl,
+  String key = _apiKey,
   RequestSigner? signer,
 }) {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
   dio.httpClientAdapter = adapter;
   return SyncService(
-    ApiConfigStorage(
-      store ??
-          _MemoryStore({
-            'api_base_url': _baseUrl,
-            'api_key': _apiKey,
-          }),
-    ),
+    ApiConfig.parse(url, key),
     dio: dio,
     signer:
         signer ??
@@ -406,19 +332,4 @@ class _RecordingAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

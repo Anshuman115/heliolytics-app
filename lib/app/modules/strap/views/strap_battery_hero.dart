@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
@@ -12,7 +13,7 @@ import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart'
 import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// How tall Pen draws the card: the full number, a shorter one under a
+/// How tall OpenPencil draws the card: the full number, a shorter one under a
 /// banner, the dash of a lost link, or the word for a level never read.
 enum _HeroShape { full, compact, dense, unknown }
 
@@ -27,7 +28,7 @@ class StrapBatteryHero extends StatelessWidget {
     final colors = context.td;
     final state = controller.state;
     final level = controller.batteryPercent.value;
-    final shape = switch (state) {
+    final drawn = switch (state) {
       StrapPageState.disconnected ||
       StrapPageState.statusUnavailable => _HeroShape.dense,
       StrapPageState.batteryUnknown => _HeroShape.unknown,
@@ -36,7 +37,6 @@ class StrapBatteryHero extends StatelessWidget {
       StrapPageState.preparing ||
       StrapPageState.linkDropped ||
       StrapPageState.uploadWaiting ||
-      StrapPageState.cloudNotSet ||
       StrapPageState.syncInterrupted ||
       StrapPageState.syncFailed ||
       StrapPageState.settingsFailed ||
@@ -44,6 +44,14 @@ class StrapBatteryHero extends StatelessWidget {
       _ when controller.kindsHero => _HeroShape.compact,
       _ => _HeroShape.full,
     };
+    // No level to draw, as on the first frame before the saved one is read,
+    // is the word OpenPencil draws small: at the 86 or 76 px of a number it
+    // is wider than the card.
+    final shape =
+        level == null &&
+            (drawn == _HeroShape.full || drawn == _HeroShape.compact)
+        ? _HeroShape.unknown
+        : drawn;
     final snug = shape == _HeroShape.dense || shape == _HeroShape.compact;
     final kindsHero = controller.kindsHero;
     final kinds = controller.kinds;
@@ -67,15 +75,12 @@ class StrapBatteryHero extends StatelessWidget {
     };
     final pct = controller.syncProgressPct;
     final eta = StrapCopy.eta(controller.syncEstimateMinutes);
-    return Container(
+    return TdCard(
       padding: EdgeInsets.symmetric(
         vertical: snug ? TdSize.sp16 : TdSize.sp20,
         horizontal: snug ? TdSize.sp18 : TdSize.sp22,
       ),
-      decoration: BoxDecoration(
-        color: colors.ink,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
+      color: colors.ink,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp12,
@@ -386,7 +391,6 @@ class _StatusDot extends StatelessWidget {
       StrapPageState.syncError ||
       StrapPageState.keyRequired ||
       StrapPageState.linkDropped ||
-      StrapPageState.cloudNotSet ||
       StrapPageState.syncInterrupted ||
       StrapPageState.syncFailed ||
       StrapPageState.settingsFailed ||
@@ -410,7 +414,7 @@ class _StatusDot extends StatelessWidget {
 class _BatteryGlyph extends StatelessWidget {
   const _BatteryGlyph({required this.level});
 
-  /// Null draws the empty outline Pen uses for an unknown level.
+  /// Null draws the empty outline OpenPencil uses for an unknown level.
   final int? level;
 
   static const double _innerWidth = 64;

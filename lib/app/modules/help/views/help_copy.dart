@@ -29,8 +29,8 @@ abstract final class HelpCopy {
   static const String answersChip = '6 answers';
   static const String searchHint = 'Search help';
 
-  /// The six questions, in Pen's order. Only the first has answer text in
-  /// Pen; the rest are questions the owner still has to answer.
+  /// The six questions, in OpenPencil's order. Only the first has answer text in
+  /// OpenPencil; the rest are questions the owner still has to answer.
   static const List<String> questions = [
     'Why is today a ring?',
     'What does recovery mean?',
@@ -40,11 +40,11 @@ abstract final class HelpCopy {
     'Where is my data kept?',
   ];
 
-  /// The answer Pen draws for the first question.
+  /// The answer OpenPencil draws for the first question.
   static const String ringAnswer =
       'A ring means fair: a steady day. Filled is good, pale is low. Today glows until sleep is scored.';
 
-  /// The answer under a question Pen draws no text for yet.
+  /// The answer under a question OpenPencil draws no text for yet.
   static const String noAnswerYet = '';
 
   /// The answer text for [index]; empty until the owner supplies it.

@@ -59,7 +59,7 @@ void main() {
     expect(grouped, contains(paiChannelJobPart));
   });
 
-  test('Pen lists sixteen kinds', () {
+  test('OpenPencil lists sixteen kinds', () {
     expect(SyncKind.values, hasLength(16));
     expect(SyncKindsSnapshot.initial().total, 16);
   });

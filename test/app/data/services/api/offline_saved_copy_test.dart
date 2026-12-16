@@ -1,24 +1,23 @@
 import 'dart:convert';
 
+import '../../../../support/memory_asset_bundle.dart';
+
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart'
     show MemCacheStore;
-import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/app/data/models/api_key.dart';
 import 'package:heliolytics/app/data/models/signed_request.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 
 const _baseUrl = 'https://example.test';
 const _path = '/api/daily-metrics';
@@ -153,7 +152,7 @@ void main() {
         _replyDay(adapter);
         final service = _service(dio)
           ..fixtures = FixtureStore(
-            bundle: _MemoryBundle({
+            bundle: MemoryAssetBundle({
               _fixtureAsset: '{"days": [{"dayKey": "2026-06-02", "steps": 7}]}',
             }),
           );
@@ -196,11 +195,11 @@ void main() {
           request: Request(method: _requestMethod(method)),
         );
         final service = _service(writeDio);
-        await service.send(_write(method), ApiKey.parse(_apiKey));
+        await service.send(_write(method));
 
         _goOffline(writeDio);
         final error = await _thrown(
-          () => service.send(_write(method), ApiKey.parse(_apiKey)),
+          () => service.send(_write(method)),
         );
 
         expect(error, isA<DioException>(), reason: method);
@@ -231,7 +230,7 @@ void main() {
       final service = ApiService(_config(), dio: dio)
         ..demo = true
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({
+          bundle: MemoryAssetBundle({
             _demoAsset: '{"days": [{"dayKey": "2026-06-02", "steps": 11}]}',
           }),
         );
@@ -250,9 +249,7 @@ void main() {
   });
 }
 
-ApiConfigStorage _config() => ApiConfigStorage(
-  _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-);
+ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
 
 RequestSigner _fixedSigner() => RequestSigner(
   now: () => 1760000000,
@@ -325,32 +322,3 @@ class _OfflineAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this._values);
-
-  final Map<String, String> _values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = _values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-}

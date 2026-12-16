@@ -8,7 +8,7 @@ import 'package:heliolytics/app/modules/health_metrics/controllers/heart_points_
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/week_total_card.dart';
 
-/// The week's heart points by day: the seven bars on Pen's fixed scale, the
+/// The week's heart points by day: the seven bars on OpenPencil's fixed scale, the
 /// weekday letters, the aim track and the day that drops off tomorrow.
 class HeartPointsWeekCard extends StatelessWidget {
   const HeartPointsWeekCard({super.key, required this.controller, this.onTap});

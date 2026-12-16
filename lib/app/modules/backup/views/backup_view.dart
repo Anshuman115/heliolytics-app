@@ -16,7 +16,6 @@ import 'package:heliolytics/app/modules/backup/views/backup_confirm_dialog.dart'
 import 'package:heliolytics/app/modules/backup/views/backup_copy.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_dots_card.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_folder_sheet.dart';
-import 'package:heliolytics/app/modules/backup/views/backup_header.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_hero.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_restore_list.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_switch_card.dart';
@@ -56,7 +55,7 @@ class BackupView extends GetView<BackupController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        const BackupHeader(title: BackupCopy.title),
+        const TdBackBar(title: BackupCopy.title),
         if (state == BackupPageState.failed)
           TdBanner(
             icon: TdIcons.triangleAlert,
@@ -187,15 +186,11 @@ class BackupView extends GetView<BackupController> {
     final colors = context.td;
     final bytes = controller.lastCopyBytes;
     final count = controller.tableCount;
-    return Container(
+    return TdCard(
       height: 68,
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         children: [
@@ -312,7 +307,7 @@ class BackupView extends GetView<BackupController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        const BackupHeader(title: BackupCopy.restoreTitle),
+        const TdBackBar(title: BackupCopy.restoreTitle),
         BackupHero(
           word: BackupCopy.done,
           chip: BackupCopy.restoredChip,

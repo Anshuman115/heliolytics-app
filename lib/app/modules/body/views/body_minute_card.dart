@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
@@ -19,7 +20,7 @@ class BodyMinuteCard extends StatelessWidget {
   final BodyController controller;
   final BodyPageState state;
 
-  /// The day chart's height per Pen state.
+  /// The day chart's height per OpenPencil state.
   static double dayChartHeight(BodyPageState state) => switch (state) {
     BodyPageState.spo2Missing => 96,
     BodyPageState.latest ||
@@ -266,7 +267,7 @@ class _BackToDayPill extends StatelessWidget {
 class _MinuteEmpty extends StatelessWidget {
   const _MinuteEmpty({this.lead, required this.body, this.tail});
 
-  /// The bold line under the caption, when Pen puts it first.
+  /// The bold line under the caption, when OpenPencil puts it first.
   final String? lead;
   final String body;
   final String? tail;
@@ -274,14 +275,10 @@ class _MinuteEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -321,15 +318,10 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

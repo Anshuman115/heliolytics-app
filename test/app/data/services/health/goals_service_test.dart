@@ -2,19 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../../../../support/memory_asset_bundle.dart';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/data/models/goals.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/health/goals_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 
 const _baseUrl = 'https://example.test';
 const _apiKey =
@@ -57,19 +56,21 @@ void main() {
       expect(goals.isSet, isTrue);
     });
 
-    test('a 404 without a body reads the route fixture', () async {
-      final dio = _dio();
-      DioAdapter(
-        dio: dio,
-      ).onGet('$_baseUrl/api/goals', (server) => server.reply(404, null));
+    for (final status in [404, 405]) {
+      test('a $status without a body is an error, not a fixture', () async {
+        final dio = _dio();
+        DioAdapter(
+          dio: dio,
+        ).onGet('$_baseUrl/api/goals', (server) => server.reply(status, null));
 
-      final goals = await _service(dio).fetch();
-
-      expect(goals.steps, 11000);
-      expect(goals.sleepMin, 465);
-      expect(goals.limit(GoalKind.steps).max, 50000);
-      expect(goals.suggestion(GoalKind.activeKcal), 450);
-    });
+        await expectLater(
+          _service(dio).fetch(),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', status),
+          ),
+        );
+      });
+    }
 
     test('a server error is not replaced by the fixture', () async {
       final dio = _dio();
@@ -93,7 +94,7 @@ void main() {
       final dio = _dio();
       DioAdapter(dio: dio).onPut(
         '$_baseUrl/api/goals',
-        (server) => server.reply(200, {}),
+        (server) => server.reply(204, null),
         data: utf8.encode(
           jsonEncode({
             'steps': 12000,
@@ -207,6 +208,107 @@ void main() {
       expect(saved.single.activeKcal, 450);
     });
 
+    test('parses the served shape with no goals set', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/goals',
+        (server) => server.reply(200, {
+          'steps': null,
+          'sleepMin': null,
+          'activeHours': null,
+          'workoutsPerWeek': null,
+          'activeKcal': null,
+          'limits': {
+            'steps': {'min': 1000, 'max': 50000, 'step': 500},
+            'sleepMin': {'min': 300, 'max': 720, 'step': 15},
+            'activeHours': {'min': 1, 'max': 24, 'step': 1},
+            'workoutsPerWeek': {'min': 1, 'max': 14, 'step': 1},
+            'activeKcal': {'min': 100, 'max': 2000, 'step': 50},
+          },
+          'suggested': null,
+        }),
+      );
+
+      final goals = await _service(dio).fetch();
+
+      expect(goals.isSet, isFalse);
+      expect(goals.steps, isNull);
+      expect(goals.suggested, isNull);
+      expect(goals.limit(GoalKind.sleepMin).step, 15);
+    });
+
+    test('parses a suggestion with null goals inside it', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/goals',
+        (server) => server.reply(200, {
+          'steps': null,
+          'sleepMin': null,
+          'activeHours': null,
+          'workoutsPerWeek': null,
+          'activeKcal': null,
+          'limits': {
+            'steps': {'min': 1000, 'max': 50000, 'step': 500},
+            'sleepMin': {'min': 300, 'max': 720, 'step': 15},
+            'activeHours': {'min': 1, 'max': 24, 'step': 1},
+            'workoutsPerWeek': {'min': 1, 'max': 14, 'step': 1},
+            'activeKcal': {'min': 100, 'max': 2000, 'step': 50},
+          },
+          'suggested': {
+            'steps': 8000,
+            'sleepMin': null,
+            'activeHours': null,
+            'workoutsPerWeek': 3,
+            'activeKcal': null,
+          },
+        }),
+      );
+
+      final goals = await _service(dio).fetch();
+
+      expect(goals.suggestion(GoalKind.steps), 8000);
+      expect(goals.suggestion(GoalKind.sleepMin), isNull);
+      expect(goals.suggestion(GoalKind.workoutsPerWeek), 3);
+    });
+
+    test('offline fails the read and does not use the fixture', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onGet(
+        '$_baseUrl/api/goals',
+        (server) => server.throws(
+          0,
+          DioException.connectionError(
+            requestOptions: RequestOptions(path: '/api/goals'),
+            reason: 'offline',
+          ),
+        ),
+      );
+
+      await expectLater(_service(dio).fetch(), throwsA(isA<DioException>()));
+    });
+
+    test('a 500 on save is reported with its status', () async {
+      final dio = _dio();
+      DioAdapter(dio: dio).onPut(
+        '$_baseUrl/api/goals',
+        (server) => server.reply(500, null),
+        data: Matchers.any,
+      );
+
+      await expectLater(
+        _service(dio).save(
+          const GoalTargets(
+            steps: 8000,
+            sleepMin: 480,
+            activeHours: 8,
+            workoutsPerWeek: 4,
+            activeKcal: 500,
+          ),
+        ),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 500)),
+      );
+    });
+
     test('a value outside its range reports the limit', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onPut(
@@ -214,7 +316,9 @@ void main() {
         (server) => server.reply(422, {
           'error': {
             'code': 'goal_out_of_range',
-            'message': 'Max 50,000 steps a day',
+            'message':
+                'steps must be an integer from 1000 to 50000 in '
+                'increments of 500',
           },
         }),
         data: Matchers.any,
@@ -234,7 +338,12 @@ void main() {
           isA<ApiException>()
               .having((e) => e.type, 'type', ApiFailureType.clientError)
               .having((e) => e.code, 'code', 'goal_out_of_range')
-              .having((e) => e.message, 'message', 'Max 50,000 steps a day'),
+              .having(
+                (e) => e.message,
+                'message',
+                'steps must be an integer from 1000 to 50000 in '
+                    'increments of 500',
+              ),
         ),
       );
     });
@@ -267,9 +376,7 @@ Goals _storedGoals({
 class _FakeGoalsService extends GoalsService {
   _FakeGoalsService({required this.onFetch, required this.onSave})
     : super(
-        ApiConfigStorage(
-          _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-        ),
+        ApiConfig.parse(_baseUrl, _apiKey),
       );
 
   final Future<Goals> Function() onFetch;
@@ -285,9 +392,7 @@ class _FakeGoalsService extends GoalsService {
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
 GoalsService _service(Dio dio) => GoalsService(
-  ApiConfigStorage(
-    _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-  ),
+  ApiConfig.parse(_baseUrl, _apiKey),
   dio: dio,
   signer: RequestSigner(
     now: () => 1760000000,
@@ -296,39 +401,10 @@ GoalsService _service(Dio dio) => GoalsService(
 )..fixtures = _fixtures();
 
 FixtureStore _fixtures() => FixtureStore(
-  bundle: _MemoryBundle({
+  bundle: MemoryAssetBundle({
     for (final path in _assets) path: File(path).readAsStringSync(),
   }),
 );
 
-const _assets = ['assets/fixtures/routes/goals.json'];
+const _assets = ['assets/fixtures/demo/goals.json'];
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}

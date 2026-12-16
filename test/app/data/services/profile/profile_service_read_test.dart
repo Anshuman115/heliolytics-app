@@ -1,19 +1,19 @@
-import 'dart:convert';
 import 'dart:io';
 
+import '../../../../support/memory_asset_bundle.dart';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+
+import '../../../../support/memory_settings.dart';
 
 const _baseUrl = 'https://example.test';
 const _apiKey =
@@ -68,23 +68,22 @@ void main() {
       expect(profile.weightKg, 62);
     });
 
-    test('a 404 without a code reads the route fixture', () async {
-      final dio = _dio();
-      DioAdapter(
-        dio: dio,
-      ).onGet('$_baseUrl/api/profile', (server) => server.reply(404, null));
+    for (final status in [404, 405]) {
+      test('a $status without a body is an error, not a fixture', () async {
+        final dio = _dio();
+        DioAdapter(dio: dio).onGet(
+          '$_baseUrl/api/profile',
+          (server) => server.reply(status, null),
+        );
 
-      final details = await _service(dio, fixtures: _fixtures()).fetchProfile();
-
-      expect(details.name, 'Anshuman');
-      expect(details.birthDate, DateTime.utc(1990, 4, 12));
-      expect(details.heightCm, 178);
-      expect(details.weightKg, 74);
-      expect(details.units, 'metric');
-      expect(details.sleepNeedMin, 480);
-      expect(details.sleepNeedAgeRangeMin, 420);
-      expect(details.sleepNeedAgeRangeMax, 540);
-    });
+        await expectLater(
+          _service(dio, fixtures: _fixtures()).fetchProfile(),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', status),
+          ),
+        );
+      });
+    }
 
     test('a server error is not replaced by the fixture', () async {
       final dio = _dio();
@@ -104,7 +103,7 @@ void main() {
       );
     });
 
-    test('demo mode falls back to the route fixture', () async {
+    test('demo mode reads the demo file', () async {
       final service = _service(_dio(), fixtures: _fixtures())..demo = true;
 
       final details = await service.fetchProfile();
@@ -118,10 +117,8 @@ void main() {
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
 ProfileService _service(Dio dio, {FixtureStore? fixtures}) => ProfileService(
-  ApiConfigStorage(
-    _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-  ),
-  phone: UserProfileStorage(_MemoryStore({})),
+  ApiConfig.parse(_baseUrl, _apiKey),
+  phone: UserProfileStorage(testSettings),
   dio: dio,
   signer: RequestSigner(
     now: () => 1760000000,
@@ -130,39 +127,10 @@ ProfileService _service(Dio dio, {FixtureStore? fixtures}) => ProfileService(
 )..fixtures = fixtures ?? _fixtures();
 
 FixtureStore _fixtures() => FixtureStore(
-  bundle: _MemoryBundle({
+  bundle: MemoryAssetBundle({
     for (final path in _assets) path: File(path).readAsStringSync(),
   }),
 );
 
-const _assets = ['assets/fixtures/routes/profile.json'];
+const _assets = ['assets/fixtures/demo/profile.json'];
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-}

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 
 /// The sans style the Night page draws its text with.
 TextStyle nightSans({
@@ -21,7 +22,7 @@ TextStyle nightSans({
   height: height,
 );
 
-/// The small caps heading Pen puts on top of a card.
+/// The small caps heading OpenPencil puts on top of a card.
 TextStyle nightCaption(BuildContext context) => nightSans(
   size: TdSize.fsCaption,
   weight: TdWeight.fwMedium,
@@ -48,12 +49,8 @@ class NightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return TdCard(
       padding: padding,
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -64,7 +61,7 @@ class NightCard extends StatelessWidget {
   }
 }
 
-/// The dashed grey placeholder Pen draws for a missing timeline or reading:
+/// The dashed grey placeholder OpenPencil draws for a missing timeline or reading:
 /// [count] equal bars separated by [gap], filling the row.
 class NightDashes extends StatelessWidget {
   const NightDashes({

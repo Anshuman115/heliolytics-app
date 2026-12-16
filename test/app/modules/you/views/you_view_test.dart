@@ -1,9 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -12,6 +10,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_copy.dart';
 import 'package:heliolytics/app/modules/you/views/you_menu_card.dart';
@@ -22,24 +21,6 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../you_test_support.dart';
-
-Future<void> _loadAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
 
 /// The score values fall back to a bar when today has no score.
 final Finder _scoreBars = find.byWidgetPredicate(
@@ -71,7 +52,7 @@ Future<YouController> _pump(
 }
 
 void main() {
-  setUpAll(_loadAppFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('loaded draws every card and today\'s scores', (tester) async {
@@ -102,7 +83,6 @@ void main() {
     expect(find.text('Habit Age'), findsOneWidget);
     expect(find.text('Helio strap ..A3F2'), findsOneWidget);
     expect(find.text('Forwarding'), findsOneWidget);
-    expect(find.text('Connected'), findsOneWidget);
     expect(find.text('Saved'), findsOneWidget);
     expect(find.text('84%'), findsNWidgets(2));
     expect(find.text('battery'), findsOneWidget);
@@ -262,20 +242,6 @@ void main() {
     expect(find.text('Disconnected'), findsOneWidget);
   });
 
-  testWidgets('cloud missing draws the cloud banner and a required row', (
-    tester,
-  ) async {
-    final controller = await _pump(tester, YouFixture.cloudMissing());
-
-    expect(controller.pageState, YouPageState.cloudMissing);
-    expect(find.text('Cloud API required'), findsOneWidget);
-    expect(find.text('Add URL and key'), findsOneWidget);
-    expect(find.text('Set up'), findsOneWidget);
-    expect(find.text('Required'), findsOneWidget);
-    expect(find.text('Saved'), findsOneWidget);
-    expect(find.text('8h 52m'), findsOneWidget);
-  });
-
   testWidgets('key missing draws the required pill in the auth row', (
     tester,
   ) async {
@@ -358,5 +324,55 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.strap);
+  });
+
+  testWidgets('saved copies draw the banner over the saved values', (
+    tester,
+  ) async {
+    final fixture = YouFixture.offline();
+    final controller = await _pump(tester, fixture);
+
+    expect(controller.pageState, YouPageState.offline);
+    expect(find.text(YouCopy.offlineTitle), findsOneWidget);
+    expect(find.text(YouCopy.offlineSub), findsOneWidget);
+    expect(find.text(YouCopy.retry), findsOneWidget);
+    expect(find.text('Anshu'), findsOneWidget);
+    expect(find.text('BASELINES'), findsOneWidget);
+
+    fixture.connectivity.markNetworkReply();
+    await tester.tap(find.text(YouCopy.retry));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, YouPageState.bandForwarding);
+    expect(find.text(YouCopy.offlineTitle), findsNothing);
+  });
+
+  testWidgets('a failed profile replaces only the profile card', (
+    tester,
+  ) async {
+    final fixture = YouFixture.profileFailed();
+    final controller = await _pump(tester, fixture);
+
+    expect(controller.pageState, YouPageState.profileFailed);
+    expect(find.text(YouCopy.profileCaption), findsOneWidget);
+    expect(find.text(YouCopy.noProfile), findsOneWidget);
+    expect(find.text(YouCopy.profileDidNotLoad), findsOneWidget);
+    expect(find.text(YouCopy.tryAgain), findsOneWidget);
+    expect(find.text('Anshu'), findsNothing);
+    expect(find.byIcon(TdIcons.pencil), findsNothing);
+    expect(find.text('BASELINES'), findsOneWidget);
+    expect(find.text(YouCopy.records), findsOneWidget);
+    expect(find.text(YouCopy.goals), findsOneWidget);
+    expect(find.text(YouCopy.bandAlerts), findsOneWidget);
+
+    when(
+      () => fixture.mocks.profile.fetchProfile(),
+    ).thenAnswer((_) async => youProfileDetails());
+    await tester.tap(find.text(YouCopy.tryAgain));
+    await tester.pumpAndSettle();
+
+    expect(controller.profileFailed, isFalse);
+    expect(find.text(YouCopy.profileDidNotLoad), findsNothing);
+    expect(find.text('Anshu'), findsOneWidget);
   });
 }

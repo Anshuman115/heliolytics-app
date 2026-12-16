@@ -8,6 +8,7 @@ import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 
 import '../../../modules/workouts/live_distance_test_support.dart';
+import '../../../../support/memory_asset_bundle.dart';
 
 WorkoutRecorderService _recorder(
   TestClock clock, {
@@ -18,7 +19,7 @@ WorkoutRecorderService _recorder(
   fixtures: FixtureStore(
     bundle: fixture == null
         ? bundledCapability()
-        : MemoryBundle({liveCapabilityAsset: fixture}),
+        : MemoryAssetBundle({liveCapabilityAsset: fixture}),
   ),
   now: () => clock.now,
 );
@@ -167,7 +168,7 @@ void main() {
     test('throws when the capability fixture is missing', () async {
       final service = WorkoutRecorderService(
         uploader: acceptingUploader(),
-        fixtures: FixtureStore(bundle: MemoryBundle({})),
+        fixtures: FixtureStore(bundle: MemoryAssetBundle({})),
         now: () => DateTime.utc(2026, 12, 11, 9),
       );
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -9,6 +10,7 @@ import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 
 import '../you_test_support.dart';
@@ -20,32 +22,6 @@ void main() {
         YouFixture.recordsLoading().build().pageState,
         YouPageState.recordsLoading,
       );
-    });
-
-    test('no cloud origin and key is cloudMissing', () async {
-      final controller = YouFixture.cloudMissing().build();
-
-      await controller.load();
-
-      expect(controller.cloudConfigured.value, isFalse);
-      expect(controller.pageState, YouPageState.cloudMissing);
-    });
-
-    test('a saved Cloud API clears cloudMissing', () async {
-      final fixture = YouFixture.cloudMissing();
-      final controller = fixture.build();
-      controller.onInit();
-      addTearDown(controller.onClose);
-
-      await pumpEventQueue();
-
-      expect(controller.cloudConfigured.value, isFalse);
-
-      fixture.cloudConfigured = true;
-      fixture.configChanges.add(null);
-      await pumpEventQueue();
-
-      expect(controller.cloudConfigured.value, isTrue);
     });
 
     test('a slow earlier load does not overwrite a newer one', () async {
@@ -479,7 +455,6 @@ void main() {
       expect(controller.batteryPercent.value, isNull);
       expect(controller.syncedAt.value, isNull);
       expect(controller.authKeySaved.value, isNull);
-      expect(controller.cloudConfigured.value, isNull);
       expect(controller.pageState, YouPageState.bandForwarding);
     });
   });
@@ -498,25 +473,17 @@ void main() {
       expect(controller.dayNotes.value, isNotNull);
     });
 
-    test('an unconfigured cloud is notConfigured on records', () async {
-      final controller = YouFixture(
-        recordsFailure: ApiFailureType.notConfigured,
-      ).build();
-
-      await controller.load();
-
-      expect(controller.recordsStatus.value, LoadStatus.notConfigured);
-      expect(controller.pageState, YouPageState.recordsError);
-    });
-
-    test('a profile failure leaves the hero empty', () async {
+    test('a profile failure replaces only the profile card', () async {
       final controller = YouFixture(profileFails: true).build();
 
       await controller.load();
 
       expect(controller.profile.value, isNull);
-      expect(controller.pageState, YouPageState.profileEmpty);
+      expect(controller.profileStatus.value, LoadStatus.failed);
+      expect(controller.profileFailed, isTrue);
+      expect(controller.pageState, YouPageState.profileFailed);
       expect(controller.days, hasLength(YouController.recordDays));
+      expect(controller.hrvBaseline, isNotNull);
     });
 
     test(
@@ -568,6 +535,272 @@ void main() {
       expect(controller.recordsStatus.value, LoadStatus.ready);
       expect(controller.days, hasLength(YouController.recordDays));
       expect(controller.pageState, YouPageState.bandForwarding);
+    });
+  });
+
+  group('offline and failed profile', () {
+    test('saved copies load as offline', () async {
+      final controller = YouFixture.offline().build();
+
+      await controller.load();
+
+      expect(controller.offline.value, isTrue);
+      expect(controller.pageState, YouPageState.offline);
+      expect(controller.profile.value?.name, 'Anshu Tripathy');
+      expect(controller.profileFailed, isFalse);
+    });
+
+    test('reads from the server are not offline', () async {
+      final controller = YouFixture.loaded().build();
+
+      await controller.load();
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.pageState, YouPageState.bandForwarding);
+    });
+
+    for (final failure in <String, ApiFailureType>{
+      'a server error': ApiFailureType.serverError,
+      'a 404': ApiFailureType.notFound,
+      'a 405': ApiFailureType.clientError,
+    }.entries) {
+      test('${failure.key} on the profile is a failed profile card', () async {
+        final controller = YouFixture(
+          profileFails: true,
+          profileFailure: failure.value,
+        ).build();
+
+        await controller.load();
+
+        expect(controller.profileStatus.value, LoadStatus.failed);
+        expect(controller.pageState, YouPageState.profileFailed);
+      });
+    }
+
+    test(
+      'a network failure with no saved copy is a failed profile card',
+      () async {
+        final fixture = YouFixture();
+        final controller = fixture.build();
+        when(() => fixture.mocks.profile.fetchProfile()).thenThrow(
+          DioException.connectionError(
+            requestOptions: RequestOptions(path: '/api/profile'),
+            reason: 'offline',
+          ),
+        );
+
+        await controller.load();
+
+        expect(controller.profileStatus.value, LoadStatus.failed);
+        expect(controller.offline.value, isFalse);
+        expect(controller.pageState, YouPageState.profileFailed);
+      },
+    );
+
+    test('Try again reads only the profile', () async {
+      final fixture = YouFixture(profileFails: true);
+      final controller = fixture.build();
+      await controller.load();
+      expect(controller.pageState, YouPageState.profileFailed);
+
+      when(
+        () => fixture.mocks.profile.fetchProfile(),
+      ).thenAnswer((_) async => youProfileDetails());
+      await controller.retryProfile();
+
+      expect(controller.profileStatus.value, LoadStatus.ready);
+      expect(controller.profile.value?.name, 'Anshu Tripathy');
+      expect(controller.pageState, YouPageState.bandForwarding);
+      verify(() => fixture.mocks.notes.fetchDay(youTodayKey)).called(1);
+    });
+
+    test('Retry from saved copies loads the served page', () async {
+      final fixture = YouFixture.offline();
+      final controller = fixture.build();
+      await controller.load();
+      expect(controller.pageState, YouPageState.offline);
+
+      fixture.connectivity.markNetworkReply();
+      await controller.load();
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.pageState, YouPageState.bandForwarding);
+    });
+
+    test('a stale Try again does not replace a newer reply', () async {
+      final fixture = YouFixture(profileFails: true);
+      final controller = fixture.build();
+      await controller.load();
+      final older = Completer<UserProfileDetails>();
+      final newer = Completer<UserProfileDetails>();
+      final replies = [older, newer];
+      when(
+        () => fixture.mocks.profile.fetchProfile(),
+      ).thenAnswer((_) => replies.removeAt(0).future);
+
+      final first = controller.retryProfile();
+      final second = controller.retryProfile();
+      newer.complete(const UserProfileDetails(name: 'Newer'));
+      await second;
+      older.complete(const UserProfileDetails(name: 'Older'));
+      await first;
+
+      expect(controller.profile.value?.name, 'Newer');
+      expect(controller.profileStatus.value, LoadStatus.ready);
+    });
+
+    test('a stale failure does not replace a newer profile', () async {
+      final fixture = YouFixture();
+      final controller = fixture.build();
+      await controller.load();
+      final older = Completer<UserProfileDetails>();
+      final newer = Completer<UserProfileDetails>();
+      final replies = [older, newer];
+      when(
+        () => fixture.mocks.profile.fetchProfile(),
+      ).thenAnswer((_) => replies.removeAt(0).future);
+
+      final first = controller.retryProfile();
+      final second = controller.retryProfile();
+      newer.complete(const UserProfileDetails(name: 'Newer'));
+      await second;
+      older.completeError(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/profile',
+        ),
+      );
+      await first;
+
+      expect(controller.profile.value?.name, 'Newer');
+      expect(controller.profileFailed, isFalse);
+    });
+  });
+
+  group('sync runs', () {
+    final syncedAt = DateTime.utc(2026, 12, 16, 13, 17, 43);
+
+    test(
+      'an accepted upload reloads the scores, the battery and the sync time',
+      () async {
+        final fixture = YouFixture.scoresMissing();
+        final controller = fixture.build()..onInit();
+        addTearDown(controller.onClose);
+        await pumpEventQueue();
+        expect(controller.hasScores, isFalse);
+        expect(controller.batteryPercent.value, 84);
+
+        when(
+          () => fixture.mocks.metrics.fetchRange(
+            from: any(named: 'from'),
+            to: youTodayKey,
+          ),
+        ).thenAnswer((_) async => youFullDays());
+        when(
+          () => fixture.mocks.auth.readBattery(),
+        ).thenAnswer((_) async => 28);
+        when(
+          () => fixture.mocks.auth.readLastFetchAt(),
+        ).thenAnswer((_) async => syncedAt);
+        fixture.run.value = const SyncRunSnapshot(outcome: SyncAccepted());
+        await pumpEventQueue();
+
+        expect(controller.todayRecovery, 78);
+        expect(controller.todaySleepScore, 86);
+        expect(controller.batteryPercent.value, 28);
+        expect(controller.syncedAt.value, syncedAt);
+      },
+    );
+
+    test(
+      'a run with nothing new re-reads only the strap row, so the page keeps '
+      'its data',
+      () async {
+        final fixture = YouFixture.loaded();
+        final controller = fixture.build()..onInit();
+        addTearDown(controller.onClose);
+        await pumpEventQueue();
+
+        when(
+          () => fixture.mocks.auth.readBattery(),
+        ).thenAnswer((_) async => 28);
+        when(
+          () => fixture.mocks.auth.readLastFetchAt(),
+        ).thenAnswer((_) async => syncedAt);
+        fixture.run.value = const SyncRunSnapshot(outcome: SyncNothingNew());
+        await pumpEventQueue();
+
+        expect(controller.batteryPercent.value, 28);
+        expect(controller.syncedAt.value, syncedAt);
+        expect(controller.recordsStatus.value, LoadStatus.ready);
+        expect(controller.days, isNotEmpty);
+        verify(
+          () => fixture.mocks.metrics.fetchRange(
+            from: any(named: 'from'),
+            to: youTodayKey,
+          ),
+        ).called(1);
+      },
+    );
+
+    test('a run that is still going reads nothing again', () async {
+      final fixture = YouFixture.loaded();
+      final controller = fixture.build()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+
+      fixture.run.value = SyncRunSnapshot(
+        phase: SyncPhase.uploading,
+        progressPct: 90,
+        startedAt: syncedAt,
+      );
+      await pumpEventQueue();
+
+      verify(
+        () => fixture.mocks.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: youTodayKey,
+        ),
+      ).called(1);
+      verify(() => fixture.mocks.auth.readBattery()).called(1);
+    });
+  });
+
+  group('day rollover', () {
+    test('the records move to the new day at midnight', () async {
+      final fixture = YouFixture.loaded();
+      final controller = fixture.build()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+
+      fixture.clock = DateTime.utc(2026, 12, 12);
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      expect(controller.todayKey, '2026-12-12');
+      verify(
+        () => fixture.mocks.metrics.fetchRange(
+          from: '2026-11-13',
+          to: '2026-12-12',
+        ),
+      ).called(1);
+    });
+
+    test('a refresh on the same day reads nothing again', () async {
+      final fixture = YouFixture.loaded();
+      final controller = fixture.build()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      verify(
+        () => fixture.mocks.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: youTodayKey,
+        ),
+      ).called(1);
     });
   });
 }

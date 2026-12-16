@@ -162,44 +162,12 @@ class _DashBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return CustomPaint(
-      painter: _DashedOutlinePainter(color: line ? colors.dl : colors.dim),
+    return TdDashed(
+      color: line ? colors.dl : colors.dim,
+      radius: TdSize.rPill,
+      dash: 4,
+      gap: 4,
       child: SizedBox(height: height),
     );
   }
-}
-
-class _DashedOutlinePainter extends CustomPainter {
-  const _DashedOutlinePainter({required this.color});
-
-  static const double _dash = 4;
-  static const double _gap = 4;
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final outline = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          const Radius.circular(TdSize.rPill),
-        ),
-      );
-    for (final metric in outline.computeMetrics()) {
-      var start = 0.0;
-      while (start < metric.length) {
-        final end = (start + _dash).clamp(0.0, metric.length);
-        canvas.drawPath(metric.extractPath(start, end), paint);
-        start += _dash + _gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedOutlinePainter old) => old.color != color;
 }

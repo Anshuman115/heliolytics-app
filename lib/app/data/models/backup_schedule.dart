@@ -1,4 +1,4 @@
-/// The daily backup plan Pen draws: one zip at 03:00 while the phone charges,
+/// The daily backup plan OpenPencil draws: one zip at 03:00 while the phone charges,
 /// the last seven copies kept, and a 30-day copy history.
 abstract final class BackupSchedule {
   /// The hour the daily copy is made, on the phone's clock.

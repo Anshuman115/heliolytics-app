@@ -22,9 +22,9 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
@@ -46,7 +46,7 @@ import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dar
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
 
-/// The Today page states Pen draws (`today/today`, `today/evening` and
+/// The Today page states OpenPencil draws (`today/today`, `today/evening` and
 /// `today/today-edges`).
 enum TodayPageState {
   goodMorning,
@@ -54,7 +54,6 @@ enum TodayPageState {
   moderate,
   loading,
   failedToLoad,
-  cloudApiNotSet,
   noDataForDay,
   baselineLearning,
   noReadinessScore,
@@ -73,14 +72,14 @@ enum TodayPageState {
   offline,
 }
 
-/// The Evening layout's two Pen states (`today/evening`).
+/// The Evening layout's two OpenPencil states (`today/evening`).
 enum TodayEveningPhase { windDownSoon, windDownNow }
 
-/// The body card's own load: Pen draws it loading (16) and failed (17) while
+/// The body card's own load: OpenPencil draws it loading (16) and failed (17) while
 /// the rest of the page is loaded.
 enum TodayBodyStatus { loading, ready, failed }
 
-/// The five overnight vitals in the order Pen draws them.
+/// The five overnight vitals in the order OpenPencil draws them.
 enum TodayVital { hrv, rhr, temp, breath, spo2 }
 
 /// One vital's standing against the user's own usual band.
@@ -93,7 +92,7 @@ enum TodayBodySummary { allNormal, off, missing }
 /// failure. The view picks its copy from it.
 enum TodaySyncFailure { outOfRange, other }
 
-/// One body card cell: the vital, its number as Pen writes it and where it
+/// One body card cell: the vital, its number as OpenPencil writes it and where it
 /// sits against the user's band.
 class TodayVitalRead {
   const TodayVitalRead({required this.vital, required this.status, this.value});
@@ -154,13 +153,13 @@ class TodayController extends GetxController {
     required BandSessionService band,
     required SyncOrchestratorService sync,
     required DailyBundleCacheStorage cache,
-    required ApiConfigStorage config,
     required ConnectivityState connectivity,
     required WindDownReminderStorage reminder,
     required TodayLayoutStorage layout,
     required StepsService dailySteps,
     required WeekSummaryService week,
     required WorkoutRecorderService recorder,
+    required TodayDayKeyService dayKey,
     String? initialDayKey,
     DateTime Function()? now,
   }) : _metrics = metrics,
@@ -173,15 +172,16 @@ class TodayController extends GetxController {
        _band = band,
        _sync = sync,
        _cache = cache,
-       _config = config,
        _connectivity = connectivity,
        _reminder = reminder,
        _layout = layout,
        _dailySteps = dailySteps,
        _week = week,
        _recorder = recorder,
+       _dayKey = dayKey,
        _now = now ?? DateTime.now {
-    final start = _validDayKey(initialDayKey) ?? todayDayKey(now: _now());
+    _lastToday = todayDayKey(now: _now());
+    final start = _validDayKey(initialDayKey) ?? _lastToday;
     selectedDayKey = start.obs;
     calendarMonth = _monthOf(dayKeyToDate(start)).obs;
     clock = _now().obs;
@@ -225,14 +225,19 @@ class TodayController extends GetxController {
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
   final DailyBundleCacheStorage _cache;
-  final ApiConfigStorage _config;
   final ConnectivityState _connectivity;
   final WindDownReminderStorage _reminder;
   final TodayLayoutStorage _layout;
   final StepsService _dailySteps;
   final WeekSummaryService _week;
   final WorkoutRecorderService _recorder;
+  final TodayDayKeyService _dayKey;
   final DateTime Function() _now;
+
+  /// The day key of today when the page last looked; a page on that day
+  /// follows it to the next.
+  late String _lastToday;
+  Worker? _newDay;
 
   /// The saved strap level at or below which the edges banner draws.
   static const int lowBatteryPercent = 20;
@@ -316,19 +321,19 @@ class TodayController extends GetxController {
   final Rxn<DateTime> lastSyncedAt = Rxn<DateTime>();
   final RxnInt batteryPercent = RxnInt();
 
-  /// True when no Cloud API is configured; read from the stored config only.
-  final RxBool apiMissing = false.obs;
-
   /// True while the page draws a saved copy because the phone cannot reach
   /// the server.
   bool get offline => _connectivity.offline.value;
+
+  /// True when the last day read was refused for the phone key (401 or 403):
+  /// the server answered, so the page is not offline.
+  final RxBool keyRefused = false.obs;
 
   final RxBool calendarOpen = false.obs;
   final RxBool bluetoothPromptOpen = false.obs;
   final Rx<BandRadioState?> bluetoothState = Rx<BandRadioState?>(null);
 
   StreamSubscription<BandRadioState>? _radio;
-  StreamSubscription<void>? _configChanges;
   Timer? _clockTimer;
   bool _syncOnRadioReady = false;
   int _generation = 0;
@@ -346,18 +351,27 @@ class TodayController extends GetxController {
   void onInit() {
     super.onInit();
     _startClock();
-    _configChanges = _config.changes.listen((_) => unawaited(load()));
+    _newDay = ever<String>(_dayKey.today, _onNewDay);
     unawaited(load());
   }
 
   @override
   void onClose() {
+    _newDay?.dispose();
     _generation++;
     _clockTimer?.cancel();
     _clockTimer = null;
     unawaited(_radio?.cancel());
-    unawaited(_configChanges?.cancel());
     super.onClose();
+  }
+
+  /// A new IST day: a page that showed the old today moves to the new one;
+  /// a page on a past day stays on it.
+  void _onNewDay(String newToday) {
+    final followedToday = selectedDayKey.value == _lastToday;
+    _lastToday = newToday;
+    clock.value = _now();
+    if (followedToday) unawaited(selectDay(newToday));
   }
 
   /// Re-reads the clock every minute so the Evening layout starts and ends
@@ -391,34 +405,25 @@ class TodayController extends GetxController {
     _listenToBluetooth();
 
     final device = await Future.wait<Object?>([
-      _readApiMissing(),
       _readBattery(),
       _readLastSyncedAt(),
       _readNewestSavedDay(),
       _readBluetoothState(),
     ]);
     if (generation != _generation) return;
-    apiMissing.value = device[0]! as bool;
-    batteryPercent.value = device[1] as int?;
-    lastSyncedAt.value = device[2] as DateTime?;
-    newestSavedDayKey.value = device[3] as String?;
-    bluetoothState.value = device[4] as BandRadioState?;
+    batteryPercent.value = device[0] as int?;
+    lastSyncedAt.value = device[1] as DateTime?;
+    newestSavedDayKey.value = device[2] as String?;
+    bluetoothState.value = device[3] as BandRadioState?;
 
     final target = dataDayKey;
-    // With no Cloud API there is nothing to ask: the day and the days around
-    // it come from the phone's saved copies only.
-    final online = !apiMissing.value;
-    final notes = online ? _fetchNotes(target) : Future<DayNotes?>.value();
-    final bands = online ? _fetchNormal(target) : Future<YourNormal?>.value();
-    final range = online ? _fetchRange(target) : _fetchSavedRange(target);
+    final notes = _fetchNotes(target);
+    final bands = _fetchNormal(target);
+    final range = _fetchRange(target);
     final bundle = _fetchBundle(target);
-    final stress = online
-        ? _fetchStress(target, generation)
-        : Future<void>.value();
-    final planRead = online ? _fetchPlan() : Future<SleepPlan?>.value();
-    final momentReads = online
-        ? _loadMoments(target, generation)
-        : Future<void>.value();
+    final stress = _fetchStress(target, generation);
+    final planRead = _fetchPlan();
+    final momentReads = _loadMoments(target, generation);
     _settleLater(bands);
     _settleLater(range);
     // The plan lands on its own so the Evening layout can draw while the day
@@ -434,13 +439,16 @@ class TodayController extends GetxController {
     try {
       loaded = await bundle;
       status.value = LoadStatus.ready;
+      keyRefused.value = false;
     } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
+      keyRefused.value =
+          error.type == ApiFailureType.unauthorized ||
+          error.type == ApiFailureType.forbidden;
     } catch (error) {
       AppLogger.instance.log('Today day failed', tag: 'today', error: error);
       status.value = LoadStatus.failed;
+      keyRefused.value = false;
     }
     if (generation != _generation) return;
 
@@ -497,7 +505,7 @@ class TodayController extends GetxController {
     }
   }
 
-  /// The page state Pen names, from the loaded data. Priority: the page's own
+  /// The page state OpenPencil names, from the loaded data. Priority: the page's own
   /// load, then the two overlays, then the config and failed states, then the
   /// phone banners (in the Evening the offline notice carries the saved plan
   /// and draws before the day's emptiness; the morning one carries Retry),
@@ -515,9 +523,7 @@ class TodayController extends GetxController {
     if (status.value == LoadStatus.loading) return TodayPageState.loading;
     if (calendarOpen.value) return TodayPageState.calendarSheet;
     if (bluetoothPromptOpen.value) return TodayPageState.bluetoothOff;
-    if (apiMissing.value) return TodayPageState.cloudApiNotSet;
-    if (status.value == LoadStatus.failed ||
-        status.value == LoadStatus.notConfigured) {
+    if (status.value == LoadStatus.failed) {
       return TodayPageState.failedToLoad;
     }
     // The Evening keeps the saved plan on the phone even when the day is not
@@ -589,7 +595,7 @@ class TodayController extends GetxController {
   /// lights out, on the local today. Past midnight stays in the window.
   bool get isEvening => eveningPhase != null;
 
-  /// The Evening state Pen names, null while the morning layout applies.
+  /// The Evening state OpenPencil names, null while the morning layout applies.
   ///
   /// The window runs on the IST wall clock from the wind down minus the
   /// evening lead to lights out plus the lead, and wraps past midnight.
@@ -618,10 +624,10 @@ class TodayController extends GetxController {
     return (wind - _wallMinutes) % _dayMinutes;
   }
 
-  /// The clock time the wind down starts, `22:10` in Pen.
+  /// The clock time the wind down starts, `22:10` in OpenPencil.
   String? get windDownTime => plan.value?.windDownTime;
 
-  /// The lights-out time the plan computes, `22:45` in Pen.
+  /// The lights-out time the plan computes, `22:45` in OpenPencil.
   String? get bedtime => plan.value?.bedtime;
 
   /// How far the wind down runs: 0 before it starts, then the share of the
@@ -639,6 +645,20 @@ class TodayController extends GetxController {
 
   /// The sleep debt for the coming night in minutes; null until served.
   int? get sleepDebtMin => day.value?.sleepDebtMin;
+
+  /// True on today while last night cannot be known yet: before the waking
+  /// window opens (05:00 IST), or before the strap has synced since then. A
+  /// missing session is then not yet a night without the strap.
+  bool get nightAhead {
+    if (!isTodaySelected) return false;
+    if (_wallMinutes < wakingStartMin) return true;
+    final last = lastSyncedAt.value;
+    if (last == null) return true;
+    final wall = istWallClock(last);
+    final syncedDay = dayKeyFor(wall);
+    return syncedDay != todayKey ||
+        wall.hour * 60 + wall.minute < wakingStartMin;
+  }
 
   /// True while Today shows the morning check-in: the local today, from
   /// 05:00 to 12:00 IST (the old waking window).
@@ -704,7 +724,6 @@ class TodayController extends GetxController {
     if (hour == null || minute == null) return null;
     return hour * 60 + minute;
   }
-
 
   /// The night's efficiency share, as the server computes it.
   int? get sleepEfficiency => day.value?.sleepEfficiencyPct;
@@ -1111,12 +1130,11 @@ class TodayController extends GetxController {
   /// How far the current run has got, 0 to 100.
   int get syncProgressPct => _sync.run.value.progressPct;
 
-  /// Dots Pen fills of the ten under the syncing card, one per ten per cent.
+  /// Dots OpenPencil fills of the ten under the syncing card, one per ten per cent.
   static const int syncDotCount = 10;
 
   /// Filled dots of [syncDotCount] for the current progress.
-  int get syncDots =>
-      (syncProgressPct ~/ 10).clamp(0, syncDotCount);
+  int get syncDots => (syncProgressPct ~/ 10).clamp(0, syncDotCount);
 
   /// Why the last run failed, or null when it did not. A strap that could not
   /// be reached is outOfRange; every other failure is other. A run that threw
@@ -1247,12 +1265,9 @@ class TodayController extends GetxController {
 
   Future<DayBundle> _fetchBundle(String dayKey) async {
     final finalDay = isFinalDayKey(dayKey, now: _now());
-    if (finalDay || apiMissing.value) {
+    if (finalDay) {
       final cached = await _cache.read(dayKey);
       if (cached != null) return cached;
-      // No Cloud API and nothing saved for the day: the page has no data to
-      // draw and shows the banner over the no-data layout.
-      if (apiMissing.value) return const DayBundle();
     }
     final responses = await Future.wait<Object?>([
       _metrics.fetchDay(dayKey),
@@ -1273,20 +1288,10 @@ class TodayController extends GetxController {
     to: dayKey,
   );
 
-  /// The saved days' metrics for the dot grid and the load bars, read from the
-  /// phone when no Cloud API is configured.
-  Future<List<DayMetric>> _fetchSavedRange(String dayKey) async {
-    final saved = await Future.wait([
-      for (var index = 0; index < dotCount; index++)
-        _cache.read(shiftDayKey(dayKey, -index)),
-    ]);
-    return [
-      for (final bundle in saved.reversed)
-        if (bundle?.day != null) bundle!.day!,
-    ];
-  }
-
-  Future<YourNormal?> _fetchNormal(String dayKey) => _normal.fetchDay(dayKey);
+  /// Your normal is a later milestone's route: until the server serves it,
+  /// the body card shows no normal bands instead of failing.
+  Future<YourNormal?> _fetchNormal(String dayKey) =>
+      unlessUnserved<YourNormal?>(() => _normal.fetchDay(dayKey), null);
 
   /// Reads the steps and week data the Today cards draw. Each read lands on
   /// its own; a failure leaves that value null and never fails the page.
@@ -1301,7 +1306,11 @@ class TodayController extends GetxController {
         if (generation != _generation) return;
         apply(value);
       } catch (error) {
-        AppLogger.instance.log('Today $label failed', tag: 'today', error: error);
+        AppLogger.instance.log(
+          'Today $label failed',
+          tag: 'today',
+          error: error,
+        );
       }
     }
 
@@ -1356,14 +1365,6 @@ class TodayController extends GetxController {
     } catch (error) {
       AppLogger.instance.log('Today notes failed', tag: 'today', error: error);
       return null;
-    }
-  }
-
-  Future<bool> _readApiMissing() async {
-    try {
-      return !await _config.isConfigured();
-    } catch (_) {
-      return false;
     }
   }
 

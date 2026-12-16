@@ -38,11 +38,7 @@ class UpdatesProgressCard extends StatelessWidget {
     final trailingText = trailing;
     final noteText = note;
     final kinds = updateDotKinds(mode, progress);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,

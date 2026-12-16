@@ -1,15 +1,13 @@
-import 'dart:convert';
+
+import '../../../../support/memory_asset_bundle.dart';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show FlutterError;
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 
@@ -32,7 +30,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_fixtureAsset: '{"days": []}'}),
+          bundle: MemoryAssetBundle({_fixtureAsset: '{"days": []}'}),
         );
 
       final result = await service.getJsonObjectOrFixture(
@@ -43,15 +41,35 @@ void main() {
       expect(result, {'days': <dynamic>[]});
     });
 
-    test('404 with an error body still throws notFound', () async {
+    test("the backend's no-such-route 404 returns the route fixture", () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_route, (server) {
         server.reply(404, {
-          'error': {'code': 'not_found', 'message': 'x'},
+          'error': {'code': 'not_found', 'message': 'no such route'},
         });
       });
       final service = _service(mocked.dio)
-        ..fixtures = FixtureStore(bundle: _MemoryBundle({}));
+        ..fixtures = FixtureStore(
+          bundle: MemoryAssetBundle({_fixtureAsset: '{"days": []}'}),
+        );
+
+      final result = await service.getJsonObjectOrFixture(
+        _path,
+        fixture: 'daily-metrics',
+      );
+
+      expect(result, {'days': <dynamic>[]});
+    });
+
+    test('404 with another error code still throws notFound', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(_route, (server) {
+        server.reply(404, {
+          'error': {'code': 'day_not_found', 'message': 'x'},
+        });
+      });
+      final service = _service(mocked.dio)
+        ..fixtures = FixtureStore(bundle: MemoryAssetBundle({}));
 
       final error = await _thrown(
         () => service.getJsonObjectOrFixture(_path, fixture: 'daily-metrics'),
@@ -60,7 +78,7 @@ void main() {
       expect(error, isA<ApiException>());
       final failure = error as ApiException;
       expect(failure.type, ApiFailureType.notFound);
-      expect(failure.code, 'not_found');
+      expect(failure.code, 'day_not_found');
     });
 
     test('404 with only a message still throws notFound', () async {
@@ -72,7 +90,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_fixtureAsset: '{"days": []}'}),
+          bundle: MemoryAssetBundle({_fixtureAsset: '{"days": []}'}),
         );
 
       final error = await _thrown(
@@ -92,7 +110,7 @@ void main() {
         server.reply(404, null);
       });
       final service = _service(mocked.dio)
-        ..fixtures = FixtureStore(bundle: _MemoryBundle({}));
+        ..fixtures = FixtureStore(bundle: MemoryAssetBundle({}));
 
       final error = await _thrown(
         () => service.getJsonObjectOrFixture(_path, fixture: 'daily-metrics'),
@@ -118,7 +136,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_fixtureAsset: '{"days": []}'}),
+          bundle: MemoryAssetBundle({_fixtureAsset: '{"days": []}'}),
         );
 
       final error = await _thrown(
@@ -142,7 +160,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_fixtureAsset: '{"days": []}'}),
+          bundle: MemoryAssetBundle({_fixtureAsset: '{"days": []}'}),
         );
 
       final error = await _thrown(
@@ -160,7 +178,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_fixtureAsset: '{"days": []}'}),
+          bundle: MemoryAssetBundle({_fixtureAsset: '{"days": []}'}),
         );
 
       final error = await _thrown(
@@ -183,7 +201,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_fixtureAsset: '{"days": []}'}),
+          bundle: MemoryAssetBundle({_fixtureAsset: '{"days": []}'}),
         );
 
       final error = await _thrown(
@@ -200,7 +218,7 @@ void main() {
 
   test('a non-object fixture names the asset and the reason', () async {
     final store = FixtureStore(
-      bundle: _MemoryBundle({_fixtureAsset: '[1, 2]'}),
+      bundle: MemoryAssetBundle({_fixtureAsset: '[1, 2]'}),
     );
 
     final error = await _thrown(() => store.route('daily-metrics'));
@@ -215,7 +233,7 @@ void main() {
   test('capabilityFixture loads a capability asset', () async {
     final service = ApiService(_config())
       ..fixtures = FixtureStore(
-        bundle: _MemoryBundle({_capabilityAsset: '{"available": false}'}),
+        bundle: MemoryAssetBundle({_capabilityAsset: '{"available": false}'}),
       );
 
     final result = await service.capabilityFixture('steps');
@@ -224,9 +242,7 @@ void main() {
   });
 }
 
-ApiConfigStorage _config() => ApiConfigStorage(
-  _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-);
+ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
 
 RequestSigner _fixedSigner() => RequestSigner(
   now: () => 1760000000,
@@ -254,32 +270,3 @@ Future<Object> _thrown(Future<Object?> Function() call) async {
   fail('expected the call to throw');
 }
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this._values);
-
-  final Map<String, String> _values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = _values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-}

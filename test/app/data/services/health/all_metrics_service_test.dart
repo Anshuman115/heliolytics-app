@@ -111,4 +111,46 @@ void main() {
       ),
     );
   });
+
+  test('a detail route the server does not serve yet shows no value', () async {
+    when(() => health.fetchBreathing(_dayKey)).thenThrow(
+      const ApiException(
+        type: ApiFailureType.notFound,
+        path: HealthMetricsService.breathingPath,
+      ),
+    );
+
+    final day = await service.fetchDay(_dayKey);
+
+    expect(day.breathing.perHour, isNull);
+    expect(day.breathing.dayKey, _dayKey);
+  });
+
+  test("the backend's no-such-route 404 shows no value too", () async {
+    when(() => health.fetchBreathing(_dayKey)).thenThrow(
+      const ApiException(
+        type: ApiFailureType.notFound,
+        path: HealthMetricsService.breathingPath,
+        code: 'not_found',
+        message: 'no such route',
+      ),
+    );
+
+    final day = await service.fetchDay(_dayKey);
+
+    expect(day.breathing.perHour, isNull);
+  });
+
+  test('a 404 with another error code still fails the day', () async {
+    when(() => health.fetchBreathing(_dayKey)).thenThrow(
+      const ApiException(
+        type: ApiFailureType.notFound,
+        path: HealthMetricsService.breathingPath,
+        code: 'day_not_found',
+        message: 'no such day',
+      ),
+    );
+
+    await expectLater(service.fetchDay(_dayKey), throwsA(isA<ApiException>()));
+  });
 }

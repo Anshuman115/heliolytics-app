@@ -16,19 +16,13 @@ class SyncService extends ApiService implements CloudSyncRepository {
       SyncCoverage.fromJson(await getJsonObject('/api/metrics/coverage'));
 
   /// The origin and key fingerprint this service sends to, so a pending
-  /// upload cannot be sent after the configuration changed.
+  /// upload saved by an earlier build is never sent to a new destination.
   @override
-  Future<String?> destination() async {
-    if (demo) return demoDestination;
-    return destinationIdentity();
-  }
+  String get destination => demo ? demoDestination : config.destination;
 
   /// Sends [request] bytes unchanged, signed against the current config.
   @override
   Future<IngestResult> uploadPayload(SyncUploadRequest request) async {
-    final current = await destination();
-    if (current == null) throw const ApiNotConfigured();
-    if (current != request.destination) throw const StaleUploadTarget();
     if (demo) {
       // Demo mode answers writes like it answers reads: nothing leaves the
       // phone, and a fetched demo session is not left pending.
@@ -39,13 +33,10 @@ class SyncService extends ApiService implements CloudSyncRepository {
       body: request.body,
       contentType: request.contentType,
     );
-    final response = await send(signed, await requireApiKey());
+    final response = await send(signed);
     if (response.statusCode == 200) {
       final data = decodeJsonObject(ingestPath, response);
-      return IngestResult.fromJson(
-        data,
-        expectedSessionId: request.sessionId,
-      );
+      return IngestResult.fromJson(data, expectedSessionId: request.sessionId);
     }
     throw ApiException.forResponse(path: ingestPath, response: response);
   }

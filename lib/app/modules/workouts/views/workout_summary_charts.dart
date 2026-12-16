@@ -586,7 +586,7 @@ class WorkoutEffectScale extends StatelessWidget {
   }
 }
 
-/// The dashed block Pen draws in place of a card that has nothing to show.
+/// The dashed block OpenPencil draws in place of a card that has nothing to show.
 class WorkoutPlaceholder extends StatelessWidget {
   const WorkoutPlaceholder({super.key, required this.icon, required this.text});
 

@@ -10,7 +10,6 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/preferences/controllers/preferences_controller.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_choices_card.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_copy.dart';
-import 'package:heliolytics/app/modules/preferences/views/preferences_header.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_hero.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_rows_card.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_week_strip.dart';
@@ -27,11 +26,37 @@ class PreferencesView extends GetView<PreferencesController> {
       child: Obx(() {
         final state = controller.pageState;
         final loading = state == PreferencesPageState.loading;
+        if (state == PreferencesPageState.loadFailed) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: TdSize.sp10,
+            children: [
+              const TdBackBar(title: PreferencesCopy.title),
+              TdLoadFailed(
+                caption: PreferencesCopy.caption,
+                title: PreferencesCopy.notLoaded,
+                message: PreferencesCopy.loadFailed,
+                tryAgainLabel: PreferencesCopy.tryAgain,
+                onTryAgain: controller.load,
+              ),
+              PreferencesRowsCard(controller: controller, loading: false),
+            ],
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const PreferencesHeader(),
+            const TdBackBar(title: PreferencesCopy.title),
+            if (state == PreferencesPageState.offline)
+              TdBanner(
+                icon: TdIcons.cloudOff,
+                title: PreferencesCopy.offlineTitle,
+                subtitle: PreferencesCopy.offlineSub,
+                actionLabel: PreferencesCopy.retry,
+                onAction: controller.load,
+                size: TdBannerSize.offline,
+              ),
             if (state == PreferencesPageState.saveFailed)
               TdBanner(
                 icon: TdIcons.cloudOff,

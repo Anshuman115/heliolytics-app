@@ -24,17 +24,12 @@ class ReadySwitches extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final setup = controller.setup.value;
     final outdoor = showOutdoor && controller.sport.gps;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp18,
         vertical: TdSize.sp4,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         children: [

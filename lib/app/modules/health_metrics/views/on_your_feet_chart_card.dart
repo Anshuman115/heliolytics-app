@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/on_your_feet_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 
@@ -20,21 +21,21 @@ class OnYourFeetChartCard extends StatelessWidget {
 
   final OnYourFeetController controller;
 
-  /// Draws the placeholder bars and no legend, as Pen's loading frame does.
+  /// Draws the placeholder bars and no legend, as OpenPencil's loading frame does.
   final bool loading;
 
-  /// The chart's height in Pen.
+  /// The chart's height in OpenPencil.
   static const double chartHeight = 96;
 
-  /// The height of a full hour of recorded minutes in Pen.
+  /// The height of a full hour of recorded minutes in OpenPencil.
   static const double fullHourHeight = 84;
 
-  /// The 3 px track Pen keeps for an hour with no classified minute.
+  /// The 3 px track OpenPencil keeps for an hour with no classified minute.
   static const double emptyHourHeight = 3;
 
   static const double _barGap = TdSize.sp2;
 
-  /// Pen's loading bars: the loaded frame's shape, drawn in the track colour.
+  /// OpenPencil's loading bars: the loaded frame's shape, drawn in the track colour.
   static const List<List<int>> _placeholderHours = [
     [0, 0, 0, 0],
     [0, 0, 0, 0],
@@ -72,14 +73,10 @@ class OnYourFeetChartCard extends StatelessWidget {
               [row.runMin, row.walkMin, row.standMin, row.sitMin],
           ];
     final strip = loading ? null : _stripText();
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
@@ -24,7 +25,7 @@ class ReadyHeader extends StatelessWidget {
       child: Row(
         spacing: TdSize.sp8,
         children: [
-          _BackButton(onTap: Get.back<void>),
+          TdIconButton(icon: TdIcons.chevronLeft, onPressed: Get.back<void>),
           _SportPill(sport: controller.sport, onTap: _changeSport),
           const Spacer(),
           _StrapStatus(controller: controller),
@@ -42,31 +43,6 @@ class ReadyHeader extends StatelessWidget {
     Get.offNamed<void>(
       Routes.workoutReady,
       parameters: {Routes.sportParam: picked.id},
-    );
-  }
-}
-
-class _BackButton extends StatelessWidget {
-  const _BackButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(TdSize.rButton),
-        ),
-        child: Icon(TdIcons.chevronLeft, size: 18, color: colors.ink),
-      ),
     );
   }
 }

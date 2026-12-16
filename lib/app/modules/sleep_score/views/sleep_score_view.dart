@@ -58,7 +58,7 @@ class SleepScoreView extends GetView<SleepScoreController> {
   );
 }
 
-/// Pen draws no frame for a failed read; the page keeps its header and offers
+/// OpenPencil draws no frame for a failed read; the page keeps its header and offers
 /// the read again.
 class _Failed extends StatelessWidget {
   const _Failed({required this.controller});

@@ -44,7 +44,7 @@ void main() {
     'tab-none': () => const SizedBox(width: 328, child: TdNav()),
   });
 
-  penCaptureTests('nav', {
+  openPencilCaptureTests('nav', {
     'tab-today': () =>
         const SizedBox(width: 328, child: TdNav(active: NavTab.today)),
     'tab-trends': () =>

@@ -124,21 +124,6 @@ void main() {
     expect(controller.pageState, StressPageState.loaded);
   });
 
-  test('a missing API configuration maps to error', () async {
-    when(() => trends.stressDay(_dayKey)).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/metrics/series',
-      ),
-    );
-    final controller = newController();
-
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
-    expect(controller.pageState, StressPageState.error);
-  });
-
   test('another API failure maps to error and keeps the battery', () async {
     when(() => trends.stressDay(_dayKey)).thenThrow(
       const ApiException(

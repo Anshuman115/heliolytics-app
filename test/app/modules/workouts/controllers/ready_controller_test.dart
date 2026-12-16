@@ -35,7 +35,7 @@ void main() {
   setUpAll(registerReadyFallbacks);
 
   group('page state', () {
-    test('every Pen state is reachable from its data', () async {
+    test('every OpenPencil state is reachable from its data', () async {
       final seen = <ReadyPageState>{};
 
       seen.add(_controller(ReadyHarness()).state);
@@ -620,7 +620,7 @@ void main() {
       await controller.start();
     });
 
-    test('distance steps by 250 metres and clamps to the Pen window', () async {
+    test('distance steps by 250 metres and clamps to the OpenPencil window', () async {
       final controller = await _loaded(
         ReadyHarness(storedSetup: _setupFor('run')),
       );
@@ -708,7 +708,7 @@ void main() {
       expect(controller.maxHr, 190);
     });
 
-    test('interval steppers use Pen step sizes', () async {
+    test('interval steppers use OpenPencil step sizes', () async {
       final controller = await _loaded(
         ReadyHarness(
           storedSetup: _setupFor(

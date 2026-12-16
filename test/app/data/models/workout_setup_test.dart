@@ -46,7 +46,7 @@ void main() {
     expect(WorkoutSetup.fromJson(setup.toJson()).toJson(), setup.toJson());
   });
 
-  test('WorkoutSetup starts a distance sport on the Pen frame', () {
+  test('WorkoutSetup starts a distance sport on the OpenPencil frame', () {
     final setup = WorkoutSetup.defaultsFor(
       _sport('run', SportFamily.distance, gps: true),
     );

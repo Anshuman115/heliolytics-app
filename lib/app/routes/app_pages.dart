@@ -2,10 +2,11 @@ import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:heliolytics/app/modules/shell/bindings/shell_binding.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
-import 'package:heliolytics/band_alerts/band_alerts_app_pattern_screen.dart';
-import 'package:heliolytics/band_alerts/band_alerts_apps_screen.dart';
-import 'package:heliolytics/band_alerts/band_alerts_call_pattern_screen.dart';
-import 'package:heliolytics/band_alerts/band_alerts_settings_screen.dart';
+import 'package:heliolytics/app/modules/band_alert_patterns/bindings/band_alert_patterns_binding.dart';
+import 'package:heliolytics/app/modules/band_alert_patterns/views/band_alert_patterns_view.dart';
+import 'package:heliolytics/app/modules/band_alerts/bindings/band_alerts_binding.dart';
+import 'package:heliolytics/app/modules/band_alerts/views/allowed_apps_view.dart';
+import 'package:heliolytics/app/modules/band_alerts/views/band_alerts_view.dart';
 import 'package:heliolytics/app/modules/data_dump/bindings/data_dump_binding.dart';
 import 'package:heliolytics/app/modules/data_dump/views/data_dump_view.dart';
 import 'package:heliolytics/app/modules/setup/bindings/bluetooth_binding.dart';
@@ -24,10 +25,12 @@ import 'package:heliolytics/app/modules/setup/bindings/sync_interrupted_binding.
 import 'package:heliolytics/app/modules/setup/views/first_sync_view.dart';
 import 'package:heliolytics/app/modules/setup/views/permission_view.dart';
 import 'package:heliolytics/app/modules/setup/views/welcome_view.dart';
-import 'package:heliolytics/profile/profile_screen.dart';
-import 'package:heliolytics/settings/about_screen.dart';
-import 'package:heliolytics/settings/app_logs_screen.dart';
-import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_screen.dart';
+import 'package:heliolytics/app/modules/about/bindings/about_binding.dart';
+import 'package:heliolytics/app/modules/about/views/about_view.dart';
+import 'package:heliolytics/app/modules/diagnostics/bindings/diagnostics_binding.dart';
+import 'package:heliolytics/app/modules/diagnostics/bindings/logs_binding.dart';
+import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_view.dart';
+import 'package:heliolytics/app/modules/diagnostics/views/logs_view.dart';
 import 'package:heliolytics/app/modules/activity/bindings/activity_binding.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/app/modules/day/bindings/day_binding.dart';
@@ -38,8 +41,6 @@ import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_bindi
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
 import 'package:heliolytics/app/modules/profile_extras/bindings/profile_extras_binding.dart';
 import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_view.dart';
-import 'package:heliolytics/app/modules/cloud_api/bindings/cloud_api_binding.dart';
-import 'package:heliolytics/app/modules/cloud_api/views/cloud_api_view.dart';
 import 'package:heliolytics/app/modules/auth_key/bindings/auth_key_binding.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_settings_view.dart';
 import 'package:heliolytics/app/modules/settings_hub/bindings/settings_hub_binding.dart';
@@ -65,7 +66,29 @@ import 'package:heliolytics/app/modules/recovery/views/recovery_view.dart';
 import 'package:heliolytics/app/modules/strap/bindings/strap_binding.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
 import 'package:heliolytics/app/modules/sync_kinds/bindings/sync_kinds_binding.dart';
+import 'package:heliolytics/app/modules/strap_battery/bindings/strap_battery_binding.dart';
+import 'package:heliolytics/app/modules/strap_battery/views/strap_battery_view.dart';
+import 'package:heliolytics/app/modules/strap_actions/bindings/strap_actions_binding.dart';
+import 'package:heliolytics/app/modules/strap_actions/views/strap_actions_view.dart';
+import 'package:heliolytics/app/modules/upload_queue/bindings/upload_queue_binding.dart';
+import 'package:heliolytics/app/modules/upload_queue/views/upload_queue_view.dart';
+import 'package:heliolytics/app/modules/strap_alarms/bindings/strap_alarms_binding.dart';
+import 'package:heliolytics/app/modules/strap_alarms/views/strap_alarms_view.dart';
+import 'package:heliolytics/app/modules/strap_wear/bindings/strap_wear_binding.dart';
+import 'package:heliolytics/app/modules/strap_wear/views/strap_wear_view.dart';
+import 'package:heliolytics/app/modules/strap_hr_alerts/bindings/strap_hr_alerts_binding.dart';
+import 'package:heliolytics/app/modules/strap_hr_alerts/views/strap_hr_alerts_view.dart';
+import 'package:heliolytics/app/modules/manage_strap/bindings/manage_strap_binding.dart';
+import 'package:heliolytics/app/modules/manage_strap/views/manage_strap_view.dart';
+import 'package:heliolytics/app/modules/strap_off_body/bindings/strap_off_body_binding.dart';
+import 'package:heliolytics/app/modules/strap_off_body/views/strap_off_body_view.dart';
 import 'package:heliolytics/app/modules/sync_kinds/views/sync_kinds_view.dart';
+import 'package:heliolytics/app/modules/zepp_sign_in/bindings/zepp_sign_in_binding.dart';
+import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_view.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/bindings/phone_alert_options_binding.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/views/phone_alert_options_view.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/views/call_buzz_view.dart';
+import 'package:heliolytics/app/modules/phone_alert_options/views/buzz_patterns_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_plan_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wake_buzz_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/wind_down_reminder_binding.dart';
@@ -142,14 +165,24 @@ import 'package:heliolytics/app/modules/sleep_edit/views/deleted_sleep_view.dart
 import 'package:heliolytics/app/routes/middlewares/route_params_middleware.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 abstract final class AppPages {
   static const initial = Routes.home;
 
-  static final List<GetPage<void>> pages = [
-    _page(Routes.auth, () => const AuthKeyView(), binding: SetupBinding()),
+  /// The routes the app registers: every page, less the ones [releaseHidden]
+  /// drops from a release build.
+  static final List<GetPage<void>> pages = visiblePages();
+
+  /// [_all] without the pages [releaseHidden] hides right now.
+  static List<GetPage<void>> visiblePages() => [
+    for (final page in _all)
+      if (!releaseHidden(page.name)) page,
+  ];
+
+  static final List<GetPage<void>> _all = [
+    _page(Routes.auth, () => const AuthKeyView(), binding: AuthKeyBinding()),
     _page(Routes.intro, () => const WelcomeView(), binding: SetupBinding()),
-    _page(Routes.profile, () => const ProfileScreen()),
     _page(
       Routes.profileEdit,
       () => const ProfileEditView(),
@@ -165,6 +198,86 @@ abstract final class AppPages {
       Routes.syncKinds,
       () => const SyncKindsView(),
       binding: SyncKindsBinding(),
+    ),
+    _page(
+      Routes.zeppSignIn,
+      () => const ZeppSignInView(),
+      binding: ZeppSignInBinding(),
+    ),
+    _page(
+      Routes.bandAlerts,
+      () => const BandAlertsView(),
+      binding: BandAlertsBinding(),
+    ),
+    _page(
+      Routes.allowedApps,
+      () => const AllowedAppsView(),
+      binding: BandAlertsBinding(),
+    ),
+    _page(
+      Routes.bandAlertAppPattern,
+      () => const BandAlertPatternsView(),
+      binding: BandAlertPatternsBinding(),
+    ),
+    _page(
+      Routes.bandAlertCallPattern,
+      () => const BandAlertPatternsView(),
+      binding: BandAlertPatternsBinding(),
+    ),
+    _page(
+      Routes.strapBattery,
+      () => const StrapBatteryView(),
+      binding: StrapBatteryBinding(),
+    ),
+    _page(
+      Routes.strapAlarms,
+      () => const StrapAlarmsView(),
+      binding: StrapAlarmsBinding(),
+    ),
+    _page(
+      Routes.uploadQueue,
+      () => const UploadQueueView(),
+      binding: UploadQueueBinding(),
+    ),
+    _page(
+      Routes.strapWear,
+      () => const StrapWearView(),
+      binding: StrapWearBinding(),
+    ),
+    _page(
+      Routes.strapHrAlerts,
+      () => const StrapHrAlertsView(),
+      binding: StrapHrAlertsBinding(),
+    ),
+    _page(
+      Routes.strapOffBody,
+      () => const StrapOffBodyView(),
+      binding: StrapOffBodyBinding(),
+    ),
+    _page(
+      Routes.manageStrap,
+      () => const ManageStrapView(),
+      binding: ManageStrapBinding(),
+    ),
+    _page(
+      Routes.strapActions,
+      () => const StrapActionsView(),
+      binding: StrapActionsBinding(),
+    ),
+    _page(
+      Routes.phoneAlertOptions,
+      () => const PhoneAlertOptionsView(),
+      binding: PhoneAlertOptionsBinding(),
+    ),
+    _page(
+      Routes.callBuzz,
+      () => const CallBuzzView(),
+      binding: PhoneAlertOptionsBinding(),
+    ),
+    _page(
+      Routes.buzzPatterns,
+      () => const BuzzPatternsView(),
+      binding: PhoneAlertOptionsBinding(),
     ),
     _page(
       Routes.sleepPlan,
@@ -184,6 +297,9 @@ abstract final class AppPages {
       binding: DeleteSleepBinding(),
       opaque: false,
       transition: Transition.noTransition,
+      // A full-screen dialog keeps the page beneath from playing its exit
+      // transition, which on Android fades it out and leaves a bare scrim.
+      fullscreenDialog: true,
       middlewares: [
         SetupGateMiddleware(),
         RouteParamsMiddleware(Routes.sleepDelete),
@@ -217,6 +333,9 @@ abstract final class AppPages {
       binding: SleepGoalBinding(),
       opaque: false,
       transition: Transition.noTransition,
+      // A full-screen dialog keeps the page beneath from playing its exit
+      // transition, which on Android fades it out and leaves a bare scrim.
+      fullscreenDialog: true,
       middlewares: [
         SetupGateMiddleware(),
         RouteParamsMiddleware(Routes.sleepGoal),
@@ -357,6 +476,9 @@ abstract final class AppPages {
       binding: GoalsBinding(),
       opaque: false,
       transition: Transition.noTransition,
+      // A full-screen dialog keeps the page beneath from playing its exit
+      // transition, which on Android fades it out and leaves a bare scrim.
+      fullscreenDialog: true,
     ),
     _page(
       Routes.goalsBests,
@@ -389,11 +511,6 @@ abstract final class AppPages {
       binding: LiveModesBinding(),
     ),
     _page(
-      Routes.cloudApi,
-      () => const CloudApiView(),
-      binding: CloudApiBinding(),
-    ),
-    _page(
       Routes.authKey,
       () => const AuthKeySettingsView(),
       binding: AuthKeyBinding(),
@@ -421,21 +538,17 @@ abstract final class AppPages {
     ),
     _page(Routes.help, () => const HelpView(), binding: HelpBinding()),
     _page(Routes.updates, () => const UpdatesView(), binding: UpdatesBinding()),
-    _page(Routes.settingsLogs, () => const AppLogsScreen()),
-    _page(Routes.settingsBandAlerts, () => const BandAlertsSettingsScreen()),
-    _page(Routes.settingsDiagnostics, () => const DiagnosticsScreen()),
-    _page(Routes.settingsAbout, () => const AboutScreen()),
-    _page(Routes.settingsBandAlertsApps, () => const BandAlertsAppsScreen()),
     _page(
-      Routes.settingsBandAlertsCallPattern,
-      () => const BandAlertsCallPatternScreen(),
+      Routes.settingsDiagnostics,
+      () => const DiagnosticsView(),
+      binding: DiagnosticsBinding(),
     ),
-    _page(Routes.settingsBandAlertsAppPattern, () {
-      final args = Get.arguments;
-      return args is BandAlertsAppPatternArgs
-          ? BandAlertsAppPatternScreen(args: args)
-          : const BandAlertsAppsScreen();
-    }),
+    _page(Routes.settingsLogs, () => const LogsView(), binding: LogsBinding()),
+    _page(
+      Routes.settingsAbout,
+      () => const AboutView(),
+      binding: AboutBinding(),
+    ),
     _page(
       Routes.setupAboutYou,
       () => const AboutYouView(),
@@ -483,12 +596,14 @@ abstract final class AppPages {
     Widget Function() page, {
     Bindings? binding,
     bool opaque = true,
+    bool fullscreenDialog = false,
     Transition? transition,
   }) => GetPage(
     name: name,
     page: page,
     binding: binding,
     opaque: opaque,
+    fullscreenDialog: fullscreenDialog,
     transition: transition,
     middlewares: [SetupGateMiddleware(), RouteParamsMiddleware(name)],
   );

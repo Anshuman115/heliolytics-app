@@ -25,7 +25,7 @@ import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 
-/// The HRV detail states Pen draws.
+/// The HRV detail states OpenPencil draws.
 ///
 /// [pageState] picks them in this order: [loading], [failed], [offline],
 /// [noReading], [loaded]. A failed read wins over the offline banner because
@@ -187,11 +187,9 @@ class HrvDetailController extends GetxController {
       _recovery = results[3] as RecoveryDaySummary;
       _setChart(results[4] as List<HealthSample>, results[5] as SleepDay?);
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log(
@@ -206,14 +204,13 @@ class HrvDetailController extends GetxController {
     await strip;
   }
 
-  /// The state Pen draws, in this order: loading, failed, offline, noReading,
+  /// The state OpenPencil draws, in this order: loading, failed, offline, noReading,
   /// loaded.
   HrvDetailPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
         return HrvDetailPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return HrvDetailPageState.failed;
       case LoadStatus.ready:
         break;
@@ -243,7 +240,7 @@ class HrvDetailController extends GetxController {
   /// True when the shown day is local today.
   bool get isToday => selectedDayKey.value == todayDayKey(now: _now());
 
-  /// The shown day in Pen's header form, for example `Fri 27 Nov`.
+  /// The shown day in OpenPencil's header form, for example `Fri 27 Nov`.
   String get title => _titleFormat.format(dayKeyToDate(selectedDayKey.value));
 
   /// True when the phone cannot reach the server and the day is a saved copy.

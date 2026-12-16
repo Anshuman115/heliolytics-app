@@ -16,7 +16,7 @@ import 'package:heliolytics/app/modules/help/views/help_copy.dart';
 class HelpView extends GetView<HelpController> {
   const HelpView({super.key});
 
-  /// Pen draws the sent toast 134 px above the screen's bottom edge, clear of
+  /// OpenPencil draws the sent toast 134 px above the screen's bottom edge, clear of
   /// the pinned Done button.
   static const double _sentToastBottom = 134;
 
@@ -36,7 +36,7 @@ class HelpView extends GetView<HelpController> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TdSize.sp10,
               children: [
-                _Header(
+                TdBackBar(
                   title: _titleFor(state),
                   onBack: controller.state == HelpState.readTheDots
                       ? () => Get.back<void>()
@@ -115,45 +115,6 @@ class HelpView extends GetView<HelpController> {
     HelpState.sendFailed => _FeedbackForm(controller: controller, failed: true),
     HelpState.feedbackSent => _FeedbackSent(controller: controller),
   };
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.title, required this.onBack});
-
-  final String title;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: onBack),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Hero extends StatelessWidget {
@@ -243,17 +204,13 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return TdCard(
       padding:
           padding ??
           const EdgeInsets.symmetric(
             vertical: TdSize.sp18,
             horizontal: TdSize.sp20,
           ),
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: child,
     );
   }

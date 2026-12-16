@@ -10,13 +10,12 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 
-/// The Energy page states Pen draws (`health-metrics/energy`).
+/// The Energy page states OpenPencil draws (`health-metrics/energy`).
 enum EnergyPageState {
   loading,
   failed,
@@ -77,7 +76,7 @@ class EnergyController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then the served data's own states (first night, an
   /// open breakdown, a low battery), then the day curve.
   EnergyPageState get pageState {
@@ -85,7 +84,6 @@ class EnergyController extends GetxController {
       case LoadStatus.loading:
         return EnergyPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return EnergyPageState.failed;
       case LoadStatus.ready:
         break;
@@ -189,7 +187,7 @@ class EnergyController extends GetxController {
     return saved == null ? null : _clock.format(istWallClock(saved));
   }
 
-  /// `MON 30 NOV`, the selected day as Pen writes it.
+  /// `MON 30 NOV`, the selected day as OpenPencil writes it.
   String get dayLabel {
     try {
       return _dayFormat.format(dayKeyToDate(dayKey.value)).toUpperCase();
@@ -248,11 +246,6 @@ class EnergyController extends GetxController {
       if (key != dayKey.value) return;
       energy.value = day;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (key != dayKey.value) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (key != dayKey.value) return;
       status.value = LoadStatus.failed;

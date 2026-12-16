@@ -9,7 +9,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/rewards_service.dart';
 import 'package:heliolytics/app/data/services/storage/badge_seen_storage.dart';
 
-/// The Badges page states Pen draws, in priority order.
+/// The Badges page states OpenPencil draws, in priority order.
 enum BadgesPageState {
   /// The first load is still running and nothing is shown yet.
   loading,
@@ -94,9 +94,7 @@ class BadgesController extends GetxController {
     } on ApiException catch (error) {
       if (generation != _generation) return;
       _failed(error);
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _generation) return;
       _failed(error);
@@ -106,7 +104,7 @@ class BadgesController extends GetxController {
 
   void retry() => unawaited(load());
 
-  /// The page state Pen names.
+  /// The page state OpenPencil names.
   BadgesPageState get state {
     if (badges.value == null) {
       return status.value == LoadStatus.loading
@@ -155,7 +153,7 @@ class BadgesController extends GetxController {
 
   int groupTotal(BadgeGroup group) => badges.value?.inGroup(group).length ?? 0;
 
-  /// The groups that have badges, in Pen's order.
+  /// The groups that have badges, in OpenPencil's order.
   List<BadgeGroup> get groups =>
       BadgeGroup.values.where((group) => groupTotal(group) > 0).toList();
 

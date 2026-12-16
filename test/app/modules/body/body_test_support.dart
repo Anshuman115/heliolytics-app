@@ -72,11 +72,14 @@ class FakeLiveHr extends LiveHrService {
   void set(LiveHrState next) => state.value = next;
 }
 
-/// Builds the Body data for one Pen state over mock services.
+/// Builds the Body data for one OpenPencil state over mock services.
 class BodyFixture {
   final _MockDailyMetrics _metrics = _MockDailyMetrics();
   final _MockSeries _series = _MockSeries();
   final _MockYourNormal _normal = _MockYourNormal();
+
+  /// The server does not serve your normal yet (its no-such-route 404).
+  bool normalUnserved = false;
   final _MockNotes _notes = _MockNotes();
   final _MockAuthStorage _auth = _MockAuthStorage();
   final _MockSync _sync = _MockSync();
@@ -234,9 +237,17 @@ class BodyFixture {
         detailTo: any(named: 'detailTo'),
       ),
     ).thenAnswer((_) async => _detail ?? const HrDetail());
-    when(() => _normal.fetchDay(bodyDay)).thenAnswer(
-      (_) async => _bands ?? _normalDay(),
-    );
+    when(() => _normal.fetchDay(bodyDay)).thenAnswer((_) async {
+      if (normalUnserved) {
+        throw const ApiException(
+          type: ApiFailureType.notFound,
+          path: '/api/your-normal',
+          code: ApiException.unservedRouteCode,
+          message: 'no such route',
+        );
+      }
+      return _bands ?? _normalDay();
+    });
     when(() => _auth.readMac()).thenAnswer(
       (_) async => 'AA:BB:CC:DD:A3:F2',
     );

@@ -29,7 +29,7 @@ Future<void> _pump(WidgetTester tester, DataExportViewFixture fixture) async {
 }
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('the range picker draws the presets and the zip card', (

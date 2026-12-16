@@ -27,7 +27,7 @@ class ActivityHrChartCard extends StatelessWidget {
   final String? avgText;
   final String? maxText;
 
-  /// The head's right-hand note, e.g. `NO SAMPLES`. Pen leaves it empty on a
+  /// The head's right-hand note, e.g. `NO SAMPLES`. OpenPencil leaves it empty on a
   /// workout with heart rate.
   final String? emptyLabel;
 

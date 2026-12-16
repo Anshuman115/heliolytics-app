@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -50,7 +51,6 @@ class StrapPrimaryControl extends StatelessWidget {
       height: 56,
       onPressed: switch (state) {
         StrapPageState.keyRequired => () => Get.toNamed<void>(Routes.authKey),
-        StrapPageState.cloudNotSet => () => Get.toNamed<void>(Routes.cloudApi),
         StrapPageState.settingsFailed => controller.readAgain,
         StrapPageState.strapBusy => controller.retryStatus,
         _ => controller.syncNow,
@@ -141,51 +141,83 @@ class StrapEntryChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // While a sync runs Pen moves the sync entry into the battery card.
+    // While a sync runs OpenPencil moves the sync entry into the battery card.
     final syncEntry = controller.state == StrapPageState.syncing
         ? null
         : StrapCopy.syncEntry(controller.state);
-    // Pen draws the failure frames with the two control rows only.
+    // OpenPencil draws the failure frames with the two control rows only.
     final controlsOnly = StrapCopy.isSyncFailure(controller.state);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp5,
       children: [
-        _row([
+        ?_row([
           StrapCopy.batteryEntry,
           StrapCopy.wearEntry,
           StrapCopy.queueEntry,
           StrapCopy.manageEntry,
         ]),
-        _row([
+        ?_row([
           StrapCopy.alarmsEntry,
           StrapCopy.hrAlertsEntry,
           StrapCopy.offBodyEntry,
           StrapCopy.actionsEntry,
         ]),
         if (!controlsOnly)
-          _row([if (syncEntry != null) syncEntry, StrapCopy.wakeBuzzEntry]),
+          ?_row([if (syncEntry != null) syncEntry, StrapCopy.wakeBuzzEntry]),
       ],
     );
   }
 
-  static Widget _row(List<String> labels) => Wrap(
-    spacing: TdSize.sp6,
-    runSpacing: TdSize.sp5,
-    children: [
+  /// The page each built entry opens; an entry not listed is drawn unwired
+  /// until its page exists.
+  static const _routes = {
+    StrapCopy.batteryEntry: Routes.strapBattery,
+    StrapCopy.wearEntry: Routes.strapWear,
+    StrapCopy.queueEntry: Routes.uploadQueue,
+    StrapCopy.alarmsEntry: Routes.strapAlarms,
+    StrapCopy.hrAlertsEntry: Routes.strapHrAlerts,
+    StrapCopy.offBodyEntry: Routes.strapOffBody,
+    StrapCopy.manageEntry: Routes.manageStrap,
+    StrapCopy.actionsEntry: Routes.strapActions,
+  };
+
+  static bool _hidden(String label) => switch (_routes[label]) {
+    final route? => releaseHidden(route),
+    null => false,
+  };
+
+  /// One row of entries, less the ones [releaseHidden] hides; null when none
+  /// is left, so the column draws no empty row.
+  static Widget? _row(List<String> labels) {
+    final shown = [
       for (final label in labels)
-        TdPill(
-          label: label,
-          tone: PillTone.well,
-          onTap: StrapCopy.isSyncEntry(label)
-              ? () => Get.toNamed<void>(Routes.syncKinds)
-              : null,
-        ),
-    ],
-  );
+        if (!_hidden(label)) label,
+    ];
+    if (shown.isEmpty) {
+      return null;
+    }
+    return Wrap(
+      spacing: TdSize.sp6,
+      runSpacing: TdSize.sp5,
+      children: [
+        for (final label in shown)
+          TdPill(
+            label: label,
+            tone: PillTone.well,
+            onTap: switch (StrapCopy.isSyncEntry(label)
+                ? Routes.syncKinds
+                : _routes[label]) {
+              final route? => () => Get.toNamed<void>(route),
+              null => null,
+            },
+          ),
+      ],
+    );
+  }
 }
 
-/// The problem strip above the hero; null for the states Pen gives none.
+/// The problem strip above the hero; null for the states OpenPencil gives none.
 class StrapNotice {
   const StrapNotice._();
 
@@ -229,11 +261,6 @@ class StrapNotice {
       icon: TdIcons.cloudOff,
       title: StrapCopy.uploadWaitingTitle,
       subtitle: StrapCopy.uploadWaitingLine(controller.kinds),
-    ),
-    StrapPageState.cloudNotSet => const _FailureNotice(
-      icon: TdIcons.cloudOff,
-      title: StrapCopy.cloudApiNeeded,
-      subtitle: StrapCopy.setUpCloudApi,
     ),
     StrapPageState.syncInterrupted => const _FailureNotice(
       icon: TdIcons.bluetoothOff,
@@ -280,7 +307,7 @@ class _FailureNotice extends StatelessWidget {
   );
 }
 
-/// The upload result Pen draws between the settings card and the buttons.
+/// The upload result OpenPencil draws between the settings card and the buttons.
 class StrapUploadToast {
   const StrapUploadToast._();
 

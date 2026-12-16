@@ -36,7 +36,17 @@ class GoalsAndBestsView extends GetView<GoalsAndBestsController> {
                   top: TdSize.sp18,
                   bottom: TdSize.sp10,
                 ),
-                child: _BackBar(controller: controller),
+                child: TdBackBar(
+                  title: GoalsAndBestsCopy.title,
+                  padding: EdgeInsets.zero,
+                  actions: [
+                    TdIconButton(
+                      icon: TdIcons.info,
+                      iconSize: 17,
+                      onPressed: controller.openInfo,
+                    ),
+                  ],
+                ),
               ),
               padding: TdScreen.screenPadding.copyWith(top: 0),
               bottom: note == null ? null : TdHandNote(note),
@@ -95,44 +105,4 @@ class GoalsAndBestsView extends GetView<GoalsAndBestsController> {
       ),
     ],
   };
-}
-
-/// The 42 px bar: back, title and the about entry.
-class _BackBar extends StatelessWidget {
-  const _BackBar({required this.controller});
-
-  final GoalsAndBestsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: Get.back<void>),
-          const SizedBox(width: TdSize.sp10),
-          Expanded(
-            child: Text(
-              GoalsAndBestsCopy.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-          TdIconButton(
-            icon: TdIcons.info,
-            iconSize: 17,
-            onPressed: controller.openInfo,
-          ),
-        ],
-      ),
-    );
-  }
 }

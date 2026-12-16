@@ -11,13 +11,12 @@ import 'package:heliolytics/app/modules/updates/controllers/updates_controller.d
 import 'package:heliolytics/app/modules/updates/views/updates_allow_card.dart';
 import 'package:heliolytics/app/modules/updates/views/updates_copy.dart';
 import 'package:heliolytics/app/modules/updates/views/updates_dots.dart';
-import 'package:heliolytics/app/modules/updates/views/updates_header.dart';
 import 'package:heliolytics/app/modules/updates/views/updates_hero.dart';
 import 'package:heliolytics/app/modules/updates/views/updates_notes_card.dart';
 import 'package:heliolytics/app/modules/updates/views/updates_progress_card.dart';
 import 'package:heliolytics/app/modules/updates/views/updates_switch_card.dart';
 
-/// You & settings › Updates: one screen for all nine states Pen draws.
+/// You & settings › Updates: one screen for all nine states OpenPencil draws.
 class UpdatesView extends GetView<UpdatesController> {
   const UpdatesView({super.key});
 
@@ -28,7 +27,7 @@ class UpdatesView extends GetView<UpdatesController> {
       return TdScreen(
         top: const Padding(
           padding: EdgeInsets.only(top: TdSize.sp18),
-          child: UpdatesHeader(),
+          child: TdBackBar(title: UpdatesCopy.title),
         ),
         padding: const EdgeInsets.fromLTRB(
           TdSize.sp16,
@@ -297,7 +296,7 @@ class UpdatesView extends GetView<UpdatesController> {
   }
 }
 
-/// A button Pen draws faded while its action cannot run.
+/// A button OpenPencil draws faded while its action cannot run.
 class _FadedButton extends StatelessWidget {
   const _FadedButton({required this.opacity, required this.child});
 

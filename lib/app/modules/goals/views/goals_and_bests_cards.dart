@@ -84,14 +84,10 @@ class WeekCard extends StatelessWidget {
     final colors = context.td;
     final goal = controller.weekGoal;
     final count = controller.weekCount;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -262,14 +258,10 @@ class StreakCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final best = controller.bestStreak;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -340,14 +332,10 @@ class BestsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final kinds = BestKind.values;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -443,11 +431,12 @@ class _BestTile extends StatelessWidget {
             SizedBox(
               width: 44,
               height: 18,
-              child: CustomPaint(
-                painter: _DashedBorderPainter(
-                  color: colors.df,
-                  radius: TdSize.r5,
-                ),
+              child: TdDashed(
+                color: colors.df,
+                radius: TdSize.r5,
+                dash: 4,
+                gap: 3,
+                inset: 0.5,
               ),
             ),
           Text(
@@ -476,50 +465,17 @@ class _BestTile extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: CustomPaint(
-        foregroundPainter: _DashedBorderPainter(
-          color: colors.df,
-          radius: TdSize.rTile,
-        ),
+      child: TdDashed(
+        color: colors.df,
+        radius: TdSize.rTile,
+        dash: 4,
+        gap: 3,
+        inset: 0.5,
+        overChild: true,
         child: tile,
       ),
     );
   }
-}
-
-/// A 1 px dashed rounded border, as the unset best tiles wear.
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter({required this.color, required this.radius});
-
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(0.5),
-          Radius.circular(radius),
-        ),
-      );
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = color;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final end = math.min(distance + 4, metric.length);
-        canvas.drawPath(metric.extractPath(distance, end), paint);
-        distance = end + 3;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter old) =>
-      old.color != color || old.radius != radius;
 }
 
 /// The badge closest to being earned, with its progress ring.
@@ -533,14 +489,10 @@ class NextBadgeCard extends StatelessWidget {
     final colors = context.td;
     final badge = controller.nextBadge;
     if (badge == null) return const SizedBox.shrink();
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -706,14 +658,10 @@ class BadgesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -768,14 +716,9 @@ class BestsRowsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final goal = controller.weeklyWorkoutGoal;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         children: [
           _Row(
@@ -1065,16 +1008,11 @@ class _SkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
+    return TdCard(
       height: height,
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1099,12 +1037,8 @@ class BestsFailed extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          Container(
+          TdCard(
             padding: const EdgeInsets.all(TdSize.sp20),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TdSize.sp12,
@@ -1148,14 +1082,10 @@ class BestsFailed extends StatelessWidget {
               ],
             ),
           ),
-          Container(
+          TdCard(
             padding: const EdgeInsets.symmetric(
               vertical: TdSize.sp18,
               horizontal: TdSize.sp20,
-            ),
-            decoration: BoxDecoration(
-              color: colors.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1383,11 +1313,12 @@ class BestSheet extends StatelessWidget {
                         SizedBox(
                           width: 120,
                           height: 40,
-                          child: CustomPaint(
-                            painter: _DashedBorderPainter(
-                              color: colors.df,
-                              radius: TdSize.rMd,
-                            ),
+                          child: TdDashed(
+                            color: colors.df,
+                            radius: TdSize.rMd,
+                            dash: 4,
+                            gap: 3,
+                            inset: 0.5,
                           ),
                         ),
                       Text(

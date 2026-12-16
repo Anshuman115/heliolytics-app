@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
@@ -17,7 +16,7 @@ import 'package:heliolytics/app/data/services/health/health_metrics_service.dart
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 
-/// The Compare page states Pen draws (`health-metrics/compare`).
+/// The Compare page states OpenPencil draws (`health-metrics/compare`).
 enum ComparePageState {
   loading,
   failed,
@@ -80,10 +79,10 @@ class CompareController extends GetxController {
        _notes = notes,
        _connectivity = connectivity;
 
-  /// The first metric Pen compares: HRV.
+  /// The first metric OpenPencil compares: HRV.
   static const String defaultMetricA = 'hrv';
 
-  /// The second metric Pen compares it with: Sleep score.
+  /// The second metric OpenPencil compares it with: Sleep score.
   static const String defaultMetricB = 'sleepScore';
 
   /// The data note slot on a chart with days in common.
@@ -92,7 +91,7 @@ class CompareController extends GetxController {
   /// The data note slot when the two metrics share no day.
   static const String noOverlapSlot = 'health-metrics.compare.no-overlap';
 
-  /// The metric ids the picker offers, in the order Pen lists them. Labels
+  /// The metric ids the picker offers, in the order OpenPencil lists them. Labels
   /// and units are view copy, so only ids travel.
   static const List<String> pickerIds = [
     'sleepScore',
@@ -163,7 +162,7 @@ class CompareController extends GetxController {
 
   int _generation = 0;
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then a range with no shared day, then the chart.
   /// The picker sheet is an overlay and never changes this state.
   ComparePageState get pageState {
@@ -171,7 +170,6 @@ class CompareController extends GetxController {
       case LoadStatus.loading:
         return ComparePageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return ComparePageState.failed;
       case LoadStatus.ready:
         break;
@@ -221,7 +219,7 @@ class CompareController extends GetxController {
     return [for (final key in axisDays) byDay[key]];
   }
 
-  /// The picker rows the sheet can draw: every metric but the first, in Pen's
+  /// The picker rows the sheet can draw: every metric but the first, in OpenPencil's
   /// order.
   List<String> get pickerRows => [
     for (final id in pickerIds)
@@ -337,11 +335,6 @@ class CompareController extends GetxController {
         compare.value = series;
         status.value = LoadStatus.ready;
       }
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;

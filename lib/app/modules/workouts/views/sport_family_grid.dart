@@ -9,7 +9,7 @@ import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_copy.dart';
 
-/// The glyph Pen draws for [family].
+/// The glyph OpenPencil draws for [family].
 IconData familyIcon(SportFamily family) => switch (family) {
   SportFamily.distance => TdIcons.footprints,
   SportFamily.indoorCardio => TdIcons.heartPulse,
@@ -19,7 +19,7 @@ IconData familyIcon(SportFamily family) => switch (family) {
   SportFamily.other => TdIcons.shapes,
 };
 
-/// The glyph Pen draws for [sport], falling back to its family's.
+/// The glyph OpenPencil draws for [sport], falling back to its family's.
 IconData sportIcon(Sport sport) => switch (sport.id) {
   'run' || 'walk' || 'treadmill' || 'indoor_walk' => TdIcons.footprints,
   'trail_run' => TdIcons.trees,

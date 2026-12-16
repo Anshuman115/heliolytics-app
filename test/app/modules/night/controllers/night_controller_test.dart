@@ -248,13 +248,6 @@ void main() {
       expect(controller.onState, isFalse);
     });
 
-    test('reads a missing key as a failed load', () async {
-      final controller = NightFixture.notConfigured().put();
-      await controller.load();
-      expect(controller.status.value, LoadStatus.notConfigured);
-      expect(controller.pageState, NightPageState.error);
-    });
-
     test('reads a request past its timeout as a failed load', () {
       fakeAsync((async) {
         final controller = NightFixture.timedOut().put();

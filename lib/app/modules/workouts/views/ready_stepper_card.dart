@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/core/widgets/components/td_stepper.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 
 /// A card of 52 px stepper rows, used by every setup that counts something.
@@ -14,15 +16,10 @@ class ReadyStepperCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp18,
         vertical: TdSize.sp4,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(children: rows),
     );
@@ -67,7 +64,12 @@ class ReadyStepRow extends StatelessWidget {
               ),
             ),
           ),
-          _StepButton(icon: TdIcons.minus, onTap: onMinus),
+          TdStepper(
+            icon: TdIcons.minus,
+            onTap: onMinus,
+            size: 34,
+            iconSize: 16,
+          ),
           SizedBox(
             width: 54,
             child: Text(
@@ -84,31 +86,8 @@ class ReadyStepRow extends StatelessWidget {
               ),
             ),
           ),
-          _StepButton(icon: TdIcons.plus, onTap: onPlus),
+          TdStepper(icon: TdIcons.plus, onTap: onPlus, size: 34, iconSize: 16),
         ],
-      ),
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        width: 34,
-        height: 34,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: colors.well, shape: BoxShape.circle),
-        child: Icon(icon, size: 16, color: colors.ink),
       ),
     );
   }

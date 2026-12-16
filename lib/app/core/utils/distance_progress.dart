@@ -11,7 +11,7 @@ class DistanceProgress {
   /// The distance goal in metres, or null without one.
   final int? goalM;
 
-  /// Whole kilometres done, as Pen's "KM 4 OF 8" counts them.
+  /// Whole kilometres done, as OpenPencil's "KM 4 OF 8" counts them.
   int get kmDone => (distanceM ?? 0) ~/ 1000;
 
   /// Whole kilometres in the goal, or null without a distance goal.

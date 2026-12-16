@@ -1,0 +1,530 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
+import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
+import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/modules/upload_queue/controllers/upload_queue_controller.dart';
+
+import '../../../../support/getx_test_helpers.dart';
+import '../upload_queue_test_support.dart';
+
+void main() {
+  tearDown(resetGetx);
+
+  group('state', () {
+    test('loading while the first read runs', () async {
+      final fixture = UploadQueueFixture(summary: waiting)
+        ..restoreGate = Completer<void>();
+      final controller = fixture.put();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.status.value, LoadStatus.loading);
+      expect(controller.state, UploadQueueState.loading);
+      expect(controller.heroDots, everyElement(UploadHeroDot.empty));
+
+      fixture.restoreGate!.complete();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.state, UploadQueueState.threeWaiting);
+    });
+
+    test('empty when nothing waits', () async {
+      final controller = await UploadQueueFixture().putLoaded();
+
+      expect(controller.state, UploadQueueState.empty);
+      expect(controller.nightsLeft, 0);
+      expect(controller.rows, isEmpty);
+      expect(controller.heroDots, List.filled(3, UploadHeroDot.empty));
+      expect(controller.allNightsSent, isTrue);
+      expect(controller.wifiOnly, isTrue);
+      expect(controller.uploadAfterSync, isTrue);
+    });
+
+    test(
+      'three waiting when an upload waits and nothing else applies',
+      () async {
+        final controller = await UploadQueueFixture(
+          summary: waiting,
+        ).putLoaded();
+
+        expect(controller.state, UploadQueueState.threeWaiting);
+        expect(controller.nightsLeft, 3);
+        expect(controller.waitingBytes, 5300000);
+        expect(controller.oldestNightDate, '2026-11-27');
+        expect(controller.failedCount, 0);
+        expect(controller.heroDots, List.filled(3, UploadHeroDot.waiting));
+        expect(controller.rows.map((row) => row.night.date), [
+          '2026-11-29',
+          '2026-11-28',
+          '2026-11-27',
+        ]);
+        expect(
+          controller.rows.map((row) => row.status),
+          everyElement(UploadNightStatus.waiting),
+        );
+      },
+    );
+
+    test(
+      'uploading spreads the confirmed bytes over the nights in send order',
+      () async {
+        final controller = await UploadQueueFixture(
+          summary: sending,
+          run: uploadingRun,
+        ).putLoaded();
+
+        expect(controller.state, UploadQueueState.uploading);
+        expect(controller.sentBytes, 3400000);
+        expect(controller.totalBytes, 5300000);
+        expect(controller.rows.map((row) => row.night.date), [
+          '2026-11-27',
+          '2026-11-28',
+          '2026-11-29',
+        ]);
+        expect(controller.rows.map((row) => row.status), [
+          UploadNightStatus.sent,
+          UploadNightStatus.sending,
+          UploadNightStatus.waiting,
+        ]);
+        expect(controller.rows[1].sentBytes, 2000000);
+        expect(controller.rows[1].percent, 95);
+        expect(controller.nightsLeft, 2);
+        expect(controller.heroDots, [
+          UploadHeroDot.sent,
+          UploadHeroDot.active,
+          UploadHeroDot.waiting,
+        ]);
+      },
+    );
+
+    test(
+      'a send that has confirmed nothing marks the first night sending',
+      () async {
+        final controller = await UploadQueueFixture(
+          summary: const PendingUploadSummary(
+            parts: 2,
+            bytes: 5300000,
+            totalBytes: 5300000,
+          ),
+          run: uploadingRun,
+        ).putLoaded();
+
+        expect(controller.rows.map((row) => row.status), [
+          UploadNightStatus.sending,
+          UploadNightStatus.waiting,
+          UploadNightStatus.waiting,
+        ]);
+        expect(controller.rows.first.sentBytes, 0);
+        expect(controller.rows.first.percent, 0);
+      },
+    );
+
+    test('failed when the last send stopped with the upload held', () async {
+      final controller = await UploadQueueFixture(
+        summary: waiting,
+        run: failedRun,
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.failed);
+      expect(controller.failedCount, 1);
+      expect(controller.nightsLeft, 3);
+      expect(
+        controller.rows.map((row) => row.status),
+        everyElement(UploadNightStatus.waiting),
+      );
+    });
+
+    test('a failure with nothing held is not the failed state', () async {
+      final controller = await UploadQueueFixture(run: failedRun).putLoaded();
+
+      expect(controller.state, UploadQueueState.empty);
+      expect(controller.failedCount, 0);
+    });
+
+    test('a run that is open is not the failed state', () async {
+      final fixture = UploadQueueFixture(summary: waiting, run: failedRun);
+      final controller = await fixture.putLoaded();
+      fixture.runRx.value = const SyncRunSnapshot(phase: SyncPhase.fetching);
+
+      expect(controller.state, UploadQueueState.threeWaiting);
+    });
+
+    test('offline when an upload waits and the phone is offline', () async {
+      final fixture = UploadQueueFixture(summary: waiting);
+      final controller = await fixture.putLoaded();
+      fixture.connectivity.markSavedCopy(DateTime.utc(2026, 11, 30));
+
+      expect(controller.state, UploadQueueState.offline);
+      expect(controller.waitingBytes, 5300000);
+      expect(controller.rows, hasLength(3));
+    });
+
+    test('offline wins over a failed send', () async {
+      final fixture = UploadQueueFixture(summary: waiting, run: failedRun);
+      final controller = await fixture.putLoaded();
+      fixture.connectivity.markSavedCopy(DateTime.utc(2026, 11, 30));
+
+      expect(controller.state, UploadQueueState.offline);
+    });
+
+    test('offline with nothing waiting is empty', () async {
+      final fixture = UploadQueueFixture();
+      final controller = await fixture.putLoaded();
+      fixture.connectivity.markSavedCopy(DateTime.utc(2026, 11, 30));
+
+      expect(controller.state, UploadQueueState.empty);
+    });
+
+    test('a send that is running wins over offline', () async {
+      final fixture = UploadQueueFixture(summary: sending, run: uploadingRun);
+      final controller = await fixture.putLoaded();
+      fixture.connectivity.markSavedCopy(DateTime.utc(2026, 11, 30));
+
+      expect(controller.state, UploadQueueState.uploading);
+    });
+
+    test(
+      'Wi-Fi only when the choice is on and the phone is on mobile data',
+      () async {
+        final controller = await UploadQueueFixture(
+          summary: waiting,
+          queue: openPencilQueue(connection: UploadConnection.mobile),
+        ).putLoaded();
+
+        expect(controller.state, UploadQueueState.wifiOnly);
+        expect(controller.waitingBytes, 5300000);
+      },
+    );
+
+    test('mobile data with Wi-Fi only off is three waiting', () async {
+      final controller = await UploadQueueFixture(
+        summary: waiting,
+        queue: openPencilQueue(wifiOnly: false, connection: UploadConnection.mobile),
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.threeWaiting);
+    });
+
+    test('a failed send wins over Wi-Fi only', () async {
+      final controller = await UploadQueueFixture(
+        summary: waiting,
+        run: failedRun,
+        queue: openPencilQueue(connection: UploadConnection.mobile),
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.failed);
+    });
+
+    test('sent after an upload started here lands', () async {
+      final fixture = UploadQueueFixture(summary: waiting)..emptyOnRetry();
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadNow();
+
+      expect(controller.state, UploadQueueState.sent);
+      expect(controller.sentNights.value, 3);
+      expect(controller.heroDots, List.filled(3, UploadHeroDot.sent));
+      expect(controller.nightsLeft, 0);
+
+      controller.dismissSent();
+
+      expect(controller.state, UploadQueueState.empty);
+    });
+
+    test(
+      'without fixtures the page shows only what the sync service holds',
+      () async {
+        final controller = await UploadQueueFixture(
+          summary: waiting,
+          fixturesAvailable: false,
+        ).putLoaded();
+
+        expect(controller.status.value, LoadStatus.ready);
+        expect(controller.extras.value, isNull);
+        expect(controller.state, UploadQueueState.threeWaiting);
+        expect(controller.waitingBytes, 5300000);
+        expect(controller.rows, isEmpty);
+        expect(controller.nightsKnown, isFalse);
+        expect(controller.wifiOnly, isNull);
+        expect(controller.lastNights, isEmpty);
+      },
+    );
+
+    test('a fixture that cannot be read leaves the same page', () async {
+      final fixture = UploadQueueFixture(summary: waiting)
+        ..fetchError = StateError('bad fixture');
+      final controller = await fixture.putLoaded();
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.extras.value, isNull);
+      expect(controller.state, UploadQueueState.threeWaiting);
+    });
+
+    test('the page follows the sync service as the send moves', () async {
+      final fixture = UploadQueueFixture(summary: waiting);
+      final controller = await fixture.putLoaded();
+      expect(controller.state, UploadQueueState.threeWaiting);
+
+      fixture.runRx.value = uploadingRun;
+      fixture.summaryRx.value = sending;
+      expect(controller.state, UploadQueueState.uploading);
+
+      fixture.summaryRx.value = PendingUploadSummary.none;
+      fixture.runRx.value = const SyncRunSnapshot();
+      expect(controller.state, UploadQueueState.empty);
+    });
+  });
+
+  group('almost there', () {
+    Future<UploadQueueController> at(int sent) => UploadQueueFixture(
+      summary: PendingUploadSummary(
+        parts: 1,
+        bytes: 1000000 - sent,
+        sentBytes: sent,
+        totalBytes: 1000000,
+      ),
+      run: uploadingRun,
+    ).putLoaded();
+
+    test('59 per cent is not yet', () async {
+      expect((await at(590000)).almostThere, isFalse);
+    });
+
+    test('60 per cent is', () async {
+      final controller = await at(600000);
+
+      expect(controller.sentShare, 0.6);
+      expect(controller.almostThere, isTrue);
+    });
+
+    test('not while nothing is uploading', () async {
+      final controller = await UploadQueueFixture(
+        summary: const PendingUploadSummary(
+          parts: 1,
+          bytes: 100,
+          sentBytes: 900,
+          totalBytes: 1000,
+        ),
+      ).putLoaded();
+
+      expect(controller.almostThere, isFalse);
+    });
+  });
+
+  group('last sent', () {
+    test('is the newest time the server confirmed a kind', () async {
+      final fixture = UploadQueueFixture();
+      final controller = await fixture.putLoaded();
+      expect(controller.lastSentAt, isNull);
+
+      final early = DateTime.utc(2026, 11, 30, 1);
+      final late = DateTime.utc(2026, 11, 30, 2, 14);
+      fixture.kindsRx.value = SyncKindsSnapshot([
+        SyncKindEntry(
+          kind: SyncKind.sleep,
+          status: SyncKindStatus.done,
+          lastGoodAt: early,
+        ),
+        SyncKindEntry(
+          kind: SyncKind.stress,
+          status: SyncKindStatus.done,
+          lastGoodAt: late,
+        ),
+        const SyncKindEntry(kind: SyncKind.restingHr),
+      ], hasRun: true);
+
+      expect(controller.lastSentAt, late);
+    });
+  });
+
+  group('load', () {
+    test('reads only: it never sends', () async {
+      final fixture = UploadQueueFixture(summary: waiting);
+      fixture.put();
+      await pumpEventQueue();
+
+      verify(() => fixture.sync.restorePending()).called(1);
+      verifyNever(() => fixture.sync.retryLastUpload());
+    });
+
+    test('an older reply never replaces a newer one', () async {
+      final fixture = UploadQueueFixture()..fetchGate = Completer<void>();
+      final controller = fixture.put();
+      await Future<void>.delayed(Duration.zero);
+      final older = fixture.fetchGate!;
+      fixture
+        ..fetchGate = null
+        ..queueValue = openPencilQueue(wifiOnly: false);
+
+      await controller.load();
+      expect(controller.wifiOnly, isFalse);
+
+      older.complete();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.wifiOnly, isFalse);
+      expect(controller.status.value, LoadStatus.ready);
+    });
+  });
+
+  group('upload now', () {
+    test('sends through the retry once and keeps the nights it sent', () async {
+      final fixture = UploadQueueFixture(summary: waiting)..emptyOnRetry();
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadNow();
+
+      expect(fixture.retries, 1);
+      expect(controller.sending.value, isFalse);
+      expect(controller.sentNights.value, 3);
+    });
+
+    test('a second tap while one runs returns the open one', () async {
+      final fixture = UploadQueueFixture(summary: waiting)
+        ..emptyOnRetry()
+        ..retryGate = Completer<void>();
+      final controller = await fixture.putLoaded();
+
+      final first = controller.uploadNow();
+      final second = controller.uploadNow();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(identical(first, second), isTrue);
+      expect(controller.sending.value, isTrue);
+      expect(fixture.retries, 1);
+
+      fixture.retryGate!.complete();
+      await first;
+
+      expect(fixture.retries, 1);
+      expect(controller.sending.value, isFalse);
+    });
+
+    test('a failed send keeps the upload and the page says failed', () async {
+      final fixture = UploadQueueFixture(summary: waiting);
+      fixture.retryOutcome = () {
+        fixture.runRx.value = failedRun;
+        return failedRun.outcome!;
+      };
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadNow();
+
+      expect(controller.sentNights.value, isNull);
+      expect(controller.hasPending, isTrue);
+      expect(controller.state, UploadQueueState.failed);
+      expect(controller.sending.value, isFalse);
+    });
+
+    test('a failed send can be sent again with the same call', () async {
+      final fixture = UploadQueueFixture(summary: waiting, run: failedRun);
+      final controller = await fixture.putLoaded();
+      fixture.retryOutcome = () => failedRun.outcome!;
+      await controller.uploadNow();
+
+      fixture.emptyOnRetry();
+      await controller.uploadNow();
+
+      expect(fixture.retries, 2);
+      expect(controller.state, UploadQueueState.sent);
+    });
+
+    test('a retry that throws is logged and releases the button', () async {
+      final fixture = UploadQueueFixture(summary: waiting);
+      fixture.retryOutcome = () => throw StateError('boom');
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadNow();
+
+      expect(controller.sending.value, isFalse);
+      expect(controller.sentNights.value, isNull);
+      expect(controller.state, UploadQueueState.threeWaiting);
+    });
+
+    test('nothing waiting sends nothing', () async {
+      final fixture = UploadQueueFixture();
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadNow();
+
+      expect(fixture.retries, 0);
+    });
+  });
+
+  group('preferences', () {
+    test('Wi-Fi only is kept and read back', () async {
+      final fixture = UploadQueueFixture();
+      final controller = await fixture.putLoaded();
+
+      final done = await controller.setWifiOnly(false);
+
+      expect(done, isTrue);
+      expect(controller.wifiOnly, isFalse);
+      expect(controller.uploadAfterSync, isTrue);
+      expect(fixture.writes, 1);
+    });
+
+    test('upload after sync is kept and read back', () async {
+      final fixture = UploadQueueFixture();
+      final controller = await fixture.putLoaded();
+
+      final done = await controller.setUploadAfterSync(false);
+
+      expect(done, isTrue);
+      expect(controller.uploadAfterSync, isFalse);
+      expect(controller.wifiOnly, isTrue);
+    });
+
+    test('a second write while one runs does nothing', () async {
+      final fixture = UploadQueueFixture()..writeGate = Completer<void>();
+      final controller = await fixture.putLoaded();
+
+      final first = controller.setWifiOnly(false);
+      final second = controller.setWifiOnly(false);
+      final third = controller.setUploadAfterSync(false);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(controller.savingPreference.value, isTrue);
+      expect(await second, isFalse);
+      expect(await third, isFalse);
+      expect(fixture.writes, 1);
+
+      fixture.writeGate!.complete();
+      expect(await first, isTrue);
+      expect(controller.savingPreference.value, isFalse);
+    });
+
+    test(
+      'a failed write keeps the old value and the next write works',
+      () async {
+        final fixture = UploadQueueFixture()..writeError = StateError('write');
+        final controller = await fixture.putLoaded();
+
+        final failed = await controller.setWifiOnly(false);
+
+        expect(failed, isFalse);
+        expect(controller.wifiOnly, isTrue);
+        expect(controller.savingPreference.value, isFalse);
+
+        fixture.writeError = null;
+        final retried = await controller.setWifiOnly(false);
+
+        expect(retried, isTrue);
+        expect(controller.wifiOnly, isFalse);
+      },
+    );
+
+    test('without the choices there is nothing to write', () async {
+      final fixture = UploadQueueFixture(fixturesAvailable: false);
+      final controller = await fixture.putLoaded();
+
+      expect(await controller.setWifiOnly(false), isFalse);
+      expect(fixture.writes, 0);
+    });
+  });
+}

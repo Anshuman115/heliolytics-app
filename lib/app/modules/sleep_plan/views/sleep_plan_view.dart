@@ -13,6 +13,7 @@ import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_contro
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_copy.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_sheets.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 /// Sleep › Sleep plan: the lights out time, the wake times, the need, the
 /// learning progress and the last seven nights.
@@ -57,7 +58,7 @@ class SleepPlanView extends GetView<SleepPlanController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        const _Header(),
+        const TdBackBar(title: SleepPlanCopy.title, padding: EdgeInsets.zero),
         Expanded(child: body),
         if (state == SleepPlanPageState.notSet)
           _PrimaryButton(
@@ -74,41 +75,6 @@ class SleepPlanView extends GetView<SleepPlanController> {
             onTap: controller.openEditWake,
           ),
       ],
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: Get.back,
-            child: Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: td.card,
-                borderRadius: BorderRadius.circular(TdSize.rButton),
-              ),
-              child: Icon(TdIcons.chevronLeft, size: 18, color: td.ink),
-            ),
-          ),
-          const SizedBox(width: TdSize.sp10),
-          Text(
-            SleepPlanCopy.title,
-            style: _sans(size: TdSize.fsTitle, weight: TdWeight.fwBold),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -331,12 +297,8 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = controller.targetMin;
     final goal = controller.targetSource == SleepTargetSource.goal;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         children: [
           _PlanRow(
@@ -359,16 +321,18 @@ class _PlanCard extends StatelessWidget {
             label: SleepPlanCopy.windDown,
             value: controller.windDownTime ?? SleepPlanCopy.missing,
             onTap: controller.openEditWake,
+            last: releaseHiddenControls,
           ),
-          _PlanRow(
-            icon: TdIcons.vibrate,
-            label: SleepPlanCopy.wakeBuzz,
-            value: controller.wakeAlarmOn.value
-                ? SleepPlanCopy.on
-                : SleepPlanCopy.off,
-            onTap: () => Get.toNamed<void>(Routes.sleepWakeBuzz),
-            last: true,
-          ),
+          if (!releaseHiddenControls)
+            _PlanRow(
+              icon: TdIcons.vibrate,
+              label: SleepPlanCopy.wakeBuzz,
+              value: controller.wakeAlarmOn.value
+                  ? SleepPlanCopy.on
+                  : SleepPlanCopy.off,
+              onTap: () => Get.toNamed<void>(Routes.sleepWakeBuzz),
+              last: true,
+            ),
         ],
       ),
     );
@@ -442,18 +406,13 @@ class _WakeTimesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final days = controller.planDays;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -578,19 +537,14 @@ class _WeekCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final nights = controller.weekNights;
     final total = nights.length;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -679,16 +633,12 @@ class _PreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final need = controller.needMin;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp18,
         TdSize.sp20,
         TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -824,16 +774,12 @@ class _LearningCard extends StatelessWidget {
     final td = context.td;
     final grid = controller.learningGrid;
     final today = controller.learningTodayCell;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp18,
         TdSize.sp20,
         21,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -904,18 +850,13 @@ class _EstimateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final need = controller.needMin;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp18,
         TdSize.sp20,
         TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -980,14 +921,7 @@ class _Loading extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: Container(
-              width: 240,
-              height: 84,
-              decoration: BoxDecoration(
-                color: td.well,
-                borderRadius: BorderRadius.circular(TdSize.rCard),
-              ),
-            ),
+            child: TdCard(width: 240, height: 84, color: td.well),
           ),
           Align(
             alignment: Alignment.centerLeft,
@@ -1000,14 +934,10 @@ class _Loading extends StatelessWidget {
               ),
             ),
           ),
-          Container(
+          TdCard(
             padding: const EdgeInsets.symmetric(
               horizontal: TdSize.sp20,
               vertical: TdSize.sp18,
-            ),
-            decoration: BoxDecoration(
-              color: td.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
             child: Column(
               spacing: TdSize.sp16,
@@ -1016,8 +946,8 @@ class _Loading extends StatelessWidget {
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _SkeletonBar(width: 110),
-                      _SkeletonBar(width: 60),
+                      TdSkeleton(width: 110, height: 14, radius: TdSize.rPill),
+                      TdSkeleton(width: 60, height: 14, radius: TdSize.rPill),
                     ],
                   ),
               ],
@@ -1048,24 +978,6 @@ class _Loading extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SkeletonBar extends StatelessWidget {
-  const _SkeletonBar({required this.width});
-
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: 14,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
       ),
     );
   }

@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_goal_controller.dart';
 
 import '../sleep_plan_test_support.dart';
@@ -53,6 +56,7 @@ GoalTargets _targets({
 void main() {
   late MockGoalsService goals;
   late MockProfileService profile;
+  late ConnectivityState connectivity;
 
   setUpAll(() {
     registerFallbackValue(
@@ -70,6 +74,8 @@ void main() {
   setUp(() {
     goals = MockGoalsService();
     profile = MockProfileService();
+    when(() => profile.showingPhoneCopy).thenReturn(false.obs);
+    connectivity = ConnectivityState();
     when(() => profile.fetchProfile()).thenAnswer(
       (_) async => profileFixture(
         sleepNeedMin: 480,
@@ -83,6 +89,7 @@ void main() {
   SleepGoalController newController() => SleepGoalController(
     goals: goals,
     profile: profile,
+    connectivity: connectivity,
     today: () => sleepToday,
   );
 
@@ -245,7 +252,7 @@ void main() {
 
     await controller.load();
 
-    expect(controller.state, SleepGoalState.saveFailed);
+    expect(controller.state, SleepGoalState.loadFailed);
     expect(controller.canSave, isFalse);
     expect(controller.status.value, LoadStatus.failed);
   });
@@ -276,7 +283,7 @@ void main() {
     });
     final controller = newController();
     await controller.load();
-    expect(controller.state, SleepGoalState.saveFailed);
+    expect(controller.state, SleepGoalState.loadFailed);
 
     expect(await controller.retry(), isNull);
 
@@ -365,5 +372,118 @@ void main() {
     expect(controller.ageYears, isNull);
     expect(controller.ageRangeMin, isNull);
     expect(controller.wheelMin, 465);
+  });
+
+  group('offline and failed reads', () {
+    test('a saved copy loads as offline and blocks Save', () async {
+      connectivity.markSavedCopy(DateTime.utc(2026, 11, 30, 5));
+      final controller = await loaded(_goals());
+
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.offline.value, isTrue);
+      expect(controller.state, SleepGoalState.offline);
+      expect(controller.wheelMin, 465);
+      expect(controller.canSave, isFalse);
+
+      expect(await controller.save(), isNull);
+
+      verifyNever(() => goals.update(any()));
+    });
+
+    test('the phone profile is a failed load, not a saved copy', () async {
+      when(() => profile.showingPhoneCopy).thenReturn(true.obs);
+      connectivity.markPhoneCopy();
+      final controller = await loaded(_goals());
+
+      expect(controller.status.value, LoadStatus.failed);
+      expect(controller.offline.value, isFalse);
+      expect(controller.state, SleepGoalState.loadFailed);
+      expect(controller.canSave, isFalse);
+    });
+
+    test('a read from the server is not offline', () async {
+      final controller = await loaded(_goals());
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.state, SleepGoalState.wheels);
+      expect(controller.canSave, isTrue);
+    });
+
+    test('the need view stays reachable from the saved copy', () async {
+      connectivity.markSavedCopy(DateTime.utc(2026, 11, 30, 5));
+      final controller = await loaded(_goals());
+
+      controller.openNeedFromAge();
+
+      expect(controller.state, SleepGoalState.needFromAge);
+    });
+
+    for (final failure in <String, Object>{
+      'a 404': const ApiException(
+        type: ApiFailureType.notFound,
+        path: '/api/goals',
+        statusCode: 404,
+      ),
+      'a 405': const ApiException(
+        type: ApiFailureType.clientError,
+        path: '/api/goals',
+        statusCode: 405,
+      ),
+      'a network failure with no saved copy': DioException.connectionError(
+        requestOptions: RequestOptions(path: '/api/goals'),
+        reason: 'offline',
+      ),
+    }.entries) {
+      test('${failure.key} is a failed load, never a fallback', () async {
+        when(() => goals.fetch()).thenThrow(failure.value);
+        final controller = newController();
+
+        await controller.load();
+
+        expect(controller.status.value, LoadStatus.failed);
+        expect(controller.offline.value, isFalse);
+        expect(controller.state, SleepGoalState.loadFailed);
+        expect(controller.canSave, isFalse);
+      });
+    }
+
+    test('Retry from the saved copy loads the served goals', () async {
+      connectivity.markSavedCopy(DateTime.utc(2026, 11, 30, 5));
+      final controller = await loaded(_goals());
+      expect(controller.state, SleepGoalState.offline);
+
+      when(() => goals.fetch()).thenAnswer((_) async {
+        connectivity.markNetworkReply();
+        return _goals(sleepMin: 480);
+      });
+      await controller.load();
+
+      expect(controller.offline.value, isFalse);
+      expect(controller.state, SleepGoalState.wheels);
+      expect(controller.wheelMin, 480);
+      expect(controller.canSave, isTrue);
+    });
+
+    test('a stale saved copy does not replace a newer served read', () async {
+      final firstGoals = Completer<Goals>();
+      final secondGoals = Completer<Goals>();
+      var calls = 0;
+      when(
+        () => goals.fetch(),
+      ).thenAnswer((_) => (calls++ == 0 ? firstGoals : secondGoals).future);
+      final controller = newController();
+
+      final first = controller.load();
+      final second = controller.load();
+      secondGoals.complete(_goals(sleepMin: 480));
+      await second;
+      connectivity.markSavedCopy(DateTime.utc(2026, 11, 30, 5));
+      firstGoals.complete(_goals(sleepMin: 300));
+      await first;
+
+      expect(controller.goalMin, 480);
+      expect(controller.offline.value, isFalse);
+      expect(controller.state, SleepGoalState.wheels);
+    });
   });
 }

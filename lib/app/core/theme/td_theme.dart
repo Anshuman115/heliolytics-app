@@ -16,7 +16,7 @@ ThemeData tdTheme(TdMode mode, TdDayState state) {
     scaffoldBackgroundColor: colors.bg,
     fontFamily: TdFont.fontSans,
     // No Material type geometry: text without its own height uses the font's
-    // line metrics, as Pen draws it.
+    // line metrics, as OpenPencil draws it.
     typography: Typography.material2021(
       englishLike: _withoutHeight(Typography.englishLike2021),
       dense: _withoutHeight(Typography.dense2021),
@@ -90,7 +90,7 @@ ThemeData tdTheme(TdMode mode, TdDayState state) {
 
 /// Material's type geometry minus line height and letter spacing: sizes and
 /// weights stay (text fields read them), and text without its own height or
-/// spacing draws with the font's metrics, as Pen does.
+/// spacing draws with the font's metrics, as OpenPencil does.
 TextTheme _withoutHeight(TextTheme theme) {
   TextStyle? strip(TextStyle? style) => style == null
       ? null

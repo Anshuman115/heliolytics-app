@@ -29,7 +29,7 @@ Future<BestsScreen> _pump(WidgetTester tester, BestsScreen screen) async {
 }
 
 void main() {
-  setUpAll(loadGoalsAppFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('the week, the streak, the bests and the badge draw their data', (
@@ -113,7 +113,7 @@ void main() {
 
     when(
       () => screen.rewardsService.fetch(),
-    ).thenAnswer((_) async => penRewards());
+    ).thenAnswer((_) async => openPencilRewards());
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
 

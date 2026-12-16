@@ -11,6 +11,7 @@ abstract final class TodayCopy {
   static const String body = 'BODY';
   static const String stress = 'STRESS';
   static const String day = 'DAY';
+  static const String allMetrics = 'All metrics';
 
   static const String today = 'Today';
   static const String activitiesCaption = 'ACTIVITIES';
@@ -31,6 +32,8 @@ abstract final class TodayCopy {
   static const String done = 'Done';
   static const String notWorn = 'Not worn';
   static const String noSession = 'No session';
+  static const String sleepNotYet = 'Not yet';
+  static const String sleepAfterWake = 'Shows after you wake';
   static const String noActivities = 'No activities';
   static const String autoDetectOn = 'Auto-detect is on';
   static const String stale = 'Stale';
@@ -79,13 +82,12 @@ abstract final class TodayCopy {
 
   // The page's own states.
   static const String offline = 'Offline';
-  static const String cloudApiNotSet = 'Cloud API not set';
-  static const String addUrlAndKey = 'Add URL and key';
-  static const String setUp = 'Set up';
   static const String couldNotLoad = "Couldn't load today";
   static const String checkConnection = 'Check your connection.';
+  static const String keyRefused = 'Refused';
+  static const String keyRefusedBody =
+      'The server refused the phone key. Check API_KEY in config.json.';
   static const String retry = 'Retry';
-  static const String cloudApiSettings = 'Cloud API settings';
   static const String waitingForSync = 'WAITING FOR SYNC';
   static const String lastGoodDay = 'Last good day';
   static const String noDataYet = 'No data yet';
@@ -124,8 +126,7 @@ abstract final class TodayCopy {
       DateFormat('MMMM yyyy').format(month);
 
   /// `M` for the calendar's weekday row.
-  static String weekdayInitial(DateTime day) =>
-      DateFormat('EEEEE').format(day);
+  static String weekdayInitial(DateTime day) => DateFormat('EEEEE').format(day);
 
   /// `1` for a calendar cell.
   static String dayNumber(DateTime day) => '${day.day}';
@@ -149,6 +150,14 @@ abstract final class TodayCopy {
       value == null ? ellipsis : '$value$percentSuffix';
 
   static String loadValue(double? value) => formatLoad(value);
+
+  /// The Load card's headline: the day's steps, or the dash.
+  static String stepsValue(int? value) =>
+      value == null ? dash : formatStepCount(value);
+  static const String stepsUnit = 'steps';
+
+  /// The Load card's small line: the training load with its unit.
+  static String loadLine(double? value) => '${formatLoad(value)} $trimp';
 
   /// `6.0 km` under ten kilometres, `12 km` from there up.
   static String distance(double metres) {
@@ -259,8 +268,9 @@ abstract final class TodayCopy {
   };
 
   /// `15% on the strap.`
-  static String batteryLine(int? percent) =>
-      percent == null ? '$dash on the strap.' : '$percent$percentSuffix on the strap.';
+  static String batteryLine(int? percent) => percent == null
+      ? '$dash on the strap.'
+      : '$percent$percentSuffix on the strap.';
 
   static final NumberFormat _spaced = NumberFormat.decimalPattern();
 

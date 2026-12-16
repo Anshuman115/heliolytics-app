@@ -15,6 +15,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import '../../../../support/memory_store.dart';
 import '../../../../support/fake_band_radio.dart';
 import '../../../../support/fake_band_scanner.dart';
+import '../../../../support/memory_settings.dart';
 
 class _FakeLink extends BandLink {
   _FakeLink() : super((_) {});
@@ -74,7 +75,7 @@ Future<(BandSessionService, _FakeSession)> _service({
   FakeBandRadio? radio,
 }) async {
   radio ??= FakeBandRadio();
-  final auth = AuthKeyStorage(store: MemoryStore());
+  final auth = AuthKeyStorage(store: MemoryStore(), settings: testSettings);
   if (paired) {
     await auth.save('0102030405060708090a0b0c0d0e0f10');
     await auth.saveMac(mac);
@@ -783,6 +784,35 @@ void main() {
     });
   });
 
+  group('forget', () {
+    test('disconnects, forgets the saved strap, then reports the pairing '
+        'change', () async {
+      final log = <String>[];
+      final session = _LoggingSession(log);
+      final auth = _LoggingAuth(log, MemoryStore());
+      await auth.save('0102030405060708090a0b0c0d0e0f10');
+      await auth.saveMac('AA:BB:CC:DD:EE:FF');
+      await auth.saveName('HELIO');
+      final service = BandSessionService(
+        session: session,
+        auth: auth,
+        radio: FakeBandRadio(),
+        scanner: FakeBandScanner(),
+      );
+      (await service.open(BandSessionOp.sync)).release();
+      log.clear();
+
+      await service.forget();
+
+      // pairingChanged drops the link a second time, after the auth forget.
+      expect(log, ['disconnect', 'auth.forget', 'disconnect']);
+      expect(await service.savedStrapMac(), isNull);
+      expect(await service.savedStrapName(), isNull);
+      expect(await auth.read(), isNull);
+      expect(service.snapshot.value.linkState, BandLinkState.disconnected);
+    });
+  });
+
   group('setup Bluetooth state', () {
     test('reads the adapter without the permission check', () async {
       final radio = FakeBandRadio(BandRadioState.off);
@@ -823,7 +853,7 @@ void main() {
       final scanner = FakeBandScanner();
       final service = BandSessionService(
         session: _FakeSession(),
-        auth: AuthKeyStorage(store: MemoryStore()),
+        auth: AuthKeyStorage(store: MemoryStore(), settings: testSettings),
         radio: FakeBandRadio(),
         scanner: scanner,
       );
@@ -847,7 +877,7 @@ void main() {
 
     test('saving the picked strap stores address and name', () async {
       final store = MemoryStore();
-      final auth = AuthKeyStorage(store: store);
+      final auth = AuthKeyStorage(store: store, settings: testSettings);
       final service = BandSessionService(
         session: _FakeSession(),
         auth: auth,
@@ -864,7 +894,7 @@ void main() {
     });
 
     test('the saved battery reads through the service', () async {
-      final auth = AuthKeyStorage(store: MemoryStore());
+      final auth = AuthKeyStorage(store: MemoryStore(), settings: testSettings);
       await auth.saveBattery(84);
       final service = BandSessionService(
         session: _FakeSession(),
@@ -899,7 +929,7 @@ void main() {
       final session = _FakeSession();
       final service = BandSessionService(
         session: session,
-        auth: AuthKeyStorage(store: MemoryStore()),
+        auth: AuthKeyStorage(store: MemoryStore(), settings: testSettings),
         radio: FakeBandRadio(),
         scanner: FakeBandScanner(),
       );
@@ -911,6 +941,31 @@ void main() {
       expect(service.connectPhase.value, BandConnectPhase.retrying);
     });
   });
+}
+
+class _LoggingSession extends _FakeSession {
+  _LoggingSession(this.log);
+
+  final List<String> log;
+
+  @override
+  Future<void> disconnect() async {
+    log.add('disconnect');
+    await super.disconnect();
+  }
+}
+
+class _LoggingAuth extends AuthKeyStorage {
+  _LoggingAuth(this.log, MemoryStore store)
+    : super(store: store, settings: testSettings);
+
+  final List<String> log;
+
+  @override
+  Future<void> forget() async {
+    log.add('auth.forget');
+    await super.forget();
+  }
 }
 
 class _Probe {
@@ -976,7 +1031,7 @@ class _Rig {
 
   static Future<_Rig> create({bool auto = true, bool ready = true}) async {
     final rig = _Rig._(auto, ready);
-    rig.auth = AuthKeyStorage(store: MemoryStore());
+    rig.auth = AuthKeyStorage(store: MemoryStore(), settings: testSettings);
     await rig.auth.save('0102030405060708090a0b0c0d0e0f10');
     await rig.auth.saveMac('AA:BB:CC:DD:EE:FF');
     rig.session = BandSession(

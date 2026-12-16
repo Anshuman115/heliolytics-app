@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
@@ -22,14 +23,10 @@ class ActiveMinutesDayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

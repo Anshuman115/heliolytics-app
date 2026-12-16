@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
@@ -22,7 +23,7 @@ const double _chartHeight = 112;
 const double _rangeBarGap = TdSize.sp6;
 const double _monthBarGap = TdSize.sp3;
 
-/// The load under which the Pen frames draw a bar pale; the rest are ink and
+/// The load under which the OpenPencil frames draw a bar pale; the rest are ink and
 /// today's bar takes the accent.
 const double _lightBarUnder = 4;
 
@@ -120,14 +121,10 @@ class LoadTrendView extends StatelessWidget {
 
   Widget _compare(BuildContext context, double? delta) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -303,15 +300,10 @@ class LoadTrendView extends StatelessWidget {
   }
 
   Widget _card(BuildContext context, Widget child) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: child,
     );

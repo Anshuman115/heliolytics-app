@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/appearance/controllers/appearance_controller.dart';
 import 'package:heliolytics/app/modules/appearance/views/appearance_copy.dart';
@@ -18,14 +19,10 @@ class AppearanceThemeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final selected = controller.themeMode.value;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -14,11 +14,11 @@ import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_contro
 
 import '../sleep_plan_test_support.dart';
 
-/// The Friday Pen's Sleep plan frames run on, so the hero shows the weekday
+/// The Friday OpenPencil's Sleep plan frames run on, so the hero shows the weekday
 /// wake time the frames draw.
 const String planToday = '2026-12-04';
 
-/// The six finished nights Pen's set frame draws, ending on [planToday]'s
+/// The six finished nights OpenPencil's set frame draws, ending on [planToday]'s
 /// eve.
 List<SleepPlanNight> planWeekNights() => const [
   SleepPlanNight(dayKey: '2026-11-28', result: 'hit'),
@@ -87,7 +87,7 @@ class SleepPlanFixture {
     saved: true,
   );
 
-  /// Pen's goal-saved frame: the plan counts bedtime back from the stored
+  /// OpenPencil's goal-saved frame: the plan counts bedtime back from the stored
   /// goal, and the page reports the goal the sheet saved.
   factory SleepPlanFixture.goalSaved() => SleepPlanFixture._(
     plan: _setPlan(

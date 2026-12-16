@@ -13,7 +13,7 @@ import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_copy.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_dots.dart';
 
-/// The hero's height in Pen's frame.
+/// The hero's height in OpenPencil's frame.
 const double _heroHeight = 253;
 
 /// The hero foot's height, which holds the hand note's 26 px box.
@@ -372,12 +372,8 @@ class _DayByDayLink extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: controller.openDayByDay,
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.all(TdSize.sp14),
-        decoration: BoxDecoration(
-          color: td.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
-        ),
         child: Row(
           spacing: TdSize.sp8,
           children: [

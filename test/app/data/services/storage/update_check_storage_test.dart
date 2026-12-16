@@ -1,24 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
 
-class _MemoryKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
+import '../../../../support/memory_settings.dart';
 
 void main() {
   test('starts with the daily check on and no last check', () async {
-    final settings = await UpdateCheckStorage(_MemoryKeyStore()).init();
+    final settings = UpdateCheckStorage(await openMemorySettings());
 
     expect(settings.daily.value, isTrue);
     expect(settings.lastCheckedAt.value, isNull);
@@ -26,52 +15,49 @@ void main() {
   });
 
   test('the switch and the last check survive a restart', () async {
-    final store = _MemoryKeyStore();
-    final first = await UpdateCheckStorage(store).init();
-
+    final first = UpdateCheckStorage(await openMemorySettings());
     await first.setDaily(false);
     await first.recordCheck(
       UpdateCheckResult.available,
       at: DateTime.utc(2026, 12, 12, 7, 30),
     );
 
-    final restarted = await UpdateCheckStorage(store).init();
+    final restarted = UpdateCheckStorage(await SettingsStore.open());
+
     expect(restarted.daily.value, isFalse);
     expect(restarted.lastCheckedAt.value, DateTime.utc(2026, 12, 12, 7, 30));
     expect(restarted.lastResult.value, UpdateCheckResult.available);
   });
 
   test('an unknown stored result reads as null', () async {
-    final store = _MemoryKeyStore()
-      ..values[UpdateCheckStorage.lastResultKey] = 'maybe-later';
-
-    final settings = await UpdateCheckStorage(store).init();
+    final settings = UpdateCheckStorage(
+      await openMemorySettings({UpdateCheckStorage.lastResultKey: 'maybe'}),
+    );
 
     expect(settings.lastResult.value, isNull);
   });
 
   test('the result is stored by name', () async {
-    final store = _MemoryKeyStore();
-    final settings = await UpdateCheckStorage(store).init();
+    final store = await openMemorySettings();
+    final settings = UpdateCheckStorage(store);
 
     await settings.recordCheck(UpdateCheckResult.failed);
 
-    expect(store.values[UpdateCheckStorage.lastResultKey], 'failed');
+    expect(store.getString(UpdateCheckStorage.lastResultKey), 'failed');
     expect(settings.lastResult.value, UpdateCheckResult.failed);
   });
 
   test('an unreadable instant reads as no check', () async {
-    final store = _MemoryKeyStore()
-      ..values[UpdateCheckStorage.lastCheckedKey] = 'soon';
-
-    final settings = await UpdateCheckStorage(store).init();
+    final settings = UpdateCheckStorage(
+      await openMemorySettings({UpdateCheckStorage.lastCheckedKey: 'soon'}),
+    );
 
     expect(settings.lastCheckedAt.value, isNull);
   });
 
   test('a local instant is kept as UTC', () async {
-    final store = _MemoryKeyStore();
-    final settings = await UpdateCheckStorage(store).init();
+    final store = await openMemorySettings();
+    final settings = UpdateCheckStorage(store);
 
     await settings.recordCheck(
       UpdateCheckResult.offline,
@@ -80,7 +66,7 @@ void main() {
 
     expect(settings.lastCheckedAt.value!.isUtc, isTrue);
     expect(
-      DateTime.parse(store.values[UpdateCheckStorage.lastCheckedKey]!).isUtc,
+      DateTime.parse(store.getString(UpdateCheckStorage.lastCheckedKey)!).isUtc,
       isTrue,
     );
   });

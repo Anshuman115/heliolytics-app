@@ -6,7 +6,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/hrv_detail/controllers/hrv_detail_controller.dart';
 
 import '../hrv_detail_test_support.dart';
@@ -36,15 +35,6 @@ void main() {
 
     test('failed when the day read fails', () async {
       final fixture = Fixture()..dayFails = true;
-      final controller = fixture.put();
-      await controller.load();
-      expect(controller.pageState, HrvDetailPageState.failed);
-    });
-
-    test('failed when the Cloud API is not configured', () async {
-      final fixture = Fixture()
-        ..dayFails = true
-        ..dayFailure = ApiFailureType.notConfigured;
       final controller = fixture.put();
       await controller.load();
       expect(controller.pageState, HrvDetailPageState.failed);

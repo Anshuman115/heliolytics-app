@@ -108,15 +108,10 @@ class _Factors extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -182,7 +177,7 @@ class _Factor extends StatelessWidget {
   }
 }
 
-/// The dashed empty meter Pen draws under a factor with no night.
+/// The dashed empty meter OpenPencil draws under a factor with no night.
 class _DashedBar extends StatelessWidget {
   const _DashedBar();
 
@@ -190,37 +185,13 @@ class _DashedBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 10,
-      child: CustomPaint(painter: _DashedPillPainter(color: context.td.line)),
+      child: TdDashed(
+        color: context.td.line,
+        radius: 5,
+        strokeWidth: 1.5,
+        dash: 6,
+        gap: 4,
+      ),
     );
   }
-}
-
-class _DashedPillPainter extends CustomPainter {
-  const _DashedPillPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final radius = Radius.circular(size.height / 2);
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, radius));
-    const dash = 6.0;
-    const gap = 4.0;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        canvas.drawPath(metric.extractPath(distance, distance + dash), paint);
-        distance += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedPillPainter oldDelegate) =>
-      oldDelegate.color != color;
 }

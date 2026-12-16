@@ -1,21 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:heliolytics/app/data/models/feedback.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/feedback_pending_storage.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
-class _MemoryKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
+import '../../../../support/memory_settings.dart';
 
 const _note = FeedbackNote(
   kind: FeedbackKind.bug,
@@ -26,18 +14,15 @@ const _note = FeedbackNote(
 
 void main() {
   test('there is no pending note at first', () async {
-    final pending = await FeedbackPendingStorage(_MemoryKeyStore()).init();
+    final pending = FeedbackPendingStorage(await openMemorySettings());
 
     expect(await pending.read(), isNull);
   });
 
   test('the note survives a restart and clears when sent', () async {
-    final store = _MemoryKeyStore();
-    final first = await FeedbackPendingStorage(store).init();
+    await FeedbackPendingStorage(await openMemorySettings()).save(_note);
 
-    await first.save(_note);
-
-    final restarted = await FeedbackPendingStorage(store).init();
+    final restarted = FeedbackPendingStorage(await SettingsStore.open());
     final stored = await restarted.read();
     expect(stored?.kind, FeedbackKind.bug);
     expect(stored?.text, _note.text);
@@ -45,20 +30,15 @@ void main() {
     expect(stored?.log, _note.log);
 
     await restarted.clear();
-
-    final afterSend = await FeedbackPendingStorage(store).init();
-    expect(await afterSend.read(), isNull);
-    expect(
-      store.values.containsKey(FeedbackPendingStorage.storageKey),
-      isFalse,
-    );
+    final afterSendStore = await SettingsStore.open();
+    expect(await FeedbackPendingStorage(afterSendStore).read(), isNull);
+    expect(afterSendStore.getString(FeedbackPendingStorage.storageKey), isNull);
   });
 
   test('a newer note replaces the stored one', () async {
-    final store = _MemoryKeyStore();
-    final pending = await FeedbackPendingStorage(store).init();
-
+    final pending = FeedbackPendingStorage(await openMemorySettings());
     await pending.save(_note);
+
     await pending.save(
       const FeedbackNote(
         kind: FeedbackKind.hello,
@@ -73,15 +53,11 @@ void main() {
     expect(stored?.log, isNull);
   });
 
-  test('a note that cannot be parsed is dropped', () async {
-    final store = _MemoryKeyStore()
-      ..values[FeedbackPendingStorage.storageKey] = 'not json';
-    final pending = await FeedbackPendingStorage(store).init();
+  test('a note that cannot be parsed reads as none', () async {
+    final pending = FeedbackPendingStorage(
+      await openMemorySettings({FeedbackPendingStorage.storageKey: 'not json'}),
+    );
 
     expect(await pending.read(), isNull);
-    expect(
-      store.values.containsKey(FeedbackPendingStorage.storageKey),
-      isFalse,
-    );
   });
 }

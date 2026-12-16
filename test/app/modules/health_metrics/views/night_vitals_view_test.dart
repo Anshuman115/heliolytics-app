@@ -1,9 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -14,24 +12,6 @@ import 'package:heliolytics/app/modules/health_metrics/views/night_vitals_view.d
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../health_metrics_test_support.dart';
-
-Future<void> _loadAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
 
 Future<void> _pump(
   WidgetTester tester,
@@ -54,7 +34,7 @@ Future<void> _pump(
 }
 
 void main() {
-  setUpAll(_loadAppFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {

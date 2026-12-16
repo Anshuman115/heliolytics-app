@@ -14,51 +14,29 @@ class ActivityBar extends StatelessWidget {
 
   final VoidCallback onBack;
 
-  /// Pen draws the pencil only on a workout with a recorded detail.
+  /// OpenPencil draws the pencil only on a workout with a recorded detail.
   final bool showEdit;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: onBack),
-          Expanded(
-            child: Text(
-              'Activity',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-              ),
+    return TdBackBar(
+      title: 'Activity',
+      onBack: onBack,
+      actions: [
+        const TdIconButton(icon: TdIcons.share2),
+        if (showEdit)
+          Container(
+            width: TdSize.sp32,
+            height: TdSize.sp32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.card,
+              borderRadius: BorderRadius.circular(TdSize.rXl),
             ),
+            child: Icon(TdIcons.pencil, size: TdSize.sp16, color: colors.ink),
           ),
-          const TdIconButton(icon: TdIcons.share2),
-          if (showEdit)
-            Container(
-              width: TdSize.sp32,
-              height: TdSize.sp32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: BorderRadius.circular(TdSize.rXl),
-              ),
-              child: Icon(TdIcons.pencil, size: TdSize.sp16, color: colors.ink),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }

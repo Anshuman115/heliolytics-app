@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/appearance/controllers/appearance_controller.dart';
 import 'package:heliolytics/app/modules/appearance/views/appearance_copy.dart';
-import 'package:heliolytics/app/modules/appearance/views/appearance_header.dart';
 import 'package:heliolytics/app/modules/appearance/views/appearance_hero.dart';
 import 'package:heliolytics/app/modules/appearance/views/appearance_numbers_card.dart';
 import 'package:heliolytics/app/modules/appearance/views/appearance_theme_card.dart';
@@ -28,7 +27,7 @@ class AppearanceView extends GetView<AppearanceController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const AppearanceHeader(),
+            const TdBackBar(title: AppearanceCopy.title),
             AppearanceHero(controller: controller),
             AppearanceNumbersCard(controller: controller),
             AppearanceThemeCard(controller: controller),

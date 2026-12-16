@@ -33,8 +33,8 @@ class MockAllMetricsNotes extends Mock implements NotesService {}
 
 class MockAllMetricsAuth extends Mock implements AuthKeyStorage {}
 
-/// The values the Pen grouped-list frame draws.
-AllMetricsDay penAllMetricsDay() => const AllMetricsDay(
+/// The values the OpenPencil grouped-list frame draws.
+AllMetricsDay openPencilAllMetricsDay() => const AllMetricsDay(
   dayKey: allMetricsDayKey,
   day: DayMetric(
     dayKey: allMetricsDayKey,
@@ -68,11 +68,11 @@ AllMetricsDay penAllMetricsDay() => const AllMetricsDay(
   distance: DistanceDay(dayKey: allMetricsDayKey, totalM: 8400),
 );
 
-/// One screen's worth of stubbed reads, with the switches the Pen states need.
+/// One screen's worth of stubbed reads, with the switches the OpenPencil states need.
 class AllMetricsFixture {
   AllMetricsFixture();
 
-  AllMetricsDay? day = penAllMetricsDay();
+  AllMetricsDay? day = openPencilAllMetricsDay();
   HrDetail hr = const HrDetail(latest: HrReading(bpm: 68));
   DayNotes? notes = const DayNotes(dayKey: allMetricsDayKey);
   DateTime? savedAt;

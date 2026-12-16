@@ -1,19 +1,21 @@
 import 'dart:convert';
 
 import 'package:heliolytics/app/data/models/workout_setup.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
 /// The last Ready setup for each sport, kept so the screen opens on the
 /// values the user left there. An unreadable copy reads as null.
 class WorkoutSetupStorage {
   WorkoutSetupStorage(this._store);
 
-  final AuthKeyStore _store;
+  final SettingsStore _store;
 
-  static String keyFor(String sportId) => 'heliolytics.workout_setup.$sportId';
+  static const String keyPrefix = 'heliolytics.workout_setup.';
+
+  static String keyFor(String sportId) => '$keyPrefix$sportId';
 
   Future<WorkoutSetup?> read(String sportId) async {
-    final raw = await _store.read(keyFor(sportId));
+    final raw = _store.getString(keyFor(sportId));
     if (raw == null || raw.isEmpty) return null;
     try {
       return WorkoutSetup.fromJson(
@@ -25,5 +27,5 @@ class WorkoutSetupStorage {
   }
 
   Future<void> save(String sportId, WorkoutSetup setup) =>
-      _store.write(keyFor(sportId), jsonEncode(setup.toJson()));
+      _store.set(keyFor(sportId), jsonEncode(setup.toJson()));
 }

@@ -13,22 +13,18 @@ class DayStrainSheet extends StatelessWidget {
 
   final VoidCallback onClose;
 
-  // The Pen leaves a 42 px inset under the button; the value has no token.
+  // The OpenPencil leaves a 42 px inset under the button; the value has no token.
   static const double _bottomInset = TdSize.sp40 + TdSize.sp2;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp22,
         TdSize.sp16,
         TdSize.sp22,
         TdSize.sp18 + _bottomInset,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

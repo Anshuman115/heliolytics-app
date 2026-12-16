@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/modules/sleep_edit/controllers/delete_sleep_controller.dart';
-import 'package:heliolytics/app/modules/sleep_edit/views/sleep_back_bar.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/sleep_edit_copy.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/sleep_sheets.dart';
 
@@ -34,7 +33,7 @@ class DeletedSleepView extends GetView<DeleteSleepController> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TdSize.sp10,
               children: [
-                const SleepBackBar(title: SleepEditCopy.deletedSleep),
+                const TdBackBar(title: SleepEditCopy.deletedSleep),
                 if (state == DeleteSleepState.loading) const _Loading(),
                 if (state == DeleteSleepState.error) _Error(controller),
                 if (ready) ...[
@@ -145,12 +144,8 @@ class _ListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final items = controller.items;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(vertical: TdSize.sp6),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: items.isEmpty
           ? const _EmptyCard()
           : Column(
@@ -330,18 +325,13 @@ class _Loading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    Widget block(double height, [double radius = TdSize.rCard]) => Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-    );
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
-      children: [block(96, TdSize.rXl), block(173)],
+      children: [
+        TdSkeleton(height: 96, radius: TdSize.rXl),
+        TdSkeleton(height: 173, radius: TdSize.rCard),
+      ],
     );
   }
 }

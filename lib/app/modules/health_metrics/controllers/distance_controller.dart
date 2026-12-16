@@ -12,7 +12,6 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
@@ -20,7 +19,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The Distance page states Pen draws (`health-metrics/distance`).
+/// The Distance page states OpenPencil draws (`health-metrics/distance`).
 enum DistancePageState {
   loading,
   failed,
@@ -78,7 +77,7 @@ class DistanceController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then whether any hour came from the phone's route,
   /// then whether the route hour has a workout to draw.
   DistancePageState get pageState {
@@ -86,7 +85,6 @@ class DistanceController extends GetxController {
       case LoadStatus.loading:
         return DistancePageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return DistancePageState.failed;
       case LoadStatus.ready:
         break;
@@ -170,7 +168,7 @@ class DistanceController extends GetxController {
   /// True when the page shows today, where the next arrow stops.
   bool get isToday => dayKey.value == todayDayKey();
 
-  /// `MON 30 NOV`, the selected day as Pen writes it.
+  /// `MON 30 NOV`, the selected day as OpenPencil writes it.
   String get dayLabel {
     try {
       return _dayFormat.format(dayKeyToDate(dayKey.value)).toUpperCase();
@@ -222,11 +220,6 @@ class DistanceController extends GetxController {
       if (generation != _generation) return;
       distance.value = day;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;

@@ -11,7 +11,7 @@ import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_co
 import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The five area rows, in Pen's order: Preferences, Data, Data dump, Help,
+/// The five area rows, in OpenPencil's order: Preferences, Data, Data dump, Help,
 /// About.
 class SettingsHubCard extends StatelessWidget {
   const SettingsHubCard({
@@ -40,14 +40,10 @@ class SettingsHubCard extends StatelessWidget {
         state == SettingsHubPageState.warning && controller.preferencesFailed;
     final dataWarning =
         state == SettingsHubPageState.warning && controller.dataNeedsFix;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp6,
         horizontal: TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         children: [
@@ -117,6 +113,9 @@ class SettingsHubCard extends StatelessWidget {
             valueColor: valueColor,
             loading: loading,
             skeletonWidth: 90,
+            onTap: loading
+                ? null
+                : () => Get.toNamed<void>(Routes.settingsAbout),
           ),
         ],
       ),

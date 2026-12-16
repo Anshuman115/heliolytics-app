@@ -49,7 +49,11 @@ class BadgesView extends GetView<BadgesController> {
           TdScreen(
             top: const Padding(
               padding: EdgeInsets.only(top: TdSize.sp18, bottom: TdSize.sp10),
-              child: _BackBar(),
+              child: TdBackBar(
+                title: BadgesCopy.title,
+                padding: EdgeInsets.zero,
+                actions: [TdIconButton(icon: TdIcons.info, iconSize: 17)],
+              ),
             ),
             padding: TdScreen.screenPadding.copyWith(top: 0),
             bottom: _bottom(context, state),
@@ -123,42 +127,6 @@ class BadgesView extends GetView<BadgesController> {
             onOpen: controller.openBadge,
           ),
       ],
-    );
-  }
-}
-
-/// The 42 px bar: back, the title and the info entry.
-class _BackBar extends StatelessWidget {
-  const _BackBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: Get.back<void>),
-          const SizedBox(width: TdSize.sp10),
-          Expanded(
-            child: Text(
-              BadgesCopy.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-          // Pen draws the info entry; this row has no info sheet, so it is
-          // drawn without an action rather than inventing one.
-          const TdIconButton(icon: TdIcons.info, iconSize: 17),
-        ],
-      ),
     );
   }
 }
@@ -280,14 +248,10 @@ class _GroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -862,14 +826,10 @@ class _LoadingGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -930,12 +890,8 @@ class _Failed extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        Container(
+        TdCard(
           padding: const EdgeInsets.all(TdSize.sp20),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp12,
@@ -980,14 +936,10 @@ class _Failed extends StatelessWidget {
             ],
           ),
         ),
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp16,
             horizontal: TdSize.sp18,
-          ),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

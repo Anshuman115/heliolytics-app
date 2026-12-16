@@ -18,7 +18,7 @@ import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
-/// The Strap page states Pen draws, in manifest order.
+/// The Strap page states OpenPencil draws, in manifest order.
 enum StrapPageState {
   connected,
   readyNeverSynced,
@@ -45,7 +45,6 @@ enum StrapPageState {
 
   /// Every kind is on the phone and the upload waits for a network.
   uploadWaiting,
-  cloudNotSet,
 
   /// The link dropped before any kind was pulled.
   syncInterrupted,
@@ -105,7 +104,7 @@ class StrapController extends GetxController {
   /// The server note drawn at the bottom of this row.
   static const String noteSlot = 'strap.strap';
 
-  /// The threshold picked when the user has saved none. Pen draws it selected.
+  /// The threshold picked when the user has saved none. OpenPencil draws it selected.
   static const int defaultLowAlert = 85;
 
   static const String _logTag = 'strap';
@@ -152,7 +151,10 @@ class StrapController extends GetxController {
       _sync.kinds.listen((_) => update()),
       _health.state.listen(_onHealth),
     ]);
-    _loading = load();
+    // The view creates this controller from inside an Obx build. The first
+    // read writes the health settings state that Obx watches, and a write
+    // during a build throws, so it waits until the build has returned.
+    _loading = Future<void>.microtask(load);
   }
 
   /// Reads the stored strap status, today's note and, when the strap is
@@ -174,7 +176,7 @@ class StrapController extends GetxController {
     update();
   }
 
-  /// The state Pen draws. The first match wins:
+  /// The state OpenPencil draws. The first match wins:
   /// 1. unreadable stored status,
   /// 2. an auth key is missing or was rejected,
   /// 3. the link is opening,
@@ -211,8 +213,6 @@ class StrapController extends GetxController {
     final outcome = run.outcome;
     if (outcome is SyncFailed) {
       switch (outcome.cause) {
-        case SyncFailureCause.cloudNotConfigured:
-          return StrapPageState.cloudNotSet;
         case SyncFailureCause.bandBusy:
           return StrapPageState.strapBusy;
         case SyncFailureCause.strapSettings:

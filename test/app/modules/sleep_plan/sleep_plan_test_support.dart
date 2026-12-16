@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/morning_summary.dart';
@@ -17,9 +18,9 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
+import '../../../support/memory_settings.dart';
 
 /// The day both controllers run on: a Saturday, so today's night has no
 /// result yet and the weekday and weekend wakes differ.
@@ -48,19 +49,6 @@ class MockVibrationPatternService extends Mock
 
 class MockBandLink extends Mock implements BandLink {}
 
-class MemoryKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
-
 /// A plan as the server serves it; [set] false leaves the lights out time
 /// empty, the not set state.
 SleepPlan planFixture({
@@ -88,7 +76,7 @@ SleepPlan planFixture({
   nights: nights,
 );
 
-/// The six finished nights Pen's set frame draws, ending on 2026-12-04.
+/// The six finished nights OpenPencil's set frame draws, ending on 2026-12-04.
 List<SleepPlanNight> planNights() => const [
   SleepPlanNight(dayKey: '2026-11-29', result: 'hit'),
   SleepPlanNight(dayKey: '2026-11-30', result: 'hit'),
@@ -124,7 +112,7 @@ DayNotes notesFixture([String? line]) => DayNotes(
         },
 );
 
-/// A night as the morning summary route serves it; Pen's hit the plan frame
+/// A night as the morning summary route serves it; OpenPencil's hit the plan frame
 /// by default.
 MorningSummary morningSummaryFixture({
   String dayKey = sleepToday,
@@ -158,9 +146,8 @@ MorningSummary morningSummaryFixture({
   streak: streak,
 );
 
-/// A wake buzz storage over an in-memory key store.
-Future<WakeBuzzStorage> wakeBuzzStorage([MemoryKeyStore? store]) =>
-    WakeBuzzStorage(store ?? MemoryKeyStore()).init();
+/// A wake buzz storage over the in-memory settings store.
+WakeBuzzStorage wakeBuzzStorage() => WakeBuzzStorage(testSettings);
 
 DayMetric dayMetricFixture(
   String dayKey, {
@@ -168,9 +155,9 @@ DayMetric dayMetricFixture(
   ReadinessBand? band,
 }) => DayMetric(dayKey: dayKey, sleepScore: sleepScore, readinessBand: band);
 
-/// A reminder storage over an in-memory key store.
-Future<WindDownReminderStorage> reminderStorage([MemoryKeyStore? store]) =>
-    WindDownReminderStorage(store ?? MemoryKeyStore()).init();
+/// A reminder storage over the in-memory settings store.
+WindDownReminderStorage reminderStorage() =>
+    WindDownReminderStorage(testSettings);
 
 /// The band session state a mock reports; tests set its value.
 Rx<BandSessionSnapshot> bandSnapshot({

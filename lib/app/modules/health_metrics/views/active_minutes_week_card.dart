@@ -8,7 +8,7 @@ import 'package:heliolytics/app/modules/health_metrics/controllers/active_minute
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/week_total_card.dart';
 
-/// The week's active minutes by day: moderate and vigorous segments on Pen's
+/// The week's active minutes by day: moderate and vigorous segments on OpenPencil's
 /// fixed scale, the weekday letters, the aim track and either the day the aim
 /// was met or the note that hard minutes count twice.
 class ActiveMinutesWeekCard extends StatelessWidget {

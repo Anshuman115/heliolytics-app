@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 
 /// Why an API call failed.
 enum ApiFailureType {
-  notConfigured,
   unauthorized,
   forbidden,
   notFound,
@@ -18,6 +17,18 @@ enum ApiFailureType {
   malformedResponse,
 }
 
+/// [read]'s value, or [empty] when its route is one this server does not
+/// serve yet ([ApiException.isUnservedRoute]). Every other failure is
+/// rethrown, so a section the server serves still fails loudly.
+Future<T> unlessUnserved<T>(Future<T> Function() read, T empty) async {
+  try {
+    return await read();
+  } on ApiException catch (error) {
+    if (error.isUnservedRoute) return empty;
+    rethrow;
+  }
+}
+
 class ApiException implements Exception {
   const ApiException({
     required this.type,
@@ -28,6 +39,17 @@ class ApiException implements Exception {
     this.retryAfter,
     this.cause,
   });
+
+  /// The backend's code for a route it does not serve
+  /// (`internal/middleware/response.go`, `CodeNotFound`).
+  static const String unservedRouteCode = 'not_found';
+
+  /// A 404 for a route this server does not serve yet: either a bare 404 with
+  /// no error object or the backend's `not_found` error. A 404 with any other
+  /// error is the route answering that the thing asked for is missing.
+  bool get isUnservedRoute =>
+      type == ApiFailureType.notFound &&
+      ((code == null && message == null) || code == unservedRouteCode);
 
   factory ApiException.malformed({
     required String path,
@@ -87,11 +109,6 @@ class ApiException implements Exception {
     final causePart = cause == null ? '' : ', cause: ${cause.runtimeType}';
     return 'ApiException(${type.name}, path: $path$status$codePart$causePart)';
   }
-}
-
-class ApiNotConfigured extends ApiException {
-  const ApiNotConfigured()
-    : super(type: ApiFailureType.notConfigured, path: '');
 }
 
 class _ErrorBody {

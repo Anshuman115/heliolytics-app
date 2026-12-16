@@ -9,7 +9,7 @@ import 'package:heliolytics/app/data/models/today_layout.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 
-/// The Edit Today states Pen draws, named after its frames.
+/// The Edit Today states OpenPencil draws, named after its frames.
 ///
 /// The getter picks them in this order: [saving], [saveFailed],
 /// [thirdPinRefused], [longPressMenu], [editMode] while the sheet is open,
@@ -31,7 +31,7 @@ enum EditTodayPageState {
 /// saved or failed result.
 ///
 /// Pin and hide changes stay in the draft until Done writes them. The Today
-/// page behind the sheet keeps showing the stored layout, as Pen draws it.
+/// page behind the sheet keeps showing the stored layout, as OpenPencil draws it.
 class EditTodayController extends GetxController {
   EditTodayController({
     required TodayLayoutStorage storage,
@@ -93,7 +93,7 @@ class EditTodayController extends GetxController {
       if (!draft.value.isPinned(id)) id,
   ];
 
-  /// The empty pinned places Pen draws as `Pin a card here`.
+  /// The empty pinned places OpenPencil draws as `Pin a card here`.
   int get emptySlots =>
       TodayLayout.maxPinned - draft.value.pinned.length;
 

@@ -37,9 +37,9 @@ void main() {
         ),
   });
 
-  // The 1.5 px outline is centred on the edge, so Pen's crop adds 0.75 px.
+  // The 1.5 px outline is centred on the edge, so OpenPencil's crop adds 0.75 px.
   const edge = EdgeInsets.all(0.75);
-  penCaptureTests('signal', {
+  openPencilCaptureTests('signal', {
     'tone-normal-size-regular': () =>
         _signal(SignalTone.normal, SignalSize.regular),
     'tone-accent-size-regular': () =>

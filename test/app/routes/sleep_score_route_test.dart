@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
@@ -11,19 +10,15 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
-import 'package:heliolytics/app/modules/sleep_score/bindings/sleep_score_binding.dart';
 import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_view.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-import '../modules/sleep_plan/sleep_plan_test_support.dart';
 import '../../support/getx_test_helpers.dart';
+import '../../support/setup_state_support.dart';
+import '../../support/test_api_config.dart';
 
 const String _dayKey = '2026-11-30';
 
@@ -44,7 +39,7 @@ const SleepScore _score = SleepScore(
 );
 
 class _StubSleep extends SleepService {
-  _StubSleep() : super(ApiConfigStorage(MemoryKeyStore()));
+  _StubSleep() : super(testApiConfig);
 
   final List<String> scored = [];
 
@@ -59,42 +54,20 @@ class _StubSleep extends SleepService {
 }
 
 class _StubNotes extends NotesService {
-  _StubNotes() : super(ApiConfigStorage(MemoryKeyStore()));
+  _StubNotes() : super(testApiConfig);
 
   @override
   Future<DayNotes> fetchDay(String dayKey) async => DayNotes(dayKey: dayKey);
 }
 
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
-
 void main() {
-  late ProviderContainer container;
 
   setUp(() {
-    container = ProviderContainer(
-      overrides: [onboardingProvider.overrideWith(_Onboarded.new)],
-    );
-    Get.put(SetupStateService(container), permanent: true);
+    Get.put(setupStateFor(), permanent: true);
   });
 
   tearDown(() {
     resetGetx();
-    container.dispose();
-  });
-
-  test('the sleep score route carries the night in the path', () {
-    expect(Routes.sleepScore, '/sleep/score/:dayKey');
-    expect(Routes.sleepScoreFor('2026-11-30'), '/sleep/score/2026-11-30');
-    final page = AppPages.pages.firstWhere(
-      (page) => page.name == Routes.sleepScore,
-    );
-    expect(page.binding, isA<SleepScoreBinding>());
-    expect(page.page(), isA<SleepScoreView>());
-    expect(page.opaque, isTrue);
   });
 
   testWidgets('the route opens the night named in the path', (tester) async {

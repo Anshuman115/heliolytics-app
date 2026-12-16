@@ -44,6 +44,14 @@ abstract final class YouCopy {
   static const String cloudDidNotAnswer = 'Cloud did not answer';
   static const String retry = 'Retry';
 
+  // Saved copy and failed profile read.
+  static const String offlineTitle = "You're offline";
+  static const String offlineSub = 'Showing saved copy';
+  static const String profileCaption = 'PROFILE';
+  static const String noProfile = 'No profile';
+  static const String profileDidNotLoad = "Profile didn't load.";
+  static const String tryAgain = 'Try again';
+
   // Entries.
   static const String goals = 'Goals';
   static const String habitAge = 'Habit Age';
@@ -57,13 +65,9 @@ abstract final class YouCopy {
   static const String alertsNeedSetup = 'Alerts need setup';
   static const String grantNotifications = 'Grant notification access';
   static const String open = 'Open';
-  static const String cloudApiRequired = 'Cloud API required';
-  static const String addUrlAndKey = 'Add URL and key';
-  static const String setUp = 'Set up';
 
   // Menu.
   static const String bandAlerts = 'Band alerts';
-  static const String cloudApi = 'Cloud API';
   static const String authKey = 'Auth key';
   static const String diagnostics = 'Diagnostics';
   static const String logs = 'Logs';
@@ -73,7 +77,6 @@ abstract final class YouCopy {
   static const String setupRequired = 'Setup required';
   static const String off = 'Off';
   static const String disconnected = 'Disconnected';
-  static const String connected = 'Connected';
   static const String required = 'Required';
   static const String saved = 'Saved';
 
@@ -137,7 +140,7 @@ abstract final class YouCopy {
   static String activeDays(int activeCount, int window) =>
       '$active $activeCount/$window';
 
-  /// The 30-day step total, shortened the way Pen draws it: `271k`.
+  /// The 30-day step total, shortened the way OpenPencil draws it: `271k`.
   static String stepsTotal(int total) {
     if (total < 1000) return '$steps $total';
     return '$steps ${(total / 1000).round()}$thousand';

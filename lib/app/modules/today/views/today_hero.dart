@@ -171,11 +171,7 @@ class TodayHero extends StatelessWidget {
                   color: td.ink,
                 ),
               ),
-              Icon(
-                TdIcons.arrowUpRight,
-                size: TdSize.sp11,
-                color: td.acx,
-              ),
+              Icon(TdIcons.arrowUpRight, size: TdSize.sp11, color: td.acx),
             ],
           ),
         ),
@@ -230,7 +226,7 @@ class TodayHero extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        // Pen gives the 64 px number a 0.9 line box, so the glyphs sit on the
+        // OpenPencil gives the 64 px number a 0.9 line box, so the glyphs sit on the
         // row's bottom edge without being scaled.
         Text(
           score == null ? TodayCopy.dash : '$score',
@@ -261,7 +257,7 @@ class TodayHero extends StatelessWidget {
           spacing: TdSize.sp5,
           children: [
             for (var index = 0; index < 7; index++)
-              const TodaySkeletonBar(width: TdSize.sp20, height: TdSize.sp7),
+              const TdSkeleton(width: TdSize.sp20, height: TdSize.sp7, radius: TdSize.rPill, tone: SkeletonTone.dl),
           ],
         ),
         if (mode == TodayHeroMode.noScore)
@@ -406,7 +402,10 @@ class _Legend extends StatelessWidget {
                 ),
         ),
       ),
-      Text(label, style: todaySans(size: TdSize.fsSm, color: context.td.mut)),
+      Text(
+        label,
+        style: todaySans(size: TdSize.fsSm, color: context.td.mut),
+      ),
     ],
   );
 }

@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_goal_controller.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_goal_view.dart';
@@ -40,8 +41,8 @@ Future<void> _pump(
 }
 
 void main() {
-  // The plan page lays out with the Pen fonts, so its toast and row fit.
-  setUpAll(loadPenFonts);
+  // The plan page lays out with the OpenPencil fonts, so its toast and row fit.
+  setUpAll(loadOpenPencilFonts);
   setUpAll(() {
     registerFallbackValue(
       const GoalTargets(
@@ -129,6 +130,63 @@ void main() {
       expect(find.text('No cloud. Try again.'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
       expect(find.text('Goal ring and goal met use it.'), findsNothing);
+    });
+
+    testWidgets('the saved copy shows the banner and disables Save', (
+      tester,
+    ) async {
+      final fixture = SleepGoalFixture.offline();
+      await _pump(tester, fixture, mode: mode);
+
+      expect(find.text("You're offline"), findsOneWidget);
+      expect(find.text('Showing saved copy'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('SLEEP GOAL'), findsOneWidget);
+      expect(find.text('8h 00m'), findsOneWidget);
+      final save = tester.widget<TdButton>(
+        find.widgetWithText(TdButton, 'Save'),
+      );
+      expect(save.dimmed, isTrue);
+      expect(save.onPressed, isNull);
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      verifyNever(() => fixture.goalsService.update(any()));
+
+      fixture.connectivity.markNetworkReply();
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+
+      expect(find.text("You're offline"), findsNothing);
+      expect(
+        tester.widget<TdButton>(find.widgetWithText(TdButton, 'Save')).dimmed,
+        isFalse,
+      );
+    });
+
+    testWidgets('a failed read shows only the card and Try again', (
+      tester,
+    ) async {
+      final fixture = SleepGoalFixture.loadFailed();
+      await _pump(tester, fixture, mode: mode);
+
+      expect(find.text('SLEEP GOAL'), findsOneWidget);
+      expect(find.text('Not loaded'), findsOneWidget);
+      expect(find.text('Sleep goal didn\u2019t load.'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
+      expect(find.text('Cancel'), findsNothing);
+      expect(find.text('Need 7h 30m'), findsNothing);
+
+      when(
+        () => fixture.goalsService.fetch(),
+      ).thenAnswer((_) async => goalFixture());
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Not loaded'), findsNothing);
+      expect(find.text('8h 00m'), findsOneWidget);
     });
   }
 

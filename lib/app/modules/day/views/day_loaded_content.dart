@@ -84,7 +84,7 @@ class _Signals extends StatelessWidget {
   }
 }
 
-/// The Pen outlines a zone tile whose heart rate is missing, with the zero
+/// The OpenPencil outlines a zone tile whose heart rate is missing, with the zero
 /// duration in `dim`; the shared Signal always draws a dash for that tone.
 class _MissingSignal extends StatelessWidget {
   const _MissingSignal({required this.label, required this.value});
@@ -167,7 +167,7 @@ class _MetricEntries extends StatelessWidget {
   }
 }
 
-/// The Pen's compact metric entry: a 62.5 px well pill, tighter than the
+/// The OpenPencil's compact metric entry: a 62.5 px well pill, tighter than the
 /// shared pill's 12 px horizontal padding.
 class _MetricEntry extends StatelessWidget {
   const _MetricEntry(this.label);

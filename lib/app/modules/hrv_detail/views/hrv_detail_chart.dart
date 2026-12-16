@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/components/td_dashed.dart';
 import 'package:heliolytics/app/modules/hrv_detail/controllers/hrv_detail_controller.dart';
 
 /// The night's HRV line: the usual band behind it, the line, its latest dot and,
@@ -185,8 +186,11 @@ class HrvMissingChart extends StatelessWidget {
       opacity: muted ? 0.8 : 1,
       child: SizedBox(
         height: HrvLineChart.height,
-        child: CustomPaint(
-          painter: _DashedBoxPainter(color: colors.dim),
+        child: TdDashed(
+          color: colors.dim,
+          radius: TdSize.rMd,
+          dash: 4,
+          gap: 3,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: TdSize.sp6,
@@ -208,41 +212,6 @@ class HrvMissingChart extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DashedBoxPainter extends CustomPainter {
-  _DashedBoxPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          const Radius.circular(TdSize.rMd),
-        ),
-      );
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      const dash = 4.0;
-      const gap = 3.0;
-      while (distance < metric.length) {
-        final end = (distance + dash).clamp(0.0, metric.length);
-        canvas.drawPath(metric.extractPath(distance, end), paint);
-        distance = end + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBoxPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 class _HrvLinePainter extends CustomPainter {
@@ -268,7 +237,7 @@ class _HrvLinePainter extends CustomPainter {
   final Color last;
   final bool showLast;
 
-  /// Pen's band sits 30 px down a 112 px chart and is 38 px tall; the line uses
+  /// OpenPencil's band sits 30 px down a 112 px chart and is 38 px tall; the line uses
   /// the same scale as the band, so a reading above the band draws above it.
   static const double _bandTop = 30;
   static const double _bandHeight = 38;

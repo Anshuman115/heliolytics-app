@@ -12,7 +12,7 @@ import 'package:heliolytics/app/data/services/backup/export_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_controller.dart';
 
-import '../../../support/memory_store.dart';
+import '../../../support/memory_settings.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -29,7 +29,7 @@ class _MockExports extends Mock
 
 /// The backup the hub's Data row reads: a folder and an ok last run.
 BackupSettingsStorage goodBackupSettings() {
-  final storage = BackupSettingsStorage(MemoryStore());
+  final storage = BackupSettingsStorage(testSettings);
   storage
     ..daily.value = true
     ..folder.value = 'Documents/Heliolytics'

@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 
-/// The loading state: the Pen's grey blocks where the hero, the vitals, the
+/// The loading state: the OpenPencil's grey blocks where the hero, the vitals, the
 /// chart and the baseline card will be.
 class BodySkeletons extends StatelessWidget {
   const BodySkeletons({super.key});
 
-  /// The Pen's 28 skeleton bar heights.
+  /// The OpenPencil's 28 skeleton bar heights.
   static const List<double> _bars = [
     18,
     55,
@@ -60,13 +61,9 @@ class BodySkeletons extends StatelessWidget {
         vertical: TdSize.sp14,
       ),
       double spacing = TdSize.sp8,
-    }) => Container(
+    }) => TdCard(
       height: height,
       padding: padding,
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: spacing,

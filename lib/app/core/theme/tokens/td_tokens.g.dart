@@ -3,7 +3,7 @@
 
 import 'package:flutter/material.dart';
 
-/// Pen number tokens: font sizes, radii, spacing, tracking.
+/// OpenPencil number tokens: font sizes, radii, spacing, tracking.
 abstract final class TdSize {
   static const double fsBody = 14;
   static const double fsBodyLg = 15;
@@ -100,7 +100,7 @@ abstract final class TdSize {
   static const double sp9 = 9;
 }
 
-/// Pen font weights.
+/// OpenPencil font weights.
 abstract final class TdWeight {
   static const FontWeight fwBold = FontWeight.w700;
   static const FontWeight fwLight = FontWeight.w300;
@@ -109,7 +109,7 @@ abstract final class TdWeight {
   static const FontWeight fwSemibold = FontWeight.w600;
 }
 
-/// Pen string tokens: font family names and raw weight values.
+/// OpenPencil string tokens: font family names and raw weight values.
 abstract final class TdFont {
   static const String fontHand = 'Caveat';
   static const String fontMono = 'Space Mono';
@@ -127,7 +127,7 @@ enum TdMode { light, dark }
 /// Day state axis: `on` is a good day, `off` is an off day.
 enum TdDayState { on, off }
 
-/// Pen colour tokens for one mode and day state. Attach to ThemeData
+/// OpenPencil colour tokens for one mode and day state. Attach to ThemeData
 /// through [ThemeExtension].
 @immutable
 class TdColors extends ThemeExtension<TdColors> {

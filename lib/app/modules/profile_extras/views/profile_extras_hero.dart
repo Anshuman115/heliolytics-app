@@ -11,7 +11,7 @@ import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_copy
 /// The Profile extras hero: the state's word, its chip and the line under it.
 ///
 /// A pregnancy pauses the VO2 max estimate, so its word wins over the level.
-/// The loading and failed states swap the word for Pen's 200x50 skeleton.
+/// The loading state swaps the word for OpenPencil's 200x50 skeleton.
 class ProfileExtrasHeroPanel extends StatelessWidget {
   const ProfileExtrasHeroPanel({
     super.key,
@@ -29,9 +29,7 @@ class ProfileExtrasHeroPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final loading =
-        state == ProfileExtrasState.loading ||
-        state == ProfileExtrasState.failed;
+    final loading = state == ProfileExtrasState.loading;
     final word = loading ? '' : ProfileExtrasCopy.heroWord(hero, level);
     final chip = loading
         ? null

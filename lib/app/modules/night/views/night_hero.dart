@@ -110,7 +110,7 @@ class _ValueRow extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              // Pen centres the font's natural line in the 86 px box;
+              // OpenPencil centres the font's natural line in the 86 px box;
               // Flutter would scale it, so keep natural metrics.
               child: OverflowBox(
                 fit: OverflowBoxFit.deferToChild,

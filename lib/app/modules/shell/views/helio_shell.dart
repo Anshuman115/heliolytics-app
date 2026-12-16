@@ -14,7 +14,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The app shell: the three tabs and the strap lifecycle.
 ///
-/// Each tab draws its own top bar and bottom nav, as Pen draws them, so the
+/// Each tab draws its own top bar and bottom nav, as OpenPencil draws them, so the
 /// shell holds the selected page and nothing else.
 class HelioShell extends StatefulWidget {
   const HelioShell({super.key});
@@ -28,7 +28,6 @@ class _HelioShellState extends State<HelioShell> {
 
   Widget _page(NavTab tab) => switch (tab) {
     NavTab.today => TodayTabView(
-      onOpenSettings: () => Get.toNamed<void>(Routes.cloudApi),
       onOpenActivity: () => Get.toNamed<void>(Routes.workoutSportChooser),
     ),
     NavTab.trends => const TrendsTabView(),

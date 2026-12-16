@@ -23,14 +23,10 @@ class YouMenuCard extends StatelessWidget {
     final colors = context.td;
     final band = _bandStatus(colors);
     final keyMissing = controller.authKeySaved.value == false;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
         vertical: TdSize.sp2,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         children: [
@@ -41,15 +37,7 @@ class YouMenuCard extends StatelessWidget {
             valueDotColor: band.dot,
             valueDotOutlined: band.outlined,
             first: true,
-          ),
-          TdListRow(
-            icon: TdIcons.cloud,
-            label: YouCopy.cloudApi,
-            value: _cloudText,
-            valueColor: controller.cloudConfigured.value == false
-                ? colors.acx
-                : null,
-            onTap: () => Get.toNamed<void>(Routes.cloudApi),
+            onTap: () => Get.toNamed<void>(Routes.bandAlerts),
           ),
           TdListRow(
             icon: TdIcons.keyRound,
@@ -65,22 +53,25 @@ class YouMenuCard extends StatelessWidget {
                 : null,
             onTap: () => Get.toNamed<void>(Routes.authKey),
           ),
-          const TdListRow(
+          TdListRow(
             icon: TdIcons.stethoscope,
             label: YouCopy.diagnostics,
+            onTap: () => Get.toNamed<void>(Routes.settingsDiagnostics),
           ),
-          const TdListRow(icon: TdIcons.scrollText, label: YouCopy.logs),
-          const TdListRow(icon: TdIcons.info, label: YouCopy.about),
+          TdListRow(
+            icon: TdIcons.scrollText,
+            label: YouCopy.logs,
+            onTap: () => Get.toNamed<void>(Routes.settingsLogs),
+          ),
+          TdListRow(
+            icon: TdIcons.info,
+            label: YouCopy.about,
+            onTap: () => Get.toNamed<void>(Routes.settingsAbout),
+          ),
         ],
       ),
     );
   }
-
-  String get _cloudText => switch (controller.cloudConfigured.value) {
-    true => YouCopy.connected,
-    false => YouCopy.required,
-    null => YouCopy.empty,
-  };
 
   String get _keyText => switch (controller.authKeySaved.value) {
     true => YouCopy.saved,

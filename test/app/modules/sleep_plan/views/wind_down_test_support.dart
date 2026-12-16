@@ -1,5 +1,6 @@
 import 'dart:async';
 
+
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -12,12 +13,14 @@ import 'package:heliolytics/app/data/services/notifications/notification_permiss
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wind_down_reminder_controller.dart';
 
+import '../../../../support/memory_settings.dart';
+
 /// The day every wind down frame runs on: a Friday, so today's wake is the
-/// weekday 06:30 the Pen frames draw.
+/// weekday 06:30 the OpenPencil frames draw.
 const String windDownToday = '2026-12-04';
 
 class MockSleepService extends Mock implements SleepService {}
@@ -31,19 +34,6 @@ class MockBandSessionService extends Mock implements BandSessionService {}
 
 class MockVibrationPatternService extends Mock
     implements VibrationPatternService {}
-
-class MemoryKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
 
 /// The plan all six frames count back from: lights out 22:45 and a 45 minute
 /// lead put the buzz at 22:00.
@@ -105,15 +95,19 @@ class WindDownFixture {
   final Rx<BandSessionSnapshot> snapshot = const BandSessionSnapshot(
     linkState: BandLinkState.connected,
   ).obs;
-  final MemoryKeyStore store = MemoryKeyStore();
+  late final SettingsStore store = testSettings;
 
   /// Registers the services the route's binding reads, without a controller.
   WindDownReminderStorage registerServices() {
-    store.values[WindDownReminderStorage.storageKey] = enabled ? '1' : '0';
-    store.values[WindDownReminderStorage.patternKey] =
-        WindDownPattern.double.wireName;
+    // The in-memory store takes a write at once; only its disk copy is async.
+    unawaited(store.set(WindDownReminderStorage.storageKey, enabled));
+    unawaited(
+      store.set(
+        WindDownReminderStorage.patternKey,
+        WindDownPattern.double.wireName,
+      ),
+    );
     final settings = WindDownReminderStorage(store);
-    unawaited(settings.init());
 
     when(() => sleep.fetchPlan()).thenAnswer((_) async => windDownPlan());
     when(

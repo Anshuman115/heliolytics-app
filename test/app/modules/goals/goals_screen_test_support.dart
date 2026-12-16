@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -22,41 +20,21 @@ import '../you/you_test_support.dart' show YouFixture;
 
 import 'goals_test_support.dart';
 
-/// Loads the app's three font families, so text measures as it does on the
-/// phone instead of falling back to the test font.
-Future<void> loadGoalsAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
+/// The Thursday the OpenPencil week marks as today, with Monday and Tuesday worked.
+const String openPencilToday = '2026-12-03';
 
-/// The Thursday the Pen week marks as today, with Monday and Tuesday worked.
-const String penToday = '2026-12-03';
-
-/// The Pen week: three workouts of four, Monday and Tuesday ticked.
-Rewards penRewards() => rewards(
+/// The OpenPencil week: three workouts of four, Monday and Tuesday ticked.
+Rewards openPencilRewards() => rewards(
   count: 3,
   goal: 4,
   days: const ['2026-11-30', '2026-12-01'],
   current: 6,
   bestStreak: 9,
-  bests: penBests(),
+  bests: openPencilBests(),
 );
 
-/// The six bests the Pen tiles draw.
-List<PersonalBest> penBests() => [
+/// The six bests the OpenPencil tiles draw.
+List<PersonalBest> openPencilBests() => [
   bestEntry(BestKind.fastest1k, 298, unit: 's', dayKey: '2026-12-02'),
   bestEntry(BestKind.fastest5k, 1600, unit: 's', dayKey: '2026-11-12'),
   bestEntry(BestKind.longestRun, 8200, unit: 'm', dayKey: '2026-11-21'),
@@ -82,7 +60,9 @@ class GoalsScreen {
     bool pending = false,
     bool fails = false,
     bool captured = false,
+    bool savedCopy = false,
   }) {
+    if (savedCopy) connectivity.markSavedCopy(DateTime.utc(2026, 12, 3, 5));
     if (pending) {
       when(() => service.fetch()).thenAnswer((_) => Completer<Goals>().future);
     } else if (fails) {
@@ -95,7 +75,7 @@ class GoalsScreen {
     } else {
       when(() => service.fetch()).thenAnswer((_) async => value ?? goals());
     }
-    controller = GoalsController(goals: service);
+    controller = GoalsController(goals: service, connectivity: connectivity);
     Get.put<GoalsController>(controller);
     if (captured) {
       controller.goals.value = value ?? goals();
@@ -106,6 +86,7 @@ class GoalsScreen {
   }
 
   final MockGoalsService service = MockGoalsService();
+  final ConnectivityState connectivity = ConnectivityState();
   late final GoalsController controller;
 
   Widget view() => const GoalsView();
@@ -145,14 +126,14 @@ class BestsScreen {
     } else {
       when(
         () => rewardsService.fetch(),
-      ).thenAnswer((_) async => value ?? penRewards());
+      ).thenAnswer((_) async => value ?? openPencilRewards());
     }
     when(
       () => goalsService.fetch(),
     ).thenAnswer((_) async => goalsValue ?? goals());
-    when(() => notesService.fetchDay(penToday)).thenAnswer(
+    when(() => notesService.fetchDay(openPencilToday)).thenAnswer(
       (_) async => DayNotes(
-        dayKey: penToday,
+        dayKey: openPencilToday,
         notes: note == null
             ? const <String, String>{}
             : {GoalsAndBestsController.noteSlot: note},
@@ -160,16 +141,16 @@ class BestsScreen {
     );
     if (savedCopyAt != null) connectivity.markSavedCopy(savedCopyAt);
     if (bestKind != null) {
-      when(() => rewardsService.fetchBest(bestKind)).thenAnswer(
-        (_) async => bestValue ?? PersonalBest(kind: bestKind),
-      );
+      when(
+        () => rewardsService.fetchBest(bestKind),
+      ).thenAnswer((_) async => bestValue ?? PersonalBest(kind: bestKind));
     }
     controller = GoalsAndBestsController(
       rewards: rewardsService,
       goals: goalsService,
       notes: notesService,
       connectivity: connectivity,
-      today: () => penToday,
+      today: () => openPencilToday,
     );
     Get.put<GoalsAndBestsController>(controller);
   }
@@ -183,7 +164,7 @@ class BestsScreen {
   Widget view() => const GoalsAndBestsView();
 }
 
-/// A page scrolled to a fixed offset once it has laid out, for Pen frames that
+/// A page scrolled to a fixed offset once it has laid out, for OpenPencil frames that
 /// capture the same page scrolled.
 class ScrolledTo extends StatefulWidget {
   const ScrolledTo({super.key, required this.offset, required this.child});

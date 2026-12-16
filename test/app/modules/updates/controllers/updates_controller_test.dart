@@ -9,11 +9,12 @@ import 'package:heliolytics/app/data/models/app_update_capability.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/app/modules/updates/controllers/updates_controller.dart';
 
-import '../../../../support/memory_store.dart';
 import '../updates_test_support.dart';
+import '../../../../support/memory_settings.dart';
 
 void main() {
   setUpAll(() {
@@ -31,7 +32,7 @@ void main() {
     releases = MockReleaseService();
     capabilities = MockUpdateCapabilities();
     recorder = recorderStub();
-    storage = UpdateCheckStorage(MemoryStore());
+    storage = UpdateCheckStorage(testSettings);
     connectivity = ConnectivityState();
     when(
       () => releases.latest(),
@@ -594,15 +595,13 @@ void main() {
 
   group('settings', () {
     test('setDaily writes the switch', () async {
-      final store = MemoryStore();
-      storage = await updateStorage(store);
       final controller = await opened();
 
       await controller.setDaily(false);
 
       expect(controller.daily, isFalse);
-      expect(store.data[UpdateCheckStorage.dailyKey], '0');
-      final restarted = await UpdateCheckStorage(store).init();
+      expect(testSettings.getBool(UpdateCheckStorage.dailyKey), isFalse);
+      final restarted = UpdateCheckStorage(await SettingsStore.open());
       expect(restarted.daily.value, isFalse);
       controller.onClose();
     });

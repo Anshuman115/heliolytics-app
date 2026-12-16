@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_constants.dart';
@@ -31,14 +33,10 @@ class StrapSpo2Card extends StatelessWidget {
       controller.lowAlertReported,
     );
     final icon = _captionIcon(state, captionKind);
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -62,7 +60,11 @@ class StrapSpo2Card extends StatelessWidget {
                 ),
                 const Spacer(),
                 if (loading)
-                  const _Skeleton(width: 42, height: 26, radius: TdSize.rToggle)
+                  const TdSkeleton(
+                    width: 42,
+                    height: 26,
+                    radius: TdSize.rToggle,
+                  )
                 else
                   TdToggle(
                     value: controller.allDayChoice,
@@ -103,14 +105,14 @@ class StrapSpo2Card extends StatelessWidget {
             ),
           ),
           if (loading)
-            const _Skeleton(height: 36, radius: TdSize.rTile)
+            const TdSkeleton(height: 36, radius: TdSize.rTile)
           else
             _Segment(controller: controller, dimmed: applying),
           if (!controller.kindsHero) ...[
             if (loading)
               const SizedBox(
                 height: 9,
-                child: _Skeleton(height: 9, radius: TdSize.rPill),
+                child: TdSkeleton(height: 9, radius: TdSize.rPill),
               )
             else
               SizedBox(
@@ -144,7 +146,7 @@ class StrapSpo2Card extends StatelessWidget {
     );
   }
 
-  /// The glyph Pen puts before the caption, when the caption needs one.
+  /// The glyph OpenPencil puts before the caption, when the caption needs one.
   static IconData? _captionIcon(
     StrapPageState state,
     StrapHealthCaption caption,
@@ -163,33 +165,12 @@ class StrapSpo2Card extends StatelessWidget {
   }
 }
 
-/// A block of the card Pen draws while the settings are still being read.
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({this.width, required this.height, required this.radius});
-
-  final double? width;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-    );
-  }
-}
-
 class _Segment extends StatelessWidget {
   const _Segment({required this.controller, required this.dimmed});
 
   final StrapController controller;
 
-  /// True while a write is in flight, when Pen fades the chosen value.
+  /// True while a write is in flight, when OpenPencil fades the chosen value.
   final bool dimmed;
 
   @override

@@ -14,7 +14,7 @@ import 'support/ready_fixture.dart';
 
 export 'support/ready_fixture.dart' show registerReadyFallbacks;
 
-/// Builds one Pen state of the Ready screen over mock services.
+/// Builds one OpenPencil state of the Ready screen over mock services.
 class ReadyScreenFixture {
   ReadyScreenFixture._({
     required this.sport,

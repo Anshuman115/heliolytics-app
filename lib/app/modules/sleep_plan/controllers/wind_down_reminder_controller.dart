@@ -18,7 +18,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 
-/// The wind down reminder states Pen draws, in priority order.
+/// The wind down reminder states OpenPencil draws, in priority order.
 enum WindDownPageState {
   /// A buzzer setting just landed.
   saved,
@@ -107,10 +107,8 @@ class WindDownReminderController extends GetxController {
     try {
       plan.value = await _sleep.fetchPlan();
       planStatus.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      planStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+    } on ApiException {
+      planStatus.value = LoadStatus.failed;
     } catch (error) {
       AppLogger.instance.log(
         'Wind down plan failed',
@@ -122,7 +120,7 @@ class WindDownReminderController extends GetxController {
     await Future.wait([notesFuture, permissionFuture]);
   }
 
-  /// The page state Pen names.
+  /// The page state OpenPencil names.
   WindDownPageState get pageState {
     if (saved.value) return WindDownPageState.saved;
     if (patternSheetOpen.value) return WindDownPageState.patternChosen;

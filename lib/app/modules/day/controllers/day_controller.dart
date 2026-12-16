@@ -14,15 +14,14 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 
-/// The Day states Pen draws.
+/// The Day states OpenPencil draws.
 enum DayPageState {
   loading,
   error,
@@ -42,7 +41,7 @@ enum DayStatusKind { syncing, offline, saved, battery }
 /// above 1.5 times the 30-day average, `STEADY` otherwise.
 enum DayLoadChip { bigDay, steady }
 
-/// One activity row, formatted the way the Pen draws it.
+/// One activity row, formatted the way the OpenPencil draws it.
 class DayActivityRow {
   const DayActivityRow({
     required this.title,
@@ -65,7 +64,7 @@ class DayController extends GetxController {
     required DailyMetricsService metrics,
     required ActivitiesService activities,
     required MetricSeriesService series,
-    required UserProfileStorage profile,
+    required ProfileService profile,
     required AuthKeyStorage auth,
     required NotesService notes,
     DateTime Function()? now,
@@ -87,7 +86,7 @@ class DayController extends GetxController {
   final DailyMetricsService _metrics;
   final ActivitiesService _activities;
   final MetricSeriesService _series;
-  final UserProfileStorage _profile;
+  final ProfileService _profile;
   final AuthKeyStorage _auth;
   final NotesService _notes;
   final DateTime Function() _now;
@@ -166,10 +165,6 @@ class DayController extends GetxController {
       _zones = computeHrZones(heartRate);
       hrMissing.value = heartRate.isEmpty;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       status.value = LoadStatus.failed;
     }
@@ -179,13 +174,12 @@ class DayController extends GetxController {
   /// The handwritten line for this row, or null when the server has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, from the loaded data.
+  /// The page state OpenPencil names, from the loaded data.
   DayPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
         return DayPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return DayPageState.error;
       case LoadStatus.ready:
         break;
@@ -227,11 +221,11 @@ class DayController extends GetxController {
       case LoadStatus.loading:
         return DayStatusKind.syncing;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return DayStatusKind.offline;
       case LoadStatus.ready:
         break;
     }
+    if (_profile.showingPhoneCopy.value) return DayStatusKind.offline;
     return isToday ? DayStatusKind.battery : DayStatusKind.saved;
   }
 
@@ -241,7 +235,7 @@ class DayController extends GetxController {
     return load == null ? null : formatLoad(load);
   }
 
-  /// The 30-day average Pen shows beside the hero number.
+  /// The 30-day average OpenPencil shows beside the hero number.
   double? get baseline {
     var sum = 0.0;
     var count = 0;
@@ -347,7 +341,7 @@ class DayController extends GetxController {
 
   Future<UserProfile?> _readProfile() async {
     try {
-      return await _profile.readProfile();
+      return (await _profile.fetchProfile()).profile;
     } catch (_) {
       return null;
     }

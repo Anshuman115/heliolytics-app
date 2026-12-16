@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 
 /// The shared frame of the two week charts: the head with its caption and
@@ -38,7 +39,7 @@ class WeekTotalCard extends StatelessWidget {
 
   final VoidCallback? onTap;
 
-  /// The height of the bar strip Pen draws.
+  /// The height of the bar strip OpenPencil draws.
   static const double barArea = 90;
 
   @override
@@ -47,14 +48,10 @@ class WeekTotalCard extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.symmetric(
           vertical: TdSize.sp14,
           horizontal: TdSize.sp20,
-        ),
-        decoration: BoxDecoration(
-          color: td.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,7 +202,7 @@ class WeekBar extends StatelessWidget {
   }
 }
 
-/// The three pixel line Pen draws for a day with no activity.
+/// The three pixel line OpenPencil draws for a day with no activity.
 class WeekEmptyBar extends StatelessWidget {
   const WeekEmptyBar({super.key, required this.color});
 

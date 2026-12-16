@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_list_row.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
@@ -202,7 +203,7 @@ class _HeroSkeleton extends StatelessWidget {
   }
 }
 
-/// The empty card: a dashed bar and the line Pen draws with nothing recorded.
+/// The empty card: a dashed bar and the line OpenPencil draws with nothing recorded.
 class _NoDataCard extends StatelessWidget {
   const _NoDataCard();
 
@@ -211,14 +212,10 @@ class _NoDataCard extends StatelessWidget {
     final td = context.td;
     return SizedBox(
       height: 280,
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.symmetric(
           vertical: TdSize.sp24,
           horizontal: TdSize.sp20,
-        ),
-        decoration: BoxDecoration(
-          color: td.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
         ),
         child: Center(
           child: Column(
@@ -264,21 +261,16 @@ class _RowsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final rows = [
       (TdIcons.footprints, OnYourFeetCopy.rowWalking, controller.walkMin),
       (TdIcons.personStanding, OnYourFeetCopy.rowStanding, controller.standMin),
       (TdIcons.zap, OnYourFeetCopy.rowRunning, controller.runMin),
       (TdIcons.armchair, OnYourFeetCopy.rowSitting, controller.sitMin),
     ];
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp8,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         children: [
@@ -310,15 +302,11 @@ class _RowsSkeleton extends StatelessWidget {
         borderRadius: BorderRadius.circular(TdSize.r8),
       ),
     );
-    return Container(
+    return TdCard(
       height: 150,
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         spacing: TdSize.sp14,

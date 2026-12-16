@@ -27,8 +27,8 @@ class GoalsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final state = controller.pageState;
-    final editable =
-        state != GoalsPageState.loading && state != GoalsPageState.failed;
+    final failed = state == GoalsPageState.failed;
+    final shown = state != GoalsPageState.loading && !failed;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
@@ -52,11 +52,31 @@ class GoalsSheet extends StatelessWidget {
             height: TdSize.sp8,
             child: Center(child: TdGrabHandle()),
           ),
+          if (state == GoalsPageState.offline)
+            TdBanner(
+              icon: TdIcons.cloudOff,
+              title: GoalsCopy.offlineTitle,
+              subtitle: GoalsCopy.offlineSub,
+              actionLabel: GoalsCopy.retry,
+              onAction: controller.load,
+              size: TdBannerSize.offline,
+            ),
           _head(context, state),
-          if (editable) _list(context),
-          if (state == GoalsPageState.saveFailed)
-            _Problem(controller: controller),
-          _buttons(context, state),
+          if (failed)
+            TdLoadFailed(
+              caption: GoalsCopy.caption,
+              title: GoalsCopy.notLoaded,
+              message: GoalsCopy.loadFailed,
+              tryAgainLabel: GoalsCopy.tryAgain,
+              onTryAgain: controller.load,
+              spacing: TdSize.sp12,
+            )
+          else ...[
+            if (shown) _list(context),
+            if (state == GoalsPageState.saveFailed)
+              _Problem(controller: controller),
+            _buttons(context, state),
+          ],
         ],
       ),
     );
@@ -109,7 +129,8 @@ class GoalsSheet extends StatelessWidget {
   );
 
   Widget _buttons(BuildContext context, GoalsPageState state) {
-    return Row(
+    final unset = controller.editable ? controller.unset : const <GoalKind>[];
+    final row = Row(
       spacing: TdSize.sp10,
       children: [
         Expanded(
@@ -122,6 +143,27 @@ class GoalsSheet extends StatelessWidget {
         Expanded(child: _primary(state)),
       ],
     );
+    if (unset.isEmpty) return row;
+    final colors = context.td;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: TdSize.sp10,
+      children: [
+        Text(
+          GoalsCopy.setToSave([
+            for (final kind in unset) GoalsCopy.label(kind),
+          ]),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: TdFont.fontSans,
+            fontSize: TdSize.fsCaption,
+            fontWeight: TdWeight.fwRegular,
+            color: colors.mut,
+          ),
+        ),
+        row,
+      ],
+    );
   }
 
   Widget _primary(GoalsPageState state) {
@@ -129,6 +171,7 @@ class GoalsSheet extends StatelessWidget {
       return TdButton(
         label: GoalsCopy.useThese,
         icon: TdIcons.check,
+        disabled: !controller.canSave,
         onPressed: controller.useThese,
       );
     }
@@ -142,10 +185,12 @@ class GoalsSheet extends StatelessWidget {
         ),
       );
     }
+    final offline = state == GoalsPageState.offline;
     return TdButton(
       label: GoalsCopy.save,
       icon: TdIcons.check,
-      disabled: !controller.canSave,
+      disabled: !controller.canSave && !offline,
+      dimmed: offline,
       onPressed: controller.save,
     );
   }
@@ -237,8 +282,11 @@ class _GoalRow extends StatelessWidget {
             ),
           ),
           _Stepper(
-            value: shown == null ? '' : GoalsCopy.value(kind, shown),
+            value: shown == null
+                ? GoalsCopy.noValue
+                : GoalsCopy.value(kind, shown),
             muted: showsSuggestion,
+            enabled: controller.editable,
             onStep: (direction) {
               controller.openEditor(kind);
               controller.step(kind, direction);
@@ -255,11 +303,16 @@ class _Stepper extends StatelessWidget {
   const _Stepper({
     required this.value,
     required this.muted,
+    required this.enabled,
     required this.onStep,
   });
 
   final String value;
   final bool muted;
+
+  /// False while the goals are the saved copy: the buttons draw at 40 %
+  /// opacity and take no tap.
+  final bool enabled;
   final void Function(int direction) onStep;
 
   @override
@@ -268,7 +321,13 @@ class _Stepper extends StatelessWidget {
     return Row(
       spacing: TdSize.sp6,
       children: [
-        _StepButton(icon: TdIcons.minus, onTap: () => onStep(-1)),
+        TdStepper(
+          icon: TdIcons.minus,
+          onTap: enabled ? () => onStep(-1) : null,
+          size: 30,
+          iconSize: 14,
+          fadeWhenDisabled: true,
+        ),
         SizedBox(
           width: 66,
           child: Text(
@@ -284,31 +343,14 @@ class _Stepper extends StatelessWidget {
             ),
           ),
         ),
-        _StepButton(icon: TdIcons.plus, onTap: () => onStep(1)),
+        TdStepper(
+          icon: TdIcons.plus,
+          onTap: enabled ? () => onStep(1) : null,
+          size: 30,
+          iconSize: 14,
+          fadeWhenDisabled: true,
+        ),
       ],
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        width: 30,
-        height: 30,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: colors.well, shape: BoxShape.circle),
-        child: Icon(icon, size: 14, color: colors.ink),
-      ),
     );
   }
 }
@@ -490,8 +532,10 @@ class _GoalEditorState extends State<_GoalEditor> {
     GoalLimit? limit,
     int? value,
   ) {
-    final error = controller.saveError.value?.message;
-    if (error != null) return error;
+    final error = controller.saveError.value;
+    if (error != null && (error.message ?? error.code) != null) {
+      return (error.message ?? error.code)!;
+    }
     if (limit == null) return '';
     return controller.outOfRangeOverMax
         ? GoalsCopy.maxNote(kind, limit)

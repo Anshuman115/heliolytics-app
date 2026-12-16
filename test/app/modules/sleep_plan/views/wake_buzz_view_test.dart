@@ -1,13 +1,12 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wake_buzz_controller.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wake_buzz_view.dart';
@@ -31,26 +30,8 @@ Future<void> _pump(WidgetTester tester, Widget view) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _loadAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
-
 void main() {
-  setUpAll(_loadAppFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('the off state draws the switch off and the plan wake', (
@@ -121,6 +102,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.enabled.value, isTrue);
-    expect(fixture.store.values['wake_buzz'], '1');
+    expect(fixture.store.getBool(WakeBuzzStorage.storageKey), isTrue);
   });
 }

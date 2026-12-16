@@ -232,7 +232,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
     );
   }
 
-  /// Compare opens on HRV, the first metric Pen's compare frames draw.
+  /// Compare opens on HRV, the first metric OpenPencil's compare frames draw.
   Widget _boardLinks(String dayKey) => SizedBox(
     height: TdSize.sp32 + TdSize.sp2,
     child: Row(
@@ -267,14 +267,10 @@ class AllMetricsView extends GetView<AllMetricsController> {
 
   Widget _groupCard(BuildContext context, AllMetricGroupView view) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp10,
         horizontal: TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -406,15 +402,11 @@ class AllMetricsView extends GetView<AllMetricsController> {
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => controller.toggleGroup(group),
-            child: Container(
+            child: TdCard(
               height: TdSize.sp40 + TdSize.sp12,
               padding: const EdgeInsets.symmetric(
                 vertical: TdSize.sp16,
                 horizontal: TdSize.sp18,
-              ),
-              decoration: BoxDecoration(
-                color: td.card,
-                borderRadius: BorderRadius.circular(TdSize.rCard),
               ),
               child: Row(
                 spacing: TdSize.sp10,
@@ -491,17 +483,14 @@ class AllMetricsView extends GetView<AllMetricsController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        CustomPaint(
-          foregroundPainter: _DashedOutlinePainter(color: td.line),
-          child: Container(
+        TdDashed(
+          color: td.line,
+          overChild: true,
+          child: TdCard(
             height: TdSize.sp64 * 3 + TdSize.sp40 + TdSize.sp15,
             padding: const EdgeInsets.symmetric(
               vertical: TdSize.sp24,
               horizontal: TdSize.sp20,
-            ),
-            decoration: BoxDecoration(
-              color: td.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
             child: Column(
               spacing: TdSize.sp12,
@@ -587,15 +576,11 @@ class AllMetricsView extends GetView<AllMetricsController> {
     required double height,
   }) {
     final td = context.td;
-    return Container(
+    return TdCard(
       height: height,
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp10,
         horizontal: TdSize.sp16,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -657,13 +642,9 @@ class AllMetricsView extends GetView<AllMetricsController> {
 
   Widget _failed(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       width: double.infinity,
       padding: const EdgeInsets.all(TdSize.sp18),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -708,12 +689,6 @@ class AllMetricsView extends GetView<AllMetricsController> {
             label: AllMetricsCopy.retry,
             icon: TdIcons.refreshCw,
             onPressed: controller.load,
-          ),
-          TdButton(
-            label: AllMetricsCopy.cloudApiSettings,
-            icon: TdIcons.cloud,
-            kind: ButtonKind.secondary,
-            onPressed: () => Get.toNamed<void>(Routes.cloudApi),
           ),
         ],
       ),
@@ -784,7 +759,7 @@ TextStyle _sans(
   letterSpacing: spacing,
 );
 
-/// The in-page keyboard Pen draws for search: letters, space and search.
+/// The in-page keyboard OpenPencil draws for search: letters, space and search.
 class _AllMetricsKeyboard extends StatelessWidget {
   const _AllMetricsKeyboard({required this.controller});
 
@@ -925,38 +900,3 @@ class _AllMetricsKeyboard extends StatelessWidget {
   );
 }
 
-
-/// The dashed edge Pen draws around the empty search result.
-class _DashedOutlinePainter extends CustomPainter {
-  const _DashedOutlinePainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          const Radius.circular(TdSize.rCard),
-        ),
-      );
-    const dash = 5.0;
-    const gap = 4.0;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        canvas.drawPath(metric.extractPath(distance, distance + dash), paint);
-        distance += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedOutlinePainter oldDelegate) =>
-      oldDelegate.color != color;
-}

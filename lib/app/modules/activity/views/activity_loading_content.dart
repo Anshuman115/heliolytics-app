@@ -2,11 +2,11 @@
 
 import 'package:flutter/material.dart';
 
-import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/core/widgets/components/td_skeleton.dart';
 
-// Pen sizes the skeleton bars by hand; the numbers are the export values.
+// OpenPencil sizes the skeleton bars by hand; the numbers are the export values.
 const double _tile = 46;
 const double _nameBar = 150;
 const double _handleBar = 110;
@@ -34,13 +34,13 @@ class ActivityLoadingContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           spacing: TdSize.sp12,
           children: [
-            ActivitySkeletonBar(width: _tile, height: _tile),
+            TdSkeleton(width: _tile, height: _tile),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: TdSize.sp6,
               children: [
-                ActivitySkeletonBar(width: _nameBar, height: TdSize.sp14),
-                ActivitySkeletonBar(width: _handleBar, height: TdSize.sp10),
+                TdSkeleton(width: _nameBar, height: TdSize.sp14),
+                TdSkeleton(width: _handleBar, height: TdSize.sp10),
               ],
             ),
           ],
@@ -84,14 +84,10 @@ class _SkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp18,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -100,7 +96,7 @@ class _SkeletonCard extends StatelessWidget {
           for (final bar in bars)
             Align(
               alignment: Alignment.centerLeft,
-              child: ActivitySkeletonBar(width: bar.width, height: bar.height),
+              child: TdSkeleton(width: bar.width, height: bar.height),
             ),
           if (zoneRows)
             for (var row = 0; row < 2; row++)
@@ -109,7 +105,7 @@ class _SkeletonCard extends StatelessWidget {
                 children: [
                   for (var i = 0; i < 3; i++)
                     const Expanded(
-                      child: ActivitySkeletonBar(
+                      child: TdSkeleton(
                         width: _zoneBarWidth,
                         height: _zoneBarHeight,
                       ),

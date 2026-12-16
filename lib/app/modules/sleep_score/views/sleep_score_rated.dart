@@ -110,14 +110,10 @@ class _FactorsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final factors = controller.factors;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,7 +248,7 @@ class _Factor extends StatelessWidget {
   }
 }
 
-/// The factor's scale: Pen's axis extremes and the target marker.
+/// The factor's scale: OpenPencil's axis extremes and the target marker.
 class _MeterSpec {
   const _MeterSpec({
     required this.max,

@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/time_to_recover_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_parts.dart';
-import 'package:heliolytics/app/modules/health_metrics/views/metric_back_bar.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/time_to_recover_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/time_to_recover_parts.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -29,9 +30,10 @@ class TimeToRecoverView extends GetView<TimeToRecoverController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const MetricBackBar(
+            const TdBackBar(
               title: TimeToRecoverCopy.title,
-              action: TdIcons.info,
+              padding: EdgeInsets.zero,
+              actions: [TdIconButton(icon: TdIcons.info)],
             ),
             ..._content(context, state),
             const Spacer(),
@@ -110,7 +112,7 @@ class TimeToRecoverView extends GetView<TimeToRecoverController> {
     };
   }
 
-  /// The hand note under the row, right aligned as Pen draws it.
+  /// The hand note under the row, right aligned as OpenPencil draws it.
   Widget _note(String text) =>
       Align(alignment: Alignment.centerRight, child: TdHandNote(text));
 }

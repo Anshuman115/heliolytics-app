@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -21,9 +22,16 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 
-/// The Preferences states Pen draws, in priority order.
+/// The Preferences states OpenPencil draws, in priority order.
 enum PreferencesPageState {
   loading,
+
+  /// The profile read failed, or the phone cannot reach the server and holds
+  /// no saved copy: only the card with Try again.
+  loadFailed,
+
+  /// The phone shows its saved copy; Save waits.
+  offline,
   unitsMetric,
   unitsImperial,
   timeFormat,
@@ -41,12 +49,14 @@ enum PreferencesSaveStatus { idle, saving, saved, failed }
 /// You & settings › Preferences: the units, clock and week start chips, their
 /// previews and the save back to the profile.
 ///
-/// The page state priority is: loading, the draft's section, saved (the
-/// transient report of a save), save failed (Retry offered). The section
-/// follows the chip the user last tapped, and starts on UNITS.
+/// The page state priority is: load failed, saved (the transient report of a
+/// save), save failed (Retry offered), loading, offline, then the draft's
+/// section. The section follows the chip the user last tapped, and starts on
+/// UNITS.
 class PreferencesController extends GetxController {
   PreferencesController({
     required ProfileService profile,
+    required ConnectivityState connectivity,
     required HealthMetricsService metrics,
     required DailyMetricsService daily,
     required SleepService sleep,
@@ -55,6 +65,7 @@ class PreferencesController extends GetxController {
     DateTime Function()? now,
     String Function()? today,
   }) : _profile = profile,
+       _connectivity = connectivity,
        _metrics = metrics,
        _daily = daily,
        _sleep = sleep,
@@ -63,19 +74,20 @@ class PreferencesController extends GetxController {
        _now = now ?? DateTime.now,
        _today = today ?? todayDayKey;
 
-  /// The days the WEEK STARTS strip draws, Pen's one-week window.
+  /// The days the WEEK STARTS strip draws, OpenPencil's one-week window.
   static const int weekLength = 7;
 
   /// The units the chips offer, in frame order.
   static const List<String> unitOptions = ['metric', 'imperial'];
 
-  /// The clock formats the chips offer. `24h` comes first, as Pen draws it.
+  /// The clock formats the chips offer. `24h` comes first, as OpenPencil draws it.
   static const List<String> timeFormatOptions = ['24h', '12h'];
 
   /// The week starts the chips offer, Monday first.
   static const List<String> weekStartOptions = ['monday', 'sunday', 'saturday'];
 
   final ProfileService _profile;
+  final ConnectivityState _connectivity;
   final HealthMetricsService _metrics;
   final DailyMetricsService _daily;
   final SleepService _sleep;
@@ -85,6 +97,10 @@ class PreferencesController extends GetxController {
   final String Function() _today;
 
   final Rx<LoadStatus> loadStatus = LoadStatus.loading.obs;
+
+  /// True when the loaded choices are the saved copy, because the phone could
+  /// not reach the server. Taken from the profile read that filled them.
+  final RxBool offline = false.obs;
   final Rx<PreferencesSaveStatus> saveStatus = PreferencesSaveStatus.idle.obs;
 
   /// The draft the chips edit; Save sends exactly these three values.
@@ -93,6 +109,14 @@ class PreferencesController extends GetxController {
   final RxString weekStart = weekStartOptions.first.obs;
 
   final Rx<PreferencesSection> section = PreferencesSection.units.obs;
+
+  /// The error the last failed save reported, with the server's code and
+  /// message; null after any other outcome.
+  final Rxn<ApiException> saveError = Rxn<ApiException>();
+
+  /// Moves on every [load], so a slow earlier profile read cannot write over
+  /// a newer one.
+  int _loadGeneration = 0;
 
   final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
   final Rxn<DistanceDay> distance = Rxn<DistanceDay>();
@@ -111,22 +135,36 @@ class PreferencesController extends GetxController {
   ///
   /// Only the profile decides whether the choices loaded; the distance and
   /// the plan fill their previews and log a failure without failing the
-  /// screen. A failed profile read leaves the draft on its defaults so the
-  /// chips can still be edited.
+  /// screen. A failed profile read shows no choices, only the card with Try
+  /// again.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     loadStatus.value = LoadStatus.loading;
+    offline.value = false;
     saveStatus.value = PreferencesSaveStatus.idle;
+    saveError.value = null;
     await Future.wait([
-      _readProfile(),
+      _readProfile(generation),
       _readDistance(),
       _readPlan(),
       _readWeek(),
     ]);
   }
 
-  Future<void> _readProfile() async {
+  Future<void> _readProfile(int generation) async {
     try {
       final details = await _profile.fetchProfile();
+      if (generation != _loadGeneration) return;
+      if (_profile.showingPhoneCopy.value) {
+        // The phone copy holds no choices of its own, so there is no saved
+        // copy of these fields to show.
+        loadStatus.value = LoadStatus.failed;
+        AppLogger.instance.log(
+          'Preferences load failed: only the phone profile is saved',
+          tag: 'preferences',
+        );
+        return;
+      }
       profile.value = details;
       units.value = _known(details.units, unitOptions) ?? unitOptions.first;
       timeFormat.value =
@@ -134,17 +172,18 @@ class PreferencesController extends GetxController {
           timeFormatOptions.first;
       weekStart.value =
           _known(details.weekStart, weekStartOptions) ?? weekStartOptions.first;
+      offline.value = _connectivity.offline.value;
       loadStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
-      loadStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      if (generation != _loadGeneration) return;
+      loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Preferences load failed',
         tag: 'preferences',
         error: error,
       );
     } catch (error) {
+      if (generation != _loadGeneration) return;
       loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Preferences load failed',
@@ -226,9 +265,11 @@ class PreferencesController extends GetxController {
     return null;
   }
 
-  /// The page state Pen names, in a fixed priority order: the save report
-  /// first, then the load, then the section the chips last changed.
+  /// The page state OpenPencil names, in a fixed priority order: the failed load,
+  /// the save report, the load in flight, the saved copy, then the section
+  /// the chips last changed.
   PreferencesPageState get pageState {
+    if (loadFailed) return PreferencesPageState.loadFailed;
     if (saveStatus.value == PreferencesSaveStatus.saved) {
       return PreferencesPageState.saved;
     }
@@ -238,6 +279,7 @@ class PreferencesController extends GetxController {
     if (loadStatus.value == LoadStatus.loading) {
       return PreferencesPageState.loading;
     }
+    if (offline.value) return PreferencesPageState.offline;
     return switch (section.value) {
       PreferencesSection.units =>
         imperial
@@ -254,8 +296,13 @@ class PreferencesController extends GetxController {
 
   bool get saving => saveStatus.value == PreferencesSaveStatus.saving;
 
-  /// Save is offered after a load and never twice at once.
-  bool get canSave => loadStatus.value != LoadStatus.loading && !saving;
+  /// True when the profile read failed and no choices are shown.
+  bool get loadFailed => loadStatus.value == LoadStatus.failed;
+
+  /// Save is offered after a load, never twice at once and never while the
+  /// choices are the saved copy.
+  bool get canSave =>
+      loadStatus.value == LoadStatus.ready && !offline.value && !saving;
 
   /// The style the Appearance row summarises; the choice itself is edited on
   /// the Appearance screen.
@@ -329,6 +376,7 @@ class PreferencesController extends GetxController {
   Future<void> save() async {
     if (!canSave) return;
     saveStatus.value = PreferencesSaveStatus.saving;
+    saveError.value = null;
     try {
       await _profile.submitPreferences(
         units: units.value,
@@ -342,6 +390,7 @@ class PreferencesController extends GetxController {
         tag: 'preferences',
         error: error,
       );
+      saveError.value = error is ApiException ? error : null;
       saveStatus.value = PreferencesSaveStatus.failed;
     }
   }

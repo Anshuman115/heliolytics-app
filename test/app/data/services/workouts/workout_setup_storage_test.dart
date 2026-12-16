@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/models/workout_setup.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+
+import '../../../../support/memory_settings.dart';
 
 const _run = WorkoutSetup(
   goal: DistanceGoal.distance,
@@ -24,7 +25,7 @@ const _yoga = WorkoutSetup(
 
 void main() {
   test('each sport keeps its own last setup', () async {
-    final storage = WorkoutSetupStorage(_MemoryStore({}));
+    final storage = WorkoutSetupStorage(await openMemorySettings());
 
     await storage.save('run', _run);
     await storage.save('yoga', _yoga);
@@ -48,31 +49,16 @@ void main() {
   });
 
   test('a sport with no saved setup reads as null', () async {
-    final storage = WorkoutSetupStorage(_MemoryStore({}));
+    final storage = WorkoutSetupStorage(await openMemorySettings());
 
     expect(await storage.read('run'), isNull);
   });
 
   test('an unreadable copy reads as null', () async {
     final storage = WorkoutSetupStorage(
-      _MemoryStore({WorkoutSetupStorage.keyFor('run'): 'not json'}),
+      await openMemorySettings({WorkoutSetupStorage.keyFor('run'): 'not json'}),
     );
 
     expect(await storage.read('run'), isNull);
   });
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

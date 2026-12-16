@@ -10,10 +10,12 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/morning_summary_controller.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wake_buzz_controller.dart';
 
+import '../../../../support/memory_settings.dart';
 import '../sleep_plan_test_support.dart';
 
 /// The Friday every Wake buzz frame runs on, so the plan's weekday wake is
@@ -76,16 +78,16 @@ class WakeBuzzFixture {
   final MockSleepService sleep = MockSleepService();
   final MockNotesService notes = MockNotesService();
   final MockBandSessionService band = MockBandSessionService();
-  final MemoryKeyStore store = MemoryKeyStore();
+  late final SettingsStore store = testSettings;
   final Rx<BandSessionSnapshot> snapshot = const BandSessionSnapshot().obs;
 
   /// Puts the services the route's binding reads and returns the storage.
   WakeBuzzStorage registerServices() {
-    store.values[WakeBuzzStorage.storageKey] = enabled ? '1' : '0';
-    store.values[WakeBuzzStorage.daysMaskKey] = mask;
-    store.values[WakeBuzzStorage.followPlanKey] = '1';
+    // The in-memory store takes a write at once; only its disk copy is async.
+    unawaited(store.set(WakeBuzzStorage.storageKey, enabled));
+    unawaited(store.set(WakeBuzzStorage.daysMaskKey, mask));
+    unawaited(store.set(WakeBuzzStorage.followPlanKey, true));
     final settings = WakeBuzzStorage(store);
-    unawaited(settings.init());
 
     when(() => sleep.fetchWakeAlarm()).thenAnswer(
       (_) async => StrapWakeAlarm(enabled: enabled, onStrap: onStrap),

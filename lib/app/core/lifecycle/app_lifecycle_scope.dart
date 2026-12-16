@@ -1,23 +1,24 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
-import 'package:heliolytics/health/data/selected_day_provider.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
+import 'package:flutter/widgets.dart';
+import 'package:get/get.dart';
 
-/// Reconnects the strap on resume, releases it on pause, and rolls "today" over after a
-/// suspension that crossed IST midnight.
-class AppLifecycleScope extends ConsumerStatefulWidget {
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
+import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+
+/// Reconnects the strap on resume, takes today's day key again, and releases
+/// the strap on pause.
+class AppLifecycleScope extends StatefulWidget {
   final Widget child;
 
   const AppLifecycleScope({super.key, required this.child});
 
   @override
-  ConsumerState<AppLifecycleScope> createState() => _AppLifecycleScopeState();
+  State<AppLifecycleScope> createState() => _AppLifecycleScopeState();
 }
 
-class _AppLifecycleScopeState extends ConsumerState<AppLifecycleScope>
+class _AppLifecycleScopeState extends State<AppLifecycleScope>
     with WidgetsBindingObserver {
   @override
   void initState() {
@@ -33,16 +34,18 @@ class _AppLifecycleScopeState extends ConsumerState<AppLifecycleScope>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final band = ref.read(bandSessionProvider.notifier);
+    final band = Get.find<BandSessionService>();
     switch (state) {
       case AppLifecycleState.resumed:
-        band.onAppResumed();
+        unawaited(band.onAppResumed());
         // At most one alert activation per resume; the service serializes it.
-        unawaited(ref.read(bandAlertsProvider.notifier).onAppResumed());
-        refreshTodayDayKey(ref);
+        final alerts = Get.find<BandAlertsService>()..start();
+        unawaited(alerts.onAppResumed());
+        // A suspended app can sleep through midnight; take the day again.
+        Get.find<TodayDayKeyService>().refresh();
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
-        band.onAppPaused();
+        unawaited(band.onAppPaused());
       default:
         break;
     }

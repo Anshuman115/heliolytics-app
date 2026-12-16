@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
-/// The four Pen themes: mode crossed with day state.
+/// The four OpenPencil themes: mode crossed with day state.
 const List<(TdMode, TdDayState)> tdThemes = [
   (TdMode.light, TdDayState.on),
   (TdMode.light, TdDayState.off),
@@ -20,7 +20,7 @@ const List<(TdMode, TdDayState)> tdThemes = [
   (TdMode.dark, TdDayState.off),
 ];
 
-/// The suffix Pen uses in master file names, e.g. `light-on`.
+/// The suffix OpenPencil uses in master file names, e.g. `light-on`.
 String themeSuffix(TdMode mode, TdDayState state) =>
     '${mode.name}-${state.name}';
 
@@ -41,7 +41,7 @@ Widget themed(TdMode mode, TdDayState state, Widget child) {
   );
 }
 
-/// Golden-tests every variant in every Pen theme, four themes per row.
+/// Golden-tests every variant in every OpenPencil theme, four themes per row.
 void componentGolden(
   String fileName,
   Map<String, Widget Function()> variants,
@@ -69,20 +69,24 @@ void componentGolden(
   );
 }
 
-const Set<String> _penFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
+const Set<String> _openPencilFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
 
-bool _penFontsLoaded = false;
+final Set<String> _loadedFontFamilies = {};
 
-/// Loads the fonts the Pen exports use, so text measures like the design.
-Future<void> loadPenFonts() async {
-  if (_penFontsLoaded) {
+/// Loads the fonts the OpenPencil exports use, so text measures like the design.
+///
+/// [extraFamilies] adds families beyond the three OpenPencil ones.
+Future<void> loadOpenPencilFonts({Set<String> extraFamilies = const {}}) async {
+  final wanted = {..._openPencilFontFamilies, ...extraFamilies}
+    ..removeAll(_loadedFontFamilies);
+  if (wanted.isEmpty) {
     return;
   }
   final manifestJson = await rootBundle.loadString('FontManifest.json');
   final manifest = json.decode(manifestJson) as List<dynamic>;
   for (final entry in manifest.cast<Map<String, dynamic>>()) {
     final family = entry['family'] as String;
-    if (!_penFontFamilies.contains(family)) {
+    if (!wanted.contains(family)) {
       continue;
     }
     final loader = FontLoader(family);
@@ -91,25 +95,25 @@ Future<void> loadPenFonts() async {
       loader.addFont(rootBundle.load(font['asset'] as String));
     }
     await loader.load();
+    _loadedFontFamilies.add(family);
   }
-  _penFontsLoaded = true;
 }
 
-/// Captures transparent-background PNGs that match Pen masters.
+/// Captures transparent-background PNGs that match OpenPencil masters.
 ///
-/// Files land in `build/pen_compare/<component>/<slug>-<mode>-<state>.png`
-/// for `tool/pen_compare.sh`. Tagged `pen`, so the normal suite skips them.
-void penCaptureTests(
+/// Files land in `build/openpencil_compare/<component>/<slug>-<mode>-<state>.png`
+/// for `tool/openpencil_compare.sh`. Tagged `openpencil`, so the normal suite skips them.
+void openPencilCaptureTests(
   String component,
   Map<String, Widget Function()> variantsBySlug,
 ) {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   for (final entry in variantsBySlug.entries) {
     for (final (mode, state) in tdThemes) {
       final suffix = themeSuffix(mode, state);
       testWidgets(
-        'pen $component/${entry.key}-$suffix',
-        tags: ['pen'],
+        'openpencil $component/${entry.key}-$suffix',
+        tags: ['openpencil'],
         (tester) async {
           tester.view.devicePixelRatio = 2;
           tester.view.physicalSize = const Size(2400, 1600);
@@ -134,7 +138,7 @@ void penCaptureTests(
             find.byKey(boundaryKey),
           );
           final file = File(
-            'build/pen_compare/$component/${entry.key}-$suffix.png',
+            'build/openpencil_compare/$component/${entry.key}-$suffix.png',
           );
           await tester.runAsync(() async {
             final image = await boundary.toImage(pixelRatio: 2);

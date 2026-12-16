@@ -11,7 +11,7 @@ import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 
 /// The strip above the loaded page: a leading tile, two lines and an action.
 ///
-/// The Cloud API setup banner and the stale day's sync banner share it.
+/// The stale day's sync banner uses it.
 class TodayNoticeStrip extends StatelessWidget {
   const TodayNoticeStrip({
     super.key,
@@ -103,28 +103,13 @@ class TodayNoticeStrip extends StatelessWidget {
   }
 }
 
-/// The Cloud API strip above the loaded page when no API is configured.
-class TodayCloudStrip extends StatelessWidget {
-  const TodayCloudStrip({super.key, this.onSetUp});
-
-  final VoidCallback? onSetUp;
-
-  @override
-  Widget build(BuildContext context) => TodayNoticeStrip(
-    icon: TdIcons.cloudOff,
-    title: TodayCopy.cloudApiNotSet,
-    subtitle: TodayCopy.addUrlAndKey,
-    action: TodayCopy.setUp,
-    onAction: onSetUp,
-  );
-}
-
 /// The failed day's card: what happened and the two ways forward.
 class TodayErrorCard extends StatelessWidget {
-  const TodayErrorCard({super.key, this.onRetry, this.onCloudSettings});
+  const TodayErrorCard({super.key, this.keyRefused = false, this.onRetry});
 
+  /// The server refused the phone key: the fix is the key, not the network.
+  final bool keyRefused;
   final VoidCallback? onRetry;
-  final VoidCallback? onCloudSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -156,21 +141,13 @@ class TodayErrorCard extends StatelessWidget {
           ),
         ),
         Text(
-          TodayCopy.checkConnection,
+          keyRefused ? TodayCopy.keyRefusedBody : TodayCopy.checkConnection,
           style: todaySans(size: TdSize.fsSm, color: td.mut),
         ),
         TdButton(
           label: TodayCopy.retry,
           icon: TdIcons.refreshCw,
           onPressed: onRetry,
-        ),
-        TdButton(
-          label: TodayCopy.cloudApiSettings,
-          icon: TdIcons.cloud,
-          kind: ButtonKind.secondary,
-          height: TdSize.sp24 + TdSize.sp20,
-          radius: TdSize.rXl,
-          onPressed: onCloudSettings,
         ),
       ],
     );
@@ -349,10 +326,11 @@ class TodayAfterSyncCard extends StatelessWidget {
             spacing: TdSize.sp4,
             children: [
               for (var index = 0; index < 5; index++)
-                const TodaySkeletonBar(
+                const TdSkeleton(
                   width: TdSize.sp12,
                   height: TdSize.sp5,
                   radius: TdSize.rPill,
+                  tone: SkeletonTone.dl,
                 ),
             ],
           ),

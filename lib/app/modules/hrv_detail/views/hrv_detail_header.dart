@@ -77,7 +77,7 @@ class HrvWeekStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final keys = controller.stripDayKeys;
     final selected = controller.selectedDayKey.value;
-    // Pen fades the strip while a day loads.
+    // OpenPencil fades the strip while a day loads.
     final loading = controller.pageState == HrvDetailPageState.loading;
     return Opacity(
       opacity: loading ? 0.45 : 1,
@@ -173,7 +173,7 @@ class _Day extends StatelessWidget {
   }
 }
 
-/// The Day, W, M, 6M and Y bar. Pen draws it with Day picked; the page reads
+/// The Day, W, M, 6M and Y bar. OpenPencil draws it with Day picked; the page reads
 /// one night, so the other tiles have nothing to show yet.
 class HrvPeriodBar extends StatelessWidget {
   const HrvPeriodBar({super.key});

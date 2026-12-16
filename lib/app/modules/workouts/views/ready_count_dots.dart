@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
-/// The count dots under a goal number, with a dash between dots when Pen
+/// The count dots under a goal number, with a dash between dots when OpenPencil
 /// draws the rests.
 class ReadyCountDots extends StatelessWidget {
   const ReadyCountDots({

@@ -1,0 +1,104 @@
+import 'dart:io';
+
+import '../../../../../support/memory_asset_bundle.dart';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:heliolytics/app/data/models/api_config.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/strap/firmware/strap_firmware_service.dart';
+
+const _baseUrl = 'https://example.test';
+const _apiKey =
+    'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
+
+void main() {
+  group('StrapFirmwareService', () {
+    test('reads the versions and the progress from the fixture', () async {
+      final service = _service();
+
+      final firmware = await service.fetch();
+
+      expect(firmware.installedVersion, 'v2.1.8');
+      expect(firmware.availableVersion, 'v2.2.0');
+      expect(firmware.hasUpdate, isTrue);
+      expect(firmware.downloadBytes, 3400000);
+      expect(firmware.installMinutes, 4);
+      expect(firmware.releaseNote, 'Better sleep detection');
+      expect(firmware.installPct, 58);
+      expect(firmware.lastCheckedAt, DateTime.utc(2026, 12, 13, 9));
+      expect(service.firmware.value?.installedVersion, 'v2.1.8');
+    });
+
+    test('refuses the fixture when fixtures are not allowed', () async {
+      final service = _service()..fixturesAllowed = false;
+
+      await expectLater(
+        service.fetch(),
+        throwsA(
+          isA<CapabilityUnavailable>().having(
+            (e) => e.name,
+            'name',
+            StrapFirmwareService.capability,
+          ),
+        ),
+      );
+    });
+
+    test('a check records when it ran and keeps the offered version', () async {
+      final service = _service();
+      await service.fetch();
+
+      final next = await service.check(at: DateTime.utc(2026, 12, 14, 7));
+
+      expect(next.lastCheckedAt, DateTime.utc(2026, 12, 14, 7));
+      expect(next.availableVersion, 'v2.2.0');
+      expect(service.firmware.value?.lastCheckedAt, DateTime.utc(2026, 12, 14, 7));
+    });
+
+    test('a check before a read still reads the fixture', () async {
+      final service = _service();
+
+      final next = await service.check(at: DateTime.utc(2026, 12, 14, 7));
+
+      expect(next.installedVersion, 'v2.1.8');
+      expect(next.lastCheckedAt, DateTime.utc(2026, 12, 14, 7));
+    });
+
+    test('installing runs the offered version at full progress', () async {
+      final service = _service();
+      await service.fetch();
+
+      final next = await service.install();
+
+      expect(next.installedVersion, 'v2.2.0');
+      expect(next.installPct, 100);
+      expect(next.error, isNull);
+      expect(next.hasUpdate, isFalse);
+      expect(service.firmware.value?.installedVersion, 'v2.2.0');
+    });
+
+    test('retrying after a failure installs again', () async {
+      final service = _service();
+      await service.fetch();
+
+      final next = await service.retry();
+
+      expect(next.installedVersion, 'v2.2.0');
+      expect(next.installPct, 100);
+    });
+  });
+}
+
+StrapFirmwareService _service() => StrapFirmwareService(
+  ApiConfig.parse(_baseUrl, _apiKey),
+)..fixtures = _fixtures();
+
+FixtureStore _fixtures() => FixtureStore(
+  bundle: MemoryAssetBundle({
+    for (final path in _assets) path: File(path).readAsStringSync(),
+  }),
+);
+
+const _assets = ['assets/fixtures/capabilities/strap-firmware.json'];
+

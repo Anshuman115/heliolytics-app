@@ -1,15 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get/get.dart' hide Response;
 
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/app/data/models/api_key.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
@@ -24,7 +20,7 @@ import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 /// the base URL, request signing, timeouts, error mapping and logging.
 class ApiService extends GetxService {
   ApiService(
-    this._config, {
+    this.config, {
     Dio? dio,
     ApiEndpointPolicy? policy,
     RequestSigner? signer,
@@ -32,7 +28,8 @@ class ApiService extends GetxService {
        _policy = policy ?? ApiEndpointPolicy.current,
        _signer = signer ?? RequestSigner();
 
-  final ApiConfigStorage _config;
+  /// The origin and phone key this build calls the API with.
+  final ApiConfig config;
   final Dio _dio;
   final ApiEndpointPolicy _policy;
   final RequestSigner _signer;
@@ -61,39 +58,15 @@ class ApiService extends GetxService {
     Map<String, String>? query,
   }) async {
     if (demo) return _demoGet(path, query);
-    final request = await _buildGet(path, query: query);
-    final response = await send(request, await requireApiKey());
+    final request = _buildGet(path, query: query);
+    final response = await send(request);
     return decodeJsonObject(path, response);
   }
 
-  /// The read Test connection sends: today's daily metrics.
-  static const String probePath = '/api/daily-metrics';
-
-  /// Sends one signed [probePath] read for IST today to the origin and key in
-  /// [config] and returns its round-trip time. It reads and writes no stored
-  /// configuration, so Test connection probes the typed values without
-  /// replacing a working setup.
-  Future<Duration> probe(ApiConfig config) async {
-    final request = SignedRequest.get(
-      _policy.resolve(
-        config.origin,
-        probePath,
-        query: {'day': dayKeyFor(istToday())},
-      ),
+  SignedRequest _buildGet(String path, {Map<String, String>? query}) {
+    return SignedRequest.get(
+      _policy.resolve(config.origin, path, query: query),
     );
-    final stopwatch = Stopwatch()..start();
-    final response = await send(request, config.key);
-    final elapsed = stopwatch.elapsed;
-    decodeJsonObject(probePath, response);
-    return elapsed;
-  }
-
-  Future<SignedRequest> _buildGet(
-    String path, {
-    Map<String, String>? query,
-  }) async {
-    final origin = await requireOrigin();
-    return SignedRequest.get(_policy.resolve(origin, path, query: query));
   }
 
   /// A signed write with [method] and its JSON [body], or with no body at all
@@ -104,10 +77,9 @@ class ApiService extends GetxService {
     required String method,
     Map<String, dynamic>? body,
   }) async {
-    final origin = await requireOrigin();
     return SignedRequest(
       method: method,
-      uri: _policy.resolve(origin, path),
+      uri: _policy.resolve(config.origin, path),
       body: body == null ? Uint8List(0) : utf8.encode(jsonEncode(body)),
       contentType: body == null ? '' : 'application/json',
     );
@@ -126,45 +98,17 @@ class ApiService extends GetxService {
     required Uint8List body,
     required String contentType,
   }) async {
-    final origin = await requireOrigin();
     return SignedRequest(
       method: 'POST',
-      uri: _policy.resolve(origin, path),
+      uri: _policy.resolve(config.origin, path),
       body: body,
       contentType: contentType,
     );
   }
 
-  Future<Uri> requireOrigin() async {
-    if (demo) return Uri.parse('https://demo.invalid');
-    final base = await _config.read(apiBaseUrlStorageKey);
-    if (base == null) throw const ApiNotConfigured();
-    return _policy.parseOrigin(base);
-  }
-
-  /// Origin plus a key fingerprint: the identity prepared bytes were signed
-  /// for, or null when the Cloud API is not configured. A different value
-  /// means earlier bytes must not be sent.
-  Future<String?> destinationIdentity() async {
-    final base = await _config.read(apiBaseUrlStorageKey);
-    final rawKey = await _config.read(apiKeyStorageKey);
-    if (base == null || rawKey == null) return null;
-    ApiKey.parse(rawKey);
-    final origin = await requireOrigin();
-    final keyDigest = sha256.convert(utf8.encode(rawKey.trim())).toString();
-    return '$origin\n$keyDigest';
-  }
-
-  Future<ApiKey> requireApiKey() async {
-    if (demo) return ApiKey.parse('${ApiKey.phoneKid}.${'0' * 64}');
-    final raw = await _config.read(apiKeyStorageKey);
-    if (raw == null) throw const ApiNotConfigured();
-    return ApiKey.parse(raw);
-  }
-
   /// Sends [request] with fresh authorization for its frozen bytes. In demo
   /// mode nothing leaves the phone and every write answers an empty 200.
-  Future<Response<dynamic>> send(SignedRequest request, ApiKey key) async {
+  Future<Response<dynamic>> send(SignedRequest request) async {
     if (demo) {
       AppLogger.instance.log('demo: ${request.method} ${request.uri.path}');
       return Response<dynamic>(
@@ -174,7 +118,7 @@ class ApiService extends GetxService {
       );
     }
     final headers = <String, String>{
-      ..._signer.authHeaders(key: key, request: request),
+      ..._signer.authHeaders(key: config.key, request: request),
       Headers.contentLengthHeader: '${request.body.length}',
     };
     if (request.contentType.isNotEmpty) {
@@ -261,7 +205,7 @@ class ApiService extends GetxService {
 
   /// Route and capability fixtures exist only in debug builds and tests.
   /// Tests set this to false to model a release or profile build.
-  bool fixturesAllowed = kDebugMode;
+  bool fixturesAllowed = debugBuild;
 
   /// Like [getJsonObject], but a route the server has not registered (404 with
   /// no error object) returns the bundled [fixture] instead. Every other
@@ -291,7 +235,7 @@ class ApiService extends GetxService {
     write: true,
     read: () async {
       final request = await buildJsonPost(path, body);
-      return decodeJsonObject(path, await send(request, await requireApiKey()));
+      return decodeJsonObject(path, await send(request));
     },
   );
 
@@ -318,11 +262,7 @@ class ApiService extends GetxService {
     try {
       return await read();
     } on ApiException catch (error) {
-      if (error.type == ApiFailureType.notFound &&
-          error.code == null &&
-          error.message == null &&
-          fixturesAllowed &&
-          !write) {
+      if (error.isUnservedRoute && fixturesAllowed && !write) {
         return fixtures.route(fixture);
       }
       rethrow;

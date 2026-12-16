@@ -12,7 +12,7 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 
-/// A sans line at one of Pen's sizes.
+/// A sans line at one of OpenPencil's sizes.
 TextStyle todaySans({
   required double size,
   required Color color,
@@ -28,7 +28,7 @@ TextStyle todaySans({
   height: height,
 );
 
-/// Pen's big number: the display size, bold, with the tight tracking and the
+/// OpenPencil's big number: the display size, bold, with the tight tracking and the
 /// 0.9 line height the frames draw.
 Widget todayHeroNumber(String text, {double size = TdSize.fsDisplaySm}) {
   return Builder(
@@ -179,30 +179,6 @@ class TodayInkChip extends StatelessWidget {
   }
 }
 
-/// One grey bar of a loading skeleton.
-class TodaySkeletonBar extends StatelessWidget {
-  const TodaySkeletonBar({
-    super.key,
-    required this.width,
-    this.height = TdSize.sp9,
-    this.radius = TdSize.rPill,
-  });
-
-  final double width;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(
-      color: context.td.dl,
-      borderRadius: BorderRadius.circular(radius),
-    ),
-  );
-}
-
 /// The day grid with no data at all: 30 empty slots, 10 per row.
 class TodayEmptyDots extends StatelessWidget {
   const TodayEmptyDots({super.key});
@@ -223,7 +199,7 @@ class TodayEmptyDots extends StatelessWidget {
   );
 }
 
-/// The stage blocks of a night, in Pen's light, rem, deep, awake order.
+/// The stage blocks of a night, in OpenPencil's light, rem, deep, awake order.
 class TodayStageStrip extends StatelessWidget {
   const TodayStageStrip({super.key, required this.session, this.small = false});
 
@@ -329,7 +305,7 @@ class TodayActivityRow extends StatelessWidget {
     );
   }
 
-  /// Pen draws footprints for runs and walks and a bike for rides.
+  /// OpenPencil draws footprints for runs and walks and a bike for rides.
   static IconData _icon(String sportName) {
     final name = sportName.toLowerCase();
     const rides = ['ride', 'bike', 'cycl', 'spin'];
@@ -401,8 +377,8 @@ class TodayAllHiddenCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return CustomPaint(
-      painter: _DashedCardPainter(color: td.line),
+    return TdDashed(
+      color: td.line,
       child: SizedBox(
         height: TdSize.sp64 * 3 + TdSize.sp15,
         child: Padding(
@@ -410,99 +386,65 @@ class TodayAllHiddenCard extends StatelessWidget {
             vertical: TdSize.sp22,
             horizontal: TdSize.sp20,
           ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: TdSize.sp40 + TdSize.sp4,
-              height: TdSize.sp40 + TdSize.sp4,
-              decoration: BoxDecoration(
-                color: td.ac,
-                borderRadius: BorderRadius.circular(TdSize.rTile),
-              ),
-              child: Icon(TdIcons.eyeOff, size: 22, color: td.onac),
-            ),
-            const SizedBox(height: TdSize.sp10),
-            Text(
-              TodayCopy.allHidden,
-              style: todaySans(
-                size: TdSize.fsValue,
-                weight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-            const SizedBox(height: TdSize.sp10),
-            Text(
-              TodayCopy.onlyRecoveryShows,
-              style: todaySans(size: TdSize.fsLabel, color: td.mut),
-            ),
-            const SizedBox(height: TdSize.sp10),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onShowCards,
-              child: Container(
-                height: TdSize.sp40 + TdSize.sp8,
-                alignment: Alignment.center,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: TdSize.sp40 + TdSize.sp4,
+                height: TdSize.sp40 + TdSize.sp4,
                 decoration: BoxDecoration(
-                  color: td.well,
-                  borderRadius: BorderRadius.circular(TdSize.rButton),
+                  color: td.ac,
+                  borderRadius: BorderRadius.circular(TdSize.rTile),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: TdSize.sp8,
-                  children: [
-                    Icon(TdIcons.eye, size: 18, color: td.ink),
-                    Text(
-                      TodayCopy.showCards,
-                      style: todaySans(
-                        size: TdSize.fsTitleSm,
-                        weight: TdWeight.fwBold,
-                        color: td.ink,
-                      ),
-                    ),
-                  ],
+                child: Icon(TdIcons.eyeOff, size: 22, color: td.onac),
+              ),
+              const SizedBox(height: TdSize.sp10),
+              Text(
+                TodayCopy.allHidden,
+                style: todaySans(
+                  size: TdSize.fsValue,
+                  weight: TdWeight.fwBold,
+                  color: td.ink,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: TdSize.sp10),
+              Text(
+                TodayCopy.onlyRecoveryShows,
+                style: todaySans(size: TdSize.fsLabel, color: td.mut),
+              ),
+              const SizedBox(height: TdSize.sp10),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onShowCards,
+                child: Container(
+                  height: TdSize.sp40 + TdSize.sp8,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: td.well,
+                    borderRadius: BorderRadius.circular(TdSize.rButton),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: TdSize.sp8,
+                    children: [
+                      Icon(TdIcons.eye, size: 18, color: td.ink),
+                      Text(
+                        TodayCopy.showCards,
+                        style: todaySans(
+                          size: TdSize.fsTitleSm,
+                          weight: TdWeight.fwBold,
+                          color: td.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
 }
 
-/// The dashed edge of a card with no fill.
-class _DashedCardPainter extends CustomPainter {
-  const _DashedCardPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          const Radius.circular(TdSize.rCard),
-        ),
-      );
-    const dash = 5.0;
-    const gap = 4.0;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        canvas.drawPath(metric.extractPath(distance, distance + dash), paint);
-        distance += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedCardPainter oldDelegate) =>
-      oldDelegate.color != color;
-}

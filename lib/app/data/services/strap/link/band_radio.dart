@@ -1,5 +1,4 @@
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 enum BandRadioState { ready, off, permissionMissing }
@@ -55,5 +54,3 @@ class PlatformBandRadio implements BandRadio {
             : BandRadioState.off,
       );
 }
-
-final bandRadioProvider = Provider<BandRadio>((_) => const PlatformBandRadio());

@@ -14,7 +14,7 @@ class DayErrorContent extends StatelessWidget {
 
   final DayController controller;
 
-  // Pen draws the ghost skeleton bars at hand-picked widths; the values are
+  // OpenPencil draws the ghost skeleton bars at hand-picked widths; the values are
   // token sums because no single token matches them.
   static const double _ghostShort = TdSize.sp64 + TdSize.sp16;
   static const double _ghostTall = TdSize.sp64 * 3 + TdSize.sp28;
@@ -27,12 +27,8 @@ class DayErrorContent extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       spacing: TdSize.sp10,
       children: [
-        Container(
+        TdCard(
           padding: const EdgeInsets.all(TdSize.sp20),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp12,
@@ -82,45 +78,22 @@ class DayErrorContent extends StatelessWidget {
             ],
           ),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(
+        const TdCard(
+          padding: EdgeInsets.symmetric(
             horizontal: TdSize.sp18,
             vertical: TdSize.sp16,
           ),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
-          ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [
-              _GhostBar(width: _ghostShort, height: TdSize.sp10),
-              _GhostBar(width: _ghostTall, height: TdSize.sp32 + TdSize.sp2),
-              _GhostBar(width: _ghostHalf, height: TdSize.sp10),
+              TdSkeleton(width: _ghostShort, height: TdSize.sp10),
+              TdSkeleton(width: _ghostTall, height: TdSize.sp32 + TdSize.sp2),
+              TdSkeleton(width: _ghostHalf, height: TdSize.sp10),
             ],
           ),
         ),
       ],
-    );
-  }
-}
-
-class _GhostBar extends StatelessWidget {
-  const _GhostBar({required this.width, required this.height});
-
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rSm),
-      ),
     );
   }
 }

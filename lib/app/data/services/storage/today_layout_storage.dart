@@ -1,7 +1,7 @@
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/data/models/today_layout.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
 /// The Today page's layout kept on the phone: which cards are pinned under
 /// the top card, in what order, and which are hidden.
@@ -10,9 +10,11 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 /// lists as comma-separated card ids, so a restart keeps the page as the user
 /// left it. Unknown ids are dropped on read.
 class TodayLayoutStorage extends GetxService {
-  TodayLayoutStorage(this._store);
+  TodayLayoutStorage(this._store) {
+    _apply(read());
+  }
 
-  final AuthKeyStore _store;
+  final SettingsStore _store;
 
   static const String pinnedKey = 'today_pinned_cards';
   static const String hiddenKey = 'today_hidden_cards';
@@ -23,23 +25,17 @@ class TodayLayoutStorage extends GetxService {
   TodayLayout get layout =>
       TodayLayout(pinned: pinned, hidden: hidden).normalized();
 
-  /// Reads the stored layout once at startup.
-  Future<TodayLayoutStorage> init() async {
-    _apply(await read());
-    return this;
-  }
-
   /// The stored layout; a fresh install shows every card in its usual order.
-  Future<TodayLayout> read() async => TodayLayout.decode(
-    pinned: await _store.read(pinnedKey),
-    hidden: await _store.read(hiddenKey),
+  TodayLayout read() => TodayLayout.decode(
+    pinned: _store.getString(pinnedKey),
+    hidden: _store.getString(hiddenKey),
   );
 
   /// Stores [value] after dropping anything the page cannot draw.
   Future<void> write(TodayLayout value) async {
     final clean = value.normalized();
-    await _store.write(pinnedKey, clean.pinnedValue);
-    await _store.write(hiddenKey, clean.hiddenValue);
+    await _store.set(pinnedKey, clean.pinnedValue);
+    await _store.set(hiddenKey, clean.hiddenValue);
     _apply(clean);
   }
 

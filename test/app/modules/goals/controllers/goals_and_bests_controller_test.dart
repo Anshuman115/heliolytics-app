@@ -186,21 +186,6 @@ void main() {
     expect(controller.pageState, GoalsAndBestsPageState.aboutSheet);
   });
 
-  test('a missing API configuration maps to failed', () async {
-    when(() => rewardsService.fetch()).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/rewards',
-      ),
-    );
-    final controller = newController();
-
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
-    expect(controller.pageState, GoalsAndBestsPageState.failed);
-  });
-
   test('a server error maps to failed', () async {
     when(() => rewardsService.fetch()).thenThrow(
       const ApiException(

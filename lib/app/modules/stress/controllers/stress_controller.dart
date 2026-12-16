@@ -11,14 +11,13 @@ import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
-/// The Stress page states Pen draws.
+/// The Stress page states OpenPencil draws.
 enum StressPageState {
   loading,
   error,
@@ -77,23 +76,18 @@ class StressController extends GetxController {
     try {
       summary.value = await _trends.stressDay(dayKey);
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       status.value = LoadStatus.failed;
     }
     await notes;
   }
 
-  /// The page state Pen names, from the loaded data.
+  /// The page state OpenPencil names, from the loaded data.
   StressPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
         return StressPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return StressPageState.error;
       case LoadStatus.ready:
         break;

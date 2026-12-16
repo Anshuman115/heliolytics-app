@@ -8,9 +8,8 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_copy.dart';
-import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
 
-// Pen sizes the ghost skeleton bars by hand; the numbers are the export
+// OpenPencil sizes the ghost skeleton bars by hand; the numbers are the export
 // values.
 const double _ghostShort = 76;
 const double _ghostTall = 210;
@@ -31,12 +30,8 @@ class ActivityErrorContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            Container(
+            TdCard(
               padding: const EdgeInsets.all(TdSize.sp20),
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: BorderRadius.circular(TdSize.rCard),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp12,
@@ -86,22 +81,18 @@ class ActivityErrorContent extends StatelessWidget {
                 ],
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(
+            const TdCard(
+              padding: EdgeInsets.symmetric(
                 horizontal: TdSize.sp18,
                 vertical: TdSize.sp16,
               ),
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: BorderRadius.circular(TdSize.rCard),
-              ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp10,
                 children: [
-                  ActivitySkeletonBar(width: _ghostShort, height: TdSize.sp10),
-                  ActivitySkeletonBar(width: _ghostTall, height: TdSize.sp22),
-                  ActivitySkeletonBar(width: _ghostHalf, height: TdSize.sp10),
+                  TdSkeleton(width: _ghostShort, height: TdSize.sp10),
+                  TdSkeleton(width: _ghostTall, height: TdSize.sp22),
+                  TdSkeleton(width: _ghostHalf, height: TdSize.sp10),
                 ],
               ),
             ),

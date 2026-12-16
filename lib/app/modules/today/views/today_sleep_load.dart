@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
@@ -46,6 +47,7 @@ class TodaySleepLoad extends StatelessWidget {
               session: controller.mainSleep,
               score: controller.sleepScore,
               dimmed: dimmed,
+              tonight: controller.nightAhead,
             ),
           ),
         if (showLoad)
@@ -67,6 +69,7 @@ class _SleepCard extends StatelessWidget {
     required this.session,
     required this.score,
     required this.dimmed,
+    required this.tonight,
   });
 
   static const double _height = TdSize.sp64 + TdSize.sp40 + TdSize.sp6;
@@ -74,6 +77,10 @@ class _SleepCard extends StatelessWidget {
   final SleepSession? session;
   final int? score;
   final bool dimmed;
+
+  /// Today before the waking window: the night is still going, so the card
+  /// must not claim the strap was off.
+  final bool tonight;
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +124,7 @@ class _SleepCard extends StatelessWidget {
         ),
         Text(
           night == null
-              ? TodayCopy.notWorn
+              ? (tonight ? TodayCopy.sleepNotYet : TodayCopy.notWorn)
               : TodayCopy.sleepDuration(night.totalMins),
           style: todaySans(
             size: TdSize.fsH3,
@@ -136,16 +143,18 @@ class _SleepCard extends StatelessWidget {
               spacing: TdSize.sp5,
               children: [
                 for (var index = 0; index < 6; index++)
-                  const TodaySkeletonBar(
+                  const TdSkeleton(
                     width: TdSize.sp10,
                     height: TdSize.sp7,
+                    radius: TdSize.rPill,
+                    tone: SkeletonTone.dl,
                   ),
               ],
             ),
           ),
         Text(
           night == null
-              ? TodayCopy.noSession
+              ? (tonight ? TodayCopy.sleepAfterWake : TodayCopy.noSession)
               : '${formatChartTime(night.startedAt)}'
                     '${TodayCopy.range}'
                     '${formatChartTime(night.endedAt)}',
@@ -174,7 +183,7 @@ class _LoadCard extends StatelessWidget {
   final int? steps;
   final bool dimmed;
 
-  /// Bar height per unit of training load, as Pen draws the 7-day strip: the
+  /// Bar height per unit of training load, as OpenPencil draws the 7-day strip: the
   /// tallest bar stops at 20 inside the 22 high track.
   static const double _heightPerLoad = 1.6;
   static const double _minHeight = TdSize.sp4;
@@ -214,7 +223,7 @@ class _LoadCard extends StatelessWidget {
           spacing: TdSize.sp4,
           children: [
             Text(
-              TodayCopy.loadValue(value),
+              TodayCopy.stepsValue(steps),
               style: todaySans(
                 size: TdSize.fsH3,
                 weight: TdWeight.fwBold,
@@ -224,7 +233,7 @@ class _LoadCard extends StatelessWidget {
               ),
             ),
             Text(
-              TodayCopy.trimp,
+              TodayCopy.stepsUnit,
               style: todaySans(
                 size: TdSize.fsMicro,
                 color: td.mut,
@@ -244,9 +253,8 @@ class _LoadCard extends StatelessWidget {
                   child: Container(
                     height: heights[i],
                     decoration: BoxDecoration(
-                      color: !dimmed &&
-                              i == highlighted &&
-                              tallest >= TdSize.sp14
+                      color:
+                          !dimmed && i == highlighted && tallest >= TdSize.sp14
                           ? td.ac
                           : heights[i] >= TdSize.sp11
                           ? td.df
@@ -259,7 +267,7 @@ class _LoadCard extends StatelessWidget {
           ),
         ),
         Text(
-          TodayCopy.steps(steps),
+          TodayCopy.loadLine(value),
           style: todaySans(size: TdSize.fsTiny, color: td.mut),
         ),
       ],

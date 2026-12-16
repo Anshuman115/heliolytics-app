@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
@@ -18,7 +19,7 @@ import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 /// The row id the Trends Avg HR notes use in their slots.
 const String _noteRow = 'trends-avg-hr';
 
-/// The room the Pen day frame leaves around the Avg HR line and band: seven
+/// The room the OpenPencil day frame leaves around the Avg HR line and band: seven
 /// bpm below the lower of the line minimum and the band low, and five bpm
 /// above the higher of the line maximum and the band high. The band then
 /// takes about half the 112 px chart, with more room below for low dips.
@@ -104,14 +105,10 @@ class AvgHrTrendView extends StatelessWidget {
 
   Widget _minuteCard(BuildContext context, AvgHrDaySummary? day) {
     final domain = _chartDomain(day);
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,7 +147,7 @@ class AvgHrTrendView extends StatelessWidget {
     );
   }
 
-  /// The Pen's y range for the day chart: the lower of the line minimum and
+  /// The OpenPencil's y range for the day chart: the lower of the line minimum and
   /// the band low, less seven bpm, up to the higher of the line maximum and
   /// the band high, plus five bpm. Null when the line has no values.
   ({double min, double max})? _chartDomain(AvgHrDaySummary? day) {

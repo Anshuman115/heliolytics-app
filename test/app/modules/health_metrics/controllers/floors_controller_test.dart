@@ -114,22 +114,6 @@ void main() {
     expect(controller.note, 'cloud is quiet');
   });
 
-  test('a server without the route draws the notice', () async {
-    final fixture = FloorsFixture.loaded();
-    final controller = await _load(fixture);
-    when(() => fixture.health.fetchFloors(any())).thenAnswer(
-      (_) async => throw const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/floors',
-      ),
-    );
-
-    await controller.load();
-
-    expect(controller.pageState, FloorsPageState.failed);
-    expect(controller.status.value, LoadStatus.notConfigured);
-  });
-
   test('a pending request keeps the loading state', () async {
     final controller = FloorsFixture.loading().put();
     await Future<void>.delayed(Duration.zero);

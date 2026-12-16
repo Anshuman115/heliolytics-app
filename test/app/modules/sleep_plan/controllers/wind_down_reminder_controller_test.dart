@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wind_down_reminder_controller.dart';
 
 import '../sleep_plan_test_support.dart';
+import '../../../../support/memory_settings.dart';
 
 Future<void> _noBody(BandLink link) async {}
 
@@ -42,7 +43,7 @@ void main() {
     band = MockBandSessionService();
     patterns = MockVibrationPatternService();
     snapshot = bandSnapshot();
-    settings = await reminderStorage();
+    settings = reminderStorage();
     when(() => sleep.fetchPlan()).thenAnswer((_) async => planFixture());
     when(() => notes.fetchDay(any())).thenAnswer((_) async => notesFixture());
     when(() => notifications.isGranted()).thenAnswer((_) async => true);
@@ -127,8 +128,11 @@ void main() {
     expect(controller.pageState, WindDownPageState.saved);
     expect(controller.patternSheetOpen.value, isFalse);
     expect(settings.pattern.value, WindDownPattern.triple);
-    expect(await settings.readPattern(), WindDownPattern.triple);
-  });
+    expect(
+      testSettings.getString(WindDownReminderStorage.patternKey),
+      WindDownPattern.triple.wireName,
+    );
+      });
 
   test('opening the sheet clears the saved report', () async {
     await settings.setEnabled(true);
@@ -215,9 +219,10 @@ void main() {
 
     expect(settings.phoneBuzz.value, isFalse);
     expect(settings.strapBuzz.value, isFalse);
-    expect(await settings.readLeadMin(), 15);
-    expect(await settings.readPhoneBuzz(), isFalse);
-    expect(await settings.readStrapBuzz(), isFalse);
+    expect(settings.leadMin.value, 15);
+    expect(testSettings.getInt(WindDownReminderStorage.leadKey), 15);
+    expect(testSettings.getBool(WindDownReminderStorage.phoneBuzzKey), isFalse);
+    expect(testSettings.getBool(WindDownReminderStorage.strapBuzzKey), isFalse);
   });
 
   test('asking for notifications re-reads the answer', () async {

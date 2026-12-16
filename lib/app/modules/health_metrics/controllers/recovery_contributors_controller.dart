@@ -12,13 +12,12 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 
-/// The Recovery contributors page states Pen draws
+/// The Recovery contributors page states OpenPencil draws
 /// (`health-metrics/recovery-contributors`). The loaded state is [nine], after
 /// its nine contributors.
 enum RecoveryContributorsPageState {
@@ -78,7 +77,7 @@ class ContributorRow {
 }
 
 /// Health metrics › Recovery contributors: the day's readiness score, its
-/// nine contributors in Pen's order and the detail card for one of them.
+/// nine contributors in OpenPencil's order and the detail card for one of them.
 ///
 /// The rows come from `readinessComponents` on the day's daily metrics. The
 /// server sets each contributor's `effect`; the app never derives it from `z`.
@@ -101,7 +100,7 @@ class RecoveryContributorsController extends GetxController {
   /// The hand note slot for this row.
   static const String noteSlot = 'health-metrics.recovery-contributors';
 
-  /// The nine contributors in the order Pen draws them.
+  /// The nine contributors in the order OpenPencil draws them.
   static const List<String> contributorOrder = [
     'hrv',
     'sleeping_hr',
@@ -169,7 +168,7 @@ class RecoveryContributorsController extends GetxController {
   /// The server's verdict for the day.
   Verdict? get verdict => day.value?.verdict;
 
-  /// The contributor rows the server sent, in Pen's order. A name the server
+  /// The contributor rows the server sent, in OpenPencil's order. A name the server
   /// does not send is hidden.
   List<ContributorRow> get rows {
     final components =
@@ -204,7 +203,7 @@ class RecoveryContributorsController extends GetxController {
   /// The rows the page accounts for.
   int get of => contributorCount;
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then the open detail, then whether every contributor
   /// the server sent has a reading. A name the server does not send yet is
   /// hidden and leaves the nine state, so the list can show seven rows.
@@ -213,7 +212,6 @@ class RecoveryContributorsController extends GetxController {
       case LoadStatus.loading:
         return RecoveryContributorsPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return RecoveryContributorsPageState.failed;
       case LoadStatus.ready:
         break;
@@ -367,11 +365,6 @@ class RecoveryContributorsController extends GetxController {
       _window = days;
       day.value = _dayFor(days, key);
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (!_isCurrent(generation, key)) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (!_isCurrent(generation, key)) return;
       status.value = LoadStatus.failed;

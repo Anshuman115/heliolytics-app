@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
@@ -13,11 +14,11 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
-/// The resting-heart-rate bar's domain, read from the Pen scale labels.
+/// The resting-heart-rate bar's domain, read from the OpenPencil scale labels.
 const double _rhrScaleMin = 40;
 const double _rhrScaleMax = 70;
 
-/// The height the Pen gives a hand note line, kept when the server has no
+/// The height the OpenPencil gives a hand note line, kept when the server has no
 /// line so the chart below stays in place.
 const double _noteSpace = 28;
 
@@ -71,14 +72,10 @@ class RhrTrendView extends StatelessWidget {
     final baseline = day?.baseline;
     final today = day?.value;
     final delta = day?.delta;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

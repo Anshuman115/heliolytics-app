@@ -199,7 +199,7 @@ void main() {
 
     when(
       () => fixture.summaryService.fetchDay(any()),
-    ).thenAnswer((_) async => penRecoveryHoursLeft());
+    ).thenAnswer((_) async => openPencilRecoveryHoursLeft());
 
     controller.retry();
     await Future<void>.delayed(Duration.zero);
@@ -215,7 +215,7 @@ void main() {
     var reads = 0;
     when(() => fixture.summaryService.fetchDay(any())).thenAnswer((_) {
       reads++;
-      return reads == 1 ? slow.future : Future.value(penRecoveryDone());
+      return reads == 1 ? slow.future : Future.value(openPencilRecoveryDone());
     });
     when(() => fixture.notes.fetchDay(any())).thenAnswer(
       (_) async =>
@@ -225,7 +225,7 @@ void main() {
     final staleLoad = controller.load();
     final freshLoad = controller.load();
     await freshLoad;
-    slow.complete(penRecoveryHoursLeft());
+    slow.complete(openPencilRecoveryHoursLeft());
     await staleLoad;
 
     expect(controller.pageState, TimeToRecoverPageState.recovered);

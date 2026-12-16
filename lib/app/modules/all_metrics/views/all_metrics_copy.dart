@@ -19,7 +19,6 @@ abstract final class AllMetricsCopy {
 
   static const String couldNotLoad = 'Couldn\u2019t load metrics';
   static const String checkConnection = 'Check your connection.';
-  static const String cloudApiSettings = 'Cloud API settings';
 
   static const String loadingNote = 'fetching your day';
   static const String collapsedNote = 'tap a group to open';

@@ -8,13 +8,12 @@ import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/metric_band.dart';
 
-/// The Heart points page states Pen draws (`health-metrics/heart-points`).
+/// The Heart points page states OpenPencil draws (`health-metrics/heart-points`).
 enum HeartPointsPageState {
   loading,
   failed,
@@ -25,7 +24,7 @@ enum HeartPointsPageState {
 }
 
 /// One bar of the seven day strip: the day's points and its share of the
-/// full bar, which Pen scales at 25 points.
+/// full bar, which OpenPencil scales at 25 points.
 class HeartPointsBar {
   const HeartPointsBar({
     required this.dayKey,
@@ -40,7 +39,7 @@ class HeartPointsBar {
   /// The bar's height as a share of [fullScale], from 0 to 1.
   final double fraction;
 
-  /// True for the day the page shows, which Pen draws in the accent.
+  /// True for the day the page shows, which OpenPencil draws in the accent.
   final bool isSelectedDay;
 }
 
@@ -70,7 +69,7 @@ class HeartPointsController extends GetxController {
   final NotesService _notes;
   final ConnectivityState _connectivity;
 
-  /// The day this page shows. Pen draws no day nav on this row.
+  /// The day this page shows. OpenPencil draws no day nav on this row.
   final RxString dayKey;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
@@ -83,7 +82,7 @@ class HeartPointsController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then a week with no points, then the saved copy, then the open sources
   /// sheet, then the week total.
   HeartPointsPageState get pageState {
@@ -91,7 +90,6 @@ class HeartPointsController extends GetxController {
       case LoadStatus.loading:
         return HeartPointsPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return HeartPointsPageState.failed;
       case LoadStatus.ready:
         break;
@@ -141,7 +139,7 @@ class HeartPointsController extends GetxController {
     return aim - total;
   }
 
-  /// The points that fill a bar, the fixed scale Pen draws the strip at.
+  /// The points that fill a bar, the fixed scale OpenPencil draws the strip at.
   static const int barFullScale = 25;
 
   /// The seven bars, oldest first, each sized on the fixed scale.
@@ -212,11 +210,6 @@ class HeartPointsController extends GetxController {
       if (key != dayKey.value) return;
       heartPoints.value = day;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (key != dayKey.value) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (key != dayKey.value) return;
       status.value = LoadStatus.failed;

@@ -3,8 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
@@ -31,7 +31,11 @@ class YourNormalView extends GetView<YourNormalController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const _BackBar(),
+            const TdBackBar(
+              title: YourNormalCopy.title,
+              padding: EdgeInsets.zero,
+              actions: [TdIconButton(icon: TdIcons.info)],
+            ),
             ..._content(state),
             const Spacer(),
             TdNav(
@@ -82,7 +86,7 @@ class YourNormalView extends GetView<YourNormalController> {
             ),
             onRetry: controller.retry,
           ),
-          // The saved copy is drawn lighter, as Pen shows a cached day.
+          // The saved copy is drawn lighter, as OpenPencil shows a cached day.
           Opacity(opacity: HealthMetricsCopy.cachedFade, child: _hero(state)),
           Opacity(opacity: HealthMetricsCopy.cachedFade, child: _dots(state)),
         ],
@@ -170,41 +174,6 @@ class YourNormalView extends GetView<YourNormalController> {
           else
             DotKind.empty,
       ],
-    );
-  }
-}
-
-/// The 42 px bar above the page: back, title and info.
-class _BackBar extends StatelessWidget {
-  const _BackBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              YourNormalCopy.title,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ),
-          const TdIconButton(icon: TdIcons.info),
-        ],
-      ),
     );
   }
 }

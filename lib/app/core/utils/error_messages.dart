@@ -5,16 +5,11 @@ import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/models/api_key.dart';
 
-const String cloudApiNotConfiguredMessage =
-    'Configure Cloud API in Settings before syncing.';
-
-/// What to tell the user about a failure, and whether the fix is in the
-/// Cloud API settings.
+/// What to tell the user about a failure.
 class FriendlyError {
-  const FriendlyError(this.message, {this.needsSettings = false});
+  const FriendlyError(this.message);
 
   final String message;
-  final bool needsSettings;
 }
 
 FriendlyError friendlyError(Object error) =>
@@ -26,27 +21,19 @@ FriendlyError friendlyError(Object error) =>
 FriendlyError? friendlyApiError(Object error) {
   if (error is ApiException) {
     return switch (error.type) {
-      ApiFailureType.notConfigured => const FriendlyError(
-        cloudApiNotConfiguredMessage,
-        needsSettings: true,
-      ),
       ApiFailureType.unauthorized => const FriendlyError(
-        'Unauthorized. Re-enter the phone API key in Settings, then check '
-        'that this phone\'s clock is correct.',
-        needsSettings: true,
+        'Unauthorized. The phone API key in this build was refused. Check the '
+        'API_KEY in config.json and that this phone\'s clock is correct.',
       ),
       ApiFailureType.forbidden => const FriendlyError(
-        'This key cannot write data. Use your phone API key in Settings.',
-        needsSettings: true,
+        'This key cannot write data. Use your phone API key in config.json.',
       ),
       ApiFailureType.notFound => FriendlyError(
         error.message ??
-            'API endpoint not found. Check the server URL in Settings.',
-        needsSettings: true,
+            'API endpoint not found. Check API_URL in config.json.',
       ),
       ApiFailureType.redirect => const FriendlyError(
-        'The API endpoint redirected. Check the server URL in Settings.',
-        needsSettings: true,
+        'The API endpoint redirected. Check API_URL in config.json.',
       ),
       ApiFailureType.conflict => const FriendlyError(
         'The server already has different data for this session. Fetch a new '
@@ -65,17 +52,15 @@ FriendlyError? friendlyApiError(Object error) {
       ApiFailureType.malformedResponse => const FriendlyError(
         'The server returned invalid data. Try again.',
       ),
-      ApiFailureType.serverError ||
-      ApiFailureType.unexpectedStatus => FriendlyError(
-        'Server error (${error.statusCode ?? 'unknown'}).',
-      ),
+      ApiFailureType.serverError || ApiFailureType.unexpectedStatus =>
+        FriendlyError('Server error (${error.statusCode ?? 'unknown'}).'),
     };
   }
   if (error is ApiEndpointException) {
-    return FriendlyError(error.message, needsSettings: true);
+    return FriendlyError(error.message);
   }
   if (error is ApiKeyFormatException) {
-    return FriendlyError(error.message, needsSettings: true);
+    return FriendlyError(error.message);
   }
   if (error is ProtocolException) {
     return const FriendlyError(
@@ -94,19 +79,20 @@ String _noResponseMessage(DioException error) => switch (error.type) {
   DioExceptionType.connectionTimeout ||
   DioExceptionType.receiveTimeout ||
   DioExceptionType.sendTimeout ||
-  DioExceptionType.transformTimeout => 'Request timed out. Check your connection.',
+  DioExceptionType.transformTimeout =>
+    'Request timed out. Check your connection.',
   DioExceptionType.connectionError => _connectionHint(error),
   DioExceptionType.badCertificate =>
     'SSL certificate error. Use https:// with a valid cert.',
   DioExceptionType.cancel => 'Request cancelled.',
-  DioExceptionType.badResponse ||
-  DioExceptionType.unknown => 'Network error. Check Settings → Cloud API.',
+  DioExceptionType.badResponse || DioExceptionType.unknown =>
+    'Network error. Check your connection and API_URL in config.json.',
 };
 
 String _connectionHint(DioException error) {
   final detail = (error.message ?? '').toLowerCase();
   if (detail.contains('failed host lookup') || detail.contains('no address')) {
-    return "Can't resolve API host. Check the URL in Settings → Cloud API.";
+    return "Can't resolve API host. Check API_URL in config.json.";
   }
-  return "Can't reach the server. Check your internet connection and Cloud API settings.";
+  return "Can't reach the server. Check your internet connection and API_URL in config.json.";
 }

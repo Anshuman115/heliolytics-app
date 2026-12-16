@@ -21,7 +21,7 @@ import 'package:heliolytics/app/modules/setup/views/permission_view.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../support/setup_test_services.dart';
 
-/// A phone wider than the 360 px Pen frame.
+/// A phone wider than the 360 px OpenPencil frame.
 const _phone = Size(412, 900);
 
 void main() {

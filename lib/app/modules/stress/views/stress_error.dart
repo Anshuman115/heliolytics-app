@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -9,10 +8,8 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/stress/controllers/stress_controller.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_copy.dart';
-import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The failed load: Pen's error card with a retry and the Cloud API settings
-/// entry.
+/// The failed load: OpenPencil's error card with a retry entry.
 class StressError extends StatelessWidget {
   const StressError({super.key, required this.controller});
 
@@ -21,12 +18,8 @@ class StressError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.all(TdSize.sp20),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,11 +62,6 @@ class StressError extends StatelessWidget {
             label: StressCopy.retry,
             icon: TdIcons.refreshCw,
             onPressed: controller.load,
-          ),
-          TdButton(
-            label: StressCopy.cloudApiSettings,
-            kind: ButtonKind.secondary,
-            onPressed: () => Get.toNamed<void>(Routes.cloudApi),
           ),
         ],
       ),

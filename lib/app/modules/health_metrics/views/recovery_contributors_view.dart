@@ -5,6 +5,8 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
@@ -40,13 +42,11 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            _BackBar(
-              title: state == RecoveryContributorsPageState.oneDetail
+            TdBackBar(title: state == RecoveryContributorsPageState.oneDetail
                   ? RecoveryContributorsCopy.label(
                       controller.detailRow?.name ?? '',
                     )
-                  : RecoveryContributorsCopy.title,
-            ),
+                  : RecoveryContributorsCopy.title, padding: EdgeInsets.zero, actions: const [TdIconButton(icon: TdIcons.info)]),
             ...switch (state) {
               RecoveryContributorsPageState.loading => const [
                 _HeroSkeleton(),
@@ -105,42 +105,6 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
   }
 }
 
-class _BackBar extends StatelessWidget {
-  const _BackBar({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ),
-          const TdIconButton(icon: TdIcons.info),
-        ],
-      ),
-    );
-  }
-}
-
 class _HeroCard extends StatelessWidget {
   const _HeroCard({required this.controller, this.note});
 
@@ -151,14 +115,10 @@ class _HeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final verdict = controller.verdict;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -244,14 +204,10 @@ class _ContributorsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp10,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -407,14 +363,10 @@ class _DetailHeroCard extends StatelessWidget {
     final reading = row?.value == null
         ? null
         : RecoveryContributorsCopy.reading(row!.name, row.value!);
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -506,14 +458,10 @@ class _WeekCard extends StatelessWidget {
     final td = context.td;
     final low = controller.detailLow;
     final high = controller.detailHigh;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -637,14 +585,10 @@ class _RelatedCard extends StatelessWidget {
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp4,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -768,14 +712,10 @@ class _FailedHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -818,14 +758,10 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -908,14 +844,10 @@ class _HeroSkeleton extends StatelessWidget {
         borderRadius: BorderRadius.circular(TdSize.rTile),
       ),
     );
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         spacing: TdSize.sp12,
@@ -931,14 +863,10 @@ class _ContributorsSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp10,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

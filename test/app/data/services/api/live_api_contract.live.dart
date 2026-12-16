@@ -11,17 +11,13 @@ import 'package:heliolytics/app/data/services/sync/session.dart';
 import 'package:heliolytics/app/data/services/sync/session_catalog.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
-import 'package:heliolytics/app/data/services/health/metrics_api_client.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/sync/sync_service.dart';
 import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
 import 'package:heliolytics/app/data/models/api_key.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/models/signed_request.dart';
-import 'package:heliolytics/app/core/day_key.dart';
-import 'package:heliolytics/app/core/ist_time.dart';
 
 const _url = String.fromEnvironment('HELIOLYTICS_TEST_API_URL');
 const _apiKey = String.fromEnvironment('HELIOLYTICS_TEST_API_KEY');
@@ -54,32 +50,18 @@ void main() {
   const policy = ApiEndpointPolicy.development;
   final origin = policy.parseOrigin(_url);
   final transportDio = Dio(BaseOptions(validateStatus: (_) => true));
-  final config = ApiConfigStorage(
-    _MemoryStore({'api_base_url': _url, 'api_key': _apiKey}),
-  );
-  final client = MetricsApiClient(config, dio: transportDio, policy: policy);
+  final config = ApiConfig.parse(_url, _apiKey);
   final coverageSync = SyncService(
     config,
     dio: transportDio,
     policy: policy,
   );
   final key = ApiKey.parsePhone(_apiKey);
-  final dayKey = dayKeyFor(istToday());
 
   test('a signed GET with a fresh nonce is accepted', () async {
     final coverage = await coverageSync.fetchCoverage();
     expect(coverage.hasData, isA<bool>());
     expect(coverage.types.keys.toSet(), containsAll(['0x01', '0x25', '0x48']));
-  });
-
-  test('the C3 reads for the fixture day are served', () async {
-    final days = await client.fetchDaysBetween(from: dayKey, to: dayKey);
-    final bundle = await client.fetchDayBundle(dayKey);
-    final sleep = bundle.sleep;
-    final activities = bundle.activities;
-    expect(days, isA<List>());
-    expect(sleep == null || sleep.dayKey == dayKey, isTrue);
-    expect(activities, isA<List>());
   });
 
   test('a phone-key profile PUT returns 204 and recomputes', () async {
@@ -281,19 +263,4 @@ Future<Response<dynamic>> _send(
       receiveDataWhenStatusError: true,
     ),
   );
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

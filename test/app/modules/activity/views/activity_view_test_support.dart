@@ -14,7 +14,7 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 
-/// Saturday 6 December 2026, the day the Pen frames draw.
+/// Saturday 6 December 2026, the day the OpenPencil frames draw.
 const String activityDay = '2026-12-06';
 
 /// 07:10 IST, the run's start.
@@ -50,7 +50,7 @@ DayNotes notesWith(String? text) => DayNotes(
   notes: {if (text != null) activitySlot: text},
 );
 
-/// Puts an [ActivityController] over mock services for one Activity Pen
+/// Puts an [ActivityController] over mock services for one Activity OpenPencil
 /// state.
 class ActivityViewFixture {
   final _MockActivities _activities = _MockActivities();

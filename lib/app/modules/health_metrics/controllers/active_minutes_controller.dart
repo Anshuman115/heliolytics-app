@@ -8,13 +8,12 @@ import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/metric_band.dart';
 
-/// The Active minutes page states Pen draws (`health-metrics/active-minutes`).
+/// The Active minutes page states OpenPencil draws (`health-metrics/active-minutes`).
 enum ActiveMinutesPageState {
   loading,
   failed,
@@ -57,7 +56,7 @@ class ActiveMinutesBar {
   /// from 0 to 1.
   final double fraction;
 
-  /// True for the day the page shows, which Pen draws in the accent.
+  /// True for the day the page shows, which OpenPencil draws in the accent.
   final bool isSelectedDay;
 }
 
@@ -96,13 +95,13 @@ class ActiveMinutesController extends GetxController {
   final Rxn<ActiveMinutesDay> activeMinutes = Rxn<ActiveMinutesDay>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
-  /// The range above the page, the week by default as Pen draws it.
+  /// The range above the page, the week by default as OpenPencil draws it.
   final Rx<ActiveMinutesPeriod> period = ActiveMinutesPeriod.week.obs;
 
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then the day detail while the Day range is picked,
   /// then the week's aim outcomes.
   ActiveMinutesPageState get pageState {
@@ -110,7 +109,6 @@ class ActiveMinutesController extends GetxController {
       case LoadStatus.loading:
         return ActiveMinutesPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return ActiveMinutesPageState.failed;
       case LoadStatus.ready:
         break;
@@ -182,7 +180,7 @@ class ActiveMinutesController extends GetxController {
   int hourlyWeighted(ActiveMinutesHour hour) =>
       hour.moderate + 2 * hour.vigorous;
 
-  /// The weighted minutes that fill a bar, the fixed scale Pen draws the
+  /// The weighted minutes that fill a bar, the fixed scale OpenPencil draws the
   /// strip at.
   static const int barFullScale = 40;
 
@@ -250,7 +248,7 @@ class ActiveMinutesController extends GetxController {
     }
   }
 
-  /// `MON 30 NOV`, the selected day as Pen writes it.
+  /// `MON 30 NOV`, the selected day as OpenPencil writes it.
   String get dayLabel {
     try {
       return _dayFormat.format(dayKeyToDate(dayKey.value)).toUpperCase();
@@ -298,11 +296,6 @@ class ActiveMinutesController extends GetxController {
       if (key != dayKey.value) return;
       activeMinutes.value = day;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (key != dayKey.value) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (key != dayKey.value) return;
       status.value = LoadStatus.failed;

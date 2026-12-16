@@ -3,7 +3,7 @@ import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 
-/// The sixteen kinds the Sync by kind pages list, in Pen's order. Each kind
+/// The sixteen kinds the Sync by kind pages list, in OpenPencil's order. Each kind
 /// groups the strap record types and channel jobs the sync fetches for it;
 /// a type that feeds two kinds counts in both.
 enum SyncKind {
@@ -106,7 +106,7 @@ class SyncKindsSnapshot {
     for (final kind in SyncKind.values) SyncKindEntry(kind: kind),
   ], hasRun: false);
 
-  /// One entry per [SyncKind], in Pen's order. [entries] holds exactly
+  /// One entry per [SyncKind], in OpenPencil's order. [entries] holds exactly
   /// [SyncKind.values.length] items.
   final List<SyncKindEntry> entries;
 
@@ -137,7 +137,7 @@ class SyncKindsSnapshot {
   /// Any kind has left the waiting state.
   bool get started => entries.any((e) => e.status != SyncKindStatus.waiting);
 
-  /// The failed kinds, in Pen's order.
+  /// The failed kinds, in OpenPencil's order.
   List<SyncKindEntry> get failed => [
     for (final entry in entries)
       if (entry.failed) entry,

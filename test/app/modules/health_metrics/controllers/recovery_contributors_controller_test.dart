@@ -99,7 +99,7 @@ void main() {
         status: ReadinessStatus.scored,
         baselineNights: 30,
         flags: const [],
-        contributors: penContributors().take(7).toList(),
+        contributors: openPencilContributors().take(7).toList(),
       ),
     );
 

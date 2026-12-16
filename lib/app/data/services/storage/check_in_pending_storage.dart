@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
 /// The check-in answer the phone still owes the server: one score per day.
 ///
@@ -12,22 +12,13 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 class CheckInPendingStorage extends GetxService {
   CheckInPendingStorage(this._store);
 
-  final AuthKeyStore _store;
+  final SettingsStore _store;
 
   static const String storageKey = 'check_in_pending';
 
-  /// Reads the stored answer, dropping an entry that cannot be parsed.
-  Future<CheckInPendingStorage> init() async {
-    final pending = await read();
-    if (pending == null && await _store.read(storageKey) != null) {
-      await clear();
-    }
-    return this;
-  }
-
-  /// The stored answer, or null when there is none.
+  /// The stored answer, or null when there is none or it cannot be parsed.
   Future<({String dayKey, int score})?> read() async {
-    final raw = await _store.read(storageKey);
+    final raw = _store.getString(storageKey);
     if (raw == null) return null;
     try {
       final json = jsonDecode(raw);
@@ -42,10 +33,10 @@ class CheckInPendingStorage extends GetxService {
   }
 
   /// Keeps [score] as the answer owed for [dayKey].
-  Future<void> save(String dayKey, int score) => _store.write(
+  Future<void> save(String dayKey, int score) => _store.set(
     storageKey,
     jsonEncode({'dayKey': dayKey, 'score': score}),
   );
 
-  Future<void> clear() => _store.delete(storageKey);
+  Future<void> clear() => _store.remove(storageKey);
 }

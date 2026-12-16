@@ -24,7 +24,7 @@ class TdIconButton extends StatelessWidget {
   final IconButtonKind kind;
   final VoidCallback? onPressed;
 
-  /// The square's side; Pen draws 36 except the 34 px eye toggle.
+  /// The square's side; OpenPencil draws 36 except the 34 px eye toggle.
   final double size;
 
   /// Overrides the icon's side; null keeps the kind's default.

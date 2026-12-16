@@ -18,12 +18,13 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
-/// The sleep plan states Pen draws, in priority order.
+/// The sleep plan states OpenPencil draws, in priority order.
 enum SleepPlanPageState {
   loading,
 
-  /// No plan and no saved copy. Pen draws no frame for it.
+  /// No plan and no saved copy. OpenPencil draws no frame for it.
   failed,
 
   /// The plan came from the phone's saved copy, so edits wait.
@@ -159,17 +160,18 @@ class SleepPlanController extends GetxController {
     final notesFuture = _readNotes(generation);
     final profileFuture = _readProfile(generation);
     final historyFuture = _readHistory(generation);
-    final alarmFuture = _readWakeAlarm(generation);
+    // Outside debug builds the Wake buzz row is hidden, so nothing reads it.
+    final alarmFuture = releaseHiddenControls
+        ? Future<void>.value()
+        : _readWakeAlarm(generation);
     try {
       final fresh = await _sleep.fetchPlan();
       if (generation != _loadGeneration) return;
       plan.value = fresh;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (generation != _loadGeneration) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _loadGeneration) return;
       AppLogger.instance.log(
@@ -182,13 +184,12 @@ class SleepPlanController extends GetxController {
     await Future.wait([notesFuture, profileFuture, historyFuture, alarmFuture]);
   }
 
-  /// The page state Pen names.
+  /// The page state OpenPencil names.
   SleepPlanPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
         return SleepPlanPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return SleepPlanPageState.failed;
       case LoadStatus.ready:
         break;

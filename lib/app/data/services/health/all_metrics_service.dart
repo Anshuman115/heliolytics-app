@@ -8,6 +8,7 @@ import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/recovery_time.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
@@ -17,9 +18,11 @@ import 'package:heliolytics/app/data/services/health/recovery_time_service.dart'
 /// reads the summary does not carry.
 ///
 /// Every value is read for the same day and all reads run together; a failed
-/// read fails the day instead of showing a partly filled list. Energy is
-/// ticket 048's route and recovery time is ticket 037's route; both are
-/// reused rather than read again here.
+/// read fails the day instead of showing a partly filled list. The one
+/// exception is a detail route this server does not serve yet (a bare 404,
+/// the same test the fixture rule uses): its rows show no value, so the
+/// served rows stay reachable. Energy is ticket 048's route and recovery time
+/// is ticket 037's route; both are reused rather than read again here.
 class AllMetricsService {
   AllMetricsService({
     required DailyMetricsService dailyMetrics,
@@ -39,14 +42,38 @@ class AllMetricsService {
   Future<AllMetricsDay> fetchDay(String dayKey) async {
     final responses = await Future.wait<Object?>([
       _dailyMetrics.fetchDay(dayKey),
-      _energy.fetchDay(dayKey),
-      _recoveryTime.fetchDay(dayKey),
-      _healthMetrics.fetchVo2Max(dayKey),
-      _healthMetrics.fetchRegularity(dayKey),
-      _healthMetrics.fetchBreathing(dayKey),
-      _healthMetrics.fetchHeartPoints(dayKey),
-      _healthMetrics.fetchActiveMinutes(dayKey),
-      _healthMetrics.fetchDistance(dayKey),
+      unlessUnserved(
+        () => _energy.fetchDay(dayKey),
+        EnergyDay(dayKey: dayKey),
+      ),
+      unlessUnserved(
+        () => _recoveryTime.fetchDay(dayKey),
+        RecoveryTime(dayKey: dayKey),
+      ),
+      unlessUnserved(
+        () => _healthMetrics.fetchVo2Max(dayKey),
+        Vo2MaxDay(dayKey: dayKey),
+      ),
+      unlessUnserved(
+        () => _healthMetrics.fetchRegularity(dayKey),
+        RegularityDay(dayKey: dayKey),
+      ),
+      unlessUnserved(
+        () => _healthMetrics.fetchBreathing(dayKey),
+        BreathingDay(dayKey: dayKey),
+      ),
+      unlessUnserved(
+        () => _healthMetrics.fetchHeartPoints(dayKey),
+        HeartPointsDay(dayKey: dayKey),
+      ),
+      unlessUnserved(
+        () => _healthMetrics.fetchActiveMinutes(dayKey),
+        ActiveMinutesDay(dayKey: dayKey),
+      ),
+      unlessUnserved(
+        () => _healthMetrics.fetchDistance(dayKey),
+        DistanceDay(dayKey: dayKey),
+      ),
     ], eagerError: true);
 
     return AllMetricsDay(

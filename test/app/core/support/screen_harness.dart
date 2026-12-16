@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
@@ -14,38 +13,10 @@ import '../../../support/getx_test_helpers.dart';
 import 'component_harness.dart';
 
 const Size _fallbackFrameSize = Size(360, 760);
-const Set<String> _penFontFamilies = {
-  'Space Grotesk',
-  'Caveat',
-  'Space Mono',
-  'packages/lucide_icons_flutter/Lucide',
-};
-
-bool _penFontsLoaded = false;
-
-Future<void> _loadPenFonts() async {
-  if (_penFontsLoaded) {
-    return;
-  }
-  final manifestJson = await rootBundle.loadString('FontManifest.json');
-  final manifest = json.decode(manifestJson) as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!_penFontFamilies.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-  _penFontsLoaded = true;
-}
+const Set<String> _screenFontFamilies = {'packages/lucide_icons_flutter/Lucide'};
 
 String? _exportsDir() {
-  final local = '${Directory.current.path}/docs/local/pen/exports';
+  final local = '${Directory.current.path}/docs/local/openpencil/exports';
   if (Directory(local).existsSync()) {
     return local;
   }
@@ -63,7 +34,7 @@ String? _exportsDir() {
       return null;
     }
     final mainRoot = File(commonDir).parent.path;
-    final fromMain = '$mainRoot/docs/local/pen/exports';
+    final fromMain = '$mainRoot/docs/local/openpencil/exports';
     return Directory(fromMain).existsSync() ? fromMain : null;
   } on ProcessException {
     return null;
@@ -73,7 +44,7 @@ String? _exportsDir() {
 TdDayState _dayStateFrom(Object? state) => switch (state) {
   'on' || 'good' => TdDayState.on,
   'off' => TdDayState.off,
-  _ => throw FormatException('Unknown Pen day state: $state'),
+  _ => throw FormatException('Unknown OpenPencil day state: $state'),
 };
 
 Size _frameSize(Map<String, dynamic> frame) => Size(
@@ -90,17 +61,17 @@ class _Capture {
   final Size size;
 }
 
-/// Captures every Pen state of a screen at its export frame size, at dpr 2.
+/// Captures every OpenPencil state of a screen at its export frame size, at dpr 2.
 ///
 /// The surface uses the frame's logical `w` and `h` (many screens are taller
 /// than 360x760) and falls back to 360x760 when the export lacks them.
-/// [pageRow] mirrors the Pen export folders, e.g. `today/today`; keys in
+/// [pageRow] mirrors the OpenPencil export folders, e.g. `today/today`; keys in
 /// [states] are export stems, e.g. `00-good-morning`. A state is captured only
-/// when its export JSON exists, so builders can be added before their Pen
-/// frames land. Files go to `build/pen_compare/screens/<pageRow>/` for
-/// `tool/pen_compare_screens.sh`. Tagged `pen`, so the normal suite skips
+/// when its export JSON exists, so builders can be added before their OpenPencil
+/// frames land. Files go to `build/openpencil_compare/screens/<pageRow>/` for
+/// `tool/openpencil_compare_screens.sh`. Tagged `openpencil`, so the normal suite skips
 /// them. The builder runs inside each test body, so it may `Get.put` fakes.
-/// [beforeCapture] runs after the first frame, for a frame that Pen draws at a
+/// [beforeCapture] runs after the first frame, for a frame that OpenPencil draws at a
 /// scrolled position; the stem lets it act on that state only. [dayState] pins
 /// the day's tone when the export's own theme metadata disagrees with the
 /// frame, as the sync failed frame does.
@@ -130,7 +101,10 @@ void screenCaptureTests(
           _Capture(
             entry.key,
             TdMode.values.byName((theme?['mode'] ?? fileMode) as String),
-            dayState ?? (theme == null ? TdDayState.on : _dayStateFrom(theme['state'])),
+            dayState ??
+                (theme?['state'] == null
+                    ? TdDayState.on
+                    : _dayStateFrom(theme!['state'])),
             _frameSize(root),
           ),
         );
@@ -141,11 +115,11 @@ void screenCaptureTests(
     return;
   }
 
-  setUpAll(_loadPenFonts);
+  setUpAll(() => loadOpenPencilFonts(extraFamilies: _screenFontFamilies));
   for (final capture in captures) {
     testWidgets(
       '$pageRow/${capture.stem}-${capture.mode.name}',
-      tags: ['pen'],
+      tags: ['openpencil'],
       (tester) async {
         tester.view.devicePixelRatio = 2;
         tester.view.physicalSize = capture.size * 2;
@@ -156,6 +130,12 @@ void screenCaptureTests(
         await tester.pumpWidget(
           MaterialApp(
             debugShowCheckedModeBanner: false,
+            // Open design frames are stills: a loader holds its first frame
+            // so the capture settles.
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
             home: RepaintBoundary(
               key: boundaryKey,
               child: SizedBox.fromSize(
@@ -182,7 +162,7 @@ void screenCaptureTests(
           find.byKey(boundaryKey),
         );
         final file = File(
-          'build/pen_compare/screens/$pageRow/'
+          'build/openpencil_compare/screens/$pageRow/'
           '${capture.stem}-${capture.mode.name}.png',
         );
         await tester.runAsync(() async {

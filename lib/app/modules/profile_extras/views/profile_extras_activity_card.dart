@@ -28,14 +28,10 @@ class ProfileExtrasActivityCard extends StatelessWidget {
     final chosen = ProfileExtrasController.activityLevelOptions.indexOf(
       level ?? '',
     );
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,7 +72,7 @@ class ProfileExtrasActivityCard extends StatelessWidget {
                   child: _LevelDot(
                     value: value,
                     selected: level == value,
-                    // Pen fills the levels before the chosen one, so the dots
+                    // OpenPencil fills the levels before the chosen one, so the dots
                     // read as a scale rather than a list.
                     filled: level != null && index < chosen,
                     loading: loading,

@@ -35,7 +35,7 @@ class _MockTrends extends Mock implements TrendsService {}
 
 class _MockNotes extends Mock implements NotesService {}
 
-/// The Pen good night's stage spans, as fractions of the drawn night.
+/// The OpenPencil good night's stage spans, as fractions of the drawn night.
 const List<(SleepStageKind, double, double)> _goodSpans = [
   (SleepStageKind.awake, 0, 0.0104),
   (SleepStageKind.light, 0.0104, 0.0486),
@@ -59,7 +59,7 @@ const List<(SleepStageKind, double, double)> _goodSpans = [
   (SleepStageKind.awake, 0.9566, 0.9983),
 ];
 
-/// The Pen cut timeline's stage spans, as fractions of the drawn night.
+/// The OpenPencil cut timeline's stage spans, as fractions of the drawn night.
 const List<(SleepStageKind, double, double)> _cutSpans = [
   (SleepStageKind.awake, 0, 0.0156),
   (SleepStageKind.light, 0.0174, 0.0781),
@@ -77,7 +77,7 @@ const List<(SleepStageKind, double, double)> _cutSpans = [
   (SleepStageKind.light, 0.9358, 1),
 ];
 
-/// The Pen broken night's stage spans, as fractions of the drawn night.
+/// The OpenPencil broken night's stage spans, as fractions of the drawn night.
 const List<(SleepStageKind, double, double)> _brokenSpans = [
   (SleepStageKind.awake, 0, 0.0104),
   (SleepStageKind.light, 0.0104, 0.0712),
@@ -117,7 +117,7 @@ SleepSession _session(String id) => SleepSession(
   stagesTruncated: false,
 );
 
-/// The Pen stage type codes.
+/// The OpenPencil stage type codes.
 int _typeOf(SleepStageKind kind) => switch (kind) {
   SleepStageKind.light => 4,
   SleepStageKind.deep => 5,
@@ -181,7 +181,7 @@ StressZoneBreakdown _stress(int low, int medium, int high) {
   );
 }
 
-/// The two naps of the Pen naps frame: 14:05 for 42 minutes, 16:20 for 35.
+/// The two naps of the OpenPencil naps frame: 14:05 for 42 minutes, 16:20 for 35.
 List<SleepSession> _napSessions() => [
   SleepSession(
     startedAt: _nov(14, 5),
@@ -207,14 +207,13 @@ List<SleepSession> _napSessions() => [
   ),
 ];
 
-/// Builds the Night data for one Pen state over mock services.
+/// Builds the Night data for one OpenPencil state over mock services.
 class NightFixture {
   NightFixture._({
     this.dayKey = nightDayKey,
     this.summary,
     this.note,
     this.failing = false,
-    this.notConfigured = false,
     this.pending = false,
     this.notesFail = false,
     this.timeout,
@@ -353,9 +352,6 @@ class NightFixture {
   /// The failed load.
   factory NightFixture.failed() => NightFixture._(failing: true);
 
-  /// A Cloud API key that is not set.
-  factory NightFixture.notConfigured() => NightFixture._(notConfigured: true);
-
   /// The load that never arrives.
   factory NightFixture.loading() => NightFixture._(pending: true);
 
@@ -379,7 +375,6 @@ class NightFixture {
   final SleepDaySummary? summary;
   final String? note;
   final bool failing;
-  final bool notConfigured;
   final bool pending;
   final bool notesFail;
 
@@ -441,12 +436,10 @@ class NightFixture {
       when(
         () => _trends.sleepDay(dayKey),
       ).thenAnswer((_) => Completer<SleepDaySummary>().future);
-    } else if (failing || notConfigured) {
+    } else if (failing) {
       when(() => _trends.sleepDay(dayKey)).thenAnswer(
-        (_) async => throw ApiException(
-          type: notConfigured
-              ? ApiFailureType.notConfigured
-              : ApiFailureType.serverError,
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
           path: '/sleep-day',
         ),
       );

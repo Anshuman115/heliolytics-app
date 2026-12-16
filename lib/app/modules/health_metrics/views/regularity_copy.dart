@@ -1,8 +1,8 @@
-/// Every word and number format on Health metrics › Regularity. Pen's frames
+/// Every word and number format on Health metrics › Regularity. OpenPencil's frames
 /// for `health-metrics/regularity` carry the text; the controller carries the
 /// nights, the index and the band.
 abstract final class RegularityCopy {
-  // The metric switcher: this row between its two Pen neighbours.
+  // The metric switcher: this row between its two OpenPencil neighbours.
   static const String switcherSleep = 'Sleep';
   static const String switcherRegularity = 'Regularity';
   static const String switcherStress = 'Stress';

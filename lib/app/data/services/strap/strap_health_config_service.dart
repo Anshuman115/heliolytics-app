@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/logging/app_logger.dart';
@@ -11,7 +10,6 @@ import 'package:heliolytics/app/data/services/strap/health_config/strap_health_c
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_preferences_storage.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 
 /// Reads, applies and verifies the strap's SpO2 health settings. Kept as a
@@ -121,6 +119,9 @@ class StrapHealthConfigService extends GetxService {
     } on HealthConfigError catch (error) {
       _showError(error);
       rethrow;
+    } catch (error) {
+      _showUnexpected(error);
+      rethrow;
     }
   }
 
@@ -213,7 +214,20 @@ class StrapHealthConfigService extends GetxService {
       );
     } on HealthConfigError catch (error) {
       _showError(error);
+    } catch (error) {
+      _showUnexpected(error);
     }
+  }
+
+  /// Any other failure still ends the read: a phase left at loading would
+  /// draw the settings card as a skeleton for good.
+  void _showUnexpected(Object error) {
+    _log('health settings failed: $error');
+    state.value = state.value.copyWith(
+      phase: StrapHealthConfigPhase.error,
+      error: 'Could not read the strap settings.',
+      clearConfig: true,
+    );
   }
 
   void _showError(HealthConfigError error) {
@@ -234,15 +248,3 @@ class StrapHealthConfigService extends GetxService {
   static void _defaultLog(String message) =>
       AppLogger.instance.log(message, tag: 'strap_health_config');
 }
-
-/// The only construction site of [StrapHealthConfigService].
-final strapHealthConfigServiceProvider = Provider<StrapHealthConfigService>((
-  ref,
-) {
-  final service = StrapHealthConfigService(
-    band: ref.read(bandSessionServiceProvider),
-    preferences: ref.read(strapHealthPreferencesStorageProvider),
-  );
-  ref.onDispose(() => service.onDelete());
-  return service;
-});

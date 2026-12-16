@@ -112,7 +112,7 @@ abstract final class SettingsHubCopy {
     weekWord(weekStart),
   ].join(separator);
 
-  // Hand notes, one per state Pen draws.
+  // Hand notes, one per state OpenPencil draws.
   static const String noteAllSet = 'all set';
   static const String noteOneFix = 'one to fix';
   static const String noteLoading = 'one moment';

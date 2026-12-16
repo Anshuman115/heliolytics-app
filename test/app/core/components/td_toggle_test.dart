@@ -15,7 +15,7 @@ void main() {
           TdToggle(value: value, onChanged: (_) {}),
   });
 
-  penCaptureTests('toggle', {
+  openPencilCaptureTests('toggle', {
     'state-on': () => TdToggle(value: true, onChanged: (_) {}),
     'state-off': () => TdToggle(value: false, onChanged: (_) {}),
   });

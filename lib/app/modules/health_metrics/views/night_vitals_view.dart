@@ -9,8 +9,11 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
+import 'package:heliolytics/app/core/widgets/components/td_legend.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
@@ -35,7 +38,14 @@ class NightVitalsView extends GetView<NightVitalsController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const _BackBar(),
+            const TdBackBar(
+              title: NightVitalsCopy.title,
+              padding: EdgeInsets.zero,
+              actions: [
+                TdIconButton(icon: TdIcons.calendar),
+                TdIconButton(icon: TdIcons.info),
+              ],
+            ),
             ...switch (state) {
               NightVitalsPageState.loading => const [
                 _HeroSkeleton(),
@@ -115,41 +125,6 @@ class NightVitalsView extends GetView<NightVitalsController> {
   }
 }
 
-class _BackBar extends StatelessWidget {
-  const _BackBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              NightVitalsCopy.title,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ),
-          const TdIconButton(icon: TdIcons.calendar),
-          const TdIconButton(icon: TdIcons.info),
-        ],
-      ),
-    );
-  }
-}
-
 class _HeroCard extends StatelessWidget {
   const _HeroCard({required this.controller, this.note});
 
@@ -161,14 +136,10 @@ class _HeroCard extends StatelessWidget {
     final td = context.td;
     final min = controller.hrMin;
     final avg = controller.hrAvgAsleep;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -258,14 +229,10 @@ class _NoNightHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -370,14 +337,10 @@ class _NightCard extends StatelessWidget {
     final td = context.td;
     final start = controller.sleepStartClock;
     final end = controller.sleepEndClock;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -390,14 +353,30 @@ class _NightCard extends StatelessWidget {
                 ? NightVitalsCopy.dash
                 : NightVitalsCopy.window(start, end),
           ),
-          _Legend(color: td.dg, label: NightVitalsCopy.heartRateLegend),
+          SizedBox(
+            height: 15,
+            child: TdLegend(
+              dotColor: td.dg,
+              dotSize: 8,
+              gap: TdSize.sp6,
+              label: NightVitalsCopy.heartRateLegend,
+            ),
+          ),
           _Chart(
             height: 96,
             points: controller.hrSeries,
             color: td.dg,
             lowAt: controller.hrMinAt,
           ),
-          _Legend(color: td.df, label: NightVitalsCopy.breathingLegend),
+          SizedBox(
+            height: 15,
+            child: TdLegend(
+              dotColor: td.df,
+              dotSize: 8,
+              gap: TdSize.sp6,
+              label: NightVitalsCopy.breathingLegend,
+            ),
+          ),
           _Chart(height: 56, points: controller.breathSeries, color: td.df),
           SizedBox(
             height: 13,
@@ -441,39 +420,6 @@ class _NightCard extends StatelessWidget {
 
   static String _clock(DateTime instant) =>
       _clockFormat.format(istWallClock(instant));
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 15,
-      child: Row(
-        spacing: TdSize.sp6,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwRegular,
-              color: context.td.mut,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Chart extends StatelessWidget {
@@ -709,14 +655,10 @@ class _NoNightCard extends StatelessWidget {
     final td = context.td;
     final start = controller.sleepStartClock;
     final end = controller.sleepEndClock;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -729,7 +671,15 @@ class _NoNightCard extends StatelessWidget {
                 ? NightVitalsCopy.dash
                 : NightVitalsCopy.window(start, end),
           ),
-          _Legend(color: td.df, label: NightVitalsCopy.heartRateLegend),
+          SizedBox(
+            height: 15,
+            child: TdLegend(
+              dotColor: td.df,
+              dotSize: 8,
+              gap: TdSize.sp6,
+              label: NightVitalsCopy.heartRateLegend,
+            ),
+          ),
           _EmptyChart(
             height: 96,
             label: NightVitalsCopy.noHeartData,
@@ -798,17 +748,12 @@ class _FailedHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
-    return Container(
-      padding: const EdgeInsets.symmetric(
+    return const TdCard(
+      padding: EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
       ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
-      child: const Column(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp6,
@@ -862,14 +807,10 @@ class _StatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -912,14 +853,10 @@ class _HeroSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -942,14 +879,10 @@ class _ChartSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

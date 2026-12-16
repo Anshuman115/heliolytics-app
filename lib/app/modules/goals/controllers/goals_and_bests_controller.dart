@@ -14,11 +14,11 @@ import 'package:heliolytics/app/data/services/health/goals_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/rewards_service.dart';
 
-/// The Goals and bests page states Pen draws, in priority order.
+/// The Goals and bests page states OpenPencil draws, in priority order.
 enum GoalsAndBestsPageState {
   loading,
 
-  /// Pen draws no frame: the page has nothing to show.
+  /// OpenPencil draws no frame: the page has nothing to show.
   failed,
 
   /// The page shows the phone's saved copy.
@@ -37,7 +37,7 @@ enum GoalsAndBestsPageState {
 /// Goals and bests: this week against the weekly goal, the weekly streak, the
 /// six personal bests, the next badge and the badge count.
 ///
-/// Pen draws the page in two frames: the week, streak and bests cards in one
+/// OpenPencil draws the page in two frames: the week, streak and bests cards in one
 /// and the next badge, badges and link rows in the other. They are the two
 /// halves of one scrolling page, so both are [weekAndBests] and the frame the
 /// view captures depends on its scroll offset.
@@ -112,9 +112,7 @@ class GoalsAndBestsController extends GetxController {
       rewards.value = await _rewards.fetch();
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Goals and bests failed',
         tag: 'goals_and_bests',
@@ -131,13 +129,12 @@ class GoalsAndBestsController extends GetxController {
     await Future.wait([notesFuture, goalsFuture]);
   }
 
-  /// The page state Pen names.
+  /// The page state OpenPencil names.
   GoalsAndBestsPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
         return GoalsAndBestsPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return GoalsAndBestsPageState.failed;
       case LoadStatus.ready:
         break;

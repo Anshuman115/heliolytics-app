@@ -1,9 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -24,24 +21,6 @@ import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../strap_test_support.dart';
-
-Future<void> _loadAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
 
 Future<StrapController> _pump(
   WidgetTester tester,
@@ -86,7 +65,7 @@ void _seedSyncError(StrapFixture fixture) {
 }
 
 void main() {
-  setUpAll(_loadAppFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {
@@ -508,6 +487,27 @@ void main() {
       expect(find.text(StrapCopy.reReads), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'no level read yet draws the word at its own size, inside the card',
+    (tester) async {
+      // The first frame of a connected strap: the settings are being read and
+      // no saved level has been read, so the hero is not the battery-unknown
+      // page state.
+      await _pump(
+        tester,
+        StrapFixture(
+          initialBattery: null,
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 1)),
+          healthState: healthPhase(StrapHealthConfigPhase.loading),
+        ),
+        size: const Size(393, 852),
+      );
+
+      expect(find.text('Unknown'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('the all-day toggle saves the flipped choice', (tester) async {
     final fixture = _connected();

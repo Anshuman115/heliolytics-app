@@ -10,8 +10,9 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -19,8 +20,10 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
-/// The states Pen draws for You & settings › You, named after the frames.
+/// The states OpenPencil draws for You & settings › You, named after the frames.
 enum YouPageState {
   loaded,
   noRecords,
@@ -28,11 +31,12 @@ enum YouPageState {
   scoresMissing,
   recordsLoading,
   recordsError,
+  profileFailed,
+  offline,
   bandOff,
   bandSetup,
   bandForwarding,
   bandDisconnected,
-  cloudMissing,
   keyMissing,
 }
 
@@ -61,23 +65,26 @@ enum YouBandAlertsStatus {
 /// records, today's scores, the strap card and the settings menu.
 class YouController extends GetxController {
   YouController({
-    required this.todayKey,
+    required TodayDayKeyService dayKey,
     required ProfileService profile,
     required DailyMetricsService metrics,
     required YourNormalService normal,
     required NotesService notes,
     required AuthKeyStorage auth,
-    required ApiConfigStorage cloud,
+    required ConnectivityState connectivity,
     required BandAlertsService bandAlerts,
     required BandSessionService band,
-  }) : _profileService = profile,
+    required SyncOrchestratorService sync,
+  }) : _dayKey = dayKey,
+       _profileService = profile,
        _metrics = metrics,
        _normalService = normal,
        _notes = notes,
        _auth = auth,
-       _cloud = cloud,
+       _connectivity = connectivity,
        _bandAlerts = bandAlerts,
-       _band = band;
+       _band = band,
+       _sync = sync;
 
   /// The records card reads the [recordDays] days ending today.
   static const int recordDays = 30;
@@ -92,16 +99,18 @@ class YouController extends GetxController {
   static const String tempSignalId = 'temp';
 
   /// The last day of the records window and today's scores.
-  final String todayKey;
+  String get todayKey => _dayKey.today.value;
 
+  final TodayDayKeyService _dayKey;
   final ProfileService _profileService;
   final DailyMetricsService _metrics;
   final YourNormalService _normalService;
   final NotesService _notes;
   final AuthKeyStorage _auth;
-  final ApiConfigStorage _cloud;
+  final ConnectivityState _connectivity;
   final BandAlertsService _bandAlerts;
   final BandSessionService _band;
+  final SyncOrchestratorService _sync;
 
   /// The records card: loading, the served 30 days, or the card's own error.
   final Rx<LoadStatus> recordsStatus = LoadStatus.loading.obs;
@@ -113,32 +122,64 @@ class YouController extends GetxController {
   final Rxn<DayMetric> today = Rxn<DayMetric>();
 
   final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
+
+  /// The profile read: loading, the served profile, or the profile card's own
+  /// failure. Only [LoadStatus.failed] replaces the profile card.
+  final Rx<LoadStatus> profileStatus = LoadStatus.loading.obs;
+
+  /// True when the page shows saved copies, because the phone could not reach
+  /// the server. Taken when the reads of a load are done.
+  final RxBool offline = false.obs;
   final Rxn<YourNormal> normal = Rxn<YourNormal>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
-  final RxnBool cloudConfigured = RxnBool();
   final RxnBool authKeySaved = RxnBool();
   final RxnString strapName = RxnString();
   final RxnString strapSuffix = RxnString();
   final Rxn<DateTime> syncedAt = Rxn<DateTime>();
   final RxnInt batteryPercent = RxnInt();
 
-  StreamSubscription<void>? _configChanges;
-
   /// Moves on every [load], so a slow earlier read cannot write over a
   /// newer one.
   int _generation = 0;
 
+  /// Moves on every profile read, so a slow earlier Try again cannot write
+  /// over a newer one.
+  int _profileReads = 0;
+
+  /// Reloads the page when the IST day changes.
+  Worker? _newDay;
+
+  /// Follows the sync runs. The page is built at launch, so without this it
+  /// keeps what it read before the sync: the old scores, the old battery and
+  /// the old last-sync time.
+  Worker? _syncEnded;
+
   @override
   void onInit() {
     super.onInit();
-    _configChanges = _cloud.changes.listen((_) => unawaited(load()));
+    _newDay = ever<String>(_dayKey.today, (_) => unawaited(load()));
+    _syncEnded = ever<SyncRunSnapshot>(_sync.run, _onSyncRun);
     unawaited(load());
+  }
+
+  /// A run that ended moved the battery and the last-sync time, and an
+  /// accepted upload also moved the scores, so it reloads the whole page. A
+  /// run with nothing uploaded only re-reads the strap row, so the page does
+  /// not blank on every quiet auto-sync.
+  void _onSyncRun(SyncRunSnapshot run) {
+    if (!run.hasEnded) return;
+    if (run.outcome is SyncAccepted) {
+      unawaited(load());
+    } else {
+      unawaited(_readDevice(_generation));
+    }
   }
 
   @override
   void onClose() {
+    _newDay?.dispose();
+    _syncEnded?.dispose();
     _generation++;
-    unawaited(_configChanges?.cancel());
     super.onClose();
   }
 
@@ -149,9 +190,10 @@ class YouController extends GetxController {
     days.clear();
     today.value = null;
     profile.value = null;
+    profileStatus.value = LoadStatus.loading;
+    offline.value = false;
     normal.value = null;
     dayNotes.value = null;
-    cloudConfigured.value = null;
     authKeySaved.value = null;
     strapName.value = null;
     strapSuffix.value = null;
@@ -164,37 +206,53 @@ class YouController extends GetxController {
       _readNotes(generation),
       _readRecords(generation),
     ]);
+    _syncOffline(generation);
   }
 
   /// Reads the records card again after its own error. It belongs to the
   /// current load, so it does not drop that load's other reads.
-  Future<void> retryRecords() => _readRecords(_generation);
+  Future<void> retryRecords() async {
+    final generation = _generation;
+    await _readRecords(generation);
+    _syncOffline(generation);
+  }
 
-  /// The page state Pen names, from the loaded data. First match wins:
+  /// Reads the profile again after the profile card's own failure. It belongs
+  /// to the current load, so it does not drop that load's other reads.
+  Future<void> retryProfile() async {
+    final generation = _generation;
+    await _readProfile(generation);
+    _syncOffline(generation);
+  }
+
+  /// The page state OpenPencil names, from the loaded data. First match wins:
   ///
   /// 1. `recordsLoading`: the records card is still reading, so its loading
   ///    frame stands for the first paint.
-  /// 2. `cloudMissing`: no cloud origin and key, which stops every read.
-  /// 3. `recordsError`: the records run failed.
-  /// 4. `bandSetup`: a permission or a forwarding target is missing.
-  /// 5. `profileEmpty`: the profile has no name.
-  /// 6. `scoresMissing`: today has neither a readiness nor a sleep score.
-  /// 7. `noRecords`: fewer than [recordMinDays] days carry a card value.
-  /// 8. `keyMissing`: no strap auth key on the phone.
-  /// 9. `bandDisconnected`: alerts on, gates pass, the strap is away.
-  /// 10. `bandOff`: gates pass, alerts off.
-  /// 11. `bandForwarding`: alerts on and forwarding.
-  /// 12. `loaded`: everything present. Pen draws this and `bandForwarding`
+  /// 2. `recordsError`: the records run failed.
+  /// 3. `profileFailed`: the profile read failed; the card says so and the
+  ///    rest of the page stays.
+  /// 4. `offline`: the page shows saved copies.
+  /// 5. `bandSetup`: a permission or a forwarding target is missing.
+  /// 6. `profileEmpty`: the profile has no name.
+  /// 7. `scoresMissing`: today has neither a readiness nor a sleep score.
+  /// 8. `noRecords`: fewer than [recordMinDays] days carry a card value.
+  /// 9. `keyMissing`: no strap auth key on the phone.
+  /// 10. `bandDisconnected`: alerts on, gates pass, the strap is away.
+  /// 11. `bandOff`: gates pass, alerts off.
+  /// 12. `bandForwarding`: alerts on and forwarding.
+  /// 13. `loaded`: everything present. OpenPencil draws this and `bandForwarding`
   ///     the same, so this state stands for the page before the alert
   ///     service reports its saved choice.
   YouPageState get pageState {
     if (recordsStatus.value == LoadStatus.loading) {
       return YouPageState.recordsLoading;
     }
-    if (cloudConfigured.value == false) return YouPageState.cloudMissing;
     if (recordsStatus.value != LoadStatus.ready) {
       return YouPageState.recordsError;
     }
+    if (profileFailed) return YouPageState.profileFailed;
+    if (offline.value) return YouPageState.offline;
     final alerts = bandAlertsStatus;
     if (alerts == YouBandAlertsStatus.setupRequired) {
       return YouPageState.bandSetup;
@@ -216,6 +274,9 @@ class YouController extends GetxController {
         return YouPageState.loaded;
     }
   }
+
+  /// True when the profile read failed and the profile card says so.
+  bool get profileFailed => profileStatus.value == LoadStatus.failed;
 
   /// The profile hero's name; null until the profile has one.
   String? get name => profile.value?.name;
@@ -319,21 +380,16 @@ class YouController extends GetxController {
     if (alerts.isLoading) return YouBandAlertsStatus.unknown;
     if (!alerts.isReady) return YouBandAlertsStatus.setupRequired;
     if (!alerts.config.enabled) return YouBandAlertsStatus.off;
-    switch (alerts.runtime) {
-      case BandAlertsRuntime.forwarding:
-        return YouBandAlertsStatus.forwarding;
-      case BandAlertsRuntime.actionNeeded:
-        return YouBandAlertsStatus.setupRequired;
-      case BandAlertsRuntime.waitingForStrap:
-      case BandAlertsRuntime.busy:
-      case BandAlertsRuntime.off:
-        break;
-    }
     final link = _band.snapshot.value;
-    if (link.isConnecting || _band.connectPhase.value != null) {
-      return YouBandAlertsStatus.connecting;
-    }
-    return YouBandAlertsStatus.disconnected;
+    return switch (bandAlertsRunState(
+      runtime: alerts.runtime,
+      linkOpening: link.isConnecting || _band.connectPhase.value != null,
+    )) {
+      BandAlertsRunState.forwarding => YouBandAlertsStatus.forwarding,
+      BandAlertsRunState.actionNeeded => YouBandAlertsStatus.setupRequired,
+      BandAlertsRunState.connecting => YouBandAlertsStatus.connecting,
+      BandAlertsRunState.disconnected => YouBandAlertsStatus.disconnected,
+    };
   }
 
   DayMetric? _newestMax<T extends num>(T? Function(DayMetric day) value) {
@@ -366,9 +422,7 @@ class YouController extends GetxController {
       recordsStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _generation) return;
-      recordsStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      recordsStatus.value = LoadStatus.failed;
       _log('You records failed', error);
     } catch (error) {
       if (generation != _generation) return;
@@ -378,13 +432,28 @@ class YouController extends GetxController {
   }
 
   Future<void> _readProfile(int generation) async {
+    final read = ++_profileReads;
+    profileStatus.value = LoadStatus.loading;
     try {
       final loaded = await _profileService.fetchProfile();
-      if (generation != _generation) return;
+      if (generation != _generation || read != _profileReads) return;
       profile.value = loaded;
+      profileStatus.value = LoadStatus.ready;
+    } on ApiException catch (error) {
+      if (generation != _generation || read != _profileReads) return;
+      profileStatus.value = LoadStatus.failed;
+      _log('You profile failed', error);
     } catch (error) {
+      if (generation != _generation || read != _profileReads) return;
+      profileStatus.value = LoadStatus.failed;
       _log('You profile failed', error);
     }
+  }
+
+  /// Takes the saved-copy report once the reads of load [generation] are done.
+  void _syncOffline(int generation) {
+    if (generation != _generation) return;
+    offline.value = _connectivity.offline.value;
   }
 
   Future<void> _readNormal(int generation) async {
@@ -414,7 +483,6 @@ class YouController extends GetxController {
       _read(() => _auth.readLastFetchAt()),
       _read(() => _auth.readBattery()),
       _read(() => _auth.hasKey()),
-      _read(() => _cloud.isConfigured()),
     ]);
     if (generation != _generation) return;
     strapName.value = readings[0] as String?;
@@ -423,7 +491,6 @@ class YouController extends GetxController {
     syncedAt.value = readings[2] as DateTime?;
     batteryPercent.value = readings[3] as int?;
     authKeySaved.value = readings[4] as bool?;
-    cloudConfigured.value = readings[5] as bool?;
   }
 
   /// A phone setting read; a failing store leaves the value null.

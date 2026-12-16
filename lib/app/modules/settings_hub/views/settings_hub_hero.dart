@@ -11,7 +11,7 @@ import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_copy.dar
 
 /// The Settings hub hero: the state's word, its chip and a one-line sub.
 ///
-/// The loading state swaps the 62 px word for Pen's 200x50 skeleton and keeps
+/// The loading state swaps the 62 px word for OpenPencil's 200x50 skeleton and keeps
 /// the sub, so the card below starts in the same place.
 class SettingsHubHero extends StatelessWidget {
   const SettingsHubHero({
@@ -105,7 +105,7 @@ class SettingsHubHero extends StatelessWidget {
     SettingsHubPageState.list => SettingsHubCopy.allSet,
   };
 
-  /// The chip's word; null draws no chip, as Pen's loading frame does.
+  /// The chip's word; null draws no chip, as OpenPencil's loading frame does.
   String? get _tag => switch (state) {
     SettingsHubPageState.loading => null,
     SettingsHubPageState.offline => SettingsHubCopy.tagCached,

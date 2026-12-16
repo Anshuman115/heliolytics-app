@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
 
@@ -26,21 +27,17 @@ class ActivityKeyStats extends StatelessWidget {
   }
 }
 
-/// The compact card Pen draws when no key stat was recorded.
+/// The compact card OpenPencil draws when no key stat was recorded.
 class ActivityKeysEmptyCard extends StatelessWidget {
   const ActivityKeysEmptyCard({super.key});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp18,
         vertical: TdSize.sp11,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,

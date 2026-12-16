@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
@@ -18,10 +19,10 @@ import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 /// The row id the Trends Calories note slots use.
 const String _noteRow = 'trends-calories';
 
-/// The Pen's fixed note under every range frame.
+/// The OpenPencil's fixed note under every range frame.
 const String _rangeNote = 'workouts only';
 
-/// The Pen's line under the workout total, which compares it with the month.
+/// The OpenPencil's line under the workout total, which compares it with the month.
 const String _monthCompareNote = 'above your month';
 
 /// The Trends · Calories body: the Day frame and the W, M and 6M frames.
@@ -66,14 +67,10 @@ class CaloriesTrendView extends StatelessWidget {
 
   Widget _dayCard(BuildContext context, bool loaded) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: TrendCardHero(
         caption: 'WORKOUT KCAL · ${TrendsCopy.dayName(controller)}',
@@ -121,14 +118,10 @@ class CaloriesTrendView extends StatelessWidget {
 
   Widget _compareCard(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -175,21 +168,16 @@ class CaloriesTrendView extends StatelessWidget {
   }
 
   Widget _range(BuildContext context) {
-    final td = context.td;
     final trend = controller.caloriesTrend.value;
     final sixMonths = controller.period.value == TrendPeriod.sixMonths;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp4,
       children: [
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp16,
             horizontal: TdSize.sp20,
-          ),
-          decoration: BoxDecoration(
-            color: td.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -287,7 +275,7 @@ class CaloriesTrendView extends StatelessWidget {
   }
 
   /// One bar per day for W and M, one fifteen-day mean per bar for 6M. The
-  /// month draws thirty bars closer together, as the Pen frame does.
+  /// month draws thirty bars closer together, as the OpenPencil frame does.
   Widget _barChart(
     BuildContext context,
     MetricTrendSummary? trend,

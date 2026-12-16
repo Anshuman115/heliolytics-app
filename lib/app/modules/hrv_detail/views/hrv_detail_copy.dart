@@ -58,14 +58,14 @@ abstract final class HrvDetailCopy {
     return 'Saved $hours h ago';
   }
 
-  /// A whole number as Pen draws it, e.g. `52`.
+  /// A whole number as OpenPencil draws it, e.g. `52`.
   static String value(double value) => value.round().toString();
 
   /// A signed move against the normal, e.g. `+2` and `\u22123`.
   static String signed(int delta) =>
       delta >= 0 ? '+$delta' : '\u2212${delta.abs()}';
 
-  /// A band's two edges as Pen draws them, e.g. `46\u201360`.
+  /// A band's two edges as OpenPencil draws them, e.g. `46\u201360`.
   static String edges(double low, double high) =>
       '${low.round()}\u2013${high.round()}';
 }

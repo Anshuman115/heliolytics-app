@@ -18,7 +18,7 @@ Future<WorkoutSummaryController> _loaded(WorkoutSummaryHarness harness) async {
 
 void main() {
   group('page state', () {
-    test('every Pen state is reachable from its data', () async {
+    test('every OpenPencil state is reachable from its data', () async {
       final seen = <WorkoutSummaryState>{};
 
       seen.add(WorkoutSummaryHarness().controller().state);

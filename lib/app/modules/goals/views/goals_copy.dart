@@ -7,6 +7,17 @@ abstract final class GoalsCopy {
   static const String title = 'Goals';
   static const String suggestedFromMonth = 'Suggested from your last 30 days';
   static const String cancel = 'Cancel';
+
+  /// An unset goal the server has no suggestion for.
+  static const String noValue = '—';
+
+  /// Why Save waits: the goals that still need a number.
+  static String setToSave(List<String> names) =>
+      'Set ${_joined(names)} to save';
+
+  static String _joined(List<String> names) => names.length < 2
+      ? names.join()
+      : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
   static const String save = 'Save';
   static const String saving = 'Saving';
   static const String useThese = 'Use these';
@@ -17,6 +28,13 @@ abstract final class GoalsCopy {
   static const String notSavedReason = "The API didn't answer";
   static const String retry = 'Retry';
   static const String savedToast = 'Goals saved';
+
+  static const String offlineTitle = "You're offline";
+  static const String offlineSub = 'Showing saved copy';
+  static const String caption = 'GOALS';
+  static const String notLoaded = 'Not loaded';
+  static const String loadFailed = 'Goals didn\u2019t load.';
+  static const String tryAgain = 'Try again';
 
   /// The row's name: Steps, Sleep, Active hours, Workouts, Calories.
   static String label(GoalKind kind) => switch (kind) {

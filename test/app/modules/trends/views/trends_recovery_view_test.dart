@@ -21,7 +21,7 @@ import 'trends_recovery_fixtures.dart';
 void main() {
   tearDown(resetGetx);
 
-  testWidgets('Recovery Day shows the Pen hero, contributors and baseline', (
+  testWidgets('Recovery Day shows the OpenPencil hero, contributors and baseline', (
     tester,
   ) async {
     await _pump(tester, TrendPeriod.day);

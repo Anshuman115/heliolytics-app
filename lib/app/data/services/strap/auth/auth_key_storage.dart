@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 
 const String authKeyStorageKey = 'heliolytics.auth_key';
@@ -11,13 +11,16 @@ const String strapSetupPendingStorageKey = 'heliolytics.strap_setup_pending';
 const String strapBatteryStorageKey = 'heliolytics.strap_battery';
 const String strapLastFetchStorageKey = 'heliolytics.strap_last_fetch';
 
-final authKeyStorageProvider = Provider<AuthKeyStorage>(
-  (ref) => AuthKeyStorage(store: ref.watch(authKeyStoreProvider)),
-);
-
+/// What this phone knows about its strap. The auth key and the strap address
+/// are secrets and live in the secure store; the name, the battery, the last
+/// fetch time and the pending setup flag live in the settings store.
 class AuthKeyStorage {
+  AuthKeyStorage({required AuthKeyStore store, required SettingsStore settings})
+    : _store = store,
+      _settings = settings;
+
   final AuthKeyStore _store;
-  AuthKeyStorage({required AuthKeyStore store}) : _store = store;
+  final SettingsStore _settings;
 
   Future<void> save(String key) async {
     final reason = AuthKeyValidator.validate(key);
@@ -42,36 +45,42 @@ class AuthKeyStorage {
 
   /// The name the strap advertised when it was picked during setup.
   Future<void> saveName(String name) =>
-      _store.write(strapNameStorageKey, name.trim());
+      _settings.set(strapNameStorageKey, name.trim());
 
-  Future<String?> readName() => _store.read(strapNameStorageKey);
+  Future<String?> readName() async => _settings.getString(strapNameStorageKey);
 
   Future<bool> hasMac() async => (await readMac()) != null;
 
+  /// Removes the key, address, name and any pending setup from this phone.
+  /// Health data, the battery and the last sync time stay.
+  Future<void> forget() async {
+    await _store.delete(authKeyStorageKey);
+    await _store.delete(strapMacStorageKey);
+    await _settings.remove(strapNameStorageKey);
+    await _settings.remove(strapSetupPendingStorageKey);
+  }
+
   Future<void> markSetupPending() =>
-      _store.write(strapSetupPendingStorageKey, '1');
+      _settings.set(strapSetupPendingStorageKey, true);
 
   Future<bool> isSetupPending() async =>
-      (await _store.read(strapSetupPendingStorageKey)) == '1';
+      _settings.getBool(strapSetupPendingStorageKey) ?? false;
 
-  Future<void> completeSetup() => _store.delete(strapSetupPendingStorageKey);
+  Future<void> completeSetup() => _settings.remove(strapSetupPendingStorageKey);
 
   /// Strap battery — persisted after each successful BLE sync so the UI
   /// can display it even when not currently connected.
   Future<void> saveBattery(int percent) =>
-      _store.write(strapBatteryStorageKey, '$percent');
+      _settings.set(strapBatteryStorageKey, percent);
 
-  Future<int?> readBattery() async {
-    final s = await _store.read(strapBatteryStorageKey);
-    return s == null ? null : int.tryParse(s);
-  }
+  Future<int?> readBattery() async => _settings.getInt(strapBatteryStorageKey);
 
   /// When the last strap fetch finished; the auto-sync cooldown reads it.
   Future<void> saveLastFetchAt(DateTime at) =>
-      _store.write(strapLastFetchStorageKey, at.toUtc().toIso8601String());
+      _settings.set(strapLastFetchStorageKey, at.toUtc().toIso8601String());
 
   Future<DateTime?> readLastFetchAt() async {
-    final s = await _store.read(strapLastFetchStorageKey);
+    final s = _settings.getString(strapLastFetchStorageKey);
     return s == null ? null : DateTime.tryParse(s);
   }
 }

@@ -60,14 +60,21 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        const _Header(),
+        const TdBackBar(title: WindDownCopy.title),
         _Hero(
           state: state,
           buzz: buzz,
           lead: controller.leadMin.value.toString(),
         ),
         if (banner != null) banner,
-        _SwitchRow(controller: controller, buzz: buzz),
+        TdSwitchRow(
+          title: WindDownCopy.switchTitle,
+          subtitle: controller.enabled.value
+              ? WindDownCopy.tonightAt(buzz)
+              : WindDownCopy.switchOffSub,
+          value: controller.enabled.value,
+          onChanged: controller.setEnabled,
+        ),
         Opacity(
           opacity: dimmed ? 0.55 : 1,
           child: _BuzzCard(controller: controller),
@@ -83,7 +90,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
     );
   }
 
-  /// The problem strip Pen draws under the hero, or null for the other states.
+  /// The problem strip OpenPencil draws under the hero, or null for the other states.
   Widget? _banner(BuildContext context, WindDownPageState state) {
     final td = context.td;
     return switch (state) {
@@ -117,49 +124,6 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
     WindDownPageState.strapDisconnected => WindDownCopy.noteDisconnected,
     _ => controller.note,
   };
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          TdSize.sp2,
-          TdSize.sp4,
-          TdSize.sp2,
-          TdSize.sp2,
-        ),
-        child: Row(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: Get.back,
-              child: Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: td.card,
-                  borderRadius: BorderRadius.circular(TdSize.rButton),
-                ),
-                child: Icon(TdIcons.chevronLeft, size: 18, color: td.ink),
-              ),
-            ),
-            const SizedBox(width: TdSize.sp10),
-            Text(
-              WindDownCopy.title,
-              style: _sans(size: TdSize.fsTitle, weight: TdWeight.fwBold),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _Hero extends StatelessWidget {
@@ -233,60 +197,6 @@ class _Hero extends StatelessWidget {
   }
 }
 
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({required this.controller, required this.buzz});
-
-  final WindDownReminderController controller;
-  final String buzz;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 39,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: TdSize.sp2,
-          horizontal: TdSize.sp4,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    WindDownCopy.switchTitle,
-                    style: _sans(
-                      size: TdSize.fsTitleSm,
-                      weight: TdWeight.fwBold,
-                      height: 20 / TdSize.fsTitleSm,
-                    ),
-                  ),
-                  Text(
-                    controller.enabled.value
-                        ? WindDownCopy.tonightAt(buzz)
-                        : WindDownCopy.switchOffSub,
-                    style: _sans(
-                      size: TdSize.fsSm,
-                      color: td.mut,
-                      height: 15 / TdSize.fsSm,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TdToggle(
-              value: controller.enabled.value,
-              onChanged: controller.setEnabled,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _BuzzCard extends StatelessWidget {
   const _BuzzCard({required this.controller});
 
@@ -294,19 +204,14 @@ class _BuzzCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
     final blocked = !controller.notificationsGranted.value;
     final noStrap = !controller.strapConnected;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp4,
         TdSize.sp20,
         TdSize.sp4,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         children: [
@@ -441,16 +346,12 @@ class _LeadCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final selected = controller.leadMin.value;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
         TdSize.sp14,
         TdSize.sp20,
         TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

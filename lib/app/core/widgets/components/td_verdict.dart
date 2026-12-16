@@ -22,7 +22,7 @@ class TdVerdict extends StatelessWidget {
   final String label;
   final VerdictSize size;
 
-  // Pen sizes the chip from the label's line box: 42 inside 64, 17 inside 28.
+  // OpenPencil sizes the chip from the label's line box: 42 inside 64, 17 inside 28.
   static const double _largeHeight = 64;
   static const double _smallHeight = 28;
   static const double _largeLine = 42;
@@ -56,7 +56,7 @@ class TdVerdict extends StatelessWidget {
         children: [
           Icon(icon, size: large ? TdSize.sp28 : TdSize.sp15, color: td.onac),
           SizedBox(width: large ? TdSize.sp6 : TdSize.sp4),
-          // Pen centres the font's natural line inside the line box; Flutter
+          // OpenPencil centres the font's natural line inside the line box; Flutter
           // scales it instead, so keep natural metrics and centre them here.
           SizedBox(
             height: large ? _largeLine : _smallLine,

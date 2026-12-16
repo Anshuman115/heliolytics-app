@@ -8,7 +8,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 /// The three pill colour treatments.
 enum PillTone { accent, well, ink }
 
-/// The four pill sizes Pen draws.
+/// The five pill sizes OpenPencil draws.
 enum PillSize {
   /// The filter and status chip: 6/12 padding with a 12 px label.
   regular,
@@ -22,6 +22,10 @@ enum PillSize {
   /// The status chip with a leading dot, e.g. Required: 3/8 padding, a
   /// 10 px label and a 6 px dot.
   status,
+
+  /// The 32 px hero chip under a page's big number, e.g. Charging: 7/10
+  /// padding, an 18 px icon and a 17 px label.
+  hero,
 }
 
 /// A small rounded chip for status, filters and small actions.
@@ -76,27 +80,36 @@ class TdPill extends StatelessWidget {
       PillSize.action => TdSize.sp8,
       PillSize.compact => TdSize.sp7,
       PillSize.status => TdSize.sp3,
+      PillSize.hero => TdSize.sp7,
     };
     final horizontal = switch (size) {
       PillSize.regular => TdSize.sp12,
       PillSize.action => TdSize.sp11,
       PillSize.compact => TdSize.sp11,
       PillSize.status => TdSize.sp8,
+      PillSize.hero => TdSize.sp10,
     };
     final iconSize = switch (size) {
       PillSize.action => TdSize.sp14,
+      PillSize.hero => 18.0,
       _ => TdSize.sp13,
     };
-    final gap = size == PillSize.action ? TdSize.sp4 : TdSize.sp5;
+    final gap = switch (size) {
+      PillSize.action => TdSize.sp4,
+      PillSize.hero => TdSize.sp6,
+      _ => TdSize.sp5,
+    };
     final fontSize = switch (size) {
       PillSize.regular || PillSize.action => TdSize.fsSm,
       PillSize.compact => TdSize.fsCaption,
       PillSize.status => TdSize.fsXs,
+      PillSize.hero => TdSize.fsTitle,
     };
     final lineHeight = switch (size) {
       PillSize.regular || PillSize.action => null,
       PillSize.compact => TdSize.sp14 / TdSize.fsCaption,
       PillSize.status => TdSize.sp13 / TdSize.fsXs,
+      PillSize.hero => 17 / TdSize.fsTitle,
     };
     return GestureDetector(
       behavior: HitTestBehavior.opaque,

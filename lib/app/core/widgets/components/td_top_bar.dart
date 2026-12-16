@@ -6,7 +6,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
-/// The ten Top bar layouts Pen draws.
+/// The ten Top bar layouts OpenPencil draws.
 enum TopBarKind {
   tab,
   today,
@@ -43,7 +43,16 @@ class TdTopBar extends StatelessWidget {
     this.onBoard,
     this.onTagInsights,
     this.onInfo,
+    this.onPreviousDay,
+    this.onNextDay,
   });
+
+  /// Draws a ‹ before the title that moves one day back. Null draws no arrows.
+  final VoidCallback? onPreviousDay;
+
+  /// Draws a › after the title that moves one day forward; null with
+  /// [onPreviousDay] set draws it dimmed (today has no next day).
+  final VoidCallback? onNextDay;
 
   final TopBarKind kind;
   final String title;
@@ -82,20 +91,40 @@ class TdTopBar extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsTitleSm,
-              fontWeight: TdWeight.fwBold,
-              color: colors.ink,
-            ),
-          ),
-          _rightGroup(colors),
-        ],
+        children: [_titleGroup(colors), _rightGroup(colors)],
       ),
     );
+  }
+
+  static const double _dayArrowSize = 16;
+
+  Widget _titleGroup(TdColors colors) {
+    final text = Text(
+      title,
+      style: TextStyle(
+        fontFamily: TdFont.fontSans,
+        fontSize: TdSize.fsTitleSm,
+        fontWeight: TdWeight.fwBold,
+        color: colors.ink,
+      ),
+    );
+    final previous = onPreviousDay;
+    if (previous == null) return text;
+    return _row([
+      _tap(
+        previous,
+        Icon(TdIcons.chevronLeft, size: _dayArrowSize, color: colors.mut),
+      ),
+      text,
+      _tap(
+        onNextDay,
+        Icon(
+          TdIcons.chevronRight,
+          size: _dayArrowSize,
+          color: onNextDay == null ? colors.dim : colors.mut,
+        ),
+      ),
+    ], TdSize.sp6);
   }
 
   Widget _rightGroup(TdColors colors) {

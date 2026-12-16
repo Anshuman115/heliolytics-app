@@ -175,21 +175,6 @@ void main() {
       expect(controller.state, ActivityState.error);
     });
 
-    test('an unconfigured API is the error state too', () async {
-      final fixture = ActivityViewFixture()
-        ..failDay(
-          const ApiException(
-            type: ApiFailureType.notConfigured,
-            path: '/api/activities',
-          ),
-        );
-      final controller = fixture.put();
-
-      await controller.load();
-
-      expect(controller.state, ActivityState.error);
-    });
-
     test('the chart keeps only the samples inside the workout span', () async {
       final fixture = ActivityViewFixture()..daily();
       final controller = fixture.put();
@@ -269,7 +254,7 @@ void main() {
     );
 
     test(
-      'a detail that fails after the secret is missing is an error',
+      'a detail that fails is an error',
       () async {
         final fixture = ActivityViewFixture();
         final requested = ActivityMetric(
@@ -285,7 +270,7 @@ void main() {
         );
         fixture.failDetail(
           const ApiException(
-            type: ApiFailureType.notConfigured,
+            type: ApiFailureType.serverError,
             path: '/api/activities/act_01J',
           ),
         );

@@ -8,18 +8,14 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 
-/// The About you states drawn in Pen.
+/// The About you states drawn in OpenPencil.
 enum AboutYouState { empty, filled, error }
 
-/// The Auth key states drawn in Pen.
-enum AuthKeyState { empty, wrongLength, notHex, saving, saveFailed }
-
-/// Setup wizard data for Welcome, About you and Auth key.
+/// Setup wizard data for Welcome and About you.
 ///
 /// Welcome is static. About you reads and writes the profile kept on this
-/// phone, and Auth key validates and stores the strap key.
+/// phone. The Auth key step runs on the Auth key controller.
 class SetupController extends GetxController {
   SetupController({required SetupStateService setup}) : _setup = setup;
 
@@ -35,42 +31,20 @@ class SetupController extends GetxController {
   final aboutYouSaveFailed = false.obs;
   final aboutYouLoad = LoadStatus.loading.obs;
 
-  // Auth key.
-  final authKeyText = ''.obs;
-  final authKeyAttempted = false.obs;
-  final authKeySaving = false.obs;
-  final authKeySaveFailed = false.obs;
-
   @override
   void onInit() {
     super.onInit();
     unawaited(load());
   }
 
-  /// Reads the saved profile and the saved key.
+  /// Reads the saved profile to prefill About you.
   Future<void> load() async {
-    await Future.wait<void>([loadAboutYou(), loadAuthKey()]);
-  }
-
-  Future<void> loadAboutYou() async {
     aboutYouLoad.value = LoadStatus.loading;
     try {
       _applyProfile(await _setup.readProfile());
       aboutYouLoad.value = LoadStatus.ready;
     } catch (_) {
       aboutYouLoad.value = LoadStatus.failed;
-    }
-  }
-
-  /// Puts the key saved on this phone in the Auth key field, so coming Back
-  /// to the step does not ask for it again. A key the user already typed or
-  /// pasted stays; a failed read leaves the field empty.
-  Future<void> loadAuthKey() async {
-    try {
-      final saved = await _setup.readAuthKey();
-      if (saved != null && authKeyText.value.isEmpty) authKeyText.value = saved;
-    } catch (_) {
-      // The field stays empty and the user pastes the key.
     }
   }
 
@@ -176,57 +150,4 @@ class SetupController extends GetxController {
     final trimmed = value.trim();
     return trimmed.isEmpty ? null : double.tryParse(trimmed);
   }
-
-  /// The key without the spaces the Pen groups it in.
-  String get _compactAuthKey {
-    final buffer = StringBuffer();
-    for (final codeUnit in authKeyText.value.codeUnits) {
-      if (codeUnit > 0x20) buffer.writeCharCode(codeUnit);
-    }
-    return buffer.toString();
-  }
-
-  void setAuthKey(String value) {
-    authKeyText.value = value;
-    authKeySaveFailed.value = false;
-  }
-
-  AuthKeyIssue? get authKeyProblem => AuthKeyValidator.issue(_compactAuthKey);
-
-  /// The typed key length after the spaces the Pen groups it in.
-  int get authKeyLength => _compactAuthKey.length;
-
-  AuthKeyState get authKeyState {
-    if (authKeySaving.value) return AuthKeyState.saving;
-    if (authKeySaveFailed.value) return AuthKeyState.saveFailed;
-    if (!authKeyAttempted.value) return AuthKeyState.empty;
-    return switch (authKeyProblem) {
-      AuthKeyIssue.wrongLength => AuthKeyState.wrongLength,
-      AuthKeyIssue.notHex => AuthKeyState.notHex,
-      null => AuthKeyState.empty,
-    };
-  }
-
-  /// Validates and stores the key. Returns false while the key is empty,
-  /// invalid or the storage refuses it.
-  Future<bool> saveAuthKey() async {
-    if (authKeySaving.value) return false;
-    final key = _compactAuthKey;
-    if (key.isEmpty) return false;
-    authKeyAttempted.value = true;
-    authKeySaveFailed.value = false;
-    if (authKeyProblem != null) return false;
-
-    authKeySaving.value = true;
-    try {
-      await _setup.saveAuthKey(AuthKeyValidator.normalize(key));
-      return true;
-    } catch (_) {
-      authKeySaveFailed.value = true;
-      return false;
-    } finally {
-      authKeySaving.value = false;
-    }
-  }
-
 }

@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show FlutterError;
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -21,6 +19,8 @@ import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.
 import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_distance_controller.dart';
+
+import '../../../support/memory_asset_bundle.dart';
 
 /// A clock the tests move by hand.
 class TestClock {
@@ -135,7 +135,7 @@ WorkoutRecorderService recorderFor(
   final source = fixture ?? recordingFixture();
   return WorkoutRecorderService(
     uploader: uploader,
-    fixtures: FixtureStore(bundle: MemoryBundle({liveCapabilityAsset: source})),
+    fixtures: FixtureStore(bundle: MemoryAssetBundle({liveCapabilityAsset: source})),
     now: () => clock.now,
   );
 }
@@ -286,22 +286,7 @@ DayNotes livedistanceNotes() => const DayNotes(
   },
 );
 
-class MemoryBundle extends CachingAssetBundle {
-  MemoryBundle(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
-
 /// The bundled capability fixture as a bundle, for the recorder's own tests.
-MemoryBundle bundledCapability() => MemoryBundle({
+MemoryAssetBundle bundledCapability() => MemoryAssetBundle({
   liveCapabilityAsset: File(liveCapabilityAsset).readAsStringSync(),
 });

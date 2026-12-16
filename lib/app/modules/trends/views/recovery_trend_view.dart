@@ -16,12 +16,12 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 
-/// Pen chart geometry. The token set has no chart sizes yet.
+/// OpenPencil chart geometry. The token set has no chart sizes yet.
 const double _weekChartHeight = 120;
 const double _monthChartHeight = 110;
 const double _sixMonthChartHeight = 130;
 
-/// The height the Pen gives a hand note line, kept when the server has no
+/// The height the OpenPencil gives a hand note line, kept when the server has no
 /// line so the chart below stays in place.
 const double _noteSpace = 28;
 
@@ -36,7 +36,7 @@ const double _yearOfflineChartHeight = 100;
 /// The saved copy frame dims its whole body.
 const double _yearOfflineOpacity = 0.5;
 
-/// The year chart's readiness domain, read from the Pen bars: week 29's 35 px
+/// The year chart's readiness domain, read from the OpenPencil bars: week 29's 35 px
 /// bar is the 54 low and the 126 px bar is the 79 high.
 const double _yearValueMin = 44;
 const double _yearValueMax = 80;
@@ -44,10 +44,10 @@ const double _yearValueMax = 80;
 /// A week with no value keeps a short pale bar, as the sparse frame draws it.
 const double _yearEmptyBar = 8;
 
-/// The closing sentence's line box, as the Pen draws it.
+/// The closing sentence's line box, as the OpenPencil draws it.
 const double _yearFooterHeight = 17;
 
-/// The loading frame's skeleton sizes, read from the Pen geometry.
+/// The loading frame's skeleton sizes, read from the OpenPencil geometry.
 const double _yearSkeletonCaptionWidth = 130;
 const double _yearSkeletonNumberWidth = 128;
 const double _yearSkeletonNumberHeight = 58;
@@ -111,7 +111,7 @@ const List<double> _yearSkeletonHeights = [
   39,
 ];
 
-/// The baseline bar's readiness domain, read from the Pen geometry: 78
+/// The baseline bar's readiness domain, read from the OpenPencil geometry: 78
 /// fills 182 of 288 and 68 sits at 133 of 288, which is the 40 to 100 range.
 const double _baselineMin = 40;
 const double _baselineMax = 100;
@@ -172,7 +172,7 @@ class RecoveryTrendView extends StatelessWidget {
     );
   }
 
-  // The Recovery year frame. Its five Pen states are the Y view, the sparse
+  // The Recovery year frame. Its five OpenPencil states are the Y view, the sparse
   // year, loading, failed and the saved copy.
 
   Widget _year(BuildContext context) {
@@ -320,7 +320,7 @@ class RecoveryTrendView extends StatelessWidget {
     );
   }
 
-  /// The three quarter starts and the closing month, as the Pen labels the
+  /// The three quarter starts and the closing month, as the OpenPencil labels the
   /// year's axis.
   List<String> _yearTickLabels(YearTrend trend) {
     final from = dayKeyToDate(trend.fromDayKey);
@@ -377,14 +377,10 @@ class RecoveryTrendView extends StatelessWidget {
             ),
           ],
         ),
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp14,
             horizontal: TdSize.sp20,
-          ),
-          decoration: BoxDecoration(
-            color: td.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -482,14 +478,10 @@ class RecoveryTrendView extends StatelessWidget {
                 ),
               ],
             ),
-            Container(
+            TdCard(
               padding: const EdgeInsets.symmetric(
                 vertical: TdSize.sp18,
                 horizontal: TdSize.sp20,
-              ),
-              decoration: BoxDecoration(
-                color: td.card,
-                borderRadius: BorderRadius.circular(TdSize.rCard),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -698,15 +690,10 @@ class RecoveryTrendView extends StatelessWidget {
   }
 
   Widget _contributors(BuildContext context) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp12,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -799,14 +786,10 @@ class RecoveryTrendView extends StatelessWidget {
 
   Widget _baseline(BuildContext context, RecoveryDaySummary day) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -871,15 +854,10 @@ class RecoveryTrendView extends StatelessWidget {
     RecoveryTrendSummary trend,
     TrendPeriod period,
   ) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

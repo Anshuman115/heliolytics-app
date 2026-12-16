@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/sport_chooser_controller.dart';
@@ -20,14 +21,10 @@ class SportUsualCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final usual = controller.usual;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp16,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -210,7 +207,7 @@ class _MiniUsual extends StatelessWidget {
   }
 }
 
-/// The weekday and summary Pen puts under a usual sport.
+/// The weekday and summary OpenPencil puts under a usual sport.
 String usualLine(SportUsual item) {
   final weekday =
       SportChooserCopy.weekdayShort[item.last.startedAt.weekday - 1];

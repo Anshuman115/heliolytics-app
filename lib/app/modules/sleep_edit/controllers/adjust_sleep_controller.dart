@@ -14,7 +14,7 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 
-/// The Sleep times states Pen draws, in the order the page picks them.
+/// The Sleep times states OpenPencil draws, in the order the page picks them.
 enum AdjustSleepPageState {
   /// The session is being read.
   loading,
@@ -22,22 +22,22 @@ enum AdjustSleepPageState {
   /// The session read failed, or the route carried no session id.
   error,
 
-  /// Pen 04: the wake handle sits before the bed handle.
+  /// OpenPencil 04: the wake handle sits before the bed handle.
   invalidTimes,
 
-  /// Pen 05: the save failed and the edits stay.
+  /// OpenPencil 05: the save failed and the edits stay.
   saveFailed,
 
-  /// Pen 03: a save just landed, with its recomputed score.
+  /// OpenPencil 03: a save just landed, with its recomputed score.
   saved,
 
-  /// Pen 01: the handles no longer match the strap's times.
+  /// OpenPencil 01: the handles no longer match the strap's times.
   trimming,
 
-  /// Pen 02: a nap whose handles are still the strap's times.
+  /// OpenPencil 02: a nap whose handles are still the strap's times.
   napTrim,
 
-  /// Pen 00: a night whose handles are still the strap's times.
+  /// OpenPencil 00: a night whose handles are still the strap's times.
   trimBar,
 }
 
@@ -56,7 +56,7 @@ enum AdjustSleepPageState {
 /// The page state priority is: loading, error, invalid times, save failed,
 /// saved (the transient report of a save), trimming (the handles moved),
 /// nap trim (a nap left alone) and trim bar (a night left alone). A save
-/// failure outranks trimming because Pen 05 keeps the moved handles. Invalid
+/// failure outranks trimming because OpenPencil 05 keeps the moved handles. Invalid
 /// times outrank a save failure because an invalid pair is never sent.
 class AdjustSleepController extends GetxController {
   AdjustSleepController({
@@ -152,11 +152,9 @@ class AdjustSleepController extends GetxController {
       }
       times.value = session;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (seq != _fetchSeq) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
       return;
     } catch (error) {
       if (seq != _fetchSeq) return;
@@ -177,7 +175,6 @@ class AdjustSleepController extends GetxController {
       case LoadStatus.loading:
         return AdjustSleepPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return AdjustSleepPageState.error;
       case LoadStatus.ready:
         break;

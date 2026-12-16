@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/data_dump/controllers/data_dump_controller.dart';
-import 'package:heliolytics/app/modules/data_dump/views/data_dump_back_bar.dart';
 import 'package:heliolytics/app/modules/data_dump/views/data_dump_copy.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_parts.dart';
 import 'package:heliolytics/app/modules/setup/views/setup_wizard_layout.dart';
@@ -186,7 +185,7 @@ class DataDumpView extends GetView<DataDumpController> {
               action: action,
             )
           : SetupWizardLayout.backBar(
-              backBar: const DataDumpBackBar(),
+              backBar: const TdBackBar(title: DataDumpCopy.backTitle),
               titleLines: title,
               body: body,
               action: action,

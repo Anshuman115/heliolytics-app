@@ -21,7 +21,7 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 
-/// The Body states Pen draws.
+/// The Body states OpenPencil draws.
 enum BodyPageState {
   latest,
   live,
@@ -42,7 +42,7 @@ enum BodyPageState {
   noSecondBySecondData,
 }
 
-/// The six vital tiles, in the order Pen draws them.
+/// The six vital tiles, in the order OpenPencil draws them.
 enum BodyVital { breath, spo2, rhr, hrv, temp, stress }
 
 /// What the vital tile's caption says. The copy belongs to the view.
@@ -132,6 +132,12 @@ class BodyController extends GetxController {
   String? get note => dayNotes.value?.text(noteSlot);
 
   DateTime? _detailFrom;
+
+  /// Bumped by every day load and every detail request. A detail reply from
+  /// an older request is dropped so it never replaces a newer one; a day
+  /// load is dropped only by a newer day load.
+  int _hrGeneration = 0;
+  int _loadGeneration = 0;
   bool _sawLiveSample = false;
   Worker? _liveWorker;
 
@@ -163,6 +169,8 @@ class BodyController extends GetxController {
     detail.value = null;
     detailMode.value = false;
     _detailFrom = null;
+    final generation = ++_loadGeneration;
+    final detailGeneration = ++_hrGeneration;
     final device = await Future.wait<Object?>([
       _readStrapSuffix(),
       _readSyncedAt(),
@@ -176,13 +184,18 @@ class BodyController extends GetxController {
         [
           _metrics.fetchRange(from: shiftDayKey(dayKey, -29), to: dayKey),
           _series.fetchHrDetail(dayKey),
-          _normal.fetchDay(dayKey),
+          // Your normal is a later milestone's route: until the server serves
+          // it, the page shows no normal bands instead of failing.
+          unlessUnserved<YourNormal?>(() => _normal.fetchDay(dayKey), null),
           _fetchNotes(),
         ],
         eagerError: true,
       );
+      if (generation != _loadGeneration) return;
       final days = responses[0]! as List<DayMetric>;
-      detail.value = responses[1]! as HrDetail;
+      if (detailGeneration == _hrGeneration) {
+        detail.value = responses[1]! as HrDetail;
+      }
       normal.value = responses[2] as YourNormal?;
       dayNotes.value = responses[3] as DayNotes?;
       final byKey = <String, DayMetric>{
@@ -194,11 +207,8 @@ class BodyController extends GetxController {
           if (byKey[shiftDayKey(dayKey, -i)] case final entry?) entry,
       ]);
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
+      if (generation != _loadGeneration) return;
       status.value = LoadStatus.failed;
     }
   }
@@ -237,13 +247,12 @@ class BodyController extends GetxController {
     await _loadDetail();
   }
 
-  /// The page state Pen names, from the loaded data.
+  /// The page state OpenPencil names, from the loaded data.
   BodyPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
         return BodyPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return BodyPageState.error;
       case LoadStatus.ready:
         break;
@@ -325,7 +334,7 @@ class BodyController extends GetxController {
 
   bool get _hasSpo2 => day.value?.hasMeasuredSpo2 ?? false;
 
-  /// The six vital tiles, in Pen order.
+  /// The six vital tiles, in OpenPencil order.
   List<BodyVitalValue> get vitals => [
     _vital(BodyVital.breath, day.value?.respRate, breathSignalId, decimals: 1),
     _vital(BodyVital.spo2, _hasSpo2 ? day.value?.spo2Avg : null, null),
@@ -350,7 +359,7 @@ class BodyController extends GetxController {
   /// Vitals that have a reading.
   int get vitalReadingCount => vitals.where((v) => v.hasReading).length;
 
-  /// The six tiles Pen draws.
+  /// The six tiles OpenPencil draws.
   int get vitalCount => BodyVital.values.length;
 
   /// Signals outside the user's own band; the four overnight signals only.
@@ -487,15 +496,18 @@ class BodyController extends GetxController {
 
   Future<void> _loadDetail() async {
     final from = _detailFrom;
+    final generation = ++_hrGeneration;
     try {
       final payload = await _series.fetchHrDetail(
         dayKey,
         detailFrom: from,
         detailTo: from?.add(windowLength),
       );
+      if (generation != _hrGeneration) return;
       detail.value = payload;
     } on ApiException {
-      // Pen draws no failed state for the detail window; stay on the day.
+      if (generation != _hrGeneration) return;
+      // OpenPencil draws no failed state for the detail window; stay on the day.
       detailMode.value = false;
       _detailFrom = null;
     }

@@ -1,10 +1,10 @@
 import 'package:intl/intl.dart';
 
-/// Every word and number format on Health metrics › Distance. Pen's frames for
+/// Every word and number format on Health metrics › Distance. OpenPencil's frames for
 /// `health-metrics/distance` carry the text; the controller carries the
 /// metres, the hours, the stride and the strip.
 abstract final class DistanceCopy {
-  // The metric switcher: this row between its two Pen neighbours.
+  // The metric switcher: this row between its two OpenPencil neighbours.
   static const List<String> switcher = ['VO2 max', 'Distance', 'Load'];
 
   /// The period tile this row opens on: a single day.
@@ -74,6 +74,6 @@ abstract final class DistanceCopy {
 
   static final NumberFormat _grouped = NumberFormat.decimalPattern('en_US');
 
-  /// `11,240`, the step count Pen writes.
+  /// `11,240`, the step count OpenPencil writes.
   static String count(int value) => _grouped.format(value);
 }

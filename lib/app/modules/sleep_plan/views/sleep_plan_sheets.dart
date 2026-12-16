@@ -352,12 +352,9 @@ class SleepPlanNeedSheet extends StatelessWidget {
                   height: 48,
                   child: Row(
                     children: [
-                      _StepButton(
-                        icon: TdIcons.minus,
-                        onTap: step == 0
+                      TdStepper(icon: TdIcons.minus, onTap: step == 0
                             ? null
-                            : () => controller.selectNeed(_needStepsMin[step - 1]),
-                      ),
+                            : () => controller.selectNeed(_needStepsMin[step - 1]), size: 44, iconSize: 20),
                       Expanded(
                         child: Center(
                           child: Text(
@@ -370,13 +367,10 @@ class SleepPlanNeedSheet extends StatelessWidget {
                           ),
                         ),
                       ),
-                      _StepButton(
-                        icon: TdIcons.plus,
-                        onTap: step == _needStepsMin.length - 1
+                      TdStepper(icon: TdIcons.plus, onTap: step == _needStepsMin.length - 1
                             ? null
                             : () => controller
-                                  .selectNeed(_needStepsMin[step + 1]),
-                      ),
+                                  .selectNeed(_needStepsMin[step + 1]), size: 44, iconSize: 20),
                     ],
                   ),
                 ),
@@ -460,33 +454,6 @@ class SleepPlanNeedSheet extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, this.onTap});
-
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: td.well, shape: BoxShape.circle),
-        child: Icon(
-          icon,
-          size: 20,
-          color: onTap == null ? td.dim : td.ink,
-        ),
-      ),
     );
   }
 }

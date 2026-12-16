@@ -21,7 +21,7 @@ TextStyle scoreSans({
   letterSpacing: letterSpacing,
 );
 
-/// The small caps heading Pen puts on top of a card.
+/// The small caps heading OpenPencil puts on top of a card.
 TextStyle scoreCaption(BuildContext context) => scoreSans(
   size: TdSize.fsCaption,
   weight: TdWeight.fwMedium,

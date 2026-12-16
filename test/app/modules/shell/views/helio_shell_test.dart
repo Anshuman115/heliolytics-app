@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,9 +10,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
@@ -22,23 +19,21 @@ import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.d
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
-import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
-import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
-import 'package:heliolytics/app/data/services/sync/sync_status_provider.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
@@ -50,18 +45,11 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_view.dart';
-import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
-import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/health/data/selected_day_provider.dart';
 
 import '../../today/today_test_support.dart';
 import '../../you/you_test_support.dart';
 
 class _MockSeries extends Mock implements MetricSeriesService {}
-
-class _MockProfileStorage extends Mock implements UserProfileStorage {}
-
-class _MockAlertsService extends Mock implements BandAlertsService {}
 
 class _MockCheckIns extends Mock implements CheckInsService {}
 
@@ -128,18 +116,27 @@ TodayFixture _putServices() {
   Get.put<MetricSeriesService>(series);
   Get.put<SleepService>(fixture.sleepService);
   Get.put<ActivitiesService>(fixture.activitiesService);
+  Get.put(
+    TrendsService(
+      dailyMetrics: Get.find<DailyMetricsService>(),
+      series: Get.find<MetricSeriesService>(),
+      sleep: Get.find<SleepService>(),
+      activities: Get.find<ActivitiesService>(),
+    ),
+  );
   Get.put<YourNormalService>(fixture.normalService);
   Get.put<NotesService>(fixture.notesService);
   Get.put<AuthKeyStorage>(fixture.auth);
   Get.put<BandSessionService>(fixture.band);
   Get.put<SyncOrchestratorService>(fixture.sync);
   Get.put<DailyBundleCacheStorage>(fixture.cache);
-  Get.put<ApiConfigStorage>(fixture.config);
   Get.put<ConnectivityState>(fixture.connectivity);
   Get.put<WindDownReminderStorage>(fixture.reminder);
   Get.put<StepsService>(fixture.stepsService);
   Get.put<WeekSummaryService>(fixture.weekService);
   Get.put<WorkoutRecorderService>(fixture.recorder);
+  Get.put<TodayDayKeyService>(fixture.dayKeyService);
+  addTearDown(fixture.dayKeyService.onClose);
   Get.put<TodayLayoutStorage>(fixture.layout);
   Get.put<CheckInsService>(checkIns);
   Get.put<NudgesService>(nudges);
@@ -157,43 +154,12 @@ TodayFixture _putServices() {
   return fixture;
 }
 
-_MockProfileStorage _profile() {
-  final profile = _MockProfileStorage();
-  when(() => profile.isOnboardingComplete()).thenAnswer((_) async => false);
-  when(() => profile.readProfile()).thenAnswer((_) async => null);
-  return profile;
-}
-
-_MockAlertsService _alerts() {
-  final alerts = _MockAlertsService();
-  when(() => alerts.alerts).thenReturn(Rx(const BandAlertsState()));
-  return alerts;
-}
-
-Widget _shellApp({
-  required NavTab tab,
-  required TodayFixture fixture,
-  required _MockProfileStorage profile,
-  required _MockAlertsService alerts,
-}) {
+Widget _shellApp({required NavTab tab}) {
   Get.put<ShellNavController>(ShellNavController());
   Get.find<ShellNavController>().tab.value = tab;
-  return ProviderScope(
-    overrides: [
-      selectedDayKeyProvider.overrideWith((ref) => '2026-11-30'),
-      dayBundleProvider.overrideWith((ref, dayKey) async => const DayBundle()),
-      apiConfiguredProvider.overrideWith((ref) async => true),
-      syncStatusProvider.overrideWith((ref) async => const SyncStatus()),
-      authKeyStorageProvider.overrideWith((ref) => fixture.auth),
-      userProfileStorageProvider.overrideWith((ref) => profile),
-      syncOrchestratorServiceProvider.overrideWith((ref) => fixture.sync),
-      bandSessionServiceProvider.overrideWith((ref) => fixture.band),
-      bandAlertsServiceProvider.overrideWith((ref) => alerts),
-    ],
-    child: GetMaterialApp(
-      theme: tdTheme(TdMode.light, TdDayState.on),
-      home: const HelioShell(),
-    ),
+  return GetMaterialApp(
+    theme: tdTheme(TdMode.light, TdDayState.on),
+    home: const HelioShell(),
   );
 }
 
@@ -201,21 +167,14 @@ void main() {
   tearDown(Get.reset);
 
   testWidgets('the Trends tab shows the tagged Trends page', (tester) async {
-    final fixture = _putServices();
-    final profile = _profile();
-    final alerts = _alerts();
+    _putServices();
 
     tester.view.physicalSize = const Size(1800, 2700);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      _shellApp(
-        tab: NavTab.trends,
-        fixture: fixture,
-        profile: profile,
-        alerts: alerts,
-      ),
+      _shellApp(tab: NavTab.trends),
     );
     await tester.pumpAndSettle();
 
@@ -226,21 +185,14 @@ void main() {
   });
 
   testWidgets('the home tab shows the Today page', (tester) async {
-    final fixture = _putServices();
-    final profile = _profile();
-    final alerts = _alerts();
+    _putServices();
 
     tester.view.physicalSize = const Size(1800, 2700);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      _shellApp(
-        tab: NavTab.today,
-        fixture: fixture,
-        profile: profile,
-        alerts: alerts,
-      ),
+      _shellApp(tab: NavTab.today),
     );
     await tester.pumpAndSettle();
 
@@ -251,21 +203,14 @@ void main() {
   });
 
   testWidgets('the You tab shows the You page', (tester) async {
-    final fixture = _putServices();
-    final profile = _profile();
-    final alerts = _alerts();
+    _putServices();
 
     tester.view.physicalSize = const Size(1800, 2700);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      _shellApp(
-        tab: NavTab.you,
-        fixture: fixture,
-        profile: profile,
-        alerts: alerts,
-      ),
+      _shellApp(tab: NavTab.you),
     );
     await tester.pumpAndSettle();
 
@@ -275,21 +220,14 @@ void main() {
   });
 
   testWidgets('the nav on Today opens the Trends tab', (tester) async {
-    final fixture = _putServices();
-    final profile = _profile();
-    final alerts = _alerts();
+    _putServices();
 
     tester.view.physicalSize = const Size(1800, 2700);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      _shellApp(
-        tab: NavTab.today,
-        fixture: fixture,
-        profile: profile,
-        alerts: alerts,
-      ),
+      _shellApp(tab: NavTab.today),
     );
     await tester.pumpAndSettle();
 
@@ -308,21 +246,14 @@ void main() {
   testWidgets('a day change on Today moves the strap alert row', (
     tester,
   ) async {
-    final fixture = _putServices();
-    final profile = _profile();
-    final alerts = _alerts();
+    _putServices();
 
     tester.view.physicalSize = const Size(1800, 2700);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      _shellApp(
-        tab: NavTab.today,
-        fixture: fixture,
-        profile: profile,
-        alerts: alerts,
-      ),
+      _shellApp(tab: NavTab.today),
     );
     await tester.pumpAndSettle();
 

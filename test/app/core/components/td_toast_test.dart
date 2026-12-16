@@ -18,7 +18,7 @@ void main() {
     ),
   });
 
-  penCaptureTests('toast', {
+  openPencilCaptureTests('toast', {
     'kind-plain': () => const SizedBox(
       width: 328,
       child: TdToast(icon: TdIcons.bluetoothOff, label: 'Strap not connected'),

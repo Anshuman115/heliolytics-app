@@ -1,35 +1,28 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
+import 'package:get/get.dart' hide Response;
 
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 
 /// Profile read and full-replacement write. The write throws on any non-204
 /// outcome.
 class ProfileService extends ApiService {
   ProfileService(
-    ApiConfigStorage config, {
+    super.config, {
     required UserProfileStorage phone,
     super.dio,
     super.policy,
     super.signer,
-  }) : _phone = phone,
-       super(config) {
-    _uploadOnConfigChange = config.changes.listen((_) {
-      unawaited(uploadPhoneProfile());
-    });
-  }
+  }) : _phone = phone;
 
   final UserProfileStorage _phone;
-
-  StreamSubscription<void>? _uploadOnConfigChange;
 
   /// The upload already running, so a second call joins it instead of
   /// sending the profile twice.
@@ -37,31 +30,53 @@ class ProfileService extends ApiService {
 
   static const String profilePath = '/api/profile';
 
-  /// The route fixture that stands in while `GET /api/profile` answers 404.
-  static const String fixture = 'profile';
+  /// True while the profile on screen is the phone copy, because the last
+  /// read could not reach the server. Any later live reply clears it.
+  final RxBool showingPhoneCopy = false.obs;
 
-  /// The served profile and its settings fields. When the server cannot
-  /// return one (404 or 405) the profile saved on the phone is read instead;
-  /// a served profile always wins. With no phone profile a bare 404 still
-  /// returns the bundled fixture in debug builds and every other failure is
-  /// rethrown.
+  /// Moves on every read, so a slow earlier reply cannot set
+  /// [showingPhoneCopy] over a newer one.
+  int _reads = 0;
+
+  /// The served profile and its settings fields. A live reply is
+  /// authoritative: a 200 with every field null is an empty profile, and any
+  /// other failure is rethrown. Only when the phone cannot reach the server
+  /// does the profile saved on the phone stand in, and with no phone profile
+  /// the network error is rethrown. A 404 or 405 is an error like any other.
   Future<UserProfileDetails> fetchProfile() async {
-    Map<String, dynamic> data;
+    final read = ++_reads;
+    final Map<String, dynamic> data;
     try {
       data = await getJsonObject(profilePath);
-    } on ApiException catch (error) {
-      final routeUnserved =
-          error.type == ApiFailureType.notFound || error.statusCode == 405;
-      final phone = routeUnserved ? await _phone.readProfile() : null;
-      if (phone != null) return _phoneDetails(phone);
-      data = await getJsonObjectOrFixture(profilePath, fixture: fixture);
-    } on FixtureMissingError {
+    } on DioException catch (error) {
+      if (!_networkFailure(error)) rethrow;
       final phone = await _phone.readProfile();
-      if (phone != null) return _phoneDetails(phone);
-      data = await getJsonObjectOrFixture(profilePath, fixture: fixture);
+      if (phone == null) rethrow;
+      if (read == _reads) {
+        showingPhoneCopy.value = true;
+        if (Get.isRegistered<ConnectivityState>()) {
+          Get.find<ConnectivityState>().markPhoneCopy();
+        }
+      }
+      return _phoneDetails(phone);
     }
-    return parseModel(profilePath, () => UserProfileDetails.fromJson(data));
+    final details = parseModel(
+      profilePath,
+      () => UserProfileDetails.fromJson(data),
+    );
+    if (read == _reads) showingPhoneCopy.value = false;
+    return details;
   }
+
+  static bool _networkFailure(DioException error) =>
+      error.response == null &&
+      switch (error.type) {
+        DioExceptionType.connectionError ||
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout => true,
+        _ => false,
+      };
 
   static UserProfileDetails _phoneDetails(UserProfile profile) =>
       UserProfileDetails(
@@ -72,7 +87,7 @@ class ProfileService extends ApiService {
         weightKg: profile.weightKg,
       );
 
-  /// Sends the profile saved on the phone after a Cloud API save, since the
+  /// Sends the profile saved on the phone once per app start, since the
   /// phone copy is the newest. Every error is logged and swallowed.
   Future<void> uploadPhoneProfile() {
     final running = _uploading;
@@ -89,22 +104,16 @@ class ProfileService extends ApiService {
       await submitProfile(profile);
     } catch (error) {
       AppLogger.instance.log(
-        'Profile upload after Cloud API save failed',
+        'Phone profile upload failed',
         tag: 'profile',
         error: error,
       );
     }
   }
 
-  @override
-  void onClose() {
-    _uploadOnConfigChange?.cancel();
-    super.onClose();
-  }
-
   Future<void> submitProfile(UserProfile profile) async {
     final request = await buildJsonPut(profilePath, profile.toWireJson());
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     if (response.statusCode == 204) return;
     throw ApiException.forResponse(path: profilePath, response: response);
   }
@@ -123,7 +132,7 @@ class ProfileService extends ApiService {
       'timeFormat': timeFormat,
       'weekStart': weekStart,
     });
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     if (response.statusCode == 204) return;
     throw ApiException.forResponse(path: profilePath, response: response);
   }
@@ -135,7 +144,7 @@ class ProfileService extends ApiService {
     final request = await buildJsonPut(profilePath, {
       'sleepNeedMin': sleepNeedMin,
     });
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     if (response.statusCode == 204) return;
     throw ApiException.forResponse(path: profilePath, response: response);
   }
@@ -157,15 +166,8 @@ class ProfileService extends ApiService {
       'pregnant': pregnant,
       'sleepNeedMin': sleepNeedMin,
     });
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     if (response.statusCode == 204) return;
     throw ApiException.forResponse(path: profilePath, response: response);
   }
 }
-
-final profileServiceProvider = Provider<ProfileService>((ref) {
-  return ProfileService(
-    ref.watch(apiConfigStorageProvider),
-    phone: ref.watch(userProfileStorageProvider),
-  );
-});

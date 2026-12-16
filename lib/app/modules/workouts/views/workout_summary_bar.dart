@@ -21,47 +21,23 @@ class WorkoutSummaryBar extends StatelessWidget {
   final String title;
   final VoidCallback onBack;
 
-  /// Pen draws the pencil on the strength, mind and no-heart-rate frames.
+  /// OpenPencil draws the pencil on the strength, mind and no-heart-rate frames.
   final bool showEdit;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: onBack),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-          if (showEdit) const TdIconButton(icon: TdIcons.pencil, iconSize: 17),
-          const TdIconButton(icon: TdIcons.share2, iconSize: 17),
-        ],
-      ),
+    return TdBackBar(
+      title: title,
+      onBack: onBack,
+      actions: [
+        if (showEdit) const TdIconButton(icon: TdIcons.pencil, iconSize: 17),
+        const TdIconButton(icon: TdIcons.share2, iconSize: 17),
+      ],
     );
   }
 }
 
-/// The sport tile, the workout's name, the span it covered and the chip Pen
+/// The sport tile, the workout's name, the span it covered and the chip OpenPencil
 /// draws beside it.
 class WorkoutSummaryHeader extends StatelessWidget {
   const WorkoutSummaryHeader({
@@ -173,7 +149,7 @@ class WorkoutOfflineBanner extends StatelessWidget {
   }
 }
 
-/// The icon Pen gives the sport: footprints for a run, the dumbbell for a
+/// The icon OpenPencil gives the sport: footprints for a run, the dumbbell for a
 /// strength session, the leaf for a mind session, the bolt for rounds.
 IconData sportIcon(String title, int? sportType) {
   final family = sportType == null

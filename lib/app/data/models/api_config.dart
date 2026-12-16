@@ -1,7 +1,12 @@
-import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
-import 'package:heliolytics/app/data/models/api_key.dart';
+import 'dart:convert';
 
-/// A cloud API origin and phone key that passed validation.
+import 'package:crypto/crypto.dart';
+
+import 'package:heliolytics/app/data/models/api_key.dart';
+import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
+
+/// The Cloud API origin and phone key the app was built with, validated once
+/// at startup.
 class ApiConfig {
   const ApiConfig._(this.baseUrl, this.apiKey, this.origin, this.key);
 
@@ -22,4 +27,12 @@ class ApiConfig {
     final key = ApiKey.parsePhone(keyText);
     return ApiConfig._(baseUrl, keyText, origin, key);
   }
+
+  /// A placeholder for demo mode, where nothing leaves the phone.
+  factory ApiConfig.demo() =>
+      ApiConfig.parse('https://demo.invalid', '${ApiKey.phoneKid}.${'0' * 64}');
+
+  /// Origin plus a key fingerprint: the identity prepared bytes were signed
+  /// for. A different value means earlier bytes must not be sent.
+  String get destination => '$origin\n${sha256.convert(utf8.encode(apiKey))}';
 }

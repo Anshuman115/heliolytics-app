@@ -64,15 +64,12 @@ abstract final class StrapCopy {
 
   static const String details = 'Details';
   static const String retrySync = 'Retry sync';
-  static const String setUp = 'Set up';
   static const String statusAction = 'Status';
   static const String preparing = 'Preparing';
   static const String syncing = 'Syncing';
   static const String notUploaded = 'Not uploaded';
   static const String syncStoppedTitle = 'Sync stopped';
   static const String uploadWaitingTitle = 'Upload waiting';
-  static const String cloudApiNeeded = 'Cloud API needed';
-  static const String setUpCloudApi = 'Set up Cloud API.';
   static const String syncInterruptedTitle = 'Sync interrupted';
   static const String strapLostDuringSync = 'Strap lost during sync.';
   static const String syncFailedTitle = 'Sync failed';
@@ -81,11 +78,9 @@ abstract final class StrapCopy {
   static const String couldNotReadSettingsLine = 'Could not read settings.';
   static const String strapUnavailable = 'Strap unavailable';
   static const String collectionRunning = 'Collection already running.';
-  static const String cloudNotSetUp = 'Cloud not set up';
   static const String settingsUnavailable = 'Settings unavailable';
   static const String busy = 'Busy';
   static const String syncErrorStatus = 'Sync error';
-  static const String localDataSafe = 'Local data is safe.';
   static const String lastBatteryReading = 'Last battery reading.';
   static const String noNewExport = 'No new export yet.';
   static const String showingLastSettings = 'Showing last strap settings.';
@@ -123,7 +118,6 @@ abstract final class StrapCopy {
     StrapPageState.linkDropped || StrapPageState.syncFailed => syncErrorStatus,
     StrapPageState.uploadWaiting => syncedJustNow,
     StrapPageState.uploadComplete when kinds => syncedJustNow,
-    StrapPageState.cloudNotSet => cloudNotSetUp,
     StrapPageState.syncInterrupted => 'Disconnected',
     StrapPageState.settingsFailed => settingsUnavailable,
     StrapPageState.strapBusy => busy,
@@ -146,7 +140,7 @@ abstract final class StrapCopy {
   };
 
   /// The hand note for [state]; syncing counts the pulled per cent, or names
-  /// the kind being pulled. Null when Pen draws none.
+  /// the kind being pulled. Null when OpenPencil draws none.
   static String? note(
     StrapPageState state, {
     int progress = 0,
@@ -177,18 +171,16 @@ abstract final class StrapCopy {
     StrapPageState.keyRequired => 'key, then sync',
     StrapPageState.linkDropped => null,
     StrapPageState.uploadWaiting => 'safe on phone',
-    StrapPageState.cloudNotSet ||
     StrapPageState.syncInterrupted ||
     StrapPageState.syncFailed ||
     StrapPageState.strapBusy => 'sync paused',
     StrapPageState.settingsFailed => 'read again',
   };
 
-  /// The warning line under the hero's status row, when Pen draws one.
+  /// The warning line under the hero's status row, when OpenPencil draws one.
   static String? heroNote(StrapPageState state) => switch (state) {
     StrapPageState.syncError => syncFailedNote,
     StrapPageState.linkDropped => triesAgain,
-    StrapPageState.cloudNotSet => localDataSafe,
     StrapPageState.syncInterrupted => lastBatteryReading,
     StrapPageState.syncFailed => noNewExport,
     StrapPageState.settingsFailed => showingLastSettings,
@@ -223,7 +215,6 @@ abstract final class StrapCopy {
     StrapPageState.syncError || StrapPageState.linkDropped => retrySync,
     StrapPageState.keyRequired => 'Add key',
     StrapPageState.preparing => syncing,
-    StrapPageState.cloudNotSet => setUp,
     StrapPageState.syncInterrupted => reconnect,
     StrapPageState.syncFailed => retry,
     StrapPageState.settingsFailed => readAgain,
@@ -243,7 +234,6 @@ abstract final class StrapCopy {
 
   /// The states where the last run failed outside the upload.
   static bool isSyncFailure(StrapPageState state) => switch (state) {
-    StrapPageState.cloudNotSet ||
     StrapPageState.syncInterrupted ||
     StrapPageState.syncFailed ||
     StrapPageState.settingsFailed ||
@@ -255,7 +245,7 @@ abstract final class StrapCopy {
   static bool isSyncEntry(String label) =>
       label == syncDetailsEntry || label == syncProgressEntry;
 
-  /// The entry that opens the sync screen. Pen names the details once a run
+  /// The entry that opens the sync screen. OpenPencil names the details once a run
   /// has data to show, and the progress before the first one.
   static String syncEntry(StrapPageState state) => switch (state) {
     StrapPageState.connecting ||
@@ -273,7 +263,7 @@ abstract final class StrapCopy {
         StrapThresholdValue.failed => dash,
       };
 
-  /// The caption under the segment; null when Pen draws no caption row.
+  /// The caption under the segment; null when OpenPencil draws no caption row.
   static String? healthCaption(
     StrapPageState state,
     StrapHealthCaption caption,
@@ -311,15 +301,21 @@ abstract final class StrapCopy {
     _ => uploadFailed,
   };
 
+  /// `12m ago`, `3h ago` or `2d ago`; null under a minute.
+  static String? agoShort(Duration ago) {
+    final minutes = ago.inMinutes;
+    if (minutes < 1) return null;
+    if (minutes < 60) return '${minutes}m ago';
+    final hours = ago.inHours;
+    if (hours < 24) return '${hours}h ago';
+    return '${ago.inDays}d ago';
+  }
+
   /// `Synced 12m ago`, `Synced 3h ago`, `Synced just now`, or `Never synced`.
   static String synced(Duration? ago) {
     if (ago == null) return neverSynced;
-    final minutes = ago.inMinutes;
-    if (minutes < 1) return syncedJustNow;
-    if (minutes < 60) return 'Synced ${minutes}m ago';
-    final hours = ago.inHours;
-    if (hours < 24) return 'Synced ${hours}h ago';
-    return 'Synced ${ago.inDays}d ago';
+    final shown = agoShort(ago);
+    return shown == null ? syncedJustNow : 'Synced $shown';
   }
 
   /// `Off`, `80`, `85`, `90`: the threshold segment labels.

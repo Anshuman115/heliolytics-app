@@ -17,14 +17,14 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_controller.dart';
 import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_copy.dart';
 
-import '../../../../support/memory_store.dart';
+import '../../../../support/memory_settings.dart';
 
 class _MockProfile extends Mock implements ProfileService {}
 
 class _MockExports extends Mock implements ExportService {}
 
 BackupSettingsStorage _goodSettings() {
-  final storage = BackupSettingsStorage(MemoryStore());
+  final storage = BackupSettingsStorage(testSettings);
   storage
     ..daily.value = true
     ..folder.value = 'Documents/Heliolytics'
@@ -133,22 +133,6 @@ void main() {
 
     expect(controller.status.value, LoadStatus.failed);
     expect(controller.preferencesFailed, isTrue);
-    expect(controller.fixCount, 1);
-    expect(controller.pageState, SettingsHubPageState.warning);
-  });
-
-  test('a missing API configuration also counts as one fix', () async {
-    when(() => profile.fetchProfile()).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/profile',
-      ),
-    );
-    final controller = await newController();
-
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
     expect(controller.fixCount, 1);
     expect(controller.pageState, SettingsHubPageState.warning);
   });

@@ -11,8 +11,9 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -21,6 +22,8 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 
 /// The day the You page is opened on in the fixtures.
@@ -41,9 +44,9 @@ class YouMocks {
   final MockYourNormalService normal = MockYourNormalService();
   final MockNotesService notes = MockNotesService();
   final MockAuthKeyStorage auth = MockAuthKeyStorage();
-  final MockApiConfigStorage cloud = MockApiConfigStorage();
   final MockBandAlertsService bandAlerts = MockBandAlertsService();
   final MockBandSessionService band = MockBandSessionService();
+  final MockSyncOrchestratorService sync = MockSyncOrchestratorService();
 }
 
 class MockProfileService extends Mock
@@ -64,8 +67,6 @@ class MockNotesService extends Mock
 
 class MockAuthKeyStorage extends Mock implements AuthKeyStorage {}
 
-class MockApiConfigStorage extends Mock implements ApiConfigStorage {}
-
 class MockBandAlertsService extends Mock
     with _ServiceLifecycle
     implements BandAlertsService {}
@@ -73,6 +74,10 @@ class MockBandAlertsService extends Mock
 class MockBandSessionService extends Mock
     with _ServiceLifecycle
     implements BandSessionService {}
+
+class MockSyncOrchestratorService extends Mock
+    with _ServiceLifecycle
+    implements SyncOrchestratorService {}
 
 DayMetric youDay(
   String dayKey, {
@@ -205,7 +210,7 @@ const BandAlertsState youAlertsSetupState = BandAlertsState(
   isLoading: false,
 );
 
-/// One Pen state of the You page over mock services.
+/// One OpenPencil state of the You page over mock services.
 class YouFixture {
   YouFixture({
     List<DayMetric>? days,
@@ -214,12 +219,13 @@ class YouFixture {
     this.band = youAlertsForwardingState,
     this.session = const BandSessionSnapshot(),
     this.phase,
-    this.cloudConfigured = true,
     this.authKeySaved = true,
     this.recordsFailure,
     this.recordsPending = false,
     this.syncedAgo,
     this.profileFails = false,
+    this.profileFailure = ApiFailureType.serverError,
+    this.savedCopy = false,
     this.normalFails = false,
     this.notesFails = false,
     this.deviceFails = false,
@@ -227,9 +233,17 @@ class YouFixture {
        profile = profile ?? youProfileDetails(),
        normal = normal ?? youNormalDetails();
 
-  /// The full page Pen draws with everything present.
+  /// The full page OpenPencil draws with everything present.
   factory YouFixture.loaded({Duration? syncedAgo}) =>
       YouFixture(syncedAgo: syncedAgo);
+
+  /// The reads are saved copies: the phone could not reach the server.
+  factory YouFixture.offline({Duration? syncedAgo}) =>
+      YouFixture(savedCopy: true, syncedAgo: syncedAgo);
+
+  /// The profile read failed; every other read answers.
+  factory YouFixture.profileFailed({Duration? syncedAgo}) =>
+      YouFixture(profileFails: true, syncedAgo: syncedAgo);
 
   /// Fewer than [YouController.recordMinDays] days carry a card value.
   factory YouFixture.noRecords({Duration? syncedAgo}) =>
@@ -269,10 +283,6 @@ class YouFixture {
   factory YouFixture.bandDisconnected({Duration? syncedAgo}) =>
       YouFixture(band: youAlertsAwayState, syncedAgo: syncedAgo);
 
-  /// No cloud origin and key.
-  factory YouFixture.cloudMissing({Duration? syncedAgo}) =>
-      YouFixture(cloudConfigured: false, syncedAgo: syncedAgo);
-
   /// No strap auth key on the phone.
   factory YouFixture.keyMissing({Duration? syncedAgo}) =>
       YouFixture(authKeySaved: false, syncedAgo: syncedAgo);
@@ -283,35 +293,54 @@ class YouFixture {
   final BandAlertsState band;
   final BandSessionSnapshot session;
   final BandConnectPhase? phase;
-  bool cloudConfigured;
   final bool authKeySaved;
   final ApiFailureType? recordsFailure;
   final bool recordsPending;
 
   /// Ages the last sync by this much from the clock, so a capture draws the
-  /// relative line Pen draws, e.g. `Synced 12m ago`.
+  /// relative line OpenPencil draws, e.g. `Synced 12m ago`.
   final Duration? syncedAgo;
   final bool profileFails;
+
+  /// How the profile read fails when [profileFails] is set.
+  final ApiFailureType profileFailure;
+
+  /// The reads are saved copies: the phone could not reach the server.
+  final bool savedCopy;
   final bool normalFails;
   final bool notesFails;
   final bool deviceFails;
 
   final YouMocks mocks = YouMocks();
-  final StreamController<void> configChanges =
-      StreamController<void>.broadcast();
+  final ConnectivityState connectivity = ConnectivityState();
+
+  /// The sync run the controller follows; a test moves it to end a run.
+  final Rx<SyncRunSnapshot> run = Rx<SyncRunSnapshot>(const SyncRunSnapshot());
+
+  /// The day key the controller listens to; a test moves [clock] and calls its
+  /// `refresh` to cross midnight.
+  DateTime clock = dayKeyToDate(youTodayKey);
+  late final TodayDayKeyService dayKeyService = TodayDayKeyService(
+    now: () => clock,
+  );
 
   YouController build({String todayKey = youTodayKey}) {
+    clock = dayKeyToDate(todayKey);
     _stub();
+    if (savedCopy) {
+      connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
+    }
     return YouController(
-      todayKey: todayKey,
+      dayKey: dayKeyService,
       profile: mocks.profile,
       metrics: mocks.metrics,
       normal: mocks.normal,
       notes: mocks.notes,
       auth: mocks.auth,
-      cloud: mocks.cloud,
+      connectivity: connectivity,
       bandAlerts: mocks.bandAlerts,
       band: mocks.band,
+      sync: mocks.sync,
     );
   }
 
@@ -321,8 +350,8 @@ class YouFixture {
   void _stub() {
     when(() => mocks.profile.fetchProfile()).thenAnswer((_) async {
       if (profileFails) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
+        throw ApiException(
+          type: profileFailure,
           path: ProfileService.profilePath,
         );
       }
@@ -384,11 +413,6 @@ class YouFixture {
       _failDevice();
       return authKeySaved;
     });
-    when(() => mocks.cloud.isConfigured()).thenAnswer((_) async {
-      _failDevice();
-      return cloudConfigured;
-    });
-    when(() => mocks.cloud.changes).thenAnswer((_) => configChanges.stream);
     when(() => mocks.bandAlerts.alerts).thenReturn(Rx<BandAlertsState>(band));
     when(
       () => mocks.band.snapshot,
@@ -396,6 +420,7 @@ class YouFixture {
     when(
       () => mocks.band.connectPhase,
     ).thenReturn(Rx<BandConnectPhase?>(phase));
+    when(() => mocks.sync.run).thenReturn(run);
   }
 
   void _failDevice() {

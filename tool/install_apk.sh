@@ -3,7 +3,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APK="build/app/outputs/flutter-apk/app-profile.apk"
-PKG="com.heliolytics.heliolytics"
 
 if [[ ! -f "$APK" ]]; then
   echo "Missing $APK -- run ./tool/build_apk.sh first."
@@ -16,10 +15,6 @@ if ! adb devices | grep -q 'device$'; then
   exit 1
 fi
 
-echo "Uninstalling old $PKG (ignores error if not installed)..."
-adb uninstall "$PKG" >/dev/null 2>&1 || true
-
 echo "Installing $APK..."
-adb install "$APK"
-
+adb install -r "$APK"
 echo "Done."

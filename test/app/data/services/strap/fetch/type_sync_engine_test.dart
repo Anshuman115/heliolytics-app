@@ -116,6 +116,40 @@ void main() {
       });
     });
 
+    test('each round reports the cursor it starts from', () {
+      fakeAsync((async) {
+        final engine = newEngine();
+        final cursors = <DateTime>[];
+        final fetched = _capture(
+          engine.fetchType(
+            0x01,
+            since,
+            timeout: const Duration(hours: 1),
+            onRound: cursors.add,
+          ),
+        );
+        final page = List.filled(12, 1);
+        var cursor = since;
+        for (var round = 0; round < 3; round++) {
+          engine.onControl(_startReply(expected: 1, start: cursor));
+          engine.onData(Uint8List.fromList([0, ...page]));
+          engine.onControl(_completion(page));
+          async.elapse(_window);
+          engine.onControl(_ackReply);
+          cursor = cursor.add(const Duration(minutes: 3));
+        }
+        engine.onControl(_startReply(expected: 0, start: cursor));
+        async.flushMicrotasks();
+
+        expect(fetched()!.outcome, TypeFetchOutcome.complete);
+        expect(cursors, hasLength(4));
+        expect(cursors.first, since);
+        for (var i = 1; i < cursors.length; i++) {
+          expect(cursors[i].isAfter(cursors[i - 1]), isTrue);
+        }
+      });
+    });
+
     test('a page whose next START is 10 s before now still continues', () {
       fakeAsync((async) {
         final writes = <List<int>>[];

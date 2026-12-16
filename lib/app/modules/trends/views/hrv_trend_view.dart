@@ -14,7 +14,7 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
-/// The height the Pen gives a hand note line, kept when the server has no
+/// The height the OpenPencil gives a hand note line, kept when the server has no
 /// line so the chart below stays in place.
 const double _noteSpace = 28;
 
@@ -239,14 +239,10 @@ class HrvTrendView extends StatelessWidget {
       spacing: TdSize.sp10,
       children: [
         _measurePills(context),
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp16,
             horizontal: TdSize.sp20,
-          ),
-          decoration: BoxDecoration(
-            color: td.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

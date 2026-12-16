@@ -16,10 +16,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 /// The tab keeps its own tagged controller so a Today page opened later never
 /// picks it up.
 class TodayTabView extends StatefulWidget {
-  const TodayTabView({super.key, this.onOpenSettings, this.onOpenActivity});
-
-  /// The shell's way into Cloud API settings: the You tab.
-  final VoidCallback? onOpenSettings;
+  const TodayTabView({super.key, this.onOpenActivity});
 
   /// The way to start a workout from an empty day: the sport chooser.
   final VoidCallback? onOpenActivity;
@@ -65,7 +62,6 @@ class _TodayTabViewState extends State<TodayTabView> {
   @override
   Widget build(BuildContext context) => TodayView(
     tag: _tag,
-    onOpenSettings: widget.onOpenSettings,
     onOpenActivity: widget.onOpenActivity,
     onEdit: () => Get.toNamed<void>(
       Routes.editToday,

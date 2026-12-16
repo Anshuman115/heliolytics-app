@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 
-/// Every word and number format on the Recovery contributors row. Pen's
+/// Every word and number format on the Recovery contributors row. OpenPencil's
 /// frames for `health-metrics/recovery-contributors` carry the text; the
 /// controller carries the values and the rules.
 abstract final class RecoveryContributorsCopy {
@@ -49,7 +49,7 @@ abstract final class RecoveryContributorsCopy {
   static String relatedLabel(String name) =>
       name == 'sleep' ? 'Sleep' : label(name);
 
-  /// The effect word Pen prints under the label; null draws no caption.
+  /// The effect word OpenPencil prints under the label; null draws no caption.
   static String? effect(ContributorEffect? effect) => switch (effect) {
     ContributorEffect.helping => 'Helping',
     ContributorEffect.normal => 'Your normal',
@@ -108,7 +108,7 @@ abstract final class RecoveryContributorsCopy {
     return value.toStringAsFixed(1);
   }
 
-  /// `+0.1`, `−0.2`: the sign Pen keeps on a temperature.
+  /// `+0.1`, `−0.2`: the sign OpenPencil keeps on a temperature.
   static String _signedNumber(double value) {
     final magnitude = number(value.abs());
     final sign = value < 0 ? '\u2212' : '+';

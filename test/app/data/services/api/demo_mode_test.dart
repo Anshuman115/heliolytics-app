@@ -2,17 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show FlutterError;
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import '../../../../support/memory_asset_bundle.dart';
+import '../../../../support/test_api_config.dart';
 
 const _demoAsset = 'assets/fixtures/demo/daily-metrics.json';
 const _routeAsset = 'assets/fixtures/routes/daily-metrics.json';
@@ -129,10 +127,7 @@ void main() {
       final service = _demoService({});
 
       final request = await service.buildJsonPut('/api/profile', {'a': 1});
-      final response = await service.send(
-        request,
-        await service.requireApiKey(),
-      );
+      final response = await service.send(request);
 
       expect(response.statusCode, 200);
     });
@@ -144,35 +139,8 @@ void main() {
 ApiService _demoService(Map<String, String> assets) {
   final dio = Dio();
   DioAdapter(dio: dio);
-  return ApiService(ApiConfigStorage(_MemoryStore()), dio: dio)
+  return ApiService(testApiConfig, dio: dio)
     ..demo = true
-    ..fixtures = FixtureStore(bundle: _MemoryBundle(assets));
+    ..fixtures = FixtureStore(bundle: MemoryAssetBundle(assets));
 }
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this._values);
-
-  final Map<String, String> _values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = _values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  final Map<String, String> values = {};
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-}

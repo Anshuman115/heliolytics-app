@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
@@ -21,30 +22,22 @@ class BodySpotCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     if (readings.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.symmetric(
+      return const TdCard(
+        padding: EdgeInsets.symmetric(
           horizontal: TdSize.sp20,
           vertical: TdSize.sp6,
         ),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
-        ),
-        child: const _Row(
+        child: _Row(
           icon: TdIcons.heart,
           title: BodyCopy.spotReadingsShort,
           value: BodyCopy.noneToday,
         ),
       );
     }
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
         vertical: TdSize.sp18,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

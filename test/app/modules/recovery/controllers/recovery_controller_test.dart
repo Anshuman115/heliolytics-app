@@ -9,14 +9,13 @@ import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/recovery_baseline.dart';
 import 'package:heliolytics/app/data/models/strap_readiness.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
 
 import '../recovery_test_support.dart';
+import '../../../../support/test_api_config.dart';
 
 class _MockDailyMetricsService extends Mock implements DailyMetricsService {}
 
@@ -103,7 +102,7 @@ void main() {
   RecoveryController newController() =>
       RecoveryController(service, notes: notes, dayKey: _dayKey);
 
-  group('Pen states', () {
+  group('OpenPencil states', () {
     test('both: our score and the strap estimate are shown apart', () async {
       when(() => service.fetchDay(_dayKey)).thenAnswer((_) async => _day());
       final controller = newController();
@@ -351,16 +350,6 @@ void main() {
       expect(controller.score, isNull);
       expect(controller.contributors, isEmpty);
     });
-
-    test('missing API settings give the error state', () async {
-      when(() => service.fetchDay(_dayKey)).thenThrow(const ApiNotConfigured());
-      final controller = newController();
-
-      await controller.load();
-
-      expect(controller.status.value, LoadStatus.notConfigured);
-      expect(controller.state, RecoveryState.error);
-    });
   });
 
   test('a missing contributor input keeps its row in place', () async {
@@ -411,7 +400,7 @@ void main() {
     ]);
   });
 
-  test('held-back chips come in Pen order whatever order is served', () async {
+  test('held-back chips come in OpenPencil order whatever order is served', () async {
     when(() => service.fetchDay(_dayKey)).thenAnswer(
       (_) async => _day(
         contributors: const [
@@ -511,7 +500,7 @@ void main() {
 
   group('demo data', () {
     test('the bundled demo day parses through the real service', () async {
-      final demo = DailyMetricsService(ApiConfigStorage(_MemoryStore()))
+      final demo = DailyMetricsService(testApiConfig)
         ..demo = true;
       final controller = RecoveryController(demo, notes: notes);
 
@@ -524,17 +513,4 @@ void main() {
       expect(controller.contributors, hasLength(4));
     });
   });
-}
-
-class _MemoryStore implements AuthKeyStore {
-  final Map<String, String> values = {};
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

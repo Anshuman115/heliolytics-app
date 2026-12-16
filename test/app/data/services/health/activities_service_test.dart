@@ -1,16 +1,15 @@
 import 'dart:convert';
 
+import '../../../../support/memory_asset_bundle.dart';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show FlutterError;
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 
@@ -169,7 +168,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
+          bundle: MemoryAssetBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
         );
 
       final detail = await service.fetchDetail('act_01J');
@@ -182,12 +181,12 @@ void main() {
       final mocked = _mockDio();
       mocked.adapter.onGet(_detailRoute, (server) {
         server.reply(404, {
-          'error': {'code': 'not_found', 'message': 'no such workout'},
+          'error': {'code': 'workout_not_found', 'message': 'no such workout'},
         });
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
+          bundle: MemoryAssetBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
         );
 
       await expectLater(
@@ -367,7 +366,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
+          bundle: MemoryAssetBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
         );
 
       await expectLater(
@@ -426,24 +425,7 @@ const Map<String, dynamic> _detailJson = {
   ],
 };
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this._values);
-
-  final Map<String, String> _values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = _values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
-
-ApiConfigStorage _config() => ApiConfigStorage(
-  _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-);
+ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
 
 RequestSigner _fixedSigner() => RequestSigner(
   now: () => 1760000000,
@@ -461,18 +443,3 @@ _MockedDio _mockDio() {
 
 ActivitiesService _service(Dio dio) =>
     ActivitiesService(_config(), dio: dio, signer: _fixedSigner());
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-}

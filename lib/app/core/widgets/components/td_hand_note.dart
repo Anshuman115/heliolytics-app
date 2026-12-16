@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
-/// One handwritten note line: the Pen `$font-hand` line for a page row, sent
+/// One handwritten note line: the OpenPencil `$font-hand` line for a page row, sent
 /// by the server as text.
 ///
-/// Pen draws notes at five sizes: `$fs-hand` on most rows, `$fs-h2` on the
+/// OpenPencil draws notes at five sizes: `$fs-hand` on most rows, `$fs-h2` on the
 /// strap row, `$fs-h3` on the trends metric frames, the smaller
 /// `$fs-value-lg` on day-detail rows and `$fs-title` on card feet.
 enum TdHandNoteSize { regular, h2, h3, compact, title }

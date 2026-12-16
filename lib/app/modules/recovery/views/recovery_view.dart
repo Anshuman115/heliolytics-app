@@ -19,7 +19,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 class RecoveryView extends GetView<RecoveryController> {
   const RecoveryView({super.key, this.showStrap = true});
 
-  /// Whether the Strap's read block is part of the page. The Pen frames of
+  /// Whether the Strap's read block is part of the page. The OpenPencil frames of
   /// `day-details/t3-recovery` crop the block out, so their captures pass
   /// false; the running screen keeps the block.
   final bool showStrap;
@@ -29,13 +29,41 @@ class RecoveryView extends GetView<RecoveryController> {
   @override
   Widget build(BuildContext context) {
     return TdScreen(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: TdSize.sp10,
-        children: [
-          _BackBar(title: _title, dayKey: controller.dayKey),
-          ..._body(context, controller),
-        ],
+      child: Obx(
+        () => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: TdSize.sp10,
+          children: [
+            TdBackBar(
+              title: _title,
+              actions: [
+                TdIconButton(icon: TdIcons.calendar, onPressed: () {}),
+                TdIconButton(icon: TdIcons.info, onPressed: () {}),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Get.toNamed<void>(
+                    Routes.recoveryContributors(controller.dayKey),
+                  ),
+                  child: Container(
+                    width: TdSize.sp32,
+                    height: TdSize.sp32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: context.td.card,
+                      borderRadius: BorderRadius.circular(TdSize.rXl),
+                    ),
+                    child: Icon(
+                      TdIcons.listFilter,
+                      size: TdSize.sp16,
+                      color: context.td.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            ..._body(context, controller),
+          ],
+        ),
       ),
     );
   }
@@ -170,62 +198,6 @@ TextStyle _sans({
   height: height,
 );
 
-/// The page title bar: back, the screen name, and this day's entries.
-class _BackBar extends StatelessWidget {
-  const _BackBar({required this.title, required this.dayKey});
-
-  final String title;
-  final String dayKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: () => Get.back()),
-          const SizedBox(width: TdSize.sp10),
-          Expanded(
-            child: Text(
-              title,
-              style: _sans(
-                size: TdSize.fsTitle,
-                weight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ),
-          TdIconButton(icon: TdIcons.calendar, onPressed: () {}),
-          const SizedBox(width: TdSize.sp10),
-          TdIconButton(icon: TdIcons.info, onPressed: () {}),
-          const SizedBox(width: TdSize.sp10),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Get.toNamed<void>(Routes.recoveryContributors(dayKey)),
-            child: Container(
-              width: TdSize.sp32,
-              height: TdSize.sp32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: td.card,
-                borderRadius: BorderRadius.circular(TdSize.rXl),
-              ),
-              child: Icon(TdIcons.listFilter, size: TdSize.sp16, color: td.ink),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// A card surface of the page: the card fill, the card radius and its padding.
 class _Card extends StatelessWidget {
   const _Card({required this.children, this.gap = TdSize.sp4});
@@ -235,14 +207,10 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -311,7 +279,7 @@ class _HeroCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Pen centres the font's natural line inside the 86 px line
+              // OpenPencil centres the font's natural line inside the 86 px line
               // box; Flutter would scale it, so keep natural metrics and
               // centre them in the box here.
               SizedBox(
@@ -872,7 +840,7 @@ class _StatusCard extends StatelessWidget {
 
   final String text;
 
-  /// The contributors holding the day back, in Pen order; empty draws none.
+  /// The contributors holding the day back, in OpenPencil order; empty draws none.
   final List<String> flags;
 
   @override
@@ -1088,7 +1056,7 @@ class _DashedRow extends StatelessWidget {
   }
 }
 
-/// A state note line under a card, right aligned as in Pen.
+/// A state note line under a card, right aligned as in OpenPencil.
 class _HandNoteRow extends StatelessWidget {
   const _HandNoteRow(this.text);
 

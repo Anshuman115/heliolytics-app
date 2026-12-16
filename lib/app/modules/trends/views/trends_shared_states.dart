@@ -23,7 +23,7 @@ enum TrendsSharedDayKind {
   noDayData,
 }
 
-/// The shared body sections of the Trends page. The Pen draws one row of
+/// The shared body sections of the Trends page. The OpenPencil draws one row of
 /// frames used by every metric: the day states, the range states and the
 /// page states.
 class TrendsSharedStateBody extends StatelessWidget {
@@ -36,7 +36,6 @@ class TrendsSharedStateBody extends StatelessWidget {
   static bool handles(TrendsScreenState state) => switch (state) {
     TrendsScreenState.loading ||
     TrendsScreenState.failed ||
-    TrendsScreenState.notConfigured ||
     TrendsScreenState.noDayData ||
     TrendsScreenState.dayNoReading ||
     TrendsScreenState.daySummaryOnly ||
@@ -53,8 +52,7 @@ class TrendsSharedStateBody extends StatelessWidget {
     return switch (controller.screenState) {
       TrendsScreenState.loading ||
       TrendsScreenState.trendLoading => const _SkeletonBody(),
-      TrendsScreenState.failed ||
-      TrendsScreenState.notConfigured => _pageError(context),
+      TrendsScreenState.failed => _pageError(context),
       TrendsScreenState.trendError => _trendError(context),
       TrendsScreenState.trendEmpty => _trendEmpty(context),
       TrendsScreenState.noDayData => _day(TrendsSharedDayKind.noDayData),
@@ -155,31 +153,12 @@ class TrendsMetricSwitcherSkeleton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _Block(width: 28, height: 28),
-          _Block(width: 80),
-          _Block(width: 96),
-          _Block(width: 70),
-          _Block(width: 28, height: 28),
+          TdSkeleton(width: 28, height: 28, radius: TdSize.r8),
+          TdSkeleton(width: 80, height: 30, radius: TdSize.r8),
+          TdSkeleton(width: 96, height: 30, radius: TdSize.r8),
+          TdSkeleton(width: 70, height: 30, radius: TdSize.r8),
+          TdSkeleton(width: 28, height: 28, radius: TdSize.r8),
         ],
-      ),
-    );
-  }
-}
-
-class _Block extends StatelessWidget {
-  const _Block({required this.width, this.height = 30});
-
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.r8),
       ),
     );
   }
@@ -203,14 +182,10 @@ class _SkeletonBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp16,
             horizontal: TdSize.sp20,
-          ),
-          decoration: BoxDecoration(
-            color: td.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -235,14 +210,10 @@ class _SkeletonBody extends StatelessWidget {
             ],
           ),
         ),
-        Container(
+        TdCard(
           padding: const EdgeInsets.symmetric(
             vertical: TdSize.sp16,
             horizontal: TdSize.sp20,
-          ),
-          decoration: BoxDecoration(
-            color: td.card,
-            borderRadius: BorderRadius.circular(TdSize.rCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -330,14 +301,10 @@ class _DayCard extends StatelessWidget {
         kind == TrendsSharedDayKind.dayNoReading ||
         kind == TrendsSharedDayKind.noDayData;
     final (pill, muted) = _pillFor(kind);
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -461,14 +428,10 @@ class _MinuteCard extends StatelessWidget {
       (TrendsCopy.min, filled ? _statText(metric, summary?.min) : '—'),
       (TrendsCopy.max, filled ? _statText(metric, summary?.max) : '—'),
     ];
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -589,14 +552,10 @@ class _TrendCard extends StatelessWidget {
     final td = context.td;
     final label = TrendsCopy.metricLabel(controller.metric.value);
     final period = controller.period.value;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -727,17 +686,13 @@ class TrendsMetricInfoSheet extends StatelessWidget {
         ),
         Align(
           alignment: Alignment.bottomCenter,
-          child: Container(
+          child: TdCard(
             height: 308,
             padding: const EdgeInsets.fromLTRB(
               TdSize.sp20,
               TdSize.sp12,
               TdSize.sp20,
               TdSize.sp20,
-            ),
-            decoration: BoxDecoration(
-              color: td.card,
-              borderRadius: BorderRadius.circular(TdSize.rCard),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

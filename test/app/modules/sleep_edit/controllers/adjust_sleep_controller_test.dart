@@ -270,18 +270,6 @@ void main() {
     expect(adjust.status.value, LoadStatus.failed);
   });
 
-  test('an unconfigured read is the error state', () async {
-    when(
-      () => sleep.fetchTimes(sleepEditId),
-    ).thenAnswer((_) async => throw const ApiNotConfigured());
-    final adjust = controller();
-
-    await adjust.load();
-
-    expect(adjust.pageState, AdjustSleepPageState.error);
-    expect(adjust.status.value, LoadStatus.notConfigured);
-  });
-
   test('a route without an id is the error state', () async {
     final adjust = controller(id: null);
 

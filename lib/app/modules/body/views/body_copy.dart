@@ -57,7 +57,6 @@ abstract final class BodyCopy {
   static const String couldNotLoad = 'Could not load';
   static const String bodyDidNotArrive = "Body data didn't arrive.";
   static const String retry = 'Retry';
-  static const String cloudApiSettings = 'Cloud API settings';
 
   static const String loading = 'Loading';
   static const String linking = 'Linking';

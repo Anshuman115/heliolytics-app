@@ -7,7 +7,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/strap_proximity.dart';
 
-/// The Find strap states drawn in Pen.
+/// The Find strap states drawn in OpenPencil.
 enum FindStrapState { scanning, scanningAgain, results, noneFound, scanFailed }
 
 /// One advertised device, with the rules the list draws from its address.
@@ -43,7 +43,7 @@ class FindStrapController extends GetxController {
 
   final BandSessionService _band;
 
-  /// A name containing this marks the strap; Pen badges it `STRAP`.
+  /// A name containing this marks the strap; OpenPencil badges it `STRAP`.
   static const String _strapNameMark = 'helio';
 
   final state = FindStrapState.scanning.obs;
@@ -89,7 +89,7 @@ class FindStrapController extends GetxController {
   }
 
   /// Runs one discovery window. Results of the previous window stay on screen
-  /// while a rescan runs, as Pen draws them.
+  /// while a rescan runs, as OpenPencil draws them.
   Future<void> scan() async {
     if (_scanning) return;
     _scanning = true;

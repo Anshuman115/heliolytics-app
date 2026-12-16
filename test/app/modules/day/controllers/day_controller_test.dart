@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart' hide Response;
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -14,17 +15,17 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
+import '../../../../support/test_api_config.dart';
 
 const _today = '2026-11-30';
 const _past = '2026-11-28';
@@ -43,7 +44,7 @@ class _MockActivities extends Mock implements ActivitiesService {}
 
 class _MockSeries extends Mock implements MetricSeriesService {}
 
-class _MockProfileStorage extends Mock implements UserProfileStorage {}
+class _MockProfileService extends Mock implements ProfileService {}
 
 class _MockAuthStorage extends Mock implements AuthKeyStorage {}
 
@@ -53,7 +54,8 @@ class _Mocks {
   final _MockDailyMetrics metrics = _MockDailyMetrics();
   final _MockActivities activitiesService = _MockActivities();
   final _MockSeries series = _MockSeries();
-  final _MockProfileStorage profileStorage = _MockProfileStorage();
+  final _MockProfileService profileStorage = _MockProfileService();
+  final RxBool phoneCopy = false.obs;
   final _MockAuthStorage authStorage = _MockAuthStorage();
   final _MockNotes notesService = _MockNotes();
 
@@ -80,7 +82,10 @@ class _Mocks {
       () => activitiesService.fetchDay(dayKey),
     ).thenAnswer((_) async => dayActivities);
     final resolved = noProfile ? null : (profile ?? _completeProfile);
-    when(() => profileStorage.readProfile()).thenAnswer((_) async => resolved);
+    when(() => profileStorage.showingPhoneCopy).thenReturn(phoneCopy);
+    when(
+      () => profileStorage.fetchProfile(),
+    ).thenAnswer((_) async => _details(resolved));
     when(() => authStorage.readBattery()).thenAnswer((_) async => battery);
   }
 
@@ -208,6 +213,23 @@ List<ActivityMetric> _pastActivities() => [
 
 void main() {
   group('DayController states', () {
+    test('the phone profile copy shows the offline status', () async {
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      mocks.phoneCopy.value = true;
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.pageState, DayPageState.loaded);
+      expect(controller.statusKind, DayStatusKind.offline);
+    });
+
     test('loaded: today with every value', () async {
       final mocks = _Mocks();
       mocks.stub(
@@ -437,10 +459,7 @@ void main() {
     test('a trend when two days in the week have a load', () async {
       final mocks = _Mocks();
       final days = _days(_today, selectedLoad: 12.4, previousLoad: null);
-      days[29] = DayMetric(
-        dayKey: shiftDayKey(_today, -1),
-        trainingLoad: 9.5,
-      );
+      days[29] = DayMetric(dayKey: shiftDayKey(_today, -1), trainingLoad: 9.5);
       mocks.stub(
         dayKey: _today,
         days: days,
@@ -505,28 +524,6 @@ void main() {
       expect(controller.statusKind, DayStatusKind.offline);
     });
 
-    test('a not-configured service is the not-configured state', () async {
-      final mocks = _Mocks();
-      when(
-        () => mocks.metrics.fetchRange(
-          from: shiftDayKey(_today, -30),
-          to: _today,
-        ),
-      ).thenThrow(
-        const ApiException(
-          type: ApiFailureType.notConfigured,
-          path: '/api/daily-metrics',
-        ),
-      );
-      final controller = mocks.controller(dayKey: _today, now: _now);
-
-      await controller.load();
-
-      expect(controller.status.value, LoadStatus.notConfigured);
-      expect(controller.pageState, DayPageState.error);
-      expect(controller.statusKind, DayStatusKind.offline);
-    });
-
     test('loading until the request answers', () async {
       final mocks = _Mocks();
       final range = Completer<List<DayMetric>>();
@@ -543,8 +540,11 @@ void main() {
         () => mocks.activitiesService.fetchDay(_today),
       ).thenAnswer((_) async => const []);
       when(
-        () => mocks.profileStorage.readProfile(),
-      ).thenAnswer((_) async => _completeProfile);
+        () => mocks.profileStorage.showingPhoneCopy,
+      ).thenReturn(mocks.phoneCopy);
+      when(
+        () => mocks.profileStorage.fetchProfile(),
+      ).thenAnswer((_) async => _details(_completeProfile));
       when(() => mocks.authStorage.readBattery()).thenAnswer((_) async => 84);
       when(
         () => mocks.notesService.fetchDay(_today),
@@ -583,7 +583,7 @@ void main() {
 
   group('demo data', () {
     test('metrics-hr demo file parses through the real service', () async {
-      final service = MetricSeriesService(ApiConfigStorage(_MemoryStore()))
+      final service = MetricSeriesService(testApiConfig)
         ..demo = true
         ..fixtures = _demoBundle('metrics-hr');
 
@@ -594,7 +594,7 @@ void main() {
     });
 
     test('activities demo file parses through the real service', () async {
-      final service = ActivitiesService(ApiConfigStorage(_MemoryStore()))
+      final service = ActivitiesService(testApiConfig)
         ..demo = true
         ..fixtures = _demoBundle('activities');
 
@@ -608,21 +608,24 @@ void main() {
     test('demo files show the loaded state', () async {
       final mocks = _Mocks();
       when(
-        () => mocks.profileStorage.readProfile(),
-      ).thenAnswer((_) async => _completeProfile);
+        () => mocks.profileStorage.showingPhoneCopy,
+      ).thenReturn(mocks.phoneCopy);
+      when(
+        () => mocks.profileStorage.fetchProfile(),
+      ).thenAnswer((_) async => _details(_completeProfile));
       when(() => mocks.authStorage.readBattery()).thenAnswer((_) async => 84);
       when(
         () => mocks.notesService.fetchDay(todayDayKey()),
       ).thenAnswer((_) async => DayNotes(dayKey: todayDayKey()));
       final controller = DayController(
         dayKey: todayDayKey(),
-        metrics: DailyMetricsService(ApiConfigStorage(_MemoryStore()))
+        metrics: DailyMetricsService(testApiConfig)
           ..demo = true
           ..fixtures = _demoBundle('daily-metrics'),
-        activities: ActivitiesService(ApiConfigStorage(_MemoryStore()))
+        activities: ActivitiesService(testApiConfig)
           ..demo = true
           ..fixtures = _demoBundle('activities'),
-        series: MetricSeriesService(ApiConfigStorage(_MemoryStore()))
+        series: MetricSeriesService(testApiConfig)
           ..demo = true
           ..fixtures = _demoBundle('metrics-hr'),
         profile: mocks.profileStorage,
@@ -669,15 +672,10 @@ class _MemoryBundle extends CachingAssetBundle {
   }
 }
 
-class _MemoryStore implements AuthKeyStore {
-  final Map<String, String> values = {};
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-}
+UserProfileDetails _details(UserProfile? profile) => UserProfileDetails(
+  name: profile?.name,
+  birthDate: profile?.birthDate,
+  sex: profile?.sex,
+  heightCm: profile?.heightCm,
+  weightKg: profile?.weightKg,
+);

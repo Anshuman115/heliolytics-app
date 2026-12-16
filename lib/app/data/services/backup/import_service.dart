@@ -31,7 +31,7 @@ class ImportService extends ApiService {
         );
         return decodeJsonObject(
           path,
-          await send(request, await requireApiKey()),
+          await send(request),
         );
       },
     );

@@ -34,7 +34,7 @@ class TdAreaRow extends StatelessWidget {
 
   final bool loading;
 
-  /// The loading skeleton's width, read off the Pen row.
+  /// The loading skeleton's width, read off the OpenPencil row.
   final double skeletonWidth;
 
   /// Draws the tile in the accent colour with the summary in `acx`.

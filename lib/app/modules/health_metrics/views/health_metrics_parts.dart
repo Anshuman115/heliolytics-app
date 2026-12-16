@@ -6,10 +6,12 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/app/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
@@ -69,7 +71,7 @@ class HealthMetricsShell extends StatelessWidget {
   }
 }
 
-/// The three metric chips Pen draws between two 28 px arrows. The neighbours
+/// The three metric chips OpenPencil draws between two 28 px arrows. The neighbours
 /// belong to rows this ticket does not build, so both arrows stay inert.
 class MetricSwitcher extends StatelessWidget {
   const MetricSwitcher({super.key, required this.labels});
@@ -278,7 +280,7 @@ class HealthMetricsHero extends StatelessWidget {
   /// of layout callbacks for the screen's intrinsic measurement.
   final bool measure;
 
-  /// The two number sizes Pen picks: the display size while the number and
+  /// The two number sizes OpenPencil picks: the display size while the number and
   /// its pill fit the 328 px row, the smaller one when they would not.
   static const double _bigValue = TdSize.fsDisplay;
   static const double _smallValue = TdSize.fsNum68;
@@ -356,7 +358,7 @@ class HealthMetricsHero extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           spacing: TdSize.sp5,
           children: [
-            // Pen hangs the digits just under the box top; the font metrics
+            // OpenPencil hangs the digits just under the box top; the font metrics
             // here sit a little higher.
             Transform.translate(
               offset: Offset(0, size * _numberDrop),
@@ -395,7 +397,7 @@ class HealthMetricsHero extends StatelessWidget {
     ),
   );
 
-  /// Pen tracks the big number tight; the fit check measures that width.
+  /// OpenPencil tracks the big number tight; the fit check measures that width.
   static const double _numberTracking = -4;
 
   /// The page's left and right padding, taken out of the screen width.
@@ -473,7 +475,7 @@ class _DashedNumber extends StatelessWidget {
   }
 }
 
-/// The chip beside a metric number, in the Pen's 31 px height.
+/// The chip beside a metric number, in the OpenPencil's 31 px height.
 class MetricPill extends StatelessWidget {
   const MetricPill({super.key, required this.chip});
 
@@ -515,14 +517,10 @@ class MetricDotsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -612,14 +610,10 @@ class HealthMetricsBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.all(
         TdSize.sp12,
       ).copyWith(right: TdSize.sp14, left: TdSize.sp14),
-      decoration: BoxDecoration(
-        color: failed ? td.ac : td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Row(
         spacing: TdSize.sp12,
         children: [
@@ -715,7 +709,7 @@ class HealthMetricsDashedBox extends StatelessWidget {
   final double height;
   final String title;
 
-  /// The second line, or null when Pen draws only the title.
+  /// The second line, or null when OpenPencil draws only the title.
   final String? subtitle;
 
   /// The pill under the second line, e.g. the longer range a pair needs.
@@ -797,34 +791,6 @@ class HealthMetricsNote extends StatelessWidget {
   }
 }
 
-/// The 120 x 11 skeleton bar of a loading card's head.
-class SkeletonBar extends StatelessWidget {
-  const SkeletonBar({
-    super.key,
-    required this.width,
-    this.height = TdSize.sp11,
-    this.color,
-  });
-
-  final double width;
-  final double height;
-
-  /// Overrides the bar's fill; null keeps the `well` a loading card draws.
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: color ?? context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-    );
-  }
-}
-
 /// The hero's two placeholder blocks while the day loads.
 class HealthMetricsHeroSkeleton extends StatelessWidget {
   const HealthMetricsHeroSkeleton({super.key, this.color});
@@ -850,7 +816,7 @@ class HealthMetricsHeroSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp10,
         children: [
-          SkeletonBar(width: 120, color: color),
+          TdSkeleton(width: 120, height: TdSize.sp11, radius: TdSize.rPill, color: color),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [block(150, 70), block(96, 32)],
@@ -886,14 +852,10 @@ class HealthMetricsChartSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         spacing: TdSize.sp10,
@@ -917,7 +879,7 @@ class HealthMetricsChartSkeleton extends StatelessWidget {
               ],
             ),
           ),
-          SkeletonBar(width: 288, height: TdSize.sp10, color: color),
+          TdSkeleton(width: 288, height: TdSize.sp10, radius: TdSize.rPill, color: color),
         ],
       ),
     );
@@ -933,21 +895,16 @@ class HealthMetricsDotsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp10,
         children: [
-          SkeletonBar(width: 110, color: color),
+          TdSkeleton(width: 110, height: TdSize.sp11, radius: TdSize.rPill, color: color),
           Column(
             spacing: TdSize.sp8,
             children: [

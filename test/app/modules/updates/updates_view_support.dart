@@ -10,8 +10,8 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/app/modules/updates/controllers/updates_controller.dart';
 
-import '../../../support/memory_store.dart';
 import 'updates_test_support.dart';
+import '../../../support/memory_settings.dart';
 
 /// 09:00 UTC on 12 December 2026, the clock every frame is drawn on.
 final DateTime updatesViewNow = DateTime.utc(2026, 12, 12, 9);
@@ -29,7 +29,7 @@ const List<String> updatesViewNotes = [
   'Fixes and polish',
 ];
 
-/// The Pen stems, in export order.
+/// The OpenPencil stems, in export order.
 const List<String> updatesViewStems = [
   '00-up-to-date',
   '01-available-release-notes',
@@ -42,7 +42,7 @@ const List<String> updatesViewStems = [
   '08-installs-not-allowed',
 ];
 
-/// One Pen state over mock services, with the controller already driven into
+/// One OpenPencil state over mock services, with the controller already driven into
 /// that state.
 class UpdatesViewFixture {
   UpdatesViewFixture._({
@@ -222,7 +222,7 @@ class UpdatesViewFixture {
       releases: releases,
       capabilities: capabilities,
       version: installedVersion(),
-      storage: UpdateCheckStorage(MemoryStore()),
+      storage: UpdateCheckStorage(testSettings),
       recorder: recorder,
       connectivity: connectivity,
       now: () => updatesViewNow,

@@ -27,7 +27,7 @@ class TodayCalendarSheet extends StatelessWidget {
 
   final TodayController controller;
 
-  /// Pen's sheet fits five week rows in this height; a month that needs six
+  /// OpenPencil's sheet fits five week rows in this height; a month that needs six
   /// rows grows by one.
   static const double _minHeight = 340;
 
@@ -44,16 +44,12 @@ class TodayCalendarSheet extends StatelessWidget {
     final start = first.subtract(Duration(days: leading));
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: _minHeight),
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.fromLTRB(
           TdSize.sp18,
           TdSize.sp10,
           TdSize.sp18,
           TdSize.sp16,
-        ),
-        decoration: BoxDecoration(
-          color: td.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -223,7 +219,7 @@ class TodayBluetoothDialog extends StatelessWidget {
 
   final TodayController controller;
 
-  /// Pen draws the dialog 300 wide and its buttons 44 high.
+  /// OpenPencil draws the dialog 300 wide and its buttons 44 high.
   static const double _width = 300;
   static const double _buttonHeight = 44;
 

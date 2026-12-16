@@ -87,72 +87,6 @@ void main() {
       },
     );
 
-    test('an unconfigured Cloud API asks nothing', () async {
-      final fixture = TodayFixture()..apiMissing = true;
-      final controller = fixture.put();
-
-      await controller.load();
-
-      expect(controller.apiMissing.value, isTrue);
-      expect(controller.status.value, LoadStatus.ready);
-      expect(controller.state, TodayPageState.cloudApiNotSet);
-      expect(controller.hasDayData, isFalse);
-      verifyNever(() => fixture.metrics.fetchDay(any()));
-      verifyNever(
-        () => fixture.metrics.fetchRange(
-          from: any(named: 'from'),
-          to: any(named: 'to'),
-        ),
-      );
-      verifyNever(() => fixture.sleepService.fetchDay(any()));
-      verifyNever(() => fixture.activitiesService.fetchDay(any()));
-      verifyNever(() => fixture.normalService.fetchDay(any()));
-      verifyNever(() => fixture.notesService.fetchDay(any()));
-      verifyNever(() => fixture.trendsService.stressDay(any()));
-    });
-
-    test('a saved Cloud API reaches the page', () async {
-      final fixture = TodayFixture()..apiMissing = true;
-      final controller = fixture.put();
-      controller.onInit();
-      addTearDown(controller.onClose);
-
-      await pumpEventQueue();
-
-      expect(controller.apiMissing.value, isTrue);
-
-      fixture.apiMissing = false;
-      fixture.configChanges.add(null);
-      await pumpEventQueue();
-
-      expect(controller.apiMissing.value, isFalse);
-    });
-
-    test('an unconfigured Cloud API draws the saved days', () async {
-      final fixture = TodayFixture()..apiMissing = true;
-      for (var index = 0; index < TodayController.dotCount; index++) {
-        final key = shiftDayKey(todayKey, -index);
-        fixture.savedBundles[key] = DayBundle(day: dayMetric(key));
-      }
-      fixture.savedBundles[todayKey] = DayBundle(
-        day: dayMetric(todayKey),
-        sleep: defaultSleep(),
-        activities: defaultActivities(),
-      );
-      final controller = fixture.put();
-
-      await controller.load();
-
-      expect(controller.state, TodayPageState.cloudApiNotSet);
-      expect(controller.hasDayData, isTrue);
-      expect(controller.day.value?.dayKey, todayKey);
-      expect(controller.mainSleep, isNotNull);
-      expect(controller.activities, isNotEmpty);
-      expect(controller.dots, hasLength(TodayController.dotCount));
-      expect(controller.history, isNotEmpty);
-      verifyNever(() => fixture.metrics.fetchDay(any()));
-    });
-
     test('offline follows the app-wide saved-copy state', () async {
       final fixture = TodayFixture()..offline = true;
       final controller = fixture.put();
@@ -166,19 +100,43 @@ void main() {
       expect(controller.offline, isFalse);
     });
 
-    test('a not-configured error is failedToLoad', () async {
+    for (final type in [ApiFailureType.unauthorized, ApiFailureType.forbidden]) {
+      test('a refused key ($type) is failedToLoad, not offline', () async {
+        final fixture = TodayFixture();
+        final controller = fixture.put();
+        when(() => fixture.metrics.fetchDay(any())).thenThrow(
+          ApiException(type: type, path: '/api/daily-metrics'),
+        );
+
+        await controller.load();
+
+        expect(controller.state, TodayPageState.failedToLoad);
+        expect(controller.keyRefused.value, isTrue);
+        expect(controller.offline, isFalse);
+      });
+    }
+
+    test('a later failure that is not the key clears the refusal', () async {
       final fixture = TodayFixture();
       final controller = fixture.put();
       when(() => fixture.metrics.fetchDay(any())).thenThrow(
         const ApiException(
-          type: ApiFailureType.notConfigured,
+          type: ApiFailureType.unauthorized,
           path: '/api/daily-metrics',
         ),
       );
+      await controller.load();
+      expect(controller.keyRefused.value, isTrue);
 
+      when(() => fixture.metrics.fetchDay(any())).thenThrow(
+        const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/daily-metrics',
+        ),
+      );
       await controller.load();
 
-      expect(controller.status.value, LoadStatus.notConfigured);
+      expect(controller.keyRefused.value, isFalse);
       expect(controller.state, TodayPageState.failedToLoad);
     });
 
@@ -452,7 +410,7 @@ void main() {
       expect(missing.bodySummary, TodayBodySummary.missing);
     });
 
-    test('the vitals are formatted in Pen order', () async {
+    test('the vitals are formatted in OpenPencil order', () async {
       final fixture = TodayFixture();
       final controller = fixture.put();
       await controller.load();
@@ -850,16 +808,6 @@ void main() {
       expect(controller.state, TodayPageState.goodMorning);
     });
 
-    test('an unconfigured Cloud API does not ask for the plan', () async {
-      final fixture = TodayFixture()..apiMissing = true;
-      final controller = fixture.put();
-
-      await controller.load();
-
-      verifyNever(() => fixture.sleepService.fetchPlan());
-      expect(controller.isEvening, isFalse);
-    });
-
     test('the reminder chip reads the phone switch, off by default', () {
       final off = TodayFixture();
       expect(off.put().reminderOn, isFalse);
@@ -1239,6 +1187,52 @@ void main() {
         await yourWeekAt(21, 35, dayKey: '2026-11-29', weekFails: true),
         isFalse,
       );
+    });
+  });
+
+  group('day rollover', () {
+    test('a page on today moves to the new day at midnight', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      expect(controller.selectedDayKey.value, todayKey);
+
+      fixture.now = istAt(0, 5, month: 12, day: 1);
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      expect(controller.selectedDayKey.value, '2026-12-01');
+      expect(controller.isTodaySelected, isTrue);
+      expect(controller.loadedDayKey.value, '2026-12-01');
+    });
+
+    test('a page on a past day stays on it', () async {
+      final fixture = TodayFixture()..initialDayKey = yesterdayKey;
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+
+      fixture.now = istAt(0, 5, month: 12, day: 1);
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      expect(controller.selectedDayKey.value, yesterdayKey);
+      expect(controller.isTodaySelected, isFalse);
+    });
+
+    test('a refresh on the same day loads nothing again', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      clearInteractions(fixture.metrics);
+
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      verifyZeroInteractions(fixture.metrics);
+      expect(controller.selectedDayKey.value, todayKey);
     });
   });
 }

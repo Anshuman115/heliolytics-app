@@ -55,7 +55,7 @@ SleepSession _sleep() => SleepSession(
   stagesTruncated: false,
 );
 
-/// Bar heights read off the Pen calm frame, top to bottom.
+/// Bar heights read off the OpenPencil calm frame, top to bottom.
 const List<int> _calmHeights = [
   21,
   19,
@@ -106,7 +106,7 @@ const List<int> _calmHeights = [
   27,
 ];
 
-/// Bar heights read off the Pen high frame, top to bottom.
+/// Bar heights read off the OpenPencil high frame, top to bottom.
 const List<int> _highHeights = [
   32,
   35,
@@ -157,7 +157,7 @@ const List<int> _highHeights = [
   60,
 ];
 
-/// Bar heights read off the Pen medium frame, top to bottom.
+/// Bar heights read off the OpenPencil medium frame, top to bottom.
 const List<int> _mediumHeights = [
   34,
   30,
@@ -242,7 +242,7 @@ StressZoneBreakdown _breakdown(
   );
 }
 
-/// Builds the Stress data for one Pen state over mock services.
+/// Builds the Stress data for one OpenPencil state over mock services.
 class StressFixture {
   StressFixture._({
     this.summary,

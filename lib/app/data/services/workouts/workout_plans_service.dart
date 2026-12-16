@@ -27,7 +27,7 @@ class WorkoutPlansService extends ApiService {
   /// Stores [plan] and returns the plan the server stored, with its id.
   Future<IntervalPlan> save(IntervalPlan plan) async {
     final request = await buildJsonPost(path, plan.toJson());
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     final data = decodeJsonObject(path, response);
     return parseModel(path, () => IntervalPlan.fromJson(data));
   }

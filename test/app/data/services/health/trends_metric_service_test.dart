@@ -4,14 +4,13 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-11-30';
@@ -422,9 +421,7 @@ _MockedDio _mockDio() {
 }
 
 TrendsService _service(Dio dio) {
-  final config = ApiConfigStorage(
-    _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-  );
+  final config = ApiConfig.parse(_baseUrl, _apiKey);
   final signer = RequestSigner(
     now: () => 1760000000,
     nonce: () => '00112233445566778899aabbccddeeff',
@@ -435,19 +432,4 @@ TrendsService _service(Dio dio) {
     sleep: SleepService(config, dio: dio, signer: signer),
     activities: ActivitiesService(config, dio: dio, signer: signer),
   );
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

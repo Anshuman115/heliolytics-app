@@ -1,17 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/models/user_profile.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
+
+import '../../../../support/memory_settings.dart';
 
 const _key =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
@@ -331,12 +333,10 @@ void main() {
 ProfileService _client(HttpClientAdapter adapter) {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
   dio.httpClientAdapter = adapter;
-  final config = ApiConfigStorage(
-    _MemoryStore({'api_base_url': 'https://example.test', 'api_key': _key}),
-  );
+  final config = ApiConfig.parse('https://example.test', _key);
   return ProfileService(
     config,
-    phone: UserProfileStorage(_MemoryStore({})),
+    phone: UserProfileStorage(testSettings),
     dio: dio,
     signer: RequestSigner(
       now: () => 1760000000,
@@ -371,17 +371,3 @@ class _RecordingAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-}

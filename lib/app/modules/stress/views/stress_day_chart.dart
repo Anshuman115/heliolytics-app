@@ -34,14 +34,10 @@ class StressDayChart extends StatelessWidget {
         : state == StressPageState.noSleepStress
         ? StressCopy.noSleepSplit
         : controller.note;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp20,
         vertical: TdSize.sp14,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -134,7 +130,7 @@ class _DayChart extends StatelessWidget {
 
   static const double _height = 92;
 
-  /// Pen draws the bars 4 px above the well's floor and keeps 3 px clear at
+  /// OpenPencil draws the bars 4 px above the well's floor and keeps 3 px clear at
   /// the top, so 0 to 100 fills the 85 px in between.
   static const double _barArea = 85;
   static const double _floor = 4;

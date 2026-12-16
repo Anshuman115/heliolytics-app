@@ -14,7 +14,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 
-/// The Your normal page states Pen draws (`health-metrics/your-normal`).
+/// The Your normal page states OpenPencil draws (`health-metrics/your-normal`).
 enum YourNormalPageState {
   loading,
   failed,
@@ -65,7 +65,7 @@ class YourNormalController extends GetxController {
   /// retry, so an old chart reply, same signal included, never lands.
   int _chartGeneration = 0;
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then a baseline still being built, then the opened
   /// range, then the personal ranges.
   YourNormalPageState get pageState {
@@ -73,7 +73,6 @@ class YourNormalController extends GetxController {
       case LoadStatus.loading:
         return YourNormalPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return YourNormalPageState.failed;
       case LoadStatus.ready:
         break;
@@ -220,11 +219,6 @@ class YourNormalController extends GetxController {
       if (generation != _generation) return;
       data.value = day;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;
@@ -241,11 +235,6 @@ class YourNormalController extends GetxController {
       if (generation != _chartGeneration) return;
       trend.value = summary;
       trendStatus.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _chartGeneration) return;
-      trendStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _chartGeneration) return;
       trendStatus.value = LoadStatus.failed;

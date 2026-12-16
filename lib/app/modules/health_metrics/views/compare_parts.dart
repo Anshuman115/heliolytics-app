@@ -7,6 +7,8 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/core/widgets/components/td_legend.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/compare_controller.dart';
@@ -135,14 +137,10 @@ class CompareChartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -162,9 +160,9 @@ class CompareChartCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              _LegendKey(color: td.ink, label: firstLegend),
+              TdLegend(dotColor: td.ink, label: firstLegend, lineHeight: 15),
               const SizedBox(width: TdSize.sp10),
-              _LegendKey(color: td.acx, label: secondLegend),
+              TdLegend(dotColor: td.acx, label: secondLegend, lineHeight: 15),
             ],
           ),
           SizedBox(
@@ -200,44 +198,10 @@ class CompareChartCard extends StatelessWidget {
     );
   }
 
-  /// Pen's three labels: the first day, the fifteenth and the last.
+  /// OpenPencil's three labels: the first day, the fifteenth and the last.
   List<String> _axisLabels() {
     if (axis.length < 3) return axis;
     return [axis.first, axis[axis.length ~/ 2 - 1], axis.last];
-  }
-}
-
-/// One 10 px key and its word under the card head.
-class _LegendKey extends StatelessWidget {
-  const _LegendKey({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: TdSize.sp5,
-      children: [
-        Container(
-          width: TdSize.sp10,
-          height: TdSize.sp10,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsSm,
-            fontWeight: TdWeight.fwRegular,
-            color: td.mut,
-            height: 15 / TdSize.fsSm,
-          ),
-        ),
-      ],
-    );
   }
 }
 
@@ -260,7 +224,7 @@ class _CompareChartPainter extends CustomPainter {
   final Color accent;
   final Color band;
 
-  /// The band Pen draws behind the lines: the middle of the chart, in well.
+  /// The band OpenPencil draws behind the lines: the middle of the chart, in well.
   static const double _bandTop = 30;
   static const double _bandHeight = 46;
 
@@ -485,7 +449,7 @@ class _ComparePickerSheetState extends State<ComparePickerSheet> {
   }
 }
 
-/// The 38 px well field Pen draws over the rows.
+/// The 38 px well field OpenPencil draws over the rows.
 class _SearchField extends StatelessWidget {
   const _SearchField({required this.controller, required this.onChanged});
 

@@ -8,7 +8,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/app/modules/body/views/body_copy.dart';
 
-/// The dark bar Pen shows when live heart rate fails to start or the strap
+/// The dark bar OpenPencil shows when live heart rate fails to start or the strap
 /// drops.
 class BodyToast extends StatelessWidget {
   const BodyToast({super.key, required this.state});

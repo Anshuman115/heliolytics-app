@@ -17,7 +17,7 @@ void main() {
       ),
   });
 
-  penCaptureTests('verdict', {
+  openPencilCaptureTests('verdict', {
     'size-large': () => const SizedBox(
       width: 157,
       child: TdVerdict(icon: TdIcons.arrowUpRight, label: 'Push'),

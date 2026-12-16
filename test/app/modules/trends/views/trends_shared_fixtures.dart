@@ -9,6 +9,7 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 
 import 'trends_metric_fixtures.dart';
 import 'trends_recovery_fixtures.dart';
+import '../../../../support/fixed_today.dart';
 
 /// The data behind each shared Trends state.
 enum SharedScenario {
@@ -25,7 +26,7 @@ enum SharedScenario {
   infoSheet,
 }
 
-/// A controller whose HRV row is in [scenario]. The pen frames draw every
+/// A controller whose HRV row is in [scenario]. The openpencil frames draw every
 /// shared state with HRV.
 TrendsController sharedControllerSync({
   required SharedScenario scenario,
@@ -58,7 +59,7 @@ TrendsController sharedControllerSync({
           min: 38,
           max: 66,
           points: 412,
-          chart: _penMinuteChart(),
+          chart: _openPencilMinuteChart(),
         ),
       );
     case SharedScenario.trendEmpty:
@@ -112,7 +113,7 @@ TrendsController sharedControllerSync({
   final controller = TrendsController(
     service,
     notes: notesService(),
-    today: () => metricDayKey,
+    dayKeys: fixedToday(metricDayKey),
     normal: normal,
     initialMetric: scenario == SharedScenario.unknown ? 'skin_temp_v2' : null,
   );
@@ -149,8 +150,8 @@ MetricTrendSummary _emptyTrend(TrendPeriod period) => MetricTrendSummary(
   toDayKey: metricDayKey,
 );
 
-/// A minute line across the whole day, close to the Pen info-sheet chart.
-List<TrendChartPoint> _penMinuteChart() => [
+/// A minute line across the whole day, close to the OpenPencil info-sheet chart.
+List<TrendChartPoint> _openPencilMinuteChart() => [
   for (var index = 0; index < 144; index++)
     TrendChartPoint(
       x: index * 10,

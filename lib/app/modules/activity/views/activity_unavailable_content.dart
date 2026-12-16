@@ -9,7 +9,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_copy.dart';
 
-// Pen sizes the empty pill by hand; the numbers are the export values.
+// OpenPencil sizes the empty pill by hand; the numbers are the export values.
 const double _wordLetterSpacing = -2.4;
 
 /// The unavailable state: the word, the explanation, the way back and the

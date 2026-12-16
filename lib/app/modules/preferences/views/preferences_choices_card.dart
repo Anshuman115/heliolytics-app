@@ -2,8 +2,9 @@
 
 import 'package:flutter/material.dart';
 
-import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/app/modules/preferences/controllers/preferences_controller.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_copy.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_group.dart';
@@ -21,15 +22,10 @@ class PreferencesChoicesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp18,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: loading
           ? const _ChoicesSkeleton()
@@ -88,31 +84,18 @@ class _ChoicesSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    Widget pill() => Container(
-      width: 70,
-      height: 10,
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-    );
-    Widget block() => Container(
-      height: 40,
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rTile),
-      ),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp14,
       children: [
         for (var i = 0; i < 3; i++)
-          Column(
+          const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TdSize.sp8,
-            children: [pill(), block()],
+            children: [
+              TdSkeleton(width: 70, height: 10, radius: TdSize.rPill),
+              TdSkeleton(height: 40, radius: TdSize.rTile),
+            ],
           ),
       ],
     );

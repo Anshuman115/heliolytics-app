@@ -1,16 +1,15 @@
-import 'dart:convert';
 import 'dart:io';
 
+import '../../../../support/memory_asset_bundle.dart';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -279,6 +278,98 @@ void main() {
       expect(detail.days, isEmpty);
     });
 
+    test('a local window is sent as UTC instants', () async {
+      final mocked = _mockDio();
+      final from = DateTime.utc(2026, 8, 1, 4, 50);
+      final to = DateTime.utc(2026, 8, 1, 5, 0);
+      mocked.adapter.onGet('$_baseUrl/api/metrics/hr?from=$_dayKey&to=$_dayKey'
+          '&detailFrom=${Uri.encodeComponent('2026-08-01T04:50:00.000Z')}'
+          '&detailTo=${Uri.encodeComponent('2026-08-01T05:00:00.000Z')}', (
+        server,
+      ) {
+        server.reply(200, {'days': []});
+      });
+
+      final detail = await _service(mocked.dio).fetchHrDetail(
+        _dayKey,
+        detailFrom: from.toLocal(),
+        detailTo: to.toLocal(),
+      );
+
+      expect(detail.days, isEmpty);
+    });
+
+    test('a window with no points keeps null extremes', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/hr?from=$_dayKey&to=$_dayKey',
+        (server) {
+          server.reply(200, {
+            'days': [],
+            'latest': null,
+            'minuteSummary': null,
+            'secondBySecond': {
+              'from': '2026-08-01T04:50:00Z',
+              'to': '2026-08-01T05:00:00Z',
+              'maxBpm': null,
+              'minBpm': null,
+              'points': [],
+            },
+            'spotReadings': [],
+          });
+        },
+      );
+
+      final detail = await _service(mocked.dio).fetchHrDetail(_dayKey);
+
+      expect(detail.latest, isNull);
+      expect(detail.minuteSummary, isNull);
+      expect(detail.secondBySecond?.points, isEmpty);
+      expect(detail.secondBySecond?.maxBpm, isNull);
+      expect(detail.secondBySecond?.minBpm, isNull);
+      expect(detail.spotReadings, isEmpty);
+    });
+
+    test('a null spotReadings stays null, not an empty list', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/hr?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {'days': [], 'spotReadings': null}),
+      );
+
+      final detail = await _service(mocked.dio).fetchHrDetail(_dayKey);
+
+      expect(detail.spotReadings, isNull);
+    });
+
+    test(
+      'release: a missing route throws and no demo heart rate is read',
+      () async {
+        final mocked = _mockDio();
+        mocked.adapter.onGet(
+          '$_baseUrl/api/metrics/hr?from=$_dayKey&to=$_dayKey',
+          (server) => server.reply(404, null),
+        );
+        final service =
+            MetricSeriesService(
+                ApiConfig.parse(_baseUrl, _apiKey),
+                dio: mocked.dio,
+                signer: RequestSigner(
+                  now: () => 1760000000,
+                  nonce: () => '00112233445566778899aabbccddeeff',
+                ),
+              )
+              ..demo = false
+              ..fixturesAllowed = false
+              ..fixtures = FixtureStore(bundle: _FailingBundle());
+
+        await expectLater(
+          service.fetchHrDetail(_dayKey),
+          throwsA(isA<ApiException>()),
+        );
+      },
+    );
+
     test('a mismatched window is malformed', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
@@ -492,18 +583,16 @@ _MockedDio _mockDio() {
 
 MetricSeriesService _service(Dio dio, {FixtureStore? fixtures}) =>
     MetricSeriesService(
-      ApiConfigStorage(
-        _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-      ),
+      ApiConfig.parse(_baseUrl, _apiKey),
       dio: dio,
       signer: RequestSigner(
         now: () => 1760000000,
         nonce: () => '00112233445566778899aabbccddeeff',
       ),
-    )..fixtures = fixtures ?? FixtureStore(bundle: _MemoryBundle(const {}));
+    )..fixtures = fixtures ?? FixtureStore(bundle: MemoryAssetBundle(const {}));
 
 FixtureStore _fixtures() => FixtureStore(
-  bundle: _MemoryBundle({
+  bundle: MemoryAssetBundle({
     for (final path in _assets) path: File(path).readAsStringSync(),
   }),
 );
@@ -513,32 +602,7 @@ const _assets = [
   'assets/fixtures/routes/compare.json',
 ];
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this.values);
-
-  final Map<String, String> values;
-
+class _FailingBundle extends CachingAssetBundle {
   @override
-  Future<ByteData> load(String key) async {
-    final value = values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
+  Future<ByteData> load(String key) => throw StateError('read asset $key');
 }

@@ -10,7 +10,7 @@ import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/app/feedback_service.dart';
 import 'package:heliolytics/app/data/services/storage/feedback_pending_storage.dart';
 
-/// The Help states Pen draws. The controller picks them from where the owner
+/// The Help states OpenPencil draws. The controller picks them from where the owner
 /// is and whether a send is running or just failed.
 enum HelpState {
   readTheDots,
@@ -87,7 +87,7 @@ class HelpController extends GetxController {
 
   // --------------------------------------------------------------- navigation
 
-  /// The Help state Pen draws: a send in flight outranks the form, a failed
+  /// The Help state OpenPencil draws: a send in flight outranks the form, a failed
   /// send outranks it too, and a finished send stays until dismissed.
   HelpState get state {
     if (sending.value) return HelpState.sending;

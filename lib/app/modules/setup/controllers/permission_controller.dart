@@ -5,7 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 
-/// The Permission states drawn in Pen.
+/// The Permission states drawn in OpenPencil.
 enum SetupPermissionState { ask, requesting, granted, denied }
 
 /// Setup step 3: ask the phone for the Nearby devices permission.

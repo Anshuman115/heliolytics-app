@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import '../../../../support/fixed_today.dart';
 
 const _dayKey = '2026-11-30';
 
@@ -503,7 +504,7 @@ Future<TrendsController> _load(
   final controller = TrendsController(
     service,
     notes: _stubNotes(),
-    today: () => _dayKey,
+    dayKeys: fixedToday(_dayKey),
     normal: normal,
   );
   controller.metric.value = metric;

@@ -7,13 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_button.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_modes_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_modes_copy.dart';
 
-/// A live card: the 26 px Pen surface with its 14/20 padding.
+/// A live card: the 26 px OpenPencil surface with its 14/20 padding.
 class LiveModesCard extends StatelessWidget {
   const LiveModesCard({
     super.key,
@@ -31,12 +32,8 @@ class LiveModesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return TdCard(
       padding: padding,
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: gap,
@@ -119,7 +116,7 @@ class LiveModesDots extends StatelessWidget {
 
   final double gap;
 
-  /// The gap between dot rows; Pen draws the rows 12 apart.
+  /// The gap between dot rows; OpenPencil draws the rows 12 apart.
   final double rowGap;
 
   @override

@@ -11,8 +11,9 @@ import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_goal_contro
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_goal_copy.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_copy.dart';
 
-/// The Sleep goal bottom sheet: the goal wheels, the need-from-age view and
-/// the save failure, drawn over the page the route was opened from.
+/// The Sleep goal bottom sheet: the goal wheels, the need-from-age view, the
+/// save failure, the saved copy and the failed read, drawn over the page the
+/// route was opened from.
 class SleepGoalSheet extends StatelessWidget {
   const SleepGoalSheet({
     super.key,
@@ -27,11 +28,13 @@ class SleepGoalSheet extends StatelessWidget {
   final VoidCallback onCancel;
   final ValueChanged<int> onSaved;
 
-  /// The sheet heights Pen draws. Its content is shorter than the sheet, so
+  /// The sheet heights OpenPencil draws. Its content is shorter than the sheet, so
   /// the slack sits below the buttons, above the page's bottom edge.
   double get _height => switch (state) {
+    SleepGoalState.loadFailed => 189,
     SleepGoalState.needFromAge => 440,
     SleepGoalState.saveFailed => 546,
+    SleepGoalState.offline => 558,
     SleepGoalState.wheels ||
     SleepGoalState.saving ||
     SleepGoalState.saved => 480,
@@ -63,12 +66,21 @@ class SleepGoalSheet extends StatelessWidget {
             height: TdSize.sp8,
             child: Center(child: TdGrabHandle()),
           ),
-          if (state == SleepGoalState.needFromAge)
+          if (state == SleepGoalState.loadFailed)
+            TdLoadFailed(
+              caption: SleepGoalCopy.goalTitle,
+              title: SleepGoalCopy.notLoaded,
+              message: SleepGoalCopy.loadFailed,
+              tryAgainLabel: SleepGoalCopy.tryAgain,
+              onTryAgain: controller.load,
+            )
+          else if (state == SleepGoalState.needFromAge)
             _NeedView(controller: controller, onCancel: onCancel)
           else
             _WheelsView(
               controller: controller,
               failed: state == SleepGoalState.saveFailed,
+              offline: state == SleepGoalState.offline,
               onCancel: onCancel,
               onSaved: onSaved,
             ),
@@ -83,12 +95,14 @@ class _WheelsView extends StatelessWidget {
   const _WheelsView({
     required this.controller,
     required this.failed,
+    required this.offline,
     required this.onCancel,
     required this.onSaved,
   });
 
   final SleepGoalController controller;
   final bool failed;
+  final bool offline;
   final VoidCallback onCancel;
   final ValueChanged<int> onSaved;
 
@@ -105,6 +119,15 @@ class _WheelsView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
+        if (offline)
+          TdBanner(
+            icon: TdIcons.cloudOff,
+            title: SleepGoalCopy.offlineTitle,
+            subtitle: SleepGoalCopy.offlineSub,
+            actionLabel: SleepGoalCopy.retry,
+            onAction: controller.load,
+            size: TdBannerSize.offline,
+          ),
         Text(SleepGoalCopy.goalTitle, style: _caption(td)),
         SizedBox(
           height: 36,
@@ -201,7 +224,8 @@ class _WheelsView extends StatelessWidget {
                   : TdButton(
                       label: SleepGoalCopy.save,
                       icon: TdIcons.check,
-                      disabled: !controller.canSave,
+                      disabled: !controller.canSave && !offline,
+                      dimmed: offline,
                       onPressed: controller.canSave ? () => _save() : null,
                     ),
             ),
@@ -222,7 +246,7 @@ class _WheelsView extends StatelessWidget {
   }
 }
 
-/// The minute wheel moves in fives, the hour wheel in whole hours, as Pen
+/// The minute wheel moves in fives, the hour wheel in whole hours, as OpenPencil
 /// draws them: 50 55 00 05 10 beside 6 7 8 9 10.
 const int _minuteStop = 5;
 
@@ -530,7 +554,7 @@ class _SourceRow extends StatelessWidget {
   final String detail;
   final bool active;
 
-  /// The inactive rows Pen dims: their label and detail stay dim even when
+  /// The inactive rows OpenPencil dims: their label and detail stay dim even when
   /// they are not the active source.
   final bool muted;
 

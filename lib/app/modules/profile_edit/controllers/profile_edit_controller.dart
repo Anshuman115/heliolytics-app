@@ -9,10 +9,11 @@ import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 
-/// The Profile edit states Pen draws, named after the frames.
+/// The Profile edit states OpenPencil draws, named after the frames.
 enum ProfileEditState {
   filled,
   empty,
@@ -26,6 +27,13 @@ enum ProfileEditState {
   saving,
   cloudSaveFailed,
   saved,
+
+  /// The read failed, or the phone cannot reach the server and holds no
+  /// saved copy: only the card with Try again.
+  loadFailed,
+
+  /// The phone cannot reach the server and shows its saved copy; Save waits.
+  offline,
 }
 
 /// What the last save reported.
@@ -49,14 +57,30 @@ class ProfileEditController extends GetxController {
   ProfileEditController({
     required ProfileService profile,
     required UserProfileStorage storage,
+    required ConnectivityState connectivity,
   }) : _profileService = profile,
-       _storage = storage;
+       _storage = storage,
+       _connectivity = connectivity;
 
   final ProfileService _profileService;
   final UserProfileStorage _storage;
+  final ConnectivityState _connectivity;
 
   final Rx<LoadStatus> loadStatus = LoadStatus.loading.obs;
+
+  /// True when the loaded form is the saved copy, because the phone could not
+  /// reach the server. Taken from the read that filled the form, so a later
+  /// reply from another screen cannot clear it.
+  final RxBool offline = false.obs;
   final Rx<ProfileSaveStatus> saveStatus = ProfileSaveStatus.idle.obs;
+
+  /// The error the last failed cloud save reported, with the server's code
+  /// and message; null after any other outcome.
+  final Rxn<ApiException> saveError = Rxn<ApiException>();
+
+  /// Moves on every [load], so a slow earlier read cannot write over a newer
+  /// one.
+  int _loadGeneration = 0;
 
   /// The field text exactly as the form shows it.
   final RxString name = ''.obs;
@@ -73,21 +97,27 @@ class ProfileEditController extends GetxController {
 
   /// Reads the served profile into the form.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     loadStatus.value = LoadStatus.loading;
+    offline.value = false;
     saveStatus.value = ProfileSaveStatus.idle;
+    saveError.value = null;
     try {
-      _apply(await _profileService.fetchProfile());
+      final details = await _profileService.fetchProfile();
+      if (generation != _loadGeneration) return;
+      _apply(details);
+      offline.value = _connectivity.offline.value;
       loadStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
-      loadStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      if (generation != _loadGeneration) return;
+      loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Profile edit load failed',
         tag: 'profile',
         error: error,
       );
     } catch (error) {
+      if (generation != _loadGeneration) return;
       loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Profile edit load failed',
@@ -111,23 +141,32 @@ class ProfileEditController extends GetxController {
       heightProblem != null ||
       weightProblem != null;
 
-  /// Save is offered only for a loaded form with no field issue, and never
-  /// twice at once.
+  /// Save is offered only for a loaded form with no field issue, never twice
+  /// at once, and never while the form is the saved copy.
   bool get canSave =>
       loadStatus.value == LoadStatus.ready &&
+      !offline.value &&
       !hasFieldIssue &&
       saveStatus.value != ProfileSaveStatus.saving;
 
   /// The initials the hero avatar draws; `?` when the name is empty.
   String get avatarInitials => initials(name.value);
 
-  /// The page state Pen names.
+  /// The page state OpenPencil names.
   ///
-  /// Priority: the save report first (saving, cloud save failed, saved), then
-  /// the first field issue in frame order (name, birth date, height, weight),
-  /// then the empty form, then the filled form. The load status is separate
-  /// because Pen draws no loading or error frame.
+  /// Priority: the failed read, the saved copy, the save report (saving,
+  /// cloud save failed, saved), then the first field issue in frame order
+  /// (name, birth date, height, weight), then the empty form, then the filled
+  /// form. OpenPencil draws no loading frame, so a read in flight shows the form.
   ProfileEditState get state {
+    switch (loadStatus.value) {
+      case LoadStatus.failed:
+        return ProfileEditState.loadFailed;
+      case LoadStatus.ready:
+        if (offline.value) return ProfileEditState.offline;
+      case LoadStatus.loading:
+        break;
+    }
     switch (saveStatus.value) {
       case ProfileSaveStatus.saving:
         return ProfileEditState.saving;
@@ -218,6 +257,7 @@ class ProfileEditController extends GetxController {
 
   Future<void> _submit(UserProfile profile) async {
     try {
+      saveError.value = null;
       await _profileService.submitProfile(profile);
       saveStatus.value = ProfileSaveStatus.saved;
     } catch (error) {
@@ -226,6 +266,7 @@ class ProfileEditController extends GetxController {
         tag: 'profile',
         error: error,
       );
+      saveError.value = error is ApiException ? error : null;
       saveStatus.value = ProfileSaveStatus.cloudSaveFailed;
     }
   }

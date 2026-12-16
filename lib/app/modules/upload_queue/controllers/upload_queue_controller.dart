@@ -1,0 +1,372 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:get/get.dart';
+
+import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
+import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+
+/// The Upload queue states OpenPencil draws, in manifest order.
+enum UploadQueueState {
+  empty,
+  failed,
+  loading,
+  offline,
+  sent,
+  threeWaiting,
+  uploading,
+  wifiOnly,
+}
+
+/// Where one night is in the send.
+enum UploadNightStatus { waiting, sending, sent }
+
+/// One night row: its size and, while it is being sent, how much is across.
+class UploadNightRow {
+  const UploadNightRow({
+    required this.night,
+    required this.status,
+    this.sentBytes = 0,
+  });
+
+  final UploadQueueNight night;
+  final UploadNightStatus status;
+
+  /// The bytes of this night already confirmed; 0 unless it is sending.
+  final int sentBytes;
+
+  /// How far a sending night is, 0 to 100.
+  int get percent => night.bytes == 0
+      ? 0
+      : (sentBytes * 100 / night.bytes).round().clamp(0, 100).toInt();
+}
+
+/// One dot in the hero.
+enum UploadHeroDot { sent, active, waiting, empty }
+
+/// Strap › Upload queue: the nights waiting on the phone, the send that is
+/// running, and what stopped it.
+///
+/// What the phone holds comes from [SyncOrchestratorService]: whether an
+/// upload waits, its bytes, how much of the send the server confirmed, the
+/// run's phase and failure, and the retry. [ConnectivityState] says offline.
+/// The nights behind the bytes, the last nights, the two preferences and the
+/// connection kind are not held by the phone and come from
+/// [StrapUploadQueueService]. The page never starts an upload when it loads.
+class UploadQueueController extends GetxController {
+  UploadQueueController({
+    required SyncOrchestratorService sync,
+    required StrapUploadQueueService queue,
+    required ConnectivityState connectivity,
+  }) : _sync = sync,
+       _queue = queue,
+       _connectivity = connectivity;
+
+  static const String _logTag = 'upload-queue';
+
+  /// The share of bytes sent from which the page says it is almost there.
+  static const double almostThereShare = 0.60;
+
+  /// How many dots the hero draws.
+  static const int heroDotCount = 3;
+
+  final SyncOrchestratorService _sync;
+  final StrapUploadQueueService _queue;
+  final ConnectivityState _connectivity;
+
+  /// The first read's state; the rest of the page follows the sync service.
+  final Rx<LoadStatus> status = LoadStatus.loading.obs;
+
+  /// What the phone does not hold; null before the read and when the build
+  /// serves no fixtures.
+  final Rxn<StrapUploadQueue> extras = Rxn<StrapUploadQueue>();
+
+  /// How many nights the last upload started here sent; null until one lands
+  /// and again after [dismissSent].
+  final RxnInt sentNights = RxnInt();
+
+  /// True while an upload started here runs.
+  final RxBool sending = false.obs;
+
+  /// True while a preference write runs.
+  final RxBool savingPreference = false.obs;
+
+  int _generation = 0;
+  Future<void>? _sendInFlight;
+  bool _writing = false;
+
+  @override
+  void onInit() {
+    super.onInit();
+    unawaited(load());
+  }
+
+  /// Reads the saved upload and the facts the phone does not hold. This only
+  /// reads; it never sends anything. Each call is a new read; an older reply
+  /// never replaces a newer one. A build that serves no fixtures, or a
+  /// fixture that cannot be read, leaves [extras] null and the page shows
+  /// only what the sync service holds.
+  Future<void> load() async {
+    final generation = ++_generation;
+    status.value = LoadStatus.loading;
+    await _sync.restorePending();
+    StrapUploadQueue? read;
+    try {
+      read = await _queue.fetch();
+    } on CapabilityUnavailable {
+      read = null;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Upload queue read failed',
+        tag: _logTag,
+        error: error,
+      );
+    }
+    if (generation != _generation) return;
+    extras.value = read;
+    status.value = LoadStatus.ready;
+  }
+
+  /// The state OpenPencil draws. The first match wins:
+  /// 1. the first read is running,
+  /// 2. a send is running with an upload waiting,
+  /// 3. a send started here landed and nothing waits,
+  /// 4. an upload waits and the phone is offline,
+  /// 5. an upload waits and the last send failed,
+  /// 6. an upload waits, Wi-Fi only is on and the phone is on mobile data,
+  /// 7. an upload waits,
+  /// 8. nothing waits.
+  UploadQueueState get state {
+    if (status.value == LoadStatus.loading) return UploadQueueState.loading;
+    if (uploadingNow) return UploadQueueState.uploading;
+    if (!hasPending && sentNights.value != null) return UploadQueueState.sent;
+    if (!hasPending) return UploadQueueState.empty;
+    if (_connectivity.offline.value) return UploadQueueState.offline;
+    if (lastSendFailed) return UploadQueueState.failed;
+    if (waitingForWifi) return UploadQueueState.wifiOnly;
+    return UploadQueueState.threeWaiting;
+  }
+
+  PendingUploadSummary get summary => _sync.pendingSummary.value;
+
+  /// True while an upload is held on the phone.
+  bool get hasPending => summary.hasPending;
+
+  bool get uploadingNow => hasPending && _sync.run.value.isUploading;
+
+  /// True when the last send stopped with the upload still held.
+  bool get lastSendFailed {
+    final run = _sync.run.value;
+    return hasPending && !run.isRunning && run.outcome is SyncFailed;
+  }
+
+  bool get waitingForWifi {
+    final read = extras.value;
+    return read != null &&
+        read.wifiOnly &&
+        read.connection == UploadConnection.mobile;
+  }
+
+  /// The nights behind the waiting upload, newest first; empty when nothing
+  /// waits or the nights are not known.
+  List<UploadQueueNight> get nights =>
+      hasPending ? extras.value?.nights ?? const [] : const [];
+
+  /// The bytes kept on the phone.
+  int get waitingBytes => summary.bytes;
+
+  /// The bytes the current send started with.
+  int get totalBytes => summary.totalBytes;
+
+  /// The bytes of the current send the server confirmed.
+  int get sentBytes => summary.sentBytes;
+
+  /// The share of the current send the server confirmed, 0 to 1.
+  double get sentShare => summary.totalBytes == 0
+      ? 0
+      : (summary.sentBytes / summary.totalBytes).clamp(0, 1).toDouble();
+
+  /// True from [almostThereShare] of the bytes on.
+  bool get almostThere => uploadingNow && sentShare >= almostThereShare;
+
+  /// The rows the list draws: newest first while waiting, in send order
+  /// (oldest first) while uploading.
+  List<UploadNightRow> get rows {
+    final list = nights;
+    if (list.isEmpty) return const [];
+    if (uploadingNow) return _sendingRows(list.reversed.toList());
+    return [
+      for (final night in list)
+        UploadNightRow(night: night, status: UploadNightStatus.waiting),
+    ];
+  }
+
+  /// The confirmed share of the send, spread over the nights in send order:
+  /// the nights it covers whole are sent, the next one is sending.
+  List<UploadNightRow> _sendingRows(List<UploadQueueNight> ordered) {
+    final listBytes = ordered.fold<int>(0, (sum, night) => sum + night.bytes);
+    var left = (sentShare * listBytes).round();
+    var marked = false;
+    final rows = <UploadNightRow>[];
+    for (final night in ordered) {
+      final take = math.min(left, night.bytes);
+      left -= take;
+      final UploadNightStatus status;
+      if (take >= night.bytes) {
+        status = UploadNightStatus.sent;
+      } else if (!marked) {
+        status = UploadNightStatus.sending;
+        marked = true;
+      } else {
+        status = UploadNightStatus.waiting;
+      }
+      rows.add(
+        UploadNightRow(
+          night: night,
+          status: status,
+          sentBytes: status == UploadNightStatus.sending ? take : 0,
+        ),
+      );
+    }
+    return rows;
+  }
+
+  /// False when an upload waits but the nights behind it are not known, so
+  /// no night count may be drawn.
+  bool get nightsKnown => !hasPending || nights.isNotEmpty;
+
+  /// The number the hero draws: nights still to send, or 0.
+  int get nightsLeft =>
+      rows.where((row) => row.status != UploadNightStatus.sent).length;
+
+  /// How many nights the last send stopped on: one while it failed.
+  int get failedCount => lastSendFailed ? 1 : 0;
+
+  /// The oldest night waiting, for the hero foot; null when none is known.
+  String? get oldestNightDate {
+    final list = nights;
+    if (list.isEmpty) return null;
+    return list
+        .map((night) => night.date)
+        .reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+  }
+
+  /// When the server last confirmed any data in this app run; null before.
+  DateTime? get lastSentAt {
+    DateTime? latest;
+    for (final entry in _sync.kinds.value.entries) {
+      final at = entry.lastGoodAt;
+      if (at != null && (latest == null || at.isAfter(latest))) latest = at;
+    }
+    return latest;
+  }
+
+  /// The dots in the hero, left to right.
+  List<UploadHeroDot> get heroDots {
+    return switch (state) {
+      UploadQueueState.empty || UploadQueueState.loading => List.filled(
+        heroDotCount,
+        UploadHeroDot.empty,
+      ),
+      UploadQueueState.sent => List.filled(heroDotCount, UploadHeroDot.sent),
+      UploadQueueState.uploading => [
+        for (final row in rows.take(heroDotCount))
+          switch (row.status) {
+            UploadNightStatus.sent => UploadHeroDot.sent,
+            UploadNightStatus.sending => UploadHeroDot.active,
+            _ => UploadHeroDot.waiting,
+          },
+      ],
+      _ => List.filled(
+        math.min(nights.length, heroDotCount),
+        UploadHeroDot.waiting,
+      ),
+    };
+  }
+
+  /// The last seven nights, today last; empty when they are not known.
+  List<UploadQueueDay> get lastNights => extras.value?.lastNights ?? const [];
+
+  /// True when the server holds every one of the last nights.
+  bool get allNightsSent =>
+      lastNights.isNotEmpty && lastNights.every((day) => day.sent);
+
+  /// The Wi-Fi only choice; null when the choices are not known.
+  bool? get wifiOnly => extras.value?.wifiOnly;
+
+  /// The upload after sync choice; null when the choices are not known.
+  bool? get uploadAfterSync => extras.value?.uploadAfterSync;
+
+  /// Sends the waiting upload through the sync service's retry, which uses no
+  /// strap and no new fetch. A second call while one runs returns the open
+  /// one. Nothing waiting sends nothing. A refused or failed send leaves the
+  /// upload waiting and the page in the failed or offline state the sync
+  /// service reports; the same bytes are sent on the next call.
+  Future<void> uploadNow() {
+    final open = _sendInFlight;
+    if (open != null) return open;
+    if (!hasPending) return Future<void>.value();
+    sentNights.value = null;
+    sending.value = true;
+    final call = _send().whenComplete(() {
+      _sendInFlight = null;
+      sending.value = false;
+    });
+    _sendInFlight = call;
+    return call;
+  }
+
+  Future<void> _send() async {
+    final waiting = nights.length;
+    try {
+      final outcome = await _sync.retryLastUpload();
+      if (outcome is SyncAccepted && !hasPending && waiting > 0) {
+        sentNights.value = waiting;
+      }
+    } catch (error) {
+      AppLogger.instance.log('Upload failed', tag: _logTag, error: error);
+    }
+  }
+
+  /// Hides the uploaded toast and shows the empty page.
+  void dismissSent() => sentNights.value = null;
+
+  /// Keeps the Wi-Fi only choice. A second call while one runs returns false
+  /// at once. A failure keeps the old value.
+  Future<bool> setWifiOnly(bool value) =>
+      _writePreference(() => _queue.setWifiOnly(value));
+
+  /// Keeps the upload after sync choice. A second call while one runs returns
+  /// false at once. A failure keeps the old value.
+  Future<bool> setUploadAfterSync(bool value) =>
+      _writePreference(() => _queue.setUploadAfterSync(value));
+
+  Future<bool> _writePreference(
+    Future<StrapUploadQueue> Function() write,
+  ) async {
+    if (_writing || extras.value == null) return false;
+    _writing = true;
+    savingPreference.value = true;
+    try {
+      extras.value = await write();
+      return true;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Upload queue preference failed',
+        tag: _logTag,
+        error: error,
+      );
+      return false;
+    } finally {
+      savingPreference.value = false;
+      _writing = false;
+    }
+  }
+}

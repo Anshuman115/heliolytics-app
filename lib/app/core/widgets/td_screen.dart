@@ -39,7 +39,7 @@ class TdScreen extends StatelessWidget {
   /// space is the page's business.
   final Widget? top;
 
-  /// Actions that stay above the keyboard, where Pen pins them.
+  /// Actions that stay above the keyboard, where OpenPencil pins them.
   final Widget? bottom;
 
   Widget _scroll(BuildContext context) => CustomScrollView(

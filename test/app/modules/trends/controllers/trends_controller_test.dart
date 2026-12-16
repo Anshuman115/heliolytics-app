@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -16,15 +17,21 @@ import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import '../../../../support/fixed_today.dart';
 
 const _dayKey = '2026-11-30';
 
 class _MockTrendsService extends Mock implements TrendsService {}
 
 class _MockNotesService extends Mock implements NotesService {}
+
+class _MockSyncOrchestrator extends Mock implements SyncOrchestratorService {}
 
 NotesService _stubNotes([DayNotes? dayNotes]) {
   final notes = _MockNotesService();
@@ -47,7 +54,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       controller.onInit();
 
@@ -66,7 +73,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
         initialMetric: 'spo2',
       );
       controller.onInit();
@@ -85,7 +92,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
         initialMetric: 'continuous_hr',
       );
       controller.onInit();
@@ -142,7 +149,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
         initialMetric: 'hrv',
         initialDay: '2026-11-20',
       );
@@ -164,7 +171,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
         initialMetric: 'nonsense',
       );
       controller.onInit();
@@ -186,7 +193,7 @@ void main() {
         final controller = TrendsController(
           service,
           notes: _stubNotes(),
-          today: () => _dayKey,
+          dayKeys: fixedToday(_dayKey),
           initialMetric: 'nonsense',
         );
         controller.onInit();
@@ -203,9 +210,7 @@ void main() {
   group('TrendsController open link', () {
     test('a link sets the metric and the day in one read', () async {
       final service = _MockTrendsService();
-      when(
-        () => service.hrvDay(any()),
-      ).thenAnswer(
+      when(() => service.hrvDay(any())).thenAnswer(
         (_) async => const MetricDaySummary(dayKey: _dayKey, value: 52),
       );
       when(
@@ -215,7 +220,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
         initialMetric: 'hrv',
       );
       controller.onInit();
@@ -241,7 +246,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
         initialMetric: 'hrv',
       );
       controller.onInit();
@@ -256,16 +261,14 @@ void main() {
 
     test('an unknown id opens the unknown frame and reads nothing', () async {
       final service = _MockTrendsService();
-      when(
-        () => service.hrvDay(any()),
-      ).thenAnswer(
+      when(() => service.hrvDay(any())).thenAnswer(
         (_) async => const MetricDaySummary(dayKey: _dayKey, value: 52),
       );
 
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
         initialMetric: 'hrv',
       );
       controller.onInit();
@@ -282,16 +285,14 @@ void main() {
 
     test('a known link leaves the unknown frame and reads it', () async {
       final service = _MockTrendsService();
-      when(
-        () => service.hrvDay(any()),
-      ).thenAnswer(
+      when(() => service.hrvDay(any())).thenAnswer(
         (_) async => const MetricDaySummary(dayKey: _dayKey, value: 52),
       );
 
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
         initialMetric: 'nonsense',
       );
       controller.onInit();
@@ -307,7 +308,7 @@ void main() {
   });
 
   group('TrendsController recovery', () {
-    test('reports the day state with every Pen value', () async {
+    test('reports the day state with every OpenPencil value', () async {
       final service = _MockTrendsService();
       when(
         () => service.recoveryDay(any()),
@@ -316,7 +317,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.load();
 
@@ -350,7 +351,7 @@ void main() {
         final controller = TrendsController(
           service,
           notes: _stubNotes(),
-          today: () => _dayKey,
+          dayKeys: fixedToday(_dayKey),
         );
         await controller.load();
 
@@ -407,7 +408,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
 
       await controller.selectPeriod(TrendPeriod.week);
@@ -439,7 +440,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.sleep);
 
@@ -469,7 +470,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.sleep);
 
@@ -492,7 +493,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.sleep);
 
@@ -522,7 +523,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.stress);
 
@@ -549,7 +550,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.stress);
 
@@ -578,7 +579,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       final load = controller.load();
 
@@ -598,29 +599,12 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.load();
 
       expect(controller.status.value, LoadStatus.failed);
       expect(controller.screenState, TrendsScreenState.failed);
-    });
-
-    test('a missing API configuration reports not configured', () async {
-      final service = _MockTrendsService();
-      when(
-        () => service.recoveryDay(any()),
-      ).thenThrow(const ApiNotConfigured());
-
-      final controller = TrendsController(
-        service,
-        notes: _stubNotes(),
-        today: () => _dayKey,
-      );
-      await controller.load();
-
-      expect(controller.status.value, LoadStatus.notConfigured);
-      expect(controller.screenState, TrendsScreenState.notConfigured);
     });
 
     test('retry loads again after a failure', () async {
@@ -635,7 +619,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.load();
       expect(controller.screenState, TrendsScreenState.failed);
@@ -655,7 +639,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.temp);
 
@@ -685,7 +669,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.temp);
 
@@ -731,7 +715,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.load);
 
@@ -759,7 +743,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.load);
 
@@ -799,7 +783,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.calories);
 
@@ -832,7 +816,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.calories);
 
@@ -871,7 +855,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.avgHr);
 
@@ -897,7 +881,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.avgHr);
 
@@ -916,7 +900,7 @@ void main() {
         final controller = TrendsController(
           service,
           notes: _stubNotes(),
-          today: () => _dayKey,
+          dayKeys: fixedToday(_dayKey),
         );
         await controller.selectMetric(TrendsMetric.avgHr);
 
@@ -945,7 +929,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.efficiency);
 
@@ -969,7 +953,7 @@ void main() {
         final controller = TrendsController(
           service,
           notes: _stubNotes(),
-          today: () => _dayKey,
+          dayKeys: fixedToday(_dayKey),
         );
         await controller.selectMetric(TrendsMetric.efficiency);
 
@@ -998,7 +982,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.sleepHrs);
 
@@ -1030,7 +1014,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.sleepHrs);
 
@@ -1068,7 +1052,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.inBed);
 
@@ -1096,7 +1080,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectMetric(TrendsMetric.inBed);
 
@@ -1134,7 +1118,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: notes,
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.load();
 
@@ -1163,7 +1147,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: notes,
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.load();
 
@@ -1195,7 +1179,7 @@ void main() {
         final controller = TrendsController(
           service,
           notes: notes,
-          today: () => _dayKey,
+          dayKeys: fixedToday(_dayKey),
         );
         await controller.load();
 
@@ -1223,7 +1207,7 @@ void main() {
             notes: {'trends.trends-recovery.y': 'a steady year'},
           ),
         ),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       await controller.selectPeriod(TrendPeriod.year);
 
@@ -1247,7 +1231,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       controller.period.value = TrendPeriod.year;
       await controller.load();
@@ -1264,7 +1248,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       controller.period.value = TrendPeriod.year;
       await controller.load();
@@ -1281,7 +1265,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       controller.period.value = TrendPeriod.year;
       final loading = controller.load();
@@ -1302,7 +1286,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       controller.period.value = TrendPeriod.year;
       await controller.load();
@@ -1310,22 +1294,6 @@ void main() {
       expect(controller.yearStatus.value, LoadStatus.failed);
       expect(controller.screenState, TrendsScreenState.recoveryYearFailed);
       expect(controller.yearTrend, isNull);
-    });
-
-    test('a not configured year request draws the failed frame', () async {
-      final service = _MockTrendsService();
-      _stubYear(service, error: const ApiNotConfigured());
-
-      final controller = TrendsController(
-        service,
-        notes: _stubNotes(),
-        today: () => _dayKey,
-      );
-      controller.period.value = TrendPeriod.year;
-      await controller.load();
-
-      expect(controller.yearStatus.value, LoadStatus.notConfigured);
-      expect(controller.screenState, TrendsScreenState.recoveryYearFailed);
     });
 
     test(
@@ -1341,7 +1309,7 @@ void main() {
           service,
           notes: _stubNotes(),
           connectivity: connectivity,
-          today: () => _dayKey,
+          dayKeys: fixedToday(_dayKey),
         );
         controller.period.value = TrendPeriod.year;
         await controller.load();
@@ -1363,7 +1331,7 @@ void main() {
         service,
         notes: _stubNotes(),
         connectivity: connectivity,
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       controller.period.value = TrendPeriod.year;
       final loading = controller.load();
@@ -1383,7 +1351,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
         initialMetric: 'sleep',
       );
       controller.onInit();
@@ -1404,7 +1372,7 @@ void main() {
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
-        today: () => _dayKey,
+        dayKeys: fixedToday(_dayKey),
       );
       controller.period.value = TrendPeriod.year;
       await controller.load();
@@ -1414,6 +1382,142 @@ void main() {
       expect(controller.period.value, TrendPeriod.day);
       expect(controller.screenState, TrendsScreenState.sleepDay);
     });
+  });
+
+  group('TrendsController day rollover', () {
+    late _MockTrendsService service;
+    late DateTime clock;
+    late TodayDayKeyService dayKeys;
+
+    TrendsController build({String? initialDay}) {
+      service = _MockTrendsService();
+      when(
+        () => service.recoveryDay(any()),
+      ).thenAnswer((_) async => _recoveryDay());
+      clock = dayKeyToDate(_dayKey);
+      dayKeys = TodayDayKeyService(now: () => clock);
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        dayKeys: dayKeys,
+        initialDay: initialDay,
+      )..onInit();
+      addTearDown(controller.onClose);
+      return controller;
+    }
+
+    test('a tab on today moves to the new day and reloads', () async {
+      final controller = build();
+      await pumpEventQueue();
+      clearInteractions(service);
+
+      clock = dayKeyToDate('2026-12-01');
+      dayKeys.refresh();
+      await pumpEventQueue();
+
+      expect(controller.dayKey.value, '2026-12-01');
+      expect(controller.isToday, isTrue);
+      verify(() => service.recoveryDay('2026-12-01')).called(1);
+    });
+
+    test('a tab on a past day stays on it', () async {
+      final controller = build(initialDay: '2026-11-20');
+      await pumpEventQueue();
+      clearInteractions(service);
+
+      clock = dayKeyToDate('2026-12-01');
+      dayKeys.refresh();
+      await pumpEventQueue();
+
+      expect(controller.dayKey.value, '2026-11-20');
+      expect(controller.isToday, isFalse);
+      verifyNever(() => service.recoveryDay(any()));
+    });
+  });
+
+  group('after a sync', () {
+    late _MockTrendsService service;
+    late Rx<SyncRunSnapshot> run;
+    late TrendsController controller;
+
+    setUp(() {
+      service = _MockTrendsService();
+      run = Rx<SyncRunSnapshot>(const SyncRunSnapshot());
+      final sync = _MockSyncOrchestrator();
+      when(() => sync.run).thenReturn(run);
+      controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        dayKeys: fixedToday(_dayKey),
+        sync: sync,
+      );
+    });
+
+    tearDown(() => controller.onClose());
+
+    test('an accepted upload reads today again', () async {
+      when(
+        () => service.recoveryDay(any()),
+      ).thenAnswer((_) async => const RecoveryDaySummary(dayKey: _dayKey));
+      controller.onInit();
+      await pumpEventQueue();
+      expect(controller.recoveryDay.value?.readiness, isNull);
+
+      when(
+        () => service.recoveryDay(any()),
+      ).thenAnswer((_) async => _recoveryDay());
+      run.value = const SyncRunSnapshot(outcome: SyncAccepted());
+      await pumpEventQueue();
+
+      expect(controller.recoveryDay.value?.readiness, 78);
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.recoveryValueText, '78');
+    });
+
+    test(
+      'a failed read after the upload shows the error, not a skeleton',
+      () async {
+        when(
+          () => service.recoveryDay(any()),
+        ).thenAnswer((_) async => _recoveryDay());
+        controller.onInit();
+        await pumpEventQueue();
+
+        when(() => service.recoveryDay(any())).thenAnswer(
+          (_) async => throw const ApiException(
+            type: ApiFailureType.malformedResponse,
+            path: '/api/daily-metrics',
+          ),
+        );
+        run.value = const SyncRunSnapshot(outcome: SyncAccepted());
+        await pumpEventQueue();
+
+        expect(controller.status.value, LoadStatus.failed);
+        expect(controller.screenState, TrendsScreenState.failed);
+      },
+    );
+
+    test(
+      'a run with nothing new, a failed run and a live run read nothing',
+      () async {
+        when(
+          () => service.recoveryDay(any()),
+        ).thenAnswer((_) async => _recoveryDay());
+        controller.onInit();
+        await pumpEventQueue();
+
+        run.value = const SyncRunSnapshot(outcome: SyncNothingNew());
+        run.value = const SyncRunSnapshot(outcome: SyncFailed('no upload'));
+        run.value = SyncRunSnapshot(
+          phase: SyncPhase.uploading,
+          progressPct: 90,
+          startedAt: DateTime.utc(2026, 11, 30),
+        );
+        await pumpEventQueue();
+
+        verify(() => service.recoveryDay(_dayKey)).called(1);
+      },
+    );
   });
 }
 

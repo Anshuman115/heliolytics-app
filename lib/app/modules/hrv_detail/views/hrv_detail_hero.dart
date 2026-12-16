@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/hrv_detail/controllers/hrv_detail_controller.dart';
 import 'package:heliolytics/app/modules/hrv_detail/views/hrv_detail_chart.dart';
@@ -19,20 +20,15 @@ class HrvHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
     final state = controller.pageState;
     final offline = state == HrvDetailPageState.offline;
     final failed = state == HrvDetailPageState.failed;
     return Opacity(
       opacity: offline ? 0.7 : (failed ? 0.8 : 1),
-      child: Container(
+      child: TdCard(
         padding: const EdgeInsets.symmetric(
           horizontal: TdSize.sp20,
           vertical: TdSize.sp16,
-        ),
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(TdSize.rCard),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -166,7 +162,7 @@ class HrvHeroCard extends StatelessWidget {
         null => (HrvDetailCopy.noReading, null),
       },
     };
-    // The short words-only chip Pen draws for a night with no band.
+    // The short words-only chip OpenPencil draws for a night with no band.
     if (icon == null) {
       return Container(
         padding: const EdgeInsets.symmetric(
@@ -191,7 +187,7 @@ class HrvHeroCard extends StatelessWidget {
     }
     final accent = controller.band == HrvBand.normal;
     final last = controller.scrubAtEnd.value && controller.scrubbing;
-    // Pen draws the end-of-line chip on the quiet well, not on the accent.
+    // OpenPencil draws the end-of-line chip on the quiet well, not on the accent.
     final filled = accent && !last;
     return Container(
       height: 35,
@@ -246,7 +242,7 @@ class HrvHeroCard extends StatelessWidget {
 
   Widget _axis(BuildContext context) {
     final colors = context.td;
-    // Pen keeps the axis at every state, even before the night arrives.
+    // OpenPencil keeps the axis at every state, even before the night arrives.
     final from = controller.chartFrom;
     final to = controller.chartTo;
     return Row(
@@ -430,7 +426,7 @@ class _ChartSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    // Pen draws 24 bars of the same height set, aligned to the floor.
+    // OpenPencil draws 24 bars of the same height set, aligned to the floor.
     const heights = [
       34.0, 100.0, 51.0, 96.0, 67.0, 87.0, 81.0, 75.0, 91.0, 60.0, 98.0, 44.0,
       101.0, 41.0, 99.0, 58.0, 93.0, 73.0, 83.0, 86.0, 69.0, 95.0, 53.0, 100.0,

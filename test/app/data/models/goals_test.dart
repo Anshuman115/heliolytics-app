@@ -11,9 +11,7 @@ void main() {
 
     setUp(() {
       json =
-          jsonDecode(
-                File('assets/fixtures/routes/goals.json').readAsStringSync(),
-              )
+          jsonDecode(File('assets/fixtures/live/goals.json').readAsStringSync())
               as Map<String, dynamic>;
     });
 
@@ -29,7 +27,8 @@ void main() {
       expect(goals.limit(GoalKind.steps).min, 1000);
       expect(goals.limit(GoalKind.steps).max, 50000);
       expect(goals.limit(GoalKind.steps).step, 500);
-      expect(goals.suggestion(GoalKind.activeKcal), 450);
+      expect(goals.suggestion(GoalKind.workoutsPerWeek), 4);
+      expect(goals.suggestion(GoalKind.activeKcal), isNull);
       expect(goals.isSet, isTrue);
     });
 
@@ -39,6 +38,19 @@ void main() {
       expect(limit.allows(60000), isFalse);
       expect(limit.allows(1000), isTrue);
       expect(limit.allows(50000), isTrue);
+    });
+
+    test('the range rejects a value off its step', () {
+      final limit = Goals.fromJson(json).limit(GoalKind.steps);
+
+      expect(limit.allows(10250), isFalse);
+      expect(limit.allows(10500), isTrue);
+      expect(limit.allows(999), isFalse);
+      expect(limit.allows(50500), isFalse);
+      const sleep = GoalLimit(min: 300, max: 720, step: 15);
+      expect(sleep.allows(315), isTrue);
+      expect(sleep.allows(320), isFalse);
+      expect(sleep.allows(720), isTrue);
     });
 
     test('goals without saved values are not set', () {

@@ -1,6 +1,6 @@
 import 'package:heliolytics/app/data/models/day_notes.dart';
 
-/// The served note lines a Recovery Pen frame carries. Both rows draw the
+/// The served note lines a Recovery OpenPencil frame carries. Both rows draw the
 /// same hero note, so a frame's text goes in both slots.
 DayNotes recoveryNotes(String? text, {String dayKey = '2026-11-30'}) =>
     DayNotes(
@@ -11,6 +11,6 @@ DayNotes recoveryNotes(String? text, {String dayKey = '2026-11-30'}) =>
       },
     );
 
-/// The note each data-note Pen frame draws.
+/// The note each data-note OpenPencil frame draws.
 const String recoveryHighNote = 'sleep carried you';
 const String recoveryLowNote = 'body is fighting';

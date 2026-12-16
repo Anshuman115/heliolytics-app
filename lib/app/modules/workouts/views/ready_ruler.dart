@@ -14,7 +14,7 @@ class ReadyRuler extends StatelessWidget {
     required this.max,
     required this.value,
     required this.labels,
-  }) : assert(labels.length == 7, 'The Pen ruler draws seven labels');
+  }) : assert(labels.length == 7, 'The OpenPencil ruler draws seven labels');
 
   final double min;
   final double max;

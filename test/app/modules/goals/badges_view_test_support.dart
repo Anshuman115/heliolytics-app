@@ -39,9 +39,9 @@ Badge _badge(
   measuredBy: measuredBy,
 );
 
-/// The 24 badges the Pen frames draw: nine earned, six of twelve in firsts,
+/// The 24 badges the OpenPencil frames draw: nine earned, six of twelve in firsts,
 /// two of eight in milestones and one of four in streaks.
-Badges penCatalog({bool routeEarned = false, int workouts100Have = 0}) =>
+Badges openPencilCatalog({bool routeEarned = false, int workouts100Have = 0}) =>
     Badges(
       badges: [
         _badge(
@@ -328,7 +328,7 @@ class BadgeScreen {
     String? open,
   }) {
     final screen = BadgeScreen(pending: true);
-    screen.controller.badges.value = value ?? penCatalog();
+    screen.controller.badges.value = value ?? openPencilCatalog();
     screen.controller.status.value = LoadStatus.ready;
     screen.controller.lastSeen.value = lastSeen;
     if (justEarned.isNotEmpty) {
@@ -360,7 +360,7 @@ class BadgeScreen {
     } else {
       when(
         () => rewardsService.fetchBadges(),
-      ).thenAnswer((_) async => value ?? penCatalog());
+      ).thenAnswer((_) async => value ?? openPencilCatalog());
     }
     when(() => seen.read()).thenAnswer((_) async => lastSeen);
     when(() => seen.save(any())).thenAnswer((_) async {});

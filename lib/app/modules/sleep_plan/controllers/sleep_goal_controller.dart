@@ -9,16 +9,29 @@ import 'package:heliolytics/app/core/utils/age.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/goals_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The Sleep goal sheet states Pen draws, in priority order: a save in
-/// flight, a save or goals read that failed, a save that just landed, the
-/// need-from-age view, and the wheels.
+/// The Sleep goal sheet states OpenPencil draws, in priority order: the goals read
+/// that failed, a save in flight, a save that failed, a save that just
+/// landed, the need-from-age view, the saved copy, and the wheels.
 ///
 /// The read before the first frame is the separate `loading` getter, since
-/// Pen draws no frame for it.
-enum SleepGoalState { saving, saveFailed, saved, needFromAge, wheels }
+/// OpenPencil draws no frame for it.
+enum SleepGoalState {
+  /// The goals read failed, or the phone cannot reach the server and holds no
+  /// saved copy: only the card with Try again.
+  loadFailed,
+  saving,
+  saveFailed,
+  saved,
+  needFromAge,
+
+  /// The phone shows its saved copy; Save waits.
+  offline,
+  wheels,
+}
 
 /// Sleep › Sleep goal: the Goals sleep target the wheel edits, the need it
 /// sits over, and the age the need falls back to.
@@ -30,9 +43,11 @@ class SleepGoalController extends GetxController {
   SleepGoalController({
     required GoalsService goals,
     required ProfileService profile,
+    required ConnectivityState connectivity,
     String Function()? today,
   }) : _goals = goals,
        _profile = profile,
+       _connectivity = connectivity,
        _today = today ?? todayDayKey;
 
   /// The goal this sheet edits.
@@ -40,9 +55,14 @@ class SleepGoalController extends GetxController {
 
   final GoalsService _goals;
   final ProfileService _profile;
+  final ConnectivityState _connectivity;
   final String Function() _today;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
+
+  /// True when the loaded goals are the saved copy, because the phone could
+  /// not reach the server. Taken once the read that filled them is done.
+  final RxBool offline = false.obs;
   final Rxn<Goals> goals = Rxn<Goals>();
   final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
 
@@ -56,6 +76,10 @@ class SleepGoalController extends GetxController {
   final Rxn<ApiException> saveError = Rxn<ApiException>();
 
   bool _goalsFailed = false;
+
+  /// True when the profile read answered with the phone profile, which holds
+  /// no sleep need: the sheet has no saved copy of its own fields.
+  bool _phoneProfile = false;
   int _loadGeneration = 0;
 
   @override
@@ -67,16 +91,16 @@ class SleepGoalController extends GetxController {
   /// True while the goals and profile read is in flight.
   bool get loading => status.value == LoadStatus.loading;
 
-  /// The sheet state Pen names.
+  /// The sheet state OpenPencil names.
   SleepGoalState get state {
-    if (saving.value) return SleepGoalState.saving;
-    if (saveFailed.value ||
-        status.value == LoadStatus.failed ||
-        status.value == LoadStatus.notConfigured) {
-      return SleepGoalState.saveFailed;
+    if (status.value == LoadStatus.failed) {
+      return SleepGoalState.loadFailed;
     }
+    if (saving.value) return SleepGoalState.saving;
+    if (saveFailed.value) return SleepGoalState.saveFailed;
     if (saved.value) return SleepGoalState.saved;
     if (needFromAgeOpen.value) return SleepGoalState.needFromAge;
+    if (offline.value) return SleepGoalState.offline;
     return SleepGoalState.wheels;
   }
 
@@ -149,10 +173,11 @@ class SleepGoalController extends GetxController {
         stored.activeKcal != null;
   }
 
-  /// True when Save may send the draft: the read landed, the other goals are
-  /// stored, and the draft is inside the range.
+  /// True when Save may send the draft: the read landed and is not the saved
+  /// copy, the other goals are stored, and the draft is inside the range.
   bool get canSave =>
       status.value == LoadStatus.ready &&
+      !offline.value &&
       !saving.value &&
       otherGoalsSet &&
       inRange;
@@ -164,15 +189,18 @@ class SleepGoalController extends GetxController {
   Future<void> load() async {
     final generation = ++_loadGeneration;
     status.value = LoadStatus.loading;
+    offline.value = false;
     needFromAgeOpen.value = false;
     _clearSaveReport();
     _goalsFailed = false;
+    _phoneProfile = false;
     await Future.wait([_readGoals(generation), _readProfile(generation)]);
     if (generation != _loadGeneration) return;
-    if (_goalsFailed) {
+    if (_goalsFailed || _phoneProfile) {
       status.value = LoadStatus.failed;
       return;
     }
+    offline.value = _connectivity.offline.value;
     status.value = LoadStatus.ready;
     draftMin.value = goalMin ?? _needInRange ?? limit?.min;
   }
@@ -310,6 +338,10 @@ class SleepGoalController extends GetxController {
     try {
       final fresh = await _profile.fetchProfile();
       if (generation != _loadGeneration) return;
+      if (_profile.showingPhoneCopy.value) {
+        _phoneProfile = true;
+        return;
+      }
       profile.value = fresh;
     } catch (error) {
       AppLogger.instance.log(

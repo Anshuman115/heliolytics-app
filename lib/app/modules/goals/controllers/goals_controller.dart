@@ -6,14 +6,20 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/goals_service.dart';
 
-/// The Goals sheet states Pen draws, in priority order.
+/// The Goals sheet states OpenPencil draws, in priority order.
 enum GoalsPageState {
   loading,
 
-  /// Pen draws no frame: the sheet has no goals to edit.
+  /// The read failed, or the phone cannot reach the server and holds no saved
+  /// copy: only the card with Try again.
   failed,
+
+  /// The phone shows its saved copy: the rows stay, the steppers and Save
+  /// wait.
+  offline,
 
   /// A typed value sits outside its goal's range.
   outOfRange,
@@ -40,12 +46,21 @@ enum GoalsPageState {
 /// Goals: the five goals, their ranges and the 30-day suggestions, with the
 /// draft the sheet edits and the save it sends.
 ///
-/// The page state priority is: loading, failed, out of range, saving, save
-/// failed, saved, editing, none set, set.
+/// The page state priority is: loading, failed, offline, out of range,
+/// saving, save failed, saved, editing, none set, set.
 class GoalsController extends GetxController {
-  GoalsController({required GoalsService goals}) : _goals = goals;
+  GoalsController({
+    required GoalsService goals,
+    required ConnectivityState connectivity,
+  }) : _goals = goals,
+       _connectivity = connectivity;
 
   final GoalsService _goals;
+  final ConnectivityState _connectivity;
+
+  /// True when the shown goals are the saved copy, because the phone could
+  /// not reach the server. Taken from the read that filled them.
+  final RxBool offline = false.obs;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<Goals> goals = Rxn<Goals>();
@@ -58,6 +73,8 @@ class GoalsController extends GetxController {
 
   /// The goal whose typed value is outside its range.
   final Rx<GoalKind?> outOfRange = Rxn<GoalKind>();
+
+  int _loadGeneration = 0;
 
   final RxBool saving = false.obs;
   final RxBool saved = false.obs;
@@ -72,35 +89,40 @@ class GoalsController extends GetxController {
 
   /// Reads the goals; a failure keeps nothing and offers Try again.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     status.value = LoadStatus.loading;
+    offline.value = false;
     _clearSaveReport();
     try {
-      goals.value = await _goals.fetch();
+      final read = await _goals.fetch();
+      if (generation != _loadGeneration) return;
+      goals.value = read;
       draft.clear();
       outOfRange.value = null;
+      offline.value = _connectivity.offline.value;
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      if (generation != _loadGeneration) return;
+      status.value = LoadStatus.failed;
       AppLogger.instance.log('Goals failed', tag: 'goals', error: error);
     } catch (error) {
+      if (generation != _loadGeneration) return;
       status.value = LoadStatus.failed;
       AppLogger.instance.log('Goals failed', tag: 'goals', error: error);
     }
   }
 
-  /// The sheet state Pen names.
+  /// The sheet state OpenPencil names.
   GoalsPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
         return GoalsPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return GoalsPageState.failed;
       case LoadStatus.ready:
         break;
     }
+    if (offline.value) return GoalsPageState.offline;
     if (outOfRange.value != null) return GoalsPageState.outOfRange;
     if (saving.value) return GoalsPageState.saving;
     if (saveFailed.value) return GoalsPageState.saveFailed;
@@ -132,8 +154,15 @@ class GoalsController extends GetxController {
   /// True when at least one goal is stored.
   bool get anySet => GoalKind.values.any((kind) => value(kind) != null);
 
-  /// True when every goal has a value.
-  bool get allSet => GoalKind.values.every((kind) => value(kind) != null);
+  /// The number a row shows: its value, else its suggestion.
+  int? shown(GoalKind kind) => value(kind) ?? suggestion(kind);
+
+  /// The goals with neither a value nor a suggestion. The server stores all
+  /// five goals at once, so Save waits until the person sets these.
+  List<GoalKind> get unset => [
+    for (final kind in GoalKind.values)
+      if (shown(kind) == null) kind,
+  ];
 
   /// True when every shown value sits inside its range.
   bool get inRange => GoalKind.values.every((kind) {
@@ -142,9 +171,13 @@ class GoalsController extends GetxController {
     return value == null || limit == null || limit.allows(value);
   });
 
-  /// True when Save may send the draft.
-  bool get canSave =>
-      status.value == LoadStatus.ready && !saving.value && allSet && inRange;
+  /// True while the goals can be changed: read, and not the saved copy.
+  bool get editable => status.value == LoadStatus.ready && !offline.value;
+
+  /// True when Save may send the draft. The server stores all five goals at
+  /// once, so every row needs a number; a shown suggestion counts and is
+  /// saved with the rest.
+  bool get canSave => editable && !saving.value && unset.isEmpty && inRange;
 
   /// The slider's step for [kind]; one before the read lands.
   int stepOf(GoalKind kind) => limit(kind)?.step ?? 1;
@@ -164,6 +197,7 @@ class GoalsController extends GetxController {
 
   /// Opens one goal's slider on its current value.
   void openEditor(GoalKind kind) {
+    if (!editable) return;
     editing.value = kind;
     outOfRange.value = null;
     _clearSaveReport();
@@ -179,6 +213,7 @@ class GoalsController extends GetxController {
 
   /// Takes a typed value and reports it when it sits outside the range.
   void setValue(GoalKind kind, int value) {
+    if (!editable) return;
     draft[kind] = value;
     final limit = this.limit(kind);
     outOfRange.value = limit != null && !limit.allows(value) ? kind : null;
@@ -186,11 +221,12 @@ class GoalsController extends GetxController {
     _clearSaveReport();
   }
 
-  /// Moves [kind] by [direction] steps, held inside its range.
+  /// Moves [kind] by [direction] steps, held inside its range. An unset goal
+  /// moves from the suggestion it shows, else from the bottom of its range.
   void step(GoalKind kind, int direction) {
     final limit = this.limit(kind);
-    if (limit == null) return;
-    final current = value(kind) ?? limit.min;
+    if (limit == null || !editable) return;
+    final current = value(kind) ?? suggestion(kind) ?? limit.min;
     final next = (current + direction * limit.step).clamp(limit.min, limit.max);
     draft[kind] = next;
     outOfRange.value = null;
@@ -201,22 +237,18 @@ class GoalsController extends GetxController {
   /// Copies the suggestion for [kind] into the draft.
   void useSuggestion(GoalKind kind) {
     final suggested = suggestion(kind);
-    if (suggested == null) return;
+    if (suggested == null || !editable) return;
     draft[kind] = suggested;
     outOfRange.value = null;
     _clearSaveReport();
   }
 
-  /// The none set sheet's action: fills every row from its suggestion and
-  /// stores them, so the person leaves the sheet with goals set.
+  /// The none set sheet's action: stores every row's suggestion. Rows with no
+  /// suggestion keep Save waiting; the sheet names them.
   Future<bool> useThese() async {
-    for (final kind in GoalKind.values) {
-      final suggested = suggestion(kind);
-      if (suggested != null) draft[kind] = suggested;
-    }
+    if (!editable) return false;
     outOfRange.value = null;
     _clearSaveReport();
-    if (!allSet) return false;
     return save();
   }
 
@@ -225,6 +257,9 @@ class GoalsController extends GetxController {
   /// the draft and the server's message, so Save works as Try again.
   Future<bool> save() async {
     if (!canSave) return false;
+    for (final kind in GoalKind.values) {
+      if (value(kind) == null) draft[kind] = suggestion(kind)!;
+    }
     final changes = _changes;
     if (changes.isEmpty) {
       saved.value = true;

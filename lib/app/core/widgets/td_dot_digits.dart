@@ -6,7 +6,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 
 /// A big number drawn as dots, one 3 x 5 grid per digit.
 ///
-/// The dots, their spacing and the unlit dots come from Pen's Appearance
+/// The dots, their spacing and the unlit dots come from OpenPencil's Appearance
 /// preview: a lit dot is the colour the caller passes, an unlit dot is the
 /// theme's line colour. Only the digits 0 to 9 are drawn; any other
 /// character is skipped, because separators belong to a later ticket.
@@ -35,7 +35,7 @@ class TdDotDigits extends StatelessWidget {
   ];
 
   /// The sizes the grid is drawn at: a 9 px dot leaves a 4 px gap inside a
-  /// digit and a 10 px gap between digits, as Pen draws them.
+  /// digit and a 10 px gap between digits, as OpenPencil draws them.
   static const double _gapRatio = 4 / 9;
   static const double _digitGapRatio = 10 / 9;
 

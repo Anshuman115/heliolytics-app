@@ -3,6 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:heliolytics/app/data/models/strap_auth_info.dart';
+import 'package:heliolytics/app/data/models/strap_battery_status.dart';
+import 'package:heliolytics/app/data/models/strap_live_activity.dart';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_advertised_types.dart';
 import 'package:heliolytics/app/data/services/strap/capabilities/strap_feature_bits.dart';
 import 'package:heliolytics/app/data/services/strap/clock/strap_clock_write.dart';
@@ -12,6 +15,11 @@ import 'package:heliolytics/app/data/services/strap/fetch/channel_job.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/pushed_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/record_types.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/type_sync_engine.dart';
+import 'package:heliolytics/app/data/services/strap/modules/strap_auth_info_module.dart';
+import 'package:heliolytics/app/data/services/strap/modules/strap_battery_module.dart';
+import 'package:heliolytics/app/data/services/strap/modules/strap_connection_size_module.dart';
+import 'package:heliolytics/app/data/services/strap/modules/strap_live_activity_module.dart';
+import 'package:heliolytics/app/data/services/strap/modules/strap_sport_list_module.dart';
 import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import 'package:heliolytics/app/data/services/strap/link/encrypted_endpoint.dart';
 import 'package:heliolytics/app/data/services/strap/link/device_handshake.dart';
@@ -30,18 +38,26 @@ class BandLink implements BandLinkPort {
   /// How long the GATT connect may take before the attempt fails.
   static const Duration gattConnectTimeout = Duration(seconds: 30);
 
-  BandLink(this._log, {DateTime Function()? now}) : _now = now ?? DateTime.now;
+  BandLink(
+    this._log, {
+    DateTime Function()? now,
+    Future<void> Function(Duration)? delay,
+  }) : _now = now ?? DateTime.now,
+       _delay = delay ?? Future<void>.delayed;
 
   @visibleForTesting
   BandLink.withEndpoint(
     this._log,
     EncryptedEndpoint endpoint, {
     DateTime Function()? now,
+    Future<void> Function(Duration)? delay,
   }) : _comms = endpoint,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _delay = delay ?? Future<void>.delayed;
 
   final void Function(String) _log;
   final DateTime Function() _now;
+  final Future<void> Function(Duration) _delay;
 
   /// Also receives every transport line while set; the raw dump uses it so its
   /// exported log carries auth, paging and timeout details.
@@ -62,6 +78,8 @@ class BandLink implements BandLinkPort {
   BluetoothCharacteristic? _control;
   BluetoothCharacteristic? _data;
   BluetoothCharacteristic? _hrChar;
+  BluetoothCharacteristic? _hrControl;
+  BluetoothCharacteristic? _batteryChar;
 
   DeviceHandshake? _auth;
   EncryptedEndpoint? _comms;
@@ -224,6 +242,30 @@ class BandLink implements BandLinkPort {
   @override
   int? batteryPercent;
 
+  /// Battery module version decoded from endpoint 0x0029 (`02`).
+  StrapBatteryVersion? batteryVersion;
+
+  /// Latest battery status decoded from endpoint 0x0029 (`04` / `05`).
+  StrapBatteryStatus? batteryStatus;
+
+  /// Negotiated channel payload size from endpoint 0x0015 (`ATT MTU - 3`).
+  int channelPayloadSize = 244;
+
+  /// Latest today's live-activity totals decoded from endpoint 0x0016.
+  StrapLiveActivity? liveActivity;
+
+  /// Authorization info decoded from unencrypted `10 00 01` on endpoint 0x0082.
+  StrapAuthInfo? authInfo;
+
+  /// Raw reply bytes from endpoint 0x004d command `04`.
+  Uint8List? sportListRaw;
+
+  void Function(StrapBatteryStatus)? onBatteryUpdate;
+  void Function(StrapLiveActivity)? onLiveActivityUpdate;
+
+  /// True once the post-auth encrypted channel is open on this link.
+  bool get hasModuleChannel => _comms != null;
+
   void Function(Uint8List)? _notifyHandler;
   StreamSubscription<List<int>>? _notifySub;
   StreamSubscription<List<int>>? _controlSub;
@@ -256,6 +298,7 @@ class BandLink implements BandLinkPort {
           physicallyConnected &&
           !done.isCompleted) {
         log('• disconnected before auth completed');
+        _auth?.cancelAuthInfo();
         done.complete(BandFailure.unreachable);
       }
       if (s == BluetoothConnectionState.disconnected && physicallyConnected) {
@@ -282,7 +325,7 @@ class BandLink implements BandLinkPort {
 
     log('→ discovering services');
     final services = await _device!.discoverServices();
-    await _readBattery(services);
+    _batteryChar = _findBatteryCharacteristic(services);
     for (final s in services) {
       for (final c in s.characteristics) {
         final u = c.uuid.str.toLowerCase();
@@ -291,6 +334,7 @@ class BandLink implements BandLinkPort {
         if (u == controlUuid) _control = c;
         if (u == dataUuid) _data = c;
         if (u.contains('2a37')) _hrChar = c;
+        if (u.contains('2a39')) _hrControl = c;
       }
     }
     if (_write == null || _notify == null) {
@@ -298,7 +342,7 @@ class BandLink implements BandLinkPort {
       return BandFailure.protocol;
     }
     log(
-      'char resolution: write=${_write != null}, notify=${_notify != null}, control=${_control != null}, data=${_data != null}, hrChar=${_hrChar != null}',
+      'char resolution: write=${_write != null}, notify=${_notify != null}, control=${_control != null}, data=${_data != null}, hrChar=${_hrChar != null}, hrControl=${_hrControl != null}',
     );
     log('✓ found chunked chars');
 
@@ -329,9 +373,12 @@ class BandLink implements BandLinkPort {
       _notifyHandler?.call(Uint8List.fromList(v));
     });
 
-    phaseTap?.call(BandConnectPhase.authenticating);
-    log('→ starting handshake');
-    await _auth!.start();
+    await _requestAuthInfo();
+    if (!done.isCompleted) {
+      phaseTap?.call(BandConnectPhase.authenticating);
+      log('→ starting handshake');
+      await _auth!.start();
+    }
 
     final authFailure = await done.future.timeout(
       const Duration(seconds: 15),
@@ -392,10 +439,243 @@ class BandLink implements BandLinkPort {
       log('• live HR char not found — streaming unavailable');
     }
 
+    await _readEndpointListSafely();
+    await readConnectionSize();
     await writeClock();
     await readFeatureBits();
+    await readBattery();
+    await readLiveActivity();
+    await readSportList();
+    if (_comms == null) return false;
     log('✓ post-auth setup complete — ready to fetch');
     return true;
+  }
+
+  Future<void> _readEndpointListSafely() async {
+    try {
+      await readEndpointList();
+    } catch (e) {
+      log('• endpoint list read failed: $e');
+    }
+  }
+
+  Future<StrapAuthInfo?> _requestAuthInfo() async {
+    final auth = _auth;
+    if (auth == null) return null;
+    final Uint8List? reply;
+    try {
+      reply = await auth.requestAuthInfo();
+    } catch (e) {
+      recordProbe(ProbeKind.authInfo, null, endpoint: strapAuthInfoEndpoint);
+      log('• auth info failed: $e');
+      return null;
+    }
+    recordProbe(ProbeKind.authInfo, reply, endpoint: strapAuthInfoEndpoint);
+    if (reply == null || reply.isEmpty) {
+      log('• auth info unavailable');
+      return null;
+    }
+    final parsed = parseStrapAuthInfo(reply);
+    authInfo = parsed;
+    if (parsed != null) {
+      log('✓ auth info v${parsed.version} api=${parsed.apiLevel}');
+    } else {
+      log('• auth info reply did not parse (${reply.length}B)');
+    }
+    return parsed;
+  }
+
+  /// Reads battery from endpoint 0x0029 when listed, or falls back to the
+  /// standard 0x2A19 characteristic only when 0x0029 is omitted.
+  Future<StrapBatteryStatus?> readBattery() async {
+    if (!endpointListAllows(endpointList, strapBatteryEndpoint)) {
+      await readBatteryCharacteristic();
+      return null;
+    }
+    return readBatteryModule();
+  }
+
+  /// Queries battery module version (`01`) and status (`03`) on 0x0029,
+  /// retrying the status query once after 2 seconds when absent or invalid.
+  Future<StrapBatteryStatus?> readBatteryModule() async {
+    if (!endpointListAllows(endpointList, strapBatteryEndpoint)) {
+      return null;
+    }
+    final versionReply = await _queryEndpoint(
+      strapBatteryEndpoint,
+      strapBatteryVersionRequest,
+      ProbeKind.battery,
+    );
+    if (versionReply != null) {
+      final version = parseStrapBatteryVersion(versionReply);
+      if (version != null) {
+        batteryVersion = version;
+        log('✓ battery module v${version.version}');
+      } else {
+        final status = parseStrapBatteryStatus(versionReply);
+        if (status != null) _applyBatteryStatus(status);
+      }
+    }
+
+    var status = await _queryBatteryStatus();
+    if (status == null) {
+      await _delay(strapBatteryRetryDelay);
+      status = await _queryBatteryStatus();
+    }
+    return status;
+  }
+
+  Future<StrapBatteryStatus?> _queryBatteryStatus() async {
+    final reply = await _queryEndpoint(
+      strapBatteryEndpoint,
+      strapBatteryStatusRequest,
+      ProbeKind.battery,
+    );
+    if (reply == null || reply.isEmpty) return null;
+    final status = parseStrapBatteryStatus(reply);
+    if (status == null) {
+      log('• battery reply did not parse (${reply.length}B)');
+      return null;
+    }
+    _applyBatteryStatus(status);
+    return status;
+  }
+
+  void _applyBatteryStatus(StrapBatteryStatus status) {
+    batteryStatus = status;
+    batteryPercent = status.level;
+    onBatteryUpdate?.call(status);
+  }
+
+  /// Queries channel payload size (`01`) on endpoint 0x0015 and updates MTU
+  /// when `n + 3` is within 23..247.
+  Future<int?> readConnectionSize() async {
+    if (!endpointListAllows(endpointList, strapConnectionSizeEndpoint)) {
+      return null;
+    }
+    final reply = await _queryEndpoint(
+      strapConnectionSizeEndpoint,
+      strapConnectionSizeRequest,
+      ProbeKind.connectionSize,
+    );
+    if (reply == null || reply.isEmpty) return null;
+    final size = parseConnectionPayloadSize(reply);
+    if (size != null) {
+      _applyConnectionPayloadSize(size);
+      return size;
+    }
+    log('• connection size ignored (${reply.length}B)');
+    return null;
+  }
+
+  void _applyConnectionPayloadSize(int size) {
+    channelPayloadSize = size;
+    _comms?.setMtu(size + 3);
+    log('✓ connection payload size $size (MTU ${size + 3})');
+  }
+
+  /// Queries today's live-activity totals (`03`) on endpoint 0x0016.
+  Future<StrapLiveActivity?> readLiveActivity() async {
+    if (!endpointListAllows(endpointList, strapLiveActivityEndpoint)) {
+      return null;
+    }
+    final reply = await _queryEndpoint(
+      strapLiveActivityEndpoint,
+      strapLiveActivityQueryRequest,
+      ProbeKind.liveActivity,
+    );
+    if (reply == null || reply.isEmpty) return null;
+    final activity = parseStrapLiveActivity(reply);
+    if (activity == null) {
+      log('• live activity reply did not parse (${reply.length}B)');
+      return null;
+    }
+    _applyLiveActivity(activity);
+    return activity;
+  }
+
+  void _applyLiveActivity(StrapLiveActivity activity) {
+    liveActivity = activity;
+    onLiveActivityUpdate?.call(activity);
+  }
+
+  /// Enables (`05 01`) or disables (`05 00`) live-activity pushes on 0x0016.
+  Future<bool> setLiveActivityNotifications(
+    bool enabled, {
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
+    if (!endpointListAllows(endpointList, strapLiveActivityEndpoint)) {
+      return false;
+    }
+    if (_endpointWaiters.containsKey(strapLiveActivityEndpoint)) {
+      return false;
+    }
+    final reply = await _queryEndpoint(
+      strapLiveActivityEndpoint,
+      enabled
+          ? strapLiveActivityNotifyOnRequest
+          : strapLiveActivityNotifyOffRequest,
+      ProbeKind.liveActivity,
+      timeout: timeout,
+    );
+    if (reply == null || reply.isEmpty || reply[0] != 0x06) return false;
+    if (reply.length >= 3) return reply[2] == 0x01;
+    return reply.length >= 2 && reply[1] == 0x01;
+  }
+
+  /// Sends encrypted `04` on endpoint 0x004d and keeps the raw sport list
+  /// reply in [sportListRaw] and the probe log.
+  Future<Uint8List?> readSportList() async {
+    if (!endpointListAllows(endpointList, strapSportListEndpoint)) {
+      return null;
+    }
+    final reply = await _queryEndpoint(
+      strapSportListEndpoint,
+      strapSportListRequest,
+      ProbeKind.sportList,
+      encrypt: true,
+    );
+    if (reply == null || reply.isEmpty) return null;
+    sportListRaw = reply;
+    log('✓ sport list (${reply.length}B)');
+    return reply;
+  }
+
+  Future<Uint8List?> _queryEndpoint(
+    int endpoint,
+    List<int> request,
+    String probeKind, {
+    bool encrypt = false,
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
+    try {
+      final waiter = awaitEndpointPayload(endpoint, timeout: timeout);
+      await sendEndpointPayload(endpoint, request, encrypt: encrypt);
+      final reply = await waiter;
+      recordProbe(probeKind, reply, endpoint: endpoint);
+      return reply;
+    } catch (e) {
+      _cancelEndpointPayload(endpoint);
+      recordProbe(probeKind, null, endpoint: endpoint);
+      log('• endpoint 0x${endpoint.toRadixString(16)} query failed: $e');
+      return null;
+    }
+  }
+
+  Future<void> _onConnectionSizePing() async {
+    try {
+      await sendEndpointPayload(
+        strapConnectionSizeEndpoint,
+        strapConnectionSizePong,
+      );
+    } catch (e) {
+      log('• connection size pong failed: $e');
+      return;
+    }
+    if (endpointListAllows(endpointList, strapLiveActivityEndpoint) &&
+        !_endpointWaiters.containsKey(strapLiveActivityEndpoint)) {
+      await readLiveActivity();
+    }
   }
 
   /// Writes the phone's local time and zone to the strap (ticket 131). A
@@ -430,17 +710,56 @@ class BandLink implements BandLinkPort {
     }
   }
 
+  /// Turns irregular rhythm monitoring on or off with `15 03 01` or `15 03 00`
+  /// on the heart-rate control point. Every attempt is kept as a probe entry
+  /// with the written bytes. True only when the strap accepted the write; a
+  /// missing characteristic or a failed write is false and the link stays up.
+  Future<bool> writeAfMonitoring(bool on) async {
+    final command = <int>[0x15, 0x03, on ? 0x01 : 0x00];
+    var accepted = false;
+    try {
+      accepted = await writeHrControlPoint(command);
+    } catch (e) {
+      log('• AF monitoring write failed: $e');
+    }
+    recordProbe(
+      accepted
+          ? ProbeKind.afMonitoringWrite
+          : ProbeKind.afMonitoringWriteFailed,
+      Uint8List.fromList(command),
+    );
+    log(
+      '• AF monitoring ${on ? 'on' : 'off'}: ${accepted ? 'sent' : 'failed'}',
+    );
+    return accepted;
+  }
+
+  /// Writes [command] on the heart-rate control point (0x2A39) as a write
+  /// request, so the strap answers at the GATT level. False when the strap
+  /// has no such characteristic. Tests override it to run without GATT.
+  @visibleForTesting
+  Future<bool> writeHrControlPoint(List<int> command) async {
+    final control = _hrControl;
+    if (control == null) {
+      log('• heart-rate control point (2A39) not found');
+      return false;
+    }
+    await control.write(command, withoutResponse: false);
+    return true;
+  }
+
   /// Fetches one production record type while the sync has time left.
   @override
   Future<TypeFetchResult> fetchCode(
     int code,
     DateTime since, {
     required Duration timeLeft,
+    void Function(DateTime cursor)? onCursor,
   }) {
     if (strapRecordType(code) == null) {
       throw ArgumentError.value(code, 'code', 'unknown type');
     }
-    return _fetch(code, since, timeout: timeLeft);
+    return _fetch(code, since, timeout: timeLeft, onCursor: onCursor);
   }
 
   /// Fetches one exchange of [code] at [since] for the workout pair job.
@@ -461,6 +780,7 @@ class BandLink implements BandLinkPort {
     DateTime since, {
     required Duration timeout,
     bool singleExchange = false,
+    void Function(DateTime cursor)? onCursor,
   }) {
     final f = _fetcher;
     if (f == null) {
@@ -471,6 +791,7 @@ class BandLink implements BandLinkPort {
       since,
       timeout: timeout,
       singleExchange: singleExchange,
+      onRound: onCursor,
     );
   }
 
@@ -759,7 +1080,23 @@ class BandLink implements BandLinkPort {
 
     // A reply a waiter took is kept by the query that waited; every other
     // message on a kept endpoint is kept here, in receipt order.
-    if (waiter == null) _recordUnsolicited(endpoint, payload);
+    if (waiter == null) {
+      _recordUnsolicited(endpoint, payload);
+      if (endpoint == strapBatteryEndpoint) {
+        final status = parseStrapBatteryStatus(payload);
+        if (status != null) _applyBatteryStatus(status);
+      } else if (endpoint == strapConnectionSizeEndpoint) {
+        if (isConnectionSizePing(payload)) {
+          unawaited(_onConnectionSizePing());
+        } else {
+          final size = parseConnectionPayloadSize(payload);
+          if (size != null) _applyConnectionPayloadSize(size);
+        }
+      } else if (endpoint == strapLiveActivityEndpoint) {
+        final activity = parseStrapLiveActivity(payload);
+        if (activity != null) _applyLiveActivity(activity);
+      }
+    }
 
     // An unsolicited `03 <blob>` push replaces the stored feature bits.
     if (endpoint == strapFeatureEndpoint &&
@@ -802,23 +1139,29 @@ class BandLink implements BandLinkPort {
     }
   }
 
-  Future<void> _readBattery(List<BluetoothService> services) async {
-    // Use substring match — the strap exposes 0x2A19 under a vendor service
-    // UUID, not the standard 0x180F, so an exact service-level match fails.
-    BluetoothCharacteristic? batteryChar;
+  BluetoothCharacteristic? _findBatteryCharacteristic(
+    List<BluetoothService> services,
+  ) {
+    // Use substring match: the strap exposes 0x2A19 under a non-standard
+    // service UUID, not 0x180F, so an exact service-level match fails.
     for (final s in services) {
       for (final c in s.characteristics) {
         if (c.uuid.str.toLowerCase().contains('2a19')) {
-          batteryChar = c;
-          break;
+          return c;
         }
       }
-      if (batteryChar != null) break;
     }
+    return null;
+  }
 
+  /// Reads the standard 0x2A19 battery level characteristic when 0x0029 is
+  /// absent from the strap's endpoint list.
+  @visibleForTesting
+  Future<int?> readBatteryCharacteristic() async {
+    final batteryChar = _batteryChar;
     if (batteryChar == null) {
       log('• battery char (2A19) not found in any service');
-      return;
+      return null;
     }
 
     try {
@@ -826,10 +1169,12 @@ class BandLink implements BandLinkPort {
       if (v.isNotEmpty && v[0] >= 0 && v[0] <= 100) {
         batteryPercent = v[0];
         log('• battery $batteryPercent%');
+        return batteryPercent;
       }
     } catch (e) {
       log('• battery read failed: $e');
     }
+    return null;
   }
 
   /// Every caller shares one teardown, so a second caller also waits for it.

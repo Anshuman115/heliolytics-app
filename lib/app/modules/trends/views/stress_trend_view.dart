@@ -17,19 +17,19 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
-/// Pen chart geometry for the Stress ranges. The token set has no chart sizes.
+/// OpenPencil chart geometry for the Stress ranges. The token set has no chart sizes.
 const double _weekChartHeight = 120;
 const double _monthChartHeight = 110;
 const double _sixMonthChartHeight = 130;
 
-/// The height the Pen gives a hand note line, kept when the server has no
+/// The height the OpenPencil gives a hand note line, kept when the server has no
 /// line so the chart below stays in place.
 const double _noteSpace = 28;
 
 /// The row id the Trends Stress notes use in their slots.
 const String _noteRow = 'trends-stress';
 
-/// The hourly trace's bar area and intensity split, read off the Pen.
+/// The hourly trace's bar area and intensity split, read off the OpenPencil.
 const double _traceHeight = 60;
 const double _traceBarsHeight = 56;
 const double _traceHighMin = 35;
@@ -221,14 +221,10 @@ class StressTrendView extends StatelessWidget {
 
   Widget _dayChart(BuildContext context, StressDaySummary day) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp12,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -351,14 +347,10 @@ class StressTrendView extends StatelessWidget {
     final td = context.td;
     final split = day.duringSleep;
     final whole = day.wholeDay;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp12,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -473,15 +465,10 @@ class StressTrendView extends StatelessWidget {
     StressTrendSummary trend,
     TrendPeriod period,
   ) {
-    final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

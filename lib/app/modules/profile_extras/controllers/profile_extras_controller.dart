@@ -7,10 +7,24 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/sleep_thresholds.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The Profile extras states Pen draws.
-enum ProfileExtrasState { loading, failed, view, saving, saved, saveFailed }
+/// The Profile extras states OpenPencil draws.
+enum ProfileExtrasState {
+  loading,
+
+  /// The read failed, or the phone cannot reach the server and holds no
+  /// saved copy: only the card with Try again.
+  failed,
+
+  /// The phone shows its saved copy; Save waits.
+  offline,
+  view,
+  saving,
+  saved,
+  saveFailed,
+}
 
 /// What the last save reported.
 enum ProfileExtrasSaveStatus { idle, saving, saved, failed }
@@ -31,11 +45,14 @@ typedef _ExtrasDraft = ({
 /// pregnant flags, the sleep need and the save back to the profile.
 ///
 /// The state priority is: the save report (saved, save failed, saving), then
-/// the load (loading, failed), then the view. A dirty draft is the edited
-/// state; Pen draws the same frame for a clean and an edited draft.
+/// the load (loading, failed, offline), then the view. A dirty draft is the edited
+/// state; OpenPencil draws the same frame for a clean and an edited draft.
 class ProfileExtrasController extends GetxController {
-  ProfileExtrasController({required ProfileService profile})
-    : _profile = profile;
+  ProfileExtrasController({
+    required ProfileService profile,
+    required ConnectivityState connectivity,
+  }) : _profile = profile,
+       _connectivity = connectivity;
 
   /// The activity levels the dots offer, in frame order.
   static const List<String> activityLevelOptions = [
@@ -46,7 +63,7 @@ class ProfileExtrasController extends GetxController {
     'high',
   ];
 
-  /// The sleep need range Pen draws: 7 h to 9 h.
+  /// The sleep need range OpenPencil draws: 7 h to 9 h.
   static const int needMinMinutes = 420;
   static const int needMaxMinutes = 540;
 
@@ -54,8 +71,13 @@ class ProfileExtrasController extends GetxController {
   static const int needStepMinutes = 30;
 
   final ProfileService _profile;
+  final ConnectivityState _connectivity;
 
   final Rx<LoadStatus> loadStatus = LoadStatus.loading.obs;
+
+  /// True when the loaded profile is the saved copy, because the phone could
+  /// not reach the server. Taken from the read that filled the draft.
+  final RxBool offline = false.obs;
   final Rx<ProfileExtrasSaveStatus> saveStatus =
       ProfileExtrasSaveStatus.idle.obs;
 
@@ -81,6 +103,10 @@ class ProfileExtrasController extends GetxController {
 
   int _loadGeneration = 0;
 
+  /// The error the last failed save reported, with the server's code and
+  /// message; null after any other outcome.
+  final Rxn<ApiException> saveError = Rxn<ApiException>();
+
   /// `profile` is the contract's explicit source; `age` and `default` are
   /// derived needs.
   static const Set<String> _explicitNeedSources = {'profile'};
@@ -96,18 +122,28 @@ class ProfileExtrasController extends GetxController {
   Future<void> load() async {
     final generation = ++_loadGeneration;
     loadStatus.value = LoadStatus.loading;
+    offline.value = false;
     saveStatus.value = ProfileExtrasSaveStatus.idle;
     _failedDraft = null;
     try {
       final details = await _profile.fetchProfile();
       if (generation != _loadGeneration) return;
+      if (_profile.showingPhoneCopy.value) {
+        // The phone copy holds none of the extras, so there is no saved copy
+        // of these fields to show.
+        loadStatus.value = LoadStatus.failed;
+        AppLogger.instance.log(
+          'Profile extras load failed: only the phone profile is saved',
+          tag: 'profile',
+        );
+        return;
+      }
       _accept(details);
+      offline.value = _connectivity.offline.value;
       loadStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _loadGeneration) return;
-      loadStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Profile extras load failed',
         tag: 'profile',
@@ -124,7 +160,7 @@ class ProfileExtrasController extends GetxController {
     }
   }
 
-  /// The state Pen names, in priority order: the save report, then the load,
+  /// The state OpenPencil names, in priority order: the save report, then the load,
   /// then the view.
   ProfileExtrasState get state {
     switch (saveStatus.value) {
@@ -141,12 +177,11 @@ class ProfileExtrasController extends GetxController {
       case LoadStatus.loading:
         return ProfileExtrasState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return ProfileExtrasState.failed;
       case LoadStatus.ready:
         break;
     }
-    return ProfileExtrasState.view;
+    return offline.value ? ProfileExtrasState.offline : ProfileExtrasState.view;
   }
 
   /// The hero's word: a pregnancy pauses the VO2 max estimate, so it wins
@@ -185,10 +220,13 @@ class ProfileExtrasController extends GetxController {
 
   bool get saving => saveStatus.value == ProfileExtrasSaveStatus.saving;
 
-  /// Save is offered for a loaded profile, only while the draft is dirty and
-  /// never twice at once.
+  /// Save is offered for a loaded profile, only while the draft is dirty,
+  /// never twice at once and never while the profile is the saved copy.
   bool get canSave =>
-      loadStatus.value == LoadStatus.ready && isDirty && !saving;
+      loadStatus.value == LoadStatus.ready &&
+      !offline.value &&
+      isDirty &&
+      !saving;
 
   void selectActivityLevel(String value) {
     if (!activityLevelOptions.contains(value)) return;
@@ -238,6 +276,7 @@ class ProfileExtrasController extends GetxController {
   Future<void> _send(_ExtrasDraft draft) async {
     saveStatus.value = ProfileExtrasSaveStatus.saving;
     _failedDraft = null;
+    saveError.value = null;
     try {
       await _profile.submitProfileExtras(
         activityLevel: draft.activityLevel,
@@ -251,6 +290,7 @@ class ProfileExtrasController extends GetxController {
           : ProfileExtrasSaveStatus.saved;
     } catch (error) {
       _failedDraft = draft;
+      saveError.value = error is ApiException ? error : null;
       AppLogger.instance.log(
         'Profile extras save failed',
         tag: 'profile',

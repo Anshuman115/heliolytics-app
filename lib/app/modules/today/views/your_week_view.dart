@@ -17,7 +17,7 @@ import 'package:heliolytics/app/modules/today/views/your_week_day_by_day.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_dots.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_story.dart';
 
-/// Today › Your week story and day by day pages, with the Pen loading and
+/// Today › Your week story and day by day pages, with the OpenPencil loading and
 /// failed frames.
 class YourWeekView extends StatelessWidget {
   const YourWeekView({super.key});
@@ -33,8 +33,7 @@ class YourWeekView extends StatelessWidget {
       final Widget body;
       if (status == LoadStatus.loading) {
         body = _LoadingBody(controller: controller);
-      } else if (status == LoadStatus.failed ||
-          status == LoadStatus.notConfigured) {
+      } else if (status == LoadStatus.failed) {
         body = _FailedBody(controller: controller);
       } else if (dayByDay) {
         body = YourWeekDayByDay(controller: controller);
@@ -50,10 +49,16 @@ class YourWeekView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _BackBar(
+              TdBackBar(
                 title: dayByDay ? YourWeekCopy.dayByDay : YourWeekCopy.title,
-                share: !dayByDay,
-                onBack: dayByDay ? controller.back : () => Get.back<void>(),
+                padding: const EdgeInsets.symmetric(horizontal: TdSize.sp2),
+                onBack: dayByDay ? controller.back : null,
+                actions: [
+                  if (dayByDay)
+                    const SizedBox(width: TdSize.sp40 + TdSize.sp2)
+                  else
+                    TdIconButton(icon: TdIcons.share2, onPressed: () {}),
+                ],
               ),
               const SizedBox(height: TdSize.sp10),
               body,
@@ -62,53 +67,6 @@ class YourWeekView extends StatelessWidget {
         ),
       );
     });
-  }
-}
-
-/// The 42 px bar: the back button, the page title and the story's share
-/// action.
-class _BackBar extends StatelessWidget {
-  const _BackBar({
-    required this.title,
-    required this.share,
-    required this.onBack,
-  });
-
-  final String title;
-  final bool share;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp2),
-      child: SizedBox(
-        height: TdSize.sp40 + TdSize.sp2,
-        child: Row(
-          spacing: TdSize.sp10,
-          children: [
-            TdIconButton(icon: TdIcons.chevronLeft, onPressed: onBack),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: todaySans(
-                  size: TdSize.fsTitle,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
-                ),
-              ),
-            ),
-            if (share)
-              TdIconButton(icon: TdIcons.share2, onPressed: () {})
-            else
-              const SizedBox(width: TdSize.sp40 + TdSize.sp2),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -146,7 +104,7 @@ class _LoadingBody extends StatelessWidget {
   }
 }
 
-/// The loading hero's height in Pen's frame.
+/// The loading hero's height in OpenPencil's frame.
 const double _loadingHeroHeight = 247;
 
 /// The loading week in numbers card's height.
@@ -360,12 +318,8 @@ class _FailedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.all(TdSize.sp18),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp10,
@@ -413,7 +367,7 @@ class _SavedWeekCard extends StatelessWidget {
     required this.stepsPerDay,
   });
 
-  /// The card's height in Pen's frame.
+  /// The card's height in OpenPencil's frame.
   static const double _height = 157;
 
   final List<int> steps;

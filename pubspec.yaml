@@ -34,14 +34,15 @@ dependencies:
   cupertino_icons: 1.0.9
 
   # State management
-  flutter_riverpod: 2.6.1
   get: 4.7.3
 
   # BLE
   flutter_blue_plus: 1.36.8
 
-  # Auth (secure storage)
+  # Auth (secure storage): the strap key and address only.
   flutter_secure_storage: 9.2.4
+  # Every other setting (SettingsStore).
+  shared_preferences: 2.5.6
 
   # Networking
   dio: 5.11.1
@@ -75,6 +76,8 @@ dependencies:
   json_annotation: 4.12.0
   lucide_icons_flutter: 4.0.5
   dotted_border: 3.1.0
+  # Placeholder loading frames drawn over the real layout.
+  skeletonizer: 3.0.0
 
   # Checksums (strap transfer CRC32 log)
   archive: 4.7.1
@@ -82,6 +85,7 @@ dependencies:
   pub_semver: 2.2.1
   # Opens the app's release page (the Updates rows).
   url_launcher: 6.3.3
+  app_settings: 9.1.0
 
 dev_dependencies:
   flutter_test:
@@ -94,6 +98,8 @@ dev_dependencies:
   alchemist: 0.14.1
   fake_async: 1.3.3
   mocktail: 1.0.5
+  # The in-memory settings store tests plug in under SettingsStore.
+  shared_preferences_platform_interface: 2.4.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

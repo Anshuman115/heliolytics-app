@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_bands.dart';
@@ -337,14 +338,10 @@ class TrendChartCard extends StatelessWidget {
     final captionText = caption;
     final label = periodLabel;
     final band = bandLabel;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -448,7 +445,7 @@ class TrendLineChart extends StatelessWidget {
   final double? bandLow;
   final double? bandHigh;
 
-  /// A fixed y domain, used when the Pen chart keeps headroom around the band.
+  /// A fixed y domain, used when the OpenPencil chart keeps headroom around the band.
   final double? minY;
   final double? maxY;
 
@@ -556,11 +553,11 @@ class TrendBarChart extends StatelessWidget {
   /// The space between two bars.
   final double gap;
 
-  /// A fixed domain top, for the frames whose Pen bars share one scale across
+  /// A fixed domain top, for the frames whose OpenPencil bars share one scale across
   /// periods. Null lets the tallest bar set the domain.
   final double? maxY;
 
-  /// The Pen's tallest bar fills 95 of the 112 px chart, so the bar domain
+  /// The OpenPencil's tallest bar fills 95 of the 112 px chart, so the bar domain
   /// runs the tallest value up to the rest of the height.
   static const double _filledShare = 0.85;
 
@@ -766,14 +763,10 @@ class TrendDotsCard extends StatelessWidget {
     final counted = dots.where((band) => band == chipBand).length;
     final perRowCount = perRow ?? (dots.length > 12 ? 10 : dots.length);
     final gap = rowGap ?? (dots.length == 12 ? TdSize.sp4 : TdSize.sp8);
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -855,14 +848,10 @@ class TrendRowsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final captionText = caption;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp8,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -951,14 +940,10 @@ class TrendDayValueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final word = statusWord;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp16,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1070,14 +1055,10 @@ class TrendNoRangeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         vertical: TdSize.sp14,
         horizontal: TdSize.sp20,
-      ),
-      decoration: BoxDecoration(
-        color: td.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

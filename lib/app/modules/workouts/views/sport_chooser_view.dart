@@ -57,10 +57,7 @@ class SportChooserView extends GetView<SportChooserController> {
             switch (status) {
               LoadStatus.loading => _loadingContent(),
               LoadStatus.failed => _failedContent(),
-              LoadStatus.ready || LoadStatus.notConfigured => _content(
-                change: change,
-                expanded: expanded,
-              ),
+              LoadStatus.ready => _content(change: change, expanded: expanded),
             },
           ],
         );

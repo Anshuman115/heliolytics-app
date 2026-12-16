@@ -9,7 +9,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/app/modules/body/views/body_copy.dart';
 
-/// The empty day: the Pen's 10 x 3 outlined dots, the day's title and a sync
+/// The empty day: the OpenPencil's 10 x 3 outlined dots, the day's title and a sync
 /// button.
 class BodyEmptyDay extends StatelessWidget {
   const BodyEmptyDay({super.key, required this.controller});
@@ -25,14 +25,10 @@ class BodyEmptyDay extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.td;
     final width = _columns * _dot + (_columns - 1) * _gap;
-    return Container(
+    return TdCard(
       padding: const EdgeInsets.symmetric(
         horizontal: TdSize.sp22,
         vertical: TdSize.sp26,
-      ),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -30,7 +30,7 @@ Future<void> _pump(WidgetTester tester, HelpViewFixture fixture) async {
 }
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('the dots guide opens the FAQ and the feedback form', (
