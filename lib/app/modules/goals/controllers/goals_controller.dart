@@ -9,7 +9,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/goals_service.dart';
 
-/// The Goals sheet states Pen draws, in priority order.
+/// The Goals sheet states OpenPencil draws, in priority order.
 enum GoalsPageState {
   loading,
 
@@ -114,7 +114,7 @@ class GoalsController extends GetxController {
     }
   }
 
-  /// The sheet state Pen names.
+  /// The sheet state OpenPencil names.
   GoalsPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:

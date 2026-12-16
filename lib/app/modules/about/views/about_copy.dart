@@ -1,6 +1,6 @@
 import 'package:heliolytics/app/modules/about/controllers/about_controller.dart';
 
-/// The words and figures the About page draws for its one Pen state.
+/// The words and figures the About page draws for its one OpenPencil state.
 abstract final class AboutCopy {
   static const String title = 'About';
 

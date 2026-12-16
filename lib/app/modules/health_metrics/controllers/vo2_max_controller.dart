@@ -16,7 +16,7 @@ import 'package:heliolytics/app/data/services/health/health_metrics_service.dart
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The VO2 max page states Pen draws (`health-metrics/vo2-max`).
+/// The VO2 max page states OpenPencil draws (`health-metrics/vo2-max`).
 enum Vo2MaxPageState {
   loading,
   failed,
@@ -78,7 +78,7 @@ class Vo2MaxController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then a profile that cannot place the user, then a day with no estimate,
   /// then the saved copy, then the value. The source sheet draws over
   /// whichever of these is showing.

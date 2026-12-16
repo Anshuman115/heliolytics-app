@@ -1,10 +1,10 @@
 import 'package:intl/intl.dart';
 
-/// Every word and number format on Health metrics › VO2 max. Pen's frames for
+/// Every word and number format on Health metrics › VO2 max. OpenPencil's frames for
 /// `health-metrics/vo2-max` carry the text; the controller carries the value,
 /// the band, the scale, the runs and the strip.
 abstract final class Vo2MaxCopy {
-  // The metric switcher: this row between its two Pen neighbours.
+  // The metric switcher: this row between its two OpenPencil neighbours.
   static const List<String> switcher = ['Active min', 'VO2 max', 'Distance'];
 
   /// The period tile this row opens on: the month behind the estimate.

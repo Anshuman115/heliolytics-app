@@ -21,7 +21,7 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 
-/// The states Pen draws for You & settings › You, named after the frames.
+/// The states OpenPencil draws for You & settings › You, named after the frames.
 enum YouPageState {
   loaded,
   noRecords,
@@ -203,7 +203,7 @@ class YouController extends GetxController {
     _syncOffline(generation);
   }
 
-  /// The page state Pen names, from the loaded data. First match wins:
+  /// The page state OpenPencil names, from the loaded data. First match wins:
   ///
   /// 1. `recordsLoading`: the records card is still reading, so its loading
   ///    frame stands for the first paint.
@@ -220,7 +220,7 @@ class YouController extends GetxController {
   /// 11. `bandDisconnected`: alerts on, gates pass, the strap is away.
   /// 12. `bandOff`: gates pass, alerts off.
   /// 13. `bandForwarding`: alerts on and forwarding.
-  /// 14. `loaded`: everything present. Pen draws this and `bandForwarding`
+  /// 14. `loaded`: everything present. OpenPencil draws this and `bandForwarding`
   ///     the same, so this state stands for the page before the alert
   ///     service reports its saved choice.
   YouPageState get pageState {

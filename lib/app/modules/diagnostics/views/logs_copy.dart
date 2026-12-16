@@ -22,7 +22,7 @@ abstract final class LogsCopy {
 
   static final NumberFormat _grouped = NumberFormat.decimalPattern('en_US');
 
-  /// `1,284`, the grouped count Pen draws.
+  /// `1,284`, the grouped count OpenPencil draws.
   static String grouped(int value) => _grouped.format(value);
 
   /// The hero count: today's entries under the current filter.
@@ -36,7 +36,7 @@ abstract final class LogsCopy {
     return '${two(w.hour)}:${two(w.minute)}';
   }
 
-  /// The filter chip labels, in Pen's order.
+  /// The filter chip labels, in OpenPencil's order.
   static String filterLabel(LogsFilter filter) => switch (filter) {
     LogsFilter.all => 'All',
     LogsFilter.info => 'Info',

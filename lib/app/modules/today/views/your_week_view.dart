@@ -17,7 +17,7 @@ import 'package:heliolytics/app/modules/today/views/your_week_day_by_day.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_dots.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_story.dart';
 
-/// Today › Your week story and day by day pages, with the Pen loading and
+/// Today › Your week story and day by day pages, with the OpenPencil loading and
 /// failed frames.
 class YourWeekView extends StatelessWidget {
   const YourWeekView({super.key});
@@ -146,7 +146,7 @@ class _LoadingBody extends StatelessWidget {
   }
 }
 
-/// The loading hero's height in Pen's frame.
+/// The loading hero's height in OpenPencil's frame.
 const double _loadingHeroHeight = 247;
 
 /// The loading week in numbers card's height.
@@ -413,7 +413,7 @@ class _SavedWeekCard extends StatelessWidget {
     required this.stepsPerDay,
   });
 
-  /// The card's height in Pen's frame.
+  /// The card's height in OpenPencil's frame.
   static const double _height = 157;
 
   final List<int> steps;

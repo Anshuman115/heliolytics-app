@@ -6,7 +6,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The shell's selected tab and the way a screen hands a link to a tab.
 ///
-/// The shell's tabs are the three Pen destinations: Today, Trends and You.
+/// The shell's tabs are the three OpenPencil destinations: Today, Trends and You.
 class ShellNavController extends GetxController {
   /// The tag the Trends tab keeps its controller under, so a link reaches the
   /// tab's own selection rather than a second controller.

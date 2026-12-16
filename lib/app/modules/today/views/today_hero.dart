@@ -230,7 +230,7 @@ class TodayHero extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        // Pen gives the 64 px number a 0.9 line box, so the glyphs sit on the
+        // OpenPencil gives the 64 px number a 0.9 line box, so the glyphs sit on the
         // row's bottom edge without being scaled.
         Text(
           score == null ? TodayCopy.dash : '$score',

@@ -11,7 +11,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 
-/// The Recovery page state drawn in Pen (`day-details/t3-recovery`).
+/// The Recovery page state drawn in OpenPencil (`day-details/t3-recovery`).
 enum RecoveryState {
   loading,
   scored,
@@ -22,7 +22,7 @@ enum RecoveryState {
   error,
 }
 
-/// The Strap's read block state drawn in Pen (`recovery-strap-s-read`).
+/// The Strap's read block state drawn in OpenPencil (`recovery-strap-s-read`).
 enum StrapReadState { loading, both, estimateOnly, noneToday }
 
 /// How a contributor's change moved the day's score.
@@ -119,7 +119,7 @@ class RecoveryController extends GetxController {
     'sleep',
   ];
 
-  /// The five contributors Pen draws a chip for, in its order.
+  /// The five contributors OpenPencil draws a chip for, in its order.
   static const List<String> _flagNames = [
     'hrv',
     'sleeping_hr',
@@ -214,7 +214,7 @@ class RecoveryController extends GetxController {
   /// The served note for the page with the strap block, or null.
   String? get noteStrapRead => dayNotes.value?.text(strapReadSlot);
 
-  /// The four contributor rows the frame draws, in Pen order. Rows whose
+  /// The four contributor rows the frame draws, in OpenPencil order. Rows whose
   /// input is missing stay in place with no value.
   List<ContributorRead> get contributors {
     if (state != RecoveryState.scored) return const [];
@@ -232,7 +232,7 @@ class RecoveryController extends GetxController {
     ];
   }
 
-  /// The contributors whose change holds the day back, in Pen order.
+  /// The contributors whose change holds the day back, in OpenPencil order.
   List<String> get heldBackContributors {
     if (state != RecoveryState.scored) return const [];
     final components =

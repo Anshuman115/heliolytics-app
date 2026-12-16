@@ -6,7 +6,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/modules/night/views/night_style.dart';
 
-/// The load in progress: Pen's grey blocks where the hero, the timeline, the
+/// The load in progress: OpenPencil's grey blocks where the hero, the timeline, the
 /// stages, the sleep stress and the tiles will be.
 class NightLoading extends StatelessWidget {
   const NightLoading({super.key});

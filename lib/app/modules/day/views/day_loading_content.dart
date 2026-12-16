@@ -13,7 +13,7 @@ class DayLoadingContent extends StatelessWidget {
   static const int _dotCount = 10;
   static const int _dotRows = 3;
 
-  // Pen draws the skeleton bars at hand-picked widths; the values are token
+  // OpenPencil draws the skeleton bars at hand-picked widths; the values are token
   // sums because no single token matches them.
   static const double _heroBarWidth = TdSize.sp64 * 2 + TdSize.sp32;
   static const double _heroBarHeight = TdSize.sp40 + TdSize.sp18;

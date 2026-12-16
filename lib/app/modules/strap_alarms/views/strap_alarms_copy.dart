@@ -71,7 +71,7 @@ abstract final class StrapAlarmsCopy {
     'Sun',
   ];
 
-  /// `Read 2h ago`; Pen draws the shared age as `Read 2m ago` and
+  /// `Read 2h ago`; OpenPencil draws the shared age as `Read 2m ago` and
   /// `Read 2d ago`, which the shared form does not produce.
   static String readAge(String? ago) => ago == null ? notRead : 'Read $ago';
 

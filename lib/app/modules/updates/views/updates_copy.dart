@@ -102,7 +102,7 @@ abstract final class UpdatesCopy {
   static const String waitsForWorkout = 'Waits for your workout';
   static const String openSettings = 'Open settings';
 
-  // Hand notes, one per state Pen draws.
+  // Hand notes, one per state OpenPencil draws.
   static const String noteCurrent = "you're current";
   static const String noteCheckedAfter = 'checked after it lands';
   static const String noteOneMoment = 'one moment';

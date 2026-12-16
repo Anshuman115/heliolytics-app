@@ -16,7 +16,7 @@ import 'package:heliolytics/app/modules/help/views/help_copy.dart';
 class HelpView extends GetView<HelpController> {
   const HelpView({super.key});
 
-  /// Pen draws the sent toast 134 px above the screen's bottom edge, clear of
+  /// OpenPencil draws the sent toast 134 px above the screen's bottom edge, clear of
   /// the pinned Done button.
   static const double _sentToastBottom = 134;
 

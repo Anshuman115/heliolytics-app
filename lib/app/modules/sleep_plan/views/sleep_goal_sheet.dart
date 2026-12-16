@@ -28,7 +28,7 @@ class SleepGoalSheet extends StatelessWidget {
   final VoidCallback onCancel;
   final ValueChanged<int> onSaved;
 
-  /// The sheet heights Pen draws. Its content is shorter than the sheet, so
+  /// The sheet heights OpenPencil draws. Its content is shorter than the sheet, so
   /// the slack sits below the buttons, above the page's bottom edge.
   double get _height => switch (state) {
     SleepGoalState.loadFailed => 189,
@@ -246,7 +246,7 @@ class _WheelsView extends StatelessWidget {
   }
 }
 
-/// The minute wheel moves in fives, the hour wheel in whole hours, as Pen
+/// The minute wheel moves in fives, the hour wheel in whole hours, as OpenPencil
 /// draws them: 50 55 00 05 10 beside 6 7 8 9 10.
 const int _minuteStop = 5;
 
@@ -554,7 +554,7 @@ class _SourceRow extends StatelessWidget {
   final String detail;
   final bool active;
 
-  /// The inactive rows Pen dims: their label and detail stay dim even when
+  /// The inactive rows OpenPencil dims: their label and detail stay dim even when
   /// they are not the active source.
   final bool muted;
 

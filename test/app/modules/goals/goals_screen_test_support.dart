@@ -42,21 +42,21 @@ Future<void> loadGoalsAppFonts() async {
   }
 }
 
-/// The Thursday the Pen week marks as today, with Monday and Tuesday worked.
-const String penToday = '2026-12-03';
+/// The Thursday the OpenPencil week marks as today, with Monday and Tuesday worked.
+const String openPencilToday = '2026-12-03';
 
-/// The Pen week: three workouts of four, Monday and Tuesday ticked.
-Rewards penRewards() => rewards(
+/// The OpenPencil week: three workouts of four, Monday and Tuesday ticked.
+Rewards openPencilRewards() => rewards(
   count: 3,
   goal: 4,
   days: const ['2026-11-30', '2026-12-01'],
   current: 6,
   bestStreak: 9,
-  bests: penBests(),
+  bests: openPencilBests(),
 );
 
-/// The six bests the Pen tiles draw.
-List<PersonalBest> penBests() => [
+/// The six bests the OpenPencil tiles draw.
+List<PersonalBest> openPencilBests() => [
   bestEntry(BestKind.fastest1k, 298, unit: 's', dayKey: '2026-12-02'),
   bestEntry(BestKind.fastest5k, 1600, unit: 's', dayKey: '2026-11-12'),
   bestEntry(BestKind.longestRun, 8200, unit: 'm', dayKey: '2026-11-21'),
@@ -148,14 +148,14 @@ class BestsScreen {
     } else {
       when(
         () => rewardsService.fetch(),
-      ).thenAnswer((_) async => value ?? penRewards());
+      ).thenAnswer((_) async => value ?? openPencilRewards());
     }
     when(
       () => goalsService.fetch(),
     ).thenAnswer((_) async => goalsValue ?? goals());
-    when(() => notesService.fetchDay(penToday)).thenAnswer(
+    when(() => notesService.fetchDay(openPencilToday)).thenAnswer(
       (_) async => DayNotes(
-        dayKey: penToday,
+        dayKey: openPencilToday,
         notes: note == null
             ? const <String, String>{}
             : {GoalsAndBestsController.noteSlot: note},
@@ -172,7 +172,7 @@ class BestsScreen {
       goals: goalsService,
       notes: notesService,
       connectivity: connectivity,
-      today: () => penToday,
+      today: () => openPencilToday,
     );
     Get.put<GoalsAndBestsController>(controller);
   }
@@ -186,7 +186,7 @@ class BestsScreen {
   Widget view() => const GoalsAndBestsView();
 }
 
-/// A page scrolled to a fixed offset once it has laid out, for Pen frames that
+/// A page scrolled to a fixed offset once it has laid out, for OpenPencil frames that
 /// capture the same page scrolled.
 class ScrolledTo extends StatefulWidget {
   const ScrolledTo({super.key, required this.offset, required this.child});

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Compare screen captures against their Pen exports.
+# Compare screen captures against their OpenPencil exports.
 #
-# Usage: tool/pen_compare_screens.sh <page>/<row> [stem-substring]
+# Usage: tool/openpencil_compare_screens.sh <page>/<row> [stem-substring]
 #
-# For every build/pen_compare/screens/<page>/<row>/*.png, compares it with the
-# Pen export of the same name and writes a side-by-side diff to
-# build/pen_compare/_diff/screens/<page>/<row>/. Prints one table row per
+# For every build/openpencil_compare/screens/<page>/<row>/*.png, compares it with the
+# OpenPencil export of the same name and writes a side-by-side diff to
+# build/openpencil_compare/_diff/screens/<page>/<row>/. Prints one table row per
 # capture: capture, changed %, difference bounding box, size/no-export note.
 set -uo pipefail
 
@@ -18,7 +18,7 @@ page_row="$1"
 filter="${2:-}"
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-capture_dir="$root/build/pen_compare/screens/$page_row"
+capture_dir="$root/build/openpencil_compare/screens/$page_row"
 
 # docs/local/ is untracked and lives only in the primary checkout, so fall
 # back to it when this script runs from a worktree.
@@ -30,16 +30,16 @@ fi
 
 exports_dir=""
 for candidate in \
-  "$root/docs/local/pen/exports" \
-  "$main_root/docs/local/pen/exports"; do
+  "$root/docs/local/openpencil/exports" \
+  "$main_root/docs/local/openpencil/exports"; do
   if [[ -d "$candidate" ]]; then
     exports_dir="$candidate"
     break
   fi
 done
-pen_dir=""
+openpencil_dir=""
 if [[ -n "$exports_dir" ]]; then
-  pen_dir="${exports_dir%/exports}"
+  openpencil_dir="${exports_dir%/exports}"
 fi
 
 if [[ ! -d "$capture_dir" ]]; then
@@ -60,9 +60,9 @@ while IFS= read -r png; do
     continue
   fi
 
-  out="$root/build/pen_compare/_diff/screens/$page_row/$rel"
+  out="$root/build/openpencil_compare/_diff/screens/$page_row/$rel"
   mkdir -p "$(dirname "$out")"
-  result=$(uv run "$pen_dir/compare.py" "$export" "$png" "$out" 2>&1)
+  result=$(uv run "$openpencil_dir/compare.py" "$export" "$png" "$out" 2>&1)
   size_line=$(grep '^SIZE ' <<<"$result" | head -1)
   changed_line=$(grep '^changed ' <<<"$result" | head -1)
 

@@ -13,7 +13,7 @@ abstract final class CloudApiCopy {
   static const String baseUrlCaption = 'BASE URL';
   static const String phoneKeyCaption = 'PHONE API KEY';
 
-  /// The short messages Pen draws under a field, by parse issue.
+  /// The short messages OpenPencil draws under a field, by parse issue.
   static const String urlIssue = 'Needs https:// and host.';
   static const String keyIssue = 'Invalid phone key.';
 

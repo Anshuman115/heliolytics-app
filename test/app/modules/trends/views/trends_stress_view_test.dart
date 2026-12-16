@@ -20,7 +20,7 @@ import 'trends_stress_fixtures.dart';
 void main() {
   tearDown(resetGetx);
 
-  testWidgets('Stress Day shows the Pen hero, gauge, chart and zone split', (
+  testWidgets('Stress Day shows the OpenPencil hero, gauge, chart and zone split', (
     tester,
   ) async {
     await _pump(tester, TrendPeriod.day);

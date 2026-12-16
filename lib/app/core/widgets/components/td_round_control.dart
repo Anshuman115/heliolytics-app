@@ -23,7 +23,7 @@ class TdRoundControl extends StatelessWidget {
     this.onTap,
   });
 
-  /// The square's side; Pen draws 60 and 76.
+  /// The square's side; OpenPencil draws 60 and 76.
   final double size;
 
   final RoundControlFill fill;

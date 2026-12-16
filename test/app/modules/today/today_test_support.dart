@@ -182,7 +182,7 @@ List<ActivityMetric> defaultActivities() => [
   ),
 ];
 
-/// The plan Pen's Evening frames count down to: lights out 22:45 with a
+/// The plan OpenPencil's Evening frames count down to: lights out 22:45 with a
 /// 35 minute wind down from 22:10.
 SleepPlan defaultSleepPlan() => const SleepPlan(
   sleepNeedMin: 480,
@@ -236,7 +236,7 @@ DayNotes defaultNotes() => const DayNotes(
 );
 
 /// A calm served day of hourly stress for tests that do not read the strip.
-StressDaySummary defaultStress() => _penStress(const [
+StressDaySummary defaultStress() => _openPencilStress(const [
   7,
   8,
   6,
@@ -512,9 +512,9 @@ class TodayFixture {
   }
 }
 
-/// The band of each dot Pen draws, oldest first, for the 28 days before the
+/// The band of each dot OpenPencil draws, oldest first, for the 28 days before the
 /// selected day.
-const List<ReadinessBand> _penBands = [
+const List<ReadinessBand> _openPencilBands = [
   ReadinessBand.fair,
   ReadinessBand.good,
   ReadinessBand.fair,
@@ -545,22 +545,22 @@ const List<ReadinessBand> _penBands = [
   ReadinessBand.good,
 ];
 
-int _penDaysAfterStart(String dayKey, {String end = todayKey}) => dayKeyToDate(
+int _openPencilDaysAfterStart(String dayKey, {String end = todayKey}) => dayKeyToDate(
   dayKey,
 ).difference(dayKeyToDate(shiftDayKey(end, -29))).inDays;
 
-ReadinessBand _penBandFor(String dayKey, {String end = todayKey}) {
-  final index = _penDaysAfterStart(dayKey, end: end) - 1;
-  if (index < 0 || index >= _penBands.length) return ReadinessBand.fair;
-  return _penBands[index];
+ReadinessBand _openPencilBandFor(String dayKey, {String end = todayKey}) {
+  final index = _openPencilDaysAfterStart(dayKey, end: end) - 1;
+  if (index < 0 || index >= _openPencilBands.length) return ReadinessBand.fair;
+  return _openPencilBands[index];
 }
 
 /// The training load that draws [heights] at 1.6 px per unit.
-List<double> _penLoads(List<double> heights) => [
+List<double> _openPencilLoads(List<double> heights) => [
   for (final height in heights) height / 1.6,
 ];
 
-SleepDay _penSleep({
+SleepDay _openPencilSleep({
   String dayKey = todayKey,
   required int startDay,
   required int startHour,
@@ -592,7 +592,7 @@ SleepDay _penSleep({
   naps: const [],
 );
 
-ActivityMetric _penActivity({
+ActivityMetric _openPencilActivity({
   required String name,
   required int hour,
   required int minute,
@@ -610,7 +610,7 @@ ActivityMetric _penActivity({
   distanceM: metres,
 );
 
-YourNormal _penTightNormal({
+YourNormal _openPencilTightNormal({
   required double hrv,
   required double rhr,
   required double temp,
@@ -628,7 +628,7 @@ YourNormal _penTightNormal({
 
 /// Hourly stress from [values], one per hour from 08:00, ending at 21:30 IST
 /// on the fixture day. The other hours have no reading.
-StressDaySummary _penStress(
+StressDaySummary _openPencilStress(
   List<double> values, {
   required double average,
   List<double>? halfHours,
@@ -640,7 +640,7 @@ StressDaySummary _penStress(
     average: average,
     latestAt: _ist(30, startHour + values.length - 1, 30),
     latestValue: values.last,
-    halfHours: _penHalfHours(halfHours),
+    halfHours: _openPencilHalfHours(halfHours),
     duringSleep: sleepAverage == null
         ? const StressZoneBreakdown.empty()
         : StressZoneBreakdown(
@@ -660,9 +660,9 @@ StressDaySummary _penStress(
   );
 }
 
-/// The 30 half hours Pen's Evening stress bars cover, 07:00 to 21:30, laid
+/// The 30 half hours OpenPencil's Evening stress bars cover, 07:00 to 21:30, laid
 /// into the full 48-slot day.
-List<StressHourPoint> _penHalfHours(List<double>? bars) => [
+List<StressHourPoint> _openPencilHalfHours(List<double>? bars) => [
   for (var index = 0; index < 48; index++)
     StressHourPoint(
       hour: index,
@@ -672,7 +672,7 @@ List<StressHourPoint> _penHalfHours(List<double>? bars) => [
     ),
 ];
 
-TodayFixture _penFixture({
+TodayFixture _openPencilFixture({
   String dayKey = todayKey,
   required int? readiness,
   Verdict? verdict,
@@ -699,11 +699,11 @@ TodayFixture _penFixture({
   int? efficiency,
   int? sleepDebt,
 }) {
-  final loads = _penLoads(loadHeights);
+  final loads = _openPencilLoads(loadHeights);
   final fixture = TodayFixture()
     ..stress = stressHours == null
         ? null
-        : _penStress(
+        : _openPencilStress(
             stressHours,
             average: stress,
             halfHours: eveningStress,
@@ -718,14 +718,14 @@ TodayFixture _penFixture({
     );
   if (normal != null) fixture.normal = normal;
   fixture.metric = (key) {
-    final offset = _penDaysAfterStart(key, end: dayKey) - (29 - 6);
+    final offset = _openPencilDaysAfterStart(key, end: dayKey) - (29 - 6);
     final load = offset >= 0 && offset < loads.length ? loads[offset] : 0.0;
     return dayMetric(
       key,
       readiness: key == dayKey ? readiness : 70,
       status: key == dayKey ? status : ReadinessStatus.scored,
       baselineNights: key == dayKey ? baselineNights : 30,
-      band: _penBandFor(key, end: dayKey),
+      band: _openPencilBandFor(key, end: dayKey),
       verdict: key == dayKey ? verdict : null,
       hrv: key == dayKey ? hrv : 52,
       restingHr: key == dayKey ? rhr : 54,
@@ -744,8 +744,8 @@ TodayFixture _penFixture({
 }
 
 /// The calm day's hourly means: all in the low zone, so each bar draws pale,
-/// and the tallest fills the strip like Pen's 18.
-const List<double> _penStressCalm = [
+/// and the tallest fills the strip like OpenPencil's 18.
+const List<double> _openPencilStressCalm = [
   7,
   8,
   6,
@@ -763,8 +763,8 @@ const List<double> _penStressCalm = [
 ];
 
 /// The off day's hourly means: all in the medium zone, so each bar draws the
-/// firmer grey, kept in proportion to Pen's bar heights.
-const List<double> _penStressOff = [
+/// firmer grey, kept in proportion to OpenPencil's bar heights.
+const List<double> _openPencilStressOff = [
   48.6,
   52.4,
   41,
@@ -781,16 +781,16 @@ const List<double> _penStressOff = [
   41,
 ];
 
-/// The moderate day's hourly means: the low zone, matching Pen's bar heights.
-const List<double> _penStressModerate = [7, 8, 6, 9, 12, 15, 11, 9, 13, 18, 14, 10, 8, 7];
+/// The moderate day's hourly means: the low zone, matching OpenPencil's bar heights.
+const List<double> _openPencilStressModerate = [7, 8, 6, 9, 12, 15, 11, 9, 13, 18, 14, 10, 8, 7];
 
-TodayFixture penGoodMorning({
+TodayFixture openPencilGoodMorning({
   int readiness = 84,
   int battery = 84,
   int? efficiency,
   List<double>? eveningStress,
   double? sleepStressAvg,
-}) => _penFixture(
+}) => _openPencilFixture(
   readiness: readiness,
   verdict: Verdict.push,
   hrv: 52,
@@ -800,7 +800,7 @@ TodayFixture penGoodMorning({
   spo2: 97,
   loadHeights: const [7, 11, 4, 15, 10, 20, 13],
   stress: 32,
-  stressHours: _penStressCalm,
+  stressHours: _openPencilStressCalm,
   kcal: 2480,
   battery: battery,
   steps: 11240,
@@ -809,7 +809,7 @@ TodayFixture penGoodMorning({
   efficiency: efficiency,
   eveningStress: eveningStress,
   sleepStressAvg: sleepStressAvg,
-  sleep: _penSleep(
+  sleep: _openPencilSleep(
     startDay: 29,
     startHour: 22,
     startMinute: 58,
@@ -823,14 +823,14 @@ TodayFixture penGoodMorning({
     wake: 26,
   ),
   activities: [
-    _penActivity(
+    _openPencilActivity(
       name: 'Running',
       hour: 7,
       minute: 10,
       minutes: 42,
       metres: 6100,
     ),
-    _penActivity(
+    _openPencilActivity(
       name: 'Walking',
       hour: 18,
       minute: 5,
@@ -840,14 +840,14 @@ TodayFixture penGoodMorning({
   ],
 );
 
-/// Pen's Evening strip plots 0 to 100 over its 34 px row, so a bar height
-/// maps back to the stress value Pen coloured it by.
-List<double> _penEveningValues(List<double> heights) => [
+/// OpenPencil's Evening strip plots 0 to 100 over its 34 px row, so a bar height
+/// maps back to the stress value OpenPencil coloured it by.
+List<double> _openPencilEveningValues(List<double> heights) => [
   for (final height in heights) height * 100 / 34,
 ];
 
-/// Pen's Evening bar heights, 07:00 to 21:30, on the calm day.
-const List<double> _penEveningCalm = [
+/// OpenPencil's Evening bar heights, 07:00 to 21:30, on the calm day.
+const List<double> _openPencilEveningCalm = [
   9,
   10,
   7,
@@ -880,8 +880,8 @@ const List<double> _penEveningCalm = [
   7,
 ];
 
-/// Pen's Evening bar heights, 07:00 to 21:30, on the off day.
-const List<double> _penEveningOff = [
+/// OpenPencil's Evening bar heights, 07:00 to 21:30, on the off day.
+const List<double> _openPencilEveningOff = [
   12,
   14,
   10,
@@ -915,7 +915,7 @@ const List<double> _penEveningOff = [
 ];
 
 /// The four awakenings the Evening debt frame counts.
-List<SleepStagePoint> _penWakes(int count) => [
+List<SleepStagePoint> _openPencilWakes(int count) => [
   for (var index = 0; index < count; index++)
     SleepStagePoint(
       start: _ist(30, 1 + index, 30),
@@ -925,25 +925,25 @@ List<SleepStagePoint> _penWakes(int count) => [
 ];
 
 /// The strap's low level and the offline phone: the good morning page under
-/// one banner, at the numbers Pen's edge frames draw.
-TodayFixture penBatteryLow() => penGoodMorning(readiness: 78, battery: 15);
+/// one banner, at the numbers OpenPencil's edge frames draw.
+TodayFixture openPencilBatteryLow() => openPencilGoodMorning(readiness: 78, battery: 15);
 
-TodayFixture penOffline() => penGoodMorning(readiness: 78)..offline = true;
+TodayFixture openPencilOffline() => openPencilGoodMorning(readiness: 78)..offline = true;
 
 /// The Evening edges at the same 21:35 clock: the day is still loading, its
 /// load failed, it has no data, or the phone is on its saved plan.
-TodayFixture penEveningLoading() => TodayFixture()
+TodayFixture openPencilEveningLoading() => TodayFixture()
   ..now = istAt(21, 35)
   ..pending = true;
 
-TodayFixture penEveningFailedToLoad() => TodayFixture()
+TodayFixture openPencilEveningFailedToLoad() => TodayFixture()
   ..now = istAt(21, 35)
   ..failing = true
   ..stressFail = true;
 
-TodayFixture penEveningNoData() => penNoData()..now = istAt(21, 35);
+TodayFixture openPencilEveningNoData() => openPencilNoData()..now = istAt(21, 35);
 
-TodayFixture penEveningOffline() => TodayFixture()
+TodayFixture openPencilEveningOffline() => TodayFixture()
   ..now = istAt(21, 35)
   ..offline = true
   ..metric = ((key) => DayMetric(dayKey: key))
@@ -952,10 +952,10 @@ TodayFixture penEveningOffline() => TodayFixture()
   ..notes = const DayNotes(dayKey: todayKey, notes: {});
 
 /// The Evening from three hours out: the wind down in 35 minutes.
-TodayFixture penEveningWindDownSoon() {
-  final fixture = penGoodMorning(
+TodayFixture openPencilEveningWindDownSoon() {
+  final fixture = openPencilGoodMorning(
     efficiency: 95,
-    eveningStress: _penEveningValues(_penEveningCalm),
+    eveningStress: _openPencilEveningValues(_openPencilEveningCalm),
     sleepStressAvg: 18,
   );
   fixture.now = istAt(21, 35);
@@ -963,8 +963,8 @@ TodayFixture penEveningWindDownSoon() {
 }
 
 /// The Evening at lights out: the wind down now, with the night's debt.
-TodayFixture penEveningWindDownNow() {
-  final fixture = _penFixture(
+TodayFixture openPencilEveningWindDownNow() {
+  final fixture = _openPencilFixture(
     dayKey: '2026-12-03',
     readiness: 28,
     verdict: Verdict.rest,
@@ -975,8 +975,8 @@ TodayFixture penEveningWindDownNow() {
     spo2: 96,
     loadHeights: const [4, 4, 7, 4, 6, 4, 5],
     stress: 41,
-    stressHours: _penStressOff,
-    eveningStress: _penEveningValues(_penEveningOff),
+    stressHours: _openPencilStressOff,
+    eveningStress: _openPencilEveningValues(_openPencilEveningOff),
     sleepStressAvg: 18,
     kcal: 1910,
     battery: 61,
@@ -984,7 +984,7 @@ TodayFixture penEveningWindDownNow() {
     todayLoad: 3.2,
     note: 'woke 4\u00d7',
     sleepDebt: 115,
-    sleep: _penSleep(
+    sleep: _openPencilSleep(
       dayKey: '2026-12-03',
       startDay: 3,
       startHour: 0,
@@ -998,10 +998,10 @@ TodayFixture penEveningWindDownNow() {
       rem: 75,
       deep: 83,
       wake: 35,
-      stages: _penWakes(4),
+      stages: _openPencilWakes(4),
     ),
     activities: [
-      _penActivity(
+      _openPencilActivity(
         name: 'Walking',
         hour: 12,
         minute: 40,
@@ -1015,7 +1015,7 @@ TodayFixture penEveningWindDownNow() {
   return fixture;
 }
 
-TodayFixture penOffMorning() => _penFixture(
+TodayFixture openPencilOffMorning() => _openPencilFixture(
   readiness: 28,
   verdict: Verdict.rest,
   hrv: 31,
@@ -1025,14 +1025,14 @@ TodayFixture penOffMorning() => _penFixture(
   spo2: 96,
   loadHeights: const [4, 4, 7, 4, 6, 4, 5],
   stress: 41,
-  stressHours: _penStressOff,
+  stressHours: _openPencilStressOff,
   kcal: 1910,
   battery: 61,
   steps: 3410,
   todayLoad: 3.2,
   note: 'woke 4\u00d7',
-  normal: _penTightNormal(hrv: 31, rhr: 62, temp: 0.7, breath: 16.1),
-  sleep: _penSleep(
+  normal: _openPencilTightNormal(hrv: 31, rhr: 62, temp: 0.7, breath: 16.1),
+  sleep: _openPencilSleep(
     startDay: 30,
     startHour: 0,
     startMinute: 48,
@@ -1046,11 +1046,11 @@ TodayFixture penOffMorning() => _penFixture(
     wake: 35,
   ),
   activities: [
-    _penActivity(name: 'Walking', hour: 12, minute: 40, minutes: 20),
+    _openPencilActivity(name: 'Walking', hour: 12, minute: 40, minutes: 20),
   ],
 );
 
-TodayFixture penModerate() => _penFixture(
+TodayFixture openPencilModerate() => _openPencilFixture(
   readiness: 72,
   verdict: Verdict.train,
   hrv: 44,
@@ -1060,13 +1060,13 @@ TodayFixture penModerate() => _penFixture(
   spo2: 97,
   loadHeights: const [11, 7, 13, 9, 18, 11, 15],
   stress: 37,
-  stressHours: _penStressModerate,
+  stressHours: _openPencilStressModerate,
   kcal: 2210,
   battery: 84,
   steps: 8420,
   todayLoad: 9.8,
   note: 'steady',
-  sleep: _penSleep(
+  sleep: _openPencilSleep(
     startDay: 29,
     startHour: 23,
     startMinute: 20,
@@ -1080,19 +1080,19 @@ TodayFixture penModerate() => _penFixture(
     wake: 24,
   ),
   activities: [
-    _penActivity(
+    _openPencilActivity(
       name: 'Ride',
       hour: 17,
       minute: 20,
       minutes: 48,
       metres: 12000,
     ),
-    _penActivity(name: 'Walking', hour: 8, minute: 5, minutes: 22),
+    _openPencilActivity(name: 'Walking', hour: 8, minute: 5, minutes: 22),
   ],
 );
 
 /// 04: every call fails, two days after the last good day.
-TodayFixture penFailedToLoad() => TodayFixture()
+TodayFixture openPencilFailedToLoad() => TodayFixture()
   ..failing = true
   ..stressFail = true
   ..battery = 61
@@ -1100,8 +1100,8 @@ TodayFixture penFailedToLoad() => TodayFixture()
   ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2));
 
 /// 05: no Cloud API configured, the phone's saved days still draw.
-TodayFixture penCloudApiNotSet() {
-  final fixture = penGoodMorning()..apiMissing = true;
+TodayFixture openPencilCloudApiNotSet() {
+  final fixture = openPencilGoodMorning()..apiMissing = true;
   for (var index = 0; index < TodayController.dotCount; index++) {
     final key = shiftDayKey(todayKey, -index);
     fixture.savedBundles[key] = DayBundle(day: fixture.metric(key));
@@ -1115,7 +1115,7 @@ TodayFixture penCloudApiNotSet() {
 }
 
 /// 06: the day exists but carries no data.
-TodayFixture penNoData() => TodayFixture()
+TodayFixture openPencilNoData() => TodayFixture()
   ..metric = ((key) => DayMetric(dayKey: key))
   ..sleep = null
   ..activities = []
@@ -1123,7 +1123,7 @@ TodayFixture penNoData() => TodayFixture()
   ..stressFail = true;
 
 /// 07: the baseline is still learning.
-TodayFixture penBaselineLearning() => _penFixture(
+TodayFixture openPencilBaselineLearning() => _openPencilFixture(
   readiness: null,
   verdict: null,
   status: ReadinessStatus.calibrating,
@@ -1135,13 +1135,13 @@ TodayFixture penBaselineLearning() => _penFixture(
   spo2: 97,
   loadHeights: const [7, 11, 4, 15, 10, 20, 13],
   stress: 32,
-  stressHours: _penStressModerate,
+  stressHours: _openPencilStressModerate,
   kcal: 2480,
   battery: 84,
   steps: 11240,
   todayLoad: 12.4,
   note: 'steady',
-  sleep: _penSleep(
+  sleep: _openPencilSleep(
     startDay: 29,
     startHour: 22,
     startMinute: 58,
@@ -1155,14 +1155,14 @@ TodayFixture penBaselineLearning() => _penFixture(
     wake: 26,
   ),
   activities: [
-    _penActivity(
+    _openPencilActivity(
       name: 'Running',
       hour: 7,
       minute: 10,
       minutes: 42,
       metres: 6100,
     ),
-    _penActivity(
+    _openPencilActivity(
       name: 'Walking',
       hour: 18,
       minute: 5,
@@ -1173,7 +1173,7 @@ TodayFixture penBaselineLearning() => _penFixture(
 );
 
 /// 08: the day has no score, its bands still draw.
-TodayFixture penNoReadiness() => _penFixture(
+TodayFixture openPencilNoReadiness() => _openPencilFixture(
   readiness: null,
   verdict: null,
   hrv: 52,
@@ -1183,13 +1183,13 @@ TodayFixture penNoReadiness() => _penFixture(
   spo2: 97,
   loadHeights: const [7, 11, 4, 15, 10, 20, 13],
   stress: 32,
-  stressHours: _penStressModerate,
+  stressHours: _openPencilStressModerate,
   kcal: 2480,
   battery: 84,
   steps: 11240,
   todayLoad: 12.4,
   note: 'steady',
-  sleep: _penSleep(
+  sleep: _openPencilSleep(
     startDay: 29,
     startHour: 22,
     startMinute: 58,
@@ -1203,14 +1203,14 @@ TodayFixture penNoReadiness() => _penFixture(
     wake: 26,
   ),
   activities: [
-    _penActivity(
+    _openPencilActivity(
       name: 'Running',
       hour: 7,
       minute: 10,
       minutes: 42,
       metres: 6100,
     ),
-    _penActivity(
+    _openPencilActivity(
       name: 'Walking',
       hour: 18,
       minute: 5,
@@ -1221,7 +1221,7 @@ TodayFixture penNoReadiness() => _penFixture(
 );
 
 /// 09: the night has no session, so the sleep card says so.
-TodayFixture penNoSleep() => penGoodMorning()
+TodayFixture openPencilNoSleep() => openPencilGoodMorning()
   ..sleep = null
   ..notes = const DayNotes(
     dayKey: todayKey,
@@ -1229,10 +1229,10 @@ TodayFixture penNoSleep() => penGoodMorning()
   );
 
 /// 10: the day has no workout at all.
-TodayFixture penNoActivities() => penGoodMorning()..activities = [];
+TodayFixture openPencilNoActivities() => openPencilGoodMorning()..activities = [];
 
 /// 11: two of the overnight readings are missing.
-TodayFixture penPartialSignals() => _penFixture(
+TodayFixture openPencilPartialSignals() => _openPencilFixture(
   readiness: 74,
   verdict: Verdict.train,
   hrv: null,
@@ -1242,13 +1242,13 @@ TodayFixture penPartialSignals() => _penFixture(
   spo2: null,
   loadHeights: const [7, 11, 4, 15, 10, 20, 13],
   stress: 32,
-  stressHours: _penStressCalm,
+  stressHours: _openPencilStressCalm,
   kcal: 2480,
   battery: 84,
   steps: 11240,
   todayLoad: 12.4,
   note: 'you today',
-  sleep: _penSleep(
+  sleep: _openPencilSleep(
     startDay: 29,
     startHour: 22,
     startMinute: 58,
@@ -1262,14 +1262,14 @@ TodayFixture penPartialSignals() => _penFixture(
     wake: 26,
   ),
   activities: [
-    _penActivity(
+    _openPencilActivity(
       name: 'Running',
       hour: 7,
       minute: 10,
       minutes: 42,
       metres: 6100,
     ),
-    _penActivity(
+    _openPencilActivity(
       name: 'Walking',
       hour: 18,
       minute: 5,
@@ -1280,8 +1280,8 @@ TodayFixture penPartialSignals() => _penFixture(
 );
 
 /// 12: the newest saved day is Saturday's and the last sync is two days old.
-TodayFixture penStale() =>
-    _penFixture(
+TodayFixture openPencilStale() =>
+    _openPencilFixture(
         dayKey: savedKey,
         readiness: 72,
         verdict: Verdict.train,
@@ -1292,13 +1292,13 @@ TodayFixture penStale() =>
         spo2: 97,
         loadHeights: const [11, 9, 4, 7, 6, 9, 7],
         stress: 37,
-        stressHours: _penStressModerate,
+        stressHours: _openPencilStressModerate,
         kcal: 2240,
         battery: 84,
         steps: 9880,
         todayLoad: 10.8,
         note: 'stale',
-        sleep: _penSleep(
+        sleep: _openPencilSleep(
           dayKey: savedKey,
           startDay: 27,
           startHour: 23,
@@ -1313,7 +1313,7 @@ TodayFixture penStale() =>
           wake: 26,
         ),
         activities: [
-          _penActivity(
+          _openPencilActivity(
             name: 'Running',
             hour: 7,
             minute: 40,
@@ -1326,8 +1326,8 @@ TodayFixture penStale() =>
       ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2));
 
 /// 13: the page is showing Saturday 28 November.
-TodayFixture penPastDay() =>
-    _penFixture(
+TodayFixture openPencilPastDay() =>
+    _openPencilFixture(
         dayKey: savedKey,
         readiness: 82,
         verdict: Verdict.push,
@@ -1338,13 +1338,13 @@ TodayFixture penPastDay() =>
         spo2: 97,
         loadHeights: const [9, 13, 8, 15, 11, 19, 10],
         stress: 29,
-        stressHours: _penStressCalm,
+        stressHours: _openPencilStressCalm,
         kcal: 2240,
         battery: 84,
         steps: 9880,
         todayLoad: 10.8,
         note: 'you today',
-        sleep: _penSleep(
+        sleep: _openPencilSleep(
           dayKey: savedKey,
           startDay: 27,
           startHour: 23,
@@ -1359,22 +1359,22 @@ TodayFixture penPastDay() =>
           wake: 26,
         ),
         activities: [
-          _penActivity(
+          _openPencilActivity(
             name: 'Running',
             hour: 7,
             minute: 40,
             minutes: 39,
             metres: 6000,
           ),
-          _penActivity(name: 'Walking', hour: 18, minute: 30, minutes: 24),
+          _openPencilActivity(name: 'Walking', hour: 18, minute: 30, minutes: 24),
         ],
       )
       ..initialDayKey = savedKey;
 
 /// 14: the calendar sheet over the first of December.
-TodayFixture penCalendarSheet() {
+TodayFixture openPencilCalendarSheet() {
   const sheetDayKey = '2026-12-01';
-  return _penFixture(
+  return _openPencilFixture(
       dayKey: sheetDayKey,
       readiness: 84,
       verdict: Verdict.push,
@@ -1385,13 +1385,13 @@ TodayFixture penCalendarSheet() {
       spo2: 97,
       loadHeights: const [7, 11, 4, 15, 10, 20, 13],
       stress: 32,
-      stressHours: _penStressCalm,
+      stressHours: _openPencilStressCalm,
       kcal: 2480,
       battery: 84,
       steps: 11240,
       todayLoad: 12.4,
       note: 'you today',
-      sleep: _penSleep(
+      sleep: _openPencilSleep(
         dayKey: sheetDayKey,
         startDay: 30,
         startHour: 22,
@@ -1406,14 +1406,14 @@ TodayFixture penCalendarSheet() {
         wake: 26,
       ),
       activities: [
-        _penActivity(
+        _openPencilActivity(
           name: 'Running',
           hour: 7,
           minute: 10,
           minutes: 42,
           metres: 6100,
         ),
-        _penActivity(
+        _openPencilActivity(
           name: 'Walking',
           hour: 18,
           minute: 5,
@@ -1428,11 +1428,11 @@ TodayFixture penCalendarSheet() {
 }
 
 /// 15: the sync asked for Bluetooth and the phone's radio is off.
-TodayFixture penBluetoothOff() => penGoodMorning()..bluetoothPrompt = true;
+TodayFixture openPencilBluetoothOff() => openPencilGoodMorning()..bluetoothPrompt = true;
 
 /// 16: the vitals card is still waiting on its own request.
-TodayFixture penBodyLoading() =>
-    penGoodMorning()..bodyCompleter = Completer<YourNormal>();
+TodayFixture openPencilBodyLoading() =>
+    openPencilGoodMorning()..bodyCompleter = Completer<YourNormal>();
 
 /// 17: the vitals request failed on its own.
-TodayFixture penBodyError() => penGoodMorning()..bodyFail = true;
+TodayFixture openPencilBodyError() => openPencilGoodMorning()..bodyFail = true;

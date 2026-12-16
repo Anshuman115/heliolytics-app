@@ -10,7 +10,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The Profile extras states Pen draws.
+/// The Profile extras states OpenPencil draws.
 enum ProfileExtrasState {
   loading,
 
@@ -46,7 +46,7 @@ typedef _ExtrasDraft = ({
 ///
 /// The state priority is: the save report (saved, save failed, saving), then
 /// the load (loading, failed, offline), then the view. A dirty draft is the edited
-/// state; Pen draws the same frame for a clean and an edited draft.
+/// state; OpenPencil draws the same frame for a clean and an edited draft.
 class ProfileExtrasController extends GetxController {
   ProfileExtrasController({
     required ProfileService profile,
@@ -63,7 +63,7 @@ class ProfileExtrasController extends GetxController {
     'high',
   ];
 
-  /// The sleep need range Pen draws: 7 h to 9 h.
+  /// The sleep need range OpenPencil draws: 7 h to 9 h.
   static const int needMinMinutes = 420;
   static const int needMaxMinutes = 540;
 
@@ -162,7 +162,7 @@ class ProfileExtrasController extends GetxController {
     }
   }
 
-  /// The state Pen names, in priority order: the save report, then the load,
+  /// The state OpenPencil names, in priority order: the save report, then the load,
   /// then the view.
   ProfileExtrasState get state {
     switch (saveStatus.value) {

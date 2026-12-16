@@ -64,7 +64,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
     _ => WorkoutSummaryCopy.title,
   };
 
-  /// The actions Pen pins under the scroll: Done on a finished workout, and
+  /// The actions OpenPencil pins under the scroll: Done on a finished workout, and
   /// Delete on every frame that carries a workout.
   Widget? _bottom(WorkoutSummaryState state) {
     final delete = const TdButton(

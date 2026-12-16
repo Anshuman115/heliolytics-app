@@ -89,7 +89,7 @@ Widget _gesture({
   SyncRunSnapshot? run,
   BandFailure? failure,
 }) {
-  final fixture = penGoodMorning();
+  final fixture = openPencilGoodMorning();
   if (run != null) fixture.syncRun = Rx(run);
   if (failure != null) {
     fixture.bandState = Rx(BandSessionSnapshot(failure: failure));
@@ -107,29 +107,29 @@ void main() {
     registerFallbackValue(const DayBundle());
   });
   screenCaptureTests('today/today', {
-    '00-good-morning': () => _screen(penGoodMorning()),
-    '01-off-morning': () => _screen(penOffMorning()),
-    '02-moderate': () => _screen(penModerate()),
+    '00-good-morning': () => _screen(openPencilGoodMorning()),
+    '01-off-morning': () => _screen(openPencilOffMorning()),
+    '02-moderate': () => _screen(openPencilModerate()),
     '03-loading': () => _screen(TodayFixture()..pending = true),
-    '04-failed-to-load': () => _screen(penFailedToLoad()),
-    '05-cloud-api-not-set': () => _screen(penCloudApiNotSet()),
-    '06-no-data-for-day': () => _screen(penNoData()),
-    '07-baseline-learning': () => _screen(penBaselineLearning()),
-    '08-no-readiness-score': () => _screen(penNoReadiness()),
-    '09-no-sleep-session': () => _screen(penNoSleep()),
-    '10-no-activities': () => _screen(penNoActivities()),
-    '11-partial-signals': () => _screen(penPartialSignals()),
-    '12-stale': () => _screen(penStale()),
-    '13-past-day-selected': () => _screen(penPastDay()),
-    '14-calendar-sheet': () => _screen(penCalendarSheet()),
-    '15-bluetooth-off': () => _screen(penBluetoothOff()),
-    '16-body-section-loading': () => _screen(penBodyLoading()),
-    '17-body-section-error': () => _screen(penBodyError()),
+    '04-failed-to-load': () => _screen(openPencilFailedToLoad()),
+    '05-cloud-api-not-set': () => _screen(openPencilCloudApiNotSet()),
+    '06-no-data-for-day': () => _screen(openPencilNoData()),
+    '07-baseline-learning': () => _screen(openPencilBaselineLearning()),
+    '08-no-readiness-score': () => _screen(openPencilNoReadiness()),
+    '09-no-sleep-session': () => _screen(openPencilNoSleep()),
+    '10-no-activities': () => _screen(openPencilNoActivities()),
+    '11-partial-signals': () => _screen(openPencilPartialSignals()),
+    '12-stale': () => _screen(openPencilStale()),
+    '13-past-day-selected': () => _screen(openPencilPastDay()),
+    '14-calendar-sheet': () => _screen(openPencilCalendarSheet()),
+    '15-bluetooth-off': () => _screen(openPencilBluetoothOff()),
+    '16-body-section-loading': () => _screen(openPencilBodyLoading()),
+    '17-body-section-error': () => _screen(openPencilBodyError()),
     '18-morning-check-in': () => _conditional(
-      penGoodMorning()..now = istAt(6, 52),
+      openPencilGoodMorning()..now = istAt(6, 52),
     ),
     '19-strap-alert-checked-in': () => _conditional(
-      penGoodMorning()..now = istAt(11, 50),
+      openPencilGoodMorning()..now = istAt(11, 50),
       answer: CheckIn(
         dayKey: todayKey,
         score: 4,
@@ -157,7 +157,7 @@ void main() {
     // activities.
     '20-live-workout': () {
       final clock = GlanceClock(istAt(7, 34, second: 36));
-      final fixture = penNoActivities()..now = clock.now;
+      final fixture = openPencilNoActivities()..now = clock.now;
       fixture.liveGlance = LiveGlanceFixture.create(
         clock: clock,
         recording: glanceRecording(
@@ -173,9 +173,9 @@ void main() {
       return _screen(fixture);
     },
     // The good morning page drawn tall enough to show the row after the cards.
-    '22-all-metrics-entry': () => _screen(penGoodMorning()),
+    '22-all-metrics-entry': () => _screen(openPencilGoodMorning()),
   });
-  // Pen draws every gesture frame on a good day, though the sync failed
+  // OpenPencil draws every gesture frame on a good day, though the sync failed
   // export's theme metadata says off: the frame itself uses the on palette.
   screenCaptureTests('today/gestures', dayState: TdDayState.on, {
     '00-swipe-header': () => _gesture(swipe: 60),
@@ -189,22 +189,22 @@ void main() {
     ),
   });
   screenCaptureTests('today/evening', {
-    '00-wind-down-in-35-min': () => _screen(penEveningWindDownSoon()),
-    '01-wind-down-now': () => _screen(penEveningWindDownNow()),
+    '00-wind-down-in-35-min': () => _screen(openPencilEveningWindDownSoon()),
+    '01-wind-down-now': () => _screen(openPencilEveningWindDownNow()),
     '02-sunday-your-week': () => _screen(
-      penEveningWindDownSoon()
+      openPencilEveningWindDownSoon()
         ..now = istAt(21, 35, day: 29)
         ..initialDayKey = '2026-11-29',
     ),
   });
   screenCaptureTests('today/today-edges', {
-    '00-battery-low': () => _screen(penBatteryLow()),
-    '01-offline': () => _screen(penOffline()),
+    '00-battery-low': () => _screen(openPencilBatteryLow()),
+    '01-offline': () => _screen(openPencilOffline()),
   });
   screenCaptureTests('today/evening-edges', {
-    '00-loading': () => _screen(penEveningLoading()),
-    '01-failed-to-load': () => _screen(penEveningFailedToLoad()),
-    '02-no-day-data': () => _screen(penEveningNoData()),
-    '03-offline': () => _screen(penEveningOffline()),
+    '00-loading': () => _screen(openPencilEveningLoading()),
+    '01-failed-to-load': () => _screen(openPencilEveningFailedToLoad()),
+    '02-no-day-data': () => _screen(openPencilEveningNoData()),
+    '03-offline': () => _screen(openPencilEveningOffline()),
   });
 }

@@ -10,7 +10,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
 import '../support/component_harness.dart';
 
-/// The Pen masters crop in the 1 px top divider at half its stroke, so the
+/// The OpenPencil masters crop in the 1 px top divider at half its stroke, so the
 /// capture starts 0.5 logical px above the row to match the master size.
 Widget captureRow({String? value, bool first = false}) => Padding(
   padding: const EdgeInsets.only(top: 0.5),
@@ -49,7 +49,7 @@ void main() {
     ),
   });
 
-  penCaptureTests('list-row', {
+  openPencilCaptureTests('list-row', {
     'value-no': () => captureRow(),
     'value-yes': () => captureRow(value: 'Connected'),
   });

@@ -67,7 +67,7 @@ abstract final class StrapHrAlertsCopy {
   /// `120`, the middle of the band track scale.
   static String bandMidLabel(int min, int max) => '${(min + max) ~/ 2}';
 
-  /// `Showing last read \u00b7 2d ago`; Pen draws the short age form.
+  /// `Showing last read \u00b7 2d ago`; OpenPencil draws the short age form.
   static String showingLine(String? ago) =>
       ago == null ? showingLastRead : '$showingLastRead \u00b7 $ago';
 

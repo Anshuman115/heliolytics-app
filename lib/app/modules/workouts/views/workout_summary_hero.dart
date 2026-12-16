@@ -7,7 +7,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_parts.dart';
 
 /// The page hero: the workout's headline number, its unit, the duration on
-/// the right and the chips Pen hangs under it.
+/// the right and the chips OpenPencil hangs under it.
 class WorkoutHero extends StatelessWidget {
   const WorkoutHero({
     super.key,

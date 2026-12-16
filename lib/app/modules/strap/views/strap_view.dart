@@ -16,7 +16,7 @@ import 'package:heliolytics/app/modules/strap/views/strap_spo2_card.dart';
 class StrapView extends GetView<StrapController> {
   const StrapView({super.key});
 
-  /// Pen drops the fine print on the frames that carry a banner.
+  /// OpenPencil drops the fine print on the frames that carry a banner.
   static const Set<StrapPageState> _bannerStates = {
     StrapPageState.disconnected,
     StrapPageState.syncError,
@@ -31,7 +31,7 @@ class StrapView extends GetView<StrapController> {
     StrapPageState.strapBusy,
   };
 
-  /// The states Pen draws in the off-day tone.
+  /// The states OpenPencil draws in the off-day tone.
   static const Set<StrapPageState> _offTone = {
     StrapPageState.disconnected,
     StrapPageState.syncError,

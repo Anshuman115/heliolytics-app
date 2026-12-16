@@ -110,7 +110,7 @@ class TimeToRecoverView extends GetView<TimeToRecoverController> {
     };
   }
 
-  /// The hand note under the row, right aligned as Pen draws it.
+  /// The hand note under the row, right aligned as OpenPencil draws it.
   Widget _note(String text) =>
       Align(alignment: Alignment.centerRight, child: TdHandNote(text));
 }

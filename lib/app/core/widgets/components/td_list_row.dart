@@ -40,13 +40,13 @@ class TdListRow extends StatelessWidget {
   /// Draws a small dot before the value, e.g. a band's status colour.
   final Color? valueDotColor;
 
-  /// Draws the value dot as Pen's 2 px ring outside the 7 px box.
+  /// Draws the value dot as OpenPencil's 2 px ring outside the 7 px box.
   final bool valueDotOutlined;
 
   final bool first;
   final VoidCallback? onTap;
 
-  /// The 7 px status dot, filled or as Pen's 2 px ring.
+  /// The 7 px status dot, filled or as OpenPencil's 2 px ring.
   Widget _valueDot(Color color) {
     if (!valueDotOutlined) {
       return Container(

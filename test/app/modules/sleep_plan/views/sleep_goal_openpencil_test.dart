@@ -13,7 +13,7 @@ import '../../../core/support/screen_harness.dart';
 import 'sleep_goal_view_support.dart';
 import 'sleep_plan_view_support.dart';
 
-/// Pen's sheet frames: the goal sheet over the plan page it opened from.
+/// OpenPencil's sheet frames: the goal sheet over the plan page it opened from.
 Widget _sheet(SleepGoalFixture fixture) {
   SleepPlanFixture.set().put();
   fixture.put();
@@ -23,7 +23,7 @@ Widget _sheet(SleepGoalFixture fixture) {
   );
 }
 
-/// Pen's saved frame is the plan page reporting the goal it just stored.
+/// OpenPencil's saved frame is the plan page reporting the goal it just stored.
 Widget _plan() {
   SleepPlanFixture.goalSaved().put();
   return const SleepPlanView();

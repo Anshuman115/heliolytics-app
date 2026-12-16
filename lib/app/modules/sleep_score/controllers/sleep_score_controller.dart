@@ -12,7 +12,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 
-/// The What shaped the score states Pen draws, in priority order: the read
+/// The What shaped the score states OpenPencil draws, in priority order: the read
 /// in flight, a failed read, a night with no score, one factor opened, and
 /// the night's factors.
 enum SleepScorePageState { loading, failed, noScore, detail, rated }
@@ -76,7 +76,7 @@ class SleepScoreController extends GetxController {
     super.onClose();
   }
 
-  /// The page state Pen names.
+  /// The page state OpenPencil names.
   SleepScorePageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:

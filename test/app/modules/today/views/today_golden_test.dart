@@ -51,7 +51,7 @@ void main() {
       'Today 00 good morning ${mode.name}',
       skip: !Platform.isLinux && !File(master).existsSync(),
       (tester) async {
-        Get.put(penGoodMorning().put());
+        Get.put(openPencilGoodMorning().put());
         addTearDown(() => Get.delete<TodayController>(force: true));
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(360, 760);

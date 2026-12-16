@@ -97,7 +97,7 @@ void main() {
   });
 
   group('ZeppSignInFailure', () {
-    test('has the two Pen failures and no message to leak', () {
+    test('has the two OpenPencil failures and no message to leak', () {
       const ZeppSignInFailure wrong = ZeppWrongPassword();
       const ZeppSignInFailure offline = ZeppNoConnection();
 

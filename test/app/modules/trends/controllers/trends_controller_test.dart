@@ -307,7 +307,7 @@ void main() {
   });
 
   group('TrendsController recovery', () {
-    test('reports the day state with every Pen value', () async {
+    test('reports the day state with every OpenPencil value', () async {
       final service = _MockTrendsService();
       when(
         () => service.recoveryDay(any()),

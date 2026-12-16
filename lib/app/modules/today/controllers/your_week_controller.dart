@@ -17,7 +17,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 
-/// The Your week states Pen draws (`today/your-week`).
+/// The Your week states OpenPencil draws (`today/your-week`).
 enum YourWeekState {
   loading,
   failedToLoad,
@@ -272,7 +272,7 @@ class YourWeekController extends GetxController {
     return (values.reduce((a, b) => a + b) / values.length).round();
   }
 
-  /// True for today's row before its night has ended, which Pen draws as
+  /// True for today's row before its night has ended, which OpenPencil draws as
   /// Tonight.
   bool isTonight(String dayKey) =>
       dayKey == todayKey && asleepMins(dayKey) == null;
@@ -301,7 +301,7 @@ class YourWeekController extends GetxController {
   /// forward arrow stops here.
   bool get isThisWeek => weekStart == weekStartFor(todayKey);
 
-  /// The state Pen names, strongest first.
+  /// The state OpenPencil names, strongest first.
   YourWeekState get state {
     switch (status.value) {
       case LoadStatus.loading:

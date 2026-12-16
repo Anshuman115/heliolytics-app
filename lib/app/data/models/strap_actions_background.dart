@@ -7,7 +7,7 @@ part 'strap_actions_background.g.dart';
 ///
 /// The phone has no background-link source yet, so the
 /// `strap-actions-background` capability supplies these values in debug builds
-/// and tests. The try count and delay are the ones the Pen frames draw.
+/// and tests. The try count and delay are the ones the OpenPencil frames draw.
 @JsonSerializable()
 class StrapActionsBackground {
   const StrapActionsBackground({

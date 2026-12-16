@@ -1,7 +1,7 @@
 import 'package:intl/intl.dart';
 
 /// Every word and number format on the Health metrics › Energy and Steps
-/// rows. Pen's frames for `health-metrics/energy` and `health-metrics/steps`
+/// rows. OpenPencil's frames for `health-metrics/energy` and `health-metrics/steps`
 /// carry the text; the controllers carry the numbers and the rules.
 abstract final class HealthMetricsCopy {
   static const String pageTitle = 'Trends';
@@ -23,7 +23,7 @@ abstract final class HealthMetricsCopy {
   static const String statusOffline = 'offline';
   static const String statusLearning = 'learning';
 
-  // Metric switcher: this row plus the two neighbours Pen draws beside it.
+  // Metric switcher: this row plus the two neighbours OpenPencil draws beside it.
   static const List<String> energySwitcher = ['Recovery', 'Energy', 'Sleep'];
   static const List<String> stepsSwitcher = ['Calories', 'Steps', 'Distance'];
   static const List<String> floorsSwitcher = ['Calories', 'Floors', 'Distance'];
@@ -155,14 +155,14 @@ abstract final class HealthMetricsCopy {
 
   static String lastSeen(String clock) => '$lastSeenPrefix$clock';
 
-  /// `7,480`: the thousands separator Pen writes on step counts.
+  /// `7,480`: the thousands separator OpenPencil writes on step counts.
   static String stepsCount(int steps) => _thousands(steps);
 
-  /// `+54`, the plus sign Pen keeps on a recharge figure.
+  /// `+54`, the plus sign OpenPencil keeps on a recharge figure.
   static String signed(int value) =>
       value >= 0 ? '+$value' : '\u2212${value.abs()}';
 
-  /// `−26`, the minus sign Pen uses for a drain figure.
+  /// `−26`, the minus sign OpenPencil uses for a drain figure.
   static String signedDown(int value) => '\u2212${value.abs()}';
 
   // Heart points and Active minutes.
@@ -260,10 +260,10 @@ abstract final class HealthMetricsCopy {
 }
 
 /// Every word and number format on the Health metrics › On your feet row.
-/// Pen's frames for `health-metrics/on-your-feet` carry the text; the
+/// OpenPencil's frames for `health-metrics/on-your-feet` carry the text; the
 /// controller carries the numbers and the rules.
 abstract final class OnYourFeetCopy {
-  /// The metric switcher: this row and the two neighbours Pen draws.
+  /// The metric switcher: this row and the two neighbours OpenPencil draws.
   static const List<String> switcher = ['Floors', 'On your feet', 'VO2 max'];
 
   static const String caption = 'TODAY';
@@ -288,7 +288,7 @@ abstract final class OnYourFeetCopy {
   static const String longestSitPrefix = 'Longest sit ';
   static const String offWristPrefix = 'Off wrist ';
 
-  /// `9h 40m`, `6h 05m`, `12m`, `0m`: the durations Pen writes.
+  /// `9h 40m`, `6h 05m`, `12m`, `0m`: the durations OpenPencil writes.
   static String duration(int minutes) {
     if (minutes < 60) return '${minutes}m';
     final hours = minutes ~/ 60;

@@ -216,7 +216,7 @@ class TodayView extends GetView<TodayController> {
             ],
             if (state == TodayPageState.bluetoothOff) ...[
               const TodayScrim(),
-              // Pen draws the dialog a little below the screen's centre.
+              // OpenPencil draws the dialog a little below the screen's centre.
               Padding(
                 padding: const EdgeInsets.only(top: TdSize.sp26 + TdSize.sp1),
                 child: Center(
@@ -625,10 +625,10 @@ class TodayView extends GetView<TodayController> {
     };
   }
 
-  /// The four Evening edges Pen draws, null for the rest of the page.
+  /// The four Evening edges OpenPencil draws, null for the rest of the page.
   ///
   /// The day's own load, failure, emptiness and the phone with no network each
-  /// swap the Evening hero for the line Pen draws: the evening is being
+  /// swap the Evening hero for the line OpenPencil draws: the evening is being
   /// prepared, could not be loaded, has no day data yet, or holds the saved
   /// plan. The top bar and nav stay the page's own.
   Widget? _eveningEdge(TodayPageState state, TodayPageState? edge) {

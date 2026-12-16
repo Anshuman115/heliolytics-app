@@ -26,7 +26,7 @@ class ActivityKeyStats extends StatelessWidget {
   }
 }
 
-/// The compact card Pen draws when no key stat was recorded.
+/// The compact card OpenPencil draws when no key stat was recorded.
 class ActivityKeysEmptyCard extends StatelessWidget {
   const ActivityKeysEmptyCard({super.key});
 

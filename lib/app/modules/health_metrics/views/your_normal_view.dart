@@ -82,7 +82,7 @@ class YourNormalView extends GetView<YourNormalController> {
             ),
             onRetry: controller.retry,
           ),
-          // The saved copy is drawn lighter, as Pen shows a cached day.
+          // The saved copy is drawn lighter, as OpenPencil shows a cached day.
           Opacity(opacity: HealthMetricsCopy.cachedFade, child: _hero(state)),
           Opacity(opacity: HealthMetricsCopy.cachedFade, child: _dots(state)),
         ],

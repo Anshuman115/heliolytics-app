@@ -106,7 +106,7 @@ void main() {
     expect(controller.isOffline, isTrue);
   });
 
-  test('the row values and bands match the Pen frame', () async {
+  test('the row values and bands match the OpenPencil frame', () async {
     final fixture = AllMetricsFixture();
     final controller = fixture.put();
     await controller.load();

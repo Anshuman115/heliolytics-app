@@ -19,7 +19,7 @@ class MockProfileService extends Mock
     with _ServiceLifecycle
     implements ProfileService {}
 
-/// The extras values the Pen frames hold, in one profile.
+/// The extras values the OpenPencil frames hold, in one profile.
 UserProfileDetails extrasProfile({
   String? activityLevel,
   bool? onBetaBlockers,
@@ -48,7 +48,7 @@ class ProfileExtrasFixture {
   factory ProfileExtrasFixture.defaults() =>
       ProfileExtrasFixture._(details: const UserProfileDetails());
 
-  /// The Pen edited frame's values: mid aerobic, beta blockers, 7h 30m.
+  /// The OpenPencil edited frame's values: mid aerobic, beta blockers, 7h 30m.
   factory ProfileExtrasFixture.filled() => ProfileExtrasFixture._(
     details: extrasProfile(
       activityLevel: 'mid',
@@ -128,8 +128,8 @@ class ProfileExtrasFixture {
   }
 }
 
-/// The six Pen frames of the row, filled with Pen's own values.
-class ProfileExtrasPenFixture {
+/// The six OpenPencil frames of the row, filled with OpenPencil's own values.
+class ProfileExtrasOpenPencilFixture {
   final MockProfileService profile = MockProfileService();
 
   /// Builds the controller for [state] and puts it for the view. The load is

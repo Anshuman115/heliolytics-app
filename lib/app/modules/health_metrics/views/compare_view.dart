@@ -79,7 +79,7 @@ class CompareView extends GetView<CompareController> {
     ComparePageState.offline => false,
   };
 
-  /// The Day tile is locked, as Pen draws it; the other tiles read their
+  /// The Day tile is locked, as OpenPencil draws it; the other tiles read their
   /// period again.
   void _changeRange(int index) {
     if (index == HealthMetricsCopy.periodDay) return;
@@ -165,7 +165,7 @@ class CompareView extends GetView<CompareController> {
   }
 
   /// The count, its shared days and the link. A pair with no count and a pair
-  /// with no shared day both draw Pen's dashed number.
+  /// with no shared day both draw OpenPencil's dashed number.
   Widget _hero(ComparePageState state) {
     if (state == ComparePageState.noOverlap) {
       return const HealthMetricsHero(

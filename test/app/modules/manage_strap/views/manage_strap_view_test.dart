@@ -47,12 +47,12 @@ Future<void> _tap(WidgetTester tester, String text) async {
 }
 
 StrapFirmware _firmware({DateTime? lastCheckedAt}) => StrapFirmware(
-  installedVersion: penFirmware.installedVersion,
-  availableVersion: penFirmware.availableVersion,
-  downloadBytes: penFirmware.downloadBytes,
-  installMinutes: penFirmware.installMinutes,
-  releaseNote: penFirmware.releaseNote,
-  installPct: penFirmware.installPct,
+  installedVersion: openPencilFirmware.installedVersion,
+  availableVersion: openPencilFirmware.availableVersion,
+  downloadBytes: openPencilFirmware.downloadBytes,
+  installMinutes: openPencilFirmware.installMinutes,
+  releaseNote: openPencilFirmware.releaseNote,
+  installPct: openPencilFirmware.installPct,
   lastCheckedAt: lastCheckedAt,
 );
 
@@ -69,7 +69,7 @@ Future<ManageStrapController> _offer(
 
 void main() {
   setUpAll(() async {
-    await loadPenFonts();
+    await loadOpenPencilFonts();
     registerManageStrapFallbacks();
   });
   tearDown(resetGetx);

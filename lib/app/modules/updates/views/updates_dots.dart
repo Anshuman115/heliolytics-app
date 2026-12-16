@@ -23,7 +23,7 @@ int updateFilledDots(double? progress) {
   return (progress * updateDotCount).floor().clamp(0, updateDotCount);
 }
 
-/// The strip's dot count, as Pen draws it.
+/// The strip's dot count, as OpenPencil draws it.
 const int updateDotCount = 30;
 
 /// The 30 dots of [mode] at [progress], left to right.

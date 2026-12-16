@@ -211,7 +211,7 @@ void main() {
           tester,
           UploadQueueFixture(
             summary: waiting,
-            queue: penQueue(connection: UploadConnection.mobile),
+            queue: openPencilQueue(connection: UploadConnection.mobile),
           ),
           mode: mode,
         );

@@ -16,7 +16,7 @@ import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 const double _breathBandLow = 12;
 const double _breathBandHigh = 16;
 
-/// The chart domain that places the 12–16 band where the Pen day frame draws
+/// The chart domain that places the 12–16 band where the OpenPencil day frame draws
 /// it: the band spans 77 px of the 150 px chart, so one br/min is 19.25 px.
 /// The band top (16) sits 46 px down, so the top of the domain is
 /// 16 + 46 / 19.25 = 18.4. The band bottom (12) sits 123 px down, so the
@@ -24,7 +24,7 @@ const double _breathBandHigh = 16;
 const double _breathMinY = 10.6;
 const double _breathMaxY = 18.4;
 
-/// The height the Pen gives a hand note line, kept when the server has no
+/// The height the OpenPencil gives a hand note line, kept when the server has no
 /// line so the chart below stays in place.
 const double _noteSpace = 28;
 

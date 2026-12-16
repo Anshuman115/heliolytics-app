@@ -98,7 +98,7 @@ String formatLoad(double? load) {
   return load.toStringAsFixed(1);
 }
 
-/// A workout duration as the Pen clock form: `42:18`, or `1:05:20` past an
+/// A workout duration as the OpenPencil clock form: `42:18`, or `1:05:20` past an
 /// hour.
 String formatClockDuration(int sec) {
   final hours = sec ~/ 3600;

@@ -118,7 +118,7 @@ class _RecentChip extends StatelessWidget {
     );
   }
 
-  /// Pen draws a repeat glyph on the named HIIT chip.
+  /// OpenPencil draws a repeat glyph on the named HIIT chip.
   static IconData _recentIcon(Sport sport) =>
       sport.id == 'hiit' ? TdIcons.repeat : sportIcon(sport);
 }

@@ -22,7 +22,7 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 
-/// The Preferences states Pen draws, in priority order.
+/// The Preferences states OpenPencil draws, in priority order.
 enum PreferencesPageState {
   loading,
 
@@ -74,13 +74,13 @@ class PreferencesController extends GetxController {
        _now = now ?? DateTime.now,
        _today = today ?? todayDayKey;
 
-  /// The days the WEEK STARTS strip draws, Pen's one-week window.
+  /// The days the WEEK STARTS strip draws, OpenPencil's one-week window.
   static const int weekLength = 7;
 
   /// The units the chips offer, in frame order.
   static const List<String> unitOptions = ['metric', 'imperial'];
 
-  /// The clock formats the chips offer. `24h` comes first, as Pen draws it.
+  /// The clock formats the chips offer. `24h` comes first, as OpenPencil draws it.
   static const List<String> timeFormatOptions = ['24h', '12h'];
 
   /// The week starts the chips offer, Monday first.
@@ -267,7 +267,7 @@ class PreferencesController extends GetxController {
     return null;
   }
 
-  /// The page state Pen names, in a fixed priority order: the failed load,
+  /// The page state OpenPencil names, in a fixed priority order: the failed load,
   /// the save report, the load in flight, the saved copy, then the section
   /// the chips last changed.
   PreferencesPageState get pageState {

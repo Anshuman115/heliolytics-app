@@ -16,7 +16,7 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
 
-/// The Workout summary states Pen draws.
+/// The Workout summary states OpenPencil draws.
 enum WorkoutSummaryState {
   loading,
   failed,
@@ -137,7 +137,7 @@ class WorkoutSummaryController extends GetxController {
     await Future.wait<void>([notesLoad, seriesLoad, recoveryLoad]);
   }
 
-  /// The page state Pen names, in the documented priority order.
+  /// The page state OpenPencil names, in the documented priority order.
   WorkoutSummaryState get state {
     if (status.value == LoadStatus.loading && detail.value == null) {
       return WorkoutSummaryState.loading;

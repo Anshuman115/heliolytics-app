@@ -101,7 +101,7 @@ class BodyHeader extends StatelessWidget {
   }
 }
 
-/// A compact Pen entry pill. Energy and VO2 max pages are not built yet, so
+/// A compact OpenPencil entry pill. Energy and VO2 max pages are not built yet, so
 /// the pills are drawn without a destination.
 class _Entry extends StatelessWidget {
   const _Entry({required this.label});

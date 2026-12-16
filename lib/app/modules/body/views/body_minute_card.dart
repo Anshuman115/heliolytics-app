@@ -19,7 +19,7 @@ class BodyMinuteCard extends StatelessWidget {
   final BodyController controller;
   final BodyPageState state;
 
-  /// The day chart's height per Pen state.
+  /// The day chart's height per OpenPencil state.
   static double dayChartHeight(BodyPageState state) => switch (state) {
     BodyPageState.spo2Missing => 96,
     BodyPageState.latest ||
@@ -266,7 +266,7 @@ class _BackToDayPill extends StatelessWidget {
 class _MinuteEmpty extends StatelessWidget {
   const _MinuteEmpty({this.lead, required this.body, this.tail});
 
-  /// The bold line under the caption, when Pen puts it first.
+  /// The bold line under the caption, when OpenPencil puts it first.
   final String? lead;
   final String body;
   final String? tail;

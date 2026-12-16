@@ -34,7 +34,7 @@ const String sleepEditDayKey = '2026-11-30';
 const String sleepEditId = 'slp_01J';
 
 /// 23:00 IST on 1 December 2026: fourteen hours after the delete fixture's
-/// delete, so its seven day hold has six whole days left (Pen's 6 d left).
+/// delete, so its seven day hold has six whole days left (OpenPencil's 6 d left).
 final DateTime sleepEditNow = DateTime.utc(2026, 12, 1, 23);
 
 /// Registers the model types mocktail matches with `any()`.
@@ -147,7 +147,7 @@ const DeletedSleepList emptyDeletedList = DeletedSleepList(count: 0, items: []);
 DeletedSleepList oneDeletedLeft() =>
     DeletedSleepList(count: 1, items: [deletedNap()]);
 
-/// A night whose wake handle sits before its bed handle: Pen 04.
+/// A night whose wake handle sits before its bed handle: OpenPencil 04.
 SleepTimes invalidNight() => SleepTimes(
   id: sleepEditId,
   dayKey: sleepEditDayKey,
@@ -187,7 +187,7 @@ List<HeartRateSample> heartRateSamples() {
   ];
 }
 
-/// The delete flow's steps, one per Pen state.
+/// The delete flow's steps, one per OpenPencil state.
 enum DeleteSleepStep {
   confirm,
   deleteFailed,

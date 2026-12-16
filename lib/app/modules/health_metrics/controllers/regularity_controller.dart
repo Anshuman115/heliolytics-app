@@ -14,7 +14,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 
-/// The Regularity page states Pen draws (`health-metrics/regularity`). Pen
+/// The Regularity page states OpenPencil draws (`health-metrics/regularity`). OpenPencil
 /// calls the scored state `index`; `Enum.index` owns that name, so here it is
 /// [scored].
 enum RegularityPageState {
@@ -72,7 +72,7 @@ class RegularityBar {
   /// When the night's sleep ends, or null when the night has no wake time.
   final int? toMinute;
 
-  /// True for the newest night, which Pen draws dark.
+  /// True for the newest night, which OpenPencil draws dark.
   final bool isLatest;
 
   bool get hasSleep => fromMinute != null && toMinute != null;
@@ -120,7 +120,7 @@ class RegularityController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then a day with too few nights. The hero carries no
   /// band word: the server sends no hero band yet, so the page never judges
   /// the index itself.

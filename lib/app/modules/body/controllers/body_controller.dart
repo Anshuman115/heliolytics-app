@@ -21,7 +21,7 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 
-/// The Body states Pen draws.
+/// The Body states OpenPencil draws.
 enum BodyPageState {
   latest,
   live,
@@ -42,7 +42,7 @@ enum BodyPageState {
   noSecondBySecondData,
 }
 
-/// The six vital tiles, in the order Pen draws them.
+/// The six vital tiles, in the order OpenPencil draws them.
 enum BodyVital { breath, spo2, rhr, hrv, temp, stress }
 
 /// What the vital tile's caption says. The copy belongs to the view.
@@ -252,7 +252,7 @@ class BodyController extends GetxController {
     await _loadDetail();
   }
 
-  /// The page state Pen names, from the loaded data.
+  /// The page state OpenPencil names, from the loaded data.
   BodyPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
@@ -340,7 +340,7 @@ class BodyController extends GetxController {
 
   bool get _hasSpo2 => day.value?.hasMeasuredSpo2 ?? false;
 
-  /// The six vital tiles, in Pen order.
+  /// The six vital tiles, in OpenPencil order.
   List<BodyVitalValue> get vitals => [
     _vital(BodyVital.breath, day.value?.respRate, breathSignalId, decimals: 1),
     _vital(BodyVital.spo2, _hasSpo2 ? day.value?.spo2Avg : null, null),
@@ -365,7 +365,7 @@ class BodyController extends GetxController {
   /// Vitals that have a reading.
   int get vitalReadingCount => vitals.where((v) => v.hasReading).length;
 
-  /// The six tiles Pen draws.
+  /// The six tiles OpenPencil draws.
   int get vitalCount => BodyVital.values.length;
 
   /// Signals outside the user's own band; the four overnight signals only.
@@ -513,7 +513,7 @@ class BodyController extends GetxController {
       detail.value = payload;
     } on ApiException {
       if (generation != _hrGeneration) return;
-      // Pen draws no failed state for the detail window; stay on the day.
+      // OpenPencil draws no failed state for the detail window; stay on the day.
       detailMode.value = false;
       _detailFrom = null;
     }

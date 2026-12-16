@@ -206,7 +206,7 @@ const BandAlertsState youAlertsSetupState = BandAlertsState(
   isLoading: false,
 );
 
-/// One Pen state of the You page over mock services.
+/// One OpenPencil state of the You page over mock services.
 class YouFixture {
   YouFixture({
     List<DayMetric>? days,
@@ -230,7 +230,7 @@ class YouFixture {
        profile = profile ?? youProfileDetails(),
        normal = normal ?? youNormalDetails();
 
-  /// The full page Pen draws with everything present.
+  /// The full page OpenPencil draws with everything present.
   factory YouFixture.loaded({Duration? syncedAgo}) =>
       YouFixture(syncedAgo: syncedAgo);
 
@@ -300,7 +300,7 @@ class YouFixture {
   final bool recordsPending;
 
   /// Ages the last sync by this much from the clock, so a capture draws the
-  /// relative line Pen draws, e.g. `Synced 12m ago`.
+  /// relative line OpenPencil draws, e.g. `Synced 12m ago`.
   final Duration? syncedAgo;
   final bool profileFails;
 

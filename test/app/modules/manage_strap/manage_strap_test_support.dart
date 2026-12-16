@@ -42,7 +42,7 @@ void registerManageStrapFallbacks() {
 final DateTime manageNow = DateTime.utc(2026, 12, 11, 9);
 final DateTime manageSyncedAt = DateTime.utc(2026, 12, 11, 8, 48);
 
-const StrapFirmware penFirmware = StrapFirmware(
+const StrapFirmware openPencilFirmware = StrapFirmware(
   installedVersion: 'v2.1.8',
   availableVersion: 'v2.2.0',
   downloadBytes: 3400000,
@@ -51,7 +51,7 @@ const StrapFirmware penFirmware = StrapFirmware(
   installPct: 58,
 );
 
-/// Every service the controller reads, with the values Pen draws.
+/// Every service the controller reads, with the values OpenPencil draws.
 class ManageStrapHarness {
   ManageStrapHarness({
     this.connected = true,
@@ -62,7 +62,7 @@ class ManageStrapHarness {
     this.forgetFails = false,
     DateTime? syncedAt,
     StrapFirmware? firmware,
-  }) : firmwareValue = firmware ?? penFirmware,
+  }) : firmwareValue = firmware ?? openPencilFirmware,
        syncedAt = syncedAt ?? manageSyncedAt {
     bandRx = Rx<BandSessionSnapshot>(
       BandSessionSnapshot(

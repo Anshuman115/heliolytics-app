@@ -421,7 +421,7 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// The lock screen Pen draws for the phone note: the date, the clock, the
+/// The lock screen OpenPencil draws for the phone note: the date, the clock, the
 /// Strap is off note and its lock keys. It is a phone surface, not a page,
 /// so it carries no route; the widget tests draw it through this view.
 class StrapOffBodyLockView extends StatelessWidget {

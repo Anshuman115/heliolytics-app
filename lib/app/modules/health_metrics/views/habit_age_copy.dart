@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
 
-/// Every word and number format on Health metrics › Habit Age. Pen's frames
+/// Every word and number format on Health metrics › Habit Age. OpenPencil's frames
 /// for `health-metrics/habit-age` carry the text; the controller carries the
 /// age, the pace, the habits and the coverage.
 abstract final class HabitAgeCopy {
@@ -117,7 +117,7 @@ abstract final class HabitAgeCopy {
   static const String _dot = ' \u00b7 ';
   static const String _minus = '\u2212';
 
-  /// The true minus sign Pen uses before a negative effect.
+  /// The true minus sign OpenPencil uses before a negative effect.
   static String _signedTenths(double value) {
     final text = value.abs().toStringAsFixed(1);
     return value < 0 ? '$_minus$text' : text;

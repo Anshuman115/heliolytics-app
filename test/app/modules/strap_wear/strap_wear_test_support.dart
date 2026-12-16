@@ -48,7 +48,7 @@ class MockFind extends Mock
     with _ServiceLifecycle
     implements FindDeviceService {}
 
-/// 21:30 IST on 11 December 2026; Pen draws the saved copy 12 minutes earlier.
+/// 21:30 IST on 11 December 2026; OpenPencil draws the saved copy 12 minutes earlier.
 final DateTime wearNow = DateTime.utc(2026, 12, 11, 16);
 final DateTime wearSyncedAt = DateTime.utc(2026, 12, 11, 15, 48);
 
@@ -72,8 +72,8 @@ WearSegmentsDay wearDay(
   segments: segments,
 );
 
-/// Today's day for the on-wrist Pen frame: worn since 08:05, 20h 40m worn.
-WearSegmentsDay penToday({
+/// Today's day for the on-wrist OpenPencil frame: worn since 08:05, 20h 40m worn.
+WearSegmentsDay openPencilToday({
   int? wornMin = 1240,
   int thresholdMin = 600,
   List<WearSegment> segments = const [
@@ -89,7 +89,7 @@ WearSegmentsDay penToday({
 );
 
 /// The week behind today: good, good, fair, good, good, good and today.
-Map<String, WearSegmentsDay> penWeek() => {
+Map<String, WearSegmentsDay> openPencilWeek() => {
   '2026-12-05': wearDay('2026-12-05', wornMin: 1300),
   '2026-12-06': wearDay('2026-12-06', wornMin: 1250),
   '2026-12-07': wearDay('2026-12-07', wornMin: 900),
@@ -129,8 +129,8 @@ class StrapWearFixture {
     this.todayGate = false,
   }) : bandRx = Rx<BandSessionSnapshot>(bandState),
        batteryRx = Rxn<StrapBatteryStatus>(battery),
-       todayValue = today ?? penToday(),
-       weekValue = week ?? penWeek(),
+       todayValue = today ?? openPencilToday(),
+       weekValue = week ?? openPencilWeek(),
        reminderValue =
            reminder ??
            const StrapOffBodyReminder(buzz: true, phoneNote: true),

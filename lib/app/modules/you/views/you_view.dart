@@ -117,7 +117,7 @@ class YouView extends GetView<YouController> {
     );
   }
 
-  /// The strip Pen adds above the hero: the saved copy, or the setup strip for
+  /// The strip OpenPencil adds above the hero: the saved copy, or the setup strip for
   /// the two blocked states.
   Widget? _banner(YouPageState state) => switch (state) {
     YouPageState.offline => TdBanner(

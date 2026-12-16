@@ -15,26 +15,26 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 
-/// The in-range skin temp band the Pen frames shade, in degrees Celsius.
+/// The in-range skin temp band the OpenPencil frames shade, in degrees Celsius.
 const double _tempBandLow = -0.5;
 const double _tempBandHigh = 0.5;
 
-/// The chart domain that places the in-range band where the Pen day and M
+/// The chart domain that places the in-range band where the OpenPencil day and M
 /// frames draw it. In a 112 px chart the band spans 52 px from 24 px down, so
 /// one degree is 52 px and the domain is 2.1538 degrees tall: the top is
 /// 0.5 + 24 / 52 = 0.9615 and the bottom is 0.5 - 88 / 52 = -1.1923.
 const double _tempMinY = -1.1923;
 const double _tempMaxY = 0.9615;
 
-/// The chart domain the Pen W and 6M frames use: a 130 px chart with the band
+/// The chart domain the OpenPencil W and 6M frames use: a 130 px chart with the band
 /// from 41 px down, so one degree is 65 px and the top is
 /// 0.5 + 41 / 65 = 1.1308.
 const double _tempRangeMinY = -0.8692;
 const double _tempRangeMaxY = 1.1308;
 
-/// The Pen W and 6M frames draw a hand note between the hero and the chart.
+/// The OpenPencil W and 6M frames draw a hand note between the hero and the chart.
 /// When the server has no line for the period, the line's height is kept so
-/// the chart, tiles and dots stay where Pen draws them.
+/// the chart, tiles and dots stay where OpenPencil draws them.
 const double _rangeNoteSpace = 28;
 
 /// The row id the Trends Temp notes use in their slots.

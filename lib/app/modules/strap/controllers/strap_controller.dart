@@ -18,7 +18,7 @@ import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
-/// The Strap page states Pen draws, in manifest order.
+/// The Strap page states OpenPencil draws, in manifest order.
 enum StrapPageState {
   connected,
   readyNeverSynced,
@@ -105,7 +105,7 @@ class StrapController extends GetxController {
   /// The server note drawn at the bottom of this row.
   static const String noteSlot = 'strap.strap';
 
-  /// The threshold picked when the user has saved none. Pen draws it selected.
+  /// The threshold picked when the user has saved none. OpenPencil draws it selected.
   static const int defaultLowAlert = 85;
 
   static const String _logTag = 'strap';
@@ -174,7 +174,7 @@ class StrapController extends GetxController {
     update();
   }
 
-  /// The state Pen draws. The first match wins:
+  /// The state OpenPencil draws. The first match wins:
   /// 1. unreadable stored status,
   /// 2. an auth key is missing or was rejected,
   /// 3. the link is opening,

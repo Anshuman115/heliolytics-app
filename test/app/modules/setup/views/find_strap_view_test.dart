@@ -78,7 +78,7 @@ void main() {
     expect(tester.hasRunningAnimations, isTrue);
   });
 
-  testWidgets('scanning with animations disabled keeps the Pen rings', (
+  testWidgets('scanning with animations disabled keeps the OpenPencil rings', (
     tester,
   ) async {
     final services = start();

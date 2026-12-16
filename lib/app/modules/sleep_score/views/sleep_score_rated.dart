@@ -252,7 +252,7 @@ class _Factor extends StatelessWidget {
   }
 }
 
-/// The factor's scale: Pen's axis extremes and the target marker.
+/// The factor's scale: OpenPencil's axis extremes and the target marker.
 class _MeterSpec {
   const _MeterSpec({
     required this.max,

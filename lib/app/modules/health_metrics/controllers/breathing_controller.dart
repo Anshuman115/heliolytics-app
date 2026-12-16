@@ -15,7 +15,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 
-/// The Breathing disturbances page states Pen draws
+/// The Breathing disturbances page states OpenPencil draws
 /// (`health-metrics/breathing-disturbances`).
 enum BreathingPageState {
   loading,
@@ -50,7 +50,7 @@ class BreathingNightBar {
   /// Where [perHour] sits against the band, or null without a value or band.
   final NormalZone? zone;
 
-  /// True for last night, which Pen draws in the accent.
+  /// True for last night, which OpenPencil draws in the accent.
   final bool isLatest;
 
   bool get hasValue => perHour != null;
@@ -72,7 +72,7 @@ class BreathingController extends GetxController {
   /// The hand note slot for this row.
   static const String noteSlot = 'health-metrics.breathing-disturbances';
 
-  /// The top of the band scale Pen draws, in events per hour. The band marker
+  /// The top of the band scale OpenPencil draws, in events per hour. The band marker
   /// and the seven night dots share it.
   static const double axisMax = 10;
 
@@ -99,7 +99,7 @@ class BreathingController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then the sheet, then the night's value against the
   /// band.
   ///
@@ -133,7 +133,7 @@ class BreathingController extends GetxController {
 
   double? get bandHigh => breathing.value?.band?.high;
 
-  /// Where last night sits against the personal band. Pen's chip and the
+  /// Where last night sits against the personal band. OpenPencil's chip and the
   /// marker share this one comparison.
   NormalZone? get zone => zoneOf(perHour, bandLow, bandHigh);
 
@@ -163,7 +163,7 @@ class BreathingController extends GetxController {
     return result;
   }
 
-  /// How many of the chart's seven nights sit above the band. Pen has copy
+  /// How many of the chart's seven nights sit above the band. OpenPencil has copy
   /// for exactly one night and for a run of two or more.
   int get nightsAboveBand =>
       bars.where((bar) => bar.zone == NormalZone.high).length;

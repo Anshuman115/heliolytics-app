@@ -492,7 +492,7 @@ void main() {
       expect(missing.bodySummary, TodayBodySummary.missing);
     });
 
-    test('the vitals are formatted in Pen order', () async {
+    test('the vitals are formatted in OpenPencil order', () async {
       final fixture = TodayFixture();
       final controller = fixture.put();
       await controller.load();

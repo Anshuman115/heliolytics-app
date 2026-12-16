@@ -10,14 +10,14 @@ import '../auth_key/auth_key_test_support.dart' show MockZeppSignInService;
 
 export '../auth_key/auth_key_test_support.dart' show MockZeppSignInService;
 
-/// The key the fixture account holds; it ends in Pen's `a3f2`.
+/// The key the fixture account holds; it ends in OpenPencil's `a3f2`.
 const String zeppKey = '8d334e725b1ac6f0d77b02e89c41a3f2';
 
-/// Pen's email and address.
+/// OpenPencil's email and address.
 const String zeppEmail = 'anshu@example.com';
 const String zeppMac = 'C8:0F:10:AB:A3:F2';
 
-/// Pen's ten-character password. Tests use it to prove it is never logged.
+/// OpenPencil's ten-character password. Tests use it to prove it is never logged.
 const String zeppPassword = 'hunter2hunter2';
 
 const ZeppAccount keyedAccount = ZeppAccount(

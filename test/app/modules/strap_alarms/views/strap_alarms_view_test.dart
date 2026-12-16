@@ -38,7 +38,7 @@ Future<AlarmsFixture> _pump(
 }
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('list shows the next alarm, the slots and quiet wake-up', (

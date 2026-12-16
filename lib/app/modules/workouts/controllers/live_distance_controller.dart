@@ -20,7 +20,7 @@ import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 
-/// The Live · distance frames Pen draws, highest priority first:
+/// The Live · distance frames OpenPencil draws, highest priority first:
 ///
 /// 1. [holdToStop] while the stop gesture is held.
 /// 2. [paused] while the user has paused the workout.
@@ -176,7 +176,7 @@ class LiveDistanceController extends GetxController {
     status.value = LoadStatus.ready;
   }
 
-  /// The page state Pen names, in the documented priority order.
+  /// The page state OpenPencil names, in the documented priority order.
   LiveDistanceState get state {
     if (holdActive.value) return LiveDistanceState.holdToStop;
     final value = _recorder.current;
@@ -198,7 +198,7 @@ class LiveDistanceController extends GetxController {
   /// The hand-note slot of the current frame, when the server computes it.
   ///
   /// Only the pace and still-heart-rate lines depend on the user's data. The
-  /// other Pen notes are fixed for their frame and live in the view copy.
+  /// other OpenPencil notes are fixed for their frame and live in the view copy.
   String? get noteSlot => switch (state) {
     LiveDistanceState.recording => 'workouts.live-distance.00-recording',
     LiveDistanceState.holdToStop => 'workouts.live-distance.03-hold-to-stop',
@@ -301,7 +301,7 @@ class LiveDistanceController extends GetxController {
   DistanceProgress get _distanceProgress =>
       DistanceProgress(distanceM: distanceM, goalM: goalDistanceM);
 
-  /// Whole kilometres done, as Pen's "KM 4 OF 8" counts them.
+  /// Whole kilometres done, as OpenPencil's "KM 4 OF 8" counts them.
   int get kmDone => _distanceProgress.kmDone;
 
   /// Whole kilometres in the goal, or 0 when the sport has no distance goal.

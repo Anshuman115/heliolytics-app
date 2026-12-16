@@ -253,7 +253,7 @@ class _AuthKeyKeyBlockState extends State<AuthKeyKeyBlock> {
     );
   }
 
-  /// Pen's bordered box with a visible centered input field.
+  /// OpenPencil's bordered box with a visible centered input field.
   Widget _emptyField(BuildContext context) {
     final colors = context.td;
     final style = TextStyle(

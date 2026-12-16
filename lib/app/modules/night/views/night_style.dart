@@ -21,7 +21,7 @@ TextStyle nightSans({
   height: height,
 );
 
-/// The small caps heading Pen puts on top of a card.
+/// The small caps heading OpenPencil puts on top of a card.
 TextStyle nightCaption(BuildContext context) => nightSans(
   size: TdSize.fsCaption,
   weight: TdWeight.fwMedium,
@@ -64,7 +64,7 @@ class NightCard extends StatelessWidget {
   }
 }
 
-/// The dashed grey placeholder Pen draws for a missing timeline or reading:
+/// The dashed grey placeholder OpenPencil draws for a missing timeline or reading:
 /// [count] equal bars separated by [gap], filling the row.
 class NightDashes extends StatelessWidget {
   const NightDashes({

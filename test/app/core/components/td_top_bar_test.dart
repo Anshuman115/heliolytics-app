@@ -93,7 +93,7 @@ void main() {
     'kind-you-settings': () => _bar(TopBarKind.youSettings, 'You', '84%'),
   });
 
-  penCaptureTests('top-bar', {
+  openPencilCaptureTests('top-bar', {
     'kind-tab': () => _bar(TopBarKind.tab, 'Mon 30 Nov', '84%'),
     'kind-today': () => _bar(TopBarKind.today, 'Mon 30 Nov', '84%'),
     'kind-trends': () => _bar(TopBarKind.trends, 'Trends', '30 days'),

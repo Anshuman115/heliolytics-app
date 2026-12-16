@@ -71,7 +71,7 @@ Finder _button(String label) => find.widgetWithText(TdButton, label);
 
 void main() {
   setUpAll(() async {
-    await loadPenFonts();
+    await loadOpenPencilFonts();
     registerFallbackValue(BandSessionOp.none);
   });
   tearDown(resetGetx);

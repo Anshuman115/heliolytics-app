@@ -11,7 +11,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 enum ButtonKind { primary, secondary }
 
 /// A full-width button with an optional leading icon: 48 px, the size most
-/// Pen screens draw; the setup wizard draws it 52 px ([TdButton.setup]) and a
+/// OpenPencil screens draw; the setup wizard draws it 52 px ([TdButton.setup]) and a
 /// screen can pass [height] for its own frame.
 class TdButton extends StatelessWidget {
   const TdButton({
@@ -45,13 +45,13 @@ class TdButton extends StatelessWidget {
   final IconData? icon;
   final ButtonKind kind;
 
-  /// The Pen quiet button on the failed day draws 44 px with the tile radius.
+  /// The OpenPencil quiet button on the failed day draws 44 px with the tile radius.
   final double radius;
 
-  /// Draws the Pen disabled treatment: a `well` fill with `dim` content.
+  /// Draws the OpenPencil disabled treatment: a `well` fill with `dim` content.
   final bool disabled;
 
-  /// Draws the Pen offline treatment: the button as it looks enabled, at 40 %
+  /// Draws the OpenPencil offline treatment: the button as it looks enabled, at 40 %
   /// opacity, and no tap.
   final bool dimmed;
   final VoidCallback? onPressed;

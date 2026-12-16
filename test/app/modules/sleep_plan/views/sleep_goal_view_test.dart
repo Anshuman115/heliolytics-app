@@ -41,8 +41,8 @@ Future<void> _pump(
 }
 
 void main() {
-  // The plan page lays out with the Pen fonts, so its toast and row fit.
-  setUpAll(loadPenFonts);
+  // The plan page lays out with the OpenPencil fonts, so its toast and row fit.
+  setUpAll(loadOpenPencilFonts);
   setUpAll(() {
     registerFallbackValue(
       const GoalTargets(

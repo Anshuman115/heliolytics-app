@@ -25,7 +25,7 @@ class _MockDailyMetricsService extends Mock implements DailyMetricsService {}
 
 class _MockNotesService extends Mock implements NotesService {}
 
-/// A loaded page whose strap block is still reading, the second Pen row's
+/// A loaded page whose strap block is still reading, the second OpenPencil row's
 /// loading frame. The controller itself only reports loading on a first load.
 class _StrapLoadingController extends RecoveryController {
   _StrapLoadingController(super.metrics, {required super.notes, super.dayKey});
@@ -152,7 +152,7 @@ DayMetric _noHrv() => _day(
   sleepMins: null,
 );
 
-/// Builds the page for one Pen frame. The services never answer, so the
+/// Builds the page for one OpenPencil frame. The services never answer, so the
 /// controller's own first load cannot overwrite the forced state.
 Widget _page(
   DayMetric? day, {

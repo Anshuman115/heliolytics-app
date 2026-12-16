@@ -26,7 +26,7 @@ const String _sunday = '2026-11-29';
 /// The Sunday evening the frames draw: 19:40 on 29 November.
 DateTime _eveningNow() => istAt(19, 40, day: 29);
 
-/// The Pen week: six recorded days, Saturday the busiest, five days at goal.
+/// The OpenPencil week: six recorded days, Saturday the busiest, five days at goal.
 WeekSummary _storyWeek({bool rough = false, int recorded = 7}) {
   const steps = {
     '2026-11-23': 11240,

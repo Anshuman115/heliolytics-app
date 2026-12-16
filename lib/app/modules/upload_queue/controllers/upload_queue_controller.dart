@@ -13,7 +13,7 @@ import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.da
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
-/// The Upload queue states Pen draws, in manifest order.
+/// The Upload queue states OpenPencil draws, in manifest order.
 enum UploadQueueState {
   empty,
   failed,
@@ -134,7 +134,7 @@ class UploadQueueController extends GetxController {
     status.value = LoadStatus.ready;
   }
 
-  /// The state Pen draws. The first match wins:
+  /// The state OpenPencil draws. The first match wins:
   /// 1. the first read is running,
   /// 2. a send is running with an upload waiting,
   /// 3. a send started here landed and nothing waits,

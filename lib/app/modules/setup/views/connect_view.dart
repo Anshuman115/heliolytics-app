@@ -252,7 +252,7 @@ class _Checklist extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    // In the retry frame the first attempt already failed; Pen still spins
+    // In the retry frame the first attempt already failed; OpenPencil still spins
     // the Connecting row while the retry opens the link.
     final connectingDone =
         state == ConnectState.authenticating || state == ConnectState.connected;

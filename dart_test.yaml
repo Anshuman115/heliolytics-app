@@ -1,5 +1,5 @@
 tags:
-  pen:
-    skip: "Pen capture. Run: fvm flutter test --run-skipped --tags pen"
+  openpencil:
+    skip: "OpenPencil capture. Run: fvm flutter test --run-skipped --tags openpencil"
   local-backend:
     skip: "Local docker backend. Run: tool/integration.sh"

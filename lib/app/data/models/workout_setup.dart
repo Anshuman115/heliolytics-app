@@ -257,8 +257,8 @@ class WorkoutSetup {
     );
   }
 
-  /// The setup Pen draws for [sport]'s family, with this sport's own values
-  /// where Pen draws different ones for it.
+  /// The setup OpenPencil draws for [sport]'s family, with this sport's own values
+  /// where OpenPencil draws different ones for it.
   factory WorkoutSetup.defaultsFor(Sport sport) {
     switch (sport.family) {
       case SportFamily.distance:

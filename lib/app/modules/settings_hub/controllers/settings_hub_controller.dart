@@ -13,7 +13,7 @@ import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dar
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The Settings hub states Pen draws, in priority order.
+/// The Settings hub states OpenPencil draws, in priority order.
 enum SettingsHubPageState { loading, offline, warning, list }
 
 /// You & settings › Settings hub: the five area rows and the number that
@@ -121,7 +121,7 @@ class SettingsHubController extends GetxController {
     }
   }
 
-  /// The page state Pen names, in a fixed priority order: the load, then the
+  /// The page state OpenPencil names, in a fixed priority order: the load, then the
   /// saved copy, then the count of failing rows, then the usual list.
   SettingsHubPageState get pageState {
     if (status.value == LoadStatus.loading) {

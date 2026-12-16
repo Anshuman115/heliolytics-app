@@ -12,7 +12,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 
-/// The Heart-rate alerts states Pen draws, in manifest order.
+/// The Heart-rate alerts states OpenPencil draws, in manifest order.
 enum StrapHrAlertsPageState {
   thresholds,
   measuringInterval,
@@ -171,7 +171,7 @@ class StrapHrAlertsController extends GetxController {
     }
   }
 
-  /// The state Pen draws. The first match wins:
+  /// The state OpenPencil draws. The first match wins:
   /// 1. a save is running,
   /// 2. the last save failed,
   /// 3. the measuring interval sheet is open,

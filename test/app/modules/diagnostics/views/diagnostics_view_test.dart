@@ -52,7 +52,7 @@ void main() {
     registerFallbackValue(VibrationSlot.appAlerts);
     registerFallbackValue(DiagnosticsController.testPattern);
   });
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {

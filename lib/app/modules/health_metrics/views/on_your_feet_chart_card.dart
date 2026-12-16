@@ -20,21 +20,21 @@ class OnYourFeetChartCard extends StatelessWidget {
 
   final OnYourFeetController controller;
 
-  /// Draws the placeholder bars and no legend, as Pen's loading frame does.
+  /// Draws the placeholder bars and no legend, as OpenPencil's loading frame does.
   final bool loading;
 
-  /// The chart's height in Pen.
+  /// The chart's height in OpenPencil.
   static const double chartHeight = 96;
 
-  /// The height of a full hour of recorded minutes in Pen.
+  /// The height of a full hour of recorded minutes in OpenPencil.
   static const double fullHourHeight = 84;
 
-  /// The 3 px track Pen keeps for an hour with no classified minute.
+  /// The 3 px track OpenPencil keeps for an hour with no classified minute.
   static const double emptyHourHeight = 3;
 
   static const double _barGap = TdSize.sp2;
 
-  /// Pen's loading bars: the loaded frame's shape, drawn in the track colour.
+  /// OpenPencil's loading bars: the loaded frame's shape, drawn in the track colour.
   static const List<List<int>> _placeholderHours = [
     [0, 0, 0, 0],
     [0, 0, 0, 0],

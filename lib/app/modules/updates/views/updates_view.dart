@@ -17,7 +17,7 @@ import 'package:heliolytics/app/modules/updates/views/updates_notes_card.dart';
 import 'package:heliolytics/app/modules/updates/views/updates_progress_card.dart';
 import 'package:heliolytics/app/modules/updates/views/updates_switch_card.dart';
 
-/// You & settings › Updates: one screen for all nine states Pen draws.
+/// You & settings › Updates: one screen for all nine states OpenPencil draws.
 class UpdatesView extends GetView<UpdatesController> {
   const UpdatesView({super.key});
 
@@ -297,7 +297,7 @@ class UpdatesView extends GetView<UpdatesController> {
   }
 }
 
-/// A button Pen draws faded while its action cannot run.
+/// A button OpenPencil draws faded while its action cannot run.
 class _FadedButton extends StatelessWidget {
   const _FadedButton({required this.opacity, required this.child});
 

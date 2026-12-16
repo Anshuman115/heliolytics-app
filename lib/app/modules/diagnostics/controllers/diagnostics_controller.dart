@@ -11,7 +11,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
 
-/// The Diagnostics page states Pen draws, named after its frames.
+/// The Diagnostics page states OpenPencil draws, named after its frames.
 enum DiagnosticsPageState {
   /// No test has run since the page opened.
   idle,
@@ -137,7 +137,7 @@ class DiagnosticsController extends GetxController {
   /// True while any test runs; the other tests are refused meanwhile.
   bool get busy => findBusy || patternBusy || dumpBusy;
 
-  /// The one state Pen draws, from the most recent test.
+  /// The one state OpenPencil draws, from the most recent test.
   ///
   /// Priority: a running dump, then the dump's last result, then the pattern
   /// test, then the find test, then idle. The last two groups only show when

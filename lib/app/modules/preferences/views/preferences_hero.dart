@@ -10,9 +10,9 @@ import 'package:heliolytics/app/modules/preferences/views/preferences_copy.dart'
 
 /// The Preferences hero: the draft's word, its summary chip and the preview.
 ///
-/// The TIME section draws the phone clock at Pen's 56 px size with no chip;
+/// The TIME section draws the phone clock at OpenPencil's 56 px size with no chip;
 /// the other sections draw a 62 px word and a chip. The loading state swaps
-/// the line for Pen's 200x50 skeleton.
+/// the line for OpenPencil's 200x50 skeleton.
 class PreferencesHero extends StatelessWidget {
   const PreferencesHero({
     super.key,

@@ -17,7 +17,7 @@ const _apiKey =
 
 void main() {
   group('StrapHrAlertsService', () {
-    test('reads the Pen thresholds from the fixture', () async {
+    test('reads the OpenPencil thresholds from the fixture', () async {
       final service = _service();
 
       final settings = await service.fetch();
@@ -105,7 +105,7 @@ void main() {
   });
 }
 
-/// The settings the Pen thresholds frame draws.
+/// The settings the OpenPencil thresholds frame draws.
 const StrapHrAlerts hrAlertsSettings = StrapHrAlerts(
   bandMinBpm: 40,
   bandMaxBpm: 200,

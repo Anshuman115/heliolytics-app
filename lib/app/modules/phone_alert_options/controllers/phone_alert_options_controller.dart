@@ -14,7 +14,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
 
-/// The Phone alert options states Pen draws, in priority order.
+/// The Phone alert options states OpenPencil draws, in priority order.
 enum PhoneAlertPageState {
   /// The options read has not answered yet.
   loading,
@@ -25,7 +25,7 @@ enum PhoneAlertPageState {
   /// The phone blocks call access and will not ask again.
   phoneAccessBlocked,
 
-  /// Quiet hours are on but start equals end, so Pen warns and Save is dim.
+  /// Quiet hours are on but start equals end, so OpenPencil warns and Save is dim.
   quietWindowInvalid,
 
   /// The options are shown and editable.
@@ -181,7 +181,7 @@ class PhoneAlertOptionsController extends GetxController {
     }
   }
 
-  /// The page state Pen names, in the documented priority order.
+  /// The page state OpenPencil names, in the documented priority order.
   PhoneAlertPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
@@ -224,7 +224,7 @@ class PhoneAlertOptionsController extends GetxController {
     return span;
   }
 
-  /// True when the window is on but start equals end, which Pen warns about.
+  /// True when the window is on but start equals end, which OpenPencil warns about.
   bool get sameStartAndEnd =>
       quietOn.value &&
       quietFrom.value.isNotEmpty &&

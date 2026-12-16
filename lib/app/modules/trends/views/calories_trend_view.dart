@@ -18,10 +18,10 @@ import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 /// The row id the Trends Calories note slots use.
 const String _noteRow = 'trends-calories';
 
-/// The Pen's fixed note under every range frame.
+/// The OpenPencil's fixed note under every range frame.
 const String _rangeNote = 'workouts only';
 
-/// The Pen's line under the workout total, which compares it with the month.
+/// The OpenPencil's line under the workout total, which compares it with the month.
 const String _monthCompareNote = 'above your month';
 
 /// The Trends · Calories body: the Day frame and the W, M and 6M frames.
@@ -287,7 +287,7 @@ class CaloriesTrendView extends StatelessWidget {
   }
 
   /// One bar per day for W and M, one fifteen-day mean per bar for 6M. The
-  /// month draws thirty bars closer together, as the Pen frame does.
+  /// month draws thirty bars closer together, as the OpenPencil frame does.
   Widget _barChart(
     BuildContext context,
     MetricTrendSummary? trend,

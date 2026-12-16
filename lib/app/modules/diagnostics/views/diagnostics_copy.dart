@@ -8,7 +8,7 @@ import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/diagnostics/controllers/diagnostics_controller.dart';
 
-/// The words and figures the Diagnostics page draws, per Pen state.
+/// The words and figures the Diagnostics page draws, per OpenPencil state.
 abstract final class DiagnosticsCopy {
   static const String title = 'Diagnostics';
   static const String retry = 'Retry';
@@ -148,7 +148,7 @@ abstract final class DiagnosticsCopy {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
-  /// `1,284`, the grouped count Pen draws.
+  /// `1,284`, the grouped count OpenPencil draws.
   static String grouped(int value) => _grouped.format(value);
 
   /// The hero chip's label and icon for [state].
@@ -229,7 +229,7 @@ abstract final class DiagnosticsCopy {
     return pct == null ? null : '$pct$percent';
   }
 
-  /// The hero word Pen draws for each state.
+  /// The hero word OpenPencil draws for each state.
   static String heroWord(
     DiagnosticsPageState state,
     DiagnosticsController controller,
@@ -252,7 +252,7 @@ abstract final class DiagnosticsCopy {
     };
   }
 
-  /// The hero sub Pen draws for each state.
+  /// The hero sub OpenPencil draws for each state.
   static String heroSub(
     DiagnosticsPageState state,
     DiagnosticsController controller,

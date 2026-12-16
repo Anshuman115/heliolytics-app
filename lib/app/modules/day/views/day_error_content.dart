@@ -14,7 +14,7 @@ class DayErrorContent extends StatelessWidget {
 
   final DayController controller;
 
-  // Pen draws the ghost skeleton bars at hand-picked widths; the values are
+  // OpenPencil draws the ghost skeleton bars at hand-picked widths; the values are
   // token sums because no single token matches them.
   static const double _ghostShort = TdSize.sp64 + TdSize.sp16;
   static const double _ghostTall = TdSize.sp64 * 3 + TdSize.sp28;

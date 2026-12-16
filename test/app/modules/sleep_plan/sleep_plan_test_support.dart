@@ -88,7 +88,7 @@ SleepPlan planFixture({
   nights: nights,
 );
 
-/// The six finished nights Pen's set frame draws, ending on 2026-12-04.
+/// The six finished nights OpenPencil's set frame draws, ending on 2026-12-04.
 List<SleepPlanNight> planNights() => const [
   SleepPlanNight(dayKey: '2026-11-29', result: 'hit'),
   SleepPlanNight(dayKey: '2026-11-30', result: 'hit'),
@@ -124,7 +124,7 @@ DayNotes notesFixture([String? line]) => DayNotes(
         },
 );
 
-/// A night as the morning summary route serves it; Pen's hit the plan frame
+/// A night as the morning summary route serves it; OpenPencil's hit the plan frame
 /// by default.
 MorningSummary morningSummaryFixture({
   String dayKey = sleepToday,

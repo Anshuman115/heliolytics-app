@@ -11,7 +11,7 @@ import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/backup/backup_capabilities_service.dart';
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
 
-/// The Data export states Pen draws, in the order [DataExportController.state]
+/// The Data export states OpenPencil draws, in the order [DataExportController.state]
 /// checks them.
 enum DataExportState {
   offline,
@@ -35,7 +35,7 @@ enum ExportActionFailure { unavailable, failed }
 /// You and settings, Data export: one export job for a chosen range, watched
 /// until its zip is ready, then saved or shared through the phone.
 ///
-/// The state Pen draws, strongest first:
+/// The state OpenPencil draws, strongest first:
 /// 1. [DataExportState.offline]: the phone is offline and no job runs.
 /// 2. [DataExportState.customRangeSheet]: the custom range sheet is open.
 /// 3. [DataExportState.exporting]: a start is in flight or the job runs.
@@ -363,7 +363,7 @@ class DataExportController extends GetxController {
 
   // ------------------------------------------------------------------- state
 
-  /// The state Pen draws, in the documented priority order.
+  /// The state OpenPencil draws, in the documented priority order.
   DataExportState get state {
     if (offline && !isRunning) return DataExportState.offline;
     if (customSheetOpen.value) return DataExportState.customRangeSheet;

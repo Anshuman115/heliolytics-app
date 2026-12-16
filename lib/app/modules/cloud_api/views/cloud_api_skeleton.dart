@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
-/// The loading state: Pen's grey field bars, rules and dot row.
+/// The loading state: OpenPencil's grey field bars, rules and dot row.
 class CloudApiSkeleton extends StatelessWidget {
   const CloudApiSkeleton({super.key});
 

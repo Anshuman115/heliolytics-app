@@ -180,7 +180,7 @@ class _LoadCard extends StatelessWidget {
   final int? steps;
   final bool dimmed;
 
-  /// Bar height per unit of training load, as Pen draws the 7-day strip: the
+  /// Bar height per unit of training load, as OpenPencil draws the 7-day strip: the
   /// tallest bar stops at 20 inside the 22 high track.
   static const double _heightPerLoad = 1.6;
   static const double _minHeight = TdSize.sp4;

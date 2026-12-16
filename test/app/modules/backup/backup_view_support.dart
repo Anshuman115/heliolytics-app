@@ -44,7 +44,7 @@ ExportRun backupViewRun(
   tableCount: tableCount,
 );
 
-/// The tables the Pen running frame names in its card foot.
+/// The tables the OpenPencil running frame names in its card foot.
 const List<String> backupViewTables = [
   'heart_rate',
   'sleep',
@@ -103,7 +103,7 @@ List<ExportRun> backupViewPattern({
   return runs;
 }
 
-/// The ready job Pen's on, done and offline frames draw.
+/// The ready job OpenPencil's on, done and offline frames draw.
 ExportJob backupViewOnJob() => ExportJob(
   jobId: 'exp_01',
   state: ExportState.ready,

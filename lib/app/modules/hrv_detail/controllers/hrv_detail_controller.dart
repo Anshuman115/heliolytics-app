@@ -25,7 +25,7 @@ import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 
-/// The HRV detail states Pen draws.
+/// The HRV detail states OpenPencil draws.
 ///
 /// [pageState] picks them in this order: [loading], [failed], [offline],
 /// [noReading], [loaded]. A failed read wins over the offline banner because
@@ -206,7 +206,7 @@ class HrvDetailController extends GetxController {
     await strip;
   }
 
-  /// The state Pen draws, in this order: loading, failed, offline, noReading,
+  /// The state OpenPencil draws, in this order: loading, failed, offline, noReading,
   /// loaded.
   HrvDetailPageState get pageState {
     switch (status.value) {
@@ -243,7 +243,7 @@ class HrvDetailController extends GetxController {
   /// True when the shown day is local today.
   bool get isToday => selectedDayKey.value == todayDayKey(now: _now());
 
-  /// The shown day in Pen's header form, for example `Fri 27 Nov`.
+  /// The shown day in OpenPencil's header form, for example `Fri 27 Nov`.
   String get title => _titleFormat.format(dayKeyToDate(selectedDayKey.value));
 
   /// True when the phone cannot reach the server and the day is a saved copy.

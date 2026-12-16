@@ -25,7 +25,7 @@ class MockCheckIns extends Mock implements CheckInsService {}
 class MockPending extends Mock implements CheckInPendingStorage {}
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   setUp(() {
     registerFallbackValue(const CheckIn(dayKey: todayKey));
   });

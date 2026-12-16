@@ -10,7 +10,7 @@ import 'package:heliolytics/app/data/models/energy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 
 /// The day's battery curve over the night's asleep band, with the three
-/// signal tiles Pen puts under it.
+/// signal tiles OpenPencil puts under it.
 class EnergyCurveCard extends StatelessWidget {
   const EnergyCurveCard({
     super.key,

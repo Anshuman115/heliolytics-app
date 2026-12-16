@@ -18,7 +18,7 @@ void main() {
           TdPill(label: 'Push', icon: TdIcons.check, tone: tone),
   });
 
-  penCaptureTests('pill', {
+  openPencilCaptureTests('pill', {
     'tone-accent-icon-no': () =>
         const SizedBox(width: 53, child: TdPill(label: 'Push')),
     'tone-accent-icon-yes': () => const SizedBox(
@@ -68,7 +68,7 @@ void main() {
     );
   });
 
-  testWidgets('TdPill sizes match Pen heights', (tester) async {
+  testWidgets('TdPill sizes match OpenPencil heights', (tester) async {
     Future<Size> measure(Widget pill) async {
       await tester.pumpWidget(
         MaterialApp(

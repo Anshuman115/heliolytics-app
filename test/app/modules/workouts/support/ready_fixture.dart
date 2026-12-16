@@ -139,7 +139,7 @@ IntervalPlan readyPlan({
   sportId: sportId,
 );
 
-/// A 24-year-old on 11 December 2026, so the Pen zone edges hold.
+/// A 24-year-old on 11 December 2026, so the OpenPencil zone edges hold.
 UserProfileDetails readyProfile() =>
     UserProfileDetails(birthDate: DateTime.utc(2002, 05, 20));
 

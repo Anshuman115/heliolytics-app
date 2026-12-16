@@ -5,7 +5,7 @@ import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 
-/// The Zepp sign-in frames Pen draws, named after them.
+/// The Zepp sign-in frames OpenPencil draws, named after them.
 enum ZeppSignInPageState {
   /// The email and password form, nothing sent yet.
   form,
@@ -37,13 +37,13 @@ enum ZeppSignInPageState {
 class ZeppSignInController extends GetxController {
   ZeppSignInController({required ZeppSignInService zepp}) : _zepp = zepp;
 
-  /// Pen's masked character, as the Auth key page draws it.
+  /// OpenPencil's masked character, as the Auth key page draws it.
   static const String bullet = '\u2022';
 
-  /// Pen masks the key but for its last four characters.
+  /// OpenPencil masks the key but for its last four characters.
   static const int visibleTail = 4;
 
-  /// Pen draws eight dots before the visible tail.
+  /// OpenPencil draws eight dots before the visible tail.
   static const int maskedHead = 8;
 
   final ZeppSignInService _zepp;

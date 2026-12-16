@@ -19,7 +19,7 @@ class YourWeekDayByDay extends StatelessWidget {
   /// The list card's side padding.
   static const double _cardPadding = TdSize.sp14;
 
-  /// One row's height in Pen's frame.
+  /// One row's height in OpenPencil's frame.
   static const double _rowHeight = 51;
 
   /// The row's top and bottom padding.
@@ -204,7 +204,7 @@ class _DayRow extends StatelessWidget {
     );
   }
 
-  /// Pen draws footprints for runs and walks, a bike for rides and a dumbbell
+  /// OpenPencil draws footprints for runs and walks, a bike for rides and a dumbbell
   /// for strength work.
   static IconData _sportIcon(String name) {
     final lower = name.toLowerCase();

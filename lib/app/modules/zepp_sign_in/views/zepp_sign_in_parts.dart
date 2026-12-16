@@ -148,7 +148,7 @@ class ZeppFormCard extends StatelessWidget {
   final TextEditingController email;
   final TextEditingController password;
 
-  /// False while a sign-in runs: Pen draws both fields at half strength.
+  /// False while a sign-in runs: OpenPencil draws both fields at half strength.
   final bool enabled;
 
   /// True in the wrong password frame: the password field takes the error
@@ -279,7 +279,7 @@ class ZeppFormCard extends StatelessWidget {
   }
 }
 
-/// Pen's 48 px well field: an icon, the input and an optional trailing action.
+/// OpenPencil's 48 px well field: an icon, the input and an optional trailing action.
 class _Field extends StatelessWidget {
   const _Field({
     required this.icon,

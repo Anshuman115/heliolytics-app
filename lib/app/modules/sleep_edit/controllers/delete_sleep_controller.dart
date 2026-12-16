@@ -13,7 +13,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 
-/// The Delete sleep states Pen draws, in the order the page picks them.
+/// The Delete sleep states OpenPencil draws, in the order the page picks them.
 ///
 /// The night route draws the delete sheet over the Night page; the list route
 /// draws the deleted sessions. Both routes share this controller, so the
@@ -26,25 +26,25 @@ enum DeleteSleepState {
   /// The route's read failed.
   error,
 
-  /// Pen 04: the delete failed and the sheet stays, with its edits kept.
+  /// OpenPencil 04: the delete failed and the sheet stays, with its edits kept.
   deleteFailed,
 
-  /// Pen 01: the delete landed and the toast offers undo.
+  /// OpenPencil 01: the delete landed and the toast offers undo.
   deletedUndo,
 
-  /// Pen 03: the restore sheet is open over the list.
+  /// OpenPencil 03: the restore sheet is open over the list.
   restoreConfirm,
 
-  /// Pen 06: a restore just landed, with its toast.
+  /// OpenPencil 06: a restore just landed, with its toast.
   restored,
 
-  /// Pen 05: the list is empty.
+  /// OpenPencil 05: the list is empty.
   nothingDeleted,
 
-  /// Pen 00: the delete sheet over the Night page.
+  /// OpenPencil 00: the delete sheet over the Night page.
   confirm,
 
-  /// Pen 02: the deleted sessions.
+  /// OpenPencil 02: the deleted sessions.
   list,
 }
 

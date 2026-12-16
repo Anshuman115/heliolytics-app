@@ -38,7 +38,7 @@ Future<HrAlertsFixture> _pump(
 }
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('thresholds shows the band, both alerts and measuring', (

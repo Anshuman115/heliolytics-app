@@ -14,12 +14,12 @@ Widget _groups() => BadgeScreen.captured().view();
 Widget _badgeSheet() => BadgeScreen.captured(open: 'flag').view();
 
 Widget _lockedSheet() => BadgeScreen.captured(
-  value: penCatalog(workouts100Have: 64),
+  value: openPencilCatalog(workouts100Have: 64),
   open: 'workouts100',
 ).view();
 
 Widget _justEarned() {
-  final catalog = penCatalog(routeEarned: true);
+  final catalog = openPencilCatalog(routeEarned: true);
   final route = catalog.badges.firstWhere((badge) => badge.id == 'route');
   return BadgeScreen.captured(
     value: catalog,

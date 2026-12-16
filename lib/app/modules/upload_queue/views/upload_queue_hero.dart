@@ -220,7 +220,7 @@ class _HeroDot extends StatelessWidget {
   }
 }
 
-/// The hero's loading shapes Pen draws.
+/// The hero's loading shapes OpenPencil draws.
 class _LoadingBody extends StatelessWidget {
   const _LoadingBody();
 

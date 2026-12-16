@@ -60,7 +60,7 @@ Future<BandAlertsFixture> _pump(
 void main() {
   setUpAll(() async {
     registerPhoneAlertFallbacks();
-    await loadPenFonts();
+    await loadOpenPencilFonts();
   });
   tearDown(resetGetx);
 
@@ -129,7 +129,7 @@ void main() {
       expect(find.text('Everything granted'), findsOneWidget);
       expect(find.text('No buzzes yet'), findsOneWidget);
       expect(find.text('flip it'), findsOneWidget);
-      // The ready checklist still names the forwarding rule in Pen words.
+      // The ready checklist still names the forwarding rule in OpenPencil words.
       expect(find.text('At least one app'), findsOneWidget);
     });
 
@@ -238,7 +238,7 @@ void main() {
       expect(find.text('Calls'), findsOneWidget);
       expect(find.text('calls only'), findsOneWidget);
       expect(find.text('Ringing forwards, apps muted'), findsOneWidget);
-      // Pen 07 draws four setup rows and no Everything granted line.
+      // OpenPencil 07 draws four setup rows and no Everything granted line.
       expect(find.text('4 / 4'), findsOneWidget);
       expect(find.text('Notification access'), findsOneWidget);
       expect(find.text('Phone permission'), findsOneWidget);

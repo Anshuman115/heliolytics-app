@@ -13,7 +13,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 
-/// The On your feet states Pen draws (`health-metrics/on-your-feet`), picked
+/// The On your feet states OpenPencil draws (`health-metrics/on-your-feet`), picked
 /// from the loaded day in this order: loading, failed (the request itself),
 /// no data (nothing classified), long sitting day, strap off, loaded.
 enum OnYourFeetPageState {
@@ -68,7 +68,7 @@ class OnYourFeetController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first
+  /// The page state OpenPencil names, in a fixed priority order: the request first
   /// (loading, then failed), then a day with nothing classified, then the long
   /// sitting day, then the off-wrist day, then the ordinary loaded day.
   OnYourFeetPageState get pageState {
@@ -156,7 +156,7 @@ class OnYourFeetController extends GetxController {
       ),
   ];
 
-  /// `MON 30 NOV`, the selected day as Pen writes it.
+  /// `MON 30 NOV`, the selected day as OpenPencil writes it.
   String get dayLabel {
     try {
       return _dayFormat.format(dayKeyToDate(dayKey.value)).toUpperCase();

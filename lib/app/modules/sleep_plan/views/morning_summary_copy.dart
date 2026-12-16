@@ -23,7 +23,7 @@ abstract final class MorningSummaryCopy {
 
   static final DateFormat _dayFormat = DateFormat('EEE d MMM');
 
-  /// `MON 30 NOV`, the night as Pen writes it.
+  /// `MON 30 NOV`, the night as OpenPencil writes it.
   static String dayLabel(String dayKey) {
     try {
       return _dayFormat.format(dayKeyToDate(dayKey)).toUpperCase();
@@ -32,7 +32,7 @@ abstract final class MorningSummaryCopy {
     }
   }
 
-  /// Sleep minutes as Pen writes them, e.g. `7h 46m` or `9m`.
+  /// Sleep minutes as OpenPencil writes them, e.g. `7h 46m` or `9m`.
   static String duration(int? minutes) {
     if (minutes == null) return missing;
     final hours = minutes ~/ 60;
@@ -49,7 +49,7 @@ abstract final class MorningSummaryCopy {
   static String upBeforeAlarm(String wake, String alarm) =>
       'Up $wake \u00b7 alarm $alarm';
 
-  /// A signed delta as Pen writes it, e.g. `+13m`, `+2h 03m`, `\u22121h 28m`.
+  /// A signed delta as OpenPencil writes it, e.g. `+13m`, `+2h 03m`, `\u22121h 28m`.
   static String delta(int minutes) {
     final sign = minutes < 0 ? '\u2212' : '+';
     final hours = minutes.abs() ~/ 60;

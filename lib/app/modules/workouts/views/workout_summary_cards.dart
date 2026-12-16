@@ -30,7 +30,7 @@ WorkoutStat _kcalStat(WorkoutSummaryController controller) => WorkoutStat(
   missing: controller.calories == null,
 );
 
-/// The served intensity word as Pen's chip: it names the run header and the
+/// The served intensity word as OpenPencil's chip: it names the run header and the
 /// first hero pill of a set-based or interval workout.
 TdPill? _intensityPill(WorkoutSummaryController controller, IconData icon) {
   final label = controller.intensityLabel;
@@ -38,7 +38,7 @@ TdPill? _intensityPill(WorkoutSummaryController controller, IconData icon) {
 }
 
 /// Everything under the page's top bar: the banner, the activity header and
-/// the cards Pen draws for the state.
+/// the cards OpenPencil draws for the state.
 class WorkoutSummaryContent extends StatelessWidget {
   const WorkoutSummaryContent({
     super.key,

@@ -22,7 +22,7 @@ class HrvDetailView extends GetView<HrvDetailController> {
     return Obx(() {
       // The page keeps its place in the tree while a finger is on the chart,
       // so the drag that started the scrub keeps reaching the same chart.
-      // Pen pins the drag pill to the bottom of the screen, over the page.
+      // OpenPencil pins the drag pill to the bottom of the screen, over the page.
       return Stack(
         children: [
           TdScreen(child: _page(controller.pageState)),
@@ -79,7 +79,7 @@ class HrvDetailView extends GetView<HrvDetailController> {
     size: TdBannerSize.problem,
   );
 
-  /// The server's note for this row. Pen draws it on a loaded day and on a
+  /// The server's note for this row. OpenPencil draws it on a loaded day and on a
   /// night with no reading; the failed and offline frames carry no note.
   String? _note() => switch (controller.pageState) {
     HrvDetailPageState.loaded ||
@@ -87,7 +87,7 @@ class HrvDetailView extends GetView<HrvDetailController> {
     _ => null,
   };
 
-  /// The pill Pen draws under the line while a finger is on the chart.
+  /// The pill OpenPencil draws under the line while a finger is on the chart.
   Widget _toast() => Align(
     alignment: Alignment.center,
     child: TdToast(

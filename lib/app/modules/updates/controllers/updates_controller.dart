@@ -15,7 +15,7 @@ import 'package:heliolytics/app/data/services/app/release_service.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 
-/// The Updates states Pen draws, strongest first, in the order
+/// The Updates states OpenPencil draws, strongest first, in the order
 /// [UpdatesController.pageState] checks them.
 ///
 /// 1. [checking]: a release check runs.
@@ -402,7 +402,7 @@ class UpdatesController extends GetxController {
   int get downloadedBytes => _downloadedBytes.value;
 
   /// Download progress from 0 to 1; null without a known size. The view maps
-  /// it to Pen's 30 dots.
+  /// it to OpenPencil's 30 dots.
   double? get progress {
     final size = sizeBytes;
     if (size == null || size <= 0) return null;
@@ -424,7 +424,7 @@ class UpdatesController extends GetxController {
   /// True once the phone reported the install; the app closes next.
   bool get isInstalled => _installed;
 
-  /// The state Pen draws, strongest first (see [UpdatesState]).
+  /// The state OpenPencil draws, strongest first (see [UpdatesState]).
   UpdatesState get pageState {
     if (_checking.value) return UpdatesState.checking;
     if (_installing.value) return UpdatesState.installing;

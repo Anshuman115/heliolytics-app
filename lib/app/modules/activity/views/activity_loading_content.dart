@@ -6,7 +6,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
 
-// Pen sizes the skeleton bars by hand; the numbers are the export values.
+// OpenPencil sizes the skeleton bars by hand; the numbers are the export values.
 const double _tile = 46;
 const double _nameBar = 150;
 const double _handleBar = 110;

@@ -94,7 +94,7 @@ class HeartPointsView extends GetView<HeartPointsController> {
               ),
               onRetry: controller.retry,
             ),
-            // The cached drawer is drawn lighter, as Pen shows a saved copy.
+            // The cached drawer is drawn lighter, as OpenPencil shows a saved copy.
             Opacity(opacity: HealthMetricsCopy.cachedFade, child: _hero(state)),
             Opacity(opacity: HealthMetricsCopy.cachedFade, child: _dots()),
           ],

@@ -111,7 +111,7 @@ class LiveGlanceController extends GetxController {
     return current != null && current.state != WorkoutSessionState.finished;
   }
 
-  /// The page state Pen names, in the documented priority order.
+  /// The page state OpenPencil names, in the documented priority order.
   LiveGlanceState get state {
     tick.value;
     if (!active) return LiveGlanceState.none;

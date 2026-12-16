@@ -19,7 +19,7 @@ import '../core/support/component_harness.dart';
 import '../modules/band_alerts/band_alerts_test_support.dart';
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   test('Band alerts and Allowed apps are named and carry the binding', () {

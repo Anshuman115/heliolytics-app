@@ -14,7 +14,7 @@ class ActivityHeader extends StatelessWidget {
 
   final ActivityController controller;
 
-  // Pen draws the tile 46 px with a 23 px icon; no single token matches.
+  // OpenPencil draws the tile 46 px with a 23 px icon; no single token matches.
   static const double _tileSize = TdSize.sp32 + TdSize.sp14;
   static const double _iconSize = TdSize.sp22 + TdSize.sp1;
 
@@ -82,7 +82,7 @@ class ActivityHeader extends StatelessWidget {
     _ => 'Workout',
   };
 
-  /// Pen draws footprints for runs and walks and a standing figure for yoga.
+  /// OpenPencil draws footprints for runs and walks and a standing figure for yoga.
   static IconData _icon(String title, ActivityKind? kind) {
     final name = title.toLowerCase();
     const body = ['yoga', 'pilates', 'stretch', 'mind', 'breath'];
@@ -103,10 +103,10 @@ class ActivityHrHero extends StatelessWidget {
   final String? avgHr;
   final String duration;
 
-  /// Draws the Pen placeholder in place of the average.
+  /// Draws the OpenPencil placeholder in place of the average.
   final bool missingHr;
 
-  // Pen sizes the placeholder by hand; the values are token sums because the
+  // OpenPencil sizes the placeholder by hand; the values are token sums because the
   // export gives no single token for them.
   static const double _placeholderWidth = TdSize.sp64 * 2 - TdSize.sp10;
   static const double _placeholderHeight = TdSize.sp40 + TdSize.sp4;

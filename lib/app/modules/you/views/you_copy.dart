@@ -145,7 +145,7 @@ abstract final class YouCopy {
   static String activeDays(int activeCount, int window) =>
       '$active $activeCount/$window';
 
-  /// The 30-day step total, shortened the way Pen draws it: `271k`.
+  /// The 30-day step total, shortened the way OpenPencil draws it: `271k`.
   static String stepsTotal(int total) {
     if (total < 1000) return '$steps $total';
     return '$steps ${(total / 1000).round()}$thousand';

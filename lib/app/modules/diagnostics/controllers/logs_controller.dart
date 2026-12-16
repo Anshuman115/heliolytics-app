@@ -8,7 +8,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 
-/// The Logs page states Pen draws.
+/// The Logs page states OpenPencil draws.
 enum LogsPageState {
   /// Today's list holds no entries.
   empty,
@@ -202,7 +202,7 @@ class LogsController extends GetxController {
     _apply();
   }
 
-  /// The page state Pen names, from the filtered list.
+  /// The page state OpenPencil names, from the filtered list.
   LogsPageState get state =>
       entries.isEmpty ? LogsPageState.empty : LogsPageState.populated;
 

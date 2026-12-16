@@ -63,7 +63,7 @@ List<TalkerData> _populated() => [
 ];
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {

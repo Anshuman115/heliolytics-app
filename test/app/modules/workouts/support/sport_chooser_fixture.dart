@@ -106,7 +106,7 @@ List<ActivityMetric> _usualRows() => [
   ),
 ];
 
-/// Pen 05's recent chips: Trail run, the named HIIT session and Yoga.
+/// OpenPencil 05's recent chips: Trail run, the named HIIT session and Yoga.
 List<ActivityMetric> _changeRows() => [
   _workout(
     sportId: 'trail_run',
@@ -127,7 +127,7 @@ List<ActivityMetric> _changeRows() => [
   ),
 ];
 
-/// Builds the sport chooser data for the Pen states.
+/// Builds the sport chooser data for the OpenPencil states.
 class SportChooserFixture {
   SportChooserFixture._({
     required this.rows,
@@ -142,28 +142,28 @@ class SportChooserFixture {
     this.saved,
   });
 
-  /// Pen 00: Run, Strength and Yoga as usuals, Run, Tue intervals and Yoga as
+  /// OpenPencil 00: Run, Strength and Yoga as usuals, Run, Tue intervals and Yoga as
   /// recents.
   factory SportChooserFixture.usual({bool strapReady = true}) =>
       SportChooserFixture._(rows: _usualRows(), strapReady: strapReady);
 
-  /// Pen 01: the usual data with `cl` typed into the search field.
+  /// OpenPencil 01: the usual data with `cl` typed into the search field.
   factory SportChooserFixture.search() =>
       SportChooserFixture._(rows: _usualRows(), query: 'cl');
 
-  /// Pen 02: the usual data with a query that matches no sport.
+  /// OpenPencil 02: the usual data with a query that matches no sport.
   factory SportChooserFixture.noResults({String query = 'kayak'}) =>
       SportChooserFixture._(rows: _usualRows(), query: query);
 
-  /// Pen 03: a user with no workouts.
+  /// OpenPencil 03: a user with no workouts.
   factory SportChooserFixture.newUser({bool strapReady = true}) =>
       SportChooserFixture._(rows: const [], strapReady: strapReady);
 
-  /// Pen 04 and 09 to 13: the usual data with one family open.
+  /// OpenPencil 04 and 09 to 13: the usual data with one family open.
   factory SportChooserFixture.expanded(SportFamily family) =>
       SportChooserFixture._(rows: _usualRows(), expanded: family);
 
-  /// Pen 05: replacing Run with the newest recent sport.
+  /// OpenPencil 05: replacing Run with the newest recent sport.
   factory SportChooserFixture.change() => SportChooserFixture._(
     rows: _changeRows(),
     mode: SportChooserMode.change,
@@ -171,15 +171,15 @@ class SportChooserFixture {
     currentDetail: '5 km goal \u00b7 outdoor',
   );
 
-  /// Pen 06: the fetch has not answered yet.
+  /// OpenPencil 06: the fetch has not answered yet.
   factory SportChooserFixture.loading() =>
       SportChooserFixture._(rows: _usualRows(), pending: true);
 
-  /// Pen 07: the fetch failed and nothing is saved.
+  /// OpenPencil 07: the fetch failed and nothing is saved.
   factory SportChooserFixture.failed() =>
       SportChooserFixture._(rows: const [], fetchFails: true);
 
-  /// Pen 08: the fetch failed and the saved copy is shown.
+  /// OpenPencil 08: the fetch failed and the saved copy is shown.
   factory SportChooserFixture.offline() => SportChooserFixture._(
     rows: const [],
     fetchFails: true,

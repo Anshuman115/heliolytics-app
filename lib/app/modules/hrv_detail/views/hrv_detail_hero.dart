@@ -166,7 +166,7 @@ class HrvHeroCard extends StatelessWidget {
         null => (HrvDetailCopy.noReading, null),
       },
     };
-    // The short words-only chip Pen draws for a night with no band.
+    // The short words-only chip OpenPencil draws for a night with no band.
     if (icon == null) {
       return Container(
         padding: const EdgeInsets.symmetric(
@@ -191,7 +191,7 @@ class HrvHeroCard extends StatelessWidget {
     }
     final accent = controller.band == HrvBand.normal;
     final last = controller.scrubAtEnd.value && controller.scrubbing;
-    // Pen draws the end-of-line chip on the quiet well, not on the accent.
+    // OpenPencil draws the end-of-line chip on the quiet well, not on the accent.
     final filled = accent && !last;
     return Container(
       height: 35,
@@ -246,7 +246,7 @@ class HrvHeroCard extends StatelessWidget {
 
   Widget _axis(BuildContext context) {
     final colors = context.td;
-    // Pen keeps the axis at every state, even before the night arrives.
+    // OpenPencil keeps the axis at every state, even before the night arrives.
     final from = controller.chartFrom;
     final to = controller.chartTo;
     return Row(
@@ -430,7 +430,7 @@ class _ChartSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    // Pen draws 24 bars of the same height set, aligned to the floor.
+    // OpenPencil draws 24 bars of the same height set, aligned to the floor.
     const heights = [
       34.0, 100.0, 51.0, 96.0, 67.0, 87.0, 81.0, 75.0, 91.0, 60.0, 98.0, 44.0,
       101.0, 41.0, 99.0, 58.0, 93.0, 73.0, 83.0, 86.0, 69.0, 95.0, 53.0, 100.0,

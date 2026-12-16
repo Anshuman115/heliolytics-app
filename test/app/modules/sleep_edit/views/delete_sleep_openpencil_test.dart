@@ -10,7 +10,7 @@ import 'package:heliolytics/app/modules/sleep_edit/views/deleted_sleep_view.dart
 import '../../../core/support/screen_harness.dart';
 import '../sleep_edit_test_support.dart';
 
-/// The frame Pen draws: the Night page with the delete route's scrim and
+/// The frame OpenPencil draws: the Night page with the delete route's scrim and
 /// sheet stacked over it.
 Widget _night(DeleteSleepFixture fixture) {
   fixture.put();

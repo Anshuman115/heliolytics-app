@@ -122,7 +122,7 @@ abstract final class WorkoutSummaryCopy {
     'Overreach',
   ];
 
-  /// The load track's full scale, as Pen draws it: a load of 16 fills it.
+  /// The load track's full scale, as OpenPencil draws it: a load of 16 fills it.
   static const double loadScale = 16;
 
   static final DateFormat _clock = DateFormat('H:mm');

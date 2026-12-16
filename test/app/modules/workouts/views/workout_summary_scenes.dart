@@ -39,7 +39,7 @@ const List<ActivitySplit> _splits = [
 const String _runNote = 'negative split';
 
 /// The run the 00, 08 and 09 frames draw.
-ActivityDetail penRun({DateTime? startedAt, int? recoveryHours = 18}) {
+ActivityDetail openPencilRun({DateTime? startedAt, int? recoveryHours = 18}) {
   final start = startedAt ?? workoutSummaryIst(12, 11, 7, 10);
   return workoutSummaryDetail(
     startedAt: start,
@@ -72,7 +72,7 @@ ActivityDetail penRun({DateTime? startedAt, int? recoveryHours = 18}) {
 }
 
 /// The strength session of the 01 frame.
-ActivityDetail penStrength() => workoutSummaryDetail(
+ActivityDetail openPencilStrength() => workoutSummaryDetail(
   startedAt: workoutSummaryIst(11, 29, 17, 30),
   durationSec: 3124,
   sportType: 52,
@@ -124,7 +124,7 @@ ActivityDetail penStrength() => workoutSummaryDetail(
 );
 
 /// The HIIT session of the 02 frame.
-ActivityDetail penHiit() => workoutSummaryDetail(
+ActivityDetail openPencilHiit() => workoutSummaryDetail(
   startedAt: workoutSummaryIst(12, 11, 12, 10),
   durationSec: 1440,
   sportType: 49,
@@ -170,7 +170,7 @@ ActivityDetail penHiit() => workoutSummaryDetail(
 );
 
 /// The mind session of the 03 frame.
-ActivityDetail penMind() => workoutSummaryDetail(
+ActivityDetail openPencilMind() => workoutSummaryDetail(
   startedAt: workoutSummaryIst(11, 28, 21, 30),
   durationSec: 900,
   sportType: 60,
@@ -216,7 +216,7 @@ List<HeartRateSample> mindSceneSamples() {
 }
 
 /// The no-heart-rate run of the 04 frame.
-ActivityDetail penNoHeartRate() => workoutSummaryDetail(
+ActivityDetail openPencilNoHeartRate() => workoutSummaryDetail(
   startedAt: workoutSummaryIst(11, 28, 7, 40),
   durationSec: 2538,
   avgHr: null,
@@ -247,7 +247,7 @@ ActivityDetail penNoHeartRate() => workoutSummaryDetail(
 );
 
 /// The long recovery run of the 05 frame.
-ActivityDetail penRecovery() => workoutSummaryDetail(
+ActivityDetail openPencilRecovery() => workoutSummaryDetail(
   startedAt: workoutSummaryIst(12, 11, 6, 30),
   durationSec: 6240,
   avgHr: 156,
@@ -274,7 +274,7 @@ ActivityDetail penRecovery() => workoutSummaryDetail(
   steps: 16000,
 );
 
-/// The services and the open sheet behind one Pen frame.
+/// The services and the open sheet behind one OpenPencil frame.
 class WorkoutSummaryScene {
   const WorkoutSummaryScene(
     this.harness, {
@@ -297,7 +297,7 @@ class WorkoutSummaryScene {
 
   static WorkoutSummaryScene run() => WorkoutSummaryScene(
     WorkoutSummaryHarness(
-      detail: penRun(),
+      detail: openPencilRun(),
       notes: const {
         'workouts.summary.run': _runNote,
         'workouts.summary.offline': _runNote,
@@ -307,32 +307,32 @@ class WorkoutSummaryScene {
 
   static WorkoutSummaryScene strength() => WorkoutSummaryScene(
     WorkoutSummaryHarness(
-      detail: penStrength(),
+      detail: openPencilStrength(),
       notes: const {'workouts.summary.strength': 'eight sets done'},
     ),
   );
 
   static WorkoutSummaryScene hiit() => WorkoutSummaryScene(
     WorkoutSummaryHarness(
-      detail: penHiit(),
+      detail: openPencilHiit(),
       notes: const {'workouts.summary.hiitRounds': 'round 6 hurt'},
     ),
   );
 
   static WorkoutSummaryScene mind() => WorkoutSummaryScene(
     WorkoutSummaryHarness(
-      detail: penMind(),
+      detail: openPencilMind(),
       samples: mindSceneSamples(),
       notes: const {'workouts.summary.mind': 'settled well'},
     ),
   );
 
   static WorkoutSummaryScene noHeartRate() =>
-      WorkoutSummaryScene(WorkoutSummaryHarness(detail: penNoHeartRate()));
+      WorkoutSummaryScene(WorkoutSummaryHarness(detail: openPencilNoHeartRate()));
 
   static WorkoutSummaryScene recover() => WorkoutSummaryScene(
     WorkoutSummaryHarness(
-      detail: penRecovery(),
+      detail: openPencilRecovery(),
       notes: const {'workouts.summary.timeToRecover': 'a long one'},
     ),
     recoverOpen: true,
@@ -347,14 +347,14 @@ class WorkoutSummaryScene {
 
   static WorkoutSummaryScene offline() => WorkoutSummaryScene(
     WorkoutSummaryHarness(
-      detail: penRun(),
+      detail: openPencilRun(),
       notes: const {'workouts.summary.offline': _runNote},
       connectivity: ConnectivityState()..offline.value = true,
     ),
   );
 
   static WorkoutSummaryScene loadInfo() => WorkoutSummaryScene(
-    WorkoutSummaryHarness(detail: penRun()),
+    WorkoutSummaryHarness(detail: openPencilRun()),
     sheetOpen: true,
   );
 }

@@ -22,11 +22,11 @@ class SetupRing {
 }
 
 /// The circle art at the top of a setup body: the accent disc, its icon and
-/// the rings or halo around it, at the Pen sizes. Everything sits on the
+/// the rings or halo around it, at the OpenPencil sizes. Everything sits on the
 /// horizontal centre of the body, whatever its width.
 ///
 /// With [ripple] the rings grow out of the disc and fade, staggered, while the
-/// scan runs. At rest, or with animations disabled, they are the static Pen
+/// scan runs. At rest, or with animations disabled, they are the static OpenPencil
 /// rings.
 class SetupHero extends StatefulWidget {
   const SetupHero({

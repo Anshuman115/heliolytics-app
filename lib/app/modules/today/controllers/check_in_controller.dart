@@ -9,7 +9,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
 
-/// The check-in card states Pen draws (`today/check-in`).
+/// The check-in card states OpenPencil draws (`today/check-in`).
 enum CheckInPhase {
   howDoYouFeel,
   answered,
@@ -95,7 +95,7 @@ class CheckInController extends GetxController {
     return _now().difference(at) >= const Duration(minutes: dimAfterAnsweredMin);
   }
 
-  /// The state Pen names, strongest first: saving, save failed, queued,
+  /// The state OpenPencil names, strongest first: saving, save failed, queued,
   /// editing, an answer, no answer.
   CheckInPhase get phase {
     if (saving.value) return CheckInPhase.saving;

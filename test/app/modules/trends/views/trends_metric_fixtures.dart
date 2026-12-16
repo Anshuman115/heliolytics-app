@@ -14,7 +14,7 @@ import 'trends_recovery_fixtures.dart';
 
 const metricDayKey = recoveryDayKey;
 
-/// The Pen's hand note line for every Trends metric row, one slot per period.
+/// The OpenPencil's hand note line for every Trends metric row, one slot per period.
 DayNotes trendsNotes() => const DayNotes(
   dayKey: metricDayKey,
   notes: {
@@ -40,7 +40,7 @@ DayNotes trendsNotes() => const DayNotes(
   },
 );
 
-/// The Pen's hand note lines for the Load row: one on the day and one on the
+/// The OpenPencil's hand note lines for the Load row: one on the day and one on the
 /// month.
 DayNotes loadNotes() => const DayNotes(
   dayKey: metricDayKey,
@@ -50,13 +50,13 @@ DayNotes loadNotes() => const DayNotes(
   },
 );
 
-/// The Pen's hand note line under the Calories Day rows.
+/// The OpenPencil's hand note line under the Calories Day rows.
 DayNotes caloriesNotes() => const DayNotes(
   dayKey: metricDayKey,
   notes: {'trends.trends-calories.day': 'two sessions logged'},
 );
 
-/// The Pen's hand notes for the Sleep hrs rows.
+/// The OpenPencil's hand notes for the Sleep hrs rows.
 DayNotes sleepHrsNotes() => const DayNotes(
   dayKey: metricDayKey,
   notes: {
@@ -67,20 +67,20 @@ DayNotes sleepHrsNotes() => const DayNotes(
   },
 );
 
-/// The Pen's hand note for the In bed Day frame. Its range frames carry the
+/// The OpenPencil's hand note for the In bed Day frame. Its range frames carry the
 /// fixed note the view draws.
 DayNotes inBedNotes() => const DayNotes(
   dayKey: metricDayKey,
   notes: {'trends.trends-in-bed.day': '25m awake'},
 );
 
-/// The Pen's hand note line for the Avg HR row's Day frame.
+/// The OpenPencil's hand note line for the Avg HR row's Day frame.
 DayNotes avgHrNotes() => const DayNotes(
   dayKey: metricDayKey,
   notes: {'trends.trends-avg-hr.day': '68 bpm across the day'},
 );
 
-/// The Pen's hand note line for the Efficiency row's Day frame.
+/// The OpenPencil's hand note line for the Efficiency row's Day frame.
 DayNotes efficiencyNotes() => const DayNotes(
   dayKey: metricDayKey,
   notes: {'trends.trends-efficiency.day': 'five percent awake'},
@@ -88,8 +88,8 @@ DayNotes efficiencyNotes() => const DayNotes(
 
 class MockYourNormalService extends Mock implements YourNormalService {}
 
-/// The Pen's usual bands. HRV comes from the info sheet (38–48 ms). RHR is
-/// read from the band's place in the Pen chart: the chart runs 40–70 bpm over
+/// The OpenPencil's usual bands. HRV comes from the info sheet (38–48 ms). RHR is
+/// read from the band's place in the OpenPencil chart: the chart runs 40–70 bpm over
 /// 130 px, so the band's top at 51 px below the top is 70 - 51/130 * 30 = 58.2
 /// bpm and its bottom at 86 px is 70 - 86/130 * 30 = 50.2 bpm.
 YourNormal yourNormalFixture() => const YourNormal(
@@ -117,7 +117,7 @@ void _registerFallback() {
   _fallbackRegistered = true;
 }
 
-/// Puts a controller loaded with the Pen's sample data for one metric and
+/// Puts a controller loaded with the OpenPencil's sample data for one metric and
 /// waits for its first load.
 Future<TrendsController> metricController({
   required TrendsMetric metric,
@@ -618,10 +618,10 @@ const _offsets = <double>[
   2,
 ];
 
-/// The SDNN line the Pen 7-day frame draws, in ms.
+/// The SDNN line the OpenPencil 7-day frame draws, in ms.
 const _sdnnWeekLine = <double>[43, 40, 38, 42, 39, 36, 41];
 
-/// The SDNN line the Pen 30-day frame draws, in ms.
+/// The SDNN line the OpenPencil 30-day frame draws, in ms.
 const _sdnnMonthLine = <double>[
   38, 41, 37, 44, 40, 35, 39, 42, 38, 45, //
   43, 34, 38, 40, 41, 36, 40, 44, 42, 38, //
@@ -695,7 +695,7 @@ MetricTrendSummary tempTrendFixture(TrendPeriod period) => switch (period) {
   ),
 };
 
-/// Thirty days with 24 in range, 5 high and 1 low, matching the Pen tiles.
+/// Thirty days with 24 in range, 5 high and 1 low, matching the OpenPencil tiles.
 List<double?> _monthTempValues() {
   final values = List<double?>.filled(30, 0.1);
   for (final index in const [0, 1, 4, 5, 17]) {
@@ -707,7 +707,7 @@ List<double?> _monthTempValues() {
 
 /// 180 days whose twelve buckets read good, good, high, good, good, low,
 /// good, good, high, good, good, good. The day counts stay 149 in range,
-/// 23 high and 8 low like the Pen tiles.
+/// 23 high and 8 low like the OpenPencil tiles.
 List<double?> _sixMonthTempValues() {
   final values = <double?>[
     ...List<double>.filled(6, 0.1),
@@ -791,15 +791,15 @@ MetricTrendSummary sleepHrsTrendFixture(TrendPeriod period) => switch (period) {
   ),
 };
 
-/// The size in minutes of a day in each of the Pen's three bands.
+/// The size in minutes of a day in each of the OpenPencil's three bands.
 double _sleepBand(TrendBand band) => switch (band) {
   TrendBand.good => 500,
   TrendBand.fair => 450,
   TrendBand.low => 400,
 };
 
-/// Thirty days matching the Pen tiles (8 long, 13 in band, 9 short). Its dots
-/// follow the Pen strip except for the three dots the Pen draws in a band its
+/// Thirty days matching the OpenPencil tiles (8 long, 13 in band, 9 short). Its dots
+/// follow the OpenPencil strip except for the three dots the OpenPencil draws in a band its
 /// own tiles do not count.
 List<double?> _monthSleepValues() {
   const bands = [
@@ -871,7 +871,7 @@ const List<double> _monthSleepLine = [
 ];
 
 /// 180 days whose twelve buckets read fair ten times, good once and low once,
-/// with the Pen tile counts (44 long, 79 in band, 57 short).
+/// with the OpenPencil tile counts (44 long, 79 in band, 57 short).
 List<double?> _sixMonthSleepValues() {
   final values = <double?>[];
   for (var bucket = 0; bucket < 12; bucket++) {
@@ -991,8 +991,8 @@ const List<double> _monthInBedLine = [
   450,
 ];
 
-/// Thirty days matching the Pen tiles (14 long, 11 in band, 5 short). Its dots
-/// differ where the Pen strip's own bands cannot add up to those tiles.
+/// Thirty days matching the OpenPencil tiles (14 long, 11 in band, 5 short). Its dots
+/// differ where the OpenPencil strip's own bands cannot add up to those tiles.
 List<double?> _monthInBedValues() {
   const bands = [
     TrendBand.low,
@@ -1030,7 +1030,7 @@ List<double?> _monthInBedValues() {
 }
 
 /// 180 days whose twelve buckets read good eight times and fair four times,
-/// with the Pen tile counts (86 long, 66 in band, 28 short).
+/// with the OpenPencil tile counts (86 long, 66 in band, 28 short).
 List<double?> _sixMonthInBedValues() {
   final values = <double?>[];
   for (var bucket = 0; bucket < 12; bucket++) {
@@ -1223,7 +1223,7 @@ MetricTrendSummary _loadTrend({
 
 /// 180 days whose twelve buckets read easy, steady, steady, hard, easy,
 /// steady, hard, steady, steady, steady, hard and steady. The day counts stay
-/// 34 hard, 102 steady and 44 easy like the Pen tiles.
+/// 34 hard, 102 steady and 44 easy like the OpenPencil tiles.
 List<double?> _sixMonthLoadValues() => [
   ..._loadBucket(low: 15),
   ..._loadBucket(fair: 13, low: 2),
@@ -1301,7 +1301,7 @@ MetricTrendSummary caloriesTrendFixture(TrendPeriod period) => switch (period) {
   ),
 };
 
-/// Seven days with 2 big days, 4 in band and 1 low, matching the Pen tiles.
+/// Seven days with 2 big days, 4 in band and 1 low, matching the OpenPencil tiles.
 List<double?> _weekCaloriesValues() => const [
   286,
   487,
@@ -1312,8 +1312,8 @@ List<double?> _weekCaloriesValues() => const [
   578,
 ];
 
-/// Thirty days whose bands follow the Pen dot strip and whose bars keep the
-/// Pen heights: 13 big days, 15 in band and 2 low.
+/// Thirty days whose bands follow the OpenPencil dot strip and whose bars keep the
+/// OpenPencil heights: 13 big days, 15 in band and 2 low.
 List<double?> _monthCaloriesValues() => const [
   125,
   300,
@@ -1349,7 +1349,7 @@ List<double?> _monthCaloriesValues() => const [
 
 /// 180 days whose twelve buckets read low, fair, low, fair, good, fair, low,
 /// fair, good, fair, good, good. The day counts stay 52 big, 78 in band and
-/// 50 low like the Pen tiles.
+/// 50 low like the OpenPencil tiles.
 List<double?> _sixMonthCaloriesValues() => [
   ...List<double>.filled(15, 268),
   ...List<double>.filled(14, 480),
@@ -1379,7 +1379,7 @@ List<double?> _sixMonthCaloriesValues() => [
   460,
 ];
 
-/// The Pen's Avg HR day line, read from the frame's chart path: 30 points
+/// The OpenPencil's Avg HR day line, read from the frame's chart path: 30 points
 /// mapped through the frame's own 58.08 to 79.62 bpm domain.
 const _avgHrLine = <double>[
   66.92,

@@ -205,7 +205,7 @@ class _FinePrint extends StatelessWidget {
   }
 }
 
-/// The hero: the next alarm, or the off, none and missing forms Pen draws.
+/// The hero: the next alarm, or the off, none and missing forms OpenPencil draws.
 class _Hero extends StatelessWidget {
   const _Hero({required this.controller, required this.state});
 

@@ -210,7 +210,7 @@ class _MiniUsual extends StatelessWidget {
   }
 }
 
-/// The weekday and summary Pen puts under a usual sport.
+/// The weekday and summary OpenPencil puts under a usual sport.
 String usualLine(SportUsual item) {
   final weekday =
       SportChooserCopy.weekdayShort[item.last.startedAt.weekday - 1];

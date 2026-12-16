@@ -146,7 +146,7 @@ abstract final class StrapCopy {
   };
 
   /// The hand note for [state]; syncing counts the pulled per cent, or names
-  /// the kind being pulled. Null when Pen draws none.
+  /// the kind being pulled. Null when OpenPencil draws none.
   static String? note(
     StrapPageState state, {
     int progress = 0,
@@ -184,7 +184,7 @@ abstract final class StrapCopy {
     StrapPageState.settingsFailed => 'read again',
   };
 
-  /// The warning line under the hero's status row, when Pen draws one.
+  /// The warning line under the hero's status row, when OpenPencil draws one.
   static String? heroNote(StrapPageState state) => switch (state) {
     StrapPageState.syncError => syncFailedNote,
     StrapPageState.linkDropped => triesAgain,
@@ -255,7 +255,7 @@ abstract final class StrapCopy {
   static bool isSyncEntry(String label) =>
       label == syncDetailsEntry || label == syncProgressEntry;
 
-  /// The entry that opens the sync screen. Pen names the details once a run
+  /// The entry that opens the sync screen. OpenPencil names the details once a run
   /// has data to show, and the progress before the first one.
   static String syncEntry(StrapPageState state) => switch (state) {
     StrapPageState.connecting ||
@@ -273,7 +273,7 @@ abstract final class StrapCopy {
         StrapThresholdValue.failed => dash,
       };
 
-  /// The caption under the segment; null when Pen draws no caption row.
+  /// The caption under the segment; null when OpenPencil draws no caption row.
   static String? healthCaption(
     StrapPageState state,
     StrapHealthCaption caption,

@@ -11,7 +11,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 
-/// The Strap alert states Pen draws (`today/strap-alert`).
+/// The Strap alert states OpenPencil draws (`today/strap-alert`).
 enum StrapAlertState {
   /// The alerts sheet is open over the row.
   allAlertsSheet,
@@ -28,7 +28,7 @@ enum StrapAlertState {
 /// behind the sheet.
 ///
 /// The state priority is: the open sheet, then the newest alert's kind, then
-/// none today. Pen draws no loading or failure frame for the row, so those
+/// none today. OpenPencil draws no loading or failure frame for the row, so those
 /// live on [status] and the Today page draws its own.
 class StrapAlertController extends GetxController {
   StrapAlertController({
@@ -82,7 +82,7 @@ class StrapAlertController extends GetxController {
   /// The server's hand note for the row, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The state Pen names: the open sheet, the newest alert's kind, none today.
+  /// The state OpenPencil names: the open sheet, the newest alert's kind, none today.
   StrapAlertState get state {
     if (sheetOpen.value && hasAlerts) return StrapAlertState.allAlertsSheet;
     final first = alert;
@@ -90,7 +90,7 @@ class StrapAlertController extends GetxController {
     return stateForKind(first.type)!;
   }
 
-  /// The Pen state a wire kind draws; null for a kind the row does not draw.
+  /// The OpenPencil state a wire kind draws; null for a kind the row does not draw.
   static StrapAlertState? stateForKind(String kind) {
     switch (kind) {
       case 'highHeartRate':

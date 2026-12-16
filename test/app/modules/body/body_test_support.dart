@@ -72,7 +72,7 @@ class FakeLiveHr extends LiveHrService {
   void set(LiveHrState next) => state.value = next;
 }
 
-/// Builds the Body data for one Pen state over mock services.
+/// Builds the Body data for one OpenPencil state over mock services.
 class BodyFixture {
   final _MockDailyMetrics _metrics = _MockDailyMetrics();
   final _MockSeries _series = _MockSeries();

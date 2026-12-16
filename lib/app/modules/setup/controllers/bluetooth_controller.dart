@@ -6,7 +6,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 
-/// The Bluetooth states drawn in Pen.
+/// The Bluetooth states drawn in OpenPencil.
 enum SetupBluetoothState { off, requesting, turnedOn, refused }
 
 /// The Bluetooth step: reads the phone adapter, listens for changes and asks

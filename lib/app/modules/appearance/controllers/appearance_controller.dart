@@ -6,7 +6,7 @@ import 'package:heliolytics/app/data/models/number_style.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 
-/// The Appearance states Pen draws, in priority order.
+/// The Appearance states OpenPencil draws, in priority order.
 enum AppearancePageState {
   /// The NUMBERS chips are the section on show.
   numbers,
@@ -46,7 +46,7 @@ class AppearanceController extends GetxController {
 
   Rx<ThemeMode> get themeMode => _theme.mode;
 
-  /// The page state Pen names, in a fixed priority order: the save report,
+  /// The page state OpenPencil names, in a fixed priority order: the save report,
   /// then the section the chips last changed.
   AppearancePageState get pageState {
     if (saved.value) return AppearancePageState.saved;

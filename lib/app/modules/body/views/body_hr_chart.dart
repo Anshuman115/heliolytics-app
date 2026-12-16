@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
-/// A smooth heart-rate line inside the Pen's rounded well. The accent variant
+/// A smooth heart-rate line inside the OpenPencil's rounded well. The accent variant
 /// is the live run; [labels] writes the window's highest and lowest values
 /// beside their points.
 class BodyHrChart extends StatelessWidget {

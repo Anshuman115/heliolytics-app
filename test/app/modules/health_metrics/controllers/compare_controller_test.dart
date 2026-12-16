@@ -450,7 +450,7 @@ void main() {
         metricB: any(named: 'metricB'),
         range: any(named: 'range'),
       ),
-    ).thenAnswer((_) async => penCompareSeries());
+    ).thenAnswer((_) async => openPencilCompareSeries());
 
     controller.retry();
     await Future<void>.delayed(Duration.zero);
@@ -489,7 +489,7 @@ void main() {
     final staleLoad = controller.setRange(CompareRange.week);
     final freshLoad = controller.setRange(CompareRange.year);
     await freshLoad;
-    slow.complete(penCompareSeries());
+    slow.complete(openPencilCompareSeries());
     await staleLoad;
 
     expect(controller.range.value, CompareRange.year);
@@ -528,7 +528,7 @@ void main() {
     final stalePick = controller.pickSecond('stressAvg');
     final freshPick = controller.pickSecond('energy');
     await freshPick;
-    slow.complete(penCompareSeries());
+    slow.complete(openPencilCompareSeries());
     await stalePick;
 
     expect(controller.metricB.value, 'energy');

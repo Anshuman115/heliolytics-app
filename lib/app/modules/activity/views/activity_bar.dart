@@ -14,7 +14,7 @@ class ActivityBar extends StatelessWidget {
 
   final VoidCallback onBack;
 
-  /// Pen draws the pencil only on a workout with a recorded detail.
+  /// OpenPencil draws the pencil only on a workout with a recorded detail.
   final bool showEdit;
 
   @override

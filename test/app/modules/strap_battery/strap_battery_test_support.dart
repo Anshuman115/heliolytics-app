@@ -42,14 +42,14 @@ class MockReminder extends Mock
     with _ServiceLifecycle
     implements StrapBatteryReminderService {}
 
-/// 14:30 IST on 11 December 2026; Pen draws the last sync 12 minutes earlier.
+/// 14:30 IST on 11 December 2026; OpenPencil draws the last sync 12 minutes earlier.
 final DateTime batteryNow = DateTime.utc(2026, 12, 11, 9);
 final DateTime batterySyncedAt = DateTime.utc(2026, 12, 11, 8, 48);
 
-/// Level at 18:00 IST each day, oldest first, matching Pen's loaded dots:
+/// Level at 18:00 IST each day, oldest first, matching OpenPencil's loaded dots:
 /// good, good, charged, good, good, good, good, fair, fair, fair, low,
 /// charged, good, today.
-const List<int> penLevels = [
+const List<int> openPencilLevels = [
   96,
   87,
   100,
@@ -66,10 +66,10 @@ const List<int> penLevels = [
   84,
 ];
 
-BatteryHistory penHistory({
+BatteryHistory openPencilHistory({
   double drain = 9,
   int charges = 2,
-  List<int> levels = penLevels,
+  List<int> levels = openPencilLevels,
   DateTime? lastFull,
 }) => BatteryHistory(
   from: '2026-11-28',
@@ -128,7 +128,7 @@ class StrapBatteryFixture {
     DateTime? syncedAt,
   }) : bandRx = Rx<BandSessionSnapshot>(bandState),
        batteryRx = Rxn<StrapBatteryStatus>(battery),
-       historyValue = history ?? penHistory(),
+       historyValue = history ?? openPencilHistory(),
        historyError = historyError,
        reminderValue = reminder ?? const StrapBatteryReminder(enabled: true),
        syncedAtValue = syncedAt ?? batterySyncedAt,

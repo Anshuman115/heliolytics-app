@@ -7,9 +7,9 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 
-/// The About states Pen draws, named after its frame.
+/// The About states OpenPencil draws, named after its frame.
 ///
-/// Pen draws one state, `00-about`. The page also carries a loading state,
+/// OpenPencil draws one state, `00-about`. The page also carries a loading state,
 /// shown while the strap name is still being read, and a not-configured
 /// state, shown when the installed version is missing. They keep the page
 /// from drawing placeholder figures.
@@ -55,7 +55,7 @@ class AboutController extends GetxController {
 
   int _loadGeneration = 0;
 
-  /// The one state Pen draws, from the read's standing.
+  /// The one state OpenPencil draws, from the read's standing.
   ///
   /// Priority: loading while the strap name read runs, then not-configured
   /// when the installed version is missing, then the about frame.

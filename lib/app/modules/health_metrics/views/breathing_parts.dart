@@ -99,7 +99,7 @@ class BreathingCaptionRow extends StatelessWidget {
 }
 
 /// The shared card shell: `card` fill, `rCard` corners and the 18/20
-/// padding every Pen card on this row draws.
+/// padding every OpenPencil card on this row draws.
 class BreathingCard extends StatelessWidget {
   const BreathingCard({super.key, required this.child});
 

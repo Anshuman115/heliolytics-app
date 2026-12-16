@@ -83,7 +83,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
     );
   }
 
-  /// The problem strip Pen draws under the hero, or null for the other states.
+  /// The problem strip OpenPencil draws under the hero, or null for the other states.
   Widget? _banner(BuildContext context, WindDownPageState state) {
     final td = context.td;
     return switch (state) {

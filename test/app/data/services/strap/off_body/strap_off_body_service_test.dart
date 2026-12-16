@@ -17,7 +17,7 @@ const _apiKey =
 
 void main() {
   group('StrapOffBodyService', () {
-    test('reads the Pen on setting from the fixture', () async {
+    test('reads the OpenPencil on setting from the fixture', () async {
       final service = _service();
 
       final reminder = await service.fetch();

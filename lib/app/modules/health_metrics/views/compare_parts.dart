@@ -200,7 +200,7 @@ class CompareChartCard extends StatelessWidget {
     );
   }
 
-  /// Pen's three labels: the first day, the fifteenth and the last.
+  /// OpenPencil's three labels: the first day, the fifteenth and the last.
   List<String> _axisLabels() {
     if (axis.length < 3) return axis;
     return [axis.first, axis[axis.length ~/ 2 - 1], axis.last];
@@ -260,7 +260,7 @@ class _CompareChartPainter extends CustomPainter {
   final Color accent;
   final Color band;
 
-  /// The band Pen draws behind the lines: the middle of the chart, in well.
+  /// The band OpenPencil draws behind the lines: the middle of the chart, in well.
   static const double _bandTop = 30;
   static const double _bandHeight = 46;
 
@@ -485,7 +485,7 @@ class _ComparePickerSheetState extends State<ComparePickerSheet> {
   }
 }
 
-/// The 38 px well field Pen draws over the rows.
+/// The 38 px well field OpenPencil draws over the rows.
 class _SearchField extends StatelessWidget {
   const _SearchField({required this.controller, required this.onChanged});
 

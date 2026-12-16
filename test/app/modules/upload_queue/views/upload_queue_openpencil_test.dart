@@ -36,7 +36,7 @@ void main() {
     'wi-fi-only': () => _screen(
       UploadQueueFixture(
         summary: waiting,
-        queue: penQueue(connection: UploadConnection.mobile),
+        queue: openPencilQueue(connection: UploadConnection.mobile),
       ),
     ),
   });

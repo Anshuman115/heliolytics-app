@@ -46,7 +46,7 @@ import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dar
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/recovery/controllers/recovery_controller.dart';
 
-/// The Today page states Pen draws (`today/today`, `today/evening` and
+/// The Today page states OpenPencil draws (`today/today`, `today/evening` and
 /// `today/today-edges`).
 enum TodayPageState {
   goodMorning,
@@ -73,14 +73,14 @@ enum TodayPageState {
   offline,
 }
 
-/// The Evening layout's two Pen states (`today/evening`).
+/// The Evening layout's two OpenPencil states (`today/evening`).
 enum TodayEveningPhase { windDownSoon, windDownNow }
 
-/// The body card's own load: Pen draws it loading (16) and failed (17) while
+/// The body card's own load: OpenPencil draws it loading (16) and failed (17) while
 /// the rest of the page is loaded.
 enum TodayBodyStatus { loading, ready, failed }
 
-/// The five overnight vitals in the order Pen draws them.
+/// The five overnight vitals in the order OpenPencil draws them.
 enum TodayVital { hrv, rhr, temp, breath, spo2 }
 
 /// One vital's standing against the user's own usual band.
@@ -93,7 +93,7 @@ enum TodayBodySummary { allNormal, off, missing }
 /// failure. The view picks its copy from it.
 enum TodaySyncFailure { outOfRange, other }
 
-/// One body card cell: the vital, its number as Pen writes it and where it
+/// One body card cell: the vital, its number as OpenPencil writes it and where it
 /// sits against the user's band.
 class TodayVitalRead {
   const TodayVitalRead({required this.vital, required this.status, this.value});
@@ -506,7 +506,7 @@ class TodayController extends GetxController {
     }
   }
 
-  /// The page state Pen names, from the loaded data. Priority: the page's own
+  /// The page state OpenPencil names, from the loaded data. Priority: the page's own
   /// load, then the two overlays, then the config and failed states, then the
   /// phone banners (in the Evening the offline notice carries the saved plan
   /// and draws before the day's emptiness; the morning one carries Retry),
@@ -598,7 +598,7 @@ class TodayController extends GetxController {
   /// lights out, on the local today. Past midnight stays in the window.
   bool get isEvening => eveningPhase != null;
 
-  /// The Evening state Pen names, null while the morning layout applies.
+  /// The Evening state OpenPencil names, null while the morning layout applies.
   ///
   /// The window runs on the IST wall clock from the wind down minus the
   /// evening lead to lights out plus the lead, and wraps past midnight.
@@ -627,10 +627,10 @@ class TodayController extends GetxController {
     return (wind - _wallMinutes) % _dayMinutes;
   }
 
-  /// The clock time the wind down starts, `22:10` in Pen.
+  /// The clock time the wind down starts, `22:10` in OpenPencil.
   String? get windDownTime => plan.value?.windDownTime;
 
-  /// The lights-out time the plan computes, `22:45` in Pen.
+  /// The lights-out time the plan computes, `22:45` in OpenPencil.
   String? get bedtime => plan.value?.bedtime;
 
   /// How far the wind down runs: 0 before it starts, then the share of the
@@ -1133,7 +1133,7 @@ class TodayController extends GetxController {
   /// How far the current run has got, 0 to 100.
   int get syncProgressPct => _sync.run.value.progressPct;
 
-  /// Dots Pen fills of the ten under the syncing card, one per ten per cent.
+  /// Dots OpenPencil fills of the ten under the syncing card, one per ten per cent.
   static const int syncDotCount = 10;
 
   /// Filled dots of [syncDotCount] for the current progress.

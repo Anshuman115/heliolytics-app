@@ -2,7 +2,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 part 'goals.g.dart';
 
-/// The five goals the Goals sheet edits, in the order Pen draws them.
+/// The five goals the Goals sheet edits, in the order OpenPencil draws them.
 enum GoalKind { steps, sleepMin, activeHours, workoutsPerWeek, activeKcal }
 
 /// One goal's allowed range and the amount the slider moves by.

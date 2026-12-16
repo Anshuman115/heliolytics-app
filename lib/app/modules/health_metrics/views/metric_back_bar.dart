@@ -10,7 +10,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 
 /// The 42 px bar above a health metric page: back, title and one action.
 ///
-/// Pen draws it on the rows that stand alone, such as Compare and Time to
+/// OpenPencil draws it on the rows that stand alone, such as Compare and Time to
 /// recover, instead of the Trends switcher and top bar.
 class MetricBackBar extends StatelessWidget {
   const MetricBackBar({

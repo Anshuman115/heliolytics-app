@@ -8,7 +8,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/sleep_edit/controllers/adjust_sleep_controller.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/sleep_edit_copy.dart';
 
-/// The 168 px bar Pen draws on Sleep times: the window, the kept range, the
+/// The 168 px bar OpenPencil draws on Sleep times: the window, the kept range, the
 /// night's heart rate line, and the two handles with their grips and time
 /// bubbles.
 class SleepTrimBar extends StatelessWidget {

@@ -6,8 +6,8 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 
-/// The Sync details states Pen draws, plus the two a run leaves behind that
-/// Pen draws no frame for.
+/// The Sync details states OpenPencil draws, plus the two a run leaves behind that
+/// OpenPencil draws no frame for.
 enum SyncKindsPageState {
   /// No run has started since the app opened.
   idle,

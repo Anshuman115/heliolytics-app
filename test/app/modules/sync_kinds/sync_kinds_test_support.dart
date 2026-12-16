@@ -52,7 +52,7 @@ SyncKindsSnapshot kindsWith({
 Iterable<SyncKind> allKindsBut([Set<SyncKind> except = const {}]) =>
     SyncKind.values.where((kind) => !except.contains(kind));
 
-/// The first [count] kinds in Pen's order.
+/// The first [count] kinds in OpenPencil's order.
 Iterable<SyncKind> firstKinds(int count) => SyncKind.values.take(count);
 
 /// One Sync details fixture: a mocked orchestrator with live values and the

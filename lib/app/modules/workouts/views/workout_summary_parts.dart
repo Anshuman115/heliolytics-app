@@ -43,7 +43,7 @@ class WorkoutCard extends StatelessWidget {
 class WorkoutCaption extends StatelessWidget {
   const WorkoutCaption(this.text, {super.key, this.color}) : caps = true;
 
-  /// A unit or a line of lower-case copy; Pen draws it without tracking.
+  /// A unit or a line of lower-case copy; OpenPencil draws it without tracking.
   const WorkoutCaption.plain(this.text, {super.key, this.color}) : caps = false;
 
   final String text;
@@ -51,7 +51,7 @@ class WorkoutCaption extends StatelessWidget {
   /// Overrides the muted caption colour.
   final Color? color;
 
-  /// Draws the wide tracking Pen gives an all-caps caption.
+  /// Draws the wide tracking OpenPencil gives an all-caps caption.
   final bool caps;
 
   @override
@@ -83,7 +83,7 @@ class WorkoutCardHead extends StatelessWidget {
 
   final String caption;
 
-  /// The small muted value Pen sets on the right, e.g. `8 of 9 done`.
+  /// The small muted value OpenPencil sets on the right, e.g. `8 of 9 done`.
   final String? value;
 
   /// A richer right-hand slot, e.g. a pill or a link.
@@ -170,7 +170,7 @@ class WorkoutLink extends StatelessWidget {
   }
 }
 
-/// The 15 px info entry Pen draws on the Load and heart-rate drop heads.
+/// The 15 px info entry OpenPencil draws on the Load and heart-rate drop heads.
 class WorkoutInfoButton extends StatelessWidget {
   const WorkoutInfoButton({super.key, this.onTap});
 
@@ -203,7 +203,7 @@ class WorkoutStat {
   final String value;
   final String? unit;
 
-  /// Draws the value in the dim tone, as Pen draws a missing reading.
+  /// Draws the value in the dim tone, as OpenPencil draws a missing reading.
   final bool missing;
 }
 
@@ -318,7 +318,7 @@ class WorkoutSkeletonBar extends StatelessWidget {
   }
 }
 
-/// Pen's tracked all-caps caption, for heads that are not a card caption.
+/// OpenPencil's tracked all-caps caption, for heads that are not a card caption.
 class WorkoutTinyCaps extends StatelessWidget {
   const WorkoutTinyCaps(this.text, {super.key});
 

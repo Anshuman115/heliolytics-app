@@ -23,7 +23,7 @@ void main() {
     'kind action': () => const SizedBox(width: 328, child: _banner),
   });
 
-  penCaptureTests('banner', {
+  openPencilCaptureTests('banner', {
     'kind-action': () => const SizedBox(width: 328, child: _banner),
   });
 

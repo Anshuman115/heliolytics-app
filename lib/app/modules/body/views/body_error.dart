@@ -11,7 +11,7 @@ import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/app/modules/body/views/body_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The failed load: Pen's error card with a retry and the Cloud API settings
+/// The failed load: OpenPencil's error card with a retry and the Cloud API settings
 /// entry.
 class BodyError extends StatelessWidget {
   const BodyError({super.key, required this.controller});

@@ -6,7 +6,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
 /// One Preferences group: the caps caption with its right-hand value, then
-/// the segmented chips Pen draws.
+/// the segmented chips OpenPencil draws.
 class PreferencesGroup extends StatelessWidget {
   const PreferencesGroup({
     super.key,

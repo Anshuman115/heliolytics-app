@@ -18,15 +18,15 @@ void main() {
   screenCaptureTests('you-settings/cloud-api', {
     '00-loading': () => _screen(CloudApiFixture.loading()),
     '01-load-failed': () => _screen(CloudApiFixture.loadFailed()),
-    '02-filled': () => _screen(CloudApiFixture.filled(key: cloudApiPenKey)),
+    '02-filled': () => _screen(CloudApiFixture.filled(key: cloudApiOpenPencilKey)),
     '03-key-invalid': () => _screen(CloudApiFixture.keyInvalid()),
     '04-url-invalid': () => _screen(CloudApiFixture.urlInvalid()),
-    '05-testing': () => _screen(CloudApiFixture.testing(key: cloudApiPenKey)),
+    '05-testing': () => _screen(CloudApiFixture.testing(key: cloudApiOpenPencilKey)),
     '06-test-connected': () =>
-        _screen(CloudApiFixture.connected(key: cloudApiPenKey)),
+        _screen(CloudApiFixture.connected(key: cloudApiOpenPencilKey)),
     '07-test-failed': () =>
-        _screen(CloudApiFixture.testFailed(key: cloudApiPenKey)),
-    '08-saving': () => _screen(CloudApiFixture.saving(key: cloudApiPenKey)),
-    '09-saved': () => _screen(CloudApiFixture.saved(key: cloudApiPenKey)),
+        _screen(CloudApiFixture.testFailed(key: cloudApiOpenPencilKey)),
+    '08-saving': () => _screen(CloudApiFixture.saving(key: cloudApiOpenPencilKey)),
+    '09-saved': () => _screen(CloudApiFixture.saved(key: cloudApiOpenPencilKey)),
   });
 }

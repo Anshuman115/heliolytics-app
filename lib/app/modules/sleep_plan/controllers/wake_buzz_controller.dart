@@ -16,7 +16,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 
-/// The wake buzz states Pen draws, in priority order.
+/// The wake buzz states OpenPencil draws, in priority order.
 enum WakeBuzzPageState {
   /// The plan read has not answered yet.
   loading,
@@ -118,7 +118,7 @@ class WakeBuzzController extends GetxController {
 
   void retry() => unawaited(load());
 
-  /// The page state Pen names.
+  /// The page state OpenPencil names.
   WakeBuzzPageState get pageState {
     if (followPlan.value) {
       switch (status.value) {

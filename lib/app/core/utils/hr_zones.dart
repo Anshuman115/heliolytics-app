@@ -80,7 +80,7 @@ int _zoneFor(int bpm, List<int> bounds) {
 /// The six zone lower bounds of the app's rest plus five zone model for
 /// [maxHr].
 ///
-/// The Pen bands are continuous whole-bpm ranges: Z1 starts at 50 % of max
+/// The OpenPencil bands are continuous whole-bpm ranges: Z1 starts at 50 % of max
 /// HR, and each later zone starts one bpm above the previous band's end.
 List<int> hrZoneLowerBounds(int maxHr) {
   final ref = maxHr <= 0 ? defaultMaxHrFallback : maxHr;

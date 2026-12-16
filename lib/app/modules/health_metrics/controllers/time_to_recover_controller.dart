@@ -15,7 +15,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
 
-/// The Time to recover page states Pen draws
+/// The Time to recover page states OpenPencil draws
 /// (`health-metrics/time-to-recover`).
 enum TimeToRecoverPageState {
   loading,
@@ -89,7 +89,7 @@ class TimeToRecoverController extends GetxController {
 
   int _generation = 0;
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then a day with no workout, then the opened
   /// workouts list, then the recovered and hours-left states.
   TimeToRecoverPageState get pageState {

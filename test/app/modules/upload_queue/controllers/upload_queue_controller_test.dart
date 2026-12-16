@@ -193,7 +193,7 @@ void main() {
       () async {
         final controller = await UploadQueueFixture(
           summary: waiting,
-          queue: penQueue(connection: UploadConnection.mobile),
+          queue: openPencilQueue(connection: UploadConnection.mobile),
         ).putLoaded();
 
         expect(controller.state, UploadQueueState.wifiOnly);
@@ -204,7 +204,7 @@ void main() {
     test('mobile data with Wi-Fi only off is three waiting', () async {
       final controller = await UploadQueueFixture(
         summary: waiting,
-        queue: penQueue(wifiOnly: false, connection: UploadConnection.mobile),
+        queue: openPencilQueue(wifiOnly: false, connection: UploadConnection.mobile),
       ).putLoaded();
 
       expect(controller.state, UploadQueueState.threeWaiting);
@@ -214,7 +214,7 @@ void main() {
       final controller = await UploadQueueFixture(
         summary: waiting,
         run: failedRun,
-        queue: penQueue(connection: UploadConnection.mobile),
+        queue: openPencilQueue(connection: UploadConnection.mobile),
       ).putLoaded();
 
       expect(controller.state, UploadQueueState.failed);
@@ -359,7 +359,7 @@ void main() {
       final older = fixture.fetchGate!;
       fixture
         ..fetchGate = null
-        ..queueValue = penQueue(wifiOnly: false);
+        ..queueValue = openPencilQueue(wifiOnly: false);
 
       await controller.load();
       expect(controller.wifiOnly, isFalse);

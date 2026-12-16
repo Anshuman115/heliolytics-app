@@ -13,7 +13,7 @@ import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_modes_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_modes_copy.dart';
 
-/// A live card: the 26 px Pen surface with its 14/20 padding.
+/// A live card: the 26 px OpenPencil surface with its 14/20 padding.
 class LiveModesCard extends StatelessWidget {
   const LiveModesCard({
     super.key,
@@ -119,7 +119,7 @@ class LiveModesDots extends StatelessWidget {
 
   final double gap;
 
-  /// The gap between dot rows; Pen draws the rows 12 apart.
+  /// The gap between dot rows; OpenPencil draws the rows 12 apart.
   final double rowGap;
 
   @override

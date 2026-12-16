@@ -24,7 +24,7 @@ Future<BadgeScreen> _pump(WidgetTester tester, BadgeScreen screen) async {
 }
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('the hero, the legend and the three groups draw their counts', (
@@ -83,7 +83,7 @@ void main() {
     await _pump(
       tester,
       BadgeScreen.captured(
-        value: penCatalog(workouts100Have: 64),
+        value: openPencilCatalog(workouts100Have: 64),
         open: 'workouts100',
       ),
     );
@@ -97,7 +97,7 @@ void main() {
   testWidgets('a badge earned since the last visit draws the toast', (
     tester,
   ) async {
-    final catalog = penCatalog(routeEarned: true);
+    final catalog = openPencilCatalog(routeEarned: true);
     final route = catalog.badges.firstWhere((badge) => badge.id == 'route');
     await _pump(
       tester,

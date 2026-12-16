@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
 
-/// Every word and number format on Health metrics › Your normal. Pen's frames
+/// Every word and number format on Health metrics › Your normal. OpenPencil's frames
 /// for `health-metrics/your-normal` carry the text; the controller carries the
 /// bands, the counts and the month of values.
 abstract final class YourNormalCopy {
@@ -115,10 +115,10 @@ abstract final class YourNormalCopy {
   static const String _rpmUnit = 'rpm';
   static const String _degreeUnit = '\u00b0C';
 
-  /// The en dash Pen puts between a band's two ends.
+  /// The en dash OpenPencil puts between a band's two ends.
   static const String _dash = '\u2013';
 
-  /// The true minus sign Pen uses for a negative temperature.
+  /// The true minus sign OpenPencil uses for a negative temperature.
   static const String _minus = '\u2212';
 
   static String _whole(double value) => value.round().toString();

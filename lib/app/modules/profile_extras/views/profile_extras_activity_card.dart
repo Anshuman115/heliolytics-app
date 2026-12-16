@@ -76,7 +76,7 @@ class ProfileExtrasActivityCard extends StatelessWidget {
                   child: _LevelDot(
                     value: value,
                     selected: level == value,
-                    // Pen fills the levels before the chosen one, so the dots
+                    // OpenPencil fills the levels before the chosen one, so the dots
                     // read as a scale rather than a list.
                     filled: level != null && index < chosen,
                     loading: loading,

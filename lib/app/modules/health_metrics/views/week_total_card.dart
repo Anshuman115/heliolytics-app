@@ -38,7 +38,7 @@ class WeekTotalCard extends StatelessWidget {
 
   final VoidCallback? onTap;
 
-  /// The height of the bar strip Pen draws.
+  /// The height of the bar strip OpenPencil draws.
   static const double barArea = 90;
 
   @override
@@ -205,7 +205,7 @@ class WeekBar extends StatelessWidget {
   }
 }
 
-/// The three pixel line Pen draws for a day with no activity.
+/// The three pixel line OpenPencil draws for a day with no activity.
 class WeekEmptyBar extends StatelessWidget {
   const WeekEmptyBar({super.key, required this.color});
 

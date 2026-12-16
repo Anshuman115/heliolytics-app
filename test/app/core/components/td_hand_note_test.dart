@@ -26,7 +26,7 @@ void main() {
     expect(text.style?.fontSize, TdSize.fsHand);
   });
 
-  testWidgets('compact uses the smaller Pen note size', (tester) async {
+  testWidgets('compact uses the smaller OpenPencil note size', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -44,7 +44,7 @@ void main() {
     expect(text.style?.height, 26 / TdSize.fsValueLg);
   });
 
-  testWidgets('heading uses the 26 px Pen note size', (tester) async {
+  testWidgets('heading uses the 26 px OpenPencil note size', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,

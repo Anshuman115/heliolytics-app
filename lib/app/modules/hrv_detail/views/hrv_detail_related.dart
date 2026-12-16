@@ -26,12 +26,12 @@ class HrvRelatedRows extends StatelessWidget {
     final state = controller.pageState;
     final dayKey = controller.selectedDayKey.value;
     final offline = state == HrvDetailPageState.offline;
-    // Pen dims the rows on a saved day and on a day that did not load.
+    // OpenPencil dims the rows on a saved day and on a day that did not load.
     final dim = offline ? 0.7 : (state == HrvDetailPageState.failed ? 0.8 : 1.0);
     final missing = state == HrvDetailPageState.noReading
         ? 0.8
         : (state == HrvDetailPageState.loading ? 1.0 : dim);
-    // Pen hollows the dots when the day has nothing to show.
+    // OpenPencil hollows the dots when the day has nothing to show.
     final band = state == HrvDetailPageState.noReading ||
             state == HrvDetailPageState.failed
         ? null

@@ -31,7 +31,7 @@ const _gapSegments = [
   WearSegment(start: '22:00', end: '23:00', state: 'worn'),
 ];
 
-/// Pen draws 12h 40m worn under a Part day / Gaps today banner: the server
+/// OpenPencil draws 12h 40m worn under a Part day / Gaps today banner: the server
 /// flags the day partial, which a 600 floor would not.
 WearSegmentsDay _partialToday(List<WearSegment> segments) =>
     wearDay('2026-12-11', wornMin: 760, partial: true, segments: segments);
@@ -48,7 +48,7 @@ void main() {
     ),
     'on-wrist': () => _screen(StrapWearFixture()),
     'off-wrist': () => _screen(
-      StrapWearFixture(today: penToday(wornMin: 800, segments: _offSegments)),
+      StrapWearFixture(today: openPencilToday(wornMin: 800, segments: _offSegments)),
     ),
     'charging': () => _screen(
       StrapWearFixture(
@@ -62,7 +62,7 @@ void main() {
     'part-day': () =>
         _screen(StrapWearFixture(today: _partialToday(_partSegments))),
     '10-no-data': () => _screen(
-      StrapWearFixture(today: penToday(wornMin: null, segments: const [])),
+      StrapWearFixture(today: openPencilToday(wornMin: null, segments: const [])),
     ),
     '11-gaps': () =>
         _screen(StrapWearFixture(today: _partialToday(_gapSegments))),

@@ -1,7 +1,7 @@
 import 'package:intl/intl.dart';
 
 /// Every word and number format on Health metrics › Breathing disturbances.
-/// Pen's frames for `health-metrics/breathing-disturbances` carry the text;
+/// OpenPencil's frames for `health-metrics/breathing-disturbances` carry the text;
 /// the controller carries last night, the band and the seven nights.
 abstract final class BreathingCopy {
   static const String title = 'Breathing disturbances';

@@ -9,7 +9,7 @@ import '../../../core/support/screen_harness.dart';
 import '../auth_key_test_support.dart';
 
 Widget _screen(AuthKeyPageState state) {
-  AuthKeyPenFixture().put(state);
+  AuthKeyOpenPencilFixture().put(state);
   return Builder(
     builder: (context) => MediaQuery(
       data: MediaQuery.of(context).copyWith(disableAnimations: true),

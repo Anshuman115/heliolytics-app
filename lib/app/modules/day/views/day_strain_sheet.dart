@@ -13,7 +13,7 @@ class DayStrainSheet extends StatelessWidget {
 
   final VoidCallback onClose;
 
-  // The Pen leaves a 42 px inset under the button; the value has no token.
+  // The OpenPencil leaves a 42 px inset under the button; the value has no token.
   static const double _bottomInset = TdSize.sp40 + TdSize.sp2;
 
   @override

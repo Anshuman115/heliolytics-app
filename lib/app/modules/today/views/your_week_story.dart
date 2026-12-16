@@ -13,7 +13,7 @@ import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_copy.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_dots.dart';
 
-/// The hero's height in Pen's frame.
+/// The hero's height in OpenPencil's frame.
 const double _heroHeight = 253;
 
 /// The hero foot's height, which holds the hand note's 26 px box.

@@ -23,7 +23,7 @@ import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dar
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The Ready screen states Pen draws, named after its rows.
+/// The Ready screen states OpenPencil draws, named after its rows.
 enum ReadyPageState {
   distanceGoal,
   timeGoal,
@@ -273,7 +273,7 @@ class ReadyController extends GetxController {
     }
   }
 
-  /// The page state Pen names, in the documented priority order.
+  /// The page state OpenPencil names, in the documented priority order.
   ReadyPageState get state {
     switch (saveStage.value) {
       case ReadySaveStage.failed:
@@ -352,7 +352,7 @@ class ReadyController extends GetxController {
   static bool _stopError(LoadStatus value) =>
       value == LoadStatus.failed || value == LoadStatus.notConfigured;
 
-  /// The goal modes the sport's family offers, as Pen draws the tabs.
+  /// The goal modes the sport's family offers, as OpenPencil draws the tabs.
   List<DistanceGoal> get distanceGoals {
     switch (sport.family) {
       case SportFamily.distance:
@@ -507,7 +507,7 @@ class ReadyController extends GetxController {
     };
   }
 
-  /// The handwritten note slot for the current state, when Pen draws one.
+  /// The handwritten note slot for the current state, when OpenPencil draws one.
   String? get noteSlot => _noteSlotFor(state);
 
   /// Today's handwritten note for the current state.

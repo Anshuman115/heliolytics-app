@@ -43,7 +43,7 @@ class SleepScoreFixture {
     this.detail = false,
   });
 
-  /// Pen's rated frame: Good, helping asleep, on-track staying asleep.
+  /// OpenPencil's rated frame: Good, helping asleep, on-track staying asleep.
   factory SleepScoreFixture.rated() => SleepScoreFixture._(
     dayKey: scoreDay,
     score: const SleepScore(
@@ -72,7 +72,7 @@ class SleepScoreFixture {
     note: 'all night, all right',
   );
 
-  /// Pen's detail frame: staying asleep opened, forty awake minutes.
+  /// OpenPencil's detail frame: staying asleep opened, forty awake minutes.
   factory SleepScoreFixture.detail() => SleepScoreFixture._(
     dayKey: detailDay,
     score: const SleepScore(
@@ -187,7 +187,7 @@ class SleepScoreFixture {
   );
 }
 
-/// Pen's detail night: four wakes at 00:48, 02:48, 04:49 and 06:50, and the
+/// OpenPencil's detail night: four wakes at 00:48, 02:48, 04:49 and 06:50, and the
 /// stage widths its strip draws. The non-awake starts are filler; only the
 /// awake starts feed the axis.
 SleepDay detailNight() {

@@ -61,7 +61,7 @@ import 'package:heliolytics/app/modules/health_metrics/controllers/regularity_co
 import 'package:heliolytics/app/modules/health_metrics/controllers/steps_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/your_normal_controller.dart';
 
-/// The day every fixture draws: Monday 30 November 2026 in Pen.
+/// The day every fixture draws: Monday 30 November 2026 in OpenPencil.
 const String healthDayKey = '2026-11-30';
 
 /// A wall clock minute on [healthDayKey], IST.
@@ -105,7 +105,7 @@ class MockTrendsService extends Mock implements TrendsService {}
 
 class MockActivitiesService extends Mock implements ActivitiesService {}
 
-/// The profile Pen draws: born 1990, male, 178 cm.
+/// The profile OpenPencil draws: born 1990, male, 178 cm.
 UserProfileDetails healthProfile({
   bool withBirthDate = true,
   bool withSex = true,
@@ -116,7 +116,7 @@ UserProfileDetails healthProfile({
   heightCm: heightCm,
 );
 
-/// The five bands of the Pen scale for men 30 to 39.
+/// The five bands of the OpenPencil scale for men 30 to 39.
 List<Vo2MaxBand> healthVo2Bands() => const [
   Vo2MaxBand(label: 'Low', high: 38),
   Vo2MaxBand(label: 'Fair', low: 38, high: 42),
@@ -134,7 +134,7 @@ List<Vo2MaxSource> healthVo2Sources() => const [
 ];
 
 /// 30 days ending on [healthDayKey], oldest first, with the strip and the
-/// line Pen draws: six new estimates and the run values between them.
+/// line OpenPencil draws: six new estimates and the run values between them.
 List<Vo2MaxDayTotal> healthVo2Totals() {
   const anchors = [45.1, 45.4, 45.6, 45.6, 45.1, 45.8, 46.4];
   const anchorDays = [0, 5, 10, 15, 19, 24, 29];
@@ -166,7 +166,7 @@ List<Vo2MaxDayTotal> healthVo2Totals() {
   ];
 }
 
-/// The Pen day: 46.4 good for 34, with the scale, the runs and the strip.
+/// The OpenPencil day: 46.4 good for 34, with the scale, the runs and the strip.
 Vo2MaxDay healthVo2Max({
   double? value = 46.4,
   String? reason,
@@ -190,7 +190,7 @@ Vo2MaxDay healthVo2Max({
   totals30: value == null ? const [] : healthVo2Totals(),
 );
 
-/// The Pen day split by hour: 5.9 km from the phone and the step stubs
+/// The OpenPencil day split by hour: 5.9 km from the phone and the step stubs
 /// around it.
 List<DistanceHour> healthDistanceHours({bool withRoute = true}) => [
   DistanceHour(
@@ -202,7 +202,7 @@ List<DistanceHour> healthDistanceHours({bool withRoute = true}) => [
   const DistanceHour(hour: 19, routeM: 0, stepM: 1260),
 ];
 
-/// The Pen day total with the 30-day strip.
+/// The OpenPencil day total with the 30-day strip.
 DistanceDay healthDistance({bool withRoute = true}) => DistanceDay(
   dayKey: healthDayKey,
   totalM: 7340,
@@ -219,8 +219,8 @@ DistanceDay healthDistance({bool withRoute = true}) => DistanceDay(
   ],
 );
 
-/// The day Pen draws: 8.4 km, the route in hour 7 and 2.5 km from steps.
-List<DistanceHour> healthPenDistanceHours({bool withRoute = true}) {
+/// The day OpenPencil draws: 8.4 km, the route in hour 7 and 2.5 km from steps.
+List<DistanceHour> healthOpenPencilDistanceHours({bool withRoute = true}) {
   if (!withRoute) {
     return [
       const DistanceHour(hour: 7, routeM: 0, stepM: 5200),
@@ -237,11 +237,11 @@ List<DistanceHour> healthPenDistanceHours({bool withRoute = true}) {
   ];
 }
 
-/// Pen's Distance day with its 30-day strip.
-DistanceDay healthPenDistance({bool withRoute = true}) => DistanceDay(
+/// OpenPencil's Distance day with its 30-day strip.
+DistanceDay healthOpenPencilDistance({bool withRoute = true}) => DistanceDay(
   dayKey: healthDayKey,
   totalM: withRoute ? 8400 : 7900,
-  hourly: healthPenDistanceHours(withRoute: withRoute),
+  hourly: healthOpenPencilDistanceHours(withRoute: withRoute),
   strideM: 0.72,
   routeIds: withRoute ? const ['act_01J'] : const [],
   totals30: [
@@ -254,7 +254,7 @@ DistanceDay healthPenDistance({bool withRoute = true}) => DistanceDay(
   ],
 );
 
-/// The strip Pen draws for the Distance row, oldest first.
+/// The strip OpenPencil draws for the Distance row, oldest first.
 DistanceDayBand healthDistanceBand(int index) {
   const pattern = [
     DistanceDayBand.usual,
@@ -346,7 +346,7 @@ DayNotes healthNotes(String? note, {String slot = EnergyController.noteSlot}) =>
       notes: note == null ? const {} : {slot: note},
     );
 
-/// The night Pen draws: 23:30 the evening before to 06:45, clipped to 00:00.
+/// The night OpenPencil draws: 23:30 the evening before to 06:45, clipped to 00:00.
 SleepSession healthSleep() => SleepSession(
   startedAt: healthIst(0, 0).subtract(const Duration(minutes: 30)),
   endedAt: healthIst(6, 45),
@@ -359,8 +359,8 @@ SleepSession healthSleep() => SleepSession(
   stagesTruncated: false,
 );
 
-/// The 30 morning weights Pen's dot grid draws, oldest first.
-const List<EnergyWakingBand?> _penBands = [
+/// The 30 morning weights OpenPencil's dot grid draws, oldest first.
+const List<EnergyWakingBand?> _openPencilBands = [
   null,
   EnergyWakingBand.full,
   null,
@@ -393,7 +393,7 @@ const List<EnergyWakingBand?> _penBands = [
   EnergyWakingBand.full,
 ];
 
-const List<StepsDayBand?> _penStepBands = [
+const List<StepsDayBand?> _openPencilStepBands = [
   null,
   StepsDayBand.met,
   null,
@@ -427,20 +427,20 @@ const List<StepsDayBand?> _penStepBands = [
 ];
 
 List<EnergyWakingDay> _waking30(int todayValue) => [
-  for (var index = 0; index < _penBands.length; index++)
+  for (var index = 0; index < _openPencilBands.length; index++)
     EnergyWakingDay(
       dayKey: _dayKeyAt(index),
-      value: index == _penBands.length - 1 ? todayValue : 60 + index % 30,
-      classification: _penBands[index],
+      value: index == _openPencilBands.length - 1 ? todayValue : 60 + index % 30,
+      classification: _openPencilBands[index],
     ),
 ];
 
 List<StepsDayTotal> _totals30(int todaySteps) => [
-  for (var index = 0; index < _penStepBands.length; index++)
+  for (var index = 0; index < _openPencilStepBands.length; index++)
     StepsDayTotal(
       dayKey: _dayKeyAt(index),
-      steps: index == _penStepBands.length - 1 ? todaySteps : 8000 + index,
-      classification: _penStepBands[index],
+      steps: index == _openPencilStepBands.length - 1 ? todaySteps : 8000 + index,
+      classification: _openPencilStepBands[index],
     ),
 ];
 
@@ -452,7 +452,7 @@ String _dayKeyAt(int index) {
       '${day.day.toString().padLeft(2, '0')}';
 }
 
-/// The curve Pen draws: a rise through the night to the waking value, then a
+/// The curve OpenPencil draws: a rise through the night to the waking value, then a
 /// straight fall to the value now.
 List<EnergyPoint> _curve({
   required int waking,
@@ -483,7 +483,7 @@ int _minutes(String clock) {
   return int.parse(parts[0]) * 60 + int.parse(parts[1]);
 }
 
-/// Builds the Energy data for one Pen state over mock services.
+/// Builds the Energy data for one OpenPencil state over mock services.
 class EnergyFixture {
   EnergyFixture._({
     this.day,
@@ -655,7 +655,7 @@ class EnergyFixture {
   }
 }
 
-/// Builds the Steps data for one Pen state over mock services.
+/// Builds the Steps data for one OpenPencil state over mock services.
 class StepsFixture {
   StepsFixture._({
     this.day,
@@ -823,7 +823,7 @@ class StepsFixture {
   }
 }
 
-/// Builds the On your feet data for one Pen state over mock services.
+/// Builds the On your feet data for one OpenPencil state over mock services.
 class OnYourFeetFixture {
   OnYourFeetFixture._({
     this.day,
@@ -970,7 +970,7 @@ OnYourFeetHour _oyfHour(
   sitMin: sit,
 );
 
-/// The loaded frame's hourly stacks, read from Pen's bar heights.
+/// The loaded frame's hourly stacks, read from OpenPencil's bar heights.
 final List<OnYourFeetHour> _loadedHours = [
   _oyfHour(0),
   _oyfHour(1),
@@ -998,7 +998,7 @@ final List<OnYourFeetHour> _loadedHours = [
   _oyfHour(23),
 ];
 
-/// The long sitting frame's hourly stacks, read from Pen's bar heights.
+/// The long sitting frame's hourly stacks, read from OpenPencil's bar heights.
 final List<OnYourFeetHour> _longSittingHours = [
   _oyfHour(0),
   _oyfHour(1),
@@ -1026,7 +1026,7 @@ final List<OnYourFeetHour> _longSittingHours = [
   _oyfHour(23),
 ];
 
-/// The strap off frame's hourly stacks, read from Pen's bar heights.
+/// The strap off frame's hourly stacks, read from OpenPencil's bar heights.
 final List<OnYourFeetHour> _strapOffHours = [
   _oyfHour(0),
   _oyfHour(1),
@@ -1063,8 +1063,8 @@ List<String> _lastSevenDays() => [
   for (var offset = 6; offset >= 0; offset--) _dayKeyAt(29 - offset),
 ];
 
-/// The 30 day bands Pen draws on the two week rows, oldest first.
-const List<String> _penHealthBands = [
+/// The 30 day bands OpenPencil draws on the two week rows, oldest first.
+const List<String> _openPencilHealthBands = [
   'close',
   'met',
   'close',
@@ -1099,10 +1099,10 @@ const List<String> _penHealthBands = [
 ];
 
 List<HeartPointsDayTotal> _heartTotals30() => [
-  for (var index = 0; index < _penHealthBands.length; index++)
+  for (var index = 0; index < _openPencilHealthBands.length; index++)
     HeartPointsDayTotal(
       dayKey: _dayKeyAt(index),
-      total7: switch (_penHealthBands[index]) {
+      total7: switch (_openPencilHealthBands[index]) {
         'met' => 104,
         'low' => 64,
         _ => 88,
@@ -1118,7 +1118,7 @@ List<HeartPointsPerDay> _heartDays7(List<int> points) {
   ];
 }
 
-/// The week Pen draws: 86 of 100, 14 to go, four sources, seven bars.
+/// The week OpenPencil draws: 86 of 100, 14 to go, four sources, seven bars.
 HeartPointsDay _heartDay() => HeartPointsDay(
   dayKey: healthDayKey,
   points: 12,
@@ -1144,7 +1144,7 @@ HeartPointsDay _heartDay() => HeartPointsDay(
   series30: _heartTotals30(),
 );
 
-/// Builds the Heart points data for one Pen state over mock services.
+/// Builds the Heart points data for one OpenPencil state over mock services.
 class HeartPointsFixture {
   HeartPointsFixture._({
     this.day,
@@ -1248,10 +1248,10 @@ class HeartPointsFixture {
 }
 
 List<ActiveMinutesDayTotal> _activeTotals30() => [
-  for (var index = 0; index < _penHealthBands.length; index++)
+  for (var index = 0; index < _openPencilHealthBands.length; index++)
     ActiveMinutesDayTotal(
       dayKey: _dayKeyAt(index),
-      total7: switch (_penHealthBands[index]) {
+      total7: switch (_openPencilHealthBands[index]) {
         'met' => 164,
         'low' => 96,
         _ => 132,
@@ -1271,9 +1271,9 @@ List<ActiveMinutesDaySplit> _activeDays7(List<(int, int)> minutes) {
   ];
 }
 
-/// The week Pen draws at or above the aim: 164 of 150, met on the Sunday
+/// The week OpenPencil draws at or above the aim: 164 of 150, met on the Sunday
 /// before the frame's day.
-const List<(int, int)> _penMinuteWeek = [
+const List<(int, int)> _openPencilMinuteWeek = [
   (18, 0),
   (12, 6),
   (10, 4),
@@ -1283,7 +1283,7 @@ const List<(int, int)> _penMinuteWeek = [
   (11, 8),
 ];
 
-/// The week Pen draws below the aim: 118 of 150, 32 to go.
+/// The week OpenPencil draws below the aim: 118 of 150, 32 to go.
 const List<(int, int)> _steadyMinuteWeek = [
   (12, 0),
   (14, 7),
@@ -1294,7 +1294,7 @@ const List<(int, int)> _steadyMinuteWeek = [
   (12, 10),
 ];
 
-/// Builds the Active minutes data for one Pen state over mock services.
+/// Builds the Active minutes data for one OpenPencil state over mock services.
 class ActiveMinutesFixture {
   ActiveMinutesFixture._({
     this.day,
@@ -1316,7 +1316,7 @@ class ActiveMinutesFixture {
   /// 164 of 150, met on the Sunday before the frame's day.
   factory ActiveMinutesFixture.aimMet({String? note = 'met this week'}) =>
       ActiveMinutesFixture._(
-        day: _activeWeek(_penMinuteWeek, total7: 164, aimMetOn: '2026-11-29'),
+        day: _activeWeek(_openPencilMinuteWeek, total7: 164, aimMetOn: '2026-11-29'),
         note: note,
       );
 
@@ -1335,7 +1335,7 @@ class ActiveMinutesFixture {
           aim: 150,
           fromHrMin: 12,
           aimMetOn: '2026-11-29',
-          days7: _activeDays7(_penMinuteWeek),
+          days7: _activeDays7(_openPencilMinuteWeek),
           series30: _activeTotals30(),
         ),
         note: note,
@@ -1432,13 +1432,13 @@ ActiveMinutesDay _activeWeek(
 );
 
 List<FloorsDayTotal> _floorTotals30(int todayFloors, {String? todayBand}) => [
-  for (var index = 0; index < _penHealthBands.length; index++)
+  for (var index = 0; index < _openPencilHealthBands.length; index++)
     FloorsDayTotal(
       dayKey: _dayKeyAt(index),
-      floors: index == _penHealthBands.length - 1 ? todayFloors : 2 + index % 9,
-      classification: index == _penHealthBands.length - 1
-          ? todayBand ?? _penHealthBands[index]
-          : _penHealthBands[index],
+      floors: index == _openPencilHealthBands.length - 1 ? todayFloors : 2 + index % 9,
+      classification: index == _openPencilHealthBands.length - 1
+          ? todayBand ?? _openPencilHealthBands[index]
+          : _openPencilHealthBands[index],
     ),
 ];
 
@@ -1447,7 +1447,7 @@ List<FloorsHour> _floorHours(Map<int, int> values) => [
     FloorsHour(hour: hour, floors: values[hour] ?? 0),
 ];
 
-/// Builds the Floors data for one Pen state over mock services.
+/// Builds the Floors data for one OpenPencil state over mock services.
 class FloorsFixture {
   FloorsFixture._({
     this.day,
@@ -1545,7 +1545,7 @@ class FloorsFixture {
   }
 }
 
-/// The seven nights Pen's chart draws, newest last, ending on [healthDayKey]:
+/// The seven nights OpenPencil's chart draws, newest last, ending on [healthDayKey]:
 /// 22:59 to 23:55 the evening before, up between 06:39 and 07:11.
 List<RegularityNight> _regularityNights({int count = 7}) {
   const onsets = [
@@ -1569,11 +1569,11 @@ List<RegularityNight> _regularityNights({int count = 7}) {
   ];
 }
 
-/// One night of the 30-night strip per day, oldest first: Pen's own mix of
+/// One night of the 30-night strip per day, oldest first: OpenPencil's own mix of
 /// regular, fair and irregular scores, 70 and up being regular.
 List<RegularityNightScore> _regularitySeries(int count) => _seriesFrom(
   healthDayKey,
-  count >= 30 ? _penScores : List<int>.filled(count, 78),
+  count >= 30 ? _openPencilScores : List<int>.filled(count, 78),
 );
 
 /// A strip of [scores] (oldest first) ending on [dayKey].
@@ -1585,9 +1585,9 @@ List<RegularityNightScore> _seriesFrom(String dayKey, List<int> scores) => [
     ),
 ];
 
-/// The 30 cells of Pen's index frame, oldest first: 78 regular, 52 fair and
+/// The 30 cells of OpenPencil's index frame, oldest first: 78 regular, 52 fair and
 /// 41 irregular.
-const List<int> _penScores = [
+const List<int> _openPencilScores = [
   52, 78, 52, 78, 78, 52, 52, 52, 78, 78, //
   52, 41, 52, 78, 78, 78, 52, 52, 78, 52, //
   52, 78, 78, 78, 52, 52, 78, 78, 52, 78, //
@@ -1596,7 +1596,7 @@ const List<int> _penScores = [
 /// The day the irregular frame ends on: a Thursday, as its labels read.
 const String _irregularDayKey = '2026-12-10';
 
-/// The nights Pen's irregular frame draws, newest first: the second half of
+/// The nights OpenPencil's irregular frame draws, newest first: the second half of
 /// the week moves by hours.
 List<RegularityNight> _irregularNights() {
   const onsets = [
@@ -1620,14 +1620,14 @@ List<RegularityNight> _irregularNights() {
   ];
 }
 
-/// The 30 cells of Pen's irregular frame, oldest first.
+/// The 30 cells of OpenPencil's irregular frame, oldest first.
 const List<int> _irregularScores = [
   52, 78, 52, 78, 78, 52, 52, 52, 78, 78, //
   52, 41, 52, 78, 52, 52, 52, 41, 52, 41, //
   52, 41, 52, 41, 52, 52, 41, 41, 41, 78, //
 ];
 
-/// Builds the Regularity data for one Pen state over mock services.
+/// Builds the Regularity data for one OpenPencil state over mock services.
 class RegularityFixture {
   RegularityFixture._({
     this.day,
@@ -1750,8 +1750,8 @@ class RegularityFixture {
   }
 }
 
-/// The four overnight signals Pen draws, all inside their bands.
-List<YourNormalSignal> _penSignals() => const [
+/// The four overnight signals OpenPencil draws, all inside their bands.
+List<YourNormalSignal> _openPencilSignals() => const [
   YourNormalSignal(
     id: 'hrv',
     label: 'HRV',
@@ -1813,7 +1813,7 @@ MetricTrendSummary monthTrend({
   ],
 );
 
-/// Builds the Your normal data for one Pen state over mock services.
+/// Builds the Your normal data for one OpenPencil state over mock services.
 class YourNormalFixture {
   YourNormalFixture._({
     this.data,
@@ -1829,7 +1829,7 @@ class YourNormalFixture {
     data: YourNormal(
       dayKey: healthDayKey,
       baseline: const YourNormalBaseline(nights: 14, of: 14),
-      signals: _penSignals(),
+      signals: _openPencilSignals(),
     ),
   );
 
@@ -1838,7 +1838,7 @@ class YourNormalFixture {
     data: YourNormal(
       dayKey: healthDayKey,
       baseline: const YourNormalBaseline(nights: 9, of: 14),
-      signals: _penSignals(),
+      signals: _openPencilSignals(),
     ),
   );
 
@@ -1847,7 +1847,7 @@ class YourNormalFixture {
     data: YourNormal(
       dayKey: healthDayKey,
       baseline: const YourNormalBaseline(nights: 14, of: 14),
-      signals: _penSignals(),
+      signals: _openPencilSignals(),
     ),
     offlineAt: healthIst(9, 40),
   );
@@ -1948,7 +1948,7 @@ class YourNormalFixture {
   }
 }
 
-/// The six habits Pen draws, summing to −2.9 years.
+/// The six habits OpenPencil draws, summing to −2.9 years.
 const List<HabitAgeHabit> _habitAgeHabits = [
   HabitAgeHabit(key: 'strength', label: 'Strength', effectYears: 0),
   HabitAgeHabit(
@@ -1989,7 +1989,7 @@ final UserProfileDetails _habitAgeProfile = UserProfileDetails(
   sex: 'male',
 );
 
-/// The seven nights Pen's breathing chart draws, ending on [healthDayKey].
+/// The seven nights OpenPencil's breathing chart draws, ending on [healthDayKey].
 List<BreathingNight> _breathingNights({double latest = 4.2}) => [
   const BreathingNight(dayKey: '2026-11-24', perHour: 3.9),
   const BreathingNight(dayKey: '2026-11-25', perHour: 4.6),
@@ -2123,7 +2123,7 @@ class BreathingFixture {
   }
 }
 
-/// Builds the Habit Age data for one Pen state over mock services.
+/// Builds the Habit Age data for one OpenPencil state over mock services.
 class HabitAgeFixture {
   HabitAgeFixture._({
     this.week,
@@ -2298,10 +2298,10 @@ class HabitAgeFixture {
   }
 }
 
-/// The nine contributors of Pen frame 00, with the detail fields the server
+/// The nine contributors of OpenPencil frame 00, with the detail fields the server
 /// sends. [someMissing] removes the three readings frame 01 loses;
 /// [hrvWithoutEffect] leaves one served effect absent.
-List<ReadinessContributor> penContributors({
+List<ReadinessContributor> openPencilContributors({
   bool someMissing = false,
   bool hrvWithoutEffect = false,
 }) => [
@@ -2429,14 +2429,14 @@ List<DayMetric> recoveryDays({
                 status: ReadinessStatus.scored,
                 baselineNights: 30,
                 flags: const [],
-                contributors: contributors ?? penContributors(),
+                contributors: contributors ?? openPencilContributors(),
               )
             : null,
       ),
   ];
 }
 
-/// The usual bands Pen's detail card reads: HRV 44 to 68, resting HR 49 to
+/// The usual bands OpenPencil's detail card reads: HRV 44 to 68, resting HR 49 to
 /// 58, breath 13.4 to 15.2 and skin temperature -0.3 to 0.4.
 YourNormal healthYourNormal() => const YourNormal(
   dayKey: healthDayKey,
@@ -2449,7 +2449,7 @@ YourNormal healthYourNormal() => const YourNormal(
   ],
 );
 
-/// Builds the Recovery contributors data for one Pen state over mock services.
+/// Builds the Recovery contributors data for one OpenPencil state over mock services.
 class RecoveryContributorsFixture {
   RecoveryContributorsFixture._({
     this.days = const [],
@@ -2471,7 +2471,7 @@ class RecoveryContributorsFixture {
   factory RecoveryContributorsFixture.someMissing({
     String? note = "scored from what's there",
   }) => RecoveryContributorsFixture._(
-    days: recoveryDays(contributors: penContributors(someMissing: true)),
+    days: recoveryDays(contributors: openPencilContributors(someMissing: true)),
     note: note,
   );
 
@@ -2479,7 +2479,7 @@ class RecoveryContributorsFixture {
   factory RecoveryContributorsFixture.withoutEffect() =>
       RecoveryContributorsFixture._(
         days: recoveryDays(
-          contributors: penContributors(hrvWithoutEffect: true),
+          contributors: openPencilContributors(hrvWithoutEffect: true),
         ),
       );
 
@@ -2583,7 +2583,7 @@ class RecoveryContributorsFixture {
   }
 }
 
-/// Builds the Night vitals data for one Pen state over mock services.
+/// Builds the Night vitals data for one OpenPencil state over mock services.
 class NightVitalsFixture {
   NightVitalsFixture._({
     this.night,
@@ -2877,23 +2877,23 @@ class DistanceFixture {
     dayKey: dayKey ?? healthDayKey,
   );
 
-  /// Pen's own day: 8.4 km, route 5.9 and steps 2.5, the route in hour 7.
-  factory DistanceFixture.penDayTotal() => DistanceFixture._(
-    day: healthPenDistance(),
+  /// OpenPencil's own day: 8.4 km, route 5.9 and steps 2.5, the route in hour 7.
+  factory DistanceFixture.openPencilDayTotal() => DistanceFixture._(
+    day: healthOpenPencilDistance(),
     stepsDay: healthStepsDay(),
     note: 'phone came along',
   );
 
-  /// Pen's route day, with the 07:10 Outdoor Running workout.
-  factory DistanceFixture.penFromRoute() => DistanceFixture._(
-    day: healthPenDistance(),
+  /// OpenPencil's route day, with the 07:10 Outdoor Running workout.
+  factory DistanceFixture.openPencilFromRoute() => DistanceFixture._(
+    day: healthOpenPencilDistance(),
     stepsDay: healthStepsDay(),
     activities: [healthRouteActivity()],
   );
 
-  /// Pen's step-only day: about 7.9 km, all of it estimated.
-  factory DistanceFixture.penEstimated() => DistanceFixture._(
-    day: healthPenDistance(withRoute: false),
+  /// OpenPencil's step-only day: about 7.9 km, all of it estimated.
+  factory DistanceFixture.openPencilEstimated() => DistanceFixture._(
+    day: healthOpenPencilDistance(withRoute: false),
     stepsDay: healthStepsDay(),
   );
 
@@ -3038,7 +3038,7 @@ class DistanceFixture {
   }
 }
 
-/// The picker values Pen lists: Sleep 78, Resting HR 54, Stress 32,
+/// The picker values OpenPencil lists: Sleep 78, Resting HR 54, Stress 32,
 /// Steps 11,240, Energy 62, Regularity 84.
 DayMetric comparePickerDay() => const DayMetric(
   dayKey: healthDayKey,
@@ -3048,7 +3048,7 @@ DayMetric comparePickerDay() => const DayMetric(
   steps: 11240,
 );
 
-const List<CompareDayState> _penCompareStates = [
+const List<CompareDayState> _openPencilCompareStates = [
   CompareDayState.together,
   CompareDayState.together,
   CompareDayState.together,
@@ -3081,10 +3081,10 @@ const List<CompareDayState> _penCompareStates = [
   CompareDayState.together,
 ];
 
-/// The month Pen draws: 24 together days, 4 mixed and 2 apart, with a served
+/// The month OpenPencil draws: 24 together days, 4 mixed and 2 apart, with a served
 /// count of 23 and a strong link. A [sharedDays] of 0 builds the no-overlap
 /// reply.
-CompareSeries penCompareSeries({int sharedDays = 30}) {
+CompareSeries openPencilCompareSeries({int sharedDays = 30}) {
   if (sharedDays == 0) {
     return const CompareSeries(
       range: 'month',
@@ -3104,19 +3104,19 @@ CompareSeries penCompareSeries({int sharedDays = 30}) {
           dayKey: shiftDayKey(healthDayKey, index - 29),
           a: _compareValue(44, 12, index),
           b: _compareValue(62, 10, index, phase: 0.4),
-          state: _penCompareStates[index],
+          state: _openPencilCompareStates[index],
         ),
     ],
   );
 }
 
-/// A smooth day value: Pen draws the two lines as slow waves that track each
+/// A smooth day value: OpenPencil draws the two lines as slow waves that track each
 /// other, so the chart reads as one pair rather than noise.
 double _compareValue(int mid, int swing, int index, {double phase = 0}) =>
     (mid + swing * math.sin(index / 2.2 + phase)).toDouble();
 
-/// The saved copy Pen draws: 22 of 29 shared days, its own lighter pattern.
-CompareSeries penCompareOfflineSeries() => CompareSeries(
+/// The saved copy OpenPencil draws: 22 of 29 shared days, its own lighter pattern.
+CompareSeries openPencilCompareOfflineSeries() => CompareSeries(
   range: 'month',
   metrics: const ['hrv', 'sleepScore'],
   sharedDays: 29,
@@ -3128,12 +3128,12 @@ CompareSeries penCompareOfflineSeries() => CompareSeries(
         dayKey: shiftDayKey(healthDayKey, index - 29),
         a: _compareValue(44, 12, index),
         b: _compareValue(62, 10, index, phase: 0.4),
-        state: _penCompareOfflineStates[index],
+        state: _openPencilCompareOfflineStates[index],
       ),
   ],
 );
 
-const List<CompareDayState> _penCompareOfflineStates = [
+const List<CompareDayState> _openPencilCompareOfflineStates = [
   CompareDayState.together,
   CompareDayState.together,
   CompareDayState.together,
@@ -3169,7 +3169,7 @@ const List<CompareDayState> _penCompareOfflineStates = [
 /// Noon on [healthDayKey] in IST, the clock the Compare tests run on.
 DateTime healthCompareNow() => healthIst(12, 0);
 
-/// Builds the Compare data for one Pen state over mock services.
+/// Builds the Compare data for one OpenPencil state over mock services.
 class CompareFixture {
   CompareFixture._({
     this.series,
@@ -3191,7 +3191,7 @@ class CompareFixture {
     String metricA = CompareController.defaultMetricA,
     DateTime Function()? now,
   }) => CompareFixture._(
-    series: penCompareSeries(),
+    series: openPencilCompareSeries(),
     metricA: metricA,
     note: note,
     noteSlot: CompareController.overlaidSlot,
@@ -3201,7 +3201,7 @@ class CompareFixture {
   /// HRV against VO2 max with no shared day.
   factory CompareFixture.noOverlap({String? note = 'VO2 needs a workout'}) =>
       CompareFixture._(
-        series: penCompareSeries(sharedDays: 0),
+        series: openPencilCompareSeries(sharedDays: 0),
         metricB: 'vo2max',
         note: note,
         noteSlot: CompareController.noOverlapSlot,
@@ -3213,17 +3213,17 @@ class CompareFixture {
 
   /// The saved copy from 09:40.
   factory CompareFixture.offline() => CompareFixture._(
-    series: penCompareOfflineSeries(),
+    series: openPencilCompareOfflineSeries(),
     offlineAt: healthIst(9, 40),
   );
 
   /// A failed note read on an otherwise loaded chart.
   factory CompareFixture.notesFail() =>
-      CompareFixture._(series: penCompareSeries(), notesFail: true);
+      CompareFixture._(series: openPencilCompareSeries(), notesFail: true);
 
   /// A failed day read, which hides the four day-metric picker rows.
   factory CompareFixture.pickerDayFails() =>
-      CompareFixture._(series: penCompareSeries(), dailyFails: true);
+      CompareFixture._(series: openPencilCompareSeries(), dailyFails: true);
 
   final CompareSeries? series;
   final String? note;
@@ -3322,7 +3322,7 @@ class CompareFixture {
   }
 }
 
-/// The moment Pen's per-workout frame reads: 21:15 on the day.
+/// The moment OpenPencil's per-workout frame reads: 21:15 on the day.
 DateTime recoveryNow() => healthIst(21, 15);
 
 RecoveryWorkout recoveryRun() => RecoveryWorkout(
@@ -3348,7 +3348,7 @@ RecoveryWorkout recoveryWalk() => RecoveryWorkout(
 );
 
 /// The hours-left frame: 9 of a 22 hour window left, ready at 05:52 on 1 Dec.
-RecoveryTimeSummary penRecoveryHoursLeft() => RecoveryTimeSummary(
+RecoveryTimeSummary openPencilRecoveryHoursLeft() => RecoveryTimeSummary(
   dayKey: healthDayKey,
   recovery: RecoveryTime(
     dayKey: healthDayKey,
@@ -3361,7 +3361,7 @@ RecoveryTimeSummary penRecoveryHoursLeft() => RecoveryTimeSummary(
 );
 
 /// The recovered frame: Tuesday 05:52 for the run from the day before.
-RecoveryTimeSummary penRecoveryDone() => RecoveryTimeSummary(
+RecoveryTimeSummary openPencilRecoveryDone() => RecoveryTimeSummary(
   dayKey: healthDayKey,
   recovery: RecoveryTime(
     dayKey: healthDayKey,
@@ -3375,12 +3375,12 @@ RecoveryTimeSummary penRecoveryDone() => RecoveryTimeSummary(
 );
 
 /// The no-workout frame: the route serves no workout and no window.
-const RecoveryTimeSummary penRecoveryNoWorkout = RecoveryTimeSummary(
+const RecoveryTimeSummary openPencilRecoveryNoWorkout = RecoveryTimeSummary(
   dayKey: healthDayKey,
   recovery: RecoveryTime(dayKey: healthDayKey),
 );
 
-/// Builds the Time to recover data for one Pen state over mock services.
+/// Builds the Time to recover data for one OpenPencil state over mock services.
 class RecoveryFixture {
   RecoveryFixture._({
     this.summary,
@@ -3395,17 +3395,17 @@ class RecoveryFixture {
   /// 9 hours left of a 22 hour window, with three workouts listed.
   factory RecoveryFixture.hoursLeft({String? note = 'walks are fine'}) =>
       RecoveryFixture._(
-        summary: penRecoveryHoursLeft(),
+        summary: openPencilRecoveryHoursLeft(),
         note: note,
         now: recoveryNow(),
       );
 
   /// Ready since Tuesday 05:52.
   factory RecoveryFixture.recovered({String? note}) =>
-      RecoveryFixture._(summary: penRecoveryDone(), note: note);
+      RecoveryFixture._(summary: openPencilRecoveryDone(), note: note);
 
   factory RecoveryFixture.noWorkout({String? note}) =>
-      RecoveryFixture._(summary: penRecoveryNoWorkout, note: note);
+      RecoveryFixture._(summary: openPencilRecoveryNoWorkout, note: note);
 
   factory RecoveryFixture.failed() => RecoveryFixture._(failing: true);
 
@@ -3413,13 +3413,13 @@ class RecoveryFixture {
 
   /// A saved copy from 21:02.
   factory RecoveryFixture.offline() => RecoveryFixture._(
-    summary: penRecoveryHoursLeft(),
+    summary: openPencilRecoveryHoursLeft(),
     offlineAt: healthIst(21, 2),
     now: recoveryNow(),
   );
 
   factory RecoveryFixture.notesFail() => RecoveryFixture._(
-    summary: penRecoveryHoursLeft(),
+    summary: openPencilRecoveryHoursLeft(),
     notesFail: true,
     now: recoveryNow(),
   );

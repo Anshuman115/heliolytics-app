@@ -144,7 +144,7 @@ class StrapSpo2Card extends StatelessWidget {
     );
   }
 
-  /// The glyph Pen puts before the caption, when the caption needs one.
+  /// The glyph OpenPencil puts before the caption, when the caption needs one.
   static IconData? _captionIcon(
     StrapPageState state,
     StrapHealthCaption caption,
@@ -163,7 +163,7 @@ class StrapSpo2Card extends StatelessWidget {
   }
 }
 
-/// A block of the card Pen draws while the settings are still being read.
+/// A block of the card OpenPencil draws while the settings are still being read.
 class _Skeleton extends StatelessWidget {
   const _Skeleton({this.width, required this.height, required this.radius});
 
@@ -189,7 +189,7 @@ class _Segment extends StatelessWidget {
 
   final StrapController controller;
 
-  /// True while a write is in flight, when Pen fades the chosen value.
+  /// True while a write is in flight, when OpenPencil fades the chosen value.
   final bool dimmed;
 
   @override

@@ -2,7 +2,7 @@ import 'package:heliolytics/app/data/models/strap_firmware.dart';
 import 'package:heliolytics/app/modules/manage_strap/controllers/manage_strap_controller.dart';
 
 /// The words the Manage strap page puts around its values. Every line here is
-/// text Pen draws as fixed copy; values come from the controller.
+/// text OpenPencil draws as fixed copy; values come from the controller.
 abstract final class ManageStrapCopy {
   static const String title = 'Manage strap';
   static const String yourStrap = 'YOUR STRAP';

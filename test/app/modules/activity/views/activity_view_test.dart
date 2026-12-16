@@ -38,11 +38,11 @@ Future<Widget> _pump(
   return const ActivityView();
 }
 
-const Set<String> _penFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
+const Set<String> _openPencilFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
 
 bool _fontsLoaded = false;
 
-Future<void> _loadPenFonts() async {
+Future<void> _loadOpenPencilFonts() async {
   if (_fontsLoaded) {
     return;
   }
@@ -50,7 +50,7 @@ Future<void> _loadPenFonts() async {
   final manifest = json.decode(manifestJson) as List<dynamic>;
   for (final entry in manifest.cast<Map<String, dynamic>>()) {
     final family = entry['family'] as String;
-    if (!_penFontFamilies.contains(family)) {
+    if (!_openPencilFontFamilies.contains(family)) {
       continue;
     }
     final loader = FontLoader(family);
@@ -64,7 +64,7 @@ Future<void> _loadPenFonts() async {
 }
 
 void main() {
-  setUpAll(_loadPenFonts);
+  setUpAll(_loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('a recorded run shows the hero, chart, zones and key stats', (

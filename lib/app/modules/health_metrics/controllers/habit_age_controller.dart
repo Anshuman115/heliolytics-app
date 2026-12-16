@@ -17,7 +17,7 @@ import 'package:heliolytics/app/data/services/health/health_metrics_service.dart
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The Habit Age page states Pen draws (`health-metrics/habit-age`).
+/// The Habit Age page states OpenPencil draws (`health-metrics/habit-age`).
 enum HabitAgePageState {
   loading,
   failed,
@@ -85,7 +85,7 @@ class HabitAgeController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then the saved copy, then the reason the server withheld the estimate,
   /// then the estimate itself.
   HabitAgePageState get pageState {

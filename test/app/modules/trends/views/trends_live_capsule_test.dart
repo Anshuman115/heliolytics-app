@@ -26,7 +26,7 @@ import 'trends_metric_fixtures.dart';
 void main() {
   setUpAll(() async {
     registerFallbackValue(TrendPeriod.day);
-    await loadPenFonts();
+    await loadOpenPencilFonts();
   });
   tearDown(resetGetx);
 

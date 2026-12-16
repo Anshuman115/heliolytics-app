@@ -11,10 +11,10 @@ import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 
-/// The About you states drawn in Pen.
+/// The About you states drawn in OpenPencil.
 enum AboutYouState { empty, filled, error }
 
-/// The Auth key states drawn in Pen.
+/// The Auth key states drawn in OpenPencil.
 enum AuthKeyState { empty, wrongLength, notHex, saving, saveFailed }
 
 /// Setup wizard data for Welcome, About you and Auth key.
@@ -209,7 +209,7 @@ class SetupController extends GetxController {
     return trimmed.isEmpty ? null : double.tryParse(trimmed);
   }
 
-  /// The key without the spaces the Pen groups it in.
+  /// The key without the spaces the OpenPencil groups it in.
   String get _compactAuthKey {
     final buffer = StringBuffer();
     for (final codeUnit in authKeyText.value.codeUnits) {
@@ -235,7 +235,7 @@ class SetupController extends GetxController {
 
   AuthKeyIssue? get authKeyProblem => AuthKeyValidator.issue(_compactAuthKey);
 
-  /// The typed key length after the spaces the Pen groups it in.
+  /// The typed key length after the spaces the OpenPencil groups it in.
   int get authKeyLength => _compactAuthKey.length;
 
   AuthKeyState get authKeyState {

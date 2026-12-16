@@ -57,7 +57,7 @@ class ZeppAccount {
 
   final List<ZeppDevice> devices;
 
-  /// The first strap with a usable key, or null when none has one. Pen draws
+  /// The first strap with a usable key, or null when none has one. OpenPencil draws
   /// one strap, so the first keyed one is the one used.
   ZeppDevice? get keyedDevice {
     for (final device in devices) {

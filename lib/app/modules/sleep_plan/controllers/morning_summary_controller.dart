@@ -12,7 +12,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 
-/// The morning summary states Pen draws, in priority order.
+/// The morning summary states OpenPencil draws, in priority order.
 enum MorningSummaryPageState {
   loading,
   failed,
@@ -27,7 +27,7 @@ enum MorningSummaryPageState {
   /// The night met the sleep need.
   hitThePlan,
 
-  /// The night ran short without a late start or an early wake. Pen draws no
+  /// The night ran short without a late start or an early wake. OpenPencil draws no
   /// frame for it; the note line carries it.
   aLittleShort,
 }
@@ -120,7 +120,7 @@ class MorningSummaryController extends GetxController {
     await Future.wait([notesFuture, planFuture]);
   }
 
-  /// The page state Pen names.
+  /// The page state OpenPencil names.
   MorningSummaryPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Compare Flutter Pen captures against the Pen masters.
+# Compare Flutter OpenPencil captures against the OpenPencil masters.
 #
-# Usage: tool/pen_compare.sh [component]
+# Usage: tool/openpencil_compare.sh [component]
 #
-# For every build/pen_compare/**/*.png, finds the master with the same relative
-# path and writes a side-by-side diff to build/pen_compare/_diff/. Prints one
+# For every build/openpencil_compare/**/*.png, finds the master with the same relative
+# path and writes a side-by-side diff to build/openpencil_compare/_diff/. Prints one
 # row per capture: path, changed %, difference bounding box.
 set -uo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-capture_dir="$root/build/pen_compare"
+capture_dir="$root/build/openpencil_compare"
 filter="${1:-}"
 
 # docs/local/ is untracked and lives only in the primary checkout, so fall
@@ -21,13 +21,13 @@ if [[ -n "$common_dir" ]]; then
 fi
 
 masters_dir=""
-pen_dir=""
+openpencil_dir=""
 for candidate in \
-  "$root/docs/local/pen/exports/design-system/masters" \
-  "$main_root/docs/local/pen/exports/design-system/masters"; do
+  "$root/docs/local/openpencil/exports/design-system/masters" \
+  "$main_root/docs/local/openpencil/exports/design-system/masters"; do
   if [[ -d "$candidate" ]]; then
     masters_dir="$candidate"
-    pen_dir="${candidate%/exports/design-system/masters}"
+    openpencil_dir="${candidate%/exports/design-system/masters}"
     break
   fi
 done
@@ -52,7 +52,7 @@ while IFS= read -r png; do
 
   out="$capture_dir/_diff/$rel"
   mkdir -p "$(dirname "$out")"
-  result=$(uv run "$pen_dir/compare.py" "$master" "$png" "$out" 2>&1)
+  result=$(uv run "$openpencil_dir/compare.py" "$master" "$png" "$out" 2>&1)
   size_line=$(grep '^SIZE ' <<<"$result" | head -1)
   changed_line=$(grep '^changed ' <<<"$result" | head -1)
 

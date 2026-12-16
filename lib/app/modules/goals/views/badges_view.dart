@@ -154,7 +154,7 @@ class _BackBar extends StatelessWidget {
               ),
             ),
           ),
-          // Pen draws the info entry; this row has no info sheet, so it is
+          // OpenPencil draws the info entry; this row has no info sheet, so it is
           // drawn without an action rather than inventing one.
           const TdIconButton(icon: TdIcons.info, iconSize: 17),
         ],

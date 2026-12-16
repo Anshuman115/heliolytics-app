@@ -17,7 +17,7 @@ import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_serv
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
 
-/// The Wear page states Pen draws.
+/// The Wear page states OpenPencil draws.
 enum StrapWearPageState {
   loading,
   historyFailed,
@@ -162,7 +162,7 @@ class StrapWearController extends GetxController {
     return day != null && day.wornMin == null;
   }
 
-  /// The state Pen draws. The first match wins:
+  /// The state OpenPencil draws. The first match wins:
   /// 1. the first load is running,
   /// 2. the phone is offline with a saved copy,
   /// 3. notifications are off,

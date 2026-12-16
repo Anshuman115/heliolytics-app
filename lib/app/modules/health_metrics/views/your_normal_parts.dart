@@ -13,11 +13,11 @@ import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/your_normal_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_copy.dart';
 
-/// Pen's own axis for each of the four overnight signals: the designer drew
+/// OpenPencil's own axis for each of the four overnight signals: the designer drew
 /// the bars against these fixed ranges, and a band placed by formula does not
 /// land where the frame puts it. A signal the export does not cover keeps one
 /// band span either side.
-(double, double)? _penDomain(String? id) => switch (id) {
+(double, double)? _openPencilDomain(String? id) => switch (id) {
   'hrv' => (20, 80),
   'rhr' => (40, 70),
   'breath' => (10, 20),
@@ -149,7 +149,7 @@ class _RangeBlock extends StatelessWidget {
             height: 14,
             child: CustomPaint(
               painter: _RangeBarPainter(
-                domain: _penDomain(signal.id),
+                domain: _openPencilDomain(signal.id),
                 low: low,
                 high: high,
                 today: today,
@@ -294,7 +294,7 @@ class YourNormalExpandedCard extends StatelessWidget {
               height: 84,
               child: CustomPaint(
                 painter: _ExpandedChartPainter(
-                  domain: _penDomain(controller.expandedSignal?.id),
+                  domain: _openPencilDomain(controller.expandedSignal?.id),
                   values: controller.chartValues,
                   low: low,
                   high: high,
@@ -515,7 +515,7 @@ class _RangeBarPainter extends CustomPainter {
     required this.markerBorder,
   });
 
-  /// The axis Pen drew for this signal, which places the band where the
+  /// The axis OpenPencil drew for this signal, which places the band where the
   /// export puts it; null keeps one band span either side.
   final (double, double)? domain;
 
@@ -590,7 +590,7 @@ class _RangeBarPainter extends CustomPainter {
     return Rect.fromLTWH(left, 0, (to - from) / domainSpan * width, 0);
   }
 
-  /// The bar's value range: Pen's axis for the signal, or one band span each
+  /// The bar's value range: OpenPencil's axis for the signal, or one band span each
   /// side when the export has none.
   (double, double) _domain() {
     final axis = domain;
@@ -644,7 +644,7 @@ class _ExpandedChartPainter extends CustomPainter {
 
   final List<double?> values;
 
-  /// Pen's axis for the signal, or null for a margin around the band.
+  /// OpenPencil's axis for the signal, or null for a margin around the band.
   final (double, double)? domain;
 
   final double? low;

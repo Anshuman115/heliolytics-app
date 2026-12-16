@@ -17,7 +17,7 @@ const _apiKey =
 
 void main() {
   group('StrapUploadQueueService', () {
-    test('reads the three Pen nights from the fixture', () async {
+    test('reads the three OpenPencil nights from the fixture', () async {
       final service = _service();
 
       final queue = await service.fetch();

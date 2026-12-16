@@ -19,7 +19,7 @@ int _litDots(List<int> rows) {
 }
 
 void main() {
-  test('every digit is a 3 x 5 grid with the lit dots Pen draws', () {
+  test('every digit is a 3 x 5 grid with the lit dots OpenPencil draws', () {
     expect(TdDotDigits.glyphs, hasLength(10));
     for (final rows in TdDotDigits.glyphs) {
       expect(rows, hasLength(5));

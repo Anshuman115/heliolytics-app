@@ -50,7 +50,7 @@ String? dayNoteFor(DayPageState state) => switch (state) {
   _ => null,
 };
 
-/// Puts a [DayController] over mock services for one Day Pen state.
+/// Puts a [DayController] over mock services for one Day OpenPencil state.
 class DayViewFixture {
   final _MockDailyMetrics _metrics = _MockDailyMetrics();
   final _MockActivities _activities = _MockActivities();
@@ -213,7 +213,7 @@ class DayViewFixture {
   }
 }
 
-/// The Pen's 30-day chart heights, oldest first.
+/// The OpenPencil's 30-day chart heights, oldest first.
 const List<int> _heroBarHeights = [
   16,
   26,
@@ -247,7 +247,7 @@ const List<int> _heroBarHeights = [
   40,
 ];
 
-/// The Pen's weekly chart heights, Monday to Sunday.
+/// The OpenPencil's weekly chart heights, Monday to Sunday.
 const List<int> _weeklyBarHeights = [26, 34, 20, 38, 30, 16, 40];
 
 /// 31 days ending on [dayKey]. The comparison chart shows the last 30; the

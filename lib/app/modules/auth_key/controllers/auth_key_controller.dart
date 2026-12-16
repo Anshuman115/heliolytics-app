@@ -10,7 +10,7 @@ import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.da
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 
-/// The Auth key frames Pen draws, named after them.
+/// The Auth key frames OpenPencil draws, named after them.
 enum AuthKeyPageState {
   /// No stored key and nothing typed.
   empty,
@@ -56,10 +56,10 @@ class AuthKeyController extends GetxController {
   /// A full strap key, as `AuthKeyValidator` counts it.
   static const int keyLength = 32;
 
-  /// Pen draws the key in lines of eight characters.
+  /// OpenPencil draws the key in lines of eight characters.
   static const int groupSize = 8;
 
-  /// Pen's masked character.
+  /// OpenPencil's masked character.
   static const String bullet = '\u2022';
 
   final AuthKeyStorage _auth;
@@ -79,7 +79,7 @@ class AuthKeyController extends GetxController {
   /// The key kept in secure storage, read on open.
   final RxnString savedKey = RxnString();
 
-  /// Whether the key is drawn as dots. Pen draws an invalid draft plainly.
+  /// Whether the key is drawn as dots. OpenPencil draws an invalid draft plainly.
   final RxBool masked = true.obs;
 
   final Rx<AuthKeySaveStatus> saveStatus = AuthKeySaveStatus.idle.obs;
@@ -122,11 +122,11 @@ class AuthKeyController extends GetxController {
 
   bool get hasKey => keyText.isNotEmpty;
 
-  /// Pen draws dots once a full key is on screen, and plain text while
+  /// OpenPencil draws dots once a full key is on screen, and plain text while
   /// editing, unmasked, or showing a validation error.
   bool get showsPlainKey => editing.value || issue != null || !masked.value;
 
-  /// The key split into Pen's lines of eight, masked unless [showsPlainKey].
+  /// The key split into OpenPencil's lines of eight, masked unless [showsPlainKey].
   List<String> get keyLines {
     final chars = AuthKeyValidator.normalize(keyText);
     return [
@@ -138,7 +138,7 @@ class AuthKeyController extends GetxController {
   String _line(String chunk) =>
       showsPlainKey ? chunk : List.filled(chunk.length, bullet).join();
 
-  /// Save is offered while a key is on screen, and never twice at once. Pen
+  /// Save is offered while a key is on screen, and never twice at once. OpenPencil
   /// draws it enabled for an invalid draft; the tap then shows the error.
   bool get canSave => hasKey && saveStatus.value != AuthKeySaveStatus.saving;
 
@@ -148,7 +148,7 @@ class AuthKeyController extends GetxController {
   bool get canSignInWithZepp => zeppSignInAvailable.value ?? false;
 
   /// The frame this screen shows. First match wins:
-  /// the save report (saving, failed, saved), then the draft's problem in Pen
+  /// the save report (saving, failed, saved), then the draft's problem in OpenPencil
   /// order (wrong length, not hex), then a key from Zepp that is not being
   /// edited, then the empty field, then the key shown.
   AuthKeyPageState get state {

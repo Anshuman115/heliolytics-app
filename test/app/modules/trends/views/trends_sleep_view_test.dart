@@ -15,7 +15,7 @@ import 'trends_sleep_fixtures.dart';
 void main() {
   tearDown(resetGetx);
 
-  testWidgets('Sleep Day shows the Pen hero, timeline, stats and facts', (
+  testWidgets('Sleep Day shows the OpenPencil hero, timeline, stats and facts', (
     tester,
   ) async {
     await _pump(tester, TrendPeriod.day);

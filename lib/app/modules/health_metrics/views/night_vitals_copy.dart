@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
 
-/// Every word and number format on the Night vitals row. Pen's frames for
+/// Every word and number format on the Night vitals row. OpenPencil's frames for
 /// `health-metrics/night-vitals` carry the text; the controller carries the
 /// values and the rules.
 abstract final class NightVitalsCopy {

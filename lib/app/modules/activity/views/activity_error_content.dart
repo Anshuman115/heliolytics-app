@@ -10,7 +10,7 @@ import 'package:heliolytics/app/modules/activity/controllers/activity_controller
 import 'package:heliolytics/app/modules/activity/views/activity_copy.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
 
-// Pen sizes the ghost skeleton bars by hand; the numbers are the export
+// OpenPencil sizes the ghost skeleton bars by hand; the numbers are the export
 // values.
 const double _ghostShort = 76;
 const double _ghostTall = 210;

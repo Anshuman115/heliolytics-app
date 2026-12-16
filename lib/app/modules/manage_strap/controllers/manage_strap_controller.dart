@@ -14,7 +14,7 @@ import 'package:heliolytics/app/data/services/strap/firmware/strap_firmware_serv
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/strap_proximity.dart';
 
-/// The Manage strap states Pen draws. The sheet states come first, then the
+/// The Manage strap states OpenPencil draws. The sheet states come first, then the
 /// firmware flow, then the page states.
 enum ManageStrapState {
   details,
@@ -62,7 +62,7 @@ class PairCandidate {
 /// Rules from `notes/strap-setup-you.md`:
 /// - `strap.manage-strap.charge-first`: the update needs `level < 30`
 ///   ([updateMinLevel]).
-/// - The rename counter in Pen is `11/24`, so a name stops at
+/// - The rename counter in OpenPencil is `11/24`, so a name stops at
 ///   [renameMaxLength].
 ///
 /// The app keeps no pairing date, so the `PAIRED 12 NOV`, `Paired 12 Nov` and
@@ -94,7 +94,7 @@ class ManageStrapController extends GetxController {
   final DateTime Function() _now;
   final SetupStateService _setupState;
 
-  /// How long one pair-another discovery window stays open. Pen gives no
+  /// How long one pair-another discovery window stays open. OpenPencil gives no
   /// duration; this matches the setup find-strap window.
   final Duration scanWindow;
 
@@ -104,7 +104,7 @@ class ManageStrapController extends GetxController {
   /// `strap.manage-strap.charge-first`.
   static const int updateMinLevel = 30;
 
-  /// The longest strap name, from Pen's `11/24` counter.
+  /// The longest strap name, from OpenPencil's `11/24` counter.
   static const int renameMaxLength = 24;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
@@ -195,7 +195,7 @@ class ManageStrapController extends GetxController {
   /// The clock the page formats against.
   DateTime get now => _now();
 
-  /// The state Pen draws. The first match wins:
+  /// The state OpenPencil draws. The first match wins:
   /// 1. the rename sheet is saving, 2. it failed, 3. it is open,
   /// 4. the forget sheet is open, 5. the pair sheet is open,
   /// 6. the firmware is installing, 7. the install failed, 8. it finished,

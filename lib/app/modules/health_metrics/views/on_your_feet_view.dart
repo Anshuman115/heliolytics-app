@@ -202,7 +202,7 @@ class _HeroSkeleton extends StatelessWidget {
   }
 }
 
-/// The empty card: a dashed bar and the line Pen draws with nothing recorded.
+/// The empty card: a dashed bar and the line OpenPencil draws with nothing recorded.
 class _NoDataCard extends StatelessWidget {
   const _NoDataCard();
 

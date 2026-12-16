@@ -265,7 +265,7 @@ class _Choice extends StatelessWidget {
 
 /// The compact check-in row an answer older than 90 minutes turns into.
 class TodayCheckInDone extends StatelessWidget {
-  /// The answered row's opacity in Pen.
+  /// The answered row's opacity in OpenPencil.
   static const double dimmedOpacity = 0.55;
 
   const TodayCheckInDone({
@@ -284,7 +284,7 @@ class TodayCheckInDone extends StatelessWidget {
         ? ''
         : '${TodayCheckInCopy.scaleLabel(score!)}'
               '${answeredAt == null ? '' : ' · ${TodayCheckInCopy.clock(answeredAt!)}'}';
-    // Pen dims the answered row to 55 %.
+    // OpenPencil dims the answered row to 55 %.
     return Opacity(
       opacity: dimmedOpacity,
       child: TodayCard(

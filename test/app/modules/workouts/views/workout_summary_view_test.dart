@@ -264,7 +264,7 @@ void main() {
   testWidgets('a missing note draws no handwritten line', (tester) async {
     await _pump(
       tester,
-      WorkoutSummaryScene(WorkoutSummaryHarness(detail: penRun())),
+      WorkoutSummaryScene(WorkoutSummaryHarness(detail: openPencilRun())),
     );
 
     expect(find.text('negative split'), findsNothing);

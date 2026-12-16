@@ -39,7 +39,7 @@ const BandAlertsReadiness readyGates = BandAlertsReadiness(
 /// Every gate closed.
 const BandAlertsReadiness noGates = BandAlertsReadiness();
 
-/// One gate closed: the notification permission (Pen 06 draws 3 of 4).
+/// One gate closed: the notification permission (OpenPencil 06 draws 3 of 4).
 const BandAlertsReadiness oneGateMissing = BandAlertsReadiness(
   notificationListenerGranted: true,
   phoneStateGranted: true,

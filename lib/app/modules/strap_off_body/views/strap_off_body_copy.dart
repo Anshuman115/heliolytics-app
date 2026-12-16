@@ -36,7 +36,7 @@ abstract final class StrapOffBodyCopy {
   static const String putItBackOn = 'Put it back on.';
   static const String now = 'now';
 
-  /// `on wrist \u00b7 07:12`; Pen draws the plain words when no time is known.
+  /// `on wrist \u00b7 07:12`; OpenPencil draws the plain words when no time is known.
   static String onWristChip(String? time) =>
       time == null ? 'on wrist' : 'on wrist \u00b7 $time';
 

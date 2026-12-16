@@ -26,8 +26,8 @@ class MockStrapUploadQueueService extends Mock
     with _ServiceLifecycle
     implements StrapUploadQueueService {}
 
-/// The three nights Pen draws, newest first, 5.3 MB in all.
-const List<UploadQueueNight> penNights = [
+/// The three nights OpenPencil draws, newest first, 5.3 MB in all.
+const List<UploadQueueNight> openPencilNights = [
   UploadQueueNight(
     date: '2026-11-29',
     kinds: ['sleep', 'hr', 'steps'],
@@ -46,7 +46,7 @@ const List<UploadQueueNight> penNights = [
 ];
 
 /// The last seven nights ending Monday 30 November, all on the server.
-const List<UploadQueueDay> penWeek = [
+const List<UploadQueueDay> openPencilWeek = [
   UploadQueueDay(date: '2026-11-24', sent: true),
   UploadQueueDay(date: '2026-11-25', sent: true),
   UploadQueueDay(date: '2026-11-26', sent: true),
@@ -56,14 +56,14 @@ const List<UploadQueueDay> penWeek = [
   UploadQueueDay(date: '2026-11-30', sent: true),
 ];
 
-StrapUploadQueue penQueue({
+StrapUploadQueue openPencilQueue({
   bool wifiOnly = true,
   bool uploadAfterSync = true,
   UploadConnection connection = UploadConnection.wifi,
-  List<UploadQueueNight> nights = penNights,
+  List<UploadQueueNight> nights = openPencilNights,
 }) => StrapUploadQueue(
   nights: nights,
-  lastNights: penWeek,
+  lastNights: openPencilWeek,
   wifiOnly: wifiOnly,
   uploadAfterSync: uploadAfterSync,
   connection: connection,
@@ -107,7 +107,7 @@ class UploadQueueFixture {
     this.fixturesAvailable = true,
   }) : summaryRx = Rx<PendingUploadSummary>(summary),
        runRx = Rx<SyncRunSnapshot>(run),
-       queueValue = queue ?? penQueue() {
+       queueValue = queue ?? openPencilQueue() {
     when(() => sync.pendingSummary).thenReturn(summaryRx);
     when(() => sync.run).thenReturn(runRx);
     when(() => sync.kinds).thenReturn(kindsRx);

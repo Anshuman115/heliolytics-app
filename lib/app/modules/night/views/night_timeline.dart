@@ -121,7 +121,7 @@ class _Clocks extends StatelessWidget {
 
   final List<DateTime> times;
 
-  /// Pen places the two middle labels at these fractions of the row, not at
+  /// OpenPencil places the two middle labels at these fractions of the row, not at
   /// the data's thirds, so the row keeps its rhythm for every night.
   static const double _second = 86.5;
   static const double _third = 171.5;

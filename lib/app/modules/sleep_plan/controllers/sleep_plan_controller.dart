@@ -19,11 +19,11 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The sleep plan states Pen draws, in priority order.
+/// The sleep plan states OpenPencil draws, in priority order.
 enum SleepPlanPageState {
   loading,
 
-  /// No plan and no saved copy. Pen draws no frame for it.
+  /// No plan and no saved copy. OpenPencil draws no frame for it.
   failed,
 
   /// The plan came from the phone's saved copy, so edits wait.
@@ -182,7 +182,7 @@ class SleepPlanController extends GetxController {
     await Future.wait([notesFuture, profileFuture, historyFuture, alarmFuture]);
   }
 
-  /// The page state Pen names.
+  /// The page state OpenPencil names.
   SleepPlanPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:

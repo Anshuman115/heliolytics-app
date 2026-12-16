@@ -19,7 +19,7 @@ void main() {
     ),
   });
 
-  penCaptureTests('icon-button', {
+  openPencilCaptureTests('icon-button', {
     'style-card': () => const TdIconButton(icon: TdIcons.chevronLeft),
     'style-ink': () => const TdIconButton(
       icon: TdIcons.chevronsUpDown,

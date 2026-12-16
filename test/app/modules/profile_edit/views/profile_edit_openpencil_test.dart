@@ -9,7 +9,7 @@ import '../../../core/support/screen_harness.dart';
 import '../profile_edit_test_support.dart';
 
 Widget _screen(ProfileEditState state) {
-  ProfileEditPenFixture().put(state);
+  ProfileEditOpenPencilFixture().put(state);
   return const ProfileEditView();
 }
 

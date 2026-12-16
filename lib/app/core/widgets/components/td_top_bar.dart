@@ -6,7 +6,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
-/// The ten Top bar layouts Pen draws.
+/// The ten Top bar layouts OpenPencil draws.
 enum TopBarKind {
   tab,
   today,

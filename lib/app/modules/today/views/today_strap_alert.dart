@@ -27,12 +27,12 @@ IconData strapAlertIcon(StrapAlertState state) => switch (state) {
 /// Today › Strap alert: the day's newest strap alert under the hero, with the
 /// rest behind the all alerts sheet.
 ///
-/// Pen draws no loading or failed frame for the row, so it draws nothing until
+/// OpenPencil draws no loading or failed frame for the row, so it draws nothing until
 /// the day has loaded.
 class StrapAlertCard extends StatelessWidget {
   const StrapAlertCard({super.key, required this.controller});
 
-  /// The row's height in Pen's frames.
+  /// The row's height in OpenPencil's frames.
   static const double height = 54;
 
   /// The 34 px icon tile.
@@ -188,7 +188,7 @@ class StrapAlertSheetLayer extends StatelessWidget {
 class _AllAlertsSheet extends StatelessWidget {
   const _AllAlertsSheet({required this.controller, this.onOpenAlert});
 
-  /// The sheet's height in Pen's frame.
+  /// The sheet's height in OpenPencil's frame.
   static const double _height = 300;
 
   /// The head row's height.
@@ -306,7 +306,7 @@ class _AllAlertsSheet extends StatelessWidget {
 class _AlertRow extends StatelessWidget {
   const _AlertRow({required this.alert, required this.onTap});
 
-  /// The row's height in Pen's sheet.
+  /// The row's height in OpenPencil's sheet.
   static const double _height = 53;
 
   /// The 30 px icon tile.

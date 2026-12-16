@@ -818,17 +818,17 @@ class _Actions extends StatelessWidget {
   }
 }
 
-/// The toast Pen draws over the saved state. Pen fills this pill `$navon`
+/// The toast OpenPencil draws over the saved state. OpenPencil fills this pill `$navon`
 /// in both modes, but the shared TdToast fills its ink, so dark mode
 /// differs; that difference is reported, not worked around with a one off.
-/// The shared card toast is centred, as Pen draws it.
+/// The shared card toast is centred, as OpenPencil draws it.
 class _SavedToast extends StatelessWidget {
   const _SavedToast();
 
   @override
   Widget build(BuildContext context) {
-    // Pen holds the toast in a 52 px gap under the actions and centres a
-    // 288 px pill in it. The shared card toast is centred, as Pen draws it.
+    // OpenPencil holds the toast in a 52 px gap under the actions and centres a
+    // 288 px pill in it. The shared card toast is centred, as OpenPencil draws it.
     return const Padding(
       padding: EdgeInsets.only(top: TdSize.sp10),
       child: SizedBox(
@@ -851,7 +851,7 @@ class _SavedToast extends StatelessWidget {
   }
 }
 
-/// The hand note at the foot of the page, when Pen draws one.
+/// The hand note at the foot of the page, when OpenPencil draws one.
 class _Note extends StatelessWidget {
   const _Note({required this.controller, required this.state});
 

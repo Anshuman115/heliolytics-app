@@ -113,7 +113,7 @@ void main() {
 
     when(
       () => screen.rewardsService.fetch(),
-    ).thenAnswer((_) async => penRewards());
+    ).thenAnswer((_) async => openPencilRewards());
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
 

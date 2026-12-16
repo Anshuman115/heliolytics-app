@@ -13,7 +13,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 
-/// The Profile edit states Pen draws, named after the frames.
+/// The Profile edit states OpenPencil draws, named after the frames.
 enum ProfileEditState {
   filled,
   empty,
@@ -154,12 +154,12 @@ class ProfileEditController extends GetxController {
   /// The initials the hero avatar draws; `?` when the name is empty.
   String get avatarInitials => initials(name.value);
 
-  /// The page state Pen names.
+  /// The page state OpenPencil names.
   ///
   /// Priority: the failed read, the saved copy, the save report (saving,
   /// cloud save failed, saved), then the first field issue in frame order
   /// (name, birth date, height, weight), then the empty form, then the filled
-  /// form. Pen draws no loading frame, so a read in flight shows the form.
+  /// form. OpenPencil draws no loading frame, so a read in flight shows the form.
   ProfileEditState get state {
     switch (loadStatus.value) {
       case LoadStatus.failed:

@@ -12,7 +12,7 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 
-/// A sans line at one of Pen's sizes.
+/// A sans line at one of OpenPencil's sizes.
 TextStyle todaySans({
   required double size,
   required Color color,
@@ -28,7 +28,7 @@ TextStyle todaySans({
   height: height,
 );
 
-/// Pen's big number: the display size, bold, with the tight tracking and the
+/// OpenPencil's big number: the display size, bold, with the tight tracking and the
 /// 0.9 line height the frames draw.
 Widget todayHeroNumber(String text, {double size = TdSize.fsDisplaySm}) {
   return Builder(
@@ -223,7 +223,7 @@ class TodayEmptyDots extends StatelessWidget {
   );
 }
 
-/// The stage blocks of a night, in Pen's light, rem, deep, awake order.
+/// The stage blocks of a night, in OpenPencil's light, rem, deep, awake order.
 class TodayStageStrip extends StatelessWidget {
   const TodayStageStrip({super.key, required this.session, this.small = false});
 
@@ -329,7 +329,7 @@ class TodayActivityRow extends StatelessWidget {
     );
   }
 
-  /// Pen draws footprints for runs and walks and a bike for rides.
+  /// OpenPencil draws footprints for runs and walks and a bike for rides.
   static IconData _icon(String sportName) {
     final name = sportName.toLowerCase();
     const rides = ['ride', 'bike', 'cycl', 'spin'];

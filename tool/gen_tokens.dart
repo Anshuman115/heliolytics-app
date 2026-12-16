@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-// Generates typed Dart design tokens from the committed Pen token export.
+// Generates typed Dart design tokens from the committed OpenPencil token export.
 //
 // Run from the package root with `fvm dart run tool/gen_tokens.dart`.
 // The generated file is committed; never edit it by hand.
@@ -41,7 +41,7 @@ void main() {
   stdout.writeln('Wrote $outputPath');
 }
 
-/// Builds the contents of the generated token file from a Pen token export.
+/// Builds the contents of the generated token file from an OpenPencil token export.
 ///
 /// Kept pure so tests can check that regenerating produces the same text.
 String generateTokens(Map<String, dynamic> tokens) {
@@ -77,7 +77,7 @@ String generateTokens(Map<String, dynamic> tokens) {
     ..writeln()
     ..writeln("import 'package:flutter/material.dart';")
     ..writeln()
-    ..writeln('/// Pen number tokens: font sizes, radii, spacing, tracking.')
+    ..writeln('/// OpenPencil number tokens: font sizes, radii, spacing, tracking.')
     ..writeln('abstract final class TdSize {');
 
   for (final name in numberNames) {
@@ -89,7 +89,7 @@ String generateTokens(Map<String, dynamic> tokens) {
   buffer
     ..writeln('}')
     ..writeln()
-    ..writeln('/// Pen font weights.')
+    ..writeln('/// OpenPencil font weights.')
     ..writeln('abstract final class TdWeight {');
 
   for (final name in weightNames) {
@@ -101,7 +101,7 @@ String generateTokens(Map<String, dynamic> tokens) {
   buffer
     ..writeln('}')
     ..writeln()
-    ..writeln('/// Pen string tokens: font family names and raw weight values.')
+    ..writeln('/// OpenPencil string tokens: font family names and raw weight values.')
     ..writeln('abstract final class TdFont {');
 
   for (final name in fontNames) {
@@ -126,7 +126,7 @@ String generateTokens(Map<String, dynamic> tokens) {
     ..writeln('}')
     ..writeln()
     ..writeln(
-      '/// Pen colour tokens for one mode and day state. Attach to ThemeData',
+      '/// OpenPencil colour tokens for one mode and day state. Attach to ThemeData',
     )
     ..writeln('/// through [ThemeExtension].')
     ..writeln('@immutable')
@@ -221,7 +221,7 @@ String generateTokens(Map<String, dynamic> tokens) {
 ///
 /// A value may be a single colour or a list of themed values. The most
 /// specific matching entry wins; an entry without an axis applies to every
-/// value of that axis. The Pen state `good` is the app's `on`.
+/// value of that axis. The OpenPencil state `good` is the app's `on`.
 Map<String, String> resolveColors(
   Map<String, dynamic> variables,
   List<String> colorNames,
@@ -263,8 +263,8 @@ Map<String, String> resolveColors(
   return resolved;
 }
 
-String camelName(String penName) {
-  final parts = penName.split('-');
+String camelName(String openPencilName) {
+  final parts = openPencilName.split('-');
   final buffer = StringBuffer(parts.first);
   for (final part in parts.skip(1)) {
     if (part.isEmpty) continue;
@@ -300,7 +300,7 @@ String _hex(String value) {
   return hex;
 }
 
-String _stateName(String penState) => penState == 'good' ? 'on' : penState;
+String _stateName(String openPencilState) => openPencilState == 'good' ? 'on' : openPencilState;
 
 String _capitalize(String value) =>
     value.isEmpty ? value : value[0].toUpperCase() + value.substring(1);

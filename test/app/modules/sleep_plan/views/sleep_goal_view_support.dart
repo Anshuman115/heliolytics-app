@@ -20,7 +20,7 @@ const GoalLimits goalLimits = GoalLimits(
   activeKcal: GoalLimit(min: 100, max: 2000, step: 50),
 );
 
-/// The goals Pen's sheet draws: a stored 8 h sleep goal and the other four
+/// The goals OpenPencil's sheet draws: a stored 8 h sleep goal and the other four
 /// stored too, so Save can send the full set.
 Goals goalFixture({int? sleepMin = 480}) => Goals(
   limits: goalLimits,
@@ -57,13 +57,13 @@ class SleepGoalFixture {
     this.phoneCopy = false,
   });
 
-  /// Pen's wheels: 8 h over a 7 h 30 m need.
+  /// OpenPencil's wheels: 8 h over a 7 h 30 m need.
   factory SleepGoalFixture.wheels() => SleepGoalFixture._();
 
-  /// Pen's need-from-age view.
+  /// OpenPencil's need-from-age view.
   factory SleepGoalFixture.needFromAge() => SleepGoalFixture._(openNeed: true);
 
-  /// Pen's save failure.
+  /// OpenPencil's save failure.
   factory SleepGoalFixture.failed() => SleepGoalFixture._(failed: true);
 
   /// The save in flight, with the wheels still drawn and Save disabled.

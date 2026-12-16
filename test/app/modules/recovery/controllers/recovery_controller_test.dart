@@ -103,7 +103,7 @@ void main() {
   RecoveryController newController() =>
       RecoveryController(service, notes: notes, dayKey: _dayKey);
 
-  group('Pen states', () {
+  group('OpenPencil states', () {
     test('both: our score and the strap estimate are shown apart', () async {
       when(() => service.fetchDay(_dayKey)).thenAnswer((_) async => _day());
       final controller = newController();
@@ -411,7 +411,7 @@ void main() {
     ]);
   });
 
-  test('held-back chips come in Pen order whatever order is served', () async {
+  test('held-back chips come in OpenPencil order whatever order is served', () async {
     when(() => service.fetchDay(_dayKey)).thenAnswer(
       (_) async => _day(
         contributors: const [

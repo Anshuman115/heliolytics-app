@@ -18,7 +18,7 @@ class BackupRestoreList extends StatelessWidget {
 
   final BackupController controller;
 
-  /// Pen draws four copies and the file entry.
+  /// OpenPencil draws four copies and the file entry.
   static const int listedCopies = 4;
 
   @override

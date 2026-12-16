@@ -33,11 +33,11 @@ Future<void> _pump(
 }
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {
-    testWidgets('the about state shows the Pen texts and parts', (
+    testWidgets('the about state shows the OpenPencil texts and parts', (
       tester,
     ) async {
       final controller = await AboutFixture().loaded();

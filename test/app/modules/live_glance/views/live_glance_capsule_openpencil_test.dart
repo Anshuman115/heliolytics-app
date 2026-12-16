@@ -43,7 +43,7 @@ LiveGlanceFixture _glance({
 
 void main() {
   screenCaptureTests('workouts/live-glance', {
-    // Pen 00 is the Temp month row above a recording capsule.
+    // OpenPencil 00 is the Temp month row above a recording capsule.
     '00-capsule-above-tab-bar': () {
       _mount(_glance());
       metricControllerSync(
@@ -52,7 +52,7 @@ void main() {
       );
       return const TrendsView();
     },
-    // Pen 03 is the You page above a paused capsule.
+    // OpenPencil 03 is the You page above a paused capsule.
     '03-capsule-paused': () {
       _mount(
         _glance(
@@ -65,7 +65,7 @@ void main() {
       YouFixture.loaded(syncedAgo: const Duration(minutes: 12)).put();
       return const YouView();
     },
-    // Pen 04 is the Temp day row above the still question.
+    // OpenPencil 04 is the Temp day row above the still question.
     '04-capsule-stop-question': () {
       _mount(_glance(asksStill: true));
       metricControllerSync(metric: TrendsMetric.temp, period: TrendPeriod.day);

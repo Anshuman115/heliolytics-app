@@ -18,7 +18,7 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The states Pen draws for one workout (`day-details/activity`).
+/// The states OpenPencil draws for one workout (`day-details/activity`).
 enum ActivityState {
   loading,
   error,
@@ -160,7 +160,7 @@ class ActivityController extends GetxController {
     }
   }
 
-  /// The page state Pen names, from the loaded data.
+  /// The page state OpenPencil names, from the loaded data.
   ActivityState get state {
     switch (status.value) {
       case LoadStatus.loading:
@@ -248,7 +248,7 @@ class ActivityController extends GetxController {
   bool get hasKeyStats =>
       maxHr != null || minHr != null || calories != null || steps != null;
 
-  /// The four key stat tiles in Pen order. A missing value draws as a dash
+  /// The four key stat tiles in OpenPencil order. A missing value draws as a dash
   /// with no unit line.
   List<ActivityStat> get stats => [
     ActivityStat(
@@ -309,7 +309,7 @@ class ActivityController extends GetxController {
       instant == null ? _dash : _paddedClock.format(istWallClock(instant));
 
   /// Zone lower bounds for the workout's max heart rate, from the app's
-  /// rest-plus-five zone model. Pen draws six tiles.
+  /// rest-plus-five zone model. OpenPencil draws six tiles.
   List<int> _zoneBounds() {
     final max = maxHr;
     final reference = (max == null || max <= 0) ? defaultMaxHrFallback : max;

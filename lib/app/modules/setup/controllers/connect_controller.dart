@@ -6,7 +6,7 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 
-/// The Connect states drawn in Pen.
+/// The Connect states drawn in OpenPencil.
 enum ConnectState { connecting, authenticating, retrying, failed, connected }
 
 /// Setup step 4, second half: connect to the strap picked in the scan.

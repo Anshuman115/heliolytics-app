@@ -176,7 +176,7 @@ void main() {
       expect(c.aboutYouState, AboutYouState.empty);
     });
 
-    test('a failed local save is recorded without a Pen state', () async {
+    test('a failed local save is recorded without an OpenPencil state', () async {
       when(
         () => setup.saveProfile(any()),
       ).thenAnswer((_) async => throw Exception('disk'));

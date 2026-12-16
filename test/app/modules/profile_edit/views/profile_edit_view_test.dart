@@ -112,7 +112,7 @@ void main() {
     expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isTrue);
   });
 
-  testWidgets('each field issue draws its Pen message', (tester) async {
+  testWidgets('each field issue draws its OpenPencil message', (tester) async {
     final controller = await _pump(tester, ProfileEditFixture.filled());
 
     controller.setName('a' * 101);
@@ -193,7 +193,7 @@ void main() {
     expect(find.text(ProfileEditCopy.savedToast), findsNothing);
   });
 
-  testWidgets('a successful save draws the Pen toast', (tester) async {
+  testWidgets('a successful save draws the OpenPencil toast', (tester) async {
     await _pump(tester, ProfileEditFixture.filled());
 
     await tester.tap(find.text(ProfileEditCopy.save));

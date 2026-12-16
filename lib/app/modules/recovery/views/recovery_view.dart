@@ -19,7 +19,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 class RecoveryView extends GetView<RecoveryController> {
   const RecoveryView({super.key, this.showStrap = true});
 
-  /// Whether the Strap's read block is part of the page. The Pen frames of
+  /// Whether the Strap's read block is part of the page. The OpenPencil frames of
   /// `day-details/t3-recovery` crop the block out, so their captures pass
   /// false; the running screen keeps the block.
   final bool showStrap;
@@ -313,7 +313,7 @@ class _HeroCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Pen centres the font's natural line inside the 86 px line
+              // OpenPencil centres the font's natural line inside the 86 px line
               // box; Flutter would scale it, so keep natural metrics and
               // centre them in the box here.
               SizedBox(
@@ -874,7 +874,7 @@ class _StatusCard extends StatelessWidget {
 
   final String text;
 
-  /// The contributors holding the day back, in Pen order; empty draws none.
+  /// The contributors holding the day back, in OpenPencil order; empty draws none.
   final List<String> flags;
 
   @override
@@ -1090,7 +1090,7 @@ class _DashedRow extends StatelessWidget {
   }
 }
 
-/// A state note line under a card, right aligned as in Pen.
+/// A state note line under a card, right aligned as in OpenPencil.
 class _HandNoteRow extends StatelessWidget {
   const _HandNoteRow(this.text);
 

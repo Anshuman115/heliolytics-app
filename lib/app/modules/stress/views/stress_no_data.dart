@@ -11,7 +11,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/stress/controllers/stress_controller.dart';
 import 'package:heliolytics/app/modules/stress/views/stress_copy.dart';
 
-/// The empty day: the Pen's 10 x 3 outlined dots, the day's date and a sync
+/// The empty day: the OpenPencil's 10 x 3 outlined dots, the day's date and a sync
 /// button.
 class StressNoData extends StatelessWidget {
   const StressNoData({super.key, required this.controller});

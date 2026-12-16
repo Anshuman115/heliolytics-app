@@ -14,12 +14,12 @@ import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
-/// Pen chart geometry for the Sleep ranges. The token set has no chart sizes.
+/// OpenPencil chart geometry for the Sleep ranges. The token set has no chart sizes.
 const double _weekChartHeight = 110;
 const double _monthChartHeight = 110;
 const double _sixMonthChartHeight = 130;
 
-/// The height the Pen gives a hand note line, kept when the server has no
+/// The height the OpenPencil gives a hand note line, kept when the server has no
 /// line so the timeline or chart below stays in place.
 const double _noteSpace = 28;
 
@@ -32,7 +32,7 @@ const double _sleepGoodMin = 60;
 const double _sleepLowMax = 35;
 const double _sixMonthGoodMin = 70;
 
-/// Pen day-timeline heights.
+/// OpenPencil day-timeline heights.
 const double _stripHeight = 26;
 const double _partialStripHeight = 24;
 const double _lightStripHeight = 9;

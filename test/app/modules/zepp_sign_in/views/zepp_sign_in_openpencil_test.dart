@@ -33,7 +33,7 @@ Widget _page() {
 }
 
 Widget _authKey(AuthKeyPageState state) {
-  AuthKeyPenFixture().put(state).zeppSignInAvailable.value = true;
+  AuthKeyOpenPencilFixture().put(state).zeppSignInAvailable.value = true;
   return _still(const AuthKeySettingsView());
 }
 
@@ -44,7 +44,7 @@ Widget _setupGate() {
   return _still(const AuthKeyView());
 }
 
-/// Types Pen's ten-dot password, then puts the controller in [apply]'s state.
+/// Types OpenPencil's ten-dot password, then puts the controller in [apply]'s state.
 Future<void> _state(
   WidgetTester tester,
   void Function(ZeppSignInController controller) apply,

@@ -160,7 +160,7 @@ void main() {
   tearDown(resetGetx);
 
   testWidgets('a Push day draws the good morning page', (tester) async {
-    await _pump(tester, penGoodMorning());
+    await _pump(tester, openPencilGoodMorning());
 
     expect(find.text('Mon 30 Nov'), findsOneWidget);
     expect(find.text('84%'), findsOneWidget);
@@ -193,7 +193,7 @@ void main() {
   });
 
   testWidgets('a Rest day draws the off morning page', (tester) async {
-    await _pump(tester, penOffMorning(), dayState: TdDayState.off);
+    await _pump(tester, openPencilOffMorning(), dayState: TdDayState.off);
 
     expect(find.text('61%'), findsOneWidget);
     expect(find.text('28'), findsOneWidget);
@@ -217,7 +217,7 @@ void main() {
   });
 
   testWidgets('a Train day draws the moderate page', (tester) async {
-    await _pump(tester, penModerate());
+    await _pump(tester, openPencilModerate());
 
     expect(find.text('72'), findsOneWidget);
     expect(find.text('Train'), findsOneWidget);
@@ -252,7 +252,7 @@ void main() {
   testWidgets('a failed load draws the error and last good day cards', (
     tester,
   ) async {
-    await _pump(tester, penFailedToLoad());
+    await _pump(tester, openPencilFailedToLoad());
 
     expect(find.text('Offline'), findsOneWidget);
     expect(find.text("Couldn't load today"), findsOneWidget);
@@ -270,7 +270,7 @@ void main() {
   testWidgets('a refused key says so instead of offline', (tester) async {
     await _pump(
       tester,
-      penFailedToLoad()..failureType = ApiFailureType.unauthorized,
+      openPencilFailedToLoad()..failureType = ApiFailureType.unauthorized,
     );
 
     expect(find.text('Refused'), findsOneWidget);
@@ -288,7 +288,7 @@ void main() {
   testWidgets('a missing Cloud API draws the strip over the saved day', (
     tester,
   ) async {
-    final fixture = penCloudApiNotSet();
+    final fixture = openPencilCloudApiNotSet();
     await _pump(tester, fixture);
 
     expect(find.text('Cloud API not set'), findsOneWidget);
@@ -310,7 +310,7 @@ void main() {
     var opened = false;
     await _pump(
       tester,
-      penCloudApiNotSet(),
+      openPencilCloudApiNotSet(),
       onOpenSettings: () => opened = true,
     );
 
@@ -324,7 +324,7 @@ void main() {
     var opened = false;
     await _pump(
       tester,
-      penFailedToLoad(),
+      openPencilFailedToLoad(),
       onOpenSettings: () => opened = true,
     );
 
@@ -340,7 +340,7 @@ void main() {
     var opened = false;
     await _pump(
       tester,
-      penNoActivities(),
+      openPencilNoActivities(),
       onOpenActivity: () => opened = true,
     );
 
@@ -365,7 +365,7 @@ void main() {
   });
 
   testWidgets('a saved copy shows Offline in the top bar', (tester) async {
-    await _pump(tester, penGoodMorning()..offline = true);
+    await _pump(tester, openPencilGoodMorning()..offline = true);
 
     expect(find.text('Offline'), findsNWidgets(2));
     expect(find.text('84%'), findsNothing);
@@ -392,7 +392,7 @@ void main() {
   });
 
   testWidgets('the wind down counts down to lights out', (tester) async {
-    await _pump(tester, penEveningWindDownSoon());
+    await _pump(tester, openPencilEveningWindDownSoon());
 
     expect(find.text('WIND DOWN'), findsOneWidget);
     expect(find.text('35'), findsOneWidget);
@@ -411,7 +411,7 @@ void main() {
   testWidgets('lights out draws the wind down now and the debt', (
     tester,
   ) async {
-    await _pump(tester, penEveningWindDownNow());
+    await _pump(tester, openPencilEveningWindDownNow());
 
     expect(find.text('Wind down'), findsOneWidget);
     expect(find.text('Now'), findsOneWidget);
@@ -431,7 +431,7 @@ void main() {
   testWidgets('the evening loading frame draws its skeleton and plan entry', (
     tester,
   ) async {
-    await _pump(tester, penEveningLoading());
+    await _pump(tester, openPencilEveningLoading());
 
     expect(find.text('EVENING'), findsOneWidget);
     expect(find.text('Getting tonight ready'), findsOneWidget);
@@ -443,7 +443,7 @@ void main() {
   });
 
   testWidgets('the evening failed frame notices and retries', (tester) async {
-    final fixture = penEveningFailedToLoad();
+    final fixture = openPencilEveningFailedToLoad();
     await _pump(tester, fixture);
 
     expect(find.text('Evening unavailable'), findsOneWidget);
@@ -459,7 +459,7 @@ void main() {
   });
 
   testWidgets('the evening no-data frame offers the plan', (tester) async {
-    await _pump(tester, penEveningNoData());
+    await _pump(tester, openPencilEveningNoData());
 
     expect(find.text('EVENING'), findsOneWidget);
     expect(find.text('Quiet tonight'), findsOneWidget);
@@ -470,7 +470,7 @@ void main() {
   });
 
   testWidgets('the evening offline frame shows the saved plan', (tester) async {
-    await _pump(tester, penEveningOffline());
+    await _pump(tester, openPencilEveningOffline());
 
     expect(find.text('Offline'), findsOneWidget);
     expect(find.text('Last plan on this phone.'), findsOneWidget);
@@ -482,7 +482,7 @@ void main() {
   });
 
   testWidgets('the evening plan pill opens the sleep plan', (tester) async {
-    await _pumpRouted(tester, penEveningWindDownSoon());
+    await _pumpRouted(tester, openPencilEveningWindDownSoon());
 
     await tester.tap(find.text('Plan'));
     await tester.pumpAndSettle();
@@ -493,7 +493,7 @@ void main() {
   testWidgets('the empty evening plan entry opens the sleep plan', (
     tester,
   ) async {
-    await _pumpRouted(tester, penEveningNoData());
+    await _pumpRouted(tester, openPencilEveningNoData());
 
     await tester.tap(find.text('Plan'));
     await tester.pumpAndSettle();
@@ -504,7 +504,7 @@ void main() {
   testWidgets('the evening skeleton plan entry opens the sleep plan', (
     tester,
   ) async {
-    await _pumpRouted(tester, penEveningLoading());
+    await _pumpRouted(tester, openPencilEveningLoading());
 
     await tester.tap(find.text('Plan'));
     await tester.pumpAndSettle();
@@ -513,7 +513,7 @@ void main() {
   });
 
   testWidgets('the offline plan action opens the sleep plan', (tester) async {
-    await _pumpRouted(tester, penEveningOffline());
+    await _pumpRouted(tester, openPencilEveningOffline());
 
     await tester.tap(find.text('Plan'));
     await tester.pumpAndSettle();
@@ -524,7 +524,7 @@ void main() {
   testWidgets('a low strap draws the battery notice over the day', (
     tester,
   ) async {
-    await _pump(tester, penBatteryLow());
+    await _pump(tester, openPencilBatteryLow());
 
     expect(find.text('Battery low'), findsOneWidget);
     expect(find.text('15% on the strap.'), findsOneWidget);
@@ -534,7 +534,7 @@ void main() {
   });
 
   testWidgets('the offline notice retries the load', (tester) async {
-    final fixture = penOffline();
+    final fixture = openPencilOffline();
     await _pump(tester, fixture);
 
     expect(find.text('Offline'), findsNWidgets(2));
@@ -550,7 +550,7 @@ void main() {
   testWidgets('an empty day draws the sync card and its preview', (
     tester,
   ) async {
-    await _pump(tester, penNoData());
+    await _pump(tester, openPencilNoData());
 
     expect(find.text('Mon 30 Nov'), findsOneWidget);
     expect(find.text('—'), findsOneWidget);
@@ -570,7 +570,7 @@ void main() {
   testWidgets('a learning baseline draws the nights and the chip', (
     tester,
   ) async {
-    await _pump(tester, penBaselineLearning());
+    await _pump(tester, openPencilBaselineLearning());
 
     expect(find.text('3 of 14'), findsOneWidget);
     expect(find.text('Learning'), findsOneWidget);
@@ -584,7 +584,7 @@ void main() {
   testWidgets('a withheld score draws the placeholder and the chip', (
     tester,
   ) async {
-    await _pump(tester, penNoReadiness());
+    await _pump(tester, openPencilNoReadiness());
 
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('No score'), findsOneWidget);
@@ -596,7 +596,7 @@ void main() {
   });
 
   testWidgets('the dark mode draws the same page', (tester) async {
-    await _pump(tester, penGoodMorning(), mode: TdMode.dark);
+    await _pump(tester, openPencilGoodMorning(), mode: TdMode.dark);
 
     expect(find.text('84'), findsOneWidget);
     expect(find.text('Push'), findsOneWidget);
@@ -609,7 +609,7 @@ void main() {
   testWidgets('before 05:00 a missing night is not yet, not unworn', (
     tester,
   ) async {
-    await _pump(tester, penNoSleep()..now = istAt(2, 50));
+    await _pump(tester, openPencilNoSleep()..now = istAt(2, 50));
 
     expect(find.text('Not yet'), findsOneWidget);
     expect(find.text('Shows after you wake'), findsOneWidget);
@@ -621,7 +621,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      penNoSleep()
+      openPencilNoSleep()
         ..now = istAt(9, 40)
         ..lastSyncedAt = istAt(2, 30),
     );
@@ -633,7 +633,7 @@ void main() {
   testWidgets('a night without a session says so on the sleep card', (
     tester,
   ) async {
-    await _pump(tester, penNoSleep());
+    await _pump(tester, openPencilNoSleep());
 
     expect(find.text('\u2014'), findsOneWidget);
     expect(find.text('Not worn'), findsOneWidget);
@@ -644,7 +644,7 @@ void main() {
   });
 
   testWidgets('a day without a workout offers to add one', (tester) async {
-    await _pump(tester, penNoActivities());
+    await _pump(tester, openPencilNoActivities());
 
     expect(find.text('DAY'), findsOneWidget);
     expect(find.text('No activities'), findsOneWidget);
@@ -657,7 +657,7 @@ void main() {
   testWidgets('missing overnight readings are counted on the hero and body', (
     tester,
   ) async {
-    await _pump(tester, penPartialSignals());
+    await _pump(tester, openPencilPartialSignals());
 
     expect(find.text('3 signals'), findsOneWidget);
     expect(find.text('74'), findsOneWidget);
@@ -673,7 +673,7 @@ void main() {
   testWidgets('a stale day says how old it is and drops the stress strip', (
     tester,
   ) async {
-    await _pump(tester, penStale());
+    await _pump(tester, openPencilStale());
 
     expect(find.text('2d ago'), findsOneWidget);
     expect(find.text('Not synced 2 days'), findsOneWidget);
@@ -691,7 +691,7 @@ void main() {
   testWidgets('a past day offers a way back to today and says ACTIVITIES', (
     tester,
   ) async {
-    await _pump(tester, penPastDay());
+    await _pump(tester, openPencilPastDay());
 
     expect(find.text('Sat 28 Nov'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
@@ -708,7 +708,7 @@ void main() {
   });
 
   testWidgets('the calendar sheet closes with Done', (tester) async {
-    await _pump(tester, penCalendarSheet());
+    await _pump(tester, openPencilCalendarSheet());
 
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('31'), findsOneWidget);
@@ -723,7 +723,7 @@ void main() {
   });
 
   testWidgets('the Bluetooth dialog closes with Later', (tester) async {
-    await _pump(tester, penBluetoothOff());
+    await _pump(tester, openPencilBluetoothOff());
 
     expect(find.text('Bluetooth is off'), findsOneWidget);
     expect(find.text('Turn on Bluetooth to sync.'), findsOneWidget);
@@ -738,7 +738,7 @@ void main() {
   });
 
   testWidgets('the system back closes the calendar sheet', (tester) async {
-    await _pump(tester, penCalendarSheet());
+    await _pump(tester, openPencilCalendarSheet());
 
     expect(find.text('December 2026'), findsOneWidget);
 
@@ -750,7 +750,7 @@ void main() {
   });
 
   testWidgets('the system back closes the Bluetooth dialog', (tester) async {
-    await _pump(tester, penBluetoothOff());
+    await _pump(tester, openPencilBluetoothOff());
 
     expect(find.text('Bluetooth is off'), findsOneWidget);
 
@@ -763,7 +763,7 @@ void main() {
   testWidgets('the body card shows its own skeleton while it loads', (
     tester,
   ) async {
-    await _pump(tester, penBodyLoading());
+    await _pump(tester, openPencilBodyLoading());
 
     expect(find.text('BODY'), findsOneWidget);
     expect(find.text('Loading'), findsOneWidget);
@@ -774,7 +774,7 @@ void main() {
   });
 
   testWidgets('a failed body section offers a retry', (tester) async {
-    await _pump(tester, penBodyError());
+    await _pump(tester, openPencilBodyError());
 
     expect(find.text('BODY'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
@@ -787,7 +787,7 @@ void main() {
   testWidgets('the sleep debt reminder chip opens the wind down page', (
     tester,
   ) async {
-    await _pumpRouted(tester, penEveningWindDownNow());
+    await _pumpRouted(tester, openPencilEveningWindDownNow());
 
     await tester.tap(find.text('Off'));
     await tester.pumpAndSettle();
@@ -796,7 +796,7 @@ void main() {
   });
 
   testWidgets('the low battery notice opens the strap page', (tester) async {
-    await _pumpRouted(tester, penBatteryLow());
+    await _pumpRouted(tester, openPencilBatteryLow());
 
     await tester.tap(find.text('Battery'));
     await tester.pumpAndSettle();
@@ -807,7 +807,7 @@ void main() {
   testWidgets('the recovery hero opens the page for the shown day', (
     tester,
   ) async {
-    await _pumpRouted(tester, penPastDay());
+    await _pumpRouted(tester, openPencilPastDay());
 
     await tester.tap(find.byType(TodayHero));
     await tester.pumpAndSettle();
@@ -816,7 +816,7 @@ void main() {
   });
 
   testWidgets('the body card opens the page for the shown day', (tester) async {
-    await _pumpRouted(tester, penGoodMorning());
+    await _pumpRouted(tester, openPencilGoodMorning());
 
     await tester.ensureVisible(find.byType(TodayBodyCard));
     await tester.pumpAndSettle();
@@ -829,7 +829,7 @@ void main() {
   testWidgets('the ‹ arrow shows the day before; › is inert on today', (
     tester,
   ) async {
-    await _pump(tester, penGoodMorning());
+    await _pump(tester, openPencilGoodMorning());
     final controller = Get.find<TodayController>();
 
     await tester.tap(find.byIcon(TdIcons.chevronRight).first);
@@ -844,7 +844,7 @@ void main() {
   testWidgets('the All metrics row after the cards opens All metrics', (
     tester,
   ) async {
-    await _pumpRouted(tester, penGoodMorning());
+    await _pumpRouted(tester, openPencilGoodMorning());
 
     final row = find.text('All metrics');
     await tester.ensureVisible(row);
@@ -858,7 +858,7 @@ void main() {
   testWidgets('the sleep card opens the night page for the shown day', (
     tester,
   ) async {
-    await _pumpRouted(tester, penGoodMorning());
+    await _pumpRouted(tester, openPencilGoodMorning());
 
     await tester.ensureVisible(find.byType(TodaySleepLoad));
     await tester.pumpAndSettle();
@@ -878,7 +878,7 @@ void main() {
   testWidgets('the stress card opens the page for the shown day', (
     tester,
   ) async {
-    await _pumpRouted(tester, penGoodMorning());
+    await _pumpRouted(tester, openPencilGoodMorning());
 
     await tester.ensureVisible(find.byType(TodayStressCard));
     await tester.pumpAndSettle();
@@ -891,7 +891,7 @@ void main() {
   testWidgets('an activity row opens the page for the shown day', (
     tester,
   ) async {
-    await _pumpRouted(tester, penGoodMorning());
+    await _pumpRouted(tester, openPencilGoodMorning());
 
     await tester.ensureVisible(find.byType(TodayActivityRow).first);
     await tester.pumpAndSettle();
@@ -904,7 +904,7 @@ void main() {
   testWidgets('pinned cards come first and hidden cards stay away', (
     tester,
   ) async {
-    final fixture = penGoodMorning()
+    final fixture = openPencilGoodMorning()
       ..initialLayout = const TodayLayout(
         pinned: [TodayCardId.body],
         hidden: [TodayCardId.stress],
@@ -1012,7 +1012,7 @@ void main() {
   testWidgets('a pull release and a button tap start one sync', (
     tester,
   ) async {
-    final fixture = penStale();
+    final fixture = openPencilStale();
     final pending = Completer<SyncRunOutcome>();
     await _pump(tester, fixture, size: const Size(360, 420));
     when(() => fixture.sync.connect()).thenAnswer((_) => pending.future);
@@ -1108,7 +1108,7 @@ void main() {
     testWidgets('the check-in sits between the hero and the sleep card', (
       tester,
     ) async {
-      final fixture = penGoodMorning()..now = istAt(6, 52);
+      final fixture = openPencilGoodMorning()..now = istAt(6, 52);
       await pumpWithControllers(tester, fixture);
 
       expect(find.byType(TodayCheckInCard), findsOneWidget);
@@ -1123,19 +1123,19 @@ void main() {
     });
 
     testWidgets('no check-in card after noon', (tester) async {
-      final fixture = penGoodMorning()..now = istAt(13, 0);
+      final fixture = openPencilGoodMorning()..now = istAt(13, 0);
       await pumpWithControllers(tester, fixture);
       expect(find.byType(TodayCheckInCard), findsNothing);
     });
 
     testWidgets('no check-in card on a past day', (tester) async {
-      final fixture = penPastDay()..now = istAt(6, 52);
+      final fixture = openPencilPastDay()..now = istAt(6, 52);
       await pumpWithControllers(tester, fixture);
       expect(find.byType(TodayCheckInCard), findsNothing);
     });
 
     testWidgets('the strap alert draws above the check-in', (tester) async {
-      final fixture = penGoodMorning()..now = istAt(6, 52);
+      final fixture = openPencilGoodMorning()..now = istAt(6, 52);
       await pumpWithControllers(
         tester,
         fixture,
@@ -1160,7 +1160,7 @@ void main() {
     });
 
     testWidgets('no alerts draws no strap alert row', (tester) async {
-      final fixture = penGoodMorning()..now = istAt(6, 52);
+      final fixture = openPencilGoodMorning()..now = istAt(6, 52);
       await pumpWithControllers(tester, fixture);
       // The row draws the shield line when the day has no alerts.
       expect(find.text(StrapAlertCopy.noneTitle), findsOneWidget);
@@ -1168,7 +1168,7 @@ void main() {
     });
 
     testWidgets('editing hides both cards', (tester) async {
-      final fixture = penGoodMorning()..now = istAt(6, 52);
+      final fixture = openPencilGoodMorning()..now = istAt(6, 52);
       await pumpWithControllers(
         tester,
         fixture,
@@ -1229,7 +1229,7 @@ void main() {
         clock: clock,
         recording: glanceRecording(clock: clock),
       );
-      await pumpLive(tester, penGoodMorning(), glance);
+      await pumpLive(tester, openPencilGoodMorning(), glance);
 
       expect(find.byType(LiveGlanceHero), findsOneWidget);
       expect(
@@ -1246,7 +1246,7 @@ void main() {
         clock: clock,
         recording: glanceRecording(clock: clock),
       );
-      await pumpLive(tester, penGoodMorning(), glance);
+      await pumpLive(tester, openPencilGoodMorning(), glance);
       expect(find.byType(LiveGlanceHero), findsOneWidget);
 
       glance.recording.value = null;
@@ -1262,7 +1262,7 @@ void main() {
         clock: clock,
         recording: glanceRecording(clock: clock),
       );
-      await pumpLive(tester, penGoodMorning(), glance, editing: true);
+      await pumpLive(tester, openPencilGoodMorning(), glance, editing: true);
 
       expect(find.byType(LiveGlanceHero), findsNothing);
     });
@@ -1273,7 +1273,7 @@ void main() {
         clock: clock,
         recording: glanceRecording(clock: clock),
       );
-      await pumpLive(tester, penEveningWindDownSoon(), glance);
+      await pumpLive(tester, openPencilEveningWindDownSoon(), glance);
 
       expect(find.byType(LiveGlanceHero), findsNothing);
     });
@@ -1301,7 +1301,7 @@ void main() {
     }
 
     TodayFixture sundayEvening() =>
-        penEveningWindDownSoon()
+        openPencilEveningWindDownSoon()
           ..now = istAt(21, 35, day: 29)
           ..initialDayKey = '2026-11-29';
 
@@ -1320,7 +1320,7 @@ void main() {
     testWidgets('a Monday evening draws no Your week', (tester) async {
       await pumpEvening(
         tester,
-        penEveningWindDownSoon()
+        openPencilEveningWindDownSoon()
           ..now = istAt(21, 35, day: 30)
           ..initialDayKey = '2026-11-30',
       );

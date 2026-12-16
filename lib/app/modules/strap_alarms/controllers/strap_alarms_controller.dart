@@ -14,7 +14,7 @@ import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.d
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 
-/// The Alarms states Pen draws, in manifest order.
+/// The Alarms states OpenPencil draws, in manifest order.
 enum StrapAlarmsPageState {
   list,
   addOrEdit,
@@ -129,7 +129,7 @@ class StrapAlarmsController extends GetxController {
     }
   }
 
-  /// The state Pen draws. The first match wins:
+  /// The state OpenPencil draws. The first match wins:
   /// 1. a write is running,
   /// 2. the last write failed,
   /// 3. the delete all confirmation is open,

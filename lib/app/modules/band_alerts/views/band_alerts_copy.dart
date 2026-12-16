@@ -48,11 +48,11 @@ abstract final class BandAlertsCopy {
   static const String onlyChosenAppsBuzz = 'Only chosen apps can buzz';
   static const String everySuggestedAppBuzzes = 'Every suggested app can buzz';
 
-  /// `At least one app`, Pen's words for the rule that one app or calls only
+  /// `At least one app`, OpenPencil's words for the rule that one app or calls only
   /// gives forwarding a target.
   static const String atLeastOneApp = 'At least one app';
 
-  /// The one label the four setup gates take, in Pen's words. The gates
+  /// The one label the four setup gates take, in OpenPencil's words. The gates
   /// follow the service checklist; the last gate reads `Calls only
   /// selected` while calls only is on.
   static String gateLabel(String label, {required bool callsOnly}) {
@@ -63,7 +63,7 @@ abstract final class BandAlertsCopy {
     return callsOnly ? callsOnlySelected : atLeastOneApp;
   }
 
-  /// Pen's four setup gates: every drawn state counts to four, except the
+  /// OpenPencil's four setup gates: every drawn state counts to four, except the
   /// forward-off state, which draws two rows (see the view).
   static const int gateTotal = 4;
 
@@ -71,8 +71,8 @@ abstract final class BandAlertsCopy {
   static String selectedCount(int count) =>
       count == 1 ? '1 selected' : '$count selected';
 
-  /// `2 / 4`, the granted drawn gates over Pen's four gates. The drawn
-  /// rows follow the view's padding of the service checklist to Pen's
+  /// `2 / 4`, the granted drawn gates over OpenPencil's four gates. The drawn
+  /// rows follow the view's padding of the service checklist to OpenPencil's
   /// four, so the count is read from the readiness the page draws: the
   /// three permission gates plus the forwarding target. The forward-off
   /// state draws two rows and counts to two.
@@ -199,7 +199,7 @@ abstract final class BandAlertsCopy {
   static String patternText(VibrationPattern pattern) =>
       pattern.onOffMs.join('/');
 
-  /// `WhatsApp, Telegram, Slack`, the selected suggested apps in Pen order.
+  /// `WhatsApp, Telegram, Slack`, the selected suggested apps in OpenPencil order.
   static String selectedNames(BandAlertsController controller) => controller
       .suggestedPackages
       .where(controller.isSelected)

@@ -13,8 +13,8 @@ const String cloudApiStoredUrl = 'https://api.heliolytics.app';
 const String cloudApiStoredKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
-/// The Pen frames' values: the origin and a key whose mask is `phone.9f2c…`.
-const String cloudApiPenKey =
+/// The OpenPencil frames' values: the origin and a key whose mask is `phone.9f2c…`.
+const String cloudApiOpenPencilKey =
     'phone.9f2c000000000000000000000000000000000000000000000000000000000000';
 
 /// Registers the values mocktail needs for the controller's matchers.
@@ -30,7 +30,7 @@ class MockApiService extends Mock implements ApiService {}
 class MockHealthDataRefreshCoordinator extends Mock
     implements HealthDataRefreshCoordinator {}
 
-/// One Pen frame's worth of Cloud API state over mock services.
+/// One OpenPencil frame's worth of Cloud API state over mock services.
 ///
 /// Build it, call [put], then pump the view. Async work (the load, the probe,
 /// the save) finishes during the harness's `pumpAndSettle`.

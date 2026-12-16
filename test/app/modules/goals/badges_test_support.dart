@@ -22,9 +22,9 @@ Badge badge(
   unit: unit,
 );
 
-/// The eight badges the Pen frames draw: six earned in firsts, two started in
+/// The eight badges the OpenPencil frames draw: six earned in firsts, two started in
 /// milestones, one earned and three locked in streaks.
-Badges penBadges() => Badges(
+Badges openPencilBadges() => Badges(
   badges: [
     badge('activity', earnedAt: DateTime.utc(2026, 9, 1)),
     badge('footprints', earnedAt: DateTime.utc(2026, 9, 2)),

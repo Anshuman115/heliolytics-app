@@ -16,7 +16,7 @@ class DayActivitiesCard extends StatelessWidget {
 
   final DayController controller;
 
-  // Pen draws the empty block 182 px wide; no single token matches.
+  // OpenPencil draws the empty block 182 px wide; no single token matches.
   static const double _emptyWidth = TdSize.sp64 * 2 + TdSize.sp40 + TdSize.sp14;
 
   @override

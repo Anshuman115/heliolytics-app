@@ -89,7 +89,7 @@ class LiveGlanceCapsule extends GetView<LiveGlanceController> {
     _ => _recordingRow(context),
   };
 
-  /// Pen's row padding: top, right, bottom, left.
+  /// OpenPencil's row padding: top, right, bottom, left.
   EdgeInsets _rowPadding(LiveGlanceState state) => switch (state) {
     LiveGlanceState.stillQuestion => const EdgeInsets.fromLTRB(
       TdSize.sp14,
@@ -355,7 +355,7 @@ class _Lines extends StatelessWidget {
 
 /// The 36 high pill the paused and still rows draw.
 ///
-/// The shared pill sizes are shorter than Pen draws here, so this keeps the
+/// The shared pill sizes are shorter than OpenPencil draws here, so this keeps the
 /// height and the 14 px side padding without changing the shared component.
 class _CapsuleButton extends StatelessWidget {
   const _CapsuleButton({

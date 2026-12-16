@@ -5,7 +5,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 
-/// Every word and number format on Health metrics › Time to recover. Pen's
+/// Every word and number format on Health metrics › Time to recover. OpenPencil's
 /// frames for `health-metrics/time-to-recover` carry the text; the controller
 /// carries the numbers and the rules.
 abstract final class TimeToRecoverCopy {
@@ -98,7 +98,7 @@ abstract final class TimeToRecoverCopy {
   /// The row's right-hand status: the rounded hours left, or Done.
   static String status(int? hours) => hours == null ? done : hoursLeft(hours);
 
-  /// Pen draws footprints for runs and walks and a standing figure for yoga,
+  /// OpenPencil draws footprints for runs and walks and a standing figure for yoga,
   /// the same rule the Activity page draws.
   static IconData iconFor(String title) {
     final name = title.toLowerCase();

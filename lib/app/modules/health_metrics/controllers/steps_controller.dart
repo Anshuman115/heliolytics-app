@@ -17,7 +17,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 
-/// The Steps page states Pen draws (`health-metrics/steps`).
+/// The Steps page states OpenPencil draws (`health-metrics/steps`).
 enum StepsPageState {
   loading,
   failed,
@@ -34,7 +34,7 @@ enum StepsChip { goalMet, ahead, behindUsual }
 /// How one hour of the bar strip is drawn.
 enum StepsBarTone { past, peak, current, future }
 
-/// One hour of the bar strip: its height in the Pen's 86 px chart and the
+/// One hour of the bar strip: its height in the OpenPencil's 86 px chart and the
 /// weight it carries.
 class StepsBar {
   const StepsBar({
@@ -69,7 +69,7 @@ class StepsController extends GetxController {
   /// The hand note slot for this row.
   static const String noteSlot = 'health-metrics.steps';
 
-  /// The tallest bar on the strip, in the Pen's pixels.
+  /// The tallest bar on the strip, in the OpenPencil's pixels.
   static const double chartHeight = 86;
 
   /// Steps in an hour that fill the strip. A taller hour grows the scale.
@@ -100,7 +100,7 @@ class StepsController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then a day with no steps, then the saved copy, then the chip's three
   /// outcomes.
   StepsPageState get pageState {
@@ -197,7 +197,7 @@ class StepsController extends GetxController {
     return saved == null ? null : _clock.format(istWallClock(saved));
   }
 
-  /// `MON 30 NOV`, the selected day as Pen writes it.
+  /// `MON 30 NOV`, the selected day as OpenPencil writes it.
   String get dayLabel {
     try {
       return _dayFormat.format(dayKeyToDate(dayKey.value)).toUpperCase();

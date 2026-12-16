@@ -16,7 +16,7 @@ import 'package:heliolytics/app/data/services/strap/battery/battery_history_serv
 import 'package:heliolytics/app/data/services/strap/battery/strap_battery_reminder_service.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 
-/// The Battery page states Pen draws.
+/// The Battery page states OpenPencil draws.
 enum StrapBatteryPageState {
   loading,
   historyFailed,
@@ -175,7 +175,7 @@ class StrapBatteryController extends GetxController {
     return now >= 2 * usual;
   }
 
-  /// The 15 percent reminder threshold Pen draws.
+  /// The 15 percent reminder threshold OpenPencil draws.
   static const int reminderLevel = 15;
 
   /// Whether the 15 percent reminder is on; null before it is read.
@@ -243,7 +243,7 @@ class StrapBatteryController extends GetxController {
     return state.desired.allDay ?? state.config?.spo2AllDay ?? false;
   }
 
-  /// The state Pen draws. The first match wins:
+  /// The state OpenPencil draws. The first match wins:
   /// 1. the first load is running,
   /// 2. the phone is offline,
   /// 3. the strap link is not connected,

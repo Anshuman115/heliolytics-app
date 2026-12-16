@@ -50,7 +50,7 @@ class MockStrapHrAlertsService extends Mock
 /// 14:30 IST on 11 December 2026.
 final DateTime hrAlertsNow = DateTime.utc(2026, 12, 11, 9);
 
-/// The settings the Pen thresholds frame draws.
+/// The settings the OpenPencil thresholds frame draws.
 const StrapHrAlerts hrAlertsSettings = StrapHrAlerts(
   bandMinBpm: 40,
   bandMaxBpm: 200,

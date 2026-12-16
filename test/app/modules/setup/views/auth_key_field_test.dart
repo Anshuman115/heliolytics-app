@@ -22,7 +22,7 @@ const _formatted = '4A9F 22B1 C0D3 8E7F\n5A16 2C9B 44DE 10F2';
 void main() {
   setUpAll(() async {
     registerFallbackValue(const UserProfile());
-    await loadPenFonts();
+    await loadOpenPencilFonts();
   });
   tearDown(resetGetx);
 

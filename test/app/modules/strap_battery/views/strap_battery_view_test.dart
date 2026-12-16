@@ -168,7 +168,7 @@ void main() {
           chargeMinutes: 70,
           lastChargeAt: DateTime.utc(2026, 12, 11, 15, 10),
         ),
-        history: penHistory(
+        history: openPencilHistory(
           levels: const [
             96,
             87,
@@ -201,7 +201,7 @@ void main() {
       tester,
       StrapBatteryFixture(
         battery: batteryStatus(5),
-        history: penHistory(drain: 10),
+        history: openPencilHistory(drain: 10),
         syncedAt: batteryNow.subtract(const Duration(minutes: 3)),
       ),
     );
@@ -236,7 +236,7 @@ void main() {
       tester,
       StrapBatteryFixture(
         battery: batteryStatus(61),
-        history: penHistory(
+        history: openPencilHistory(
           levels: const [
             96,
             87,
@@ -306,7 +306,7 @@ void main() {
   testWidgets('tapping Dismiss hides the critical banner', (tester) async {
     final fixture = StrapBatteryFixture(
       battery: batteryStatus(5),
-      history: penHistory(drain: 10),
+      history: openPencilHistory(drain: 10),
     );
     await _pump(tester, fixture);
     expect(find.text('Critical battery'), findsOneWidget);

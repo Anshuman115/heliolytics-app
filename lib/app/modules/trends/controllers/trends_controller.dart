@@ -60,10 +60,10 @@ enum TrendsMetric {
   };
 }
 
-/// The Pen state the screen shows, derived from the selection, the load state
+/// The OpenPencil state the screen shows, derived from the selection, the load state
 /// and the loaded data.
 ///
-/// The Recovery year frame has its own five states, named after its Pen
+/// The Recovery year frame has its own five states, named after its OpenPencil
 /// frames: [recoveryYear] (0 Y view), [recoverySparseYear] (1 sparse year),
 /// [recoveryYearLoading] (2 loading), [recoveryYearFailed] (3 failed) and
 /// [recoveryYearOffline] (4 offline).
@@ -156,7 +156,7 @@ enum MetricPill { good, normal, low, high }
 /// Controller for Trends · Recovery, Sleep and Stress.
 ///
 /// It owns the selection, the load state and the loaded numbers. Labels,
-/// units, notes and other Pen copy live in the views.
+/// units, notes and other OpenPencil copy live in the views.
 class TrendsController extends GetxController {
   TrendsController(
     this._service, {
@@ -684,7 +684,7 @@ class TrendsController extends GetxController {
   }
 
   /// Opens or closes the HRV measures row. The HRV chip's second tap is the
-  /// entry, since the Pen draws no separate control.
+  /// entry, since the OpenPencil draws no separate control.
   Future<void> toggleHrvMeasures() async {
     if (metric.value != TrendsMetric.hrv) return;
     if (measuresVisible.value) {

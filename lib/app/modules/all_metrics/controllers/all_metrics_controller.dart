@@ -16,13 +16,13 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 
-/// The All metrics states Pen draws, named after its frames.
+/// The All metrics states OpenPencil draws, named after its frames.
 ///
 /// The getter picks them in this order: [loading], [failedToLoad], [noResults],
 /// [searchTyping], [offlineSaved], [groupsCollapsed], [groupedList]. A search
 /// wins over the offline banner and the collapse choice because the field is
 /// the user's newest action; the offline banner wins over the collapse choice
-/// because Pen draws it above the list.
+/// because OpenPencil draws it above the list.
 enum AllMetricsPageState {
   groupedList,
   searchTyping,
@@ -33,10 +33,10 @@ enum AllMetricsPageState {
   offlineSaved,
 }
 
-/// The five groups Pen draws, in order.
+/// The five groups OpenPencil draws, in order.
 enum AllMetricGroup { recovery, sleep, activity, heart, body }
 
-/// The twenty rows Pen draws.
+/// The twenty rows OpenPencil draws.
 enum AllMetricId {
   recovery,
   energy,
@@ -174,7 +174,7 @@ class AllMetricsController extends GetxController {
     return AllMetricsPageState.groupedList;
   }
 
-  /// The groups and rows left by the search, in Pen's order.
+  /// The groups and rows left by the search, in OpenPencil's order.
   List<AllMetricGroupView> get visibleGroups {
     final q = query.value.trim().toLowerCase();
     if (q.isEmpty) {
@@ -238,7 +238,7 @@ class AllMetricsController extends GetxController {
     ],
   };
 
-  /// Every row in Pen's order.
+  /// Every row in OpenPencil's order.
   static List<AllMetricId> get allRows => [
     for (final group in AllMetricGroup.values) ...rowsOf(group),
   ];
@@ -314,7 +314,7 @@ class AllMetricsController extends GetxController {
     };
   }
 
-  /// The row's dot from Pen's bands. A missing value has no dot.
+  /// The row's dot from OpenPencil's bands. A missing value has no dot.
   AllMetricBand? bandFor(AllMetricId id) {
     final day = data.value;
     if (day == null) return null;

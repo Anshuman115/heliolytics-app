@@ -182,7 +182,7 @@ class _ProgressDots extends StatelessWidget {
   }
 }
 
-/// The loading shapes Pen draws in place of the nights.
+/// The loading shapes OpenPencil draws in place of the nights.
 class UploadQueueNightsLoading extends StatelessWidget {
   const UploadQueueNightsLoading({super.key});
 

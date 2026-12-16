@@ -39,7 +39,7 @@ void main() {
           chargeMinutes: 70,
           lastChargeAt: DateTime.utc(2026, 12, 11, 15, 10),
         ),
-        history: penHistory(
+        history: openPencilHistory(
           levels: const [
             96,
             87,
@@ -62,7 +62,7 @@ void main() {
     'critical-5': () => _screen(
       StrapBatteryFixture(
         battery: batteryStatus(5),
-        history: penHistory(
+        history: openPencilHistory(
           drain: 10,
           levels: const [15, 92, 84, 78, 69, 60, 51, 42, 33, 24, 15, 20, 30, 5],
         ),
@@ -72,7 +72,7 @@ void main() {
     'low-15': () => _screen(
       StrapBatteryFixture(
         battery: batteryStatus(15),
-        history: penHistory(
+        history: openPencilHistory(
           levels: const [
             96,
             42,
@@ -95,7 +95,7 @@ void main() {
     'draining-fast': () => _screen(
       StrapBatteryFixture(
         battery: batteryStatus(61),
-        history: penHistory(
+        history: openPencilHistory(
           levels: const [
             96,
             87,

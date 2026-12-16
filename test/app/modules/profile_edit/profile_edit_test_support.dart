@@ -23,7 +23,7 @@ class MockProfileService extends Mock
 
 class MockUserProfileStorage extends Mock implements UserProfileStorage {}
 
-/// The values Pen draws in this row, kept in the test fixture so the shared
+/// The values OpenPencil draws in this row, kept in the test fixture so the shared
 /// route fixture stays as the other screens read it.
 UserProfileDetails filledProfileDetails() => UserProfileDetails(
   name: 'Anshu Tripathy',
@@ -100,8 +100,8 @@ class ProfileEditFixture {
   }
 }
 
-/// The twelve Pen frames of the row, filled with Pen's own values.
-class ProfileEditPenFixture {
+/// The twelve OpenPencil frames of the row, filled with OpenPencil's own values.
+class ProfileEditOpenPencilFixture {
   final MockProfileService profile = MockProfileService();
   final MockUserProfileStorage storage = MockUserProfileStorage();
 
@@ -140,8 +140,8 @@ class ProfileEditPenFixture {
     controller.weight.value = empty ? '' : '72';
     switch (state) {
       case ProfileEditState.nameTooLong:
-        // Pen draws two lines of this name plus the error; the rest scrolls
-        // out of the field, so the value keeps Pen's opening words.
+        // OpenPencil draws two lines of this name plus the error; the rest scrolls
+        // out of the field, so the value keeps OpenPencil's opening words.
         controller.name.value =
             'Anshu Tripathy-Ramanathan Venkatesan Subrahmanyan Iyer '
             'Ramanathan Venkatesan Subrahmanyan Iyer Ramanathan Venkatesan';

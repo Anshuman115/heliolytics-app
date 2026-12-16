@@ -60,7 +60,7 @@ Future<void> _pumpLock(
 }
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('on shows On, the on wrist chip, the steps and both switches', (

@@ -32,7 +32,7 @@ class TimeToRecoverHero extends StatelessWidget {
     return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        // Pen leaves 8 above and below the word Ready, and 6 around the
+        // OpenPencil leaves 8 above and below the word Ready, and 6 around the
         // number of the other states.
         spacing: state == TimeToRecoverPageState.recovered
             ? TdSize.sp8
@@ -433,7 +433,7 @@ class TimeToRecoverWindowCard extends StatelessWidget {
   final TimeToRecoverController controller;
   final TimeToRecoverPageState state;
 
-  /// Pen's empty dot count on a day with no workout, which the route cannot
+  /// OpenPencil's empty dot count on a day with no workout, which the route cannot
   /// size because it serves no window.
   static const int placeholderHours = 22;
 

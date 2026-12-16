@@ -24,7 +24,7 @@ class YourWeekCard extends StatelessWidget {
     this.onOpen,
   });
 
-  /// The card's height in Pen's evening frame.
+  /// The card's height in OpenPencil's evening frame.
   static const double height = 103;
 
   /// The week the card draws; null draws nothing.

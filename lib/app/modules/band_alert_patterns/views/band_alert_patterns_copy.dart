@@ -57,7 +57,7 @@ abstract final class BandAlertPatternsCopy {
   static String title(PatternSlot slot) =>
       slot == PatternSlot.call ? callTitle : whatsAppTitle;
 
-  /// The big word: the total in seconds, or the state word Pen draws.
+  /// The big word: the total in seconds, or the state word OpenPencil draws.
   static String heroWord(PatternPageState state, double seconds) =>
       switch (state) {
         PatternPageState.invalid => heroFix,
@@ -65,7 +65,7 @@ abstract final class BandAlertPatternsCopy {
         _ => secondsText(seconds),
       };
 
-  /// `0.9` or `3.1`: the total with one decimal, as Pen rounds it.
+  /// `0.9` or `3.1`: the total with one decimal, as OpenPencil rounds it.
   static String secondsText(double seconds) => seconds.toStringAsFixed(1);
 
   /// `900 ms`, the ruler end.

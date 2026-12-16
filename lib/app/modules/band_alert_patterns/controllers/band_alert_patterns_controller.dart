@@ -12,7 +12,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
 
-/// The pattern page states Pen draws, in priority order.
+/// The pattern page states OpenPencil draws, in priority order.
 enum PatternPageState {
   /// An invalid value is typed; nothing can be saved.
   invalid,
@@ -157,7 +157,7 @@ class BandAlertPatternsController extends GetxController {
   bool get linkConnecting =>
       _band.snapshot.value.isConnecting || _band.connectPhase.value != null;
 
-  /// The page state Pen draws. The first match wins:
+  /// The page state OpenPencil draws. The first match wins:
   /// 1. a typed step is invalid,
   /// 2. a test is open,
   /// 3. the last test got no reply,

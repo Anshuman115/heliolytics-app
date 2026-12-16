@@ -132,7 +132,7 @@ class TodayBodyCard extends StatelessWidget {
     TodayBodySummary.missing => TodayCopy.missing(controller.missingVitalCount),
   };
 
-  /// The value as Pen writes it: the unit for SpO2 and an arrow for a reading
+  /// The value as OpenPencil writes it: the unit for SpO2 and an arrow for a reading
   /// outside its band.
   static String? _value(TodayVitalRead vital) {
     final value = vital.value;

@@ -45,7 +45,7 @@ const _offSegments = [
 ];
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('loading shows the reading wrist note', (tester) async {
@@ -56,7 +56,7 @@ void main() {
     expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('Loading'), findsWidgets);
     expect(find.text('reading wrist'), findsOneWidget);
-    fixture.todayCompleter!.complete(penToday());
+    fixture.todayCompleter!.complete(openPencilToday());
     await tester.pumpAndSettle();
   });
 
@@ -107,7 +107,7 @@ void main() {
   testWidgets('off wrist shows the find banner', (tester) async {
     await _pump(
       tester,
-      StrapWearFixture(today: penToday(wornMin: 800, segments: _offSegments)),
+      StrapWearFixture(today: openPencilToday(wornMin: 800, segments: _offSegments)),
     );
     expect(find.text('Off wrist'), findsOneWidget);
     expect(find.text('Strap is off'), findsOneWidget);
@@ -138,7 +138,7 @@ void main() {
     await _pump(
       tester,
       StrapWearFixture(
-        today: penToday(
+        today: openPencilToday(
           wornMin: 540,
           segments: const [
             WearSegment(start: '00:00', end: '06:40', state: 'worn'),
@@ -159,7 +159,7 @@ void main() {
   testWidgets('the threshold copy is 10h for the served 600', (tester) async {
     await _pump(
       tester,
-      StrapWearFixture(today: penToday(wornMin: 540, thresholdMin: 600)),
+      StrapWearFixture(today: openPencilToday(wornMin: 540, thresholdMin: 600)),
     );
     expect(find.text('Scores need 10h'), findsOneWidget);
     expect(find.text('Needs 10h'), findsOneWidget);
@@ -170,7 +170,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      StrapWearFixture(today: penToday(wornMin: 540, thresholdMin: 720)),
+      StrapWearFixture(today: openPencilToday(wornMin: 540, thresholdMin: 720)),
     );
     expect(find.text('Scores need 12h'), findsOneWidget);
     expect(find.text('Needs 12h'), findsOneWidget);
@@ -179,7 +179,7 @@ void main() {
   testWidgets('no data draws no worn text', (tester) async {
     await _pump(
       tester,
-      StrapWearFixture(today: penToday(wornMin: null, segments: const [])),
+      StrapWearFixture(today: openPencilToday(wornMin: null, segments: const [])),
     );
     expect(find.text('No data'), findsOneWidget);
     expect(find.text('Part day'), findsNothing);
@@ -246,7 +246,7 @@ void main() {
 
   testWidgets('find calls once and a second tap does nothing', (tester) async {
     final fixture = StrapWearFixture(
-      today: penToday(wornMin: 800, segments: _offSegments),
+      today: openPencilToday(wornMin: 800, segments: _offSegments),
     )..findGate = Completer<void>();
     await _pump(tester, fixture);
     expect(find.text('Find'), findsOneWidget);

@@ -23,7 +23,7 @@ enum TrendsSharedDayKind {
   noDayData,
 }
 
-/// The shared body sections of the Trends page. The Pen draws one row of
+/// The shared body sections of the Trends page. The OpenPencil draws one row of
 /// frames used by every metric: the day states, the range states and the
 /// page states.
 class TrendsSharedStateBody extends StatelessWidget {

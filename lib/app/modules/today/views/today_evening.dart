@@ -664,7 +664,7 @@ class TodayEveningEmpty extends StatelessWidget {
   }
 }
 
-/// Pen's 34 px bold line with its 43 px line box.
+/// OpenPencil's 34 px bold line with its 43 px line box.
 TextStyle _eveningBig(Color color) => todaySans(
   size: TdSize.fsNum34,
   weight: TdWeight.fwBold,

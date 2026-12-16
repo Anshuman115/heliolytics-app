@@ -22,9 +22,9 @@ Widget _screen(String stem, AlarmsFixture fixture) {
   return const StrapAlarmsView();
 }
 
-/// Pen draws the hero slot first, its next alarm on Tuesday: the clock
+/// OpenPencil draws the hero slot first, its next alarm on Tuesday: the clock
 /// sits Monday 07:00 IST, after the 06:30 alarm.
-const StrapAlarmSlots penSlots = StrapAlarmSlots(
+const StrapAlarmSlots openPencilSlots = StrapAlarmSlots(
   slots: [
     StrapAlarmSlot(
       id: 'slot-1',
@@ -48,10 +48,10 @@ const StrapAlarmSlots penSlots = StrapAlarmSlots(
 );
 
 /// Monday 07:00 IST on 7 December 2026.
-final DateTime penNow = DateTime.utc(2026, 12, 7, 1, 30);
+final DateTime openPencilNow = DateTime.utc(2026, 12, 7, 1, 30);
 
-AlarmsFixture _penFixture() {
-  return AlarmsFixture(slotsValue: penSlots, readAt: penNow);
+AlarmsFixture _openPencilFixture() {
+  return AlarmsFixture(slotsValue: openPencilSlots, readAt: openPencilNow);
 }
 
 Widget _savingScreen(String stem, AlarmsFixture fixture) {
@@ -93,30 +93,30 @@ Future<void> _beforeCapture(WidgetTester tester, String stem) async {
 
 void main() {
   screenCaptureTests('strap/alarms', {
-    '00-list': () => _screen('00-list', _penFixture()),
-    '01-add-or-edit': () => _screen('01-add-or-edit', _penFixture()),
+    '00-list': () => _screen('00-list', _openPencilFixture()),
+    '01-add-or-edit': () => _screen('01-add-or-edit', _openPencilFixture()),
     '02-all-off': () {
       final fixture = AlarmsFixture(
         slotsValue: StrapAlarmSlots(
           slots: [
-            for (final slot in penSlots.slots) slot.copyWith(enabled: false),
+            for (final slot in openPencilSlots.slots) slot.copyWith(enabled: false),
           ],
         ),
-        readAt: penNow,
+        readAt: openPencilNow,
       );
       final widget = _screen('02-all-off', fixture);
       fixture.settings.enabled.value = false;
       return widget;
     },
     '03-delete-all-confirm': () =>
-        _screen('03-delete-all-confirm', _penFixture()),
+        _screen('03-delete-all-confirm', _openPencilFixture()),
     '04-saved': () {
-      final fixture = _penFixture();
+      final fixture = _openPencilFixture();
       fixture.settings.time.value = '06:45';
       return _screen('04-saved', fixture);
     },
     '05-empty': () =>
-        _screen('05-empty', AlarmsFixture(slotsValue: noSlots, readAt: penNow)),
+        _screen('05-empty', AlarmsFixture(slotsValue: noSlots, readAt: openPencilNow)),
     '06-reading': () {
       final fixture = AlarmsFixture(readGate: true)
         ..wakeCompleter = Completer();
@@ -126,9 +126,9 @@ void main() {
         _screen('07-read-failed', AlarmsFixture(readError: StateError('read'))),
     '08-strap-offline': () => _screen(
       '08-strap-offline',
-      AlarmsFixture(bandState: unlinked, slotsValue: penSlots, readAt: penNow),
+      AlarmsFixture(bandState: unlinked, slotsValue: openPencilSlots, readAt: openPencilNow),
     ),
-    '09-saving': () => _savingScreen('09-saving', _penFixture()),
-    '10-save-failed': () => _screen('10-save-failed', _penFixture()),
+    '09-saving': () => _savingScreen('09-saving', _openPencilFixture()),
+    '10-save-failed': () => _screen('10-save-failed', _openPencilFixture()),
   }, beforeCapture: _beforeCapture);
 }

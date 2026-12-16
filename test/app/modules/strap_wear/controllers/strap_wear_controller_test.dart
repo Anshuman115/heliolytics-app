@@ -28,7 +28,7 @@ void main() {
       ..todayCompleter = Completer();
     final controller = fixture.put();
     expect(controller.state, StrapWearPageState.loading);
-    fixture.todayCompleter!.complete(penToday());
+    fixture.todayCompleter!.complete(openPencilToday());
     await controller.loaded;
     expect(controller.state, StrapWearPageState.onWrist);
   });
@@ -54,7 +54,7 @@ void main() {
 
   test('off wrist when the latest segment is off', () async {
     final controller = StrapWearFixture(
-      today: penToday(
+      today: openPencilToday(
         wornMin: 800,
         segments: const [
           WearSegment(start: '00:00', end: '14:20', state: 'worn'),
@@ -78,7 +78,7 @@ void main() {
 
   test('part day when worn minutes are below the floor', () async {
     final controller = StrapWearFixture(
-      today: penToday(
+      today: openPencilToday(
         wornMin: 540,
         segments: const [
           WearSegment(start: '00:00', end: '06:40', state: 'worn'),
@@ -143,7 +143,7 @@ void main() {
     final controller = fixture.put();
     expect(controller.state, StrapWearPageState.loading);
     final newer = controller.retryHistory();
-    fixture.todayCompleter!.complete(penToday(wornMin: 1000));
+    fixture.todayCompleter!.complete(openPencilToday(wornMin: 1000));
     await Future.wait([controller.loaded, newer]);
     expect(controller.today.value?.wornMin, 1000);
     expect(controller.status.value, LoadStatus.ready);
@@ -225,7 +225,7 @@ void main() {
 
   test('a gap between segments is a gap hour, never off', () async {
     final controller = StrapWearFixture(
-      today: penToday(
+      today: openPencilToday(
         segments: const [
           WearSegment(start: '00:00', end: '04:00', state: 'worn'),
           WearSegment(start: '06:00', end: '24:00', state: 'worn'),
@@ -241,7 +241,7 @@ void main() {
 
   test('a segment ending at 24:00 covers hour 23', () async {
     final controller = StrapWearFixture(
-      today: penToday(
+      today: openPencilToday(
         segments: const [
           WearSegment(start: '00:00', end: '23:00', state: 'worn'),
           WearSegment(start: '23:00', end: '24:00', state: 'charging'),
@@ -255,7 +255,7 @@ void main() {
 
   test('null worn minutes is no data, never zero or a part day', () async {
     final controller = StrapWearFixture(
-      today: penToday(wornMin: null, segments: const []),
+      today: openPencilToday(wornMin: null, segments: const []),
     ).put();
     await controller.loaded;
     expect(controller.shownWornMin, isNull);
@@ -266,7 +266,7 @@ void main() {
   });
 
   test('zero worn minutes is a part day, not no data', () async {
-    final controller = StrapWearFixture(today: penToday(wornMin: 0)).put();
+    final controller = StrapWearFixture(today: openPencilToday(wornMin: 0)).put();
     await controller.loaded;
     expect(controller.shownWornMin, 0);
     expect(controller.noData, isFalse);
@@ -274,13 +274,13 @@ void main() {
   });
 
   test('exactly the threshold is not a part day', () async {
-    final controller = StrapWearFixture(today: penToday(wornMin: 600)).put();
+    final controller = StrapWearFixture(today: openPencilToday(wornMin: 600)).put();
     await controller.loaded;
     expect(controller.state, StrapWearPageState.onWrist);
   });
 
   test('one minute under the threshold is a part day', () async {
-    final controller = StrapWearFixture(today: penToday(wornMin: 599)).put();
+    final controller = StrapWearFixture(today: openPencilToday(wornMin: 599)).put();
     await controller.loaded;
     expect(controller.state, StrapWearPageState.partDay);
   });
@@ -296,7 +296,7 @@ void main() {
   test('no data ranks above strap away and below history failed', () async {
     final away = StrapWearFixture(
       bandState: const BandSessionSnapshot(),
-      today: penToday(wornMin: null, segments: const []),
+      today: openPencilToday(wornMin: null, segments: const []),
     ).put();
     await away.loaded;
     expect(away.state, StrapWearPageState.noData);

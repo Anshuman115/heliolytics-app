@@ -22,7 +22,7 @@ const double _chartHeight = 112;
 const double _rangeBarGap = TdSize.sp6;
 const double _monthBarGap = TdSize.sp3;
 
-/// The load under which the Pen frames draw a bar pale; the rest are ink and
+/// The load under which the OpenPencil frames draw a bar pale; the rest are ink and
 /// today's bar takes the accent.
 const double _lightBarUnder = 4;
 

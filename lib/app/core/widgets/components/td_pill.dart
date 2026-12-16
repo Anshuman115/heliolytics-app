@@ -8,7 +8,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 /// The three pill colour treatments.
 enum PillTone { accent, well, ink }
 
-/// The four pill sizes Pen draws.
+/// The four pill sizes OpenPencil draws.
 enum PillSize {
   /// The filter and status chip: 6/12 padding with a 12 px label.
   regular,

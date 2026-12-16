@@ -87,8 +87,8 @@ class _LoadHero extends StatelessWidget {
 class _ProfileHero extends StatelessWidget {
   const _ProfileHero();
 
-  // Pen sizes the placeholder and the button by hand; the values come from
-  // token sums because the Pen gives no single token for them.
+  // OpenPencil sizes the placeholder and the button by hand; the values come from
+  // token sums because the OpenPencil gives no single token for them.
   static const double _placeholderWidth = TdSize.sp64 * 2 + TdSize.sp32;
   static const double _placeholderHeight = TdSize.sp40 + TdSize.sp6;
 

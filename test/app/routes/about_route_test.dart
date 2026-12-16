@@ -34,7 +34,7 @@ class _Onboarded extends OnboardingNotifier {
 }
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   test('the about route points at its page and binding', () {

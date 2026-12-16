@@ -22,7 +22,7 @@ import '../modules/settings_hub/settings_hub_test_support.dart';
 import '../core/support/component_harness.dart';
 
 void main() {
-  setUpAll(loadPenFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   test('the two pages are named and carry their bindings', () {

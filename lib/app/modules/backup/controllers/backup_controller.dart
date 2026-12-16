@@ -16,7 +16,7 @@ import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dar
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
 import 'package:heliolytics/app/data/services/backup/import_service.dart';
 
-/// The Backup states Pen draws, in the order [BackupController.pageState]
+/// The Backup states OpenPencil draws, in the order [BackupController.pageState]
 /// checks them.
 enum BackupPageState {
   restored,
@@ -33,7 +33,7 @@ enum BackupPageState {
 }
 
 /// Why a copy or a request failed, from the server's error code or the failed
-/// request. The view turns this into Pen's one-line reason.
+/// request. The view turns this into OpenPencil's one-line reason.
 enum BackupFailure { folderMissing, noSpace, writeFailed, network, server, unavailable }
 
 /// The failed action the page's banner offers to retry.
@@ -67,7 +67,7 @@ class RestoreTarget {
 /// You and settings, Backup: the daily copy, its folder, the 30-day history,
 /// the restore sheet and the folder picker.
 ///
-/// The state Pen draws, strongest first:
+/// The state OpenPencil draws, strongest first:
 /// 1. [BackupPageState.restored]: a restore just finished, until dismissed.
 /// 2. [BackupPageState.restoreConfirm]: a copy is picked and waits for its
 ///    confirm.
@@ -375,7 +375,7 @@ class BackupController extends GetxController {
     }
   }
 
-  /// Opens the folder sheet. Pen draws it over the usual screen.
+  /// Opens the folder sheet. OpenPencil draws it over the usual screen.
   void openFolderPicker() {
     if (uploading.value || usingFolder.value) return;
     _folderError.value = null;
@@ -660,7 +660,7 @@ class BackupController extends GetxController {
 
   // ------------------------------------------------------------------ state
 
-  /// The state Pen draws, in the documented priority order.
+  /// The state OpenPencil draws, in the documented priority order.
   BackupPageState get pageState {
     if (importResult.value != null) return BackupPageState.restored;
     if (pendingRestore.value != null) return BackupPageState.restoreConfirm;

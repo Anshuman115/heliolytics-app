@@ -8,7 +8,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/dump/strap_dump_service.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The Data dump states Pen draws.
+/// The Data dump states OpenPencil draws.
 enum DataDumpState { ready, saving, saved, stopped }
 
 /// Why a dump stopped before the end.

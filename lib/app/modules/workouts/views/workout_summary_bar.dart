@@ -21,7 +21,7 @@ class WorkoutSummaryBar extends StatelessWidget {
   final String title;
   final VoidCallback onBack;
 
-  /// Pen draws the pencil on the strength, mind and no-heart-rate frames.
+  /// OpenPencil draws the pencil on the strength, mind and no-heart-rate frames.
   final bool showEdit;
 
   @override
@@ -61,7 +61,7 @@ class WorkoutSummaryBar extends StatelessWidget {
   }
 }
 
-/// The sport tile, the workout's name, the span it covered and the chip Pen
+/// The sport tile, the workout's name, the span it covered and the chip OpenPencil
 /// draws beside it.
 class WorkoutSummaryHeader extends StatelessWidget {
   const WorkoutSummaryHeader({
@@ -173,7 +173,7 @@ class WorkoutOfflineBanner extends StatelessWidget {
   }
 }
 
-/// The icon Pen gives the sport: footprints for a run, the dumbbell for a
+/// The icon OpenPencil gives the sport: footprints for a run, the dumbbell for a
 /// strength session, the leaf for a mind session, the bolt for rounds.
 IconData sportIcon(String title, int? sportType) {
   final family = sportType == null

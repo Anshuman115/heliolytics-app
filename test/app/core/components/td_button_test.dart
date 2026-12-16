@@ -32,7 +32,7 @@ void main() {
     ),
   });
 
-  penCaptureTests('button', {
+  openPencilCaptureTests('button', {
     'style-primary-icon-no': () =>
         const SizedBox(width: 240, child: TdButton(label: 'Save')),
     'style-primary-icon-yes': () => const SizedBox(

@@ -10,7 +10,7 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 
 import 'trends_recovery_fixtures.dart';
 
-/// The Pen's hand note line for the Stress frames.
+/// The OpenPencil's hand note line for the Stress frames.
 const stressNotes = DayNotes(
   dayKey: recoveryDayKey,
   notes: {
@@ -21,7 +21,7 @@ const stressNotes = DayNotes(
   },
 );
 
-/// Puts a Stress controller loaded with the Pen's sample data.
+/// Puts a Stress controller loaded with the OpenPencil's sample data.
 TrendsController stressController({required TrendPeriod period}) {
   final service = MockTrendsService();
   if (period == TrendPeriod.day) {

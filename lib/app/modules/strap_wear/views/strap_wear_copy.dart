@@ -117,7 +117,7 @@ abstract final class StrapWearCopy {
   static String trackingPausedSince(String? time) =>
       time == null ? 'Tracking paused' : 'Tracking paused since $time';
 
-  /// The hour axis Pen draws under the bars.
+  /// The hour axis OpenPencil draws under the bars.
   static const List<String> hourAxis = ['00', '06', '12', '18', '23'];
 
   /// The weekday letters, Monday first.

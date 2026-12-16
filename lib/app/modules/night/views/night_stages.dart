@@ -17,7 +17,7 @@ class NightStages extends StatelessWidget {
 
   static const double _trackWidth = 158;
 
-  /// Pen leaves four pixels of track either side of the fill.
+  /// OpenPencil leaves four pixels of track either side of the fill.
   static const double _fillWidth = 150;
   static const double _trackHeight = 10;
 

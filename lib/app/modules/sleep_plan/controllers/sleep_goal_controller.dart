@@ -13,12 +13,12 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/goals_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
-/// The Sleep goal sheet states Pen draws, in priority order: the goals read
+/// The Sleep goal sheet states OpenPencil draws, in priority order: the goals read
 /// that failed, a save in flight, a save that failed, a save that just
 /// landed, the need-from-age view, the saved copy, and the wheels.
 ///
 /// The read before the first frame is the separate `loading` getter, since
-/// Pen draws no frame for it.
+/// OpenPencil draws no frame for it.
 enum SleepGoalState {
   /// The goals read failed, or the phone cannot reach the server and holds no
   /// saved copy: only the card with Try again.
@@ -91,7 +91,7 @@ class SleepGoalController extends GetxController {
   /// True while the goals and profile read is in flight.
   bool get loading => status.value == LoadStatus.loading;
 
-  /// The sheet state Pen names.
+  /// The sheet state OpenPencil names.
   SleepGoalState get state {
     if (status.value == LoadStatus.failed ||
         status.value == LoadStatus.notConfigured) {

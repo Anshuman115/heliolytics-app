@@ -45,13 +45,13 @@ Widget _screen(Fixture fixture, {String? dayKey}) {
   return const HrvDetailView();
 }
 
-/// The night's shape, read from Pen's own line: 22:58 to 06:44, 24 buckets.
+/// The night's shape, read from OpenPencil's own line: 22:58 to 06:44, 24 buckets.
 const _shape = [
   45.3, 49.2, 50.7, 51.5, 56.1, 56.5, 52.6, 48.7, 46.6, 49.4, 54.0, 58.0,
   60.5, 58.2, 54.6, 51.5, 49.9, 53.2, 56.5, 59.5, 57.6, 54.1, 51.4, 51.6,
 ];
 
-/// Pen's night: 22:58 to 06:44, drawn as a 5 minute line that ends at 06:44.
+/// OpenPencil's night: 22:58 to 06:44, drawn as a 5 minute line that ends at 06:44.
 /// `bump` lifts the 02:58 reading, which is the value the scrub frames show.
 List<HealthSample> _nightReadings({double? bump}) {
   final from = istAt(22, 58, day: 29);
@@ -80,7 +80,7 @@ List<HealthSample> _nightReadings({double? bump}) {
   return readings;
 }
 
-/// The strip Pen draws: good, fair, good, fair, good, good, good.
+/// The strip OpenPencil draws: good, fair, good, fair, good, good, good.
 List<DayMetric> _strip() => [
   for (final (index, band) in const [
     ReadinessBand.good,
@@ -153,7 +153,7 @@ void main() {
         readiness: null,
         sleepScore: null,
       );
-      // Pen's no-reading frame carries no delta and no related values.
+      // OpenPencil's no-reading frame carries no delta and no related values.
       fixture.recovery = const RecoveryDaySummary(dayKey: '2026-11-26');
       fixture.series = const [];
       fixture.stripDays = [

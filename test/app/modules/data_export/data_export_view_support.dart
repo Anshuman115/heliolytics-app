@@ -13,7 +13,7 @@ import 'data_export_test_support.dart';
 /// 15:00 IST on 30 November 2026, the clock every frame is drawn on.
 final DateTime dataExportViewNow = DateTime.utc(2026, 11, 30, 9, 30);
 
-/// The range export job Pen's exporting frame draws: 62% of 5 tables.
+/// The range export job OpenPencil's exporting frame draws: 62% of 5 tables.
 ExportJob dataExportRunningJob() => const ExportJob(
   jobId: 'exp_09',
   state: ExportState.running,
@@ -22,7 +22,7 @@ ExportJob dataExportRunningJob() => const ExportJob(
   tables: ['heart_rate', 'sleep', 'stress', 'steps', 'hrv'],
 );
 
-/// The range export job Pen's ready frame draws: 5 tables, 6.2 MB.
+/// The range export job OpenPencil's ready frame draws: 5 tables, 6.2 MB.
 ExportJob dataExportReadyJob() => const ExportJob(
   jobId: 'exp_09',
   state: ExportState.ready,
@@ -33,7 +33,7 @@ ExportJob dataExportReadyJob() => const ExportJob(
   tables: ['heart_rate', 'sleep', 'stress', 'steps', 'hrv'],
 );
 
-/// The range export job Pen's failed frame draws.
+/// The range export job OpenPencil's failed frame draws.
 ExportJob dataExportFailedJob() => const ExportJob(
   jobId: 'exp_09',
   state: ExportState.failed,

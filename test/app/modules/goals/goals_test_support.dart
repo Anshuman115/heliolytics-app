@@ -93,7 +93,7 @@ PersonalBest bestEntry(
   how: how,
 );
 
-/// Five of the six bests set, as the Pen frame draws them.
+/// Five of the six bests set, as the OpenPencil frame draws them.
 List<PersonalBest> fiveBests() => [
   bestEntry(BestKind.fastest1k, 298, unit: 's'),
   bestEntry(BestKind.fastest5k, 1600, unit: 's'),

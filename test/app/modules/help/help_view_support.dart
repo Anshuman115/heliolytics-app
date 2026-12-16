@@ -11,7 +11,7 @@ import 'help_test_support.dart';
 /// 15:00 IST on 5 December 2026, the clock every frame is drawn on.
 final DateTime helpViewNow = DateTime.utc(2026, 12, 5, 9, 30);
 
-/// The note Pen's sent and failed frames draw.
+/// The note OpenPencil's sent and failed frames draw.
 const String helpViewNoteText = 'Sleep strip is hard to read at night.';
 
 /// Registers a Help controller over the mocks and lays the fields the view
@@ -81,7 +81,7 @@ class HelpViewFixture {
     return fixture;
   }
 
-  /// The feedback form holding Pen's note, Idea chosen, log attached.
+  /// The feedback form holding OpenPencil's note, Idea chosen, log attached.
   static HelpViewFixture form() {
     final fixture = build(
       kind: FeedbackKind.idea,
@@ -93,14 +93,14 @@ class HelpViewFixture {
     return fixture;
   }
 
-  /// Pen's sent frame: the note above, sent with its log attached.
+  /// OpenPencil's sent frame: the note above, sent with its log attached.
   static Future<HelpViewFixture> sent() async {
     final fixture = form();
     await fixture.controller.send();
     return fixture;
   }
 
-  /// Pen's failed frame: the same form, the send failed and kept.
+  /// OpenPencil's failed frame: the same form, the send failed and kept.
   static Future<HelpViewFixture> failed() async {
     final fixture = form();
     when(

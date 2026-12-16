@@ -11,7 +11,7 @@ import 'package:heliolytics/app/modules/activity/views/activity_copy.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_header.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
 
-// Pen draws the missing-detail icon 19 px; no single token matches.
+// OpenPencil draws the missing-detail icon 19 px; no single token matches.
 const double _fileIconSize = 19;
 
 /// The no-detail state: the workout's summary rows and the missing trace.

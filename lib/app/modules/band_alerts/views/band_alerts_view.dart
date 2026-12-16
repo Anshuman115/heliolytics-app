@@ -89,7 +89,7 @@ class BandAlertsView extends GetView<BandAlertsController> {
   };
 }
 
-/// The back bar with the bell and the alert options entry Pen draws.
+/// The back bar with the bell and the alert options entry OpenPencil draws.
 class _BackBar extends StatelessWidget {
   const _BackBar({required this.controller});
 
@@ -147,8 +147,8 @@ class _LostBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Pen's subtitle names the failed buzz and its time; no source stores
-    // one yet, so the line is omitted and listed as a Pen fix to propose.
+    // OpenPencil's subtitle names the failed buzz and its time; no source stores
+    // one yet, so the line is omitted and listed as an OpenPencil fix to propose.
     return TdBanner(
       icon: TdIcons.unplug,
       title: BandAlertsCopy.strapOutOfReach,
@@ -419,7 +419,7 @@ class _SetupCard extends StatelessWidget {
                 height: 14 / TdSize.fsCaption,
               ),
             ),
-          // Pen puts the button 3px under the last gate row, the card's
+          // OpenPencil puts the button 3px under the last gate row, the card's
           // own gap, with no extra space before it.
           if (showButton)
             TdButton(
@@ -436,13 +436,13 @@ class _SetupCard extends StatelessWidget {
     );
   }
 
-  /// Pen's setup rows. Most states draw four gates: notification access,
+  /// OpenPencil's setup rows. Most states draw four gates: notification access,
   /// phone permission, notification permission and the forwarding target,
   /// which reads `Calls only selected` while calls only is on. Configs the
   /// service checklist shortens (no listener row when nothing needs it, no
   /// phone row when calls are off) are padded with the missing gate, its
   /// granted state read from the service readiness. The forward-off state
-  /// draws only its two rows in Pen.
+  /// draws only its two rows in OpenPencil.
   List<BandAlertsReadinessItem> _gateRows() {
     if (state == BandAlertsPageState.forwardOffNoApps) {
       return controller.checklist;
@@ -547,7 +547,7 @@ class _GateRow extends StatelessWidget {
 }
 
 /// The forwarding card: the calls switch, the call pattern row and the
-/// last forward line Pen draws.
+/// last forward line OpenPencil draws.
 class _ForwardingCard extends StatelessWidget {
   const _ForwardingCard({required this.controller, required this.state});
 
@@ -633,7 +633,7 @@ class _ForwardingCard extends StatelessWidget {
   }
 }
 
-/// The Call pattern row. Pen draws it on the Band alerts page; its tap
+/// The Call pattern row. OpenPencil draws it on the Band alerts page; its tap
 /// opens the Y6 Call pattern page.
 class _CallPatternRow extends StatelessWidget {
   const _CallPatternRow({required this.controller});
@@ -680,9 +680,9 @@ class _CallPatternRow extends StatelessWidget {
   }
 }
 
-/// The last forward line. Pen draws a buzz line with a time and an app;
+/// The last forward line. OpenPencil draws a buzz line with a time and an app;
 /// no source stores a buzz time or app yet, so the line is omitted here
-/// and listed as a Pen fix to propose. The connecting state's queued line
+/// and listed as an OpenPencil fix to propose. The connecting state's queued line
 /// and the ready state's no buzzes line have sources, so they stay.
 class _LastForwardLine extends StatelessWidget {
   const _LastForwardLine({required this.controller, required this.state});
@@ -727,7 +727,7 @@ class _LastForwardLine extends StatelessWidget {
 }
 
 /// The Allowed apps card: the count, the selected app badges and the way
-/// into Allowed apps. The Calls only chip Pen draws in the calls only
+/// into Allowed apps. The Calls only chip OpenPencil draws in the calls only
 /// state sits under the card.
 class _AllowedAppsCard extends StatelessWidget {
   const _AllowedAppsCard({required this.controller, required this.state});
@@ -878,7 +878,7 @@ class _AppBadge extends StatelessWidget {
   }
 }
 
-/// The linking card Pen draws while the strap link opens. The step count
+/// The linking card OpenPencil draws while the strap link opens. The step count
 /// has no source yet, free slot. The dots and the opening line stay.
 class _LinkingCard extends StatelessWidget {
   const _LinkingCard();
@@ -1107,11 +1107,11 @@ class _DayDotsSkeleton extends StatelessWidget {
   }
 }
 
-/// The toast Pen draws over the blocked state. It is the message for a
+/// The toast OpenPencil draws over the blocked state. It is the message for a
 /// tap on the master switch that the service refused, drawn statically
 /// here; a later ticket can show it on demand.
 ///
-/// Pen fills this pill `$navon` in both modes, but the shared TdToast
+/// OpenPencil fills this pill `$navon` in both modes, but the shared TdToast
 /// has no fill override, so dark mode inverts its fill to cream. That
 /// difference is reported, not worked around with a one-off colour.
 class _BlockedToast extends StatelessWidget {

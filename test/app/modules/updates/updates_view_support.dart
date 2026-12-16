@@ -29,7 +29,7 @@ const List<String> updatesViewNotes = [
   'Fixes and polish',
 ];
 
-/// The Pen stems, in export order.
+/// The OpenPencil stems, in export order.
 const List<String> updatesViewStems = [
   '00-up-to-date',
   '01-available-release-notes',
@@ -42,7 +42,7 @@ const List<String> updatesViewStems = [
   '08-installs-not-allowed',
 ];
 
-/// One Pen state over mock services, with the controller already driven into
+/// One OpenPencil state over mock services, with the controller already driven into
 /// that state.
 class UpdatesViewFixture {
   UpdatesViewFixture._({

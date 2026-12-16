@@ -74,7 +74,7 @@ class FailingStore implements AuthKeyStore {
 /// 14:30 IST on 11 December 2026.
 final DateTime alarmsNow = DateTime.utc(2026, 12, 11, 9);
 
-/// The three slots the Pen list frame draws, the wake buzz first.
+/// The three slots the OpenPencil list frame draws, the wake buzz first.
 const StrapAlarmSlots alarmSlots = StrapAlarmSlots(
   slots: [
     StrapAlarmSlot(

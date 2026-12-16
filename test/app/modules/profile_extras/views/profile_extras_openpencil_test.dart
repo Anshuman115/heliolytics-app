@@ -18,7 +18,7 @@ Widget _frame({
   int? need,
   ProfileExtrasSaveStatus saveStatus = ProfileExtrasSaveStatus.idle,
 }) {
-  ProfileExtrasPenFixture().put(
+  ProfileExtrasOpenPencilFixture().put(
     loading: loading,
     failed: failed,
     offline: offline,

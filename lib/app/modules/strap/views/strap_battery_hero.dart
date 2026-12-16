@@ -12,7 +12,7 @@ import 'package:heliolytics/app/modules/strap/controllers/strap_controller.dart'
 import 'package:heliolytics/app/modules/strap/views/strap_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// How tall Pen draws the card: the full number, a shorter one under a
+/// How tall OpenPencil draws the card: the full number, a shorter one under a
 /// banner, the dash of a lost link, or the word for a level never read.
 enum _HeroShape { full, compact, dense, unknown }
 
@@ -410,7 +410,7 @@ class _StatusDot extends StatelessWidget {
 class _BatteryGlyph extends StatelessWidget {
   const _BatteryGlyph({required this.level});
 
-  /// Null draws the empty outline Pen uses for an unknown level.
+  /// Null draws the empty outline OpenPencil uses for an unknown level.
   final int? level;
 
   static const double _innerWidth = 64;

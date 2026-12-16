@@ -70,7 +70,7 @@ void main() {
     'offline': () {
       final harness = ManageStrapHarness(
         firmware: StrapFirmware(
-          installedVersion: penFirmware.installedVersion,
+          installedVersion: openPencilFirmware.installedVersion,
           lastCheckedAt: manageNow.subtract(const Duration(days: 1)),
         ),
       );
@@ -87,7 +87,7 @@ void main() {
       controller.openRename();
       controller.updateRenameDraft('Wrist strap');
     }),
-    // The Saving button spins; Pen's frame is the still spinner.
+    // The Saving button spins; OpenPencil's frame is the still spinner.
     'rename-saving': () {
       final screen = _screen(
         ManageStrapHarness()..saveGate = Completer<void>(),

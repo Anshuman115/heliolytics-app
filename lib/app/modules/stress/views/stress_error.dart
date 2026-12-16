@@ -11,7 +11,7 @@ import 'package:heliolytics/app/modules/stress/controllers/stress_controller.dar
 import 'package:heliolytics/app/modules/stress/views/stress_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The failed load: Pen's error card with a retry and the Cloud API settings
+/// The failed load: OpenPencil's error card with a retry and the Cloud API settings
 /// entry.
 class StressError extends StatelessWidget {
   const StressError({super.key, required this.controller});

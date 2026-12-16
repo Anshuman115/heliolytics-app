@@ -14,7 +14,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 
-/// The Floors page states Pen draws (`health-metrics/floors`).
+/// The Floors page states OpenPencil draws (`health-metrics/floors`).
 enum FloorsPageState { loading, failed, neverCounted, flatDay, loaded }
 
 /// The words of the chip beside the number.
@@ -26,7 +26,7 @@ enum FloorsDayBand { met, close, low, none }
 /// How one hour of the bar strip is drawn.
 enum FloorsBarTone { past, peak, current }
 
-/// One hour of the bar strip: its height in the Pen's 86 px chart and the
+/// One hour of the bar strip: its height in the OpenPencil's 86 px chart and the
 /// weight it carries.
 class FloorsBar {
   const FloorsBar({
@@ -70,7 +70,7 @@ class FloorsController extends GetxController {
   /// The hand note slot for this row.
   static const String noteSlot = 'health-metrics.floors';
 
-  /// The tallest bar on the strip, in the Pen's pixels.
+  /// The tallest bar on the strip, in the OpenPencil's pixels.
   static const double chartHeight = 86;
 
   /// Floors in an hour that fill the strip. A taller hour grows the scale.
@@ -98,7 +98,7 @@ class FloorsController extends GetxController {
   /// The server's hand note for the loaded screen, or null when it has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, in a fixed priority order: the request first,
+  /// The page state OpenPencil names, in a fixed priority order: the request first,
   /// then a day with no recorded minute, then a recorded day with no floors,
   /// then the loaded day.
   FloorsPageState get pageState {
@@ -166,7 +166,7 @@ class FloorsController extends GetxController {
     return instant == null ? null : _clock.format(istWallClock(instant));
   }
 
-  /// `MON 30 NOV`, the selected day as Pen writes it.
+  /// `MON 30 NOV`, the selected day as OpenPencil writes it.
   String get dayLabel {
     try {
       return _dayFormat.format(dayKeyToDate(dayKey.value)).toUpperCase();

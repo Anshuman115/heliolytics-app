@@ -182,7 +182,7 @@ class _Factor extends StatelessWidget {
   }
 }
 
-/// The dashed empty meter Pen draws under a factor with no night.
+/// The dashed empty meter OpenPencil draws under a factor with no night.
 class _DashedBar extends StatelessWidget {
   const _DashedBar();
 

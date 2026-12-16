@@ -22,7 +22,7 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 
-/// The Day states Pen draws.
+/// The Day states OpenPencil draws.
 enum DayPageState {
   loading,
   error,
@@ -42,7 +42,7 @@ enum DayStatusKind { syncing, offline, saved, battery }
 /// above 1.5 times the 30-day average, `STEADY` otherwise.
 enum DayLoadChip { bigDay, steady }
 
-/// One activity row, formatted the way the Pen draws it.
+/// One activity row, formatted the way the OpenPencil draws it.
 class DayActivityRow {
   const DayActivityRow({
     required this.title,
@@ -179,7 +179,7 @@ class DayController extends GetxController {
   /// The handwritten line for this row, or null when the server has none.
   String? get note => dayNotes.value?.text(noteSlot);
 
-  /// The page state Pen names, from the loaded data.
+  /// The page state OpenPencil names, from the loaded data.
   DayPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:
@@ -242,7 +242,7 @@ class DayController extends GetxController {
     return load == null ? null : formatLoad(load);
   }
 
-  /// The 30-day average Pen shows beside the hero number.
+  /// The 30-day average OpenPencil shows beside the hero number.
   double? get baseline {
     var sum = 0.0;
     var count = 0;

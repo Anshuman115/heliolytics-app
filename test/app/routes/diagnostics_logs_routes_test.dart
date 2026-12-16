@@ -25,7 +25,7 @@ import '../modules/you/you_test_support.dart';
 
 void main() {
   setUpAll(() {
-    loadPenFonts();
+    loadOpenPencilFonts();
     registerFallbackValue(BandSessionOp.none);
     registerFallbackValue(MockLink());
     registerFallbackValue(VibrationSlot.appAlerts);

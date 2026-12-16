@@ -66,7 +66,7 @@ void main() {
 
   for (final mode in TdMode.values) {
     group('Sync details, ${mode.name}', () {
-      testWidgets('lists the sixteen kinds in Pen order', (tester) async {
+      testWidgets('lists the sixteen kinds in OpenPencil order', (tester) async {
         await _pump(tester, SyncKindsFixture(), mode: mode);
 
         for (final kind in SyncKind.values) {

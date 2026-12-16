@@ -18,7 +18,7 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
-/// The Stress page states Pen draws.
+/// The Stress page states OpenPencil draws.
 enum StressPageState {
   loading,
   error,
@@ -87,7 +87,7 @@ class StressController extends GetxController {
     await notes;
   }
 
-  /// The page state Pen names, from the loaded data.
+  /// The page state OpenPencil names, from the loaded data.
   StressPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:

@@ -12,7 +12,7 @@ import 'package:heliolytics/app/modules/band_alerts/controllers/band_alerts_cont
 import 'package:heliolytics/app/modules/band_alerts/views/band_alerts_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// Strap › Allowed apps: the suggested apps Pen lists, with the wave that
+/// Strap › Allowed apps: the suggested apps OpenPencil lists, with the wave that
 /// belongs to each one.
 class AllowedAppsView extends GetView<BandAlertsController> {
   const AllowedAppsView({super.key});
@@ -39,7 +39,7 @@ class AllowedAppsView extends GetView<BandAlertsController> {
   }
 }
 
-/// The back bar with the sliders entry Pen draws.
+/// The back bar with the sliders entry OpenPencil draws.
 class _BackBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {

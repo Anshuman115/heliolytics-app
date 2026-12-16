@@ -268,7 +268,7 @@ class _HrvLinePainter extends CustomPainter {
   final Color last;
   final bool showLast;
 
-  /// Pen's band sits 30 px down a 112 px chart and is 38 px tall; the line uses
+  /// OpenPencil's band sits 30 px down a 112 px chart and is 38 px tall; the line uses
   /// the same scale as the band, so a reading above the band draws above it.
   static const double _bandTop = 30;
   static const double _bandHeight = 38;

@@ -11,7 +11,7 @@ import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 
-/// The Y3 Band alerts states Pen draws, in manifest order.
+/// The Y3 Band alerts states OpenPencil draws, in manifest order.
 enum BandAlertsPageState {
   /// The service is still reading the saved switch and the permissions.
   bootstrapping,
@@ -41,7 +41,7 @@ enum BandAlertsPageState {
   forwardOffNoApps,
 }
 
-/// The Y4 Allowed apps states Pen draws.
+/// The Y4 Allowed apps states OpenPencil draws.
 enum AllowedAppsState {
   /// No suggested app is allowed.
   none,
@@ -107,20 +107,20 @@ class BandAlertsController extends GetxController {
   VibrationPattern patternFor(String packageId) =>
       _alerts.appPatterns.patternFor(packageId);
 
-  /// The apps Pen lists as suggested, in its order.
+  /// The apps OpenPencil lists as suggested, in its order.
   Iterable<String> get suggestedPackages => bandAlertsSuggestedApps.keys;
 
   bool isSelected(String packageId) => config.allowedPackages.contains(packageId);
 
   /// The allowed apps among the suggested ones; other packages are kept but
-  /// not counted, because Pen only draws the suggested list.
+  /// not counted, because OpenPencil only draws the suggested list.
   int get selectedApps => suggestedPackages.where(isSelected).length;
 
   /// True while a strap connection attempt is opening or authenticating.
   bool get linkConnecting =>
       _band.snapshot.value.isConnecting || _band.connectPhase.value != null;
 
-  /// The Y3 state Pen draws. The first match wins:
+  /// The Y3 state OpenPencil draws. The first match wins:
   /// 1. the service is still reading its saved switch and permissions,
   /// 2. the switch is off, calls are not forwarded and no app is allowed
   ///    (nothing to forward),
@@ -152,7 +152,7 @@ class BandAlertsController extends GetxController {
     };
   }
 
-  /// The Y4 state Pen draws, from the allowed suggested apps:
+  /// The Y4 state OpenPencil draws, from the allowed suggested apps:
   /// 0 is none, all 8 are all, anything between is some.
   AllowedAppsState get appsState {
     final count = selectedApps;

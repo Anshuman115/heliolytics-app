@@ -43,7 +43,7 @@ class TdSignal extends StatelessWidget {
 
   static const String _missingValue = '\u2014';
 
-  // Pen gives the compact value a 16 px line box.
+  // OpenPencil gives the compact value a 16 px line box.
   static const double _compactValueLine = 16;
 
   @override
@@ -90,7 +90,7 @@ class TdSignal extends StatelessWidget {
         color: missing ? td.dim : (accent ? td.onac : (faded ? td.dim : td.ink)),
       ),
     );
-    // Pen centres the font's natural line inside the line box; Flutter scales
+    // OpenPencil centres the font's natural line inside the line box; Flutter scales
     // it instead, so keep natural metrics and centre them in the 16 px slot.
     final valueText = compact
         ? SizedBox(

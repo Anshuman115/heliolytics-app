@@ -10,13 +10,13 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/auth_key/controllers/auth_key_controller.dart';
 
-/// The key Pen draws, in the four lines of eight.
+/// The key OpenPencil draws, in the four lines of eight.
 const String authKeyValue = 'a3f29c41d77b02e85b1ac6f08d334e72';
 
-/// Pen's wrong length frame: the first two lines only.
+/// OpenPencil's wrong length frame: the first two lines only.
 const String authKeyShortValue = 'a3f29c41d77b02e8';
 
-/// Pen's not hex frame: a full key with a `z` in the second line.
+/// OpenPencil's not hex frame: a full key with a `z` in the second line.
 const String authKeyNotHexValue = 'a3f29c41d77bz2e85b1ac6f08d334e72';
 
 mixin _ServiceLifecycle {
@@ -52,7 +52,7 @@ class AuthKeyFixture {
   /// No key on the phone yet.
   factory AuthKeyFixture.empty() => AuthKeyFixture._();
 
-  /// A stored key; [reveal] draws it plainly like Pen's key shown frame.
+  /// A stored key; [reveal] draws it plainly like OpenPencil's key shown frame.
   factory AuthKeyFixture.stored({bool reveal = false}) =>
       AuthKeyFixture._(storedKey: authKeyValue, reveal: reveal);
 
@@ -116,8 +116,8 @@ class AuthKeyFixture {
   }
 }
 
-/// The seven Pen frames, set straight on the controller so the values stay.
-class AuthKeyPenFixture {
+/// The seven OpenPencil frames, set straight on the controller so the values stay.
+class AuthKeyOpenPencilFixture {
   final MockAuthKeyStorage auth = MockAuthKeyStorage();
   final MockBandSessionService band = MockBandSessionService();
   final MockSyncOrchestratorService sync = MockSyncOrchestratorService();

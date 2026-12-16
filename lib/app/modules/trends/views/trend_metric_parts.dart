@@ -448,7 +448,7 @@ class TrendLineChart extends StatelessWidget {
   final double? bandLow;
   final double? bandHigh;
 
-  /// A fixed y domain, used when the Pen chart keeps headroom around the band.
+  /// A fixed y domain, used when the OpenPencil chart keeps headroom around the band.
   final double? minY;
   final double? maxY;
 
@@ -556,11 +556,11 @@ class TrendBarChart extends StatelessWidget {
   /// The space between two bars.
   final double gap;
 
-  /// A fixed domain top, for the frames whose Pen bars share one scale across
+  /// A fixed domain top, for the frames whose OpenPencil bars share one scale across
   /// periods. Null lets the tallest bar set the domain.
   final double? maxY;
 
-  /// The Pen's tallest bar fills 95 of the 112 px chart, so the bar domain
+  /// The OpenPencil's tallest bar fills 95 of the 112 px chart, so the bar domain
   /// runs the tallest value up to the rest of the height.
   static const double _filledShare = 0.85;
 

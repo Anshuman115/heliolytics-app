@@ -33,7 +33,7 @@ const WorkoutSetup _mindPlan = WorkoutSetup(
   quietStrap: true,
 );
 
-/// The ten Pen states of Workouts › Live · modes, in Pen order.
+/// The ten OpenPencil states of Workouts › Live · modes, in OpenPencil order.
 const liveModesStems = [
   '00-run-intervals',
   '01-indoor-cardio',

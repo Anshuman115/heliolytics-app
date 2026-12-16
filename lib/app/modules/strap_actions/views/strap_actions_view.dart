@@ -161,7 +161,7 @@ class _Hero extends StatelessWidget {
         : connected
         ? StrapActionsCopy.connected
         : StrapActionsCopy.disconnected;
-    // Pen draws the reconnect tries and the restart progress as dots and
+    // OpenPencil draws the reconnect tries and the restart progress as dots and
     // "Try N of M"; the controller exposes no try number, so only the
     // restart time is drawn, and only once the restart capability answered.
     final backIn = controller.restartBackInSeconds.value;

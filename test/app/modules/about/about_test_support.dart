@@ -10,7 +10,7 @@ import 'package:heliolytics/app/modules/about/controllers/about_controller.dart'
 
 class MockAuth extends Mock implements AuthKeyStorage {}
 
-/// An [AppVersionService] preset with the Pen values, without a platform
+/// An [AppVersionService] preset with the OpenPencil values, without a platform
 /// read.
 AppVersionService installedVersion({
   String version = '1.0.2',

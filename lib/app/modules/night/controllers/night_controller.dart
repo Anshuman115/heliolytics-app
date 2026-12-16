@@ -16,7 +16,7 @@ import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The Night page states Pen draws, picked from the loaded night in this
+/// The Night page states OpenPencil draws, picked from the loaded night in this
 /// order: loading, error, not worn (no session), cut timeline (the stage list
 /// is truncated), no timeline (no stages), with naps, broken night (three or
 /// more wakes) and a good night.
@@ -24,7 +24,7 @@ enum NightPageState {
   loading,
   error,
 
-  /// Pen draws a deleted night as dashes and a note, not as the night.
+  /// OpenPencil draws a deleted night as dashes and a note, not as the night.
   deleted,
   notWorn,
   cutTimeline,
@@ -208,7 +208,7 @@ class NightController extends GetxController {
     super.onClose();
   }
 
-  /// The page state Pen names, from the loaded data.
+  /// The page state OpenPencil names, from the loaded data.
   NightPageState get pageState {
     switch (status.value) {
       case LoadStatus.loading:

@@ -11,9 +11,9 @@ import 'package:heliolytics/app/modules/band_alert_patterns/views/band_alert_pat
 import '../../../app/core/support/component_harness.dart';
 import 'band_alert_patterns_test_support.dart';
 
-/// Pumps one pattern page over [fixture] at the Pen frame size, with the
+/// Pumps one pattern page over [fixture] at the OpenPencil frame size, with the
 /// controller already loaded, then applies [edit] so the page draws one
-/// Pen state.
+/// OpenPencil state.
 Future<BandAlertPatternsController> pumpPattern(
   WidgetTester tester,
   PatternFixture fixture, {

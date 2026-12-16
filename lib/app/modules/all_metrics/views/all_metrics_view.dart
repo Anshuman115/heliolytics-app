@@ -232,7 +232,7 @@ class AllMetricsView extends GetView<AllMetricsController> {
     );
   }
 
-  /// Compare opens on HRV, the first metric Pen's compare frames draw.
+  /// Compare opens on HRV, the first metric OpenPencil's compare frames draw.
   Widget _boardLinks(String dayKey) => SizedBox(
     height: TdSize.sp32 + TdSize.sp2,
     child: Row(
@@ -784,7 +784,7 @@ TextStyle _sans(
   letterSpacing: spacing,
 );
 
-/// The in-page keyboard Pen draws for search: letters, space and search.
+/// The in-page keyboard OpenPencil draws for search: letters, space and search.
 class _AllMetricsKeyboard extends StatelessWidget {
   const _AllMetricsKeyboard({required this.controller});
 
@@ -926,7 +926,7 @@ class _AllMetricsKeyboard extends StatelessWidget {
 }
 
 
-/// The dashed edge Pen draws around the empty search result.
+/// The dashed edge OpenPencil draws around the empty search result.
 class _DashedOutlinePainter extends CustomPainter {
   const _DashedOutlinePainter({required this.color});
 

@@ -13,7 +13,7 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 
-/// The Strap actions page states Pen draws: the three confirm dialogs, the
+/// The Strap actions page states OpenPencil draws: the three confirm dialogs, the
 /// reconnect attempt, and the frames the page itself shows.
 enum StrapActionsPageState {
   disconnectConfirm,

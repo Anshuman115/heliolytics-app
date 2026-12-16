@@ -19,7 +19,7 @@ import '../band_alert_patterns_view_support.dart';
 void main() {
   setUpAll(() async {
     registerPatternFallbacks();
-    await loadPenFonts();
+    await loadOpenPencilFonts();
   });
   tearDown(resetGetx);
 

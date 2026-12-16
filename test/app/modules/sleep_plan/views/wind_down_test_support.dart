@@ -17,7 +17,7 @@ import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wind_down_reminder_controller.dart';
 
 /// The day every wind down frame runs on: a Friday, so today's wake is the
-/// weekday 06:30 the Pen frames draw.
+/// weekday 06:30 the OpenPencil frames draw.
 const String windDownToday = '2026-12-04';
 
 class MockSleepService extends Mock implements SleepService {}

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
-/// The Pen's bar chart: a row of bars whose heights map the load range onto
+/// The OpenPencil's bar chart: a row of bars whose heights map the load range onto
 /// the [minHeight] to [maxHeight] band inside a [chartHeight] slot. A missing
 /// load draws the shortest bar; the last bar takes the accent.
 class DayBars extends StatelessWidget {
@@ -25,7 +25,7 @@ class DayBars extends StatelessWidget {
   /// The chart slot the bars sit at the bottom of.
   final double chartHeight;
 
-  /// The shortest bar; the Pen lifts the weekly chart's floor.
+  /// The shortest bar; the OpenPencil lifts the weekly chart's floor.
   final double minHeight;
 
   /// The tallest bar.

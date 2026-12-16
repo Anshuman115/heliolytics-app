@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 
-/// A Pen card: the `card` fill, the card radius and the frame's own padding
+/// An OpenPencil card: the `card` fill, the card radius and the frame's own padding
 /// and gap.
 class ActivityCard extends StatelessWidget {
   const ActivityCard({
@@ -62,7 +62,7 @@ class ActivityCaption extends StatelessWidget {
   }
 }
 
-/// The outlined block Pen uses for a missing part of a card: an icon, a line
+/// The outlined block OpenPencil uses for a missing part of a card: an icon, a line
 /// and a dim explanation.
 class ActivityEmptyBlock extends StatelessWidget {
   const ActivityEmptyBlock({
@@ -76,7 +76,7 @@ class ActivityEmptyBlock extends StatelessWidget {
   final String title;
   final String body;
 
-  // Pen draws the block 104 px high with its content centred; the export's
+  // OpenPencil draws the block 104 px high with its content centred; the export's
   // inner text boxes are shorter than the block.
   static const double _height = TdSize.sp40 * 2 + TdSize.sp24;
 

@@ -69,7 +69,7 @@ class HealthMetricsShell extends StatelessWidget {
   }
 }
 
-/// The three metric chips Pen draws between two 28 px arrows. The neighbours
+/// The three metric chips OpenPencil draws between two 28 px arrows. The neighbours
 /// belong to rows this ticket does not build, so both arrows stay inert.
 class MetricSwitcher extends StatelessWidget {
   const MetricSwitcher({super.key, required this.labels});
@@ -278,7 +278,7 @@ class HealthMetricsHero extends StatelessWidget {
   /// of layout callbacks for the screen's intrinsic measurement.
   final bool measure;
 
-  /// The two number sizes Pen picks: the display size while the number and
+  /// The two number sizes OpenPencil picks: the display size while the number and
   /// its pill fit the 328 px row, the smaller one when they would not.
   static const double _bigValue = TdSize.fsDisplay;
   static const double _smallValue = TdSize.fsNum68;
@@ -356,7 +356,7 @@ class HealthMetricsHero extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           spacing: TdSize.sp5,
           children: [
-            // Pen hangs the digits just under the box top; the font metrics
+            // OpenPencil hangs the digits just under the box top; the font metrics
             // here sit a little higher.
             Transform.translate(
               offset: Offset(0, size * _numberDrop),
@@ -395,7 +395,7 @@ class HealthMetricsHero extends StatelessWidget {
     ),
   );
 
-  /// Pen tracks the big number tight; the fit check measures that width.
+  /// OpenPencil tracks the big number tight; the fit check measures that width.
   static const double _numberTracking = -4;
 
   /// The page's left and right padding, taken out of the screen width.
@@ -473,7 +473,7 @@ class _DashedNumber extends StatelessWidget {
   }
 }
 
-/// The chip beside a metric number, in the Pen's 31 px height.
+/// The chip beside a metric number, in the OpenPencil's 31 px height.
 class MetricPill extends StatelessWidget {
   const MetricPill({super.key, required this.chip});
 
@@ -715,7 +715,7 @@ class HealthMetricsDashedBox extends StatelessWidget {
   final double height;
   final String title;
 
-  /// The second line, or null when Pen draws only the title.
+  /// The second line, or null when OpenPencil draws only the title.
   final String? subtitle;
 
   /// The pill under the second line, e.g. the longer range a pair needs.

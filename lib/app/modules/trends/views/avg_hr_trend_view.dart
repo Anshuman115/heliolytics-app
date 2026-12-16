@@ -18,7 +18,7 @@ import 'package:heliolytics/app/modules/trends/views/trend_metric_parts.dart';
 /// The row id the Trends Avg HR notes use in their slots.
 const String _noteRow = 'trends-avg-hr';
 
-/// The room the Pen day frame leaves around the Avg HR line and band: seven
+/// The room the OpenPencil day frame leaves around the Avg HR line and band: seven
 /// bpm below the lower of the line minimum and the band low, and five bpm
 /// above the higher of the line maximum and the band high. The band then
 /// takes about half the 112 px chart, with more room below for low dips.
@@ -150,7 +150,7 @@ class AvgHrTrendView extends StatelessWidget {
     );
   }
 
-  /// The Pen's y range for the day chart: the lower of the line minimum and
+  /// The OpenPencil's y range for the day chart: the lower of the line minimum and
   /// the band low, less seven bpm, up to the higher of the line maximum and
   /// the band high, plus five bpm. Null when the line has no values.
   ({double min, double max})? _chartDomain(AvgHrDaySummary? day) {

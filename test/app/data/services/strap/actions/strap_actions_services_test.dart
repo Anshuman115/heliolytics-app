@@ -16,7 +16,7 @@ const _apiKey =
 
 void main() {
   group('StrapActionsBackgroundService', () {
-    test('reads the Pen values from the fixture', () async {
+    test('reads the OpenPencil values from the fixture', () async {
       final service = _background();
 
       final found = await service.fetch();
@@ -81,7 +81,7 @@ void main() {
   });
 
   group('StrapRestartService', () {
-    test('read returns the time the Pen draws', () async {
+    test('read returns the time the OpenPencil draws', () async {
       final found = await _restart().read();
 
       expect(found.backInSeconds, 30);

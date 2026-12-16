@@ -141,11 +141,11 @@ class StrapEntryChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // While a sync runs Pen moves the sync entry into the battery card.
+    // While a sync runs OpenPencil moves the sync entry into the battery card.
     final syncEntry = controller.state == StrapPageState.syncing
         ? null
         : StrapCopy.syncEntry(controller.state);
-    // Pen draws the failure frames with the two control rows only.
+    // OpenPencil draws the failure frames with the two control rows only.
     final controlsOnly = StrapCopy.isSyncFailure(controller.state);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,7 +201,7 @@ class StrapEntryChips extends StatelessWidget {
   );
 }
 
-/// The problem strip above the hero; null for the states Pen gives none.
+/// The problem strip above the hero; null for the states OpenPencil gives none.
 class StrapNotice {
   const StrapNotice._();
 
@@ -296,7 +296,7 @@ class _FailureNotice extends StatelessWidget {
   );
 }
 
-/// The upload result Pen draws between the settings card and the buttons.
+/// The upload result OpenPencil draws between the settings card and the buttons.
 class StrapUploadToast {
   const StrapUploadToast._();
 

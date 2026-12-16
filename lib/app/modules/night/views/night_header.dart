@@ -15,7 +15,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 /// The Night page's title bar: back, the screen name, the calendar and info
 /// buttons, and the adjust sleep entry.
 ///
-/// Pen names Adjust sleep as the night's one entry, so the pencil opens Sleep
+/// OpenPencil names Adjust sleep as the night's one entry, so the pencil opens Sleep
 /// times with the main session's id; a night whose id did not arrive keeps
 /// the pencil inert.
 class NightHeader extends StatelessWidget {

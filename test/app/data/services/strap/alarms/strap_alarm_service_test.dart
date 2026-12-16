@@ -17,7 +17,7 @@ const _apiKey =
 
 void main() {
   group('StrapAlarmService', () {
-    test('reads the three Pen slots from the fixture', () async {
+    test('reads the three OpenPencil slots from the fixture', () async {
       final service = _service();
 
       final slots = await service.fetch();

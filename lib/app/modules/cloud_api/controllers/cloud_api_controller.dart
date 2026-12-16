@@ -11,7 +11,7 @@ import 'package:heliolytics/app/data/models/api_key.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/health/health_data_refresh_coordinator.dart';
 
-/// The Cloud API frames Pen draws, in priority order.
+/// The Cloud API frames OpenPencil draws, in priority order.
 enum CloudApiPageState {
   /// The stored origin and key are being read.
   loading,

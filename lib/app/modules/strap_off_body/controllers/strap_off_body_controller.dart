@@ -12,7 +12,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 
-/// The Off-body reminder states Pen draws, in manifest order. A write is
+/// The Off-body reminder states OpenPencil draws, in manifest order. A write is
 /// running, a saved toast is showing and the last write failed are reports
 /// over whichever setting state is on screen, not states of their own.
 enum StrapOffBodyPageState {
@@ -30,7 +30,7 @@ enum StrapOffBodyPageState {
 /// `strap-off-body-reminder` capability fixture until an off-body protocol
 /// exists. The phone note blocked banner comes from
 /// [NotificationPermission]; the strap offline state from the strap link.
-/// The lock screen frame Pen draws is not a page: the strap is off and the
+/// The lock screen frame OpenPencil draws is not a page: the strap is off and the
 /// phone will show its note, so the page keeps the current setting.
 class StrapOffBodyController extends GetxController {
   StrapOffBodyController({
@@ -113,7 +113,7 @@ class StrapOffBodyController extends GetxController {
     }
   }
 
-  /// The state Pen draws. The first match wins:
+  /// The state OpenPencil draws. The first match wins:
   /// 1. the phone will not show its note while the buzz is on and the phone
   ///    note switch is on,
   /// 2. the strap is disconnected while the last read stays on screen,

@@ -33,7 +33,7 @@ class MockSyncOrchestratorService extends Mock
     with _ServiceLifecycle
     implements SyncOrchestratorService {}
 
-/// 07:12 IST on 30 November 2026, the on wrist time Pen draws.
+/// 07:12 IST on 30 November 2026, the on wrist time OpenPencil draws.
 final DateTime offBodyNow = DateTime.utc(2026, 11, 30, 1, 42);
 
 const StrapOffBodyReminder onReminder = StrapOffBodyReminder(

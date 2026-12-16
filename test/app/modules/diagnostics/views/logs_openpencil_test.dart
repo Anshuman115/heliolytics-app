@@ -13,7 +13,7 @@ import '../diagnostics_test_support.dart';
 
 Widget _page(Future<LogsController> Function(LogsFixture) setup) {
   // Chronological, as Talker history is: oldest first. The IST wall
-  // clock times are the ones Pen draws.
+  // clock times are the ones OpenPencil draws.
   DateTime atIst(int hour, int minute) => DateTime.utc(
     2026,
     12,
