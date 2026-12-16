@@ -6,6 +6,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/core/widgets/components/td_stepper.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_copy.dart';
 
@@ -81,7 +82,13 @@ class ProfileExtrasNeedCard extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _StepButton(icon: TdIcons.minus, onTap: onDecrease),
+                TdStepper(
+                  icon: TdIcons.minus,
+                  onTap: onDecrease,
+                  size: 40,
+                  iconSize: 18,
+                  radius: TdSize.rTile,
+                ),
                 if (loading)
                   Container(
                     width: 120,
@@ -104,7 +111,13 @@ class ProfileExtrasNeedCard extends StatelessWidget {
                       height: 43 / TdSize.fsNum34,
                     ),
                   ),
-                _StepButton(icon: TdIcons.plus, onTap: onIncrease),
+                TdStepper(
+                  icon: TdIcons.plus,
+                  onTap: onIncrease,
+                  size: 40,
+                  iconSize: 18,
+                  radius: TdSize.rTile,
+                ),
               ],
             ),
           ),
@@ -164,32 +177,6 @@ class ProfileExtrasNeedCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: colors.well,
-          borderRadius: BorderRadius.circular(TdSize.rTile),
-        ),
-        child: Icon(icon, size: 18, color: colors.ink),
       ),
     );
   }

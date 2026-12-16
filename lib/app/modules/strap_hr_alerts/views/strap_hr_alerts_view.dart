@@ -745,10 +745,12 @@ class _Stepper extends StatelessWidget {
       spacing: TdSize.sp10,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _StepButton(
+        TdStepper(
           icon: TdIcons.minus,
-          enabled: enabled,
-          onTap: () => onStep(-1),
+          onTap: enabled ? () => onStep(-1) : null,
+          size: 36,
+          iconSize: 16,
+          radius: TdSize.rButton,
         ),
         SizedBox(
           width: 78,
@@ -784,43 +786,14 @@ class _Stepper extends StatelessWidget {
             ],
           ),
         ),
-        _StepButton(
+        TdStepper(
           icon: TdIcons.plus,
-          enabled: enabled,
-          onTap: () => onStep(1),
+          onTap: enabled ? () => onStep(1) : null,
+          size: 36,
+          iconSize: 16,
+          radius: TdSize.rButton,
         ),
       ],
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({
-    required this.icon,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: enabled ? onTap : null,
-      child: Container(
-        width: 36,
-        height: 36,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: colors.well,
-          borderRadius: BorderRadius.circular(TdSize.rButton),
-        ),
-        child: Icon(icon, size: 16, color: enabled ? colors.ink : colors.dim),
-      ),
     );
   }
 }

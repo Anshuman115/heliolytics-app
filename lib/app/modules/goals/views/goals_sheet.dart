@@ -321,9 +321,12 @@ class _Stepper extends StatelessWidget {
     return Row(
       spacing: TdSize.sp6,
       children: [
-        _StepButton(
+        TdStepper(
           icon: TdIcons.minus,
           onTap: enabled ? () => onStep(-1) : null,
+          size: 30,
+          iconSize: 14,
+          fadeWhenDisabled: true,
         ),
         SizedBox(
           width: 66,
@@ -340,38 +343,15 @@ class _Stepper extends StatelessWidget {
             ),
           ),
         ),
-        _StepButton(
+        TdStepper(
           icon: TdIcons.plus,
           onTap: enabled ? () => onStep(1) : null,
+          size: 30,
+          iconSize: 14,
+          fadeWhenDisabled: true,
         ),
       ],
     );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-
-  /// Null draws the button at 40 % opacity with no tap.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    final button = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        width: 30,
-        height: 30,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: colors.well, shape: BoxShape.circle),
-        child: Icon(icon, size: 14, color: colors.ink),
-      ),
-    );
-    return onTap == null ? Opacity(opacity: 0.4, child: button) : button;
   }
 }
 

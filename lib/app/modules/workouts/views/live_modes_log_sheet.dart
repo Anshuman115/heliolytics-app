@@ -6,6 +6,7 @@ import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_grab_handle.dart';
+import 'package:heliolytics/app/core/widgets/components/td_stepper.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_modes_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/live_modes_copy.dart';
@@ -150,7 +151,14 @@ class _Stepper extends StatelessWidget {
               ),
             ),
           ),
-          _StepButton(icon: TdIcons.minus, onTap: onLess),
+          TdStepper(
+            icon: TdIcons.minus,
+            onTap: onLess,
+            size: 40,
+            iconSize: 18,
+            radius: TdSize.rChip,
+            onCard: true,
+          ),
           SizedBox(
             width: 64,
             child: Row(
@@ -186,34 +194,15 @@ class _Stepper extends StatelessWidget {
               ],
             ),
           ),
-          _StepButton(icon: TdIcons.plus, onTap: onMore),
+          TdStepper(
+            icon: TdIcons.plus,
+            onTap: onMore,
+            size: 40,
+            iconSize: 18,
+            radius: TdSize.rChip,
+            onCard: true,
+          ),
         ],
-      ),
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  const _StepButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: colors.card,
-          borderRadius: BorderRadius.circular(TdSize.rChip),
-        ),
-        child: Icon(icon, size: 18, color: colors.ink),
       ),
     );
   }
