@@ -23,6 +23,8 @@ abstract final class UploadQueueCopy {
   static const String uploadNow = 'Upload now';
   static const String retryUpload = 'Retry upload';
   static const String retry = 'Retry';
+  static const String useData = 'Use data';
+  static const String useMobileDataOnce = 'Use mobile data once';
 
   static const String failedTitle = 'Upload failed';
   static const String offlineTitle = 'You\u2019re offline';

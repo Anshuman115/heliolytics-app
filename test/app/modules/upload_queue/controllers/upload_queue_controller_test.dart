@@ -1,10 +1,10 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
-import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
@@ -193,7 +193,7 @@ void main() {
       () async {
         final controller = await UploadQueueFixture(
           summary: waiting,
-          queue: openPencilQueue(connection: UploadConnection.mobile),
+          connection: ConnectivityResult.mobile,
         ).putLoaded();
 
         expect(controller.state, UploadQueueState.wifiOnly);
@@ -201,23 +201,51 @@ void main() {
       },
     );
 
+    test('the page follows the connection when it changes', () async {
+      final fixture = UploadQueueFixture(summary: waiting);
+      final controller = await fixture.putLoaded();
+      expect(controller.state, UploadQueueState.threeWaiting);
+
+      fixture.connectionChanges.add([ConnectivityResult.mobile]);
+      await pumpEventQueue();
+      expect(controller.state, UploadQueueState.wifiOnly);
+
+      fixture.connectionChanges.add([ConnectivityResult.wifi]);
+      await pumpEventQueue();
+      expect(controller.state, UploadQueueState.threeWaiting);
+    });
+
+    test('mobile data alongside Wi-Fi is not held', () async {
+      final fixture = UploadQueueFixture(summary: waiting);
+      final controller = await fixture.putLoaded();
+
+      fixture.connectionChanges.add([
+        ConnectivityResult.mobile,
+        ConnectivityResult.wifi,
+      ]);
+      await pumpEventQueue();
+
+      expect(controller.state, UploadQueueState.threeWaiting);
+    });
+
     test('mobile data with Wi-Fi only off is three waiting', () async {
       final controller = await UploadQueueFixture(
         summary: waiting,
-        queue: openPencilQueue(wifiOnly: false, connection: UploadConnection.mobile),
+        wifiOnly: false,
+        connection: ConnectivityResult.mobile,
       ).putLoaded();
 
       expect(controller.state, UploadQueueState.threeWaiting);
     });
 
-    test('a failed send wins over Wi-Fi only', () async {
+    test('Wi-Fi only wins over a failed send', () async {
       final controller = await UploadQueueFixture(
         summary: waiting,
         run: failedRun,
-        queue: openPencilQueue(connection: UploadConnection.mobile),
+        connection: ConnectivityResult.mobile,
       ).putLoaded();
 
-      expect(controller.state, UploadQueueState.failed);
+      expect(controller.state, UploadQueueState.wifiOnly);
     });
 
     test('sent after an upload started here lands', () async {
@@ -250,7 +278,7 @@ void main() {
         expect(controller.waitingBytes, 5300000);
         expect(controller.rows, isEmpty);
         expect(controller.nightsKnown, isFalse);
-        expect(controller.wifiOnly, isNull);
+        expect(controller.wifiOnly, isTrue);
         expect(controller.lastNights, isEmpty);
       },
     );
@@ -349,25 +377,30 @@ void main() {
       await pumpEventQueue();
 
       verify(() => fixture.sync.restorePending()).called(1);
-      verifyNever(() => fixture.sync.retryLastUpload());
+      verifyNever(
+        () => fixture.sync.retryLastUpload(
+          useMobileDataOnce: any(named: 'useMobileDataOnce'),
+        ),
+      );
     });
 
     test('an older reply never replaces a newer one', () async {
-      final fixture = UploadQueueFixture()..fetchGate = Completer<void>();
+      final fixture = UploadQueueFixture(summary: waiting)
+        ..fetchGate = Completer<void>();
       final controller = fixture.put();
       await Future<void>.delayed(Duration.zero);
       final older = fixture.fetchGate!;
       fixture
         ..fetchGate = null
-        ..queueValue = openPencilQueue(wifiOnly: false);
+        ..queueValue = openPencilQueue(nights: [openPencilNights.first]);
 
       await controller.load();
-      expect(controller.wifiOnly, isFalse);
+      expect(controller.nights, hasLength(1));
 
       older.complete();
       await Future<void>.delayed(Duration.zero);
 
-      expect(controller.wifiOnly, isFalse);
+      expect(controller.nights, hasLength(1));
       expect(controller.status.value, LoadStatus.ready);
     });
   });
@@ -456,6 +489,45 @@ void main() {
     });
   });
 
+  group('Wi-Fi only on mobile data', () {
+    test('Upload now sends nothing while the upload is held', () async {
+      final fixture = UploadQueueFixture(
+        summary: waiting,
+        connection: ConnectivityResult.mobile,
+      );
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadNow();
+
+      expect(fixture.retries, 0);
+      expect(controller.state, UploadQueueState.wifiOnly);
+    });
+
+    test('Use mobile data once sends once and keeps Wi-Fi only on', () async {
+      final fixture = UploadQueueFixture(
+        summary: waiting,
+        connection: ConnectivityResult.mobile,
+      )..emptyOnRetry();
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadOnMobileData();
+
+      expect(fixture.onceRetries, 1);
+      expect(controller.state, UploadQueueState.sent);
+      expect(controller.wifiOnly, isTrue);
+    });
+
+    test('Upload now on Wi-Fi sends without the mobile data choice', () async {
+      final fixture = UploadQueueFixture(summary: waiting)..emptyOnRetry();
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadNow();
+
+      expect(fixture.retries, 1);
+      expect(fixture.onceRetries, 0);
+    });
+  });
+
   group('preferences', () {
     test('Wi-Fi only is kept and read back', () async {
       final fixture = UploadQueueFixture();
@@ -466,7 +538,6 @@ void main() {
       expect(done, isTrue);
       expect(controller.wifiOnly, isFalse);
       expect(controller.uploadAfterSync, isTrue);
-      expect(fixture.writes, 1);
     });
 
     test('upload after sync is kept and read back', () async {
@@ -480,51 +551,20 @@ void main() {
       expect(controller.wifiOnly, isTrue);
     });
 
-    test('a second write while one runs does nothing', () async {
-      final fixture = UploadQueueFixture()..writeGate = Completer<void>();
-      final controller = await fixture.putLoaded();
-
-      final first = controller.setWifiOnly(false);
-      final second = controller.setWifiOnly(false);
-      final third = controller.setUploadAfterSync(false);
-      await Future<void>.delayed(Duration.zero);
-
-      expect(controller.savingPreference.value, isTrue);
-      expect(await second, isFalse);
-      expect(await third, isFalse);
-      expect(fixture.writes, 1);
-
-      fixture.writeGate!.complete();
-      expect(await first, isTrue);
-      expect(controller.savingPreference.value, isFalse);
-    });
-
     test(
-      'a failed write keeps the old value and the next write works',
+      'turning Wi-Fi only off releases a held upload to Upload now',
       () async {
-        final fixture = UploadQueueFixture()..writeError = StateError('write');
+        final fixture = UploadQueueFixture(
+          summary: waiting,
+          connection: ConnectivityResult.mobile,
+        );
         final controller = await fixture.putLoaded();
+        expect(controller.state, UploadQueueState.wifiOnly);
 
-        final failed = await controller.setWifiOnly(false);
+        await controller.setWifiOnly(false);
 
-        expect(failed, isFalse);
-        expect(controller.wifiOnly, isTrue);
-        expect(controller.savingPreference.value, isFalse);
-
-        fixture.writeError = null;
-        final retried = await controller.setWifiOnly(false);
-
-        expect(retried, isTrue);
-        expect(controller.wifiOnly, isFalse);
+        expect(controller.state, UploadQueueState.threeWaiting);
       },
     );
-
-    test('without the choices there is nothing to write', () async {
-      final fixture = UploadQueueFixture(fixturesAvailable: false);
-      final controller = await fixture.putLoaded();
-
-      expect(await controller.setWifiOnly(false), isFalse);
-      expect(fixture.writes, 0);
-    });
   });
 }

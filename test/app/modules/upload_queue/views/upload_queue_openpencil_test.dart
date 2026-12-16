@@ -2,9 +2,9 @@
 
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 
-import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/modules/upload_queue/views/upload_queue_view.dart';
 
 import '../../../../app/core/support/screen_harness.dart';
@@ -36,7 +36,7 @@ void main() {
     'wi-fi-only': () => _screen(
       UploadQueueFixture(
         summary: waiting,
-        queue: openPencilQueue(connection: UploadConnection.mobile),
+        connection: ConnectivityResult.mobile,
       ),
     ),
   });

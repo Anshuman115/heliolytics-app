@@ -2,13 +2,12 @@
 
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
-import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/modules/upload_queue/views/upload_queue_view.dart';
 
@@ -191,7 +190,7 @@ void main() {
           tester,
           UploadQueueFixture(
             summary: waiting,
-            queue: openPencilQueue(connection: UploadConnection.mobile),
+            connection: ConnectivityResult.mobile,
           ),
           mode: mode,
         );
@@ -202,8 +201,9 @@ void main() {
         expect(find.text('5.3 MB'), findsOneWidget);
         expect(find.text('home soon'), findsOneWidget);
         expect(find.byType(TdToggle), findsOneWidget);
-        expect(find.text('Use data'), findsNothing);
-        expect(find.text('Use mobile data once'), findsNothing);
+        expect(find.text('Use data'), findsOneWidget);
+        expect(find.text('Use mobile data once'), findsOneWidget);
+        expect(find.text('Upload now'), findsNothing);
       });
 
       testWidgets('sent draws the toast over the caught up hero', (
@@ -324,40 +324,56 @@ void main() {
       },
     );
 
-    testWidgets('the Wi-Fi only switch writes once while busy', (tester) async {
-      final fixture = UploadQueueFixture(summary: waiting)
-        ..writeGate = Completer<void>();
-      await _pump(tester, fixture);
-
-      await tester.tap(find.byType(TdToggle));
-      await tester.tap(find.byType(TdToggle));
-      await tester.pump();
-
-      expect(fixture.writes, 1);
-
-      fixture.writeGate!.complete();
-      await tester.pumpAndSettle();
-
-      expect(fixture.writes, 1);
-      verify(() => fixture.queueService.setWifiOnly(false)).called(1);
-    });
-
-    testWidgets('the upload after sync switch writes once while busy', (
+    testWidgets('Use mobile data once sends once; Wi-Fi only stays on', (
       tester,
     ) async {
-      final fixture = UploadQueueFixture()..writeGate = Completer<void>();
+      final fixture = UploadQueueFixture(
+        summary: waiting,
+        connection: ConnectivityResult.mobile,
+      )..emptyOnRetry();
+      await _pump(tester, fixture);
+
+      await tester.tap(find.text('Use mobile data once'));
+      await tester.pumpAndSettle();
+
+      expect(fixture.onceRetries, 1);
+      expect(fixture.preferences.wifiOnly.value, isTrue);
+      expect(find.text('3 nights uploaded'), findsOneWidget);
+    });
+
+    testWidgets('the Use data banner action sends once over mobile data', (
+      tester,
+    ) async {
+      final fixture = UploadQueueFixture(
+        summary: waiting,
+        connection: ConnectivityResult.mobile,
+      )..emptyOnRetry();
+      await _pump(tester, fixture);
+
+      await tester.tap(find.text('Use data'));
+      await tester.pumpAndSettle();
+
+      expect(fixture.onceRetries, 1);
+    });
+
+    testWidgets('the Wi-Fi only switch is saved', (tester) async {
+      final fixture = UploadQueueFixture(summary: waiting);
+      await _pump(tester, fixture);
+
+      await tester.tap(find.byType(TdToggle));
+      await tester.pumpAndSettle();
+
+      expect(fixture.preferences.wifiOnly.value, isFalse);
+    });
+
+    testWidgets('the upload after sync switch is saved', (tester) async {
+      final fixture = UploadQueueFixture();
       await _pump(tester, fixture);
 
       await tester.tap(find.byType(TdToggle).at(1));
-      await tester.tap(find.byType(TdToggle).at(1));
-      await tester.pump();
-
-      expect(fixture.writes, 1);
-
-      fixture.writeGate!.complete();
       await tester.pumpAndSettle();
 
-      verify(() => fixture.queueService.setUploadAfterSync(false)).called(1);
+      expect(fixture.preferences.afterSync.value, isFalse);
     });
 
     testWidgets('a tap on the toast shows the caught up page', (tester) async {
