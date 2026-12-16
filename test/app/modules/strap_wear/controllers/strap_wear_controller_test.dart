@@ -434,6 +434,30 @@ void main() {
     expect(controller.offSince, '23:00');
   });
 
+  test('off since yesterday 23:00 through today 01:00 is 120 minutes', () async {
+    final controller = StrapWearFixture(
+      today: openPencilToday(
+        wornMin: 0,
+        segments: const [
+          WearSegment(start: '00:00', end: '01:00', state: 'off'),
+        ],
+      ),
+      week: {
+        ...openPencilWeek(),
+        '2026-12-10': wearDay(
+          '2026-12-10',
+          segments: const [
+            WearSegment(start: '23:00', end: '24:00', state: 'off'),
+          ],
+        ),
+      },
+    ).put();
+    await controller.loaded;
+    expect(controller.state, StrapWearPageState.offWrist);
+    expect(controller.offSince, '23:00');
+    expect(controller.offMinutes, 120);
+  });
+
   test('no yesterday data keeps today start', () async {
     final controller = StrapWearFixture(
       today: openPencilToday(
