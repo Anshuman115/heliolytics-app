@@ -25,7 +25,6 @@ import 'package:heliolytics/app/modules/setup/bindings/sync_interrupted_binding.
 import 'package:heliolytics/app/modules/setup/views/first_sync_view.dart';
 import 'package:heliolytics/app/modules/setup/views/permission_view.dart';
 import 'package:heliolytics/app/modules/setup/views/welcome_view.dart';
-import 'package:heliolytics/profile/profile_screen.dart';
 import 'package:heliolytics/app/modules/about/bindings/about_binding.dart';
 import 'package:heliolytics/app/modules/about/views/about_view.dart';
 import 'package:heliolytics/app/modules/diagnostics/bindings/diagnostics_binding.dart';
@@ -175,7 +174,6 @@ abstract final class AppPages {
   static final List<GetPage<void>> pages = [
     _page(Routes.auth, () => const AuthKeyView(), binding: SetupBinding()),
     _page(Routes.intro, () => const WelcomeView(), binding: SetupBinding()),
-    _page(Routes.profile, () => const ProfileScreen()),
     _page(
       Routes.profileEdit,
       () => const ProfileEditView(),

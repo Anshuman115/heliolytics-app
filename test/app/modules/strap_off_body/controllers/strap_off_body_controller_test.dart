@@ -75,14 +75,6 @@ void main() {
     expect(f.controller.state, StrapOffBodyPageState.phoneNoteBlocked);
   });
 
-  test('the lock screen clock and day come from the injected clock', () async {
-    final f = OffBodyFixture(now: DateTime.utc(2026, 11, 30, 16, 12))..put();
-    await f.controller.load();
-
-    expect(f.controller.lockTime, '21:42');
-    expect(f.controller.lockDay, DateTime.utc(2026, 11, 30, 21, 42));
-  });
-
   test('a stale read never replaces a newer one', () async {
     final f = OffBodyFixture()..put();
     final first = Completer<StrapOffBodyReminder>();

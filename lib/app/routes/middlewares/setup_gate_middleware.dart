@@ -30,7 +30,6 @@ String? setupRedirect({
 }) {
   if (!onboardingComplete) {
     if (location == Routes.intro ||
-        location == Routes.profile ||
         location == Routes.setupAboutYou) {
       return null;
     }

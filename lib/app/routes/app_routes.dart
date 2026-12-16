@@ -20,7 +20,6 @@ abstract final class Routes {
   static const home = '/';
   static const auth = '/auth';
   static const intro = '/intro';
-  static const profile = '/profile';
 
   /// You & settings › Profile edit, opened from the You profile row.
   static const profileEdit = '/you/profile';

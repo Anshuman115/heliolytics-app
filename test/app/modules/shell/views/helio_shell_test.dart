@@ -38,7 +38,6 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_provider.d
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
-import 'package:heliolytics/app/data/services/sync/sync_status_provider.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
@@ -51,8 +50,6 @@ import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_view.dart';
 import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
-import 'package:heliolytics/health/data/day_bundle_provider.dart';
-import 'package:heliolytics/health/data/selected_day_provider.dart';
 
 import '../../today/today_test_support.dart';
 import '../../you/you_test_support.dart';
@@ -180,10 +177,7 @@ Widget _shellApp({
   Get.find<ShellNavController>().tab.value = tab;
   return ProviderScope(
     overrides: [
-      selectedDayKeyProvider.overrideWith((ref) => '2026-11-30'),
-      dayBundleProvider.overrideWith((ref, dayKey) async => const DayBundle()),
       apiConfiguredProvider.overrideWith((ref) async => true),
-      syncStatusProvider.overrideWith((ref) async => const SyncStatus()),
       authKeyStorageProvider.overrideWith((ref) => fixture.auth),
       userProfileStorageProvider.overrideWith((ref) => profile),
       syncOrchestratorServiceProvider.overrideWith((ref) => fixture.sync),

@@ -30,12 +30,11 @@ void main() {
     );
 
     test(
-      'profile setup comes first, allowing intro, profile and about you',
+      'profile setup comes first, allowing intro and about you',
       () {
         expect(go(Routes.home, onboarded: false), Routes.intro);
         expect(go(Routes.auth, onboarded: false, hasKey: false), Routes.intro);
         expect(go(Routes.intro, onboarded: false), isNull);
-        expect(go(Routes.profile, onboarded: false), isNull);
         expect(go(Routes.setupAboutYou, onboarded: false), isNull);
       },
     );

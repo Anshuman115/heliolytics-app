@@ -33,9 +33,6 @@ class MockSyncOrchestratorService extends Mock
     with _ServiceLifecycle
     implements SyncOrchestratorService {}
 
-/// 07:12 IST on 30 November 2026, the on wrist time OpenPencil draws.
-final DateTime offBodyNow = DateTime.utc(2026, 11, 30, 1, 42);
-
 const StrapOffBodyReminder onReminder = StrapOffBodyReminder(
   buzz: true,
   phoneNote: true,
@@ -56,11 +53,9 @@ class OffBodyFixture {
     this.readError,
     this.writeError,
     bool notesOn = true,
-    DateTime? now,
   }) : bandRx = Rx<BandSessionSnapshot>(bandState),
        reminder = reminderValue ?? onReminder,
-       notes = notesOn,
-       now = now ?? offBodyNow {
+       notes = notesOn {
     when(() => band.snapshot).thenReturn(bandRx);
     when(() => sync.connect()).thenAnswer((call) async {
       connectCalls++;
@@ -115,7 +110,6 @@ class OffBodyFixture {
   Object? readError;
   Object? writeError;
   bool notes;
-  final DateTime now;
   int fetchCalls = 0;
   int notesCalls = 0;
   int connectCalls = 0;
@@ -131,7 +125,6 @@ class OffBodyFixture {
     notifications: notifications,
     band: band,
     sync: sync,
-    now: () => now,
   );
 
   /// Registers the controller the way the binding does.

@@ -18,7 +18,6 @@ import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dar
 enum StrapOffBodyPageState {
   on,
   off,
-  phoneShowsStrapIsOff,
   strapOffline,
   phoneNoteBlocked,
 }
@@ -30,20 +29,16 @@ enum StrapOffBodyPageState {
 /// `strap-off-body-reminder` capability fixture until an off-body protocol
 /// exists. The phone note blocked banner comes from
 /// [NotificationPermission]; the strap offline state from the strap link.
-/// The lock screen frame OpenPencil draws is not a page: the strap is off and the
-/// phone will show its note, so the page keeps the current setting.
 class StrapOffBodyController extends GetxController {
   StrapOffBodyController({
     required StrapOffBodyService offBody,
     required NotificationPermission notifications,
     required BandSessionService band,
     required SyncOrchestratorService sync,
-    DateTime Function()? now,
   }) : _offBody = offBody,
        _notifications = notifications,
        _band = band,
-       _sync = sync,
-       _now = now ?? DateTime.now;
+       _sync = sync;
 
   static const String _logTag = 'off-body';
 
@@ -51,7 +46,6 @@ class StrapOffBodyController extends GetxController {
   final NotificationPermission _notifications;
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
-  final DateTime Function() _now;
 
   /// The setting read; null until it reads.
   final Rxn<StrapOffBodyReminder> reminder = Rxn<StrapOffBodyReminder>();
@@ -156,16 +150,6 @@ class StrapOffBodyController extends GetxController {
 
   /// True when the strap has a live link.
   bool get strapConnected => _band.snapshot.value.isConnected;
-
-  /// The current time from the injected clock, for the view's lock screen
-  /// date and clock.
-  DateTime get now => _now();
-
-  /// The lock screen day in IST, for the date the view formats.
-  DateTime get lockDay => istWallClock(_now().toUtc());
-
-  /// The lock screen clock, e.g. `21:42`.
-  String get lockTime => _clockTime(istWallClock(_now().toUtc())) ?? '';
 
   /// The phone note switch with permission applied: a blocked phone draws
   /// its switch off, whatever the setting holds.

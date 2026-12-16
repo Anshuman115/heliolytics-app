@@ -34,31 +34,6 @@ Future<OffBodyFixture> _pump(
   return fixture;
 }
 
-Future<void> _pumpLock(
-  WidgetTester tester,
-  OffBodyFixture fixture, {
-  TdMode mode = TdMode.light,
-  TdDayState day = TdDayState.off,
-}) async {
-  fixture.put();
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(360, 760);
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    MaterialApp(
-      home: SizedBox.fromSize(
-        size: const Size(360, 760),
-        child: themed(
-          mode,
-          day,
-          StrapOffBodyLockView(controller: fixture.controller),
-        ),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
-
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
@@ -112,19 +87,6 @@ void main() {
     expect(find.text('Allow'), findsOneWidget);
     expect(find.text('on wrist \u00b7 07:12'), findsOneWidget);
     expect(find.text('The strap still buzzes.'), findsOneWidget);
-  });
-
-  testWidgets('the lock screen shows the Strap is off note', (tester) async {
-    await _pumpLock(
-      tester,
-      OffBodyFixture(now: DateTime.utc(2026, 11, 30, 16, 12)),
-    );
-    expect(find.text('Mon 30 Nov'), findsOneWidget);
-    expect(find.text('21:42'), findsOneWidget);
-    expect(find.text('THIRTY DOTS'), findsOneWidget);
-    expect(find.text('now'), findsOneWidget);
-    expect(find.text('Strap is off'), findsOneWidget);
-    expect(find.text('Put it back on.'), findsOneWidget);
   });
 
   testWidgets('saving shows the saving chip', (tester) async {

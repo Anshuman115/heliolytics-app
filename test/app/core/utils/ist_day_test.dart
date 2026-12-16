@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/health/data/selected_day_provider.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 
@@ -68,24 +67,6 @@ void main() {
 
     test('leap day', () {
       expect(shiftDayKey('2028-02-28', 1), '2028-02-29');
-    });
-  });
-
-  group('navigation clamps at IST today', () {
-    test('next from yesterday reaches today', () {
-      expect(stepDayKey('2026-10-19', 1, now: beforeMidnight), '2026-10-20');
-    });
-
-    test('next from today is refused', () {
-      expect(stepDayKey('2026-10-20', 1, now: beforeMidnight), isNull);
-    });
-
-    test('today opens once the IST day turns', () {
-      expect(stepDayKey('2026-10-20', 1, now: afterMidnight), '2026-10-21');
-    });
-
-    test('previous always steps back', () {
-      expect(stepDayKey('2026-10-20', -1, now: afterMidnight), '2026-10-19');
     });
   });
 

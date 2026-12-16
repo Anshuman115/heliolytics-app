@@ -35,7 +35,6 @@ import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.da
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
-import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/battery/battery_history_service.dart';
 import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
@@ -92,9 +91,9 @@ import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dar
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
+    SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      systemNavigationBarColor: HelioColors.systemNavigationBar,
+      systemNavigationBarColor: TdColors.darkOn.bg,
     ),
   );
   await Hive.initFlutter();

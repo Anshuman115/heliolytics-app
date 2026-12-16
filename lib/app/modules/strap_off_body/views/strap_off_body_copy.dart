@@ -1,7 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-import 'package:intl/intl.dart';
-
 /// The words the Off-body reminder page puts around its numbers.
 abstract final class StrapOffBodyCopy {
   static const String title = 'Off-body reminder';
@@ -31,16 +29,8 @@ abstract final class StrapOffBodyCopy {
   static const String reminderOn = 'Reminder on';
   static const String reminderOff = 'Reminder off';
   static const String couldNotChange = "Couldn't change it";
-  static const String phoneApp = 'THIRTY DOTS';
-  static const String strapIsOff = 'Strap is off';
-  static const String putItBackOn = 'Put it back on.';
-  static const String now = 'now';
 
   /// `on wrist \u00b7 07:12`; OpenPencil draws the plain words when no time is known.
   static String onWristChip(String? time) =>
       time == null ? 'on wrist' : 'on wrist \u00b7 $time';
-
-  /// The lock screen date, e.g. `Mon 30 Nov`.
-  static String lockDate(DateTime day) =>
-      DateFormat('EEE d MMM', 'en_US').format(day);
 }

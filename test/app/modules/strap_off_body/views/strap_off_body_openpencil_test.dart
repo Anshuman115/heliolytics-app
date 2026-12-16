@@ -16,11 +16,6 @@ Widget _screen(String stem, OffBodyFixture fixture) {
   return const StrapOffBodyView();
 }
 
-Widget _lockScreen(String stem, OffBodyFixture fixture) {
-  _fixtures[stem] = fixture;
-  return StrapOffBodyLockView(controller: fixture.controller);
-}
-
 Future<void> _beforeCapture(WidgetTester tester, String stem) async {
   final fixture = _fixtures[stem];
   if (fixture == null) return;
@@ -43,10 +38,6 @@ void main() {
     '01-off': () => _screen(
       '01-off',
       OffBodyFixture(reminderValue: onReminder.copyWith(buzz: false)),
-    ),
-    '02-phone-shows-strap-is-off': () => _lockScreen(
-      '02-phone-shows-strap-is-off',
-      OffBodyFixture(now: DateTime.utc(2026, 11, 30, 16, 12)),
     ),
     '03-strap-offline': () =>
         _screen('03-strap-offline', OffBodyFixture(bandState: unlinked)),
