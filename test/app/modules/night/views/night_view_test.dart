@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/app/modules/night/views/night_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -191,5 +192,57 @@ void main() {
     final controller = await _pump(tester, NightFixture.good());
     expect(controller.pageState, NightPageState.goodNight);
     expect(controller.dayKey, nightDayKey);
+  });
+
+  Future<void> pumpRouted(WidgetTester tester, NightFixture fixture) async {
+    fixture.put();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 864);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      GetMaterialApp(
+        initialRoute: '/',
+        getPages: [
+          GetPage<void>(
+            name: '/',
+            page: () => SizedBox.fromSize(
+              size: const Size(360, 864),
+              child: themed(
+                TdMode.light,
+                TdDayState.on,
+                const NightView(),
+              ),
+            ),
+          ),
+          GetPage<void>(
+            name: Routes.healthBreathing,
+            page: () => const Text('breathing page'),
+          ),
+          GetPage<void>(
+            name: Routes.healthRegularity,
+            page: () => const Text('regularity page'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the breathing pill opens breathing', (tester) async {
+    await pumpRouted(tester, NightFixture.good());
+
+    await tester.tap(find.text('Breathing'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('breathing page'), findsOneWidget);
+  });
+
+  testWidgets('the regularity pill opens regularity', (tester) async {
+    await pumpRouted(tester, NightFixture.good());
+
+    await tester.tap(find.text('Regularity'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('regularity page'), findsOneWidget);
   });
 }
