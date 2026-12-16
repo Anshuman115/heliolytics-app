@@ -2,7 +2,9 @@ name: ci
 
 on:
   push:
+    branches: [upgrades-v4, main]
   pull_request:
+    branches: [upgrades-v4, main]
 
 permissions:
   contents: read
