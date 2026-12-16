@@ -92,6 +92,7 @@ import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/app/app_update_capabilities_service.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
@@ -305,6 +306,13 @@ Future<void> main() async {
   Get.put(BadgeSeenStorage(settings), permanent: true);
   Get.put(ThemeService(settings), permanent: true);
   Get.put(NumberStyleStorage(settings), permanent: true);
+  // The units, clock and week start start from the phone copy; the profile
+  // read then brings them up to date.
+  final displayPrefs = Get.put(
+    DisplayPrefsService(settings, profile: profileService),
+    permanent: true,
+  );
+  unawaited(displayPrefs.refresh());
   Get.put(auth, permanent: true);
   Get.put<SetupPermissions>(const PlatformSetupPermissions(), permanent: true);
   Get.put<NotificationPermission>(

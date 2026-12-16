@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/unit_formatters.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/display_prefs.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/number_style.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
@@ -18,6 +19,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
@@ -62,6 +64,7 @@ class PreferencesController extends GetxController {
     required SleepService sleep,
     required NumberStyleStorage numberStyle,
     required ThemeService theme,
+    required DisplayPrefsService display,
     DateTime Function()? now,
     String Function()? today,
   }) : _profile = profile,
@@ -71,6 +74,7 @@ class PreferencesController extends GetxController {
        _sleep = sleep,
        _numberStyle = numberStyle,
        _theme = theme,
+       _display = display,
        _now = now ?? DateTime.now,
        _today = today ?? todayDayKey;
 
@@ -93,6 +97,7 @@ class PreferencesController extends GetxController {
   final SleepService _sleep;
   final NumberStyleStorage _numberStyle;
   final ThemeService _theme;
+  final DisplayPrefsService _display;
   final DateTime Function() _now;
   final String Function() _today;
 
@@ -179,6 +184,11 @@ class PreferencesController extends GetxController {
           _known(details.weekStart, weekStartOptions) ?? weekStartOptions.first;
       offline.value = _connectivity.offline.value;
       loadStatus.value = LoadStatus.ready;
+      await _display.apply(
+        units: units.value,
+        timeFormat: timeFormat.value,
+        weekStart: weekStart.value,
+      );
     } on ApiException catch (error) {
       if (generation != _loadGeneration) return;
       loadStatus.value = LoadStatus.failed;
@@ -416,6 +426,11 @@ class PreferencesController extends GetxController {
         saveStatus.value = PreferencesSaveStatus.failed;
         return;
       }
+      await _display.apply(
+        units: sentUnits,
+        timeFormat: sentTimeFormat,
+        weekStart: sentWeekStart,
+      );
       if (generation != _saveGeneration) return;
       final changed =
           units.value != sentUnits ||
@@ -440,11 +455,10 @@ class PreferencesController extends GetxController {
   }
 
   /// Days from the draft week start to [weekday].
-  int _daysSinceStart(int weekday) => switch (weekStart.value) {
-    'sunday' => weekday % 7,
-    'saturday' => (weekday + 1) % 7,
-    _ => weekday - 1,
-  };
+  int _daysSinceStart(int weekday) => daysSinceWeekStart(
+    weekday,
+    (WeekStart.fromWire(weekStart.value) ?? WeekStart.monday).weekday,
+  );
 
   static String? _known(String? value, List<String> options) =>
       options.contains(value) ? value : null;

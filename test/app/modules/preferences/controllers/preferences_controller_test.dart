@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/display_prefs.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/number_style.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
@@ -19,6 +20,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
@@ -53,6 +55,7 @@ void main() {
   late ConnectivityState connectivity;
   late NumberStyleStorage numberStyle;
   late ThemeService theme;
+  late DisplayPrefsService display;
 
   setUp(() async {
     profile = _MockProfile();
@@ -63,6 +66,7 @@ void main() {
     connectivity = ConnectivityState();
     numberStyle = NumberStyleStorage(testSettings);
     theme = ThemeService(testSettings);
+    display = DisplayPrefsService(testSettings);
 
     when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
     when(
@@ -95,6 +99,7 @@ void main() {
     daily: daily,
     numberStyle: numberStyle,
     theme: theme,
+    display: display,
     now: now ?? () => DateTime(2026, 12, 11, 22, 58),
     today: today ?? () => _day,
   );
@@ -324,6 +329,43 @@ void main() {
     await save;
     expect(controller.saving, isFalse);
     expect(controller.pageState, PreferencesPageState.saved);
+  });
+
+  test('a saved choice reaches the shared display preferences', () async {
+    final controller = newController();
+    await controller.load();
+
+    controller.selectUnits('imperial');
+    controller.selectTimeFormat('12h');
+    controller.selectWeekStart('sunday');
+    await pumpEventQueue();
+
+    expect(display.imperial, isTrue);
+    expect(display.hour24.value, isFalse);
+    expect(display.weekStart.value, WeekStart.sunday);
+  });
+
+  test('a failed save leaves the shared display preferences as they were', () async {
+    when(
+      () => profile.submitPreferences(
+        units: any(named: 'units'),
+        timeFormat: any(named: 'timeFormat'),
+        weekStart: any(named: 'weekStart'),
+      ),
+    ).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/profile',
+      ),
+    );
+    final controller = newController();
+    await controller.load();
+
+    controller.selectUnits('imperial');
+    await pumpEventQueue();
+
+    expect(controller.pageState, PreferencesPageState.saveFailed);
+    expect(display.imperial, isFalse);
   });
 
   test('a failed save keeps the draft and Retry sends it again', () async {

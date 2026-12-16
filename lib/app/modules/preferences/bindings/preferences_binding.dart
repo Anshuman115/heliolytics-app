@@ -4,6 +4,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
@@ -22,6 +23,7 @@ class PreferencesBinding extends Bindings {
         sleep: Get.find<SleepService>(),
         numberStyle: Get.find<NumberStyleStorage>(),
         theme: Get.find<ThemeService>(),
+        display: Get.find<DisplayPrefsService>(),
       ),
     );
   }
