@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
+import 'package:heliolytics/app/data/services/storage/sync_kinds_storage.dart';
 import 'package:heliolytics/app/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -33,6 +34,7 @@ import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
+import 'package:heliolytics/app/modules/sync_kinds/controllers/sync_kinds_controller.dart';
 
 import '../../../../support/memory_store.dart';
 import '../../../../support/fake_band_radio.dart';
@@ -273,6 +275,7 @@ class _Harness {
       afterUploads++;
     },
     pendingStore: store,
+    kindsStorage: SyncKindsStorage(testSettings),
     encoder: encoder,
     uploadGate: uploadGate,
     now: () => now,
@@ -2174,6 +2177,118 @@ void main() {
         seen.indexOf(SyncKind.sleep.name),
         lessThan(seen.indexOf(SyncKind.heartRate.name)),
       );
+    });
+
+    test('the last sync per kind is the same after a restart', () async {
+      final h = await _harness();
+      h.session.results = {
+        _hr: _result(List.filled(8, 1)),
+        _stress: _result(List.filled(8, 2)),
+      };
+      h.repository.respond = (request) => IngestResult(
+        sessionId: request.sessionId,
+        complete: false,
+        types: const {
+          _hrKey: IngestTypeResult(
+            code: _hrKey,
+            status: IngestStatus.accepted,
+            dropped: 0,
+            rows: 7,
+          ),
+          _stressKey: IngestTypeResult(
+            code: _stressKey,
+            status: IngestStatus.partial,
+            dropped: 0,
+            warnings: ['type_rejected reason=bad_record_size'],
+          ),
+        },
+      );
+      await h.service.connect();
+      await h.service.settled;
+      final before = h.service.kinds.value;
+
+      final again = h.restart();
+      await again.restorePending();
+
+      final after = again.kinds.value;
+      expect(after.hasRun, isTrue);
+      for (final kind in SyncKind.values) {
+        final was = before.entryOf(kind);
+        final now = after.entryOf(kind);
+        expect(now.status, was.status, reason: kind.name);
+        expect(now.rows, was.rows, reason: kind.name);
+        expect(now.rejected, was.rejected, reason: kind.name);
+        expect(now.lastGoodAt, was.lastGoodAt, reason: kind.name);
+      }
+      expect(
+        SyncKindsController(sync: again).state,
+        SyncKindsController(sync: h.service).state,
+      );
+      expect(SyncKindsController(sync: again).state, SyncKindsPageState.failed);
+      expect(after.entryOf(SyncKind.heartRate).rows, 7);
+      expect(after.entryOf(SyncKind.stress).status, SyncKindStatus.failed);
+      expect(after.entryOf(SyncKind.stress).rejected, isTrue);
+      expect(after.entryOf(SyncKind.stress).lastGoodAt, isNull);
+    });
+
+    test('a kind that was never synced stays empty after a restart', () async {
+      final h = await _harness();
+      final again = h.restart();
+      await again.restorePending();
+
+      expect(again.kinds.value.hasRun, isFalse);
+      expect(again.kinds.value.started, isFalse);
+      expect(
+        again.kinds.value.entries.every((e) => e.lastGoodAt == null),
+        isTrue,
+      );
+    });
+
+    test('bytes the server has not answered for are not complete after a '
+        'restart', () async {
+      final h = await _harness();
+      h.repository.error = TimeoutException('no answer');
+      await h.service.connect();
+      await h.service.settled;
+      expect(entryOf(h, SyncKind.heartRate).status, SyncKindStatus.done);
+
+      final again = h.restart();
+      await again.restorePending();
+
+      final heart = again.kinds.value.entryOf(SyncKind.heartRate);
+      expect(heart.status, SyncKindStatus.waiting);
+      expect(heart.rows, isNull);
+      expect(again.hasPendingUpload, isTrue);
+      // No kind is drawn done before the server answered for the upload.
+      expect(again.kinds.value.doneCount, 0);
+    });
+
+    test('a restored run is finished by the upload that answers later', () async {
+      final h = await _harness();
+      h.repository.error = TimeoutException('no answer');
+      await h.service.connect();
+      await h.service.settled;
+      final again = h.restart();
+      h.repository.error = null;
+      h.repository.respond = (request) => IngestResult(
+        sessionId: request.sessionId,
+        complete: true,
+        types: const {
+          _hrKey: IngestTypeResult(
+            code: _hrKey,
+            status: IngestStatus.accepted,
+            dropped: 0,
+            rows: 5,
+          ),
+        },
+      );
+
+      await again.retryLastUpload();
+
+      final heart = again.kinds.value.entryOf(SyncKind.heartRate);
+      expect(heart.status, SyncKindStatus.done);
+      expect(heart.rows, 5);
+      expect(heart.lastGoodAt, h.now);
     });
 
     test('a strap drop fails the kind being pulled and says so', () async {

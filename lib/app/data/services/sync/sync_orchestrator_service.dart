@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/storage/sync_kinds_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
@@ -63,6 +64,7 @@ class SyncOrchestratorService extends GetxService {
     required CloudSyncRepository Function() repository,
     required Future<void> Function() afterUpload,
     required PendingUploadStore pendingStore,
+    SyncKindsStorage? kindsStorage,
     IngestRequestEncoder? encoder,
     UploadNetworkGate? uploadGate,
     DateTime Function()? now,
@@ -74,6 +76,7 @@ class SyncOrchestratorService extends GetxService {
        _repository = repository,
        _afterUpload = afterUpload,
        _store = pendingStore,
+       _kindsStorage = kindsStorage,
        _encoder = encoder ?? IngestRequestEncoder(),
        _uploadGate = uploadGate,
        _now = now ?? DateTime.now,
@@ -87,6 +90,9 @@ class SyncOrchestratorService extends GetxService {
   final CloudSyncRepository Function() _repository;
   final Future<void> Function() _afterUpload;
   final PendingUploadStore _store;
+
+  /// Where the last sync per kind is kept; null keeps it for this run only.
+  final SyncKindsStorage? _kindsStorage;
   final IngestRequestEncoder _encoder;
 
   /// Decides whether an upload may go over the connection the phone has;
@@ -146,8 +152,8 @@ class SyncOrchestratorService extends GetxService {
   /// The current or last run. Busy UI reads this, never the strap lease.
   final Rx<SyncRunSnapshot> run = Rx(const SyncRunSnapshot());
 
-  /// The last sync of each kind, in memory for this app run. Nothing in the
-  /// pages that read it needs it after a restart.
+  /// The last sync of each kind. Each finished kind is kept in
+  /// [SyncKindsStorage] and read back by [restorePending] after a restart.
   final Rx<SyncKindsSnapshot> kinds = Rx(SyncKindsSnapshot.initial());
 
   final Rxn<String> lastError = Rxn<String>();
@@ -158,12 +164,42 @@ class SyncOrchestratorService extends GetxService {
   /// it turns true once [restorePending] has read the saved upload.
   bool get hasPendingUpload => _pending != null;
 
-  /// Loads the upload saved before the app last stopped, once. The saved
-  /// bytes and session id are kept exactly; they are dropped when the Cloud API
-  /// origin or key is not the one they were prepared for, or when they cannot
-  /// be read back whole. A storage that cannot be read leaves no pending
-  /// upload and is logged; the strap is fetched again from the server's marks.
-  Future<void> restorePending() => _restoring ??= _restore();
+  /// Loads what was saved before the app last stopped, once: the last sync of
+  /// each kind, then the pending upload. The saved bytes and session id are
+  /// kept exactly; they are dropped when the Cloud API origin or key is not
+  /// the one they were prepared for, or when they cannot be read back whole.
+  /// A storage that cannot be read leaves no pending upload and is logged;
+  /// the strap is fetched again from the server's marks.
+  Future<void> restorePending() => _restoring ??= _restoreSaved();
+
+  Future<void> _restoreSaved() async {
+    await _restoreKinds();
+    await _restore();
+  }
+
+  Future<void> _restoreKinds() async {
+    final storage = _kindsStorage;
+    if (storage == null) return;
+    try {
+      final saved = await storage.load();
+      if (saved != null && !kinds.value.hasRun) kinds.value = saved;
+    } catch (e) {
+      syncLog('• last sync per kind not restored', error: e);
+    }
+  }
+
+  /// Shows [next] and keeps it, in order with every other saved write. A
+  /// failed write is logged; the page still shows [next] for this run.
+  Future<void> _keepKinds(SyncKindsSnapshot next) async {
+    kinds.value = next;
+    final storage = _kindsStorage;
+    if (storage == null) return;
+    try {
+      await _storeOp(() => storage.save(next));
+    } catch (e) {
+      syncLog('• last sync per kind not saved', error: e);
+    }
+  }
 
   /// Completes once every write to the saved upload issued so far is done.
   @visibleForTesting
@@ -436,7 +472,7 @@ class SyncOrchestratorService extends GetxService {
           return session.withProbe(link.probeEntries);
         });
       } on BandUnavailable catch (e) {
-        kinds.value = kinds.value.interrupted();
+        await _keepKinds(kinds.value.interrupted());
         return _finish(
           SyncFailed(
             e.message,
@@ -446,12 +482,12 @@ class SyncOrchestratorService extends GetxService {
           ),
         );
       } on HealthConfigError catch (e) {
-        kinds.value = kinds.value.interrupted();
+        await _keepKinds(kinds.value.interrupted());
         return _finish(
           SyncFailed(e.message, cause: SyncFailureCause.strapSettings),
         );
       } on BandLinkDisconnectedException {
-        kinds.value = kinds.value.interrupted();
+        await _keepKinds(kinds.value.interrupted());
         return _finish(
           const SyncFailed(
             _disconnectedMessage,
@@ -460,10 +496,10 @@ class SyncOrchestratorService extends GetxService {
         );
       } catch (e) {
         syncLog('✗ unexpected failure', error: e);
-        kinds.value = kinds.value.interrupted(TypeFetchOutcome.failed);
+        await _keepKinds(kinds.value.interrupted(TypeFetchOutcome.failed));
         return _finish(SyncFailed('Sync failed: ${friendlyError(e).message}'));
       }
-      kinds.value = kinds.value.fetched(payload, _now());
+      await _keepKinds(kinds.value.fetched(payload, _now()));
       final battery = payload.session.batteryPercent;
       if (battery != null) await _auth.saveBattery(battery);
       syncLog('✓ fetch done, strap stays connected');
@@ -674,7 +710,7 @@ class SyncOrchestratorService extends GetxService {
             missingTypes: pending.missingTypes,
           );
         }
-        kinds.value = kinds.value.uploaded(result, _now());
+        await _keepKinds(kinds.value.uploaded(result, _now()));
         final lastPart = _queue.isEmpty;
         if (lastPart) {
           _pending = null;

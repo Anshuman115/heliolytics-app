@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/services/storage/number_style_storage.dart'
 import 'package:heliolytics/app/data/services/storage/settings_migration.dart';
 import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/data/services/storage/sync_kinds_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
@@ -186,6 +187,7 @@ Future<void> main() async {
     SyncOrchestratorService(
       band: band,
       auth: auth,
+      kindsStorage: SyncKindsStorage(settings),
       reconcileWithinSession: strapHealthConfig.reconcileWithinSession,
       fetchCoverage: syncService.fetchCoverage,
       repository: () => syncService,

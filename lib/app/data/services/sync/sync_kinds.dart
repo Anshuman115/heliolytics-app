@@ -243,8 +243,14 @@ class SyncKindsSnapshot {
           : e;
     }
     final failed = rejected || e.failed;
+    // After a restart a kind whose upload was still open is not reached; the
+    // server's answer makes it done.
     return e.copyWith(
-      status: rejected ? SyncKindStatus.failed : e.status,
+      status: rejected
+          ? SyncKindStatus.failed
+          : e.status == SyncKindStatus.waiting
+          ? SyncKindStatus.done
+          : e.status,
       rows: (e.rows ?? 0) + rows,
       uploadStatus: status,
       rejected: rejected || e.rejected,
