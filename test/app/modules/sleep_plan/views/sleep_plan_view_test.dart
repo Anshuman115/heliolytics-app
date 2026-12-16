@@ -1,0 +1,101 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_controller.dart';
+import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_copy.dart';
+import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_view.dart';
+
+import '../../../core/support/component_harness.dart';
+import '../../../../support/getx_test_helpers.dart';
+import '../sleep_plan_test_support.dart';
+import 'sleep_plan_view_support.dart';
+
+Future<SleepPlanController> _pump(
+  WidgetTester tester,
+  SleepPlanFixture fixture,
+) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 760);
+  addTearDown(tester.view.reset);
+  final controller = fixture.put();
+  await tester.pumpWidget(
+    MaterialApp(
+      home: SizedBox.fromSize(
+        size: const Size(360, 760),
+        child: themed(TdMode.light, TdDayState.on, const SleepPlanView()),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return controller;
+}
+
+void main() {
+  setUpAll(loadOpenPencilFonts);
+  setUpAll(() {
+    registerFallbackValue(
+      const SleepPlanUpdate(
+        wakeWeekday: '06:30',
+        wakeWeekend: '08:00',
+        daysMask: '1111100',
+      ),
+    );
+  });
+  tearDown(resetGetx);
+
+  testWidgets('a failed plan save shows the banner, the pill and Retry', (
+    tester,
+  ) async {
+    final fixture = SleepPlanFixture.set();
+    final sent = <SleepPlanUpdate>[];
+    var attempts = 0;
+    when(() => fixture.sleep.savePlan(any())).thenAnswer((invocation) async {
+      attempts++;
+      final update = invocation.positionalArguments.first as SleepPlanUpdate;
+      sent.add(update);
+      if (attempts == 1) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: SleepService.planPath,
+        );
+      }
+      return planFixture(
+        wakeWeekday: update.wakeWeekday,
+        wakeWeekend: update.wakeWeekend,
+        daysMask: update.daysMask,
+      );
+    });
+    final planController = await _pump(tester, fixture);
+
+    await tester.tap(find.text(SleepPlanCopy.wake));
+    await tester.pumpAndSettle();
+    planController.setDraftWake('07:15');
+    await tester.pump();
+    await tester.tap(find.text(SleepPlanCopy.save));
+    await tester.pumpAndSettle();
+
+    expect(planController.saveFailed.value, isTrue);
+    expect(find.text(SleepPlanCopy.saveFailedTitle), findsOneWidget);
+    expect(find.text(SleepPlanCopy.saveFailedSub), findsOneWidget);
+    expect(find.text(SleepPlanCopy.retry), findsOneWidget);
+    expect(find.text(SleepPlanCopy.notSavedPill), findsOneWidget);
+    expect(find.text(SleepPlanCopy.lightsOut), findsNothing);
+
+    await tester.tap(find.text(SleepPlanCopy.retry));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 2);
+    expect(sent[0].wakeWeekday, '07:15');
+    expect(sent[1].wakeWeekday, '07:15');
+    expect(planController.saveFailed.value, isFalse);
+    expect(find.text(SleepPlanCopy.saveFailedTitle), findsNothing);
+    expect(find.text(SleepPlanCopy.notSavedPill), findsNothing);
+  });
+}

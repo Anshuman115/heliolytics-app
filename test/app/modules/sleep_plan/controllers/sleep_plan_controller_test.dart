@@ -337,7 +337,7 @@ void main() {
     expect(controller.pageState, SleepPlanPageState.saved);
   });
 
-  test('a 4xx keeps the server message and keeps the sheet open', () async {
+  test('a 4xx keeps the server message and closes the sheet', () async {
     when(() => sleep.savePlan(any())).thenThrow(
       const ApiException(
         type: ApiFailureType.clientError,
@@ -361,8 +361,46 @@ void main() {
       controller.saveError.value?.message,
       'Wake time must be a local clock time',
     );
-    expect(controller.editWakeOpen.value, isTrue);
-    expect(controller.pageState, SleepPlanPageState.editWake);
+    expect(controller.editWakeOpen.value, isFalse);
+    expect(controller.pageState, SleepPlanPageState.set);
+  });
+
+  test('retry re-sends the same draft and clears the failure on success', () async {
+    var attempts = 0;
+    SleepPlanUpdate? sent;
+    when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+      attempts++;
+      sent = invocation.positionalArguments.first as SleepPlanUpdate;
+      if (attempts == 1) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: SleepService.planPath,
+        );
+      }
+      return planFixture(
+        wakeWeekday: '07:00',
+        wakeWeekend: '07:00',
+        daysMask: '1111111',
+      );
+    });
+    final controller = await loaded();
+    controller.openEditWake();
+    controller.selectWakeTarget(WakeTarget.everyDay);
+    controller.setDraftWake('07:00');
+
+    expect(await controller.saveWake(), isFalse);
+    expect(controller.saveFailed.value, isTrue);
+    final failedDraft = sent!;
+
+    expect(await controller.retrySave(), isTrue);
+
+    expect(attempts, 2);
+    expect(sent!.wakeWeekday, failedDraft.wakeWeekday);
+    expect(sent!.wakeWeekend, failedDraft.wakeWeekend);
+    expect(sent!.daysMask, failedDraft.daysMask);
+    expect(controller.saveFailed.value, isFalse);
+    expect(controller.saveError.value, isNull);
+    expect(controller.pageState, SleepPlanPageState.saved);
   });
 
   test('the wind-down row follows the reminder switch', () async {
@@ -487,7 +525,8 @@ void main() {
       controller.saveError.value?.message,
       'Sleep need is outside 7 to 9 hours',
     );
-    expect(controller.pageState, SleepPlanPageState.editNeed);
+    expect(controller.editNeedOpen.value, isFalse);
+    expect(controller.pageState, SleepPlanPageState.set);
   });
 
   test('todayWake follows the day type', () async {

@@ -133,6 +133,9 @@ class SleepPlanController extends GetxController {
   /// The strap wake alarm switch; true until the capability read says else.
   final RxBool wakeAlarmOn = true.obs;
 
+  Future<SleepPlan> Function()? _retryWrite;
+  void Function()? _retryClose;
+
   String _weekdayDraft = '';
   String _weekendDraft = '';
   int _loadGeneration = 0;
@@ -413,14 +416,13 @@ class SleepPlanController extends GetxController {
     final daysMask = wakeTarget.value == WakeTarget.everyDay
         ? '1111111'
         : draftDaysMask.value;
+    final update = SleepPlanUpdate(
+      wakeWeekday: _weekdayDraft,
+      wakeWeekend: _weekendDraft,
+      daysMask: daysMask,
+    );
     return _send(
-      () => _sleep.savePlan(
-        SleepPlanUpdate(
-          wakeWeekday: _weekdayDraft,
-          wakeWeekend: _weekendDraft,
-          daysMask: daysMask,
-        ),
-      ),
+      () => _sleep.savePlan(update),
       close: () => editWakeOpen.value = false,
     );
   }
@@ -428,8 +430,9 @@ class SleepPlanController extends GetxController {
   /// Stores the need on the profile, then reads the recomputed plan again.
   Future<bool> saveNeed() async {
     if (!canSave) return false;
+    final need = draftNeedMin.value;
     return _send(() async {
-      await _profile.submitSleepNeed(draftNeedMin.value);
+      await _profile.submitSleepNeed(need);
       final generation = _loadGeneration;
       final refreshed = _refreshPlan();
       final profileRead = _readProfile(generation);
@@ -438,7 +441,16 @@ class SleepPlanController extends GetxController {
     }, close: () => editNeedOpen.value = false);
   }
 
-  /// Runs one write. A 4xx keeps the server's message; offline and loading
+  /// Sends the failed save's draft again.
+  Future<bool> retrySave() async {
+    final write = _retryWrite;
+    final close = _retryClose;
+    if (write == null || close == null || !canSave) return false;
+    return _send(write, close: close);
+  }
+
+  /// Runs one write. A failure closes the sheet and offers Retry with the
+  /// same draft; a 4xx keeps the server's message, and offline and loading
   /// never reach the services.
   Future<bool> _send(
     Future<SleepPlan> Function() write, {
@@ -447,6 +459,8 @@ class SleepPlanController extends GetxController {
     saving.value = true;
     saveFailed.value = false;
     saveError.value = null;
+    _retryWrite = null;
+    _retryClose = null;
     try {
       plan.value = await write();
       close();
@@ -456,6 +470,9 @@ class SleepPlanController extends GetxController {
     } on ApiException catch (error) {
       saveFailed.value = true;
       saveError.value = error;
+      _retryWrite = write;
+      _retryClose = close;
+      close();
       AppLogger.instance.log(
         'Sleep plan save failed',
         tag: 'sleep_plan',
@@ -464,6 +481,9 @@ class SleepPlanController extends GetxController {
       return false;
     } catch (error) {
       saveFailed.value = true;
+      _retryWrite = write;
+      _retryClose = close;
+      close();
       AppLogger.instance.log(
         'Sleep plan save failed',
         tag: 'sleep_plan',
@@ -497,6 +517,8 @@ class SleepPlanController extends GetxController {
     saved.value = false;
     saveFailed.value = false;
     saveError.value = null;
+    _retryWrite = null;
+    _retryClose = null;
   }
 
   Future<void> _readNotes(int generation) async {

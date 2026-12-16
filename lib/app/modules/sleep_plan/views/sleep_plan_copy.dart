@@ -34,6 +34,9 @@ abstract final class SleepPlanCopy {
   static const String offline = 'Offline';
   static const String savedPlanLine = 'Saved plan. Edits wait.';
   static const String retry = 'Retry';
+  static const String saveFailedTitle = "Couldn't save plan";
+  static const String saveFailedSub = "Cloud didn't answer";
+  static const String notSavedPill = 'not saved';
   static const String couldNotLoad = 'Could not load';
   static const String planDidNotArrive = "Sleep plan didn't arrive.";
   static const String missing = '\u2014';

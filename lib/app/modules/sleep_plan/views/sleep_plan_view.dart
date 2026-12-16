@@ -26,7 +26,8 @@ class SleepPlanView extends GetView<SleepPlanController> {
       final state = controller.pageState;
       final warning =
           state == SleepPlanPageState.offline ||
-          state == SleepPlanPageState.failed;
+          state == SleepPlanPageState.failed ||
+          controller.saveFailed.value;
       return DayTone(
         state: warning ? TdDayState.off : TdDayState.on,
         child: Stack(
@@ -147,14 +148,19 @@ class _SetPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final td = context.td;
     final wake = controller.todayWake ?? SleepPlanCopy.missing;
+    final failed = controller.saveFailed.value;
     return Stack(
       children: [
         _PageBody(
           children: [
+            if (failed) _SaveFailedBanner(controller: controller),
             _Hero(
               word: controller.bedtime ?? SleepPlanCopy.missing,
               sub: SleepPlanCopy.tonightWake(wake),
-              pill: SleepPlanCopy.lightsOut,
+              pill: failed
+                  ? SleepPlanCopy.notSavedPill
+                  : SleepPlanCopy.lightsOut,
+              pillTone: failed ? PillTone.well : PillTone.accent,
             ),
             _PlanCard(controller: controller),
             _WakeTimesCard(controller: controller),
@@ -247,12 +253,16 @@ class _NotSetPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final note = controller.note;
+    final failed = controller.saveFailed.value;
     return _PageBody(
       children: [
-        const _Hero(
+        if (failed) _SaveFailedBanner(controller: controller),
+        _Hero(
           word: SleepPlanCopy.noPlan,
           sub: SleepPlanCopy.pickWake,
-          pill: SleepPlanCopy.notSetChip,
+          pill: failed
+              ? SleepPlanCopy.notSavedPill
+              : SleepPlanCopy.notSetChip,
           pillTone: PillTone.well,
           line: TdSize.fsNum72,
         ),
@@ -271,12 +281,16 @@ class _LearningPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final note = controller.note;
+    final failed = controller.saveFailed.value;
     return _PageBody(
       children: [
+        if (failed) _SaveFailedBanner(controller: controller),
         _Hero(
           word: (controller.wornNights ?? 0).toString(),
           sub: SleepPlanCopy.learningYourNeed,
-          pill: SleepPlanCopy.ofNights(controller.learningNights ?? 0),
+          pill: failed
+              ? SleepPlanCopy.notSavedPill
+              : SleepPlanCopy.ofNights(controller.learningNights ?? 0),
           pillTone: PillTone.well,
           line: TdSize.fsHero,
         ),
@@ -284,6 +298,24 @@ class _LearningPage extends StatelessWidget {
         _EstimateCard(controller: controller),
         if (note != null) TdHandNote(note, size: TdHandNoteSize.h3),
       ],
+    );
+  }
+}
+
+class _SaveFailedBanner extends StatelessWidget {
+  const _SaveFailedBanner({required this.controller});
+
+  final SleepPlanController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return TdBanner(
+      icon: TdIcons.cloudOff,
+      title: SleepPlanCopy.saveFailedTitle,
+      subtitle: SleepPlanCopy.saveFailedSub,
+      actionLabel: SleepPlanCopy.retry,
+      onAction: controller.retrySave,
+      size: TdBannerSize.offline,
     );
   }
 }
