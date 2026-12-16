@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 import 'package:heliolytics/app/data/models/wind_down_pattern.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -27,6 +28,13 @@ void main() {
   late WindDownReminderStorage settings;
 
   setUpAll(() {
+    registerFallbackValue(
+      const SleepPlanUpdate(
+        wakeWeekday: '06:30',
+        wakeWeekend: '08:00',
+        daysMask: '1111100',
+      ),
+    );
     registerFallbackValue(BandSessionOp.none);
     registerFallbackValue(_noBody);
     registerFallbackValue(MockBandLink());
@@ -45,6 +53,10 @@ void main() {
     snapshot = bandSnapshot();
     settings = reminderStorage();
     when(() => sleep.fetchPlan()).thenAnswer((_) async => planFixture());
+    when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+      final update = invocation.positionalArguments.first as SleepPlanUpdate;
+      return planFixture(windDownLeadMin: update.windDownLeadMin ?? 45);
+    });
     when(() => notes.fetchDay(any())).thenAnswer((_) async => notesFixture());
     when(() => notifications.isGranted()).thenAnswer((_) async => true);
     when(() => notifications.request()).thenAnswer((_) async {});
@@ -75,7 +87,7 @@ void main() {
 
     expect(controller.pageState, WindDownPageState.off);
     expect(controller.enabled.value, isFalse);
-    expect(controller.leadMin.value, 45);
+    expect(controller.leadMin, 45);
   });
 
   test('a stored switch with both buzzes ready is on', () async {
@@ -169,6 +181,26 @@ void main() {
     expect(controller.buzzAt, '22:15');
   });
 
+  test('a lead change saves the plan and reports today', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded();
+    SleepPlanUpdate? sent;
+    when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+      sent = invocation.positionalArguments.first as SleepPlanUpdate;
+      return planFixture(windDownLeadMin: 30);
+    });
+
+    await controller.setLeadMin(30);
+
+    expect(sent!.wakeWeekday, '06:30');
+    expect(sent!.wakeWeekend, '08:00');
+    expect(sent!.daysMask, '1111100');
+    expect(sent!.windDownLeadMin, 30);
+    expect(controller.leadMin, 30);
+    expect(controller.buzzAt, '22:15');
+    verify(() => sleep.markChanged(sleepToday)).called(1);
+  });
+
   test('the buzz time wraps past midnight', () async {
     when(
       () => sleep.fetchPlan(),
@@ -219,8 +251,7 @@ void main() {
 
     expect(settings.phoneBuzz.value, isFalse);
     expect(settings.strapBuzz.value, isFalse);
-    expect(settings.leadMin.value, 15);
-    expect(testSettings.getInt(WindDownReminderStorage.leadKey), 15);
+    expect(controller.leadMin, 15);
     expect(testSettings.getBool(WindDownReminderStorage.phoneBuzzKey), isFalse);
     expect(testSettings.getBool(WindDownReminderStorage.strapBuzzKey), isFalse);
   });

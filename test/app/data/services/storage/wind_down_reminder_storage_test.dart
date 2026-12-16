@@ -7,45 +7,37 @@ import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage
 import '../../../../support/memory_settings.dart';
 
 void main() {
-  test(
-    'the settings start off with a 45 minute lead and both buzzes on',
-    () async {
-      final settings = WindDownReminderStorage(await openMemorySettings());
+  test('the settings start off with both buzzes on', () async {
+    final settings = WindDownReminderStorage(await openMemorySettings());
 
-      expect(settings.enabled.value, isFalse);
-      expect(settings.leadMin.value, 45);
-      expect(settings.phoneBuzz.value, isTrue);
-      expect(settings.strapBuzz.value, isTrue);
-      expect(settings.pattern.value, WindDownPattern.double);
-    },
-  );
+    expect(settings.enabled.value, isFalse);
+    expect(settings.phoneBuzz.value, isTrue);
+    expect(settings.strapBuzz.value, isTrue);
+    expect(settings.pattern.value, WindDownPattern.double);
+  });
 
   test('every setting survives a restart', () async {
     final first = WindDownReminderStorage(await openMemorySettings());
 
     await first.setEnabled(true);
-    await first.setLeadMin(30);
     await first.setPhoneBuzz(false);
     await first.setStrapBuzz(false);
     await first.setPattern(WindDownPattern.triple);
 
     final restarted = WindDownReminderStorage(await SettingsStore.open());
     expect(restarted.enabled.value, isTrue);
-    expect(restarted.leadMin.value, 30);
     expect(restarted.phoneBuzz.value, isFalse);
     expect(restarted.strapBuzz.value, isFalse);
     expect(restarted.pattern.value, WindDownPattern.triple);
   });
 
-  test('a non-positive lead and an unknown pattern fall back', () async {
+  test('an unknown pattern falls back', () async {
     final settings = WindDownReminderStorage(
       await openMemorySettings({
-        WindDownReminderStorage.leadKey: 0,
         WindDownReminderStorage.patternKey: 'morse',
       }),
     );
 
-    expect(settings.leadMin.value, 45);
     expect(settings.pattern.value, WindDownPattern.double);
   });
 

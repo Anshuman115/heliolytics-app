@@ -13,7 +13,6 @@ import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
-import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_preferences_storage.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload_store.dart';
@@ -36,7 +35,6 @@ const _legacy = <String, String>{
   WakeBuzzStorage.timeKey: '07:15',
   WakeBuzzStorage.patternKey: 'rise',
   WakeBuzzStorage.followPlanKey: '0',
-  WindDownReminderStorage.leadKey: '30',
   UpdateCheckStorage.dailyKey: '0',
   BackupSettingsStorage.folderKey: 'Documents/Heliolytics',
   bandAlertsForwardCallsKey: 'false',
@@ -78,7 +76,6 @@ void main() {
       expect(wake.time.value, '07:15');
       expect(wake.pattern.value, WakeBuzzPattern.rise);
       expect(wake.followPlan.value, isFalse);
-      expect(WindDownReminderStorage(settings).leadMin.value, 30);
       expect(UpdateCheckStorage(settings).daily.value, isFalse);
       expect(
         BackupSettingsStorage(settings).folder.value,
@@ -130,13 +127,9 @@ void main() {
   test(
     'a value of the wrong type is dropped and the default applies',
     () async {
-      await migrate({
-        WakeBuzzStorage.storageKey: 'maybe',
-        WindDownReminderStorage.leadKey: 'soon',
-      });
+      await migrate({WakeBuzzStorage.storageKey: 'maybe'});
 
       expect(WakeBuzzStorage(settings).enabled.value, isFalse);
-      expect(WindDownReminderStorage(settings).leadMin.value, 45);
       expect(await secure.readAll(), isEmpty);
     },
   );

@@ -64,7 +64,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
         _Hero(
           state: state,
           buzz: buzz,
-          lead: controller.leadMin.value.toString(),
+          lead: controller.leadMin.toString(),
         ),
         if (banner != null) banner,
         TdSwitchRow(
@@ -345,7 +345,7 @@ class _LeadCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final selected = controller.leadMin.value;
+    final selected = controller.leadMin;
     return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
