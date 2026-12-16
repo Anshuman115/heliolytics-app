@@ -97,8 +97,9 @@ class EditTodayScreen {
     when(() => notes.fetchDay(any())).thenAnswer((_) async {
       return const DayNotes(dayKey: editTodayDayKey);
     });
+    storage = today.layout;
     final edit = EditTodayController(
-      storage: today.layout,
+      storage: storage,
       notes: notes,
       dayKey: editTodayDayKey,
     );
@@ -109,6 +110,7 @@ class EditTodayScreen {
 
   final TodayLayout layout;
   final MockEditNotes notes = MockEditNotes();
+  late final TodayLayoutStorage storage;
   late final EditTodayController controller;
 
   Widget view() => const EditTodayView();
