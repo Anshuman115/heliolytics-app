@@ -69,9 +69,8 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-For a personal build, copy `build.env.example` to private `build.env`, set only the
-API origin and use `tool/build_apk.sh`. The API key is never a build input: it is
-entered once in Settings and kept in secure storage.
+For a personal build, copy `config.example.json` to private `config.json`, set the
+API URL and phone API key, then use `tool/build_apk.sh`.
 
 ```sh
 flutter build appbundle --release

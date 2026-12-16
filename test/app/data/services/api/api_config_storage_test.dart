@@ -64,36 +64,29 @@ void main() {
     test('replaces the origin an earlier build seeded', () async {
       final store = _MemoryStore();
       final config = ApiConfigStorage(store);
-      await config.ensureDevDefaults(seed: oldSeed, debug: false);
+      await config.ensureDevDefaults(seed: oldSeed);
 
-      await config.ensureDevDefaults(seed: newSeed, debug: false);
+      await config.ensureDevDefaults(seed: newSeed);
 
       expect(store.values['api_base_url'], newSeed);
     });
 
-    test('keeps an origin the user typed', () async {
+    test('replaces an origin stored by the user', () async {
       final store = _MemoryStore();
-      final config = ApiConfigStorage(store);
-      await config.ensureDevDefaults(seed: oldSeed);
-      await config.save(ApiConfig.parse('https://mine.example.com', _key));
+      store.values['api_base_url'] = 'https://mine.example.com';
 
-      await config.ensureDevDefaults(seed: newSeed);
+      await ApiConfigStorage(store).ensureDevDefaults(seed: newSeed);
 
-      expect(store.values['api_base_url'], 'https://mine.example.com');
+      expect(store.values['api_base_url'], newSeed);
     });
 
-    test('an install from before the seed was recorded: debug takes the new '
-        'seed, release keeps the stored origin', () async {
-      final debugStore = _MemoryStore()..values['api_base_url'] = oldSeed;
-      final releaseStore = _MemoryStore()..values['api_base_url'] = oldSeed;
+    test('an empty origin seed keeps the stored value', () async {
+      final store = _MemoryStore();
+      store.values['api_base_url'] = 'https://mine.example.com';
 
-      await ApiConfigStorage(debugStore).ensureDevDefaults(seed: newSeed);
-      await ApiConfigStorage(
-        releaseStore,
-      ).ensureDevDefaults(seed: newSeed, debug: false);
+      await ApiConfigStorage(store).ensureDevDefaults(seed: '');
 
-      expect(debugStore.values['api_base_url'], newSeed);
-      expect(releaseStore.values['api_base_url'], oldSeed);
+      expect(store.values['api_base_url'], 'https://mine.example.com');
     });
   });
 
@@ -125,16 +118,18 @@ void main() {
       expect(store.values['api_key'], rotated);
     });
 
-    test('keeps a key typed in Settings', () async {
-      final store = _MemoryStore();
-      final config = ApiConfigStorage(store);
-      await config.ensureDevDefaults(keySeed: _key);
-      await config.save(ApiConfig.parse('https://api.example.com', rotated));
+    test('replaces a key stored by the user', () async {
+      final store = _MemoryStore()..values['api_key'] = rotated;
 
-      await config.ensureDevDefaults(
-        keySeed:
-            'phone.0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
-      );
+      await ApiConfigStorage(store).ensureDevDefaults(keySeed: _key);
+
+      expect(store.values['api_key'], _key);
+    });
+
+    test('an empty key seed keeps the stored value', () async {
+      final store = _MemoryStore()..values['api_key'] = rotated;
+
+      await ApiConfigStorage(store).ensureDevDefaults(keySeed: '');
 
       expect(store.values['api_key'], rotated);
     });

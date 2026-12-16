@@ -5,15 +5,16 @@ import 'package:flutter/foundation.dart';
 /// `assets/fixtures/demo/`. Never on in a release or profile build.
 const bool demoMode = bool.fromEnvironment('HELIO_DEMO') && kDebugMode;
 
-/// Optional API origin seed from `--dart-define=API_URL=...` at build time.
+/// Optional API origin seed from `config.json` via
+/// `--dart-define-from-file=config.json`.
 const String defaultApiUrl = String.fromEnvironment(
   'API_URL',
   defaultValue: '',
 );
 
-/// Optional phone API key seed (`kid.secret`) from `--dart-define=API_KEY=...`
-/// for the owner's personal builds. It is compiled into the binary, so never
-/// set it for a build that leaves the owner's phone.
+/// Optional phone API key seed (`kid.secret`) from `config.json` via
+/// `--dart-define-from-file=config.json`. It is compiled into the binary, so
+/// never set it for a build that leaves the owner's phone.
 const String defaultApiKey = String.fromEnvironment(
   'API_KEY',
   defaultValue: '',
