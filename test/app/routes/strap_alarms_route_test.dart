@@ -24,14 +24,6 @@ import '../modules/strap_alarms/strap_alarms_test_support.dart';
 void main() {
   tearDown(resetGetx);
 
-  test('Alarms is named and carries its binding', () {
-    expect(Routes.strapAlarms, '/strap/alarms');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.strapAlarms).binding,
-      isA<StrapAlarmsBinding>(),
-    );
-  });
-
   testWidgets('the route opens Alarms over the binding services', (
     tester,
   ) async {

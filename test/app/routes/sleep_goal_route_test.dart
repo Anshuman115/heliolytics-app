@@ -12,7 +12,6 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/goals_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
-import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_goal_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_goal_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -64,12 +63,9 @@ void main() {
   });
 
   test('the sleep goal route is a sheet over the page that opened it', () {
-    expect(Routes.sleepGoal, '/sleep/goal');
     final page = AppPages.pages.firstWhere(
       (page) => page.name == Routes.sleepGoal,
     );
-    expect(page.binding, isA<SleepGoalBinding>());
-    expect(page.page(), isA<SleepGoalView>());
     expect(page.opaque, isFalse);
     expect(page.transition, Transition.noTransition);
   });

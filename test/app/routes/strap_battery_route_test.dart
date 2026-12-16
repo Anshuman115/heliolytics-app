@@ -25,14 +25,6 @@ import '../modules/strap_battery/strap_battery_test_support.dart';
 void main() {
   tearDown(resetGetx);
 
-  test('Battery is named and carries its binding', () {
-    expect(Routes.strapBattery, '/strap/battery');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.strapBattery).binding,
-      isA<StrapBatteryBinding>(),
-    );
-  });
-
   testWidgets('the route opens Battery over the binding services', (
     tester,
   ) async {

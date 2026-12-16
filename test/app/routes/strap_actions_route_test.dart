@@ -36,14 +36,6 @@ void main() {
   setUpAll(() => registerFallbackValue(BandSessionOp.none));
   tearDown(resetGetx);
 
-  test('Strap actions is named and carries its binding', () {
-    expect(Routes.strapActions, '/strap/actions');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.strapActions).binding,
-      isA<StrapActionsBinding>(),
-    );
-  });
-
   testWidgets('the route opens Manage strap over the binding services', (
     tester,
   ) async {

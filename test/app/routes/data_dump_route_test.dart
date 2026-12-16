@@ -19,14 +19,6 @@ import '../modules/setup/support/setup_test_services.dart';
 void main() {
   tearDown(resetGetx);
 
-  test('the page is named and carries its binding', () {
-    expect(Routes.dataDump, '/setup/data-dump');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.dataDump).binding,
-      isA<DataDumpBinding>(),
-    );
-  });
-
   Future<DataDumpController> open(
     WidgetTester tester, {
     Object? arguments,

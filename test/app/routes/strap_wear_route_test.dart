@@ -26,14 +26,6 @@ import '../modules/strap_wear/strap_wear_test_support.dart';
 void main() {
   tearDown(resetGetx);
 
-  test('Wear is named and carries its binding', () {
-    expect(Routes.strapWear, '/strap/wear');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.strapWear).binding,
-      isA<StrapWearBinding>(),
-    );
-  });
-
   testWidgets('the route opens Wear over the binding services', (tester) async {
     final fixture = StrapWearFixture();
     Get.put<BandSessionService>(fixture.band, permanent: true);

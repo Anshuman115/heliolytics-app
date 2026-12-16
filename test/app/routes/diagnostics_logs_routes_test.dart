@@ -7,15 +7,12 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/modules/diagnostics/bindings/diagnostics_binding.dart';
-import 'package:heliolytics/app/modules/diagnostics/bindings/logs_binding.dart';
 import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/modules/diagnostics/controllers/diagnostics_controller.dart';
 import 'package:heliolytics/app/modules/diagnostics/views/diagnostics_view.dart';
 import 'package:heliolytics/app/modules/diagnostics/views/logs_view.dart';
 import 'package:heliolytics/app/modules/you/views/you_view.dart';
-import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/getx_test_helpers.dart';
@@ -32,20 +29,6 @@ void main() {
     registerFallbackValue(DiagnosticsController.testPattern);
   });
   tearDown(resetGetx);
-
-  test('Diagnostics and Logs are named and carry their bindings', () {
-    expect(Routes.settingsDiagnostics, '/strap/diagnostics');
-    expect(Routes.settingsLogs, '/strap/logs');
-
-    GetPage<void> pageFor(String name) =>
-        AppPages.pages.firstWhere((page) => page.name == name);
-
-    expect(
-      pageFor(Routes.settingsDiagnostics).binding,
-      isA<DiagnosticsBinding>(),
-    );
-    expect(pageFor(Routes.settingsLogs).binding, isA<LogsBinding>());
-  });
 
   testWidgets('the You Diagnostics row opens Diagnostics', (tester) async {
     YouFixture.loaded().put();

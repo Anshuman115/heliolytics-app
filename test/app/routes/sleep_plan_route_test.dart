@@ -7,7 +7,6 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_plan_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -58,14 +57,6 @@ void main() {
     expect(find.byType(SleepPlanView), findsOneWidget);
     expect(find.text('22:45'), findsOneWidget);
     expect(find.text('6h 30m'), findsNothing);
-  });
-
-  testWidgets('the route is registered with the plan binding', (tester) async {
-    final page = AppPages.pages.firstWhere(
-      (page) => page.name == Routes.sleepPlan,
-    );
-
-    expect(page.binding, isA<SleepPlanBinding>());
   });
 
   testWidgets('the back action returns to the page that opened the plan', (

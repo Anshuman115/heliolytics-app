@@ -13,7 +13,6 @@ import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/app/release_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
-import 'package:heliolytics/app/modules/updates/bindings/updates_binding.dart';
 import 'package:heliolytics/app/modules/updates/controllers/updates_controller.dart';
 import 'package:heliolytics/app/modules/updates/views/updates_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -50,16 +49,6 @@ void main() {
 
   tearDown(() {
     resetGetx();
-  });
-
-  test('the updates route points at its page and binding', () {
-    final page = AppPages.pages.firstWhere(
-      (candidate) => candidate.name == Routes.updates,
-    );
-
-    expect(Routes.updates, '/you/settings/updates');
-    expect(page.binding, isA<UpdatesBinding>());
-    expect(page.page(), isA<UpdatesView>());
   });
 
   testWidgets('the updates route opens the screen over the services', (

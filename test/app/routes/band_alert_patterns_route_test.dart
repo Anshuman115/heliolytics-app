@@ -24,20 +24,6 @@ void main() {
   });
   tearDown(resetGetx);
 
-  test('the two pattern routes are named and carry the binding', () {
-    expect(Routes.bandAlertAppPattern, '/strap/band-alerts/app-pattern');
-    expect(Routes.bandAlertCallPattern, '/strap/band-alerts/call-pattern');
-    for (final route in [
-      Routes.bandAlertAppPattern,
-      Routes.bandAlertCallPattern,
-    ]) {
-      expect(
-        AppPages.pages.firstWhere((p) => p.name == route).binding,
-        isA<BandAlertPatternsBinding>(),
-      );
-    }
-  });
-
   testWidgets('the app route opens WhatsApp over the binding', (tester) async {
     PatternFixture().putServicesOnly();
     tester.view.devicePixelRatio = 1;

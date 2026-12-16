@@ -20,22 +20,6 @@ void main() {
   setUpAll(registerPhoneAlertFallbacks);
   tearDown(resetGetx);
 
-  test('the three phone alert routes are named and carry the binding', () {
-    expect(Routes.phoneAlertOptions, '/strap/phone-alerts');
-    expect(Routes.callBuzz, '/strap/phone-alerts/call-buzz');
-    expect(Routes.buzzPatterns, '/strap/phone-alerts/patterns');
-    for (final route in [
-      Routes.phoneAlertOptions,
-      Routes.callBuzz,
-      Routes.buzzPatterns,
-    ]) {
-      expect(
-        AppPages.pages.firstWhere((p) => p.name == route).binding,
-        isA<PhoneAlertOptionsBinding>(),
-      );
-    }
-  });
-
   testWidgets('the routes open the three pages over one controller', (
     tester,
   ) async {

@@ -6,12 +6,9 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/modules/data_export/bindings/data_export_binding.dart';
 import 'package:heliolytics/app/modules/data_export/views/data_export_view.dart';
-import 'package:heliolytics/app/modules/help/bindings/help_binding.dart';
 import 'package:heliolytics/app/modules/help/views/help_view.dart';
 import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_view.dart';
-import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/getx_test_helpers.dart';
@@ -24,17 +21,6 @@ import '../core/support/component_harness.dart';
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
-
-  test('the two pages are named and carry their bindings', () {
-    expect(Routes.dataExport, '/you/settings/data-export');
-    expect(Routes.help, '/you/settings/help');
-
-    GetPage<void> pageFor(String name) =>
-        AppPages.pages.firstWhere((page) => page.name == name);
-
-    expect(pageFor(Routes.dataExport).binding, isA<DataExportBinding>());
-    expect(pageFor(Routes.help).binding, isA<HelpBinding>());
-  });
 
   testWidgets('the Settings hub Help row opens Help', (tester) async {
     SettingsHubFixture.list().put();

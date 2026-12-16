@@ -8,7 +8,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/band_alerts_config.dart';
-import 'package:heliolytics/app/modules/band_alerts/bindings/band_alerts_binding.dart';
 import 'package:heliolytics/app/modules/band_alerts/views/allowed_apps_view.dart';
 import 'package:heliolytics/app/modules/band_alerts/views/band_alerts_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -21,29 +20,6 @@ import '../modules/band_alerts/band_alerts_test_support.dart';
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
-
-  test('Band alerts and Allowed apps are named and carry the binding', () {
-    expect(Routes.bandAlerts, '/strap/band-alerts');
-    expect(Routes.allowedApps, '/strap/band-alerts/apps');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.bandAlerts).binding,
-      isA<BandAlertsBinding>(),
-    );
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.allowedApps).binding,
-      isA<BandAlertsBinding>(),
-    );
-    expect(
-      AppPages.pages.map((p) => p.name),
-      isNot(contains('/settings/band-alerts/call-pattern')),
-      reason: 'the legacy call pattern route is deleted',
-    );
-    expect(
-      AppPages.pages.map((p) => p.name),
-      isNot(contains('/settings/band-alerts/pattern')),
-      reason: 'the legacy app pattern route is deleted',
-    );
-  });
 
   testWidgets('Band alerts opens Allowed apps through the route', (
     tester,

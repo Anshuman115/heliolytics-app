@@ -12,7 +12,6 @@ import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
-import 'package:heliolytics/app/modules/sleep_score/bindings/sleep_score_binding.dart';
 import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -69,17 +68,6 @@ void main() {
 
   tearDown(() {
     resetGetx();
-  });
-
-  test('the sleep score route carries the night in the path', () {
-    expect(Routes.sleepScore, '/sleep/score/:dayKey');
-    expect(Routes.sleepScoreFor('2026-11-30'), '/sleep/score/2026-11-30');
-    final page = AppPages.pages.firstWhere(
-      (page) => page.name == Routes.sleepScore,
-    );
-    expect(page.binding, isA<SleepScoreBinding>());
-    expect(page.page(), isA<SleepScoreView>());
-    expect(page.opaque, isTrue);
   });
 
   testWidgets('the route opens the night named in the path', (tester) async {

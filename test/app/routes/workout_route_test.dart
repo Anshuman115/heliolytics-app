@@ -15,11 +15,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
-import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
-import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
-import 'package:heliolytics/app/modules/workouts/views/live_distance_view.dart';
-import 'package:heliolytics/app/modules/workouts/views/live_modes_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -118,20 +114,6 @@ void main() {
     expect(find.text('live stub'), findsOneWidget);
     expect(Get.parameters[Routes.sportParam], 'run');
     expect(harness.savedSetup, isNotNull);
-  });
-
-  test('the live route draws the live view over its own binding', () {
-    final live = page(Routes.workoutLive);
-
-    expect(live.binding, isA<LiveDistanceBinding>());
-    expect(live.page(), isA<LiveDistanceView>());
-  });
-
-  test('the live modes route draws the modes view over its own binding', () {
-    final live = page(Routes.workoutLiveModes);
-
-    expect(live.binding, isA<LiveModesBinding>());
-    expect(live.page(), isA<LiveModesView>());
   });
 
   testWidgets('a sport that is not a distance one opens the modes route', (

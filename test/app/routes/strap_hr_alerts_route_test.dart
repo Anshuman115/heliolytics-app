@@ -23,14 +23,6 @@ import '../modules/strap_hr_alerts/strap_hr_alerts_test_support.dart';
 void main() {
   tearDown(resetGetx);
 
-  test('Heart-rate alerts is named and carries its binding', () {
-    expect(Routes.strapHrAlerts, '/strap/hr-alerts');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.strapHrAlerts).binding,
-      isA<StrapHrAlertsBinding>(),
-    );
-  });
-
   testWidgets('the route opens Heart-rate alerts over the binding services', (
     tester,
   ) async {

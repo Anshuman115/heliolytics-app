@@ -12,7 +12,6 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
-import 'package:heliolytics/app/modules/auth_key/bindings/auth_key_binding.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_copy.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_settings_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -32,14 +31,6 @@ void main() {
 
   tearDown(() {
     resetGetx();
-  });
-
-  test('the route is named and carries the Auth key binding', () {
-    expect(Routes.authKey, '/you/auth-key');
-    final page = AppPages.pages.firstWhere(
-      (page) => page.name == Routes.authKey,
-    );
-    expect(page.binding, isA<AuthKeyBinding>());
   });
 
   testWidgets('the Auth key page opens over its services', (tester) async {

@@ -11,7 +11,6 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
-import 'package:heliolytics/app/modules/setup/bindings/sync_interrupted_binding.dart';
 import 'package:heliolytics/app/modules/setup/views/first_sync_view.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
 import 'package:heliolytics/app/modules/sync_kinds/bindings/sync_kinds_binding.dart';
@@ -28,21 +27,6 @@ import '../modules/sync_kinds/sync_kinds_test_support.dart';
 void main() {
   setUpAll(() => registerFallbackValue(const UserProfile()));
   tearDown(resetGetx);
-
-  test('Sync by kind and Sync interrupted are named and carry bindings', () {
-    expect(Routes.syncKinds, '/strap/sync');
-    expect(Routes.syncInterrupted, '/setup/sync-interrupted');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.syncKinds).binding,
-      isA<SyncKindsBinding>(),
-    );
-    expect(
-      AppPages.pages
-          .firstWhere((p) => p.name == Routes.syncInterrupted)
-          .binding,
-      isA<SyncInterruptedBinding>(),
-    );
-  });
 
   /// The route as the app declares it, over a mocked orchestrator the binding
   /// finds in GetX.

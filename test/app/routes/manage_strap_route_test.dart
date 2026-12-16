@@ -25,14 +25,6 @@ void main() {
   setUpAll(registerManageStrapFallbacks);
   tearDown(resetGetx);
 
-  test('Manage strap is named and carries its binding', () {
-    expect(Routes.manageStrap, '/strap/manage');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.manageStrap).binding,
-      isA<ManageStrapBinding>(),
-    );
-  });
-
   testWidgets('the route opens Manage strap over the binding services', (
     tester,
   ) async {

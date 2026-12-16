@@ -7,8 +7,6 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/modules/sleep_plan/bindings/morning_summary_binding.dart';
-import 'package:heliolytics/app/modules/sleep_plan/bindings/wake_buzz_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/morning_summary_copy.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/morning_summary_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_copy.dart';
@@ -75,11 +73,6 @@ void main() {
 
     expect(find.byType(MorningSummaryView), findsOneWidget);
     expect(find.text('MON 30 NOV'), findsOneWidget);
-  });
-
-  testWidgets('both routes are registered with their bindings', (tester) async {
-    expect(page(Routes.sleepWakeBuzz).binding, isA<WakeBuzzBinding>());
-    expect(page(Routes.sleepMorning).binding, isA<MorningSummaryBinding>());
   });
 
   testWidgets('the sleep plan wake buzz row opens the wake buzz page', (

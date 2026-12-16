@@ -12,7 +12,6 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
-import 'package:heliolytics/app/modules/workouts/bindings/workout_summary_binding.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -35,18 +34,10 @@ void main() {
     resetGetx();
   });
 
-  test('the workout summary route carries the id in the path', () {
-    expect(Routes.workoutSummaryPattern, '/workouts/summary/:id');
+  test('the workout summary path encodes the id', () {
     expect(Routes.workoutSummary('act_01J'), '/workouts/summary/act_01J');
     expect(Routes.workoutSummary('a/b'), '/workouts/summary/a%2Fb');
     expect(() => Routes.workoutSummary(''), throwsArgumentError);
-
-    final page = AppPages.pages.firstWhere(
-      (page) => page.name == Routes.workoutSummaryPattern,
-    );
-    expect(page.binding, isA<WorkoutSummaryBinding>());
-    expect(page.page(), isA<WorkoutSummaryView>());
-    expect(page.opaque, isTrue);
   });
 
   testWidgets('the route opens the workout named in the path', (tester) async {

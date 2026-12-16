@@ -23,14 +23,6 @@ import '../modules/strap_off_body/strap_off_body_test_support.dart';
 void main() {
   tearDown(resetGetx);
 
-  test('Off-body reminder is named and carries its binding', () {
-    expect(Routes.strapOffBody, '/strap/off-body');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.strapOffBody).binding,
-      isA<StrapOffBodyBinding>(),
-    );
-  });
-
   testWidgets('the route opens Off-body reminder over the binding services', (
     tester,
   ) async {

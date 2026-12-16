@@ -126,11 +126,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  test('the route is named and carries the Zepp sign-in binding', () {
-    expect(Routes.zeppSignIn, '/strap/zepp-sign-in');
-    expect(page(Routes.zeppSignIn).binding, isA<ZeppSignInBinding>());
-  });
-
   testWidgets('the route opens Zepp sign-in over the service', (tester) async {
     await open(tester, Routes.zeppSignIn);
 

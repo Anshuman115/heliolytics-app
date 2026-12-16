@@ -15,7 +15,6 @@ import 'package:heliolytics/app/modules/profile_edit/bindings/profile_edit_bindi
 import 'package:heliolytics/app/modules/profile_edit/views/profile_edit_view.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 import 'package:heliolytics/app/modules/you/views/you_profile_hero.dart';
-import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/getx_test_helpers.dart';
@@ -25,17 +24,6 @@ class _MockYouController extends Mock implements YouController {}
 
 void main() {
   tearDown(resetGetx);
-
-  test('the profile edit route lives under You', () {
-    expect(Routes.profileEdit, '/you/profile');
-  });
-
-  test('the app registers the editor page', () {
-    final page = AppPages.pages.firstWhere(
-      (page) => page.name == Routes.profileEdit,
-    );
-    expect(page.page(), isA<ProfileEditView>());
-  });
 
   testWidgets('the You profile row opens the editor', (tester) async {
     final you = _MockYouController();

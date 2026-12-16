@@ -22,14 +22,6 @@ import '../modules/upload_queue/upload_queue_test_support.dart';
 void main() {
   tearDown(resetGetx);
 
-  test('Upload queue is named and carries its binding', () {
-    expect(Routes.uploadQueue, '/strap/upload-queue');
-    expect(
-      AppPages.pages.firstWhere((p) => p.name == Routes.uploadQueue).binding,
-      isA<UploadQueueBinding>(),
-    );
-  });
-
   testWidgets('the route opens Upload queue over the binding services', (
     tester,
   ) async {

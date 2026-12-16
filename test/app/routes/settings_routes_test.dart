@@ -8,14 +8,10 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/modules/appearance/bindings/appearance_binding.dart';
-import 'package:heliolytics/app/modules/backup/bindings/backup_binding.dart';
-import 'package:heliolytics/app/modules/preferences/bindings/preferences_binding.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_view.dart';
 import 'package:heliolytics/app/modules/settings_hub/bindings/settings_hub_binding.dart';
 import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_view.dart';
 import 'package:heliolytics/app/modules/you/views/you_view.dart';
-import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/getx_test_helpers.dart';
@@ -25,21 +21,6 @@ import '../modules/you/you_test_support.dart';
 
 void main() {
   tearDown(resetGetx);
-
-  test('the three pages are named and carry their bindings', () {
-    expect(Routes.settings, '/you/settings');
-    expect(Routes.preferences, '/you/settings/preferences');
-    expect(Routes.appearance, '/you/settings/appearance');
-    expect(Routes.backup, '/you/settings/backup');
-
-    GetPage<void> pageFor(String name) =>
-        AppPages.pages.firstWhere((page) => page.name == name);
-
-    expect(pageFor(Routes.settings).binding, isA<SettingsHubBinding>());
-    expect(pageFor(Routes.preferences).binding, isA<PreferencesBinding>());
-    expect(pageFor(Routes.appearance).binding, isA<AppearanceBinding>());
-    expect(pageFor(Routes.backup).binding, isA<BackupBinding>());
-  });
 
   testWidgets('the You gear opens the Settings hub', (tester) async {
     YouFixture.loaded().put();

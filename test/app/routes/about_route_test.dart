@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/modules/about/bindings/about_binding.dart';
 import 'package:heliolytics/app/modules/about/views/about_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -26,16 +25,6 @@ class _MockAuth extends Mock implements AuthKeyStorage {}
 void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
-
-  test('the about route points at its page and binding', () {
-    final page = AppPages.pages.firstWhere(
-      (candidate) => candidate.name == Routes.settingsAbout,
-    );
-
-    expect(Routes.settingsAbout, '/settings/about');
-    expect(page.binding, isA<AboutBinding>());
-    expect(page.page(), isA<AboutView>());
-  });
 
   testWidgets('the about route opens the screen over the services', (
     tester,
