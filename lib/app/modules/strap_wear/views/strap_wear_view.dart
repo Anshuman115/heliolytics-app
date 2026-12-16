@@ -666,9 +666,11 @@ class _OffBodySetting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final subtitle = controller.state == StrapWearPageState.noPermission
-        ? StrapWearCopy.strapStillBuzzes
-        : StrapWearCopy.strapBuzzesWhenRemoved;
+    final subtitle = switch (controller.state) {
+      StrapWearPageState.noPermission => StrapWearCopy.strapStillBuzzes,
+      StrapWearPageState.offWrist => null,
+      _ => StrapWearCopy.strapBuzzesWhenRemoved,
+    };
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: 20,
@@ -697,17 +699,19 @@ class _OffBodySetting extends StatelessWidget {
                     height: 18 / TdSize.fsBody,
                   ),
                 ),
-                const SizedBox(height: TdSize.sp1),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.mut,
-                    height: 14 / TdSize.fsCaption,
+                if (subtitle != null) ...[
+                  const SizedBox(height: TdSize.sp1),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      fontWeight: TdWeight.fwRegular,
+                      color: colors.mut,
+                      height: 14 / TdSize.fsCaption,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
