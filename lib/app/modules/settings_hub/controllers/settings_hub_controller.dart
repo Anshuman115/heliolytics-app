@@ -6,7 +6,6 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/backup_status.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
@@ -65,21 +64,15 @@ class SettingsHubController extends GetxController {
     status.value = LoadStatus.loading;
     final backupRead = _loadBackup();
     UserProfileDetails? loaded;
-    ApiFailureType? failure;
     Object? error;
     try {
       loaded = await _profileService.fetchProfile();
-    } on ApiException catch (caught) {
-      failure = caught.type;
-      error = caught;
     } catch (caught) {
       error = caught;
     }
     await backupRead;
     if (error != null) {
-      status.value = failure == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Settings hub load failed',
         tag: 'settings',
@@ -136,9 +129,7 @@ class SettingsHubController extends GetxController {
   bool get offline => _connectivity.offline.value;
 
   /// True when the profile read failed, which is the Preferences row failing.
-  bool get preferencesFailed =>
-      status.value == LoadStatus.failed ||
-      status.value == LoadStatus.notConfigured;
+  bool get preferencesFailed => status.value == LoadStatus.failed;
 
   /// The rows that need fixing: Preferences, Data, and the rows wired by
   /// later tickets.

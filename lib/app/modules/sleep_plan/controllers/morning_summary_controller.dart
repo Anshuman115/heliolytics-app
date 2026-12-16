@@ -102,11 +102,9 @@ class MorningSummaryController extends GetxController {
       if (key != dayKey.value) return;
       summary.value = read;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (key != dayKey.value) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (key != dayKey.value) return;
       AppLogger.instance.log(
@@ -126,7 +124,6 @@ class MorningSummaryController extends GetxController {
       case LoadStatus.loading:
         return MorningSummaryPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return MorningSummaryPageState.failed;
       case LoadStatus.ready:
         break;

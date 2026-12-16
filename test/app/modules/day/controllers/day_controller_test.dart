@@ -524,28 +524,6 @@ void main() {
       expect(controller.statusKind, DayStatusKind.offline);
     });
 
-    test('a not-configured service is the not-configured state', () async {
-      final mocks = _Mocks();
-      when(
-        () => mocks.metrics.fetchRange(
-          from: shiftDayKey(_today, -30),
-          to: _today,
-        ),
-      ).thenThrow(
-        const ApiException(
-          type: ApiFailureType.notConfigured,
-          path: '/api/daily-metrics',
-        ),
-      );
-      final controller = mocks.controller(dayKey: _today, now: _now);
-
-      await controller.load();
-
-      expect(controller.status.value, LoadStatus.notConfigured);
-      expect(controller.pageState, DayPageState.error);
-      expect(controller.statusKind, DayStatusKind.offline);
-    });
-
     test('loading until the request answers', () async {
       final mocks = _Mocks();
       final range = Completer<List<DayMetric>>();

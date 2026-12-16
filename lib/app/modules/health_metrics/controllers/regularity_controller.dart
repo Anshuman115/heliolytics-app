@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -129,7 +128,6 @@ class RegularityController extends GetxController {
       case LoadStatus.loading:
         return RegularityPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return RegularityPageState.failed;
       case LoadStatus.ready:
         break;
@@ -234,11 +232,6 @@ class RegularityController extends GetxController {
       if (generation != _generation) return;
       regularity.value = day;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;

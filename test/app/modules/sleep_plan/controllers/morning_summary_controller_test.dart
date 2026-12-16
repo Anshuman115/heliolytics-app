@@ -277,18 +277,6 @@ void main() {
     expect(page.pageState, MorningSummaryPageState.failed);
   });
 
-  test('a not configured read is the failed state', () async {
-    when(() => sleep.fetchMorningSummary(any())).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/morning-summary',
-      ),
-    );
-    final page = await loaded();
-
-    expect(page.pageState, MorningSummaryPageState.failed);
-  });
-
   test('setDay reads the new night', () async {
     final page = await loaded();
     when(

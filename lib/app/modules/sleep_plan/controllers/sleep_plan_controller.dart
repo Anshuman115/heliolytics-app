@@ -165,11 +165,9 @@ class SleepPlanController extends GetxController {
       if (generation != _loadGeneration) return;
       plan.value = fresh;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (generation != _loadGeneration) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _loadGeneration) return;
       AppLogger.instance.log(
@@ -188,7 +186,6 @@ class SleepPlanController extends GetxController {
       case LoadStatus.loading:
         return SleepPlanPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return SleepPlanPageState.failed;
       case LoadStatus.ready:
         break;

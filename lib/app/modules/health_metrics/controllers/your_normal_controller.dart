@@ -73,7 +73,6 @@ class YourNormalController extends GetxController {
       case LoadStatus.loading:
         return YourNormalPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return YourNormalPageState.failed;
       case LoadStatus.ready:
         break;
@@ -220,11 +219,6 @@ class YourNormalController extends GetxController {
       if (generation != _generation) return;
       data.value = day;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;
@@ -241,11 +235,6 @@ class YourNormalController extends GetxController {
       if (generation != _chartGeneration) return;
       trend.value = summary;
       trendStatus.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _chartGeneration) return;
-      trendStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _chartGeneration) return;
       trendStatus.value = LoadStatus.failed;

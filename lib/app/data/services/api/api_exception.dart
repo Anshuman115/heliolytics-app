@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 
 /// Why an API call failed.
 enum ApiFailureType {
-  notConfigured,
   unauthorized,
   forbidden,
   notFound,
@@ -110,11 +109,6 @@ class ApiException implements Exception {
     final causePart = cause == null ? '' : ', cause: ${cause.runtimeType}';
     return 'ApiException(${type.name}, path: $path$status$codePart$causePart)';
   }
-}
-
-class ApiNotConfigured extends ApiException {
-  const ApiNotConfigured()
-    : super(type: ApiFailureType.notConfigured, path: '');
 }
 
 class _ErrorBody {

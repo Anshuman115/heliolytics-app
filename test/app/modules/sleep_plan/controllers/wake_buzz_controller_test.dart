@@ -157,19 +157,6 @@ void main() {
     expect(page.pageState, WakeBuzzPageState.on);
   });
 
-  test('a not configured plan is the failed state', () async {
-    when(() => sleep.fetchPlan()).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/sleep-plan',
-      ),
-    );
-    final page = controller();
-    await page.load();
-
-    expect(page.pageState, WakeBuzzPageState.failed);
-  });
-
   test('following the plan takes the weekend wake on a Saturday', () async {
     final page = await loaded(enabled: true);
 

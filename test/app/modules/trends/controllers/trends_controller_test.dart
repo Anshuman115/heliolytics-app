@@ -606,23 +606,6 @@ void main() {
       expect(controller.screenState, TrendsScreenState.failed);
     });
 
-    test('a missing API configuration reports not configured', () async {
-      final service = _MockTrendsService();
-      when(
-        () => service.recoveryDay(any()),
-      ).thenThrow(const ApiNotConfigured());
-
-      final controller = TrendsController(
-        service,
-        notes: _stubNotes(),
-        today: () => _dayKey,
-      );
-      await controller.load();
-
-      expect(controller.status.value, LoadStatus.notConfigured);
-      expect(controller.screenState, TrendsScreenState.notConfigured);
-    });
-
     test('retry loads again after a failure', () async {
       final service = _MockTrendsService();
       var calls = 0;
@@ -1310,22 +1293,6 @@ void main() {
       expect(controller.yearStatus.value, LoadStatus.failed);
       expect(controller.screenState, TrendsScreenState.recoveryYearFailed);
       expect(controller.yearTrend, isNull);
-    });
-
-    test('a not configured year request draws the failed frame', () async {
-      final service = _MockTrendsService();
-      _stubYear(service, error: const ApiNotConfigured());
-
-      final controller = TrendsController(
-        service,
-        notes: _stubNotes(),
-        today: () => _dayKey,
-      );
-      controller.period.value = TrendPeriod.year;
-      await controller.load();
-
-      expect(controller.yearStatus.value, LoadStatus.notConfigured);
-      expect(controller.screenState, TrendsScreenState.recoveryYearFailed);
     });
 
     test(

@@ -7,7 +7,6 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 
@@ -143,8 +142,6 @@ class RecoveryController extends GetxController {
     try {
       day.value = await _metrics.fetchDay(dayKey);
       status.value = LoadStatus.ready;
-    } on ApiNotConfigured {
-      status.value = LoadStatus.notConfigured;
     } catch (_) {
       status.value = LoadStatus.failed;
     }

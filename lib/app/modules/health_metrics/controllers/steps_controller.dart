@@ -11,7 +11,6 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -108,7 +107,6 @@ class StepsController extends GetxController {
       case LoadStatus.loading:
         return StepsPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return StepsPageState.failed;
       case LoadStatus.ready:
         break;
@@ -291,11 +289,6 @@ class StepsController extends GetxController {
       metric.value = results[0] as DayMetric?;
       steps.value = results[1] as StepsDay;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (key != dayKey.value) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (key != dayKey.value) return;
       status.value = LoadStatus.failed;

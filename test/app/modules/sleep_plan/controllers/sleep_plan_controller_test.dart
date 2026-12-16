@@ -99,16 +99,6 @@ void main() {
     expect(controller.pageState, SleepPlanPageState.failed);
   });
 
-  test('an unconfigured API is the failed state', () async {
-    when(() => sleep.fetchPlan()).thenThrow(const ApiNotConfigured());
-    final controller = newController();
-
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
-    expect(controller.pageState, SleepPlanPageState.failed);
-  });
-
   test('a plan from the saved copy is the offline state', () async {
     final connectivity = ConnectivityState();
     final controller = await loaded(connectivity: connectivity);

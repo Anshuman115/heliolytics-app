@@ -112,9 +112,7 @@ class GoalsAndBestsController extends GetxController {
       rewards.value = await _rewards.fetch();
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Goals and bests failed',
         tag: 'goals_and_bests',
@@ -137,7 +135,6 @@ class GoalsAndBestsController extends GetxController {
       case LoadStatus.loading:
         return GoalsAndBestsPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return GoalsAndBestsPageState.failed;
       case LoadStatus.ready:
         break;

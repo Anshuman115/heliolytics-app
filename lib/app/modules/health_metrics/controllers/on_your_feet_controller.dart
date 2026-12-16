@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 
@@ -76,7 +75,6 @@ class OnYourFeetController extends GetxController {
       case LoadStatus.loading:
         return OnYourFeetPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return OnYourFeetPageState.failed;
       case LoadStatus.ready:
         break;
@@ -194,11 +192,6 @@ class OnYourFeetController extends GetxController {
       if (key != dayKey.value) return;
       day.value = data;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (key != dayKey.value) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (key != dayKey.value) return;
       status.value = LoadStatus.failed;

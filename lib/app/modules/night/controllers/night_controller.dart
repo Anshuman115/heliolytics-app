@@ -10,7 +10,6 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
@@ -161,11 +160,6 @@ class NightController extends GetxController {
       }
       summary.value = night;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;
@@ -214,7 +208,6 @@ class NightController extends GetxController {
       case LoadStatus.loading:
         return NightPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return NightPageState.error;
       case LoadStatus.ready:
         break;

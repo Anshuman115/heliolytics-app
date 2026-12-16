@@ -12,7 +12,6 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
@@ -86,7 +85,6 @@ class DistanceController extends GetxController {
       case LoadStatus.loading:
         return DistancePageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return DistancePageState.failed;
       case LoadStatus.ready:
         break;
@@ -222,11 +220,6 @@ class DistanceController extends GetxController {
       if (generation != _generation) return;
       distance.value = day;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;

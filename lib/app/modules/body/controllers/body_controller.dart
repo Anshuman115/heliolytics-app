@@ -207,11 +207,6 @@ class BodyController extends GetxController {
           if (byKey[shiftDayKey(dayKey, -i)] case final entry?) entry,
       ]);
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _loadGeneration) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _loadGeneration) return;
       status.value = LoadStatus.failed;
@@ -258,7 +253,6 @@ class BodyController extends GetxController {
       case LoadStatus.loading:
         return BodyPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return BodyPageState.error;
       case LoadStatus.ready:
         break;

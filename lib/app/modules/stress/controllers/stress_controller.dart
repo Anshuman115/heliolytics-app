@@ -11,7 +11,6 @@ import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -77,10 +76,6 @@ class StressController extends GetxController {
     try {
       summary.value = await _trends.stressDay(dayKey);
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       status.value = LoadStatus.failed;
     }
@@ -93,7 +88,6 @@ class StressController extends GetxController {
       case LoadStatus.loading:
         return StressPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return StressPageState.error;
       case LoadStatus.ready:
         break;

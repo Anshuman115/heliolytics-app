@@ -116,21 +116,6 @@ void main() {
     expect(controller.totalM, isNull);
   });
 
-  test('a not-configured reply draws the failed state', () async {
-    final fixture = DistanceFixture.dayTotal();
-    final controller = fixture.create();
-    when(() => fixture.health.fetchDistance(any())).thenAnswer(
-      (_) async => throw const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/distance',
-      ),
-    );
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
-    expect(controller.pageState, DistancePageState.failed);
-  });
-
   test('a pending request draws the loading state', () async {
     final controller = DistanceFixture.loading().create();
 

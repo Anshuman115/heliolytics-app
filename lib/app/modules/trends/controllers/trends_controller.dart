@@ -11,7 +11,6 @@ import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
@@ -143,7 +142,6 @@ enum TrendsScreenState {
   unknownMetric,
   loading,
   failed,
-  notConfigured,
 }
 
 /// The pill beside the day on the shared Trends frames.
@@ -571,17 +569,6 @@ class TrendsController extends GetxController {
       if (request != _request) return;
       if (loadsTrend) trendStatus.value = LoadStatus.ready;
       status.value = LoadStatus.ready;
-    } on ApiNotConfigured {
-      if (request == _request) {
-        if (isYear) {
-          status.value = LoadStatus.notConfigured;
-          yearStatus.value = LoadStatus.notConfigured;
-        } else if (loadsTrend) {
-          trendStatus.value = LoadStatus.notConfigured;
-        } else {
-          status.value = LoadStatus.notConfigured;
-        }
-      }
     } catch (_) {
       if (request == _request) {
         if (isYear) {
@@ -742,7 +729,6 @@ class TrendsController extends GetxController {
         case LoadStatus.loading:
           return TrendsScreenState.recoveryYearLoading;
         case LoadStatus.failed:
-        case LoadStatus.notConfigured:
           return TrendsScreenState.recoveryYearFailed;
         case LoadStatus.ready:
           break;
@@ -757,8 +743,6 @@ class TrendsController extends GetxController {
         return TrendsScreenState.loading;
       case LoadStatus.failed:
         return TrendsScreenState.failed;
-      case LoadStatus.notConfigured:
-        return TrendsScreenState.notConfigured;
       case LoadStatus.ready:
         break;
     }
@@ -773,7 +757,6 @@ class TrendsController extends GetxController {
         case LoadStatus.loading:
           return TrendsScreenState.trendLoading;
         case LoadStatus.failed:
-        case LoadStatus.notConfigured:
           return TrendsScreenState.trendError;
         case LoadStatus.ready:
           break;

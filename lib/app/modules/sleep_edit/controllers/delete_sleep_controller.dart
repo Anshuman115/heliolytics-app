@@ -139,7 +139,6 @@ class DeleteSleepController extends GetxController {
       case LoadStatus.loading:
         return DeleteSleepState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return DeleteSleepState.error;
       case LoadStatus.ready:
         break;
@@ -368,9 +367,7 @@ class DeleteSleepController extends GetxController {
         error: error,
       );
       if (keepOnFailure) return;
-      nightStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      nightStatus.value = LoadStatus.failed;
     } catch (error) {
       if (seq != _nightSeq) return;
       AppLogger.instance.log(
@@ -400,9 +397,7 @@ class DeleteSleepController extends GetxController {
         error: error,
       );
       if (keepOnFailure) return;
-      listStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      listStatus.value = LoadStatus.failed;
     } catch (error) {
       if (seq != _listSeq) return;
       AppLogger.instance.log(

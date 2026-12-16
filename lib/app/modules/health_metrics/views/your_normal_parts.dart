@@ -239,9 +239,7 @@ class YourNormalExpandedCard extends StatelessWidget {
               ],
             ),
           ),
-          if (!ready &&
-              (controller.trendStatus.value == LoadStatus.failed ||
-                  controller.trendStatus.value == LoadStatus.notConfigured))
+          if (!ready && (controller.trendStatus.value == LoadStatus.failed))
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               spacing: TdSize.sp10,

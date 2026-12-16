@@ -152,11 +152,9 @@ class AdjustSleepController extends GetxController {
       }
       times.value = session;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (seq != _fetchSeq) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
       return;
     } catch (error) {
       if (seq != _fetchSeq) return;
@@ -177,7 +175,6 @@ class AdjustSleepController extends GetxController {
       case LoadStatus.loading:
         return AdjustSleepPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return AdjustSleepPageState.error;
       case LoadStatus.ready:
         break;

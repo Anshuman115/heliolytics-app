@@ -350,16 +350,6 @@ void main() {
       expect(controller.score, isNull);
       expect(controller.contributors, isEmpty);
     });
-
-    test('missing API settings give the error state', () async {
-      when(() => service.fetchDay(_dayKey)).thenThrow(const ApiNotConfigured());
-      final controller = newController();
-
-      await controller.load();
-
-      expect(controller.status.value, LoadStatus.notConfigured);
-      expect(controller.state, RecoveryState.error);
-    });
   });
 
   test('a missing contributor input keeps its row in place', () async {

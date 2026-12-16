@@ -42,7 +42,7 @@ void main() {
     final fixture = AboutFixture(version: installedVersion(version: ''));
     final controller = await fixture.loaded();
 
-    expect(controller.pageState, AboutPageState.notConfigured);
+    expect(controller.pageState, AboutPageState.noVersion);
   });
 
   test('a strap with no saved name draws no strap label', () async {

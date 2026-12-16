@@ -91,11 +91,9 @@ class StrapOffBodyController extends GetxController {
       reminder.value = read;
       notesGranted.value = granted;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log(

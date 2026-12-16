@@ -187,7 +187,6 @@ class PhoneAlertOptionsController extends GetxController {
       case LoadStatus.loading:
         return PhoneAlertPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return PhoneAlertPageState.failed;
       case LoadStatus.ready:
         break;

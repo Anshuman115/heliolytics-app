@@ -133,7 +133,6 @@ class TrendsView extends GetView<TrendsController> {
   String _status(TrendsScreenState state) => switch (state) {
     TrendsScreenState.loading => TrendsCopy.loadingStatus,
     TrendsScreenState.failed ||
-    TrendsScreenState.notConfigured ||
     TrendsScreenState.trendError => TrendsCopy.offlineStatus,
     _ => TrendsCopy.thirtyDaysStatus,
   };
@@ -141,7 +140,6 @@ class TrendsView extends GetView<TrendsController> {
   bool _statusMuted(TrendsScreenState state) => switch (state) {
     TrendsScreenState.loading ||
     TrendsScreenState.failed ||
-    TrendsScreenState.notConfigured ||
     TrendsScreenState.trendError => true,
     _ => false,
   };

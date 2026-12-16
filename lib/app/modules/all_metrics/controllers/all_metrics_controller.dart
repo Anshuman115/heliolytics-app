@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/all_metrics_day.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/all_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
@@ -156,7 +155,6 @@ class AllMetricsController extends GetxController {
       case LoadStatus.loading:
         return AllMetricsPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return AllMetricsPageState.failedToLoad;
       case LoadStatus.ready:
         break;
@@ -274,10 +272,6 @@ class AllMetricsController extends GetxController {
       hrDetail.value = results[1] as HrDetail;
       lastSavedAt.value = results[2] as DateTime?;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       status.value = LoadStatus.failed;
     }

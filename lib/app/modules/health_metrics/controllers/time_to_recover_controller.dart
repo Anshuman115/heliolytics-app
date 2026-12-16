@@ -10,7 +10,6 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
@@ -97,7 +96,6 @@ class TimeToRecoverController extends GetxController {
       case LoadStatus.loading:
         return TimeToRecoverPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return TimeToRecoverPageState.failed;
       case LoadStatus.ready:
         break;
@@ -198,11 +196,6 @@ class TimeToRecoverController extends GetxController {
       if (generation != _generation) return;
       summary.value = loaded;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;

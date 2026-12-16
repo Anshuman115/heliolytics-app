@@ -389,9 +389,7 @@ class YouController extends GetxController {
       recordsStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _generation) return;
-      recordsStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      recordsStatus.value = LoadStatus.failed;
       _log('You records failed', error);
     } catch (error) {
       if (generation != _generation) return;
@@ -410,9 +408,7 @@ class YouController extends GetxController {
       profileStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _generation || read != _profileReads) return;
-      profileStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      profileStatus.value = LoadStatus.failed;
       _log('You profile failed', error);
     } catch (error) {
       if (generation != _generation || read != _profileReads) return;

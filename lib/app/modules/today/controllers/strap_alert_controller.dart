@@ -124,9 +124,7 @@ class StrapAlertController extends GetxController {
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Today strap alert failed',
         tag: 'today',

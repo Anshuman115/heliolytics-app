@@ -100,22 +100,6 @@ void main() {
       expect(controller.offline, isFalse);
     });
 
-    test('a not-configured error is failedToLoad', () async {
-      final fixture = TodayFixture();
-      final controller = fixture.put();
-      when(() => fixture.metrics.fetchDay(any())).thenThrow(
-        const ApiException(
-          type: ApiFailureType.notConfigured,
-          path: '/api/daily-metrics',
-        ),
-      );
-
-      await controller.load();
-
-      expect(controller.status.value, LoadStatus.notConfigured);
-      expect(controller.state, TodayPageState.failedToLoad);
-    });
-
     for (final type in [ApiFailureType.unauthorized, ApiFailureType.forbidden]) {
       test('a refused key ($type) is failedToLoad, not offline', () async {
         final fixture = TodayFixture();

@@ -99,7 +99,7 @@ void main() {
     ).loaded();
     await _pump(tester, controller);
 
-    expect(controller.pageState, AboutPageState.notConfigured);
+    expect(controller.pageState, AboutPageState.noVersion);
     expect(find.text('v1.0.2'), findsNothing);
     expect(find.text('Build 3'), findsNothing);
     expect(find.text('Helio Band ..A3F2'), findsOneWidget);

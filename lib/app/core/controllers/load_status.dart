@@ -1,2 +1,2 @@
 /// The load state shared by every screen controller.
-enum LoadStatus { loading, ready, failed, notConfigured }
+enum LoadStatus { loading, ready, failed }

@@ -83,21 +83,6 @@ void main() {
     expect(controller.canSave, isTrue);
   });
 
-  test('a missing API configuration maps to failed', () async {
-    when(() => service.fetch()).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/goals',
-      ),
-    );
-    final controller = newController();
-
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
-    expect(controller.pageState, GoalsPageState.failed);
-  });
-
   test('a server error maps to failed', () async {
     when(() => service.fetch()).thenThrow(
       const ApiException(type: ApiFailureType.serverError, path: '/api/goals'),

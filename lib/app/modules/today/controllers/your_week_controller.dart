@@ -305,7 +305,6 @@ class YourWeekController extends GetxController {
       case LoadStatus.loading:
         return YourWeekState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return YourWeekState.failedToLoad;
       case LoadStatus.ready:
         break;
@@ -348,9 +347,7 @@ class YourWeekController extends GetxController {
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Today your week failed',
         tag: 'today',

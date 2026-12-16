@@ -82,7 +82,6 @@ class SleepScoreController extends GetxController {
       case LoadStatus.loading:
         return SleepScorePageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return SleepScorePageState.failed;
       case LoadStatus.ready:
         break;
@@ -170,11 +169,9 @@ class SleepScoreController extends GetxController {
       if (generation != _generation) return;
       score.value = read;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log(

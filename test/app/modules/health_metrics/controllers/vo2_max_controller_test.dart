@@ -5,7 +5,6 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/vo2_max_controller.dart';
 
@@ -286,20 +285,5 @@ void main() {
     expect(controller.dayKey.value, '2026-11-29');
     expect(controller.sourceSheetOpen.value, isFalse);
     expect(controller.pageState, Vo2MaxPageState.value);
-  });
-
-  test('a not-configured reply draws the failed state', () async {
-    final fixture = Vo2MaxFixture.value();
-    final controller = fixture.create();
-    when(() => fixture.health.fetchVo2Max(any())).thenAnswer(
-      (_) async => throw const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/vo2max',
-      ),
-    );
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
-    expect(controller.pageState, Vo2MaxPageState.failed);
   });
 }

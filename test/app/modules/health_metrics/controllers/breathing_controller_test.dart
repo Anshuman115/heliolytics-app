@@ -136,30 +136,6 @@ void main() {
     expect(controller.status.value, LoadStatus.failed);
   });
 
-  test('a phone with no server setup draws the notice', () async {
-    final fixture = BreathingFixture.inBand();
-    when(() => fixture.health.fetchBreathing(any())).thenAnswer(
-      (_) async => throw const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/breathing',
-      ),
-    );
-    when(() => fixture.notes.fetchDay(any())).thenAnswer(
-      (_) async => healthNotes(null, slot: BreathingController.noteSlot),
-    );
-    final controller = BreathingController(
-      dayKey: healthDayKey,
-      healthMetrics: fixture.health,
-      notes: fixture.notes,
-      connectivity: fixture.connectivity,
-    );
-
-    await controller.load();
-
-    expect(controller.pageState, BreathingPageState.failed);
-    expect(controller.status.value, LoadStatus.notConfigured);
-  });
-
   test('a failed reload keeps the last good data', () async {
     final fixture = BreathingFixture.inBand();
     final controller = await _load(fixture);

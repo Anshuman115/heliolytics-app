@@ -88,7 +88,6 @@ class SyncCommitter {
         ApiFailureType.conflict ||
         ApiFailureType.unauthorized ||
         ApiFailureType.forbidden ||
-        ApiFailureType.notConfigured ||
         ApiFailureType.notFound ||
         ApiFailureType.redirect ||
         ApiFailureType.clientError => false,

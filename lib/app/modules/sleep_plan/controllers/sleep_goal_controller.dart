@@ -93,8 +93,7 @@ class SleepGoalController extends GetxController {
 
   /// The sheet state OpenPencil names.
   SleepGoalState get state {
-    if (status.value == LoadStatus.failed ||
-        status.value == LoadStatus.notConfigured) {
+    if (status.value == LoadStatus.failed) {
       return SleepGoalState.loadFailed;
     }
     if (saving.value) return SleepGoalState.saving;

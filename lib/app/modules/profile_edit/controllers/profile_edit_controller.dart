@@ -110,9 +110,7 @@ class ProfileEditController extends GetxController {
       loadStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _loadGeneration) return;
-      loadStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Profile edit load failed',
         tag: 'profile',
@@ -163,7 +161,6 @@ class ProfileEditController extends GetxController {
   ProfileEditState get state {
     switch (loadStatus.value) {
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return ProfileEditState.loadFailed;
       case LoadStatus.ready:
         if (offline.value) return ProfileEditState.offline;

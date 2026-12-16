@@ -123,11 +123,9 @@ class StrapHrAlertsController extends GetxController {
       interval.value = read.measuringInterval;
       lastReadAt.value = _now();
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log(
@@ -189,8 +187,7 @@ class StrapHrAlertsController extends GetxController {
       return StrapHrAlertsPageState.measuringInterval;
     }
     if (saved.value) return StrapHrAlertsPageState.saved;
-    if (status.value == LoadStatus.failed ||
-        status.value == LoadStatus.notConfigured) {
+    if (status.value == LoadStatus.failed) {
       return StrapHrAlertsPageState.readFailed;
     }
     if (settings.value == null) {

@@ -36,7 +36,6 @@ class TrendsSharedStateBody extends StatelessWidget {
   static bool handles(TrendsScreenState state) => switch (state) {
     TrendsScreenState.loading ||
     TrendsScreenState.failed ||
-    TrendsScreenState.notConfigured ||
     TrendsScreenState.noDayData ||
     TrendsScreenState.dayNoReading ||
     TrendsScreenState.daySummaryOnly ||
@@ -53,8 +52,7 @@ class TrendsSharedStateBody extends StatelessWidget {
     return switch (controller.screenState) {
       TrendsScreenState.loading ||
       TrendsScreenState.trendLoading => const _SkeletonBody(),
-      TrendsScreenState.failed ||
-      TrendsScreenState.notConfigured => _pageError(context),
+      TrendsScreenState.failed => _pageError(context),
       TrendsScreenState.trendError => _trendError(context),
       TrendsScreenState.trendEmpty => _trendEmpty(context),
       TrendsScreenState.noDayData => _day(TrendsSharedDayKind.noDayData),

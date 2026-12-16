@@ -5,7 +5,6 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/strap_hr_alerts.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/app/modules/strap_hr_alerts/controllers/strap_hr_alerts_controller.dart';
 
@@ -76,19 +75,6 @@ void main() {
       expect(f.controller.state, StrapHrAlertsPageState.thresholds);
     },
   );
-
-  test('a not configured read is the read failed state', () async {
-    f = HrAlertsFixture(
-      readError: const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: 'strap-hr-alerts',
-      ),
-    );
-    f.put();
-    await f.controller.load();
-    expect(f.controller.state, StrapHrAlertsPageState.readFailed);
-    expect(f.controller.status.value, LoadStatus.notConfigured);
-  });
 
   test('an older read never replaces a newer one', () async {
     final first = Completer<StrapHrAlerts>();

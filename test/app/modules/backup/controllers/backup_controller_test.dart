@@ -351,19 +351,6 @@ void main() {
       expect(controller.currentJob, isNull);
       controller.onClose();
     });
-
-    test('a not configured read is not configured', () async {
-      await settings.setJobId('exp_01');
-      when(() => exports.status('exp_01')).thenThrow(
-        const ApiException(type: ApiFailureType.notConfigured, path: '/api'),
-      );
-      final controller = newController();
-
-      await controller.load();
-
-      expect(controller.statusError, isA<ApiException>());
-      controller.onClose();
-    });
   });
 
   group('start', () {

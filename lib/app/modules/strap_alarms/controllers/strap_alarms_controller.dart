@@ -117,11 +117,9 @@ class StrapAlarmsController extends GetxController {
       slots.value = read;
       lastReadAt.value = _now();
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log('Alarms read failed', tag: _logTag, error: error);
@@ -147,8 +145,7 @@ class StrapAlarmsController extends GetxController {
     if (deleteAllConfirm.value) return StrapAlarmsPageState.deleteAllConfirm;
     if (alarmSheetOpen.value) return StrapAlarmsPageState.addOrEdit;
     if (saved.value) return StrapAlarmsPageState.saved;
-    if (status.value == LoadStatus.failed ||
-        status.value == LoadStatus.notConfigured) {
+    if (status.value == LoadStatus.failed) {
       return StrapAlarmsPageState.readFailed;
     }
     final enabled = strapEnabled;

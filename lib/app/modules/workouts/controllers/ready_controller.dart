@@ -13,7 +13,6 @@ import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -349,8 +348,7 @@ class ReadyController extends GetxController {
     }
   }
 
-  static bool _stopError(LoadStatus value) =>
-      value == LoadStatus.failed || value == LoadStatus.notConfigured;
+  static bool _stopError(LoadStatus value) => value == LoadStatus.failed;
 
   /// The goal modes the sport's family offers, as OpenPencil draws the tabs.
   List<DistanceGoal> get distanceGoals {
@@ -1044,10 +1042,6 @@ class ReadyController extends GetxController {
       _applyActivities(rows, from: from, to: to);
       lastTimeStatus.value = LoadStatus.ready;
       await _loadLastRounds();
-    } on ApiException catch (error) {
-      lastTimeStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       lastTimeStatus.value = LoadStatus.failed;
     }
@@ -1153,10 +1147,6 @@ class ReadyController extends GetxController {
       final rows = await _plans.fetch();
       plans.assignAll(rows);
       plansStatus.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      plansStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       plansStatus.value = LoadStatus.failed;
     }

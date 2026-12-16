@@ -137,22 +137,6 @@ void main() {
     expect(controller.pageState, SettingsHubPageState.warning);
   });
 
-  test('a missing API configuration also counts as one fix', () async {
-    when(() => profile.fetchProfile()).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/profile',
-      ),
-    );
-    final controller = await newController();
-
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
-    expect(controller.fixCount, 1);
-    expect(controller.pageState, SettingsHubPageState.warning);
-  });
-
   test('a row wired by a later ticket adds to the count', () async {
     when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
     final controller = await newController(additionalFixes: 1);

@@ -214,7 +214,6 @@ class NightFixture {
     this.summary,
     this.note,
     this.failing = false,
-    this.notConfigured = false,
     this.pending = false,
     this.notesFail = false,
     this.timeout,
@@ -353,9 +352,6 @@ class NightFixture {
   /// The failed load.
   factory NightFixture.failed() => NightFixture._(failing: true);
 
-  /// A Cloud API key that is not set.
-  factory NightFixture.notConfigured() => NightFixture._(notConfigured: true);
-
   /// The load that never arrives.
   factory NightFixture.loading() => NightFixture._(pending: true);
 
@@ -379,7 +375,6 @@ class NightFixture {
   final SleepDaySummary? summary;
   final String? note;
   final bool failing;
-  final bool notConfigured;
   final bool pending;
   final bool notesFail;
 
@@ -441,12 +436,10 @@ class NightFixture {
       when(
         () => _trends.sleepDay(dayKey),
       ).thenAnswer((_) => Completer<SleepDaySummary>().future);
-    } else if (failing || notConfigured) {
+    } else if (failing) {
       when(() => _trends.sleepDay(dayKey)).thenAnswer(
-        (_) async => throw ApiException(
-          type: notConfigured
-              ? ApiFailureType.notConfigured
-              : ApiFailureType.serverError,
+        (_) async => throw const ApiException(
+          type: ApiFailureType.serverError,
           path: '/sleep-day',
         ),
       );

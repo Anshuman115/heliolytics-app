@@ -5,10 +5,6 @@ import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/models/api_key.dart';
 
-const String cloudApiNotConfiguredMessage =
-    'This build has no Cloud API. Set API_URL and API_KEY in config.json and '
-    'rebuild.';
-
 /// What to tell the user about a failure.
 class FriendlyError {
   const FriendlyError(this.message);
@@ -25,9 +21,6 @@ FriendlyError friendlyError(Object error) =>
 FriendlyError? friendlyApiError(Object error) {
   if (error is ApiException) {
     return switch (error.type) {
-      ApiFailureType.notConfigured => const FriendlyError(
-        cloudApiNotConfiguredMessage,
-      ),
       ApiFailureType.unauthorized => const FriendlyError(
         'Unauthorized. The phone API key in this build was refused. Check the '
         'API_KEY in config.json and that this phone\'s clock is correct.',

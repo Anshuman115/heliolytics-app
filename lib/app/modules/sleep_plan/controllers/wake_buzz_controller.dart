@@ -98,11 +98,9 @@ class WakeBuzzController extends GetxController {
       if (day != dayKey.value) return;
       plan.value = read;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (day != dayKey.value) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (day != dayKey.value) return;
       AppLogger.instance.log(
@@ -125,7 +123,6 @@ class WakeBuzzController extends GetxController {
         case LoadStatus.loading:
           return WakeBuzzPageState.loading;
         case LoadStatus.failed:
-        case LoadStatus.notConfigured:
           return WakeBuzzPageState.failed;
         case LoadStatus.ready:
           break;

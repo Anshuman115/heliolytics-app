@@ -79,21 +79,6 @@ void main() {
     expect(controller.canSave, isFalse);
   });
 
-  test('an unconfigured client counts as a failed read', () async {
-    when(() => profile.fetchProfile()).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/profile',
-      ),
-    );
-    final controller = newController();
-
-    await controller.load();
-
-    expect(controller.loadStatus.value, LoadStatus.notConfigured);
-    expect(controller.state, ProfileExtrasState.failed);
-  });
-
   test('a served profile draws the clean view', () async {
     final controller = newController();
 

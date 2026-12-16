@@ -176,9 +176,7 @@ class PreferencesController extends GetxController {
       loadStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _loadGeneration) return;
-      loadStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Preferences load failed',
         tag: 'preferences',
@@ -299,9 +297,7 @@ class PreferencesController extends GetxController {
   bool get saving => saveStatus.value == PreferencesSaveStatus.saving;
 
   /// True when the profile read failed and no choices are shown.
-  bool get loadFailed =>
-      loadStatus.value == LoadStatus.failed ||
-      loadStatus.value == LoadStatus.notConfigured;
+  bool get loadFailed => loadStatus.value == LoadStatus.failed;
 
   /// Save is offered after a load, never twice at once and never while the
   /// choices are the saved copy.

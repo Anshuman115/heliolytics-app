@@ -94,9 +94,7 @@ class BadgesController extends GetxController {
     } on ApiException catch (error) {
       if (generation != _generation) return;
       _failed(error);
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _generation) return;
       _failed(error);

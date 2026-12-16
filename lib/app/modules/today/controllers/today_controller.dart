@@ -420,9 +420,7 @@ class TodayController extends GetxController {
       status.value = LoadStatus.ready;
       keyRefused.value = false;
     } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
       keyRefused.value =
           error.type == ApiFailureType.unauthorized ||
           error.type == ApiFailureType.forbidden;
@@ -504,8 +502,7 @@ class TodayController extends GetxController {
     if (status.value == LoadStatus.loading) return TodayPageState.loading;
     if (calendarOpen.value) return TodayPageState.calendarSheet;
     if (bluetoothPromptOpen.value) return TodayPageState.bluetoothOff;
-    if (status.value == LoadStatus.failed ||
-        status.value == LoadStatus.notConfigured) {
+    if (status.value == LoadStatus.failed) {
       return TodayPageState.failedToLoad;
     }
     // The Evening keeps the saved plan on the phone even when the day is not

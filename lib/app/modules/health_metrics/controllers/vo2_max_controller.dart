@@ -10,7 +10,6 @@ import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -87,7 +86,6 @@ class Vo2MaxController extends GetxController {
       case LoadStatus.loading:
         return Vo2MaxPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return Vo2MaxPageState.failed;
       case LoadStatus.ready:
         break;
@@ -211,11 +209,6 @@ class Vo2MaxController extends GetxController {
       if (generation != _generation) return;
       vo2Max.value = day;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;

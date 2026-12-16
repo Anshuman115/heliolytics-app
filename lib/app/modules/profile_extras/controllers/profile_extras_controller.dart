@@ -143,9 +143,7 @@ class ProfileExtrasController extends GetxController {
       loadStatus.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _loadGeneration) return;
-      loadStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      loadStatus.value = LoadStatus.failed;
       AppLogger.instance.log(
         'Profile extras load failed',
         tag: 'profile',
@@ -179,7 +177,6 @@ class ProfileExtrasController extends GetxController {
       case LoadStatus.loading:
         return ProfileExtrasState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return ProfileExtrasState.failed;
       case LoadStatus.ready:
         break;

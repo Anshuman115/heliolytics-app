@@ -123,20 +123,6 @@ void main() {
       expect(controller.state, ProfileEditState.loadFailed);
       expect(controller.canSave, isFalse);
     });
-
-    test('a missing API key reports notConfigured', () async {
-      when(() => profile.fetchProfile()).thenThrow(
-        const ApiException(
-          type: ApiFailureType.notConfigured,
-          path: '/api/profile',
-        ),
-      );
-      final controller = build();
-
-      await controller.load();
-
-      expect(controller.loadStatus.value, LoadStatus.notConfigured);
-    });
   });
 
   group('stale reads and server errors', () {

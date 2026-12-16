@@ -11,7 +11,6 @@ import 'package:heliolytics/app/core/utils/age.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/habit_age_week.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -93,7 +92,6 @@ class HabitAgeController extends GetxController {
       case LoadStatus.loading:
         return HabitAgePageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return HabitAgePageState.failed;
       case LoadStatus.ready:
         break;
@@ -215,11 +213,6 @@ class HabitAgeController extends GetxController {
       if (generation != _generation) return;
       habitAge.value = week;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;

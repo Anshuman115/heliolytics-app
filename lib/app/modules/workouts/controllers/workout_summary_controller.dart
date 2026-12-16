@@ -9,7 +9,6 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
@@ -111,13 +110,6 @@ class WorkoutSummaryController extends GetxController {
     final ActivityDetail loaded;
     try {
       loaded = await _activities.fetchDetail(id);
-    } on ApiException catch (error) {
-      if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
-      detail.value = _lastGood;
-      return;
     } catch (_) {
       if (generation != _generation) return;
       status.value = LoadStatus.failed;
@@ -144,8 +136,7 @@ class WorkoutSummaryController extends GetxController {
     }
     final loaded = detail.value;
     if (loaded == null) return WorkoutSummaryState.failed;
-    if (status.value == LoadStatus.failed ||
-        status.value == LoadStatus.notConfigured) {
+    if (status.value == LoadStatus.failed) {
       return _connectivity.offline.value
           ? WorkoutSummaryState.offline
           : WorkoutSummaryState.failed;

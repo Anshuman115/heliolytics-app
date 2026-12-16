@@ -107,10 +107,8 @@ class WindDownReminderController extends GetxController {
     try {
       plan.value = await _sleep.fetchPlan();
       planStatus.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      planStatus.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+    } on ApiException {
+      planStatus.value = LoadStatus.failed;
     } catch (error) {
       AppLogger.instance.log(
         'Wind down plan failed',

@@ -10,7 +10,7 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 /// The About states OpenPencil draws, named after its frame.
 ///
 /// OpenPencil draws one state, `00-about`. The page also carries a loading state,
-/// shown while the strap name is still being read, and a not-configured
+/// shown while the strap name is still being read, and a missing-version
 /// state, shown when the installed version is missing. They keep the page
 /// from drawing placeholder figures.
 enum AboutPageState {
@@ -18,7 +18,7 @@ enum AboutPageState {
   loading,
 
   /// No installed version is known, so the version figures stay hidden.
-  notConfigured,
+  noVersion,
 
   /// The installed version and the strap name are ready.
   about,
@@ -57,12 +57,12 @@ class AboutController extends GetxController {
 
   /// The one state OpenPencil draws, from the read's standing.
   ///
-  /// Priority: loading while the strap name read runs, then not-configured
+  /// Priority: loading while the strap name read runs, then no-version
   /// when the installed version is missing, then the about frame.
   AboutPageState get pageState {
     if (status.value == LoadStatus.loading) return AboutPageState.loading;
     if (_version.version.value.isEmpty) {
-      return AboutPageState.notConfigured;
+      return AboutPageState.noVersion;
     }
     return AboutPageState.about;
   }

@@ -472,17 +472,6 @@ void main() {
       expect(controller.dayNotes.value, isNotNull);
     });
 
-    test('an unconfigured cloud is notConfigured on records', () async {
-      final controller = YouFixture(
-        recordsFailure: ApiFailureType.notConfigured,
-      ).build();
-
-      await controller.load();
-
-      expect(controller.recordsStatus.value, LoadStatus.notConfigured);
-      expect(controller.pageState, YouPageState.recordsError);
-    });
-
     test('a profile failure replaces only the profile card', () async {
       final controller = YouFixture(profileFails: true).build();
 

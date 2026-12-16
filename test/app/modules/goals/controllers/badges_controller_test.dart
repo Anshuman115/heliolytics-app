@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/rewards.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/goals/controllers/badges_controller.dart';
@@ -277,21 +276,5 @@ void main() {
       verify(() => rewardsService.fetchBadges()).called(2);
       verify(() => seen.read()).called(2);
     });
-  });
-
-  test('a missing configuration with a list keeps the list', () async {
-    final controller = await loaded(openPencilBadges());
-    when(() => rewardsService.fetchBadges()).thenThrow(
-      const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/badges',
-      ),
-    );
-
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
-    expect(controller.state, BadgesPageState.groups);
-    expect(controller.earnedCount, 7);
   });
 }

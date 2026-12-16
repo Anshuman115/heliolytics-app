@@ -173,24 +173,6 @@ void main() {
     expect(controller.status.value, LoadStatus.failed);
   });
 
-  test('a missing key draws the failure state too', () async {
-    final fixture = OnYourFeetFixture.loaded();
-    final controller = fixture.put();
-    await controller.load();
-    when(() => fixture.metrics.fetchOnYourFeet(any())).thenAnswer(
-      (_) async => throw const ApiException(
-        type: ApiFailureType.notConfigured,
-        path: '/api/on-your-feet',
-      ),
-    );
-
-    await controller.load();
-
-    expect(controller.status.value, LoadStatus.notConfigured);
-    expect(controller.day.value, isNotNull);
-    expect(controller.pageState, OnYourFeetPageState.failed);
-  });
-
   test('a pending request keeps the loading state', () async {
     final controller = OnYourFeetFixture.loading().put();
     await Future<void>.delayed(Duration.zero);

@@ -12,7 +12,6 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -213,7 +212,6 @@ class RecoveryContributorsController extends GetxController {
       case LoadStatus.loading:
         return RecoveryContributorsPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return RecoveryContributorsPageState.failed;
       case LoadStatus.ready:
         break;
@@ -367,11 +365,6 @@ class RecoveryContributorsController extends GetxController {
       _window = days;
       day.value = _dayFor(days, key);
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (!_isCurrent(generation, key)) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (!_isCurrent(generation, key)) return;
       status.value = LoadStatus.failed;

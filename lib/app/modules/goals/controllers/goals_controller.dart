@@ -103,9 +103,7 @@ class GoalsController extends GetxController {
       status.value = LoadStatus.ready;
     } on ApiException catch (error) {
       if (generation != _loadGeneration) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
       AppLogger.instance.log('Goals failed', tag: 'goals', error: error);
     } catch (error) {
       if (generation != _loadGeneration) return;
@@ -120,7 +118,6 @@ class GoalsController extends GetxController {
       case LoadStatus.loading:
         return GoalsPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return GoalsPageState.failed;
       case LoadStatus.ready:
         break;

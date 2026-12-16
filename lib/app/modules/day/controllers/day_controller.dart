@@ -14,7 +14,6 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
@@ -166,10 +165,6 @@ class DayController extends GetxController {
       _zones = computeHrZones(heartRate);
       hrMissing.value = heartRate.isEmpty;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       status.value = LoadStatus.failed;
     }
@@ -185,7 +180,6 @@ class DayController extends GetxController {
       case LoadStatus.loading:
         return DayPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return DayPageState.error;
       case LoadStatus.ready:
         break;
@@ -227,7 +221,6 @@ class DayController extends GetxController {
       case LoadStatus.loading:
         return DayStatusKind.syncing;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return DayStatusKind.offline;
       case LoadStatus.ready:
         break;

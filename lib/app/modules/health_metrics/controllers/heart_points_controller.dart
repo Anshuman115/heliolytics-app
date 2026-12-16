@@ -8,7 +8,6 @@ import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
-import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -91,7 +90,6 @@ class HeartPointsController extends GetxController {
       case LoadStatus.loading:
         return HeartPointsPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return HeartPointsPageState.failed;
       case LoadStatus.ready:
         break;
@@ -212,11 +210,6 @@ class HeartPointsController extends GetxController {
       if (key != dayKey.value) return;
       heartPoints.value = day;
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
-      if (key != dayKey.value) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
     } catch (_) {
       if (key != dayKey.value) return;
       status.value = LoadStatus.failed;

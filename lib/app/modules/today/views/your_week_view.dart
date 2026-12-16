@@ -33,8 +33,7 @@ class YourWeekView extends StatelessWidget {
       final Widget body;
       if (status == LoadStatus.loading) {
         body = _LoadingBody(controller: controller);
-      } else if (status == LoadStatus.failed ||
-          status == LoadStatus.notConfigured) {
+      } else if (status == LoadStatus.failed) {
         body = _FailedBody(controller: controller);
       } else if (dayByDay) {
         body = YourWeekDayByDay(controller: controller);

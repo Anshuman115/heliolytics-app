@@ -187,11 +187,9 @@ class HrvDetailController extends GetxController {
       _recovery = results[3] as RecoveryDaySummary;
       _setChart(results[4] as List<HealthSample>, results[5] as SleepDay?);
       status.value = LoadStatus.ready;
-    } on ApiException catch (error) {
+    } on ApiException {
       if (generation != _generation) return;
-      status.value = error.type == ApiFailureType.notConfigured
-          ? LoadStatus.notConfigured
-          : LoadStatus.failed;
+      status.value = LoadStatus.failed;
     } catch (error) {
       if (generation != _generation) return;
       AppLogger.instance.log(
@@ -213,7 +211,6 @@ class HrvDetailController extends GetxController {
       case LoadStatus.loading:
         return HrvDetailPageState.loading;
       case LoadStatus.failed:
-      case LoadStatus.notConfigured:
         return HrvDetailPageState.failed;
       case LoadStatus.ready:
         break;
