@@ -17,6 +17,7 @@ import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/getx_test_helpers.dart';
+import '../../support/memory_settings.dart';
 import '../../support/memory_store.dart';
 import '../../support/setup_state_support.dart';
 import '../modules/auth_key/auth_key_test_support.dart';
@@ -29,6 +30,7 @@ void main() {
       setupStateFor(
         auth: AuthKeyStorage(
           store: MemoryStore()..data[authKeyStorageKey] = authKeyValue,
+          settings: testSettings,
         ),
       ),
       permanent: true,

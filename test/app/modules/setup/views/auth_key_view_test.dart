@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
@@ -34,8 +35,12 @@ void main() {
     expect(find.text('strap key'), findsOneWidget);
     expect(find.text(AuthKeyCopy.hint), findsOneWidget);
     expect(find.text('Sign in with Zepp'), findsOneWidget);
+    expect(find.text('Found in the Zepp app.'), findsOneWidget);
     expect(find.text(AuthKeyCopy.note), findsOneWidget);
     expect(find.text('Save key'), findsOneWidget);
+    expect(find.text('Paste your 32-character key.'), findsOneWidget);
+    expect(find.text('Fix the key to save.'), findsNothing);
+    expect(_filledDots(tester), 0);
     expect(saveButton(tester).disabled, isTrue);
   });
 
@@ -43,6 +48,8 @@ void main() {
     await _pump(tester, AuthKeyFixture.stored().put());
 
     expect(find.text('\u2022' * 8), findsNWidgets(4));
+    expect(find.text('Paste your 32-character key.'), findsNothing);
+    expect(_filledDots(tester), 32);
     expect(saveButton(tester).disabled, isFalse);
   });
 
@@ -75,6 +82,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Needs 32 characters (got 16).'), findsOneWidget);
+    expect(find.text('Fix the key to save.'), findsOneWidget);
+    expect(find.text('Paste your 32-character key.'), findsNothing);
+    expect(_filledDots(tester), 16);
+    expect(saveButton(tester).disabled, isTrue);
     verifyNever(() => fixture.setup.saveAuthKey(any()));
   });
 
@@ -88,7 +99,8 @@ void main() {
     await tester.pump();
 
     expect(find.text(AuthKeyCopy.saving), findsOneWidget);
-    expect(find.byIcon(TdIcons.loader), findsOneWidget);
+    expect(find.text('Saving on this device…'), findsOneWidget);
+    expect(find.byIcon(TdIcons.loader), findsNWidgets(2));
     expect(saveButton(tester).disabled, isTrue);
   });
 
@@ -102,7 +114,9 @@ void main() {
     await controller.save();
     await tester.pump();
 
-    expect(find.text(AuthKeyCopy.failedTitle), findsOneWidget);
+    expect(find.text('Key not saved'), findsOneWidget);
+    expect(find.text('Storage refused it. Try again.'), findsOneWidget);
+    expect(find.byIcon(TdIcons.lock), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
     expect(find.byIcon(TdIcons.refreshCw), findsOneWidget);
     expect(saveButton(tester).disabled, isFalse);
@@ -161,4 +175,18 @@ Future<void> _pump(WidgetTester tester, AuthKeyController controller) async {
     ),
   );
   await tester.pumpAndSettle();
+}
+
+/// The dots of the fill meter that are drawn in the accent colour.
+int _filledDots(WidgetTester tester) {
+  final ac = tester.element(find.byType(AuthKeyView)).td.ac;
+  return tester
+      .widgetList<Container>(find.byType(Container))
+      .where((box) {
+        final decoration = box.decoration;
+        return decoration is BoxDecoration &&
+            box.constraints?.maxWidth == 14 &&
+            decoration.color == ac;
+      })
+      .length;
 }
