@@ -180,6 +180,7 @@ class StrapEntryChips extends StatelessWidget {
     StrapCopy.offBodyEntry: Routes.strapOffBody,
     StrapCopy.manageEntry: Routes.manageStrap,
     StrapCopy.actionsEntry: Routes.strapActions,
+    StrapCopy.wakeBuzzEntry: Routes.sleepWakeBuzz,
   };
 
   static bool _hidden(String label) => switch (_routes[label]) {

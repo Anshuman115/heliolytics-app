@@ -96,7 +96,7 @@ void main() {
         expect(find.text('Sync details'), findsNothing);
       });
 
-      testWidgets('done: every kind in, no toast, no entry chips', (
+      testWidgets('done: every kind in, no toast, strap entries stay', (
         tester,
       ) async {
         await _pump(
@@ -113,7 +113,10 @@ void main() {
         expect(find.text('Sync now'), findsOneWidget);
         expect(find.text('all 16 in'), findsOneWidget);
         expect(find.text('Upload complete'), findsNothing);
-        expect(find.text('Battery'), findsNothing);
+        // The entries must stay after a sync, or every strap setting is
+        // unreachable until the app restarts.
+        expect(find.text('Battery'), findsOneWidget);
+        expect(find.text('HR alerts'), findsOneWidget);
       });
 
       testWidgets('a dropped link shows the count and retries', (tester) async {
