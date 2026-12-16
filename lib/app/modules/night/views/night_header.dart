@@ -11,8 +11,8 @@ import 'package:heliolytics/app/modules/night/controllers/night_controller.dart'
 import 'package:heliolytics/app/modules/night/views/night_copy.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The Night page's title bar: back, the screen name, the calendar and info
-/// buttons, and the adjust sleep entry.
+/// The Night page's title bar: back, the screen name, and the adjust sleep
+/// entry.
 ///
 /// OpenPencil names Adjust sleep as the night's one entry, so the pencil opens Sleep
 /// times with the main session's id; a night whose id did not arrive keeps
@@ -35,7 +35,7 @@ class NightHeader extends StatelessWidget {
     final state = controller.pageState;
     final unworn =
         state == NightPageState.loading || state == NightPageState.notWorn;
-    return TdBackBar(title: NightCopy.title, actions: [TdIconButton(icon: TdIcons.calendar, onPressed: () {}), TdIconButton(icon: TdIcons.info, onPressed: () {}), GestureDetector(
+    return TdBackBar(title: NightCopy.title, actions: [GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => _openAdjust(context),
             child: Container(

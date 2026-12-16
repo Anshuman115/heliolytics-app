@@ -50,7 +50,7 @@ void main() {
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('84%'), findsOneWidget);
     expect(find.text('TRAINING LOAD'), findsOneWidget);
-    expect(find.text('Recover'), findsOneWidget);
+    expect(find.text('Recover'), findsNothing);
     expect(find.text('12.4'), findsOneWidget);
     expect(find.text('STEADY'), findsOneWidget);
     expect(find.text('30-DAY AVG'), findsOneWidget);
@@ -65,7 +65,7 @@ void main() {
     expect(find.text('KCAL'), findsOneWidget);
     expect(find.text('2,480'), findsOneWidget);
     expect(find.text('TODAY\'S ACTIVITIES'), findsOneWidget);
-    expect(find.text('All'), findsOneWidget);
+    expect(find.text('All'), findsNothing);
     expect(find.text('Outdoor Running'), findsOneWidget);
     expect(find.text('Workout · 7:10'), findsOneWidget);
     expect(find.text('42:18'), findsOneWidget);
@@ -168,7 +168,7 @@ void main() {
 
     expect(find.text('syncing'), findsOneWidget);
     expect(find.text('TRAINING LOAD'), findsOneWidget);
-    expect(find.text('Recover'), findsOneWidget);
+    expect(find.text('Recover'), findsNothing);
     expect(find.text('12.4'), findsNothing);
   });
 

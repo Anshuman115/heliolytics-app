@@ -9,8 +9,8 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
 
-/// The day's activities card: the caption and count, the All entry, and one
-/// row per activity. An empty day shows the outlined empty block instead.
+/// The day's activities card: the caption and count, and one row per
+/// activity. An empty day shows the outlined empty block instead.
 class DayActivitiesCard extends StatelessWidget {
   const DayActivitiesCard({super.key, required this.controller});
 
@@ -57,7 +57,6 @@ class DayActivitiesCard extends StatelessWidget {
                   color: colors.mut,
                 ),
               ),
-              const TdPill(label: 'All', tone: PillTone.well),
             ],
           ),
           if (rows.isEmpty)
