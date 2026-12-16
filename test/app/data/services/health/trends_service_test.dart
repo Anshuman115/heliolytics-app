@@ -337,6 +337,34 @@ void main() {
       expect(summary.sleep.delta, 9);
     });
 
+    test('reads nights scored from readiness baseline nights without recoveryBaseline', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {
+          'days': [
+            _dailyDay(
+              _dayKey,
+              readiness: 78,
+              band: 'good',
+              components: {
+                'status': 'scored',
+                'baselineNights': 26,
+                'flags': <String>[],
+                'components': [
+                  {'name': 'hrv', 'value': 52, 'delta': 6},
+                ],
+              },
+            ),
+          ],
+        }),
+      );
+
+      final summary = await _service(mocked.dio).recoveryDay(_dayKey);
+
+      expect(summary.nightsScored, 26);
+    });
+
     test('a missing baseline and missing contributors stay null', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
