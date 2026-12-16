@@ -3,10 +3,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/day/views/day_view.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -192,6 +194,36 @@ void main() {
 
     expect(find.text('STRAIN'), findsOneWidget);
     expect(find.text('Effort, not distance.'), findsOneWidget);
+  });
+
+  testWidgets('Start opens the workout Ready page', (tester) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    (DayViewFixture()..loaded()).put();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Center(
+          child: SizedBox.fromSize(
+            size: const Size(360, 760),
+            child: themed(TdMode.light, TdDayState.on, const DayView()),
+          ),
+        ),
+        getPages: [
+          GetPage<void>(
+            name: Routes.workoutReady,
+            page: () => const Text('Ready stub'),
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ready stub'), findsOneWidget);
   });
 
   testWidgets('strain sheet opens over the page and closes', (tester) async {

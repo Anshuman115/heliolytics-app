@@ -13,6 +13,7 @@ import 'package:heliolytics/app/modules/day/views/day_loaded_content.dart';
 import 'package:heliolytics/app/modules/day/views/day_loading_content.dart';
 import 'package:heliolytics/app/modules/day/views/day_strain_sheet.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// Day details › Day: the load hero, the day's signals and activities, the
 /// weekly load, and the strain sheet over the loaded page.
@@ -35,6 +36,7 @@ class DayView extends GetView<DayController> {
                   kind: TopBarKind.dayStart,
                   title: controller.title,
                   status: _statusText(controller),
+                  onStart: _openStart,
                   statusMuted: controller.statusKind == DayStatusKind.syncing,
                   statusDotColor: switch (controller.pageState) {
                     DayPageState.loading => colors.dim,
@@ -69,6 +71,8 @@ class DayView extends GetView<DayController> {
       );
     });
   }
+
+  void _openStart() => Get.toNamed<void>(Routes.workoutReady);
 
   static Widget _content(DayController controller) {
     return switch (controller.pageState) {
