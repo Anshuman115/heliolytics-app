@@ -2,24 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import '../../../../../support/memory_store.dart';
+
 import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
-
-class _MemoryKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -46,11 +34,11 @@ class _Link extends BandLink {
 void main() {
   setUpAll(() => registerFallbackValue(BandSessionOp.strapConfig));
 
-  late _MemoryKeyStore store;
+  late MemoryStore store;
   late _MockBand band;
 
   setUp(() {
-    store = _MemoryKeyStore();
+    store = MemoryStore();
     band = _MockBand();
   });
 
@@ -68,7 +56,7 @@ void main() {
       false,
     );
 
-    store.values[AfMonitoringService.storageKey] = '1';
+    store.data[AfMonitoringService.storageKey] = '1';
 
     expect((await AfMonitoringService(store, band).init()).enabled.value, true);
   });
@@ -82,14 +70,14 @@ void main() {
 
     expect(link.sent, [true]);
     expect(service.enabled.value, isTrue);
-    expect(store.values[AfMonitoringService.storageKey], '1');
+    expect(store.data[AfMonitoringService.storageKey], '1');
     verify(
       () => band.withLink<bool>(BandSessionOp.strapConfig, any()),
     ).called(1);
   });
 
   test('a write the strap refused keeps the stored value', () async {
-    store.values[AfMonitoringService.storageKey] = '1';
+    store.data[AfMonitoringService.storageKey] = '1';
     linkAnswers(_Link(false));
     final service = await AfMonitoringService(store, band).init();
 
@@ -99,7 +87,7 @@ void main() {
     );
 
     expect(service.enabled.value, isTrue);
-    expect(store.values[AfMonitoringService.storageKey], '1');
+    expect(store.data[AfMonitoringService.storageKey], '1');
   });
 
   test('an unavailable strap is a failure and stores nothing', () async {
@@ -120,6 +108,6 @@ void main() {
     );
 
     expect(service.enabled.value, isFalse);
-    expect(store.values, isEmpty);
+    expect(store.data, isEmpty);
   });
 }

@@ -17,6 +17,7 @@ import 'package:heliolytics/app/modules/sleep_plan/views/sleep_goal_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
+import '../../support/memory_store.dart';
 import '../modules/sleep_plan/sleep_plan_test_support.dart';
 import '../modules/sleep_plan/views/sleep_goal_view_support.dart';
 import '../../support/getx_test_helpers.dart';
@@ -39,7 +40,7 @@ class _StubProfile extends ProfileService {
   _StubProfile()
     : super(
         testApiConfig,
-        phone: UserProfileStorage(MemoryKeyStore()),
+        phone: UserProfileStorage(MemoryStore()),
       );
 
   @override

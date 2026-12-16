@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../../support/memory_store.dart';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +21,6 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/modules/preferences/controllers/preferences_controller.dart';
@@ -31,19 +32,6 @@ class _MockMetrics extends Mock implements HealthMetricsService {}
 class _MockSleep extends Mock implements SleepService {}
 
 class _MockDaily extends Mock implements DailyMetricsService {}
-
-class _MemoryKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
 
 const String _day = '2026-11-30';
 
@@ -73,7 +61,7 @@ void main() {
     sleep = _MockSleep();
     daily = _MockDaily();
     connectivity = ConnectivityState();
-    final store = _MemoryKeyStore();
+    final store = MemoryStore();
     numberStyle = await NumberStyleStorage(store).init();
     theme = await ThemeService(store).init();
 

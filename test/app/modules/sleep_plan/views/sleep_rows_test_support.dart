@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/morning_summary_controller.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wake_buzz_controller.dart';
 
+import '../../../../support/memory_store.dart';
 import '../sleep_plan_test_support.dart';
 
 /// The Friday every Wake buzz frame runs on, so the plan's weekday wake is
@@ -76,14 +77,14 @@ class WakeBuzzFixture {
   final MockSleepService sleep = MockSleepService();
   final MockNotesService notes = MockNotesService();
   final MockBandSessionService band = MockBandSessionService();
-  final MemoryKeyStore store = MemoryKeyStore();
+  final MemoryStore store = MemoryStore();
   final Rx<BandSessionSnapshot> snapshot = const BandSessionSnapshot().obs;
 
   /// Puts the services the route's binding reads and returns the storage.
   WakeBuzzStorage registerServices() {
-    store.values[WakeBuzzStorage.storageKey] = enabled ? '1' : '0';
-    store.values[WakeBuzzStorage.daysMaskKey] = mask;
-    store.values[WakeBuzzStorage.followPlanKey] = '1';
+    store.data[WakeBuzzStorage.storageKey] = enabled ? '1' : '0';
+    store.data[WakeBuzzStorage.daysMaskKey] = mask;
+    store.data[WakeBuzzStorage.followPlanKey] = '1';
     final settings = WakeBuzzStorage(store);
     unawaited(settings.init());
 

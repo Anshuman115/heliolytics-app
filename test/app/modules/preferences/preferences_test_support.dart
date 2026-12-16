@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../support/memory_store.dart';
+
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -14,7 +16,6 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/modules/preferences/controllers/preferences_controller.dart';
@@ -37,19 +38,6 @@ class _MockDaily extends Mock
     implements DailyMetricsService {}
 
 class _MockSleep extends Mock with _ServiceLifecycle implements SleepService {}
-
-class _MemoryStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
 
 const UserProfileDetails metricProfile = UserProfileDetails(
   units: 'metric',
@@ -156,8 +144,8 @@ class PreferencesFixture {
       metrics: metrics,
       daily: daily,
       sleep: sleep,
-      numberStyle: NumberStyleStorage(_MemoryStore()),
-      theme: ThemeService(_MemoryStore()),
+      numberStyle: NumberStyleStorage(MemoryStore()),
+      theme: ThemeService(MemoryStore()),
       day: day,
       section: section,
       saveStatus: saveStatus,

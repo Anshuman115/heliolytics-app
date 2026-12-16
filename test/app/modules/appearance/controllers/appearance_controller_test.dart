@@ -1,32 +1,20 @@
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/memory_store.dart';
+
 import 'package:heliolytics/app/data/models/number_style.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/modules/appearance/controllers/appearance_controller.dart';
 
-class _MemoryKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
-
 void main() {
-  late _MemoryKeyStore store;
+  late MemoryStore store;
   late NumberStyleStorage numberStyle;
   late ThemeService theme;
 
   setUp(() async {
-    store = _MemoryKeyStore();
+    store = MemoryStore();
     numberStyle = await NumberStyleStorage(store).init();
     theme = await ThemeService(store).init();
   });
@@ -49,7 +37,7 @@ void main() {
 
     expect(controller.pageState, AppearancePageState.saved);
     expect(controller.numberStyle.value, NumberStyle.dots);
-    expect(store.values[NumberStyleStorage.storageKey], 'dots');
+    expect(store.data[NumberStyleStorage.storageKey], 'dots');
   });
 
   test('clearing the saved report shows the numbers section', () async {
@@ -68,7 +56,7 @@ void main() {
 
     expect(controller.pageState, AppearancePageState.saved);
     expect(controller.themeMode.value, ThemeMode.dark);
-    expect(store.values[ThemeService.storageKey], 'dark');
+    expect(store.data[ThemeService.storageKey], 'dark');
 
     controller.clearSaved();
     expect(controller.pageState, AppearancePageState.theme);

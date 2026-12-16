@@ -1,6 +1,8 @@
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../support/memory_store.dart';
+
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/morning_summary.dart';
@@ -17,7 +19,6 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 
@@ -47,19 +48,6 @@ class MockVibrationPatternService extends Mock
     implements VibrationPatternService {}
 
 class MockBandLink extends Mock implements BandLink {}
-
-class MemoryKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
 
 /// A plan as the server serves it; [set] false leaves the lights out time
 /// empty, the not set state.
@@ -159,8 +147,8 @@ MorningSummary morningSummaryFixture({
 );
 
 /// A wake buzz storage over an in-memory key store.
-Future<WakeBuzzStorage> wakeBuzzStorage([MemoryKeyStore? store]) =>
-    WakeBuzzStorage(store ?? MemoryKeyStore()).init();
+Future<WakeBuzzStorage> wakeBuzzStorage([MemoryStore? store]) =>
+    WakeBuzzStorage(store ?? MemoryStore()).init();
 
 DayMetric dayMetricFixture(
   String dayKey, {
@@ -169,8 +157,8 @@ DayMetric dayMetricFixture(
 }) => DayMetric(dayKey: dayKey, sleepScore: sleepScore, readinessBand: band);
 
 /// A reminder storage over an in-memory key store.
-Future<WindDownReminderStorage> reminderStorage([MemoryKeyStore? store]) =>
-    WindDownReminderStorage(store ?? MemoryKeyStore()).init();
+Future<WindDownReminderStorage> reminderStorage([MemoryStore? store]) =>
+    WindDownReminderStorage(store ?? MemoryStore()).init();
 
 /// The band session state a mock reports; tests set its value.
 Rx<BandSessionSnapshot> bandSnapshot({

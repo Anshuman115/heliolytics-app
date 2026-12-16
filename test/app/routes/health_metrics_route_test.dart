@@ -37,7 +37,6 @@ import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
@@ -66,6 +65,7 @@ import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
+import '../../support/memory_store.dart';
 import '../core/support/component_harness.dart';
 import '../../support/getx_test_helpers.dart';
 import '../../support/setup_state_support.dart';
@@ -192,7 +192,7 @@ class _StubProfile extends ProfileService {
   _StubProfile()
     : super(
         testApiConfig,
-        phone: UserProfileStorage(_MemoryStore()),
+        phone: UserProfileStorage(MemoryStore()),
       );
 
   @override
@@ -330,19 +330,6 @@ class _StubMetrics extends DailyMetricsService {
       ),
     ];
   }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  final Map<String, String> values = {};
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }
 
 void main() {

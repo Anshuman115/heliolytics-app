@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../../../support/memory_store.dart';
+
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -35,21 +37,6 @@ class MockSyncOrchestratorService extends Mock
 class MockStrapAlarmService extends Mock
     with _ServiceLifecycle
     implements StrapAlarmService {}
-
-/// An in-memory secure store, so the alarm settings are a real
-/// [WakeBuzzStorage] without platform storage.
-class MemoryKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
 
 /// A store whose writes fail while [fail] is true, for the save failed path.
 class FailingStore implements AuthKeyStore {
@@ -245,7 +232,7 @@ class AlarmsFixture {
   final List<StrapAlarmSlot> slotSaves = [];
   final List<String> slotDeletes = [];
   late final WakeBuzzStorage settings = WakeBuzzStorage(
-    store ?? MemoryKeyStore(),
+    store ?? MemoryStore(),
   );
   late final StrapAlarmsController controller = StrapAlarmsController(
     sleep: sleep,

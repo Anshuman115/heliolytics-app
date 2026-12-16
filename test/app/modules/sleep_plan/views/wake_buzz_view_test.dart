@@ -101,6 +101,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.enabled.value, isTrue);
-    expect(fixture.store.values['wake_buzz'], '1');
+    expect(fixture.store.data['wake_buzz'], '1');
   });
 }

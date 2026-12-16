@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../../../../support/memory_store.dart';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -13,7 +15,6 @@ import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 
 const _baseUrl = 'https://example.test';
 const _apiKey =
@@ -118,7 +119,7 @@ Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
 ProfileService _service(Dio dio, {FixtureStore? fixtures}) => ProfileService(
   ApiConfig.parse(_baseUrl, _apiKey),
-  phone: UserProfileStorage(_MemoryStore({})),
+  phone: UserProfileStorage(MemoryStore({})),
   dio: dio,
   signer: RequestSigner(
     now: () => 1760000000,
@@ -149,17 +150,3 @@ class _MemoryBundle extends CachingAssetBundle {
   }
 }
 
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-}

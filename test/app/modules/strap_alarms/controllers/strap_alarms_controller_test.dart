@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/modules/strap_alarms/controllers/strap_alarms_controller.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/memory_store.dart';
 import '../strap_alarms_test_support.dart';
 
 void main() {
@@ -135,7 +136,7 @@ void main() {
   test(
     'a failed write keeps the value and retry sends the same write',
     () async {
-      final failing = FailingStore(MemoryKeyStore());
+      final failing = FailingStore(MemoryStore());
       f = AlarmsFixture(store: failing);
       await f.settings.init();
       await f.controller.load();
