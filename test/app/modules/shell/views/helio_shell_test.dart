@@ -24,6 +24,7 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
@@ -114,6 +115,14 @@ TodayFixture _putServices() {
   Get.put<MetricSeriesService>(series);
   Get.put<SleepService>(fixture.sleepService);
   Get.put<ActivitiesService>(fixture.activitiesService);
+  Get.put(
+    TrendsService(
+      dailyMetrics: Get.find<DailyMetricsService>(),
+      series: Get.find<MetricSeriesService>(),
+      sleep: Get.find<SleepService>(),
+      activities: Get.find<ActivitiesService>(),
+    ),
+  );
   Get.put<YourNormalService>(fixture.normalService);
   Get.put<NotesService>(fixture.notesService);
   Get.put<AuthKeyStorage>(fixture.auth);

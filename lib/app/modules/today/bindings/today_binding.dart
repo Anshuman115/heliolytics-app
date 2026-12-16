@@ -5,7 +5,6 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/nudges_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -43,12 +42,7 @@ class TodayBinding extends Bindings {
     activities: Get.find<ActivitiesService>(),
     normal: Get.find<YourNormalService>(),
     notes: Get.find<NotesService>(),
-    trends: TrendsService(
-      dailyMetrics: Get.find<DailyMetricsService>(),
-      series: Get.find<MetricSeriesService>(),
-      sleep: Get.find<SleepService>(),
-      activities: Get.find<ActivitiesService>(),
-    ),
+    trends: Get.find<TrendsService>(),
     auth: Get.find<AuthKeyStorage>(),
     band: Get.find<BandSessionService>(),
     sync: Get.find<SyncOrchestratorService>(),

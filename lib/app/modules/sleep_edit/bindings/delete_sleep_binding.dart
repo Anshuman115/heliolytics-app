@@ -1,8 +1,5 @@
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/data/services/health/activities_service.dart';
-import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
-import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/modules/sleep_edit/controllers/delete_sleep_controller.dart';
@@ -22,12 +19,7 @@ class DeleteSleepBinding extends Bindings {
         dayKey: dayKey,
         sleepId: Get.parameters[Routes.idParam],
         sleep: Get.find<SleepService>(),
-        trends: TrendsService(
-          dailyMetrics: Get.find<DailyMetricsService>(),
-          series: Get.find<MetricSeriesService>(),
-          sleep: Get.find<SleepService>(),
-          activities: Get.find<ActivitiesService>(),
-        ),
+        trends: Get.find<TrendsService>(),
       ),
     );
   }

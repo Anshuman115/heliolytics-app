@@ -16,6 +16,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/app/modules/night/views/night_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
@@ -109,6 +110,14 @@ void main() {
     sleep = _StubSleep(session: _night());
     Get.put<SleepService>(sleep);
     Get.put<ActivitiesService>(_StubActivities());
+    Get.put(
+      TrendsService(
+        dailyMetrics: Get.find<DailyMetricsService>(),
+        series: Get.find<MetricSeriesService>(),
+        sleep: Get.find<SleepService>(),
+        activities: Get.find<ActivitiesService>(),
+      ),
+    );
     Get.put<NotesService>(_StubNotes());
   });
 

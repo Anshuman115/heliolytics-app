@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/hrv_detail/controllers/hrv_detail_controller.dart';
@@ -56,6 +57,14 @@ void main() {
     Get.put<AuthKeyStorage>(fixture.auth);
     Get.put(fixture.connectivity);
     Get.put<ActivitiesService>(_StubActivities());
+    Get.put(
+      TrendsService(
+        dailyMetrics: Get.find<DailyMetricsService>(),
+        series: Get.find<MetricSeriesService>(),
+        sleep: Get.find<SleepService>(),
+        activities: Get.find<ActivitiesService>(),
+      ),
+    );
 
     final page = AppPages.pages.firstWhere(
       (page) => page.name == Routes.hrvPattern,

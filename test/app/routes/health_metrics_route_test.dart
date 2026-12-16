@@ -33,6 +33,7 @@ import 'package:heliolytics/app/data/services/health/health_metrics_service.dart
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
@@ -362,6 +363,14 @@ void main() {
       MetricSeriesService(testApiConfig),
     );
     Get.put<ActivitiesService>(_StubActivities());
+    Get.put(
+      TrendsService(
+        dailyMetrics: Get.find<DailyMetricsService>(),
+        series: Get.find<MetricSeriesService>(),
+        sleep: Get.find<SleepService>(),
+        activities: Get.find<ActivitiesService>(),
+      ),
+    );
     Get.put<ProfileService>(_StubProfile());
     normal = _StubNormal();
     Get.put<YourNormalService>(normal);
