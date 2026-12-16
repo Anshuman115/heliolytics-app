@@ -17,6 +17,7 @@ import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
+import 'package:heliolytics/app/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_actions_background_service.dart';
@@ -43,6 +44,7 @@ import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.dart';
+import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -172,6 +174,14 @@ Future<void> main() async {
   Get.put(LiveHrService(band: band), permanent: true);
   final dailyBundleCache = Get.put(DailyBundleCacheStorage(), permanent: true);
   final syncService = SyncService(apiConfig);
+  final uploadPreferences = Get.put(
+    UploadPreferencesStorage(settings),
+    permanent: true,
+  );
+  final uploadGate = Get.put(
+    UploadNetworkGate(preferences: uploadPreferences),
+    permanent: true,
+  );
   final syncOrchestrator = Get.put(
     SyncOrchestratorService(
       band: band,
@@ -184,6 +194,7 @@ Future<void> main() async {
         metadata: store,
         baseDirectory: getApplicationSupportDirectory,
       ),
+      uploadGate: uploadGate,
     ),
     permanent: true,
   );

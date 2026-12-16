@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
@@ -11,6 +12,7 @@ import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
+import 'package:heliolytics/app/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
@@ -30,6 +32,7 @@ import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dar
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
+import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 
 import '../../../../support/memory_store.dart';
 import '../../../../support/fake_band_radio.dart';
@@ -245,6 +248,9 @@ class _Harness {
   Object? afterUploadError;
   int coverageFetches = 0;
   DateTime now = DateTime.utc(2026, 12, 10, 9);
+
+  /// The upload choices and connection the sync asks; null sends always.
+  UploadNetworkGate? uploadGate;
   Future<HealthConfigSnapshot> Function(BandLink link) reconcile = (_) async =>
       _snapshot;
   Future<SyncCoverage> Function() coverage = () async =>
@@ -268,6 +274,7 @@ class _Harness {
     },
     pendingStore: store,
     encoder: encoder,
+    uploadGate: uploadGate,
     now: () => now,
     delay: (_) async {},
   );
@@ -1249,6 +1256,132 @@ void main() {
 
       expect(h.repository.requests, hasLength(requests));
       expect(h.session.connects, 1);
+    });
+  });
+
+  group('upload choices', () {
+    Future<(_Harness, UploadPreferencesStorage, List<ConnectivityResult>)>
+    gated({bool wifiOnly = true, bool afterSync = true}) async {
+      final h = await _harness();
+      final preferences = UploadPreferencesStorage(testSettings);
+      preferences.wifiOnly.value = wifiOnly;
+      preferences.afterSync.value = afterSync;
+      final connection = [ConnectivityResult.mobile];
+      h.uploadGate = UploadNetworkGate(
+        preferences: preferences,
+        check: () async => [...connection],
+        changes: const Stream.empty(),
+      );
+      h.service = h.build();
+      await h.auth.saveLastFetchAt(
+        h.now.subtract(const Duration(minutes: 16)),
+      );
+      return (h, preferences, connection);
+    }
+
+    test('Wi-Fi only on mobile data keeps the fetched upload and sends nothing', () async {
+      final (h, _, _) = await gated();
+
+      await h.service.scheduleAutoConnect();
+
+      expect(h.session.connects, 1);
+      expect(h.repository.requests, isEmpty);
+      expect(h.service.hasPendingUpload, isTrue);
+      final outcome = h.service.run.value.outcome as SyncFailed;
+      expect(outcome.hasPendingUpload, isTrue);
+      expect(outcome.message, contains('Wi-Fi'));
+    });
+
+    test('on Wi-Fi the automatic upload runs', () async {
+      final (h, _, connection) = await gated();
+      connection
+        ..clear()
+        ..add(ConnectivityResult.wifi);
+
+      await h.service.scheduleAutoConnect();
+
+      expect(h.repository.requests, hasLength(1));
+      expect(h.service.hasPendingUpload, isFalse);
+    });
+
+    test('with Wi-Fi only off mobile data uploads', () async {
+      final (h, _, _) = await gated(wifiOnly: false);
+
+      await h.service.scheduleAutoConnect();
+
+      expect(h.repository.requests, hasLength(1));
+    });
+
+    test('the held upload waits for the next auto-sync on Wi-Fi, with no strap', () async {
+      final (h, _, connection) = await gated();
+      await h.service.scheduleAutoConnect();
+      await h.auth.saveLastFetchAt(
+        h.now.subtract(const Duration(minutes: 16)),
+      );
+
+      await h.service.scheduleAutoConnect();
+      expect(h.repository.requests, isEmpty);
+      expect(h.session.connects, 1);
+
+      connection
+        ..clear()
+        ..add(ConnectivityResult.wifi);
+      await h.service.scheduleAutoConnect();
+
+      expect(h.repository.requests, hasLength(1));
+      expect(h.session.connects, 1);
+      expect(h.service.hasPendingUpload, isFalse);
+    });
+
+    test('Upload now on mobile data sends nothing until the owner uses mobile data once', () async {
+      final (h, _, _) = await gated();
+      await h.service.scheduleAutoConnect();
+
+      final held = await h.service.retryLastUpload();
+
+      expect((held as SyncFailed).canRetryUpload, isTrue);
+      expect(h.repository.requests, isEmpty);
+
+      final sent = await h.service.retryLastUpload(useMobileDataOnce: true);
+
+      expect(sent, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(1));
+      expect(h.service.hasPendingUpload, isFalse);
+    });
+
+    test('mobile data once does not turn Wi-Fi only off', () async {
+      final (h, preferences, _) = await gated();
+      await h.service.scheduleAutoConnect();
+
+      await h.service.retryLastUpload(useMobileDataOnce: true);
+
+      expect(preferences.wifiOnly.value, isTrue);
+    });
+
+    test('upload after sync off keeps the fetched upload even on Wi-Fi', () async {
+      final (h, _, connection) = await gated(afterSync: false);
+      connection
+        ..clear()
+        ..add(ConnectivityResult.wifi);
+
+      await h.service.scheduleAutoConnect();
+
+      expect(h.repository.requests, isEmpty);
+      expect(h.service.hasPendingUpload, isTrue);
+
+      final sent = await h.service.retryLastUpload();
+
+      expect(sent, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(1));
+    });
+
+    test('Sync now is the owner asking and is not held', () async {
+      final (h, _, _) = await gated();
+
+      final outcome = await h.service.connect();
+
+      expect(outcome, isA<SyncAccepted>());
+      expect(h.repository.requests, hasLength(1));
     });
   });
 

@@ -28,6 +28,7 @@ import 'package:heliolytics/app/data/services/sync/sync_payload_split.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
+import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 
 /// Avoid reconnecting and re-uploading on every cold app launch. Manual sync
 /// is never throttled and backend coverage remains the fetch authority.
@@ -40,6 +41,11 @@ const String _noDataMessage =
     'No data could be read from the strap. Try again.';
 const String _requestRejectedMessage =
     'The server rejected the upload and stored none of it. Sync again.';
+const String _waitingForWifiMessage =
+    'Wi-Fi only is on and the phone is on mobile data, so the upload waits '
+    'for Wi-Fi.';
+const String _afterSyncOffMessage =
+    'Upload after sync is off, so the upload waits for Upload now.';
 const String _notSavedMessage =
     'The upload could not be saved on this phone, so nothing was sent. '
     'Sync again.';
@@ -58,6 +64,7 @@ class SyncOrchestratorService extends GetxService {
     required Future<void> Function() afterUpload,
     required PendingUploadStore pendingStore,
     IngestRequestEncoder? encoder,
+    UploadNetworkGate? uploadGate,
     DateTime Function()? now,
     Future<void> Function(Duration)? delay,
   }) : _band = band,
@@ -68,6 +75,7 @@ class SyncOrchestratorService extends GetxService {
        _afterUpload = afterUpload,
        _store = pendingStore,
        _encoder = encoder ?? IngestRequestEncoder(),
+       _uploadGate = uploadGate,
        _now = now ?? DateTime.now,
        _delay = delay ?? Future<void>.delayed;
 
@@ -80,6 +88,10 @@ class SyncOrchestratorService extends GetxService {
   final Future<void> Function() _afterUpload;
   final PendingUploadStore _store;
   final IngestRequestEncoder _encoder;
+
+  /// Decides whether an upload may go over the connection the phone has;
+  /// null sends whenever asked.
+  final UploadNetworkGate? _uploadGate;
   final DateTime Function() _now;
   final Future<void> Function(Duration) _delay;
 
@@ -257,6 +269,10 @@ class SyncOrchestratorService extends GetxService {
       return;
     }
     if (_pending != null) {
+      if (await _automaticHold() != null) {
+        syncLog('Auto-sync skipped: the saved upload waits (upload choices)');
+        return;
+      }
       syncLog('Auto-sync: resending the saved upload');
       await _resendSaved();
       return;
@@ -271,7 +287,7 @@ class SyncOrchestratorService extends GetxService {
       return;
     }
     syncLog('Auto-sync: connecting to saved strap');
-    await _sync();
+    await _sync(automatic: true);
   }
 
   /// The auto-sync resend: [_uploadAll] with no strap. The cooldown is saved
@@ -296,12 +312,19 @@ class SyncOrchestratorService extends GetxService {
     }
   }
 
-  /// Sends the held upload again, with no strap and no new fetch.
-  Future<SyncRunOutcome> retryLastUpload() async {
+  /// Sends the held upload again, with no strap and no new fetch. While
+  /// Wi-Fi only is on and the phone is on mobile data it sends nothing, unless
+  /// [useMobileDataOnce] lifts that for this send.
+  Future<SyncRunOutcome> retryLastUpload({
+    bool useMobileDataOnce = false,
+  }) async {
     await restorePending();
     if (_running) return _refuse(_busyMessage);
     if (_pending == null) {
       return const SyncFailed('No upload is waiting. Sync first.');
+    }
+    if (!useMobileDataOnce && await _wifiOnlyHolds()) {
+      return _refuseHeld(UploadHold.waitingForWifi);
     }
     _running = true;
     try {
@@ -323,7 +346,49 @@ class SyncOrchestratorService extends GetxService {
 
   bool get _strapBusy => _band.snapshot.value.activeOp != BandSessionOp.none;
 
-  Future<SyncRunOutcome> _sync() async {
+  /// Why an automatic upload must wait now; null when it may go.
+  Future<UploadHold?> _automaticHold() async {
+    try {
+      return await _uploadGate?.automaticHold();
+    } catch (e) {
+      syncLog('• connection not read; the upload is not held', error: e);
+      return null;
+    }
+  }
+
+  Future<bool> _wifiOnlyHolds() async {
+    try {
+      return await _uploadGate?.wifiOnlyHolds() ?? false;
+    } catch (e) {
+      syncLog('• connection not read; the upload is not held', error: e);
+      return false;
+    }
+  }
+
+  /// The fetched bytes stay saved on the phone for a manual upload.
+  SyncFailed _holdFailure(
+    UploadHold hold,
+    Map<String, TypeFetchOutcome> missing,
+  ) => SyncFailed(
+    switch (hold) {
+      UploadHold.waitingForWifi => _waitingForWifiMessage,
+      UploadHold.afterSyncOff => _afterSyncOffMessage,
+    },
+    hasPendingUpload: true,
+    canRetryUpload: true,
+    recovery: SyncRecovery.retryUpload,
+    missingTypes: missing,
+  );
+
+  /// Records a held send without touching the active run's snapshot.
+  SyncRunOutcome _refuseHeld(UploadHold hold) {
+    final outcome = _holdFailure(hold, const {});
+    syncLog('✗ ${outcome.message}');
+    _state = outcome.message;
+    return outcome;
+  }
+
+  Future<SyncRunOutcome> _sync({bool automatic = false}) async {
     await restorePending();
     if (_running) return _refuse(_busyMessage);
     _running = true;
@@ -409,7 +474,11 @@ class SyncOrchestratorService extends GetxService {
             ? const SyncNothingNew()
             : SyncFailed(_noDataMessage, missingTypes: missing);
       } else {
-        outcome = await _prepareAndUpload(payload, missing);
+        outcome = await _prepareAndUpload(
+          payload,
+          missing,
+          automatic: automatic,
+        );
       }
       await _saveFetchTime();
       return _finish(outcome);
@@ -483,8 +552,9 @@ class SyncOrchestratorService extends GetxService {
   /// not moved, so the next sync fetches it again.
   Future<SyncRunOutcome> _prepareAndUpload(
     SyncPayload payload,
-    Map<String, TypeFetchOutcome> missing,
-  ) async {
+    Map<String, TypeFetchOutcome> missing, {
+    required bool automatic,
+  }) async {
     final List<PendingUpload> parts;
     try {
       parts = await _prepare(payload, missing);
@@ -508,6 +578,10 @@ class SyncOrchestratorService extends GetxService {
       ..clear()
       ..addAll(parts.skip(1));
     _publishPending();
+    // An automatic sync keeps what it fetched, saved, when the upload choices
+    // say it must wait; the owner sends it with Upload now.
+    final hold = automatic ? await _automaticHold() : null;
+    if (hold != null) return _holdFailure(hold, missing);
     try {
       return await _uploadAll();
     } catch (e) {
