@@ -49,7 +49,7 @@ void main() {
       final fixture = AuthKeyFixture.empty();
       final controller = fixture.put();
       when(
-        () => fixture.auth.read(),
+        () => fixture.setup.readAuthKey(),
       ).thenAnswer((_) async => throw StateError('no'));
 
       await controller.load();
@@ -242,7 +242,7 @@ void main() {
   });
 
   group('save', () {
-    test('a full key is stored, handed to the strap and scheduled', () async {
+    test('a full key is saved through the setup state and scheduled', () async {
       final fixture = AuthKeyFixture.empty();
       final controller = fixture.put();
       await controller.load();
@@ -250,8 +250,7 @@ void main() {
 
       await controller.save();
 
-      verify(() => fixture.auth.save(authKeyValue)).called(1);
-      verify(() => fixture.band.pairingChanged()).called(1);
+      verify(() => fixture.setup.saveAuthKey(authKeyValue)).called(1);
       verify(() => fixture.sync.scheduleAutoConnect()).called(1);
       expect(controller.state, AuthKeyPageState.saved);
       expect(controller.draft.value, isEmpty);
@@ -271,8 +270,7 @@ void main() {
 
       expect(controller.state, AuthKeyPageState.saving);
       expect(controller.canSave, isFalse);
-      verify(() => fixture.auth.save(authKeyValue)).called(1);
-      verifyNever(() => fixture.band.pairingChanged());
+      verify(() => fixture.setup.saveAuthKey(authKeyValue)).called(1);
     });
 
     test('a second tap while saving is ignored', () async {
@@ -283,10 +281,10 @@ void main() {
       unawaited(controller.save());
       unawaited(controller.save());
 
-      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      verify(() => fixture.setup.saveAuthKey(authKeyValue)).called(1);
     });
 
-    test('a storage failure is the failed frame, and stops there', () async {
+    test('a refused save is the failed frame, and stops there', () async {
       final fixture = AuthKeyFixture.saveFailed();
       final controller = fixture.put();
       controller.setDraft(authKeyValue);
@@ -296,21 +294,6 @@ void main() {
       expect(controller.state, AuthKeyPageState.saveFailed);
       expect(controller.draft.value, authKeyValue);
       expect(controller.savedKey.value, isNull);
-      verifyNever(() => fixture.band.pairingChanged());
-      verifyNever(() => fixture.sync.scheduleAutoConnect());
-    });
-
-    test('a refused strap hand-off is the failed frame too', () async {
-      final fixture = AuthKeyFixture.pairingFailed();
-      final controller = fixture.put();
-      controller.setDraft(authKeyValue);
-
-      await controller.save();
-
-      expect(controller.state, AuthKeyPageState.saveFailed);
-      expect(controller.draft.value, authKeyValue);
-      verify(() => fixture.auth.save(authKeyValue)).called(1);
-      verify(() => fixture.band.pairingChanged()).called(1);
       verifyNever(() => fixture.sync.scheduleAutoConnect());
     });
 
@@ -335,7 +318,7 @@ void main() {
 
       await controller.save();
 
-      verifyNever(() => fixture.auth.save(any()));
+      verifyNever(() => fixture.setup.saveAuthKey(any()));
       expect(controller.state, AuthKeyPageState.wrongLength);
     });
 
@@ -346,7 +329,7 @@ void main() {
 
       await controller.save();
 
-      verifyNever(() => fixture.auth.save(any()));
+      verifyNever(() => fixture.setup.saveAuthKey(any()));
       expect(controller.state, AuthKeyPageState.notHex);
     });
 
@@ -356,7 +339,7 @@ void main() {
 
       await controller.save();
 
-      verifyNever(() => fixture.auth.save(any()));
+      verifyNever(() => fixture.setup.saveAuthKey(any()));
       expect(controller.state, AuthKeyPageState.empty);
     });
 
@@ -367,7 +350,7 @@ void main() {
 
       await controller.save();
 
-      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      verify(() => fixture.setup.saveAuthKey(authKeyValue)).called(1);
       expect(controller.state, AuthKeyPageState.saved);
     });
 
@@ -400,7 +383,7 @@ void main() {
         expect(controller.showsPlainKey, isFalse);
         expect(controller.canSave, isTrue);
         expect(controller.canCommit, isTrue);
-        verifyNever(() => fixture.auth.save(any()));
+        verifyNever(() => fixture.setup.saveAuthKey(any()));
       },
     );
 
@@ -461,7 +444,7 @@ void main() {
 
       await controller.save();
 
-      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      verify(() => fixture.setup.saveAuthKey(authKeyValue)).called(1);
       expect(controller.zeppFilled.value, isFalse);
       expect(controller.state, AuthKeyPageState.saved);
     });

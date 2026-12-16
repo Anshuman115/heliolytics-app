@@ -12,11 +12,13 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/modules/auth_key/controllers/auth_key_controller.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -55,6 +57,7 @@ void main() {
     Get.put<BandSessionService>(services.band);
     Get.put<ProfileService>(services.profileService);
     Get.put<ZeppSignInService>(services.zepp);
+    Get.put<SyncOrchestratorService>(services.sync);
     Get.put<SetupPermissions>(services.permissions);
   }
 
@@ -164,7 +167,7 @@ void main() {
     await tester.pumpAndSettle();
     visited.add(Get.currentRoute);
 
-    Get.find<SetupController>().setAuthKey('4a9f22b1c0d38e7f5a162c9b44de10f2');
+    Get.find<AuthKeyController>().setDraft('4a9f22b1c0d38e7f5a162c9b44de10f2');
     await tester.pump();
     await tester.tap(find.text('Save key'));
     await tester.pumpAndSettle();
@@ -185,8 +188,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(Get.currentRoute, Routes.auth);
 
-    final controller = Get.find<SetupController>();
-    controller.setAuthKey('4a9f22b1c0d38e7f5a162c9b44de10f2');
+    final controller = Get.find<AuthKeyController>();
+    controller.setDraft('4a9f22b1c0d38e7f5a162c9b44de10f2');
     await tester.pump();
 
     await tester.tap(find.text('Save key'));
@@ -210,8 +213,8 @@ void main() {
     await tester.pumpWidget(app(Routes.auth));
     await tester.pumpAndSettle();
 
-    final controller = Get.find<SetupController>();
-    controller.setAuthKey('4a9f22b1c0d38e7f5a162c9b44de10f2');
+    final controller = Get.find<AuthKeyController>();
+    controller.setDraft('4a9f22b1c0d38e7f5a162c9b44de10f2');
     await tester.pump();
 
     await tester.tap(find.text('Save key'));

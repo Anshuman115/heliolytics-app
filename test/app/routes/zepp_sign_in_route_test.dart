@@ -11,13 +11,12 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
-import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_copy.dart';
+import 'package:heliolytics/app/modules/auth_key/views/auth_key_key_block.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_settings_view.dart';
-import 'package:heliolytics/app/modules/setup/bindings/setup_binding.dart';
+import 'package:heliolytics/app/modules/auth_key/bindings/auth_key_binding.dart';
 import 'package:heliolytics/app/modules/setup/views/auth_key_view.dart';
 import 'package:heliolytics/app/modules/zepp_sign_in/bindings/zepp_sign_in_binding.dart';
 import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_link_row.dart';
@@ -32,19 +31,10 @@ import '../../support/setup_state_support.dart';
 import '../modules/auth_key/auth_key_test_support.dart';
 import '../modules/zepp_sign_in/zepp_sign_in_test_support.dart';
 
-mixin _Lifecycle {
-  final onStart = InternalFinalCallback<void>(callback: () {});
-  final onDelete = InternalFinalCallback<void>(callback: () {});
-}
-
-class _MockSetupStateService extends Mock
-    with _Lifecycle
-    implements SetupStateService {}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late MockAuthKeyStorage storage;
+  late MockSetupBand band;
   late MockZeppSignInService zepp;
 
   setUpAll(() {
@@ -53,12 +43,9 @@ void main() {
   });
 
   setUp(() {
-    Get.put(setupStateFor(), permanent: true);
-    storage = MockAuthKeyStorage();
-    when(() => storage.read()).thenAnswer((_) async => null);
-    when(() => storage.save(any())).thenAnswer((_) async {});
-    final band = MockBandSessionService();
-    when(() => band.pairingChanged()).thenAnswer((_) async {});
+    band = MockSetupBand();
+    when(() => band.saveAuthKey(any())).thenAnswer((_) async {});
+    Get.put(setupStateFor(band: band), permanent: true);
     final sync = MockSyncOrchestratorService();
     when(() => sync.scheduleAutoConnect()).thenAnswer((_) async {});
     zepp = MockZeppSignInService();
@@ -71,8 +58,6 @@ void main() {
         password: any(named: 'password'),
       ),
     ).thenAnswer((_) async => keyedAccount);
-    Get.put<AuthKeyStorage>(storage, permanent: true);
-    Get.put<BandSessionService>(band, permanent: true);
     Get.put<SyncOrchestratorService>(sync, permanent: true);
     Get.put<ZeppSignInService>(zepp, permanent: true);
   });
@@ -153,12 +138,12 @@ void main() {
       expect(find.text(ZeppSignInCopy.fromZeppChip), findsOneWidget);
       expect(find.text(ZeppSignInCopy.fetched), findsOneWidget);
       expect(find.text(ZeppSignInCopy.entryAgain), findsOneWidget);
-      verifyNever(() => storage.save(any()));
+      verifyNever(() => band.saveAuthKey(any()));
 
       await tester.tap(find.text(AuthKeyCopy.save));
       await tester.pumpAndSettle();
 
-      verify(() => storage.save(zeppKey)).called(1);
+      verify(() => band.saveAuthKey(zeppKey)).called(1);
       expect(find.text(AuthKeyCopy.savedToast), findsOneWidget);
     });
 
@@ -209,13 +194,13 @@ void main() {
   });
 
   group('setup key gate', () {
-    late _MockSetupStateService setup;
+    late MockSetupStateService setup;
 
     Future<void> openGate(WidgetTester tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 900);
       addTearDown(tester.view.reset);
-      setup = _MockSetupStateService();
+      setup = MockSetupStateService();
       when(() => setup.readAuthKey()).thenAnswer((_) async => null);
       when(() => setup.saveAuthKey(any())).thenAnswer((_) async {});
       Get.delete<SetupStateService>(force: true);
@@ -232,7 +217,7 @@ void main() {
             GetPage<void>(
               name: '/gate',
               page: () => const AuthKeyView(),
-              binding: SetupBinding(),
+              binding: AuthKeyBinding(),
             ),
             GetPage<void>(
               name: Routes.zeppSignIn,
@@ -274,7 +259,9 @@ void main() {
       await tester.pumpAndSettle();
       await signInAndUseKey(tester);
 
-      await tester.enterText(find.byType(TextField), 'a3f2');
+      await tester.tap(find.byKey(AuthKeyKeyBlock.maskedTapKey));
+      await tester.pump();
+      await tester.enterText(find.byKey(AuthKeyKeyBlock.inputKey), 'a3f2');
       await tester.pump();
 
       expect(find.text('stored on this device'), findsOneWidget);

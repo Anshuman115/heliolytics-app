@@ -1,20 +1,14 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
-import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 
-import '../../auth_key/auth_key_test_support.dart' show MockZeppSignInService;
-
-class _MockSetupStateService extends Mock implements SetupStateService {}
+import '../../../../support/setup_state_support.dart'
+    show MockSetupStateService;
 
 class _MockProfileService extends Mock implements ProfileService {
   @override
@@ -24,25 +18,16 @@ class _MockProfileService extends Mock implements ProfileService {
   final onDelete = InternalFinalCallback<void>(callback: () {});
 }
 
-const _validKey = '4A9F 22B1 C0D3 8E7F 5A16 2C9B 44DE 10F2';
-const _validKeyStored = '4a9f22b1c0d38e7f5a162c9b44de10f2';
-
 void main() {
-  late _MockSetupStateService setup;
+  late MockSetupStateService setup;
   late _MockProfileService profile;
-  late MockZeppSignInService zepp;
 
   setUpAll(() => registerFallbackValue(const UserProfile()));
 
   setUp(() {
-    setup = _MockSetupStateService();
+    setup = MockSetupStateService();
     profile = _MockProfileService();
     when(() => setup.readProfile()).thenAnswer((_) async => null);
-    when(() => setup.readAuthKey()).thenAnswer((_) async => null);
-    zepp = MockZeppSignInService();
-    when(() => zepp.availability()).thenAnswer(
-      (_) async => const ZeppSignInCapability(available: false),
-    );
     when(() => profile.submitProfile(any())).thenAnswer((_) async {});
     Get.put<ProfileService>(profile);
   });
@@ -52,7 +37,7 @@ void main() {
   });
 
   SetupController controller() {
-    final c = SetupController(setup: setup, zepp: zepp);
+    final c = SetupController(setup: setup);
     addTearDown(c.onClose);
     return c;
   }
@@ -176,236 +161,21 @@ void main() {
       expect(c.aboutYouState, AboutYouState.empty);
     });
 
-    test('a failed local save is recorded without an OpenPencil state', () async {
-      when(
-        () => setup.saveProfile(any()),
-      ).thenAnswer((_) async => throw Exception('disk'));
-      final c = controller();
-      await c.load();
-      c.setName('Anshu');
-
-      expect(await c.continueAboutYou(), isFalse);
-
-      expect(c.aboutYouSaveFailed.value, isTrue);
-      expect(c.aboutYouState, AboutYouState.filled);
-    });
-  });
-
-  group('Auth key', () {
-    test('a saved key fills the field on load and can be saved again', () async {
-      when(
-        () => setup.readAuthKey(),
-      ).thenAnswer((_) async => '4A9F22B1C0D38E7F5A162C9B44DE10F2');
-      when(() => setup.saveAuthKey(any())).thenAnswer((_) async {});
-      final c = controller();
-
-      await c.load();
-
-      expect(c.authKeyText.value, '4A9F22B1C0D38E7F5A162C9B44DE10F2');
-      expect(await c.saveAuthKey(), isTrue);
-    });
-
-    test('a saved key does not replace what the user already typed', () async {
-      when(
-        () => setup.readAuthKey(),
-      ).thenAnswer((_) async => '4A9F22B1C0D38E7F5A162C9B44DE10F2');
-      final c = controller();
-      c.setAuthKey('ABCD');
-
-      await c.load();
-
-      expect(c.authKeyText.value, 'ABCD');
-    });
-
-    test('empty: no error shown before Save', () async {
-      final c = controller();
-      await c.load();
-
-      expect(c.authKeyState, AuthKeyState.empty);
-      expect(c.authKeyProblem, AuthKeyIssue.wrongLength);
-      expect(c.authKeyLength, 0);
-    });
-
-    test('wrong length: 28 hex characters', () async {
-      final c = controller();
-      await c.load();
-      c.setAuthKey('4A9F 22B1 C0D3 8E7F 5A16 2C9B 44DE');
-
-      expect(await c.saveAuthKey(), isFalse);
-
-      expect(c.authKeyState, AuthKeyState.wrongLength);
-      expect(c.authKeyProblem, AuthKeyIssue.wrongLength);
-      expect(c.authKeyLength, 28);
-      verifyNever(() => setup.saveAuthKey(any()));
-    });
-
-    test('not hex: a 32-character key with a non-hex letter', () async {
-      final c = controller();
-      await c.load();
-      c.setAuthKey('4A9F 22B1 C0D3 8E7F 5A16 2C9B 44DE G7Z9');
-
-      expect(await c.saveAuthKey(), isFalse);
-
-      expect(c.authKeyState, AuthKeyState.notHex);
-      expect(c.authKeyProblem, AuthKeyIssue.notHex);
-      expect(c.authKeyLength, 32);
-      verifyNever(() => setup.saveAuthKey(any()));
-    });
-
-    test('saving: the storage write is in flight', () async {
-      final gate = Completer<void>();
-      when(() => setup.saveAuthKey(any())).thenAnswer((_) => gate.future);
-      final c = controller();
-      await c.load();
-      c.setAuthKey(_validKey);
-
-      final saving = c.saveAuthKey();
-      expect(c.authKeySaving.value, isTrue);
-      expect(c.authKeyState, AuthKeyState.saving);
-
-      gate.complete();
-      expect(await saving, isTrue);
-      expect(c.authKeySaving.value, isFalse);
-      expect(c.authKeyState, AuthKeyState.empty);
-      verify(() => setup.saveAuthKey(_validKeyStored)).called(1);
-    });
-
-    test('a second Save while saving does nothing', () async {
-      final gate = Completer<void>();
-      when(() => setup.saveAuthKey(any())).thenAnswer((_) => gate.future);
-      final c = controller();
-      await c.load();
-      c.setAuthKey(_validKey);
-
-      final first = c.saveAuthKey();
-      expect(await c.saveAuthKey(), isFalse);
-
-      gate.complete();
-      expect(await first, isTrue);
-      verify(() => setup.saveAuthKey(any())).called(1);
-    });
-
-    test('save failed: the storage refuses the key', () async {
-      when(
-        () => setup.saveAuthKey(any()),
-      ).thenAnswer((_) async => throw Exception('storage'));
-      final c = controller();
-      await c.load();
-      c.setAuthKey(_validKey);
-
-      expect(await c.saveAuthKey(), isFalse);
-
-      expect(c.authKeyState, AuthKeyState.saveFailed);
-      expect(c.authKeySaveFailed.value, isTrue);
-      expect(c.authKeyText.value, _validKey);
-    });
-
-    test('save failed clears when the key is edited', () async {
-      when(
-        () => setup.saveAuthKey(any()),
-      ).thenAnswer((_) async => throw Exception('storage'));
-      final c = controller();
-      await c.load();
-      c.setAuthKey(_validKey);
-      expect(await c.saveAuthKey(), isFalse);
-
-      c.setAuthKey('$_validKey 00');
-
-      expect(c.authKeySaveFailed.value, isFalse);
-      expect(c.authKeyState, AuthKeyState.wrongLength);
-    });
-
-    test('empty Save does nothing', () async {
-      final c = controller();
-      await c.load();
-
-      expect(await c.saveAuthKey(), isFalse);
-
-      expect(c.authKeyAttempted.value, isFalse);
-      expect(c.authKeyState, AuthKeyState.empty);
-      verifyNever(() => setup.saveAuthKey(any()));
-    });
-  });
-
-  group('Zepp sign in', () {
-    test('the capability comes from its service', () async {
-      when(
-        () => zepp.availability(),
-      ).thenAnswer((_) async => const ZeppSignInCapability(available: true));
-      final ready = controller();
-      await ready.load();
-      expect(ready.canSignInWithZepp, isTrue);
-
-      when(
-        () => zepp.availability(),
-      ).thenAnswer((_) async => const ZeppSignInCapability(available: false));
-      final off = controller();
-      await off.load();
-      expect(off.canSignInWithZepp, isFalse);
-    });
-
-    test('a refused capability read reads as unavailable', () async {
-      when(
-        () => zepp.availability(),
-      ).thenAnswer((_) async => throw StateError('no fixture'));
-      final c = controller();
-
-      await c.load();
-
-      expect(c.canSignInWithZepp, isFalse);
-      expect(c.aboutYouLoad.value, LoadStatus.ready);
-    });
-
     test(
-      'a key from Zepp fills the field and is marked, saving nothing',
+      'a failed local save is recorded without an OpenPencil state',
       () async {
+        when(
+          () => setup.saveProfile(any()),
+        ).thenAnswer((_) async => throw Exception('disk'));
         final c = controller();
         await c.load();
+        c.setName('Anshu');
 
-        c.fillAuthKeyFromZepp(_validKeyStored);
+        expect(await c.continueAboutYou(), isFalse);
 
-        expect(c.authKeyText.value, _validKeyStored);
-        expect(c.authKeyFromZepp.value, isTrue);
-        expect(c.authKeyState, AuthKeyState.empty);
-        verifyNever(() => setup.saveAuthKey(any()));
+        expect(c.aboutYouSaveFailed.value, isTrue);
+        expect(c.aboutYouState, AboutYouState.filled);
       },
     );
-
-    test('typing over a key from Zepp ends the mark', () async {
-      final c = controller();
-      await c.load();
-      c.fillAuthKeyFromZepp(_validKeyStored);
-
-      c.setAuthKey('${_validKeyStored}0');
-
-      expect(c.authKeyFromZepp.value, isFalse);
-    });
-
-    test('a key from Zepp is saved through the normal save', () async {
-      when(() => setup.saveAuthKey(any())).thenAnswer((_) async {});
-      final c = controller();
-      await c.load();
-      c.fillAuthKeyFromZepp(_validKeyStored);
-
-      expect(await c.saveAuthKey(), isTrue);
-
-      verify(() => setup.saveAuthKey(_validKeyStored)).called(1);
-    });
-
-    test('a key from Zepp is ignored while a save runs', () async {
-      final gate = Completer<void>();
-      when(() => setup.saveAuthKey(any())).thenAnswer((_) => gate.future);
-      final c = controller();
-      await c.load();
-      c.setAuthKey(_validKey);
-      final saving = c.saveAuthKey();
-
-      c.fillAuthKeyFromZepp('0' * 32);
-
-      expect(c.authKeyText.value, _validKey);
-      expect(c.authKeyFromZepp.value, isFalse);
-      gate.complete();
-      await saving;
-    });
   });
 }

@@ -4,10 +4,9 @@ import 'dart:math' as math;
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/logging/app_logger.dart';
-import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
+import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
-import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 
 /// The Auth key frames OpenPencil draws, named after them.
@@ -40,16 +39,14 @@ enum AuthKeyPageState {
 /// What the last save reported.
 enum AuthKeySaveStatus { idle, saving, failed, saved }
 
-/// You & settings › Auth key: the stored strap key, its validation and the
-/// save that hands the new key to the strap link.
+/// The one Auth key entry, used by the setup step and You & settings: the
+/// stored strap key, its validation and the save through [SetupStateService].
 class AuthKeyController extends GetxController {
   AuthKeyController({
-    required AuthKeyStorage auth,
-    required BandSessionService band,
+    required SetupStateService setup,
     required SyncOrchestratorService sync,
     required ZeppSignInService zepp,
-  }) : _auth = auth,
-       _band = band,
+  }) : _setup = setup,
        _sync = sync,
        _zepp = zepp;
 
@@ -62,8 +59,7 @@ class AuthKeyController extends GetxController {
   /// OpenPencil's masked character.
   static const String bullet = '\u2022';
 
-  final AuthKeyStorage _auth;
-  final BandSessionService _band;
+  final SetupStateService _setup;
   final SyncOrchestratorService _sync;
   final ZeppSignInService _zepp;
 
@@ -105,17 +101,16 @@ class AuthKeyController extends GetxController {
 
   /// The key on screen: the draft while editing or cleared, else the stored
   /// key.
-  String get keyText =>
-      (hasDraft.value || draft.value.isNotEmpty)
-          ? draft.value
-          : (savedKey.value ?? '');
+  String get keyText => (hasDraft.value || draft.value.isNotEmpty)
+      ? draft.value
+      : (savedKey.value ?? '');
 
   /// The first problem with the draft, from the one validator. A stored key
   /// always passed it, and an empty cleared draft returns to the empty state.
   AuthKeyIssue? get issue =>
       (!hasDraft.value && draft.value.isEmpty) || keyText.isEmpty
-          ? null
-          : AuthKeyValidator.issue(keyText);
+      ? null
+      : AuthKeyValidator.issue(keyText);
 
   /// Characters in [keyText] after the validator's normalisation.
   int get keyChars => AuthKeyValidator.normalize(keyText).length;
@@ -131,7 +126,9 @@ class AuthKeyController extends GetxController {
     final chars = AuthKeyValidator.normalize(keyText);
     return [
       for (var start = 0; start < chars.length; start += groupSize)
-        _line(chars.substring(start, math.min(start + groupSize, chars.length))),
+        _line(
+          chars.substring(start, math.min(start + groupSize, chars.length)),
+        ),
     ];
   }
 
@@ -236,23 +233,18 @@ class AuthKeyController extends GetxController {
     }
   }
 
-  /// Stores a full key, then hands it to the strap link and the sync service
-  /// as the old screen did. A failed step leaves the draft for another try.
+  /// Stores a full key through [SetupStateService.saveAuthKey], which drops
+  /// the strap link made with the old one and moves the app past the setup
+  /// step, then schedules an auto connect. A failed save leaves the draft for
+  /// another try.
   Future<void> save() async {
     if (!canSave || !canCommit) return;
     final key = AuthKeyValidator.normalize(keyText);
     saveStatus.value = AuthKeySaveStatus.saving;
     try {
-      await _auth.save(key);
+      await _setup.saveAuthKey(key);
     } catch (error) {
       _logFailed('Auth key save failed', error);
-      saveStatus.value = AuthKeySaveStatus.failed;
-      return;
-    }
-    try {
-      await _band.pairingChanged();
-    } catch (error) {
-      _logFailed('Auth key pairing update failed', error);
       saveStatus.value = AuthKeySaveStatus.failed;
       return;
     }
@@ -276,7 +268,7 @@ class AuthKeyController extends GetxController {
 
   Future<void> _readSavedKey() async {
     try {
-      savedKey.value = await _auth.read();
+      savedKey.value = await _setup.readAuthKey();
     } catch (error) {
       _logFailed('Auth key read failed', error);
     }

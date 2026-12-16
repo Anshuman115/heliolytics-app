@@ -16,7 +16,6 @@ import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_view.dar
 
 import '../../../../app/core/support/screen_harness.dart';
 import '../../auth_key/auth_key_test_support.dart';
-import '../../setup/support/setup_test_services.dart';
 import '../zepp_sign_in_test_support.dart';
 
 /// The spinner repeats forever, so the capture turns animations off.
@@ -38,9 +37,11 @@ Widget _authKey(AuthKeyPageState state) {
 }
 
 Widget _setupGate() {
-  final services = SetupTestServices()..zeppAvailable = true;
-  addTearDown(services.dispose);
-  Get.put(services.create());
+  AuthKeyOpenPencilFixture()
+          .put(AuthKeyPageState.empty)
+          .zeppSignInAvailable
+          .value =
+      true;
   return _still(const AuthKeyView());
 }
 

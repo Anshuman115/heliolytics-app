@@ -18,6 +18,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/modules/auth_key/views/auth_key_key_block.dart';
 import 'package:heliolytics/app/modules/setup/views/welcome_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
@@ -175,7 +176,7 @@ void main() {
       expect(Get.currentRoute, Routes.auth);
 
       await tester.enterText(
-        find.byType(EditableText),
+        find.byKey(AuthKeyKeyBlock.inputKey),
         '4a9f22b1c0d38e7f5a162c9b44de10f2',
       );
       await tester.pump();
@@ -195,8 +196,7 @@ void main() {
       await tapBack(tester);
       expect(Get.currentRoute, Routes.auth);
 
-      final field = tester.widget<EditableText>(find.byType(EditableText));
-      expect(field.controller.text, '4A9F 22B1 C0D3 8E7F\n5A16 2C9B 44DE 10F2');
+      expect(find.text('\u2022' * 8), findsNWidgets(4));
       expect(tester.widget<TdButton>(find.byType(TdButton)).disabled, isFalse);
 
       await tester.tap(find.text('Save key'));

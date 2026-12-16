@@ -7,7 +7,6 @@ import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
@@ -21,9 +20,8 @@ import 'package:heliolytics/app/modules/setup/controllers/first_sync_controller.
 import 'package:heliolytics/app/modules/setup/controllers/permission_controller.dart';
 import 'package:heliolytics/app/modules/setup/controllers/setup_controller.dart';
 
+import '../../../../support/setup_state_support.dart' show MockSetupStateService;
 import '../../auth_key/auth_key_test_support.dart' show MockZeppSignInService;
-
-class MockSetupStateService extends Mock implements SetupStateService {}
 
 class MockSetupPermissions extends Mock implements SetupPermissions {}
 
@@ -80,11 +78,10 @@ class SetupTestServices {
   SetupTestServices() {
     when(() => setup.readProfile()).thenAnswer((_) async => profile);
     when(() => setup.saveProfile(any())).thenAnswer((_) async {});
-    when(() => setup.saveAuthKey(any())).thenAnswer((_) async {});
-    when(() => setup.readAuthKey()).thenAnswer((_) async => savedAuthKey);
     when(
       () => zepp.availability(),
-    ).thenAnswer((_) async => ZeppSignInCapability(available: zeppAvailable));
+    ).thenAnswer((_) async => const ZeppSignInCapability(available: false));
+    when(() => sync.scheduleAutoConnect()).thenAnswer((_) async {});
     when(
       () => band.bluetoothState(),
     ).thenAnswer((_) async => BandRadioState.off);
@@ -136,8 +133,6 @@ class SetupTestServices {
   final MockSyncOrchestratorService sync = MockSyncOrchestratorService();
   final MockZeppSignInService zepp = MockZeppSignInService();
 
-  /// What the Zepp sign in capability reports; read when the controller loads.
-  bool zeppAvailable = false;
   final StreamController<BandRadioState> changes =
       StreamController<BandRadioState>.broadcast();
   final StreamController<List<BandScanHit>> hits =
@@ -146,7 +141,6 @@ class SetupTestServices {
   final snapshot = Rx(const BandSessionSnapshot());
 
   UserProfile? profile;
-  String? savedAuthKey;
   SetupPermissionStatus permissionStatus = SetupPermissionStatus.askable;
   Completer<void>? scanWindow;
   bool paired = false;
@@ -179,7 +173,7 @@ class SetupTestServices {
 
   SetupController create() {
     Get.put<ProfileService>(profileService);
-    return SetupController(setup: setup, zepp: zepp);
+    return SetupController(setup: setup);
   }
 
   BluetoothController bluetoothController() => BluetoothController(band: band);

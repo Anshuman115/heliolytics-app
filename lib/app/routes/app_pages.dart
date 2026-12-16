@@ -181,7 +181,7 @@ abstract final class AppPages {
   ];
 
   static final List<GetPage<void>> _all = [
-    _page(Routes.auth, () => const AuthKeyView(), binding: SetupBinding()),
+    _page(Routes.auth, () => const AuthKeyView(), binding: AuthKeyBinding()),
     _page(Routes.intro, () => const WelcomeView(), binding: SetupBinding()),
     _page(
       Routes.profileEdit,

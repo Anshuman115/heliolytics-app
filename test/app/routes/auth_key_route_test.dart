@@ -8,9 +8,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
-import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
-import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_copy.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_settings_view.dart';
@@ -18,15 +17,22 @@ import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/getx_test_helpers.dart';
+import '../../support/memory_store.dart';
 import '../../support/setup_state_support.dart';
 import '../modules/auth_key/auth_key_test_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-
   setUp(() {
-    Get.put(setupStateFor(), permanent: true);
+    Get.put(
+      setupStateFor(
+        auth: AuthKeyStorage(
+          store: MemoryStore()..data[authKeyStorageKey] = authKeyValue,
+        ),
+      ),
+      permanent: true,
+    );
   });
 
   tearDown(() {
@@ -34,18 +40,12 @@ void main() {
   });
 
   testWidgets('the Auth key page opens over its services', (tester) async {
-    final storage = MockAuthKeyStorage();
-    when(() => storage.read()).thenAnswer((_) async => authKeyValue);
-    final band = MockBandSessionService();
-    when(() => band.pairingChanged()).thenAnswer((_) async {});
     final sync = MockSyncOrchestratorService();
     when(() => sync.scheduleAutoConnect()).thenAnswer((_) async {});
     final zepp = MockZeppSignInService();
     when(
       () => zepp.availability(),
     ).thenAnswer((_) async => const ZeppSignInCapability(available: false));
-    Get.put<AuthKeyStorage>(storage, permanent: true);
-    Get.put<BandSessionService>(band, permanent: true);
     Get.put<SyncOrchestratorService>(sync, permanent: true);
     Get.put<ZeppSignInService>(zepp, permanent: true);
 

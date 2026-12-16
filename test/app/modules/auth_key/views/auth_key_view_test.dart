@@ -118,8 +118,7 @@ void main() {
     await tester.tap(find.text(AuthKeyCopy.save));
     await tester.pumpAndSettle();
 
-    verify(() => fixture.auth.save(authKeyValue)).called(1);
-    verify(() => fixture.band.pairingChanged()).called(1);
+    verify(() => fixture.setup.saveAuthKey(authKeyValue)).called(1);
     verify(() => fixture.sync.scheduleAutoConnect()).called(1);
     expect(find.text(AuthKeyCopy.savedToast), findsOneWidget);
     expect(find.byIcon(TdIcons.check), findsWidgets);
@@ -217,8 +216,7 @@ void main() {
     await tester.pumpAndSettle();
 
     const expectedKey = 'a3f2ec41d77b02e85b1ac6f08d334e72';
-    verify(() => fixture.auth.save(expectedKey)).called(1);
-    verify(() => fixture.band.pairingChanged()).called(1);
+    verify(() => fixture.setup.saveAuthKey(expectedKey)).called(1);
     expect(find.text(AuthKeyCopy.savedToast), findsOneWidget);
   });
 
@@ -246,7 +244,7 @@ void main() {
     await tester.tap(find.text(AuthKeyCopy.save));
     await tester.pumpAndSettle();
 
-    verify(() => fixture.auth.save(replacement)).called(1);
+    verify(() => fixture.setup.saveAuthKey(replacement)).called(1);
     expect(find.text(AuthKeyCopy.savedToast), findsOneWidget);
   });
 
@@ -390,7 +388,7 @@ void main() {
       await tester.tap(find.text(AuthKeyCopy.save));
       await tester.pumpAndSettle();
 
-      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      verify(() => fixture.setup.saveAuthKey(authKeyValue)).called(1);
       expect(find.text(AuthKeyCopy.savedToast), findsOneWidget);
       expect(find.text(ZeppSignInCopy.filledNote), findsNothing);
     });
@@ -408,7 +406,7 @@ void main() {
       await tester.tap(find.text(AuthKeyCopy.saving));
       await tester.pump();
 
-      verify(() => fixture.auth.save(authKeyValue)).called(1);
+      verify(() => fixture.setup.saveAuthKey(authKeyValue)).called(1);
     });
   });
 }
