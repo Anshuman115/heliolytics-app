@@ -118,6 +118,10 @@ class PreferencesController extends GetxController {
   /// a newer one.
   int _loadGeneration = 0;
 
+  /// Moves on every [save] and every [load], so a save reply from before a
+  /// reload cannot report over the new page.
+  int _saveGeneration = 0;
+
   final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
   final Rxn<DistanceDay> distance = Rxn<DistanceDay>();
   final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
@@ -139,6 +143,7 @@ class PreferencesController extends GetxController {
   /// again.
   Future<void> load() async {
     final generation = ++_loadGeneration;
+    _saveGeneration++;
     loadStatus.value = LoadStatus.loading;
     offline.value = false;
     saveStatus.value = PreferencesSaveStatus.idle;
@@ -350,48 +355,75 @@ class PreferencesController extends GetxController {
   void selectUnits(String value) {
     final known = _known(value, unitOptions);
     if (known == null) return;
+    final changed = units.value != known;
     units.value = known;
     section.value = PreferencesSection.units;
     _clearSaveStatus();
+    if (changed) unawaited(save());
   }
 
   void selectTimeFormat(String value) {
     final known = _known(value, timeFormatOptions);
     if (known == null) return;
+    final changed = timeFormat.value != known;
     timeFormat.value = known;
     section.value = PreferencesSection.timeFormat;
     _clearSaveStatus();
+    if (changed) unawaited(save());
   }
 
   void selectWeekStart(String value) {
     final known = _known(value, weekStartOptions);
     if (known == null) return;
+    final changed = weekStart.value != known;
     weekStart.value = known;
     section.value = PreferencesSection.weekStart;
     _clearSaveStatus();
+    if (changed) unawaited(save());
   }
 
   /// Sends the draft to the profile. A failure keeps the draft as it is and
-  /// offers [retry].
+  /// offers [retry]. A choice made while a save is in flight is sent when that
+  /// save ends, so the latest draft always reaches the server last.
   Future<void> save() async {
     if (!canSave) return;
-    saveStatus.value = PreferencesSaveStatus.saving;
+    final generation = ++_saveGeneration;
     saveError.value = null;
-    try {
-      await _profile.submitPreferences(
-        units: units.value,
-        timeFormat: timeFormat.value,
-        weekStart: weekStart.value,
-      );
+    while (generation == _saveGeneration) {
+      saveStatus.value = PreferencesSaveStatus.saving;
+      final sentUnits = units.value;
+      final sentTimeFormat = timeFormat.value;
+      final sentWeekStart = weekStart.value;
+      try {
+        await _profile.submitPreferences(
+          units: sentUnits,
+          timeFormat: sentTimeFormat,
+          weekStart: sentWeekStart,
+        );
+      } catch (error) {
+        if (generation != _saveGeneration) return;
+        final changed =
+            units.value != sentUnits ||
+            timeFormat.value != sentTimeFormat ||
+            weekStart.value != sentWeekStart;
+        if (changed) continue;
+        AppLogger.instance.log(
+          'Preferences save failed',
+          tag: 'preferences',
+          error: error,
+        );
+        saveError.value = error is ApiException ? error : null;
+        saveStatus.value = PreferencesSaveStatus.failed;
+        return;
+      }
+      if (generation != _saveGeneration) return;
+      final changed =
+          units.value != sentUnits ||
+          timeFormat.value != sentTimeFormat ||
+          weekStart.value != sentWeekStart;
+      if (changed) continue;
       saveStatus.value = PreferencesSaveStatus.saved;
-    } catch (error) {
-      AppLogger.instance.log(
-        'Preferences save failed',
-        tag: 'preferences',
-        error: error,
-      );
-      saveError.value = error is ApiException ? error : null;
-      saveStatus.value = PreferencesSaveStatus.failed;
+      return;
     }
   }
 
