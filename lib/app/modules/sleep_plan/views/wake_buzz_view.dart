@@ -42,7 +42,12 @@ class WakeBuzzView extends GetView<WakeBuzzController> {
               ),
               _Hero(controller: controller, state: state),
               if (lost) const _StrapLostBanner(),
-              _SwitchRow(controller: controller),
+              TdSwitchRow(
+                title: WakeBuzzCopy.switchTitle,
+                subtitle: WakeBuzzCopy.switchSub,
+                value: controller.enabled.value,
+                onChanged: controller.setEnabled,
+              ),
               Opacity(
                 opacity: state == WakeBuzzPageState.off ? 0.55 : 1,
                 child: _AlarmCard(controller: controller),
@@ -137,58 +142,6 @@ class _StrapLostBanner extends StatelessWidget {
       size: TdBannerSize.problem,
       tone: TdBannerTone.accent,
       actionColor: context.td.ac,
-    );
-  }
-}
-
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({required this.controller});
-
-  final WakeBuzzController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 39,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: TdSize.sp2,
-          horizontal: TdSize.sp4,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    WakeBuzzCopy.switchTitle,
-                    style: _sans(
-                      size: TdSize.fsTitleSm,
-                      weight: TdWeight.fwBold,
-                      color: td.ink,
-                      height: 20 / TdSize.fsTitleSm,
-                    ),
-                  ),
-                  Text(
-                    WakeBuzzCopy.switchSub,
-                    style: _sans(
-                      size: TdSize.fsSm,
-                      color: td.mut,
-                      height: 15 / TdSize.fsSm,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TdToggle(
-              value: controller.enabled.value,
-              onChanged: controller.setEnabled,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

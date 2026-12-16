@@ -67,7 +67,14 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
           lead: controller.leadMin.value.toString(),
         ),
         if (banner != null) banner,
-        _SwitchRow(controller: controller, buzz: buzz),
+        TdSwitchRow(
+          title: WindDownCopy.switchTitle,
+          subtitle: controller.enabled.value
+              ? WindDownCopy.tonightAt(buzz)
+              : WindDownCopy.switchOffSub,
+          value: controller.enabled.value,
+          onChanged: controller.setEnabled,
+        ),
         Opacity(
           opacity: dimmed ? 0.55 : 1,
           child: _BuzzCard(controller: controller),
@@ -185,60 +192,6 @@ class _Hero extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({required this.controller, required this.buzz});
-
-  final WindDownReminderController controller;
-  final String buzz;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 39,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: TdSize.sp2,
-          horizontal: TdSize.sp4,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    WindDownCopy.switchTitle,
-                    style: _sans(
-                      size: TdSize.fsTitleSm,
-                      weight: TdWeight.fwBold,
-                      height: 20 / TdSize.fsTitleSm,
-                    ),
-                  ),
-                  Text(
-                    controller.enabled.value
-                        ? WindDownCopy.tonightAt(buzz)
-                        : WindDownCopy.switchOffSub,
-                    style: _sans(
-                      size: TdSize.fsSm,
-                      color: td.mut,
-                      height: 15 / TdSize.fsSm,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TdToggle(
-              value: controller.enabled.value,
-              onChanged: controller.setEnabled,
-            ),
-          ],
-        ),
       ),
     );
   }

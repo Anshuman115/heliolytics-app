@@ -13,6 +13,12 @@ abstract final class BandAlertsCopy {
   static const String flipToStart = 'Flip to start forwarding';
   static const String waitingForSettings = 'Waiting for settings';
   static const String stillSwitchedOn = 'Still switched on';
+  static String switchSubtitle(BandAlertsPageState state) => switch (state) {
+    BandAlertsPageState.bootstrapping => waitingForSettings,
+    BandAlertsPageState.offReady => flipToStart,
+    BandAlertsPageState.disconnected => stillSwitchedOn,
+    _ => masterSwitch,
+  };
   static const String finishSetupFirst = 'Finish setup first';
   static const String setup = 'SETUP';
   static const String forwarding = 'FORWARDING';

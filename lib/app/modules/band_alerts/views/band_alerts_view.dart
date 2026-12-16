@@ -51,7 +51,17 @@ class BandAlertsView extends GetView<BandAlertsController> {
                   if (state == BandAlertsPageState.disconnected)
                     _LostBanner(controller: controller),
                   _Hero(controller: controller, state: state),
-                  _SwitchRow(controller: controller, state: state),
+                  TdSwitchRow(
+                    dense: true,
+                    title: BandAlertsCopy.title,
+                    subtitle: BandAlertsCopy.switchSubtitle(state),
+                    value: state == BandAlertsPageState.bootstrapping
+                        ? false
+                        : controller.enabled,
+                    onChanged: state == BandAlertsPageState.bootstrapping
+                        ? null
+                        : controller.setEnabled,
+                  ),
                   _body(state),
                   if (note.isNotEmpty) TdHandNote(note),
                 ],
@@ -239,71 +249,6 @@ class _Hero extends StatelessWidget {
       BandAlertsCopy.noTargetsSubtitle,
     ),
   };
-}
-
-/// The master switch row under the hero.
-class _SwitchRow extends StatelessWidget {
-  const _SwitchRow({required this.controller, required this.state});
-
-  final BandAlertsController controller;
-  final BandAlertsPageState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    final subtitle = switch (state) {
-      BandAlertsPageState.bootstrapping => BandAlertsCopy.waitingForSettings,
-      BandAlertsPageState.offReady => BandAlertsCopy.flipToStart,
-      BandAlertsPageState.disconnected => BandAlertsCopy.stillSwitchedOn,
-      _ => BandAlertsCopy.masterSwitch,
-    };
-    final busy = state == BandAlertsPageState.bootstrapping;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp2, TdSize.sp4, 0),
-      child: SizedBox(
-        height: 35,
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: TdSize.sp2,
-                children: [
-                  Text(
-                    BandAlertsCopy.title,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsBodyLg,
-                      fontWeight: TdWeight.fwBold,
-                      color: colors.ink,
-                      height: 19 / TdSize.fsBodyLg,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: TdSize.fsCaption,
-                      fontWeight: TdWeight.fwRegular,
-                      color: colors.mut,
-                      height: 14 / TdSize.fsCaption,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TdToggle(
-              value: busy ? false : controller.enabled,
-              onChanged: busy ? null : controller.setEnabled,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// The setup card with every gate the current config needs.
