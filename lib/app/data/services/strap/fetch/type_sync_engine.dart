@@ -85,13 +85,20 @@ class TypeSyncEngine {
   /// [timeout] is the time left in the whole sync. With [singleExchange] the
   /// job accepts one page and closes instead of paging. The workout job uses
   /// this to pair each summary page with its detail page at one cursor.
+  /// [onRound] receives the `from` time of each round as it starts.
   Future<TypeFetchResult> fetchType(
     int code,
     DateTime since, {
     required Duration timeout,
     bool singleExchange = false,
+    void Function(DateTime cursor)? onRound,
   }) {
-    final job = _FetchJob(code, since, singleExchange: singleExchange);
+    final job = _FetchJob(
+      code,
+      since,
+      singleExchange: singleExchange,
+      onRound: onRound,
+    );
     if (_lost) {
       return Future.value(job.result(TypeFetchOutcome.disconnected));
     }
@@ -142,6 +149,7 @@ class TypeSyncEngine {
     final job = _job;
     if (job == null) return;
     job.rounds++;
+    job.onRound?.call(job.since);
     log?.call(
       '  request round ${job.rounds}: 0x${job.code.toRadixString(16)} '
       'from ${job.since.toIso8601String()}',
@@ -568,6 +576,7 @@ enum _Phase {
 class _FetchJob {
   final int code;
   final bool singleExchange;
+  final void Function(DateTime cursor)? onRound;
   _Phase phase = _Phase.starting;
   DateTime since;
   DateTime roundStart;
@@ -620,8 +629,12 @@ class _FetchJob {
   int rounds = 0;
   final Completer<TypeFetchResult> completer = Completer<TypeFetchResult>();
 
-  _FetchJob(this.code, this.since, {this.singleExchange = false})
-    : roundStart = since;
+  _FetchJob(
+    this.code,
+    this.since, {
+    this.singleExchange = false,
+    this.onRound,
+  }) : roundStart = since;
 
   TypeFetchResult result(TypeFetchOutcome outcome) => (
     raw: allRaw.toBytes(),

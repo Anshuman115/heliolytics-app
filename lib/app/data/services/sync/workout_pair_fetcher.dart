@@ -107,9 +107,11 @@ class WorkoutPairFetcher {
   final void Function(String)? log;
   final DateTime Function() _now;
 
+  /// [onCursor] receives the cursor of each pair as it is requested.
   Future<WorkoutPairFetchResult> fetch(
     DateTime since, {
     required DateTime deadline,
+    void Function(DateTime cursor)? onCursor,
   }) async {
     final now = _now();
     final summaryRaw = BytesBuilder();
@@ -129,6 +131,7 @@ class WorkoutPairFetcher {
         break;
       }
       final request = cursor;
+      onCursor?.call(request);
       final summary = await _fetchExchange(
         summaryCode,
         request,

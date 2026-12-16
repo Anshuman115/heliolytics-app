@@ -60,10 +60,12 @@ typedef TypeFetchResult = ({
 typedef ChannelJobResult = ({Uint8List reply, TypeFetchOutcome outcome});
 
 abstract class BandLinkPort {
+  /// [onCursor] receives the `from` time of each round as it is requested.
   Future<TypeFetchResult> fetchCode(
     int code,
     DateTime since, {
     required Duration timeLeft,
+    void Function(DateTime cursor)? onCursor,
   });
 
   /// One START/FETCH/ACK exchange at [since], without paging. The workout job

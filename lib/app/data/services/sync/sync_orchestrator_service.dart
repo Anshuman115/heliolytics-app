@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:get/get.dart';
@@ -355,8 +356,14 @@ class SyncOrchestratorService extends GetxService {
             deviceMac: await _auth.readMac(),
             plan: plan,
             strapConfig: strapConfig,
-            onProgress: (finished, total) =>
-                _setProgress(total == 0 ? 80 : (finished * 80 / total).round()),
+            onProgress: (finished, total, {double typeFraction = 0}) {
+              final fetched = total == 0
+                  ? 80
+                  : ((finished + typeFraction) * 80 / total).round();
+              // A pushed type raises the total mid-fetch; the bar never
+              // steps back for it.
+              _setProgress(math.max(run.value.progressPct, fetched));
+            },
             onType: (key) => kinds.value = kinds.value.reached(key),
           );
           await link.writeClock();

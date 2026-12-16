@@ -299,7 +299,7 @@ class StrapDumpService {
         types: toRead,
         now: _now,
         timeLimit: null,
-        onProgress: (done, total) => report(
+        onProgress: (done, total, {double typeFraction = 0}) => report(
           DumpProgress(
             typesDone: done,
             typesTotal: total,
@@ -553,7 +553,11 @@ class _DumpReader implements BandLinkPort {
     int code,
     DateTime since, {
     required Duration timeLeft,
-  }) => _read(code, () => _link.fetchCode(code, since, timeLeft: timeLeft));
+    void Function(DateTime cursor)? onCursor,
+  }) => _read(
+    code,
+    () => _link.fetchCode(code, since, timeLeft: timeLeft, onCursor: onCursor),
+  );
 
   @override
   Future<TypeFetchResult> fetchExchange(

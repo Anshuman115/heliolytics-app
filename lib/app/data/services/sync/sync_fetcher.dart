@@ -36,6 +36,12 @@ const Duration typeTimeLimit = Duration(hours: 2);
 /// type is read to its end (each type still gets [typeTimeLimit]). A sync keeps
 /// the default of [syncTimeLimit].
 ///
+/// [onProgress] receives the finished count, the requested total, and
+/// `typeFraction`: how far the type being read has moved through its window
+/// (0 to 1, set at each round start and never going back), counted in the
+/// same units as the finished count, so the workout pair, which counts as two
+/// types, reports 0 to 2.
+///
 /// [onType] receives each type's key as the fetch reaches it, skipped types
 /// included.
 ///
@@ -54,7 +60,7 @@ Future<SyncPayload> fetchSession({
   HealthConfigSnapshot? strapConfig,
   DateTime Function()? now,
   Duration? timeLimit = syncTimeLimit,
-  void Function(int finished, int total)? onProgress,
+  void Function(int finished, int total, {double typeFraction})? onProgress,
   void Function(String typeKey)? onType,
   void Function(SyncPayload partial)? onInterrupted,
 }) async {
@@ -112,8 +118,32 @@ Future<SyncPayload> fetchSession({
   );
 
   var finishedTypes = 0;
-  void reportProgress() => onProgress?.call(finishedTypes, requestedTotal);
+  void reportProgress({double typeFraction = 0}) => onProgress?.call(
+    finishedTypes,
+    requestedTotal,
+    typeFraction: typeFraction,
+  );
   reportProgress();
+
+  // Reports the share of [windowStart]..now the fetch cursor has covered.
+  void Function(DateTime) cursorReporter(
+    DateTime windowStart, {
+    int weight = 1,
+  }) {
+    var furthest = 0.0;
+    return (cursor) {
+      final span = clock().difference(windowStart);
+      if (span > Duration.zero) {
+        final covered =
+            (cursor.difference(windowStart).inMicroseconds /
+                    span.inMicroseconds)
+                .clamp(0.0, 1.0)
+                .toDouble();
+        if (covered > furthest) furthest = covered;
+      }
+      reportProgress(typeFraction: furthest * weight);
+    };
+  }
 
   // Fetch order; a pushed type is moved up to run next, or run again when it
   // was already fetched in this sync (ticket 122).
@@ -213,19 +243,21 @@ Future<SyncPayload> fetchSession({
     try {
       if (type.code == WorkoutPairFetcher.summaryCode) {
         final detailType = strapRecordType(WorkoutPairFetcher.detailCode)!;
+        // Both types share one cursor from this ticket on, so the earlier
+        // server mark is the only start that loses no workout.
+        final pairSince = _earlier(
+          SyncWindow.sinceForType(plan, type.key),
+          SyncWindow.sinceForType(plan, detailType.key),
+        );
         final job =
             await WorkoutPairFetcher(
               fetchExchange: client.fetchExchange,
               log: syncLog,
               now: clock,
             ).fetch(
-              // Both types share one cursor from this ticket on, so the earlier
-              // server mark is the only start that loses no workout.
-              _earlier(
-                SyncWindow.sinceForType(plan, type.key),
-                SyncWindow.sinceForType(plan, detailType.key),
-              ),
+              pairSince,
               deadline: overall ?? clock().add(typeTimeLimit),
+              onCursor: cursorReporter(pairSince, weight: 2),
             );
         entries.addAll(_workoutEntries(job, type, detailType));
         if (!job.failed && job.incomplete == null) {
@@ -260,7 +292,12 @@ Future<SyncPayload> fetchSession({
         }
         continue;
       }
-      final fetched = await client.fetchCode(type.code, since, timeLeft: left);
+      final fetched = await client.fetchCode(
+        type.code,
+        since,
+        timeLeft: left,
+        onCursor: cursorReporter(since),
+      );
       if (fetched.outcome == TypeFetchOutcome.disconnected) {
         incompleteTypes[type.key] = fetched.outcome;
         entries.add(

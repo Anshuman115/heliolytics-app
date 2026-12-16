@@ -120,6 +120,7 @@ class _ScriptedLink extends Fake implements BandLink {
     int code,
     DateTime since, {
     required Duration timeLeft,
+    void Function(DateTime cursor)? onCursor,
   }) async {
     fetched.add(code);
     this.since[code] = since;

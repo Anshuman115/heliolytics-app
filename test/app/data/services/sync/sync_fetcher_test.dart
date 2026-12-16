@@ -22,6 +22,7 @@ class FakeBand implements BandLinkPort {
     this.expectedByCode = const {},
     this.workoutSteps = const [],
     this.onFetch,
+    this.roundCursors = const {},
     this.featureBits,
     this.advertised,
     this.probeEntries = const [],
@@ -94,6 +95,9 @@ class FakeBand implements BandLinkPort {
   /// Runs before [fetchCode] answers; the sync limit test moves the clock.
   final void Function(int code)? onFetch;
 
+  /// The `from` time of each round [fetchCode] reports, by type code.
+  final Map<int, List<DateTime>> roundCursors;
+
   final requested = <int>[];
   final windows = <DateTime>[];
   final exchanges = <({int code, DateTime since})>[];
@@ -105,10 +109,12 @@ class FakeBand implements BandLinkPort {
     int code,
     DateTime since, {
     required Duration timeLeft,
+    void Function(DateTime cursor)? onCursor,
   }) async {
     requested.add(code);
     windows.add(since);
     onFetch?.call(code);
+    roundCursors[code]?.forEach((cursor) => onCursor?.call(cursor));
     return (
       raw: Uint8List.fromList(bytesByCode[code] ?? bytes),
       expected: expectedByCode[code] ?? 0,
@@ -983,7 +989,8 @@ void main() {
         client: client,
         deviceMac: 'AA:BB',
         plan: plan,
-        onProgress: (finished, all) => progress.add((finished, all)),
+        onProgress: (finished, all, {double typeFraction = 0}) =>
+            progress.add((finished, all)),
       );
 
       expect(progress.first, (0, total));
@@ -1002,11 +1009,70 @@ void main() {
         client: client,
         deviceMac: null,
         plan: plan,
-        onProgress: (finished, total) => progress.add((finished, total)),
+        onProgress: (finished, total, {double typeFraction = 0}) =>
+            progress.add((finished, total)),
       );
 
       expect(progress.first, (0, 1));
       expect(progress.last, (1, 1));
+    });
+
+    test('rounds of one type report how far its window is covered', () async {
+      final start = DateTime.utc(2026, 1, 1);
+      final now = start.add(const Duration(days: 10));
+      final client = FakeBand(
+        roundCursors: {
+          0x01: [
+            start,
+            start.add(const Duration(days: 5)),
+            start.add(const Duration(days: 2)),
+            start.add(const Duration(days: 30)),
+          ],
+        },
+      );
+      final steps = <(int, double)>[];
+
+      await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: SyncWindowPlan(perTypeSince: {'0x01': start}, logLines: const []),
+        types: [strapRecordType(0x01)!],
+        now: () => now,
+        onProgress: (finished, total, {double typeFraction = 0}) =>
+            steps.add((finished, (finished + typeFraction) / total)),
+      );
+
+      // Start, four rounds (a cursor that goes back never lowers it, one past
+      // now stops at the end of the window), then the finished type.
+      expect(steps.map((step) => step.$2), [0, 0, 0.5, 0.5, 1, 1]);
+      expect(steps.map((step) => step.$1), [0, 0, 0, 0, 0, 1]);
+    });
+
+    test('the workout pair reports its cursor across both types', () async {
+      final start = DateTime.utc(2026, 1, 1);
+      final now = start.add(const Duration(days: 10));
+      final client = FakeBand();
+      final fractions = <double>[];
+
+      await fetchSession(
+        client: client,
+        deviceMac: null,
+        plan: SyncWindowPlan(
+          perTypeSince: {'0x05': start, '0x06': start},
+          logLines: const [],
+        ),
+        types: [strapRecordType(0x05)!, strapRecordType(0x06)!],
+        now: () => now,
+        onProgress: (finished, total, {double typeFraction = 0}) =>
+            fractions.add(typeFraction),
+      );
+
+      // Start, the first request at the window start, the second one second
+      // later, then the pair finished.
+      expect(fractions, hasLength(4));
+      expect(fractions[1], 0);
+      expect(fractions[2], inExclusiveRange(0, 0.001));
+      expect(fractions[3], 0);
     });
   });
 }

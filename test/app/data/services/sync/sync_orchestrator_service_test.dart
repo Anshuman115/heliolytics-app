@@ -75,6 +75,12 @@ class _FetchLink extends BandLink {
   bool fetched = false;
   void Function()? onClockWrite;
   void Function(int code)? onFetch;
+
+  /// Where each round of a type starts, as a share of its window up to
+  /// [roundClock]; [onRound] runs after each one is reported.
+  final Map<int, List<double>> roundShares = {};
+  DateTime Function()? roundClock;
+  void Function()? onRound;
   bool ready = true;
 
   @override
@@ -121,9 +127,14 @@ class _FetchLink extends BandLink {
     int code,
     DateTime since, {
     required Duration timeLeft,
+    void Function(DateTime cursor)? onCursor,
   }) async {
     sinceByCode[code] = since;
     onFetch?.call(code);
+    for (final share in roundShares[code] ?? const <double>[]) {
+      onCursor?.call(since.add(roundClock!().difference(since) * share));
+      onRound?.call();
+    }
     if (throwOn.contains(code)) throw StateError('code $code failed');
     fetched = true;
     return results[code] ?? _result(const []);
@@ -390,6 +401,23 @@ void main() {
     expect(fetchProgress.every((pct) => pct >= 0 && pct < 80), isTrue);
     expect(startedAtFetch, h.now);
     expect(uploadProgress, 80);
+  });
+
+  test('rounds inside a type move the fetch progress up to 80 at most', () async {
+    final h = await _harness();
+    final seen = <int>[];
+    h.session.onLink = (link) {
+      link.roundClock = () => h.now;
+      link.roundShares[0x01] = [0, 1, 0.25];
+      link.onRound = () => seen.add(h.service.run.value.progressPct);
+    };
+
+    await h.service.connect();
+
+    expect(seen, hasLength(3));
+    expect(seen[1], greaterThan(seen[0]), reason: 'a round moves the bar');
+    expect(seen[2], seen[1], reason: 'a cursor that goes back keeps the bar');
+    expect(seen.every((pct) => pct < 80), isTrue);
   });
 
   test('a missing endpoint list asks every type', () async {

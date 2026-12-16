@@ -754,11 +754,12 @@ class BandLink implements BandLinkPort {
     int code,
     DateTime since, {
     required Duration timeLeft,
+    void Function(DateTime cursor)? onCursor,
   }) {
     if (strapRecordType(code) == null) {
       throw ArgumentError.value(code, 'code', 'unknown type');
     }
-    return _fetch(code, since, timeout: timeLeft);
+    return _fetch(code, since, timeout: timeLeft, onCursor: onCursor);
   }
 
   /// Fetches one exchange of [code] at [since] for the workout pair job.
@@ -779,6 +780,7 @@ class BandLink implements BandLinkPort {
     DateTime since, {
     required Duration timeout,
     bool singleExchange = false,
+    void Function(DateTime cursor)? onCursor,
   }) {
     final f = _fetcher;
     if (f == null) {
@@ -789,6 +791,7 @@ class BandLink implements BandLinkPort {
       since,
       timeout: timeout,
       singleExchange: singleExchange,
+      onRound: onCursor,
     );
   }
 
