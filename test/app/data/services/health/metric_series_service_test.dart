@@ -547,6 +547,33 @@ void main() {
       expect(compare.hasOverlap, isTrue);
     });
 
+    test('a 404 for HRV and Recovery time reads the recovery fixture', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/compare?metrics=hrv%2CrecoveryTime&range=month',
+        (server) => server.reply(404, null),
+      );
+
+      final compare = await _service(mocked.dio, fixtures: _fixtures())
+          .fetchCompare(
+            metricA: 'hrv',
+            metricB: 'recoveryTime',
+            range: CompareRange.month,
+          );
+
+      expect(compare.metrics, ['hrv', 'recoveryTime']);
+      expect(compare.sharedDays, 30);
+      expect(compare.movedTogetherDays, 9);
+      expect(compare.link, CompareLink.some);
+      expect(compare.length, 30);
+      expect(
+        compare.series.where(
+          (day) => day.b == null && day.state == CompareDayState.mixed,
+        ),
+        hasLength(18),
+      );
+    });
+
     test('a server error is not replaced by the compare fixture', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
@@ -600,6 +627,7 @@ FixtureStore _fixtures() => FixtureStore(
 const _assets = [
   'assets/fixtures/routes/metrics-year-trend.json',
   'assets/fixtures/routes/compare.json',
+  'assets/fixtures/routes/compare-recovery-time.json',
 ];
 
 class _FailingBundle extends CachingAssetBundle {

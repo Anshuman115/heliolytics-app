@@ -23,6 +23,7 @@ void main() {
 
   screenCaptureTests('health-metrics/compare', {
     'overlaid': () => _screen(CompareFixture.overlaid()),
+    'recovery-time': () => _screen(CompareFixture.recoveryTime()),
     'picking-second-metric': () =>
         _screen(CompareFixture.overlaid(), picking: true),
     'no-overlap': () => _screen(CompareFixture.noOverlap()),

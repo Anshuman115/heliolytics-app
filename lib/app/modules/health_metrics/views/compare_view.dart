@@ -200,7 +200,9 @@ class CompareView extends GetView<CompareController> {
           : MetricChipSpec(
               label: link,
               icon: TdIcons.link,
-              tone: MetricChipTone.accent,
+              tone: controller.link == CompareLink.strong
+                  ? MetricChipTone.accent
+                  : MetricChipTone.well,
             ),
     );
   }

@@ -121,6 +121,38 @@ void main() {
     expect(find.text(CompareCopy.pickHeading), findsNothing);
   });
 
+  testWidgets(
+    'selecting Recovery time shows the count, some link and mixed rings',
+    (tester) async {
+      final fixture = CompareFixture.recoveryTime();
+      final controller = await _pump(tester, fixture);
+
+      await tester.tap(find.text('Sleep'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ComparePickerSheet),
+          matching: find.text('Recovery time'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.metricB.value, 'recoveryTime');
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('/30'), findsOneWidget);
+      expect(find.text(CompareCopy.linkSome), findsOneWidget);
+      expect(find.text(CompareCopy.legendName('recoveryTime')), findsOneWidget);
+      expect(find.text('HRV ms'), findsOneWidget);
+      expect(find.text('sometimes together'), findsOneWidget);
+      // 17 no-workout dots plus the legend key ring as Mixed.
+      final dots = tester.widgetList<TdDot>(find.byType(TdDot));
+      expect(
+        dots.where((dot) => dot.kind == DotKind.fair),
+        hasLength(18),
+      );
+    },
+  );
+
   testWidgets('the picker search hides the rows it does not match', (
     tester,
   ) async {

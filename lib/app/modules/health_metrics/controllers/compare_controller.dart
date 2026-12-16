@@ -100,6 +100,7 @@ class CompareController extends GetxController {
     'steps',
     'energy',
     'regularity',
+    'recoveryTime',
   ];
 
   /// The ids the compare route accepts, in picker order: the picker's

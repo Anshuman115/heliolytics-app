@@ -144,6 +144,10 @@ final Map<String, FixtureModel> fixtureModels = {
     fromJson: CompareSeries.fromJson,
     toJson: (model) => (model as CompareSeries).toJson(),
   ),
+  'routes/compare-recovery-time': (
+    fromJson: CompareSeries.fromJson,
+    toJson: (model) => (model as CompareSeries).toJson(),
+  ),
   'routes/check-ins': (
     fromJson: CheckIn.fromJson,
     toJson: (model) => (model as CheckIn).toJson(),

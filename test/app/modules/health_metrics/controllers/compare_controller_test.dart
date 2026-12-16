@@ -140,6 +140,7 @@ void main() {
         'steps',
         'energy',
         'regularity',
+        'recoveryTime',
       ]);
       expect(controller.pickerValue('sleepScore'), 78);
       expect(controller.pickerValue('restingHr'), 54);
@@ -176,6 +177,32 @@ void main() {
       () => fixture.metricSeries.fetchCompare(
         metricA: 'hrv',
         metricB: 'steps',
+        range: CompareRange.month,
+      ),
+    ).called(1);
+  });
+
+  test('picking Recovery time draws its count, link and mixed no-workout days', () async {
+    final fixture = CompareFixture.recoveryTime();
+    final controller = await _load(fixture);
+    controller.openPicker();
+
+    await controller.pickSecond('recoveryTime');
+
+    expect(controller.metricB.value, 'recoveryTime');
+    expect(controller.movedTogetherDays, 9);
+    expect(controller.sharedDays, 30);
+    expect(controller.link, CompareLink.some);
+    expect(controller.note, 'sometimes together');
+    final noWorkoutDays = controller.days.where(
+      (day) =>
+          day.b == null && day.state == CompareDayState.mixed,
+    );
+    expect(noWorkoutDays, hasLength(18));
+    verify(
+      () => fixture.metricSeries.fetchCompare(
+        metricA: 'hrv',
+        metricB: 'recoveryTime',
         range: CompareRange.month,
       ),
     ).called(1);
@@ -280,6 +307,7 @@ void main() {
       'steps',
       'energy',
       'regularity',
+      'recoveryTime',
     ]);
     expect(controller.pickerValue('sleepScore'), isNull);
     expect(controller.pickerValue('restingHr'), isNull);

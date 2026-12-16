@@ -3133,6 +3133,92 @@ CompareSeries openPencilCompareOfflineSeries() => CompareSeries(
   ],
 );
 
+/// HRV against Recovery time: 9 of 30 days moved together and the days
+/// without a workout have only HRV, so the server sends them mixed.
+CompareSeries openPencilCompareRecoverySeries() {
+  const hours = <int?>[
+    null,
+    18,
+    null,
+    22,
+    null,
+    null,
+    9,
+    null,
+    24,
+    null,
+    null,
+    20,
+    null,
+    26,
+    null,
+    null,
+    32,
+    null,
+    28,
+    null,
+    null,
+    21,
+    null,
+    27,
+    null,
+    11,
+    null,
+    19,
+    null,
+    null,
+  ];
+  return CompareSeries(
+    range: 'month',
+    metrics: const ['hrv', 'recoveryTime'],
+    sharedDays: 30,
+    movedTogetherDays: 9,
+    link: CompareLink.some,
+    series: [
+      for (var index = 0; index < 30; index++)
+        CompareDay(
+          dayKey: shiftDayKey(healthDayKey, index - 29),
+          a: _compareValue(44, 12, index),
+          b: hours[index]?.toDouble(),
+          state: _openPencilCompareRecoveryStates[index],
+        ),
+    ],
+  );
+}
+
+const List<CompareDayState> _openPencilCompareRecoveryStates = [
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.mixed,
+  CompareDayState.apart,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.mixed,
+  CompareDayState.apart,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.apart,
+  CompareDayState.mixed,
+  CompareDayState.together,
+  CompareDayState.mixed,
+  CompareDayState.mixed,
+];
+
 const List<CompareDayState> _openPencilCompareOfflineStates = [
   CompareDayState.together,
   CompareDayState.together,
@@ -3206,6 +3292,17 @@ class CompareFixture {
         note: note,
         noteSlot: CompareController.noOverlapSlot,
       );
+
+  /// HRV against Recovery time: a some link, 9 of 30 together and the
+  /// no-workout days mixed.
+  factory CompareFixture.recoveryTime({
+    String metricB = CompareController.defaultMetricB,
+  }) => CompareFixture._(
+    series: openPencilCompareRecoverySeries(),
+    metricB: metricB,
+    note: 'sometimes together',
+    noteSlot: CompareController.overlaidSlot,
+  );
 
   factory CompareFixture.failed() => CompareFixture._(failing: true);
 

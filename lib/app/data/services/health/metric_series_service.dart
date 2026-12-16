@@ -22,6 +22,10 @@ class MetricSeriesService extends ApiService {
   /// body.
   static const String compareFixture = 'compare';
 
+  /// Route fixture for the HRV and Recovery time pair, used only on a 404
+  /// without an error body.
+  static const String compareRecoveryFixture = 'compare-recovery-time';
+
   /// The days two metrics share and how often they moved together.
   Future<CompareSeries> fetchCompare({
     required String metricA,
@@ -29,10 +33,14 @@ class MetricSeriesService extends ApiService {
     required CompareRange range,
   }) async {
     const path = '/api/compare';
+    final fixture =
+        metricA == 'hrv' && metricB == 'recoveryTime'
+            ? compareRecoveryFixture
+            : compareFixture;
     final data = await getJsonObjectOrFixture(
       path,
       query: {'metrics': '$metricA,$metricB', 'range': range.wire},
-      fixture: compareFixture,
+      fixture: fixture,
     );
     return parseModel(path, () => CompareSeries.fromJson(data));
   }
