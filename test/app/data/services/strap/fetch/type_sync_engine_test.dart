@@ -182,20 +182,23 @@ void main() {
     test('a page that gives no later cursor is a normal stop', () {
       fakeAsync((async) {
         final engine = newEngine();
-        final fetched = _capture(_fetch(engine, 0x01, since));
+        final firstPage = _epochPayload([since], 6);
+        final fetched = _capture(_fetch(engine, 0x3A, since));
         engine.onControl(_startReply(expected: 1, start: since));
-        engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
-        engine.onControl(_completion(List.filled(12, 1)));
+        engine.onData(Uint8List.fromList([0, ...firstPage]));
+        engine.onControl(_completion(firstPage));
         async.elapse(_window);
         engine.onControl(_ackReply);
-        engine.onControl(_startReply(expected: 1, start: since));
-        engine.onData(Uint8List.fromList([0, 9, 9, 9, 9]));
-        engine.onControl(_completion([9, 9, 9, 9]));
+        final secondPage = List.filled(6, 0);
+        final next = since.add(const Duration(seconds: 1));
+        engine.onControl(_startReply(expected: 1, start: next));
+        engine.onData(Uint8List.fromList([0, ...secondPage]));
+        engine.onControl(_completion(secondPage));
         async.elapse(_window);
         async.flushMicrotasks();
         final result = fetched()!;
         expect(result.outcome, TypeFetchOutcome.complete);
-        expect(result.raw, [...List.filled(12, 1), 9, 9, 9, 9]);
+        expect(result.raw, [...firstPage, ...secondPage]);
         expect(result.roundSegments, hasLength(2));
       });
     });
@@ -294,7 +297,7 @@ void main() {
       ], code: 0x05);
       expect(r.outcome, TypeFetchOutcome.badPage);
       expect(r.raw, isEmpty);
-      expect(writes.last, [0x03, 0x09]);
+      expect(writes.last, [0x03, 0x06]);
     });
 
     test('a repeated index with different bytes is a bad page', () {
@@ -396,7 +399,7 @@ void main() {
         engine.onControl(_completion([1, 2]));
         async.elapse(_window);
         expect(fetched(), isNull);
-        expect(writes.last, [0x03, 0x09]);
+        expect(writes.last, [0x03, 0x08]);
         engine.onControl(_ackReply);
         expect(writes.last, [0x01, 0x0D, ...HuamiTime.fromDateTime(since)]);
         engine.onControl(_startReply(expected: 2, start: since));
@@ -454,7 +457,7 @@ void main() {
         final e = newEngine();
         _fetch(e.engine, 0x01, since);
         async.elapse(idle);
-        expect(e.writes, [startBytes(0x01, since), [0x03, 0x09]]);
+        expect(e.writes, [startBytes(0x01, since), [0x03, 0x32]]);
         e.engine.onControl(_ackReply);
         expect(e.writes.last, startBytes(0x01, since));
       });
@@ -492,7 +495,7 @@ void main() {
         e.engine.onControl(_startReply(expected: 3, start: since));
         e.engine.onData(Uint8List.fromList([0, 1]));
         async.elapse(const Duration(seconds: 21));
-        expect(e.writes.last, [0x03, 0x09]);
+        expect(e.writes.last, [0x03, 0x32]);
         e.engine.onControl(_ackReply);
         expect(e.writes.last, startBytes(0x0D, since));
       });
@@ -628,6 +631,7 @@ void main() {
         async.elapse(const Duration(seconds: 30));
         expect(fetched()?.outcome, TypeFetchOutcome.timedOut);
         expect(e.writes.where((w) => w[0] == 0x01), hasLength(1));
+        expect(e.writes.last, [0x03, 0x32]);
       });
     });
   });
@@ -665,7 +669,7 @@ void main() {
       e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
       e.engine.onControl(_completion(List.filled(12, 1)));
       async.elapse(_window);
-      expect(e.writes.last, [0x03, 0x09]);
+      expect(e.writes.last, [0x03, 0x01]);
       return e;
     }
 
@@ -721,7 +725,7 @@ void main() {
         async.elapse(_window);
 
         expect(fetched()?.outcome, TypeFetchOutcome.complete);
-        expect(e.writes.last, [0x03, 0x09]);
+        expect(e.writes.last, [0x03, 0x01]);
         async.elapse(idle);
         expect(e.writes.where((w) => w[0] == 0x01), hasLength(1));
       });
@@ -763,7 +767,7 @@ void main() {
       expect(result.raw, isEmpty);
       expect(e.writes, [
         startBytes(0x01, since),
-        [0x03, 0x09],
+        [0x03, 0x04],
       ]);
       expect(
         e.logs,
@@ -808,7 +812,7 @@ void main() {
       );
     });
 
-    test('a non-advancing header is logged and the page still transfers', () {
+    test('a non-advancing header stops the type as cyclic', () {
       fakeAsync((async) {
         final e = newEngine();
         final fetched = _capture(_fetch(e.engine, 0x01, since));
@@ -833,13 +837,14 @@ void main() {
             '${previousTime.toIso8601String()})',
           ),
         );
-        e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
-        e.engine.onControl(_completion(List.filled(12, 1)));
-        async.elapse(_window);
+        async.flushMicrotasks();
 
         final result = fetched()!;
-        expect(result.outcome, TypeFetchOutcome.complete);
-        expect(result.raw, hasLength(24));
+        expect(result.outcome, TypeFetchOutcome.cyclic);
+        expect(result.raw, hasLength(12));
+        expect(result.roundSegments, hasLength(1));
+        expect(e.writes.where((w) => w[0] == 0x02), hasLength(1));
+        expect(e.writes.last, [0x03, 0x04]);
       });
     });
 
@@ -973,7 +978,7 @@ void main() {
         );
         expect(e.writes.where((w) => w[0] != 0x02), [
           _startBytes(0x05, trackId),
-          [0x03, 0x09],
+          [0x03, 0x01],
           _startBytes(0x05, trackId.add(const Duration(seconds: 1))),
         ]);
         expect(
@@ -1175,7 +1180,7 @@ void main() {
       final start = [0x01, 0x0D, ...HuamiTime.fromDateTime(since)];
       expect(r.writes.where((w) => w[0] != 0x02).take(3), [
         start,
-        [0x03, 0x09],
+        [0x03, 0x0D],
         start,
       ]);
       expect(r.logs.any((l) => l.startsWith('  inflate failed')), isTrue);
@@ -1291,7 +1296,7 @@ void main() {
             '  failed exchange 1 of 3: crc mismatch got=$crc exp=${crc - 1}',
           ),
         );
-        expect(writes.last, [0x03, 0x09]);
+        expect(writes.last, [0x03, 0x08]);
         engine.onControl(_ackReply);
         expect(writes.last, [0x01, 0x0D, ...HuamiTime.fromDateTime(since)]);
         engine.onControl(_startReply(expected: 1, start: since));
@@ -1460,7 +1465,7 @@ void main() {
         expect(result.roundStart, isNull);
         expect(writes, [
           [0x01, code, ...HuamiTime.fromDateTime(since)],
-          [0x03, 0x09],
+          [0x03, 0x01],
         ]);
       },
     );
@@ -1938,7 +1943,11 @@ void main() {
     test('a payload the START size does not divide is badPage', () {
       fakeAsync((async) {
         final logs = <String>[];
-        final engine = TypeSyncEngine((_) async {}, log: logs.add);
+        final writes = <List<int>>[];
+        final engine = TypeSyncEngine(
+          (b) async => writes.add(List.of(b)),
+          log: logs.add,
+        );
         final fetched = _capture(_fetch(engine, 0x46, since));
         engine.onControl(_startReply(expected: 4, start: since));
         engine.onData(Uint8List.fromList([0, ...List.filled(6, 1)]));
@@ -1953,6 +1962,7 @@ void main() {
             '  bad page: START size 4 does not divide payload 6',
           ),
         );
+        expect(writes.last, [0x03, 0x0E]);
       });
     });
 
