@@ -28,7 +28,7 @@ class StrapBatteryHero extends StatelessWidget {
     final colors = context.td;
     final state = controller.state;
     final level = controller.batteryPercent.value;
-    final shape = switch (state) {
+    final drawn = switch (state) {
       StrapPageState.disconnected ||
       StrapPageState.statusUnavailable => _HeroShape.dense,
       StrapPageState.batteryUnknown => _HeroShape.unknown,
@@ -44,6 +44,14 @@ class StrapBatteryHero extends StatelessWidget {
       _ when controller.kindsHero => _HeroShape.compact,
       _ => _HeroShape.full,
     };
+    // No level to draw, as on the first frame before the saved one is read,
+    // is the word OpenPencil draws small: at the 86 or 76 px of a number it
+    // is wider than the card.
+    final shape =
+        level == null &&
+            (drawn == _HeroShape.full || drawn == _HeroShape.compact)
+        ? _HeroShape.unknown
+        : drawn;
     final snug = shape == _HeroShape.dense || shape == _HeroShape.compact;
     final kindsHero = controller.kindsHero;
     final kinds = controller.kinds;

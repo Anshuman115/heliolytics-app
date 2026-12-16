@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -488,6 +487,27 @@ void main() {
       expect(find.text(StrapCopy.reReads), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'no level read yet draws the word at its own size, inside the card',
+    (tester) async {
+      // The first frame of a connected strap: the settings are being read and
+      // no saved level has been read, so the hero is not the battery-unknown
+      // page state.
+      await _pump(
+        tester,
+        StrapFixture(
+          initialBattery: null,
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 1)),
+          healthState: healthPhase(StrapHealthConfigPhase.loading),
+        ),
+        size: const Size(393, 852),
+      );
+
+      expect(find.text('Unknown'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('the all-day toggle saves the flipped choice', (tester) async {
     final fixture = _connected();
