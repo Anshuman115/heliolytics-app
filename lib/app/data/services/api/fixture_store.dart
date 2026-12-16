@@ -40,7 +40,9 @@ class FixtureMissingError extends Error {
 }
 
 /// Loads the bundled JSON fixtures that stand in for routes the server does
-/// not serve yet.
+/// not serve yet. Routes the server now serves live in `assets/fixtures/live/`,
+/// which is not bundled: going live is
+/// `git mv assets/fixtures/routes/x.json assets/fixtures/live/x.json`.
 class FixtureStore {
   FixtureStore({AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
 

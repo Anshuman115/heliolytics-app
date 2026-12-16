@@ -81,9 +81,7 @@ void main() {
   ) async {
     final served = WearSegmentsDay.fromJson(
       jsonDecode(
-            File(
-              'test/contract_fixtures/live/wear-segments.json',
-            ).readAsStringSync(),
+            File('assets/fixtures/live/wear-segments.json').readAsStringSync(),
           )
           as Map<String, dynamic>,
     );
@@ -107,7 +105,9 @@ void main() {
   testWidgets('off wrist shows the find banner', (tester) async {
     await _pump(
       tester,
-      StrapWearFixture(today: openPencilToday(wornMin: 800, segments: _offSegments)),
+      StrapWearFixture(
+        today: openPencilToday(wornMin: 800, segments: _offSegments),
+      ),
     );
     expect(find.text('Off wrist'), findsOneWidget);
     expect(find.text('Strap is off'), findsOneWidget);
@@ -179,7 +179,9 @@ void main() {
   testWidgets('no data draws no worn text', (tester) async {
     await _pump(
       tester,
-      StrapWearFixture(today: openPencilToday(wornMin: null, segments: const [])),
+      StrapWearFixture(
+        today: openPencilToday(wornMin: null, segments: const []),
+      ),
     );
     expect(find.text('No data'), findsOneWidget);
     expect(find.text('Part day'), findsNothing);

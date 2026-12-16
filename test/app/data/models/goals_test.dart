@@ -11,9 +11,7 @@ void main() {
 
     setUp(() {
       json =
-          jsonDecode(
-                File('test/contract_fixtures/live/goals.json').readAsStringSync(),
-              )
+          jsonDecode(File('assets/fixtures/live/goals.json').readAsStringSync())
               as Map<String, dynamic>;
     });
 

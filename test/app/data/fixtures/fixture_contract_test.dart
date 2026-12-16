@@ -5,48 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fixture_models.dart';
 
-const _areas = ['routes', 'capabilities'];
+const _areas = ['routes', 'capabilities', 'live'];
 
-/// Test-only JSON for routes the server now serves. It pins the live shape
-/// and has no copy under `assets/fixtures`.
-const _liveArea = 'live';
 const _emptySuffix = '.empty.json';
 
 void main() {
-  test('assets/fixtures and test/contract_fixtures mirror each other', () {
-    for (final area in _areas) {
-      final sourceFiles = _jsonFiles(Directory('assets/fixtures/$area'));
-      final copyFiles = _jsonFiles(Directory('test/contract_fixtures/$area'));
-      final names = {...sourceFiles.keys, ...copyFiles.keys};
-
-      for (final name in names) {
-        final source = sourceFiles[name];
-        final copy = copyFiles[name];
-        expect(
-          source,
-          isNotNull,
-          reason:
-              'test/contract_fixtures/$area/$name has no copy under '
-              'assets/fixtures/$area',
-        );
-        expect(
-          copy,
-          isNotNull,
-          reason:
-              'assets/fixtures/$area/$name has no copy under '
-              'test/contract_fixtures/$area',
-        );
-        expect(
-          copy!.readAsBytesSync(),
-          source!.readAsBytesSync(),
-          reason:
-              '$area/$name differs between assets/fixtures and '
-              'test/contract_fixtures',
-        );
-      }
-    }
-  });
-
   test('every contract fixture has a model entry', () {
     for (final file in _contractFixtures()) {
       final key = _modelKey(file);
@@ -158,8 +121,8 @@ Map<String, File> _jsonFiles(Directory directory) {
 }
 
 List<File> _contractFixtures() => [
-  for (final area in [..._areas, _liveArea])
-    ..._jsonFiles(Directory('test/contract_fixtures/$area')).values,
+  for (final area in _areas)
+    ..._jsonFiles(Directory('assets/fixtures/$area')).values,
 ];
 
 /// `routes/daily-metrics` for both `daily-metrics.json` and
