@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_ruler.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
@@ -464,5 +465,24 @@ void main() {
       await controller.start();
       expect(fixture.harness!.savedSetup!.mindTimeSec, 900);
     });
+  });
+
+  testWidgets('goal heroes draw no pencil', (tester) async {
+    final fixtures = [
+      ReadyScreenFixture.distance(),
+      ReadyScreenFixture.time(),
+      ReadyScreenFixture.zone(),
+      ReadyScreenFixture.intervals(),
+      ReadyScreenFixture.strength(),
+      ReadyScreenFixture.hiitTimed(),
+      ReadyScreenFixture.hiitEveryMinute(),
+      ReadyScreenFixture.game(),
+      ReadyScreenFixture.mind(),
+    ];
+    for (final fixture in fixtures) {
+      await _pump(tester, fixture);
+      expect(find.byIcon(TdIcons.pencil), findsNothing);
+      resetGetx();
+    }
   });
 }
