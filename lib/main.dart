@@ -11,6 +11,8 @@ import 'package:heliolytics/app/data/services/storage/badge_seen_storage.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
 import 'package:heliolytics/app/data/services/storage/feedback_pending_storage.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
+import 'package:heliolytics/app/data/services/storage/settings_migration.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
@@ -111,9 +113,13 @@ Future<void> main() async {
     permanent: true,
   );
 
+  // Secrets (strap key and address) stay in secure storage; every other
+  // setting loads once here and is then read without waiting.
   final store = SecureKeyStore();
+  final settings = await SettingsStore.open();
+  await moveSettingsOutOfSecureStorage(secure: store.fss, settings: settings);
   final apiConfig = _buildApiConfig();
-  final auth = AuthKeyStorage(store: store);
+  final auth = AuthKeyStorage(store: store, settings: settings);
 
   final band = BandSessionService(
     session: BandSession(),
@@ -121,7 +127,7 @@ Future<void> main() async {
     radio: const PlatformBandRadio(),
     scanner: const PlatformBandScanner(),
   );
-  final userProfile = UserProfileStorage(store);
+  final userProfile = UserProfileStorage(settings);
   Get.put(
     SetupStateService(
       profiles: userProfile,
@@ -136,9 +142,9 @@ Future<void> main() async {
   Get.put(
     BandAlertsService(
       band: band,
-      prefs: BandAlertsPrefsStorage(store),
-      appPatterns: BandAlertsAppPatterns(BandAlertsAppPatternsStorage(store)),
-      callPattern: BandAlertsCallPattern(BandAlertsCallPatternStorage(store)),
+      prefs: BandAlertsPrefsStorage(settings),
+      appPatterns: BandAlertsAppPatterns(BandAlertsAppPatternsStorage(settings)),
+      callPattern: BandAlertsCallPattern(BandAlertsCallPatternStorage(settings)),
     ),
     permanent: true,
   );
@@ -146,7 +152,7 @@ Future<void> main() async {
   final strapHealthConfig = Get.put(
     StrapHealthConfigService(
       band: band,
-      preferences: StrapHealthPreferencesStorage(store),
+      preferences: StrapHealthPreferencesStorage(settings),
     ),
     permanent: true,
   );
@@ -184,10 +190,10 @@ Future<void> main() async {
   Get.put(StrapRestartService(apiConfig), permanent: true);
   Get.put(PhoneSettingsService(), permanent: true);
   Get.put(StrapHrAlertsService(apiConfig), permanent: true);
-  Get.put(await AfMonitoringService(store, band).init(), permanent: true);
+  Get.put(AfMonitoringService(settings, band), permanent: true);
   Get.put(StrapOffBodyService(apiConfig), permanent: true);
   Get.put(
-    PhoneAlertOptionsService(Get.find<ApiService>(), store),
+    PhoneAlertOptionsService(Get.find<ApiService>(), settings),
     permanent: true,
   );
   Get.put(DailyMetricsService(apiConfig), permanent: true);
@@ -247,18 +253,18 @@ Future<void> main() async {
   unawaited(profileService.uploadPhoneProfile());
   Get.put(userProfile, permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
-  Get.put(SportHistoryStorage(store), permanent: true);
-  Get.put(WorkoutSetupStorage(store), permanent: true);
-  Get.put(await WindDownReminderStorage(store).init(), permanent: true);
-  Get.put(await BackupSettingsStorage(store).init(), permanent: true);
-  Get.put(await WakeBuzzStorage(store).init(), permanent: true);
-  Get.put(await TodayLayoutStorage(store).init(), permanent: true);
-  Get.put(await UpdateCheckStorage(store).init(), permanent: true);
-  Get.put(await CheckInPendingStorage(store).init(), permanent: true);
-  Get.put(await FeedbackPendingStorage(store).init(), permanent: true);
-  Get.put(await BadgeSeenStorage(store).init(), permanent: true);
-  Get.put(await ThemeService(store).init(), permanent: true);
-  Get.put(await NumberStyleStorage(store).init(), permanent: true);
+  Get.put(SportHistoryStorage(settings), permanent: true);
+  Get.put(WorkoutSetupStorage(settings), permanent: true);
+  Get.put(WindDownReminderStorage(settings), permanent: true);
+  Get.put(BackupSettingsStorage(settings), permanent: true);
+  Get.put(WakeBuzzStorage(settings), permanent: true);
+  Get.put(TodayLayoutStorage(settings), permanent: true);
+  Get.put(UpdateCheckStorage(settings), permanent: true);
+  Get.put(CheckInPendingStorage(settings), permanent: true);
+  Get.put(FeedbackPendingStorage(settings), permanent: true);
+  Get.put(BadgeSeenStorage(settings), permanent: true);
+  Get.put(ThemeService(settings), permanent: true);
+  Get.put(NumberStyleStorage(settings), permanent: true);
   Get.put(auth, permanent: true);
   Get.put<SetupPermissions>(const PlatformSetupPermissions(), permanent: true);
   Get.put<NotificationPermission>(

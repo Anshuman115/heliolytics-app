@@ -1,18 +1,18 @@
 import 'dart:convert';
 
 import 'package:heliolytics/app/core/logging/app_logger.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 
 const String bandAlertsAppPatternsKey = 'band_alerts_app_patterns';
 
 class BandAlertsAppPatternsStorage {
-  final AuthKeyStore _store;
+  final SettingsStore _store;
   BandAlertsAppPatternsStorage(this._store);
 
   /// Entries that are not valid patterns are skipped.
   Future<Map<String, VibrationPattern>> load() async {
-    final raw = await _store.read(bandAlertsAppPatternsKey);
+    final raw = _store.getString(bandAlertsAppPatternsKey);
     if (raw == null || raw.isEmpty) return {};
     try {
       final decoded = jsonDecode(raw);
@@ -37,6 +37,6 @@ class BandAlertsAppPatternsStorage {
   Future<void> save(Map<String, VibrationPattern> patterns) async {
     final keys = patterns.keys.toList()..sort();
     final out = {for (final k in keys) k: patterns[k]!.onOffMs};
-    await _store.write(bandAlertsAppPatternsKey, jsonEncode(out));
+    await _store.set(bandAlertsAppPatternsKey, jsonEncode(out));
   }
 }

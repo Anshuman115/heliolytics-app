@@ -5,6 +5,7 @@ import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 
+import 'memory_settings.dart';
 import 'memory_store.dart';
 
 class _MockBand extends Mock implements BandSessionService {}
@@ -20,8 +21,8 @@ SetupStateService setupStateFor({
   AuthKeyStorage? auth,
   BandSessionService? band,
 }) => SetupStateService(
-  profiles: profiles ?? UserProfileStorage(MemoryStore()),
-  auth: auth ?? AuthKeyStorage(store: MemoryStore()),
+  profiles: profiles ?? UserProfileStorage(testSettings),
+  auth: auth ?? AuthKeyStorage(store: MemoryStore(), settings: testSettings),
   band: band ?? _MockBand(),
   onboardingDone: onboardingDone,
   hasKey: hasKey,

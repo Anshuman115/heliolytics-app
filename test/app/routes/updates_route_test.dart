@@ -21,7 +21,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 import '../modules/updates/updates_test_support.dart';
 import '../../support/getx_test_helpers.dart';
 import '../../support/setup_state_support.dart';
-import '../../support/memory_store.dart';
+import '../../support/memory_settings.dart';
 
 /// Gives a mocked service the lifecycle callbacks Get calls when it deletes
 /// the registration.
@@ -67,7 +67,7 @@ void main() {
     Get.put<ReleaseService>(releases);
     Get.put<AppUpdateCapabilitiesService>(capabilities);
     Get.put<AppVersionService>(installedVersion());
-    Get.put<UpdateCheckStorage>(UpdateCheckStorage(MemoryStore()));
+    Get.put<UpdateCheckStorage>(UpdateCheckStorage(testSettings));
     Get.put<ConnectivityState>(ConnectivityState());
     Get.put<WorkoutRecorderService>(recorder);
 

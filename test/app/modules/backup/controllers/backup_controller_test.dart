@@ -20,6 +20,7 @@ import 'package:heliolytics/app/modules/backup/controllers/backup_controller.dar
 import 'package:heliolytics/app/modules/backup/views/backup_copy.dart';
 
 import '../backup_test_support.dart';
+import '../../../../support/memory_settings.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -28,7 +29,7 @@ void main() {
   late MockImportService imports;
   late MockBackupCapabilities capabilities;
   late ConnectivityState connectivity;
-  late RecordingKeyStore store;
+  late RecordingSettingsPlatform store;
   late BackupSettingsStorage settings;
 
   setUpAll(() {
@@ -40,9 +41,8 @@ void main() {
     imports = MockImportService();
     capabilities = MockBackupCapabilities();
     connectivity = ConnectivityState();
-    store = RecordingKeyStore();
-    settings = BackupSettingsStorage(store);
-    await settings.init();
+    store = RecordingSettingsPlatform();
+    settings = BackupSettingsStorage(await openRecordingSettings(store));
     stubBackupServices(
       exports: exports,
       imports: imports,
@@ -377,7 +377,10 @@ void main() {
       expect(controller.starting.value, isTrue);
       expect(controller.pageState, BackupPageState.running);
       expect(settings.jobId.value, isNull);
-      expect(store.values.containsKey(BackupSettingsStorage.jobIdKey), isFalse);
+      expect(
+        store.log.contains('write:${BackupSettingsStorage.jobIdKey}'),
+        isFalse,
+      );
 
       pending.complete(backupJob(id: 'exp_09', state: ExportState.running));
       await starting;

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wake_buzz_controller.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wake_buzz_view.dart';
@@ -101,6 +102,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.enabled.value, isTrue);
-    expect(fixture.store.data['wake_buzz'], '1');
+    expect(fixture.store.getBool(WakeBuzzStorage.storageKey), isTrue);
   });
 }

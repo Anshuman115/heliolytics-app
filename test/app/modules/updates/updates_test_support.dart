@@ -12,7 +12,7 @@ import 'package:heliolytics/app/data/services/storage/update_check_storage.dart'
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/modules/updates/controllers/updates_controller.dart';
 
-import '../../../support/memory_store.dart';
+import '../../../support/memory_settings.dart';
 
 class MockReleaseService extends Mock implements ReleaseService {}
 
@@ -25,9 +25,8 @@ class MockWorkoutRecorder extends Mock implements WorkoutRecorderService {}
 AppVersionService installedVersion([String version = '1.0.2']) =>
     AppVersionService()..version.value = version;
 
-/// A storage over an in-memory key store, read once.
-Future<UpdateCheckStorage> updateStorage([MemoryStore? store]) =>
-    UpdateCheckStorage(store ?? MemoryStore()).init();
+/// A storage over the in-memory settings store.
+UpdateCheckStorage updateStorage() => UpdateCheckStorage(testSettings);
 
 AppRelease release({
   String version = '1.1.0',

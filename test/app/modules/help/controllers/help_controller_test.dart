@@ -11,11 +11,11 @@ import 'package:heliolytics/app/data/services/storage/feedback_pending_storage.d
 import 'package:heliolytics/app/modules/help/controllers/help_controller.dart';
 
 import '../help_test_support.dart';
+import '../../../../support/memory_settings.dart';
 
 void main() {
   late MockFeedbackService feedback;
   late FakeLogLines logStore;
-  late RecordingKeyStore store;
   late FeedbackPendingStorage pending;
   late ConnectivityState connectivity;
 
@@ -26,9 +26,7 @@ void main() {
   setUp(() async {
     feedback = MockFeedbackService();
     logStore = FakeLogLines();
-    store = RecordingKeyStore();
-    pending = FeedbackPendingStorage(store);
-    await pending.init();
+    pending = FeedbackPendingStorage(testSettings);
     connectivity = ConnectivityState();
     when(() => feedback.submit(any())).thenAnswer((_) async => receivedReply());
   });
@@ -136,7 +134,7 @@ void main() {
 
       final pendingAtSend = <Map<String, dynamic>?>[];
       when(() => feedback.submit(any())).thenAnswer((_) async {
-        pendingAtSend.add(store.pendingJson());
+        pendingAtSend.add(pendingNoteJson());
         return receivedReply();
       });
 

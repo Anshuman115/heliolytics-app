@@ -9,7 +9,7 @@ import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.dart';
 
 import '../../../../support/memory_asset_bundle.dart';
-import '../../../../support/memory_store.dart';
+import '../../../../support/memory_settings.dart';
 import '../../../../support/test_api_config.dart';
 
 const _fixture = 'assets/fixtures/capabilities/strap-phone-alert-options.json';
@@ -24,7 +24,7 @@ String _readFixture() {
 
 void main() {
   test('reads the capability defaults', () async {
-    final service = PhoneAlertOptionsService(_api(), MemoryStore());
+    final service = PhoneAlertOptionsService(_api(), testSettings);
 
     final options = await service.load();
 
@@ -38,8 +38,7 @@ void main() {
   });
 
   test('a saved choice is laid over the defaults', () async {
-    final store = MemoryStore();
-    final service = PhoneAlertOptionsService(_api(), store);
+    final service = PhoneAlertOptionsService(_api(), testSettings);
 
     await service.save(
       const PhoneAlertOptions(
@@ -57,8 +56,10 @@ void main() {
   });
 
   test('unreadable saved json falls back to the defaults', () async {
-    final store = MemoryStore()..data['heliolytics.phone_alert_options'] = '{';
-    final service = PhoneAlertOptionsService(_api(), store);
+    final service = PhoneAlertOptionsService(
+      _api(),
+      await openMemorySettings({PhoneAlertOptionsService.savedKey: '{'}),
+    );
 
     final options = await service.load();
 

@@ -7,9 +7,10 @@ import 'package:heliolytics/app/data/models/feedback.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/app/feedback_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/storage/feedback_pending_storage.dart';
 import 'package:heliolytics/app/modules/help/controllers/help_controller.dart';
+
+import '../../../support/memory_settings.dart';
 
 class MockFeedbackService extends Mock implements FeedbackService {}
 
@@ -20,26 +21,11 @@ class FakeLogLines {
   Future<List<String>> readAllLines() async => lines;
 }
 
-/// An in-memory key store, so a test sees exactly what the pending note
-/// storage kept.
-class RecordingKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  /// The stored note as JSON, for order checks against the send.
-  Map<String, dynamic>? pendingJson() {
-    final raw = values[FeedbackPendingStorage.storageKey];
-    if (raw == null) return null;
-    return Map<String, dynamic>.from(jsonDecode(raw) as Map);
-  }
+/// The stored pending note as JSON, for order checks against the send.
+Map<String, dynamic>? pendingNoteJson() {
+  final raw = testSettings.getString(FeedbackPendingStorage.storageKey);
+  if (raw == null) return null;
+  return Map<String, dynamic>.from(jsonDecode(raw) as Map);
 }
 
 /// A controller over the mocks with the version the About row would show.

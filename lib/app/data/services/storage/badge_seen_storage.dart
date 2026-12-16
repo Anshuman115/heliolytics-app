@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
 /// The newest badge time the owner has already seen: one UTC instant kept on
 /// the phone.
@@ -11,27 +11,18 @@ import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 class BadgeSeenStorage extends GetxService {
   BadgeSeenStorage(this._store);
 
-  final AuthKeyStore _store;
+  final SettingsStore _store;
 
   static const String storageKey = 'badges_last_seen';
 
-  /// Reads the stored instant, dropping an entry that cannot be parsed.
-  Future<BadgeSeenStorage> init() async {
-    final seen = await read();
-    if (seen == null && await _store.read(storageKey) != null) {
-      await _store.delete(storageKey);
-    }
-    return this;
-  }
-
   /// The stored instant in UTC, or null when there is none.
   Future<DateTime?> read() async {
-    final raw = await _store.read(storageKey);
+    final raw = _store.getString(storageKey);
     if (raw == null) return null;
     return DateTime.tryParse(raw)?.toUtc();
   }
 
   /// Keeps [at] as the newest seen badge time.
   Future<void> save(DateTime at) =>
-      _store.write(storageKey, at.toUtc().toIso8601String());
+      _store.set(storageKey, at.toUtc().toIso8601String());
 }

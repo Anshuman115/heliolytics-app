@@ -18,6 +18,7 @@ import 'health_config/health_config_service_test.dart'
     show FakeHealthPort, response;
 import '../../../../support/fake_band_radio.dart';
 import '../../../../support/memory_store.dart';
+import '../../../../support/memory_settings.dart';
 
 class HealthBandLink extends BandLink {
   final FakeHealthPort port;
@@ -90,10 +91,10 @@ Future<(Harness, AuthKeyStorage, StrapHealthPreferencesStorage)> harness(
   TestBandSession session,
 ) async {
   final memory = MemoryStore();
-  final auth = AuthKeyStorage(store: memory);
+  final auth = AuthKeyStorage(store: memory, settings: testSettings);
   await auth.save('0102030405060708090a0b0c0d0e0f10');
   await auth.saveMac('AA:BB:CC:DD:EE:FF');
-  final preferences = StrapHealthPreferencesStorage(memory);
+  final preferences = StrapHealthPreferencesStorage(testSettings);
   final band = BandSessionService(
     session: session,
     auth: auth,

@@ -21,6 +21,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 
+import '../../../../support/memory_settings.dart';
 import '../../../../support/memory_store.dart';
 import '../../../../support/fake_band_radio.dart';
 import '../../../../support/fake_band_scanner.dart';
@@ -129,7 +130,7 @@ class _FakeInit extends BandAlertsInitService {
 }
 
 class _Rig {
-  final store = MemoryStore();
+  final store = testSettings;
   final permissions = _FakePermissions();
   final init = _FakeInit();
   final session = _FakeSession();
@@ -144,7 +145,10 @@ class _Rig {
     bool connected = true,
   }) async {
     final rig = _Rig();
-    final auth = AuthKeyStorage(store: MemoryStore());
+    final auth = AuthKeyStorage(
+      store: MemoryStore(),
+      settings: testSettings,
+    );
     await auth.save('0102030405060708090a0b0c0d0e0f10');
     await auth.saveMac('AA:BB:CC:DD:EE:FF');
     rig.band = BandSessionService(
@@ -153,11 +157,11 @@ class _Rig {
       radio: FakeBandRadio(),
       scanner: FakeBandScanner(),
     );
-    if (enabled) rig.store.data[bandAlertsEnabledKey] = '1';
+    if (enabled) await rig.store.set(bandAlertsEnabledKey, true);
     if (allowlist) {
-      rig.store.data[bandAlertsAllowlistKey] = jsonEncode(['com.whatsapp']);
+      await rig.store.set(bandAlertsAllowlistKey, jsonEncode(['com.whatsapp']));
     }
-    if (callsOnly) rig.store.data[bandAlertsCallsOnlyKey] = '1';
+    if (callsOnly) await rig.store.set(bandAlertsCallsOnlyKey, true);
     rig.session.failure = connected ? null : BandFailure.unreachable;
     rig.service = BandAlertsService(
       band: rig.band,
@@ -180,7 +184,7 @@ class _Rig {
 
   BandAlertsState get state => service.alerts.value;
   BandSessionOp get activeOp => band.snapshot.value.activeOp;
-  String? get enabledStored => store.data[bandAlertsEnabledKey];
+  bool? get enabledStored => store.getBool(bandAlertsEnabledKey);
 }
 
 void main() {
@@ -245,7 +249,7 @@ void main() {
 
   group('BandAlertsAppPatterns', () {
     test('loads on first use, not on construction', () async {
-      final store = MemoryStore();
+      final store = testSettings;
       await BandAlertsAppPatternsStorage(store).save({'com.whatsapp': saved});
 
       final patterns = BandAlertsAppPatterns(
@@ -267,7 +271,7 @@ void main() {
     });
 
     test('setPattern persists and the map is unmodifiable', () async {
-      final store = MemoryStore();
+      final store = testSettings;
       final patterns = BandAlertsAppPatterns(
         BandAlertsAppPatternsStorage(store),
       );
@@ -285,7 +289,7 @@ void main() {
 
   group('BandAlertsCallPattern', () {
     test('loads on first use, not on construction', () async {
-      final store = MemoryStore();
+      final store = testSettings;
       await BandAlertsCallPatternStorage(store).save(saved);
 
       final call = BandAlertsCallPattern(BandAlertsCallPatternStorage(store));
@@ -298,7 +302,7 @@ void main() {
     });
 
     test('setPattern persists and updates the value', () async {
-      final store = MemoryStore();
+      final store = testSettings;
       final call = BandAlertsCallPattern(BandAlertsCallPatternStorage(store));
       call.start();
       await settle();
@@ -357,7 +361,7 @@ void main() {
       rig.service.start();
       await settle();
       expect(rig.state.config.enabled, isTrue);
-      expect(rig.enabledStored, '1');
+      expect(rig.enabledStored, isTrue);
       expect(rig.state.runtime, BandAlertsRuntime.actionNeeded);
       expect(rig.activeOp, BandSessionOp.none);
       expect(rig.init.runs, isEmpty);
@@ -370,7 +374,7 @@ void main() {
       );
       expect(await rig.service.setEnabled(true), isFalse);
       expect(rig.state.config.enabled, isTrue);
-      expect(rig.enabledStored, '1');
+      expect(rig.enabledStored, isTrue);
       expect(rig.state.runtime, BandAlertsRuntime.actionNeeded);
       expect(rig.init.runs, isEmpty);
     });
@@ -383,7 +387,7 @@ void main() {
       );
       rig.service.start();
       await settle();
-      expect(rig.enabledStored, '1');
+      expect(rig.enabledStored, isTrue);
       expect(rig.state.config.enabled, isTrue);
       expect(rig.state.runtime, BandAlertsRuntime.waitingForStrap);
       expect(
@@ -397,7 +401,7 @@ void main() {
     test('turns on and off', () async {
       final rig = await _Rig.create(allowlist: false, callsOnly: true);
       expect(await rig.service.setEnabled(true), isTrue);
-      expect(rig.enabledStored, '1');
+      expect(rig.enabledStored, isTrue);
       expect(
         rig.state.lastForwardStatus,
         'Ready — add apps to allowlist for message alerts',
@@ -406,7 +410,7 @@ void main() {
       expect(await rig.service.setEnabled(false), isTrue);
       expect(rig.activeOp, BandSessionOp.none);
       expect(calls.last, 'stopForegroundService');
-      expect(rig.enabledStored, '0');
+      expect(rig.enabledStored, isFalse);
       expect(rig.state.errorMessage, isNull);
     });
 
@@ -416,7 +420,7 @@ void main() {
       expect(await rig.service.setEnabled(true), isFalse);
       expect(rig.state.runtime, BandAlertsRuntime.busy);
       expect(rig.state.errorMessage, 'Strap busy (sync)');
-      expect(rig.enabledStored, '1');
+      expect(rig.enabledStored, isTrue);
       expect(rig.init.runs, isEmpty);
       expect(rig.activeOp, BandSessionOp.sync);
 
@@ -436,7 +440,7 @@ void main() {
         'Strap setup failed — close Zepp if open, then retry',
       );
       expect(rig.state.runtime, BandAlertsRuntime.actionNeeded);
-      expect(rig.enabledStored, '1');
+      expect(rig.enabledStored, isTrue);
       expect(rig.activeOp, BandSessionOp.none);
       expect(listens, 0);
     });
@@ -449,7 +453,7 @@ void main() {
       expect(rig.state.isForwarding, isFalse);
       expect(rig.state.lastForwardStatus, isNull);
       expect(rig.state.config.enabled, isTrue);
-      expect(rig.enabledStored, '1');
+      expect(rig.enabledStored, isTrue);
       expect(rig.activeOp, BandSessionOp.none);
       expect(calls, contains('startForegroundService'));
       expect(calls, isNot(contains('stopForegroundService')));
@@ -472,7 +476,7 @@ void main() {
       final b = rig.service.togglePackage('org.telegram.messenger', true);
       await Future.wait([a, b]);
       expect(
-        rig.store.data[bandAlertsAllowlistKey],
+        rig.store.getString(bandAlertsAllowlistKey),
         jsonEncode(['com.whatsapp', 'org.telegram.messenger']),
       );
     });
@@ -494,7 +498,7 @@ void main() {
         'startForegroundService',
         'stopForegroundService',
       ]);
-      expect(rig.enabledStored, '0');
+      expect(rig.enabledStored, isFalse);
     });
 
     test('losing the strap stops forwarding and keeps the choice', () async {
@@ -508,7 +512,7 @@ void main() {
         rig.state.errorMessage,
         'Strap disconnected. Retry when it is in range.',
       );
-      expect(rig.enabledStored, '1');
+      expect(rig.enabledStored, isTrue);
       expect(rig.activeOp, BandSessionOp.none);
       expect(calls.last, 'stopForegroundService');
       expect(cancels, 1, reason: 'the phone listener is closed');
@@ -550,7 +554,7 @@ void main() {
 
       expect(await rig.service.setEnabled(false), isTrue);
       expect(link.callEnds, 1);
-      expect(rig.enabledStored, '0');
+      expect(rig.enabledStored, isFalse);
       expect(rig.state.runtime, BandAlertsRuntime.off);
     });
 
@@ -564,7 +568,7 @@ void main() {
       await rig.service.onAppResumed();
       expect(rig.state.runtime, BandAlertsRuntime.actionNeeded);
       expect(rig.state.config.enabled, isTrue);
-      expect(rig.enabledStored, '1');
+      expect(rig.enabledStored, isTrue);
       expect(rig.activeOp, BandSessionOp.none);
 
       rig.permissions.readiness = const BandAlertsReadiness(

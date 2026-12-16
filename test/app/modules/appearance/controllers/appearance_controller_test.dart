@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../support/memory_store.dart';
 
 import 'package:heliolytics/app/data/models/number_style.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/modules/appearance/controllers/appearance_controller.dart';
+import '../../../../support/memory_settings.dart';
 
 void main() {
-  late MemoryStore store;
+  late SettingsStore store;
   late NumberStyleStorage numberStyle;
   late ThemeService theme;
 
   setUp(() async {
-    store = MemoryStore();
-    numberStyle = await NumberStyleStorage(store).init();
-    theme = await ThemeService(store).init();
+    store = testSettings;
+    numberStyle = NumberStyleStorage(store);
+    theme = ThemeService(store);
   });
 
   AppearanceController newController() =>
@@ -37,7 +38,7 @@ void main() {
 
     expect(controller.pageState, AppearancePageState.saved);
     expect(controller.numberStyle.value, NumberStyle.dots);
-    expect(store.data[NumberStyleStorage.storageKey], 'dots');
+    expect(store.getString(NumberStyleStorage.storageKey), 'dots');
   });
 
   test('clearing the saved report shows the numbers section', () async {
@@ -56,7 +57,7 @@ void main() {
 
     expect(controller.pageState, AppearancePageState.saved);
     expect(controller.themeMode.value, ThemeMode.dark);
-    expect(store.data[ThemeService.storageKey], 'dark');
+    expect(store.getString(ThemeService.storageKey), 'dark');
 
     controller.clearSaved();
     expect(controller.pageState, AppearancePageState.theme);
@@ -67,8 +68,9 @@ void main() {
     await controller.selectStyle(NumberStyle.dots);
     await controller.selectTheme(ThemeMode.light);
 
-    final restartedStyle = await NumberStyleStorage(store).init();
-    final restartedTheme = await ThemeService(store).init();
+    final reopened = await SettingsStore.open();
+    final restartedStyle = NumberStyleStorage(reopened);
+    final restartedTheme = ThemeService(reopened);
 
     expect(restartedStyle.style.value, NumberStyle.dots);
     expect(restartedTheme.mode.value, ThemeMode.light);

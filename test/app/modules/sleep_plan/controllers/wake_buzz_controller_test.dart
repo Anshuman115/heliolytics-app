@@ -31,7 +31,7 @@ void main() {
     notes = MockNotesService();
     band = MockBandSessionService();
     snapshot = bandSnapshot();
-    settings = await wakeBuzzStorage();
+    settings = wakeBuzzStorage();
     today = sleepToday;
     when(() => sleep.fetchPlan()).thenAnswer((_) async => planFixture());
     when(() => sleep.fetchWakeAlarm()).thenAnswer(

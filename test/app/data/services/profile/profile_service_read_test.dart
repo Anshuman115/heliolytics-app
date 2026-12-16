@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import '../../../../support/memory_asset_bundle.dart';
-import '../../../../support/memory_store.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +12,8 @@ import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+
+import '../../../../support/memory_settings.dart';
 
 const _baseUrl = 'https://example.test';
 const _apiKey =
@@ -117,7 +118,7 @@ Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
 ProfileService _service(Dio dio, {FixtureStore? fixtures}) => ProfileService(
   ApiConfig.parse(_baseUrl, _apiKey),
-  phone: UserProfileStorage(MemoryStore({})),
+  phone: UserProfileStorage(testSettings),
   dio: dio,
   signer: RequestSigner(
     now: () => 1760000000,

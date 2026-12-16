@@ -23,9 +23,9 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 
 import '../../support/getx_test_helpers.dart';
-import '../../support/memory_store.dart';
 import '../../support/setup_state_support.dart';
 import '../modules/setup/support/setup_test_services.dart';
+import '../../support/memory_settings.dart';
 
 void main() {
   setUpAll(() {
@@ -41,7 +41,7 @@ void main() {
   void start({required bool onboarded, required bool key}) {
     services = SetupTestServices()..wireScanRow();
     addTearDown(services.dispose);
-    profiles = UserProfileStorage(MemoryStore());
+    profiles = UserProfileStorage(testSettings);
     when(() => services.band.saveAuthKey(any())).thenAnswer((_) async {});
     Get.put(
       setupStateFor(

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../../../support/memory_store.dart';
 
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -8,7 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/data/models/strap_alarm_slots.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/strap/alarms/strap_alarm_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
@@ -16,6 +15,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/strap_alarms/controllers/strap_alarms_controller.dart';
+import '../../../support/memory_settings.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -37,26 +37,6 @@ class MockSyncOrchestratorService extends Mock
 class MockStrapAlarmService extends Mock
     with _ServiceLifecycle
     implements StrapAlarmService {}
-
-/// A store whose writes fail while [fail] is true, for the save failed path.
-class FailingStore implements AuthKeyStore {
-  FailingStore(this._inner);
-
-  final AuthKeyStore _inner;
-  bool fail = true;
-
-  @override
-  Future<void> write(String key, String value) async {
-    if (fail) throw StateError('write');
-    await _inner.write(key, value);
-  }
-
-  @override
-  Future<String?> read(String key) => _inner.read(key);
-
-  @override
-  Future<void> delete(String key) => _inner.delete(key);
-}
 
 /// 14:30 IST on 11 December 2026.
 final DateTime alarmsNow = DateTime.utc(2026, 12, 11, 9);
@@ -211,7 +191,7 @@ class AlarmsFixture {
   final MockBandSessionService band = MockBandSessionService();
   final MockSyncOrchestratorService sync = MockSyncOrchestratorService();
   final MockStrapAlarmService alarms = MockStrapAlarmService();
-  final AuthKeyStore? store;
+  final SettingsStore? store;
   final Rx<BandSessionSnapshot> bandRx;
   final StrapAlarmSlots slots;
   Object? readError;
@@ -232,7 +212,7 @@ class AlarmsFixture {
   final List<StrapAlarmSlot> slotSaves = [];
   final List<String> slotDeletes = [];
   late final WakeBuzzStorage settings = WakeBuzzStorage(
-    store ?? MemoryStore(),
+    store ?? testSettings,
   );
   late final StrapAlarmsController controller = StrapAlarmsController(
     sleep: sleep,
@@ -245,7 +225,6 @@ class AlarmsFixture {
 
   /// Seeds the wake buzz so the first slot draws 06:30 on weekdays, on.
   Future<void> seedWake() async {
-    await settings.init();
     await settings.setEnabled(true);
     await settings.setTime('06:30');
     await settings.setDaysMask('1111100');

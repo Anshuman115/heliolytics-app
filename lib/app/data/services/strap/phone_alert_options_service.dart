@@ -5,23 +5,23 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/phone_alert_options.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
 /// The phone settings behind Strap › Phone alert options.
 ///
 /// Quiet hours, the calls-too switch, the call buzz and the app buzz have no
 /// settings source yet, so the `strap-phone-alert-options` capability supplies
-/// their defaults. The owner's saved choices are kept in [AuthKeyStore] and
+/// their defaults. The owner's saved choices are kept in [SettingsStore] and
 /// laid over those defaults, field by field, so a capability value fills any
 /// field the owner has not chosen.
 class PhoneAlertOptionsService extends GetxService {
   PhoneAlertOptionsService(this._api, this._store);
 
   static const String capability = 'strap-phone-alert-options';
-  static const String _savedKey = 'heliolytics.phone_alert_options';
+  static const String savedKey = 'heliolytics.phone_alert_options';
 
   final ApiService _api;
-  final AuthKeyStore _store;
+  final SettingsStore _store;
 
   /// The last options read or saved, defaults with saved choices applied.
   final Rx<PhoneAlertOptions?> options = Rx<PhoneAlertOptions?>(null);
@@ -42,7 +42,7 @@ class PhoneAlertOptionsService extends GetxService {
   Future<PhoneAlertOptions> save(PhoneAlertOptions next) async {
     final current = await _saved();
     final merged = _over(current, next);
-    await _store.write(_savedKey, jsonEncode(merged.toJson()));
+    await _store.set(savedKey, jsonEncode(merged.toJson()));
     options.value = _over(options.value ?? next, next);
     return merged;
   }
@@ -53,7 +53,7 @@ class PhoneAlertOptionsService extends GetxService {
   }
 
   Future<PhoneAlertOptions> _saved() async {
-    final raw = await _store.read(_savedKey);
+    final raw = _store.getString(savedKey);
     if (raw == null || raw.isEmpty) return const PhoneAlertOptions();
     try {
       final json = jsonDecode(raw);

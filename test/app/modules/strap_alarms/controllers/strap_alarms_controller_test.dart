@@ -7,7 +7,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/modules/strap_alarms/controllers/strap_alarms_controller.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../../support/memory_store.dart';
+import '../../../../support/memory_settings.dart';
 import '../strap_alarms_test_support.dart';
 
 void main() {
@@ -19,7 +19,6 @@ void main() {
 
   setUp(() async {
     f = AlarmsFixture();
-    await f.settings.init();
     when(() => f.sleep.fetchWakeAlarm()).thenAnswer(
       (_) async => const StrapWakeAlarm(enabled: true, onStrap: true),
     );
@@ -70,7 +69,6 @@ void main() {
 
   test('a disconnected strap with a last read is the offline state', () async {
     f = AlarmsFixture(bandState: unlinked);
-    await f.settings.init();
     when(
       () => f.sleep.fetchWakeAlarm(),
     ).thenAnswer((_) async => const StrapWakeAlarm(enabled: true));
@@ -80,7 +78,6 @@ void main() {
 
   test('connect asks the strap then reads again', () async {
     f = AlarmsFixture(bandState: unlinked);
-    await f.settings.init();
     when(
       () => f.sleep.fetchWakeAlarm(),
     ).thenAnswer((_) async => const StrapWakeAlarm(enabled: true));
@@ -136,16 +133,15 @@ void main() {
   test(
     'a failed write keeps the value and retry sends the same write',
     () async {
-      final failing = FailingStore(MemoryStore());
-      f = AlarmsFixture(store: failing);
-      await f.settings.init();
+      final failing = RecordingSettingsPlatform()..failWrites = true;
+      f = AlarmsFixture(store: await openRecordingSettings(failing));
       await f.controller.load();
       final ok = await f.controller.setAlarmEnabled(true);
       expect(ok, isFalse);
       expect(f.controller.state, StrapAlarmsPageState.saveFailed);
       expect(f.settings.enabled.value, isFalse);
 
-      failing.fail = false;
+      failing.failWrites = false;
       final retried = await f.controller.retrySave();
       expect(retried, isTrue);
       expect(f.settings.enabled.value, isTrue);
@@ -196,7 +192,6 @@ void main() {
   });
 
   test('delete all turns the alarm off and clears the days', () async {
-    await f.settings.init();
     await f.settings.setEnabled(true);
     await f.settings.setDaysMask('1111100');
     await f.controller.load();

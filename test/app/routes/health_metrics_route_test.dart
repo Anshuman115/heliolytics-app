@@ -65,11 +65,11 @@ import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-import '../../support/memory_store.dart';
 import '../core/support/component_harness.dart';
 import '../../support/getx_test_helpers.dart';
 import '../../support/setup_state_support.dart';
 import '../../support/test_api_config.dart';
+import '../../support/memory_settings.dart';
 
 /// The energy route as GetX sees it: a real service, with the read stubbed.
 class _StubEnergy extends EnergyService {
@@ -192,7 +192,7 @@ class _StubProfile extends ProfileService {
   _StubProfile()
     : super(
         testApiConfig,
-        phone: UserProfileStorage(MemoryStore()),
+        phone: UserProfileStorage(testSettings),
       );
 
   @override

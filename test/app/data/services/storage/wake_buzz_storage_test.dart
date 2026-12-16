@@ -1,25 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/models/wake_buzz_pattern.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 
-class _MemoryKeyStore implements AuthKeyStore {
-  final values = <String, String>{};
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-}
+import '../../../../support/memory_settings.dart';
 
 void main() {
   test('the alarm starts off, at 06:30, following the plan', () async {
-    final settings = await WakeBuzzStorage(_MemoryKeyStore()).init();
+    final settings = WakeBuzzStorage(await openMemorySettings());
 
     expect(settings.enabled.value, isFalse);
     expect(settings.time.value, '06:30');
@@ -29,15 +18,14 @@ void main() {
   });
 
   test('every setting survives a restart', () async {
-    final store = _MemoryKeyStore();
-    final first = await WakeBuzzStorage(store).init();
+    final first = WakeBuzzStorage(await openMemorySettings());
 
     await first.setEnabled(true);
     await first.setTime('07:15');
     await first.setDaysMask('1111100');
     await first.setFollowPlan(false);
 
-    final restarted = await WakeBuzzStorage(store).init();
+    final restarted = WakeBuzzStorage(await SettingsStore.open());
     expect(restarted.enabled.value, isTrue);
     expect(restarted.time.value, '07:15');
     expect(restarted.daysMask.value, '1111100');
@@ -46,12 +34,13 @@ void main() {
   });
 
   test('an unreadable time, days mask and pattern fall back', () async {
-    final store = _MemoryKeyStore()
-      ..values[WakeBuzzStorage.timeKey] = '6:5'
-      ..values[WakeBuzzStorage.daysMaskKey] = '1111'
-      ..values[WakeBuzzStorage.patternKey] = 'morse';
-
-    final settings = await WakeBuzzStorage(store).init();
+    final settings = WakeBuzzStorage(
+      await openMemorySettings({
+        WakeBuzzStorage.timeKey: '6:5',
+        WakeBuzzStorage.daysMaskKey: '1111',
+        WakeBuzzStorage.patternKey: 'morse',
+      }),
+    );
 
     expect(settings.time.value, '06:30');
     expect(settings.daysMask.value, '0000000');
@@ -59,21 +48,21 @@ void main() {
   });
 
   test('a time outside the clock falls back', () async {
-    final store = _MemoryKeyStore()..values[WakeBuzzStorage.timeKey] = '25:10';
-
-    final settings = await WakeBuzzStorage(store).init();
+    final settings = WakeBuzzStorage(
+      await openMemorySettings({WakeBuzzStorage.timeKey: '25:10'}),
+    );
 
     expect(settings.time.value, '06:30');
   });
 
-  test('the switch keeps the stored on and off values', () async {
-    final store = _MemoryKeyStore();
-    final settings = await WakeBuzzStorage(store).init();
+  test('the switch is stored as a boolean', () async {
+    final store = await openMemorySettings();
+    final settings = WakeBuzzStorage(store);
 
     await settings.setEnabled(true);
-    expect(store.values[WakeBuzzStorage.storageKey], '1');
+    expect(store.getBool(WakeBuzzStorage.storageKey), isTrue);
     await settings.setEnabled(false);
-    expect(store.values[WakeBuzzStorage.storageKey], '0');
+    expect(store.getBool(WakeBuzzStorage.storageKey), isFalse);
   });
 
   test('the Rise pattern carries the name and bars the row draws', () {

@@ -10,8 +10,8 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/app/modules/updates/controllers/updates_controller.dart';
 
-import '../../../support/memory_store.dart';
 import 'updates_test_support.dart';
+import '../../../support/memory_settings.dart';
 
 /// 09:00 UTC on 12 December 2026, the clock every frame is drawn on.
 final DateTime updatesViewNow = DateTime.utc(2026, 12, 12, 9);
@@ -222,7 +222,7 @@ class UpdatesViewFixture {
       releases: releases,
       capabilities: capabilities,
       version: installedVersion(),
-      storage: UpdateCheckStorage(MemoryStore()),
+      storage: UpdateCheckStorage(testSettings),
       recorder: recorder,
       connectivity: connectivity,
       now: () => updatesViewNow,

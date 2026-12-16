@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../../../support/memory_store.dart';
 
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -19,6 +18,7 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/modules/preferences/controllers/preferences_controller.dart';
+import '../../../support/memory_settings.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -144,8 +144,8 @@ class PreferencesFixture {
       metrics: metrics,
       daily: daily,
       sleep: sleep,
-      numberStyle: NumberStyleStorage(MemoryStore()),
-      theme: ThemeService(MemoryStore()),
+      numberStyle: NumberStyleStorage(testSettings),
+      theme: ThemeService(testSettings),
       day: day,
       section: section,
       saveStatus: saveStatus,

@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:alchemist/alchemist.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/memory_settings.dart';
+
 /// A golden image is rendered by the engine build of the machine that compares
 /// it, and that build rounds antialiased edges a fraction of a pixel
 /// differently on macOS/arm64 than on the Linux/x64 image CI runs. The same
@@ -21,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _nonLinuxDiffThreshold = 0.015;
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  setUp(() async => testSettings = await openMemorySettings());
   final onLinux = Platform.isLinux;
   if (!onLinux && autoUpdateGoldenFiles) {
     throw StateError(

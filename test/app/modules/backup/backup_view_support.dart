@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dar
 import 'package:heliolytics/app/modules/backup/controllers/backup_controller.dart';
 
 import 'backup_test_support.dart';
+import '../../../support/memory_settings.dart';
 
 /// 15:00 IST on 5 December 2026, the clock every frame is drawn on.
 final DateTime backupViewNow = DateTime.utc(2026, 12, 5, 9, 30);
@@ -190,7 +191,7 @@ class BackupViewFixture {
       imports: imports,
       capabilities: capabilities,
     );
-    final settings = BackupSettingsStorage(RecordingKeyStore())
+    final settings = BackupSettingsStorage(testSettings)
       ..daily.value = daily
       ..folder.value = folder;
     final connectivity = ConnectivityState();

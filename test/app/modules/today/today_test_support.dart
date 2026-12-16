@@ -41,8 +41,8 @@ import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 
-import '../../../support/memory_store.dart';
 import '../live_glance/live_glance_test_support.dart';
+import '../../../support/memory_settings.dart';
 
 const String todayKey = '2026-11-30';
 const String yesterdayKey = '2026-11-29';
@@ -345,8 +345,7 @@ class TodayFixture {
   final MockWeek weekService = MockWeek();
   final MockRecorder recorder = MockRecorder();
   final ConnectivityState connectivity = ConnectivityState();
-  final MemoryStore layoutStore = MemoryStore();
-  late final TodayLayoutStorage layout = TodayLayoutStorage(layoutStore);
+  late final TodayLayoutStorage layout = TodayLayoutStorage(testSettings);
   TodayLayout initialLayout = const TodayLayout();
 
   TodayController? _controller;

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../../../../support/memory_store.dart';
 
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -14,8 +13,11 @@ import 'package:heliolytics/app/data/services/notifications/notification_permiss
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/wind_down_reminder_controller.dart';
+
+import '../../../../support/memory_settings.dart';
 
 /// The day every wind down frame runs on: a Friday, so today's wake is the
 /// weekday 06:30 the OpenPencil frames draw.
@@ -93,15 +95,19 @@ class WindDownFixture {
   final Rx<BandSessionSnapshot> snapshot = const BandSessionSnapshot(
     linkState: BandLinkState.connected,
   ).obs;
-  final MemoryStore store = MemoryStore();
+  late final SettingsStore store = testSettings;
 
   /// Registers the services the route's binding reads, without a controller.
   WindDownReminderStorage registerServices() {
-    store.data[WindDownReminderStorage.storageKey] = enabled ? '1' : '0';
-    store.data[WindDownReminderStorage.patternKey] =
-        WindDownPattern.double.wireName;
+    // The in-memory store takes a write at once; only its disk copy is async.
+    unawaited(store.set(WindDownReminderStorage.storageKey, enabled));
+    unawaited(
+      store.set(
+        WindDownReminderStorage.patternKey,
+        WindDownPattern.double.wireName,
+      ),
+    );
     final settings = WindDownReminderStorage(store);
-    unawaited(settings.init());
 
     when(() => sleep.fetchPlan()).thenAnswer((_) async => windDownPlan());
     when(

@@ -11,7 +11,6 @@ import 'package:heliolytics/app/data/services/backup/backup_capabilities_service
 import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
 import 'package:heliolytics/app/data/services/backup/import_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/modules/backup/controllers/backup_controller.dart';
 
 class MockExportService extends Mock implements ExportService {}
@@ -20,34 +19,6 @@ class MockImportService extends Mock implements ImportService {}
 
 class MockBackupCapabilities extends Mock
     implements BackupCapabilitiesService {}
-
-/// Keeps the stored backup settings and records every write, so a test can
-/// see that the switch or the folder landed before the next step.
-class RecordingKeyStore implements AuthKeyStore {
-  final Map<String, String> values = {};
-  final List<String> log = [];
-  bool failWrites = false;
-  final Set<String> failKeys = {};
-
-  @override
-  Future<void> write(String key, String value) async {
-    if (failWrites || failKeys.contains(key)) {
-      throw StateError('store unavailable');
-    }
-    values[key] = value;
-    log.add('write:$key');
-  }
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async {
-    if (failWrites) throw StateError('store unavailable');
-    values.remove(key);
-    log.add('delete:$key');
-  }
-}
 
 BackupZip backupZip({String? dayKey = '2026-12-04'}) => BackupZip(
   fileName: 'hl-${dayKey ?? '2026-12-04'}.zip',

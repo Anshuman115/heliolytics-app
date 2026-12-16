@@ -41,8 +41,9 @@ Every data request is signed with the phone API key:
 
 ## Local storage
 
-Credentials and profile use platform secure storage. Closed-day server responses
-are cached in Hive. Session metadata and diagnostic logs also remain on-device;
+The strap auth key and address use platform secure storage. The profile and
+the app's settings use shared preferences. Closed-day server responses are
+cached in Hive. Session metadata and diagnostic logs also remain on-device;
 user-triggered raw dumps are separate files.
 
 ## Build instructions

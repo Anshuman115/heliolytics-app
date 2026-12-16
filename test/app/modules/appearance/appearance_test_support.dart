@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../support/memory_store.dart';
 
 import 'package:heliolytics/app/data/models/number_style.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/modules/appearance/controllers/appearance_controller.dart';
+
+import '../../../support/memory_settings.dart';
 
 /// Registers the Appearance controller over phone storages with a given
 /// starting choice, as the phone would hold it.
@@ -29,9 +30,9 @@ class AppearanceFixture {
     AppearanceSection section = AppearanceSection.numbers,
     bool saved = false,
   }) {
-    final numberStyle = NumberStyleStorage(MemoryStore());
+    final numberStyle = NumberStyleStorage(testSettings);
     numberStyle.style.value = style;
-    final theme = ThemeService(MemoryStore());
+    final theme = ThemeService(testSettings);
     theme.mode.value = mode;
     return AppearanceFixture._(
       numberStyle: numberStyle,

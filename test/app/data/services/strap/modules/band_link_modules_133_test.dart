@@ -22,6 +22,7 @@ import 'package:heliolytics/app/data/services/strap/probe/probe_entry.dart';
 import '../../../../../support/fake_band_radio.dart';
 import '../../../../../support/fake_band_scanner.dart';
 import '../../../../../support/memory_store.dart';
+import '../../../../../support/memory_settings.dart';
 
 Uint8List _hex(String text) => Uint8List.fromList([
   for (final byte in text.trim().split(' ')) int.parse(byte, radix: 16),
@@ -412,7 +413,7 @@ void main() {
           links.add(link);
           return link;
         });
-        final auth = AuthKeyStorage(store: MemoryStore());
+        final auth = AuthKeyStorage(store: MemoryStore(), settings: testSettings);
         await auth.save('0102030405060708090a0b0c0d0e0f10');
         await auth.saveMac('AA:BB:CC:DD:EE:FF');
         final service = BandSessionService(

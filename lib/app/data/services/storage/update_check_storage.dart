@@ -1,6 +1,6 @@
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
 /// What the last update check found, stored by name.
 enum UpdateCheckResult {
@@ -32,57 +32,43 @@ enum UpdateCheckResult {
 /// It starts with the daily check on and no last check, so the screen draws
 /// "Check every day" on and no "checked" line until one runs.
 class UpdateCheckStorage extends GetxService {
-  UpdateCheckStorage(this._store);
+  UpdateCheckStorage(this._store)
+    : _daily = RxBool(_store.getBool(dailyKey) ?? true),
+      _lastCheckedAt = Rxn<DateTime>(
+        DateTime.tryParse(_store.getString(lastCheckedKey) ?? '')?.toUtc(),
+      ),
+      _lastResult = Rxn<UpdateCheckResult>(
+        UpdateCheckResult.tryFromName(_store.getString(lastResultKey)),
+      );
 
-  final AuthKeyStore _store;
+  final SettingsStore _store;
 
   static const String dailyKey = 'update_check_daily';
   static const String lastCheckedKey = 'update_check_last_at';
   static const String lastResultKey = 'update_check_last_result';
 
-  final RxBool _daily = true.obs;
-  final Rxn<DateTime> _lastCheckedAt = Rxn<DateTime>();
-  final Rxn<UpdateCheckResult> _lastResult = Rxn<UpdateCheckResult>();
+  final RxBool _daily;
+  final Rxn<DateTime> _lastCheckedAt;
+  final Rxn<UpdateCheckResult> _lastResult;
 
-  /// The switch as stored, reactive for the view.
+  /// The switch as stored (on until turned off), reactive for the view.
   RxBool get daily => _daily;
 
-  /// When the last check ran, as a UTC instant; null before the first.
+  /// When the last check ran, as a UTC instant; null before the first or
+  /// when the stored value cannot be read.
   Rxn<DateTime> get lastCheckedAt => _lastCheckedAt;
 
   /// What the last check found; null before the first, or when the stored
   /// name is not one this build knows.
   Rxn<UpdateCheckResult> get lastResult => _lastResult;
 
-  /// Reads the stored settings once at startup.
-  Future<UpdateCheckStorage> init() async {
-    _daily.value = await readDaily();
-    _lastCheckedAt.value = await readLastCheckedAt();
-    _lastResult.value = UpdateCheckResult.tryFromName(
-      await _store.read(lastResultKey),
-    );
-    return this;
-  }
-
-  /// The stored switch; only the off value counts as off.
-  Future<bool> readDaily() async => await _store.read(dailyKey) != '0';
-
-  /// The stored instant; a missing or unreadable value is null.
-  Future<DateTime?> readLastCheckedAt() async {
-    final stored = await _store.read(lastCheckedKey);
-    return stored == null ? null : DateTime.tryParse(stored)?.toUtc();
-  }
-
-  Future<void> setDaily(bool value) async {
-    await _store.write(dailyKey, value ? '1' : '0');
-    _daily.value = value;
-  }
+  Future<void> setDaily(bool value) => _store.setRx(_daily, dailyKey, value);
 
   /// Records a finished check at [at] with [result].
   Future<void> recordCheck(UpdateCheckResult result, {DateTime? at}) async {
     final instant = (at ?? DateTime.now()).toUtc();
-    await _store.write(lastCheckedKey, instant.toIso8601String());
-    await _store.write(lastResultKey, result.name);
+    await _store.set(lastCheckedKey, instant.toIso8601String());
+    await _store.set(lastResultKey, result.name);
     _lastCheckedAt.value = instant;
     _lastResult.value = result;
   }

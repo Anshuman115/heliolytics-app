@@ -6,8 +6,10 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/strap_hr_alerts.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/app/modules/strap_hr_alerts/controllers/strap_hr_alerts_controller.dart';
 
+import '../../../../support/memory_settings.dart';
 import '../strap_hr_alerts_test_support.dart';
 
 void main() {
@@ -238,8 +240,8 @@ void main() {
 
   group('irregular rhythm row', () {
     test('load shows the stored value and clears an old failure', () async {
-      f.afStore.data['af_monitoring'] = '1';
-      await f.afMonitoring.init();
+      await testSettings.set(AfMonitoringService.storageKey, true);
+      f = HrAlertsFixture();
       f.controller.afFailed.value = true;
 
       await f.controller.load();
@@ -249,13 +251,11 @@ void main() {
     });
 
     test('a tap writes the opposite once and stores it', () async {
-      await f.afMonitoring.init();
-
       await f.controller.toggleAf();
 
       expect(f.afWrites, [true]);
       expect(f.controller.afRowState, AfRowState.on);
-      expect(f.afStore.data['af_monitoring'], '1');
+      expect(f.afStore.getBool(AfMonitoringService.storageKey), isTrue);
     });
 
     test('a second tap while sending sends nothing', () async {
@@ -279,7 +279,7 @@ void main() {
 
       expect(f.controller.afRowState, AfRowState.failed);
       expect(f.controller.afOn, isFalse);
-      expect(f.afStore.data, isEmpty);
+      expect(f.afStore.getBool(AfMonitoringService.storageKey), isNull);
     });
 
     test('an unavailable strap marks failed', () async {

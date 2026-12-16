@@ -34,6 +34,7 @@ import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import '../../../../support/memory_store.dart';
 import '../../../../support/fake_band_radio.dart';
 import '../../../../support/fake_band_scanner.dart';
+import '../../../../support/memory_settings.dart';
 
 const _hr = 0x01;
 const _stress = 0x13;
@@ -211,7 +212,7 @@ const _snapshot = HealthConfigSnapshot(
 
 class _Harness {
   _Harness({AuthKeyStorage? auth, this.encoder})
-    : auth = auth ?? AuthKeyStorage(store: MemoryStore());
+    : auth = auth ?? AuthKeyStorage(store: MemoryStore(), settings: testSettings);
 
   final IngestRequestEncoder? encoder;
 
@@ -1041,7 +1042,7 @@ void main() {
     });
 
     test('a failed first fetch keeps setup pending and the retry fetches all history', () async {
-      final auth = AuthKeyStorage(store: MemoryStore());
+      final auth = AuthKeyStorage(store: MemoryStore(), settings: testSettings);
       final first = await _harness(auth: auth);
       first.session.failure = BandFailure.unreachable;
       await first.service.startSetupSync();

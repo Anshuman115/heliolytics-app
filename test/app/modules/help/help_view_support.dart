@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/services/storage/feedback_pending_storage.d
 import 'package:heliolytics/app/modules/help/controllers/help_controller.dart';
 
 import 'help_test_support.dart';
+import '../../../support/memory_settings.dart';
 
 /// 15:00 IST on 5 December 2026, the clock every frame is drawn on.
 final DateTime helpViewNow = DateTime.utc(2026, 12, 5, 9, 30);
@@ -43,9 +44,7 @@ class HelpViewFixture {
     final feedback = MockFeedbackService();
     registerFallbackValue(formNote());
     when(() => feedback.submit(any())).thenAnswer((_) async => receivedReply());
-    final store = RecordingKeyStore();
-    final pending = FeedbackPendingStorage(store);
-    pending.init();
+    final pending = FeedbackPendingStorage(testSettings);
     final logStore = FakeLogLines()..lines = logLines;
     final controller = helpController(
       feedback: feedback,

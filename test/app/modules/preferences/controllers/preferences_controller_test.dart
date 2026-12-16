@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import '../../../../support/memory_store.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart' show ThemeMode;
@@ -24,6 +23,7 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/modules/preferences/controllers/preferences_controller.dart';
+import '../../../../support/memory_settings.dart';
 
 class _MockProfile extends Mock implements ProfileService {}
 
@@ -61,9 +61,8 @@ void main() {
     sleep = _MockSleep();
     daily = _MockDaily();
     connectivity = ConnectivityState();
-    final store = MemoryStore();
-    numberStyle = await NumberStyleStorage(store).init();
-    theme = await ThemeService(store).init();
+    numberStyle = NumberStyleStorage(testSettings);
+    theme = ThemeService(testSettings);
 
     when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
     when(

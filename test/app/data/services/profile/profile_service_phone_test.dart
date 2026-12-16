@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../../../support/memory_asset_bundle.dart';
-import '../../../../support/memory_store.dart';
 
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
@@ -22,6 +21,8 @@ import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
+
+import '../../../../support/memory_settings.dart';
 
 const _baseUrl = 'https://example.test';
 const _route = '$_baseUrl/api/profile';
@@ -332,14 +333,15 @@ Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
   FixtureStore? fixtures,
 }) {
   final config = ApiConfig.parse(_baseUrl, _apiKey);
+  // The in-memory store takes a write at once; only its disk copy is async.
+  if (phone != null) {
+    unawaited(
+      testSettings.set(userProfileStorageKey, jsonEncode(phone.toWireJson())),
+    );
+  }
   final service = ProfileService(
     config,
-    phone: UserProfileStorage(
-      MemoryStore({
-        if (phone != null)
-          userProfileStorageKey: jsonEncode(phone.toWireJson()),
-      }),
-    ),
+    phone: UserProfileStorage(testSettings),
     dio: dio,
     signer: RequestSigner(
       now: () => 1760000000,

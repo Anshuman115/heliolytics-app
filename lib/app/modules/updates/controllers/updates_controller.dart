@@ -128,7 +128,7 @@ class UpdatesController extends GetxController {
   void onInit() {
     super.onInit();
     _recordingSub = _recorder.recording.listen(_onRecordingChanged);
-    unawaited(_start());
+    unawaited(check());
   }
 
   @override
@@ -140,10 +140,6 @@ class UpdatesController extends GetxController {
     super.onClose();
   }
 
-  Future<void> _start() async {
-    await _storage.init();
-    await check();
-  }
 
   /// Asks the server for the newest release.
   ///

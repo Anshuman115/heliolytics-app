@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/strap_hr_alerts.dart';
+import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/strap/af_monitoring/af_monitoring_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
@@ -13,7 +14,7 @@ import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dar
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/strap_hr_alerts/controllers/strap_hr_alerts_controller.dart';
 
-import '../../../support/memory_store.dart';
+import '../../../support/memory_settings.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -136,7 +137,7 @@ class HrAlertsFixture {
   final List<StrapHrAlerts> saves = [];
 
   /// The phone's AF switch store, shared with [afMonitoring].
-  final MemoryStore afStore = MemoryStore();
+  late final SettingsStore afStore = testSettings;
   final List<bool> afWrites = [];
   bool afAccepts = true;
   bool afUnavailable = false;

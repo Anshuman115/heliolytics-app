@@ -9,6 +9,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/memory_store.dart';
 import '../../support/setup_state_support.dart';
+import '../../support/memory_settings.dart';
 
 class _MockBand extends Mock implements BandSessionService {}
 
@@ -87,9 +88,11 @@ void main() {
         ..data.addAll({
           authKeyStorageKey: ?key,
           strapMacStorageKey: ?mac,
-          if (pending) strapSetupPendingStorageKey: '1',
         });
-      return strapSetupResume(AuthKeyStorage(store: store));
+      if (pending) await testSettings.set(strapSetupPendingStorageKey, true);
+      return strapSetupResume(
+        AuthKeyStorage(store: store, settings: testSettings),
+      );
     }
 
     const key = '4A9F22B1C0D38E7F5A162C9B44DE10F2';

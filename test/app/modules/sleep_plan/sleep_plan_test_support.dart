@@ -1,7 +1,6 @@
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
-import '../../../support/memory_store.dart';
 
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
@@ -21,6 +20,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/data/services/strap/vibration/vibration_pattern_service.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
+import '../../../support/memory_settings.dart';
 
 /// The day both controllers run on: a Saturday, so today's night has no
 /// result yet and the weekday and weekend wakes differ.
@@ -146,9 +146,8 @@ MorningSummary morningSummaryFixture({
   streak: streak,
 );
 
-/// A wake buzz storage over an in-memory key store.
-Future<WakeBuzzStorage> wakeBuzzStorage([MemoryStore? store]) =>
-    WakeBuzzStorage(store ?? MemoryStore()).init();
+/// A wake buzz storage over the in-memory settings store.
+WakeBuzzStorage wakeBuzzStorage() => WakeBuzzStorage(testSettings);
 
 DayMetric dayMetricFixture(
   String dayKey, {
@@ -156,9 +155,9 @@ DayMetric dayMetricFixture(
   ReadinessBand? band,
 }) => DayMetric(dayKey: dayKey, sleepScore: sleepScore, readinessBand: band);
 
-/// A reminder storage over an in-memory key store.
-Future<WindDownReminderStorage> reminderStorage([MemoryStore? store]) =>
-    WindDownReminderStorage(store ?? MemoryStore()).init();
+/// A reminder storage over the in-memory settings store.
+WindDownReminderStorage reminderStorage() =>
+    WindDownReminderStorage(testSettings);
 
 /// The band session state a mock reports; tests set its value.
 Rx<BandSessionSnapshot> bandSnapshot({

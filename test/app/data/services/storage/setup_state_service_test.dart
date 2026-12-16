@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
 import '../../../../support/fake_band_radio.dart';
 import '../../../../support/fake_band_scanner.dart';
 import '../../../../support/memory_store.dart';
+import '../../../../support/memory_settings.dart';
 
 const _key = '4a9f22b1c0d38e7f5a162c9b44de10f2';
 
@@ -21,11 +22,11 @@ void main() {
     store = MemoryStore();
     session = _CountingSession();
     service = SetupStateService(
-      profiles: UserProfileStorage(store),
-      auth: AuthKeyStorage(store: store),
+      profiles: UserProfileStorage(testSettings),
+      auth: AuthKeyStorage(store: store, settings: testSettings),
       band: BandSessionService(
         session: session,
-        auth: AuthKeyStorage(store: store),
+        auth: AuthKeyStorage(store: store, settings: testSettings),
         radio: FakeBandRadio(),
         scanner: FakeBandScanner(),
       ),
@@ -43,13 +44,19 @@ void main() {
     final saved = await service.readProfile();
     expect(saved?.name, 'Anshu');
     expect(saved?.heightCm, 178);
-    expect(await UserProfileStorage(store).isOnboardingComplete(), isTrue);
+    expect(
+      await UserProfileStorage(testSettings).isOnboardingComplete(),
+      isTrue,
+    );
   });
 
   test('saveAuthKey stores the key and disconnects the strap link', () async {
     await service.saveAuthKey(_key);
 
-    expect(await AuthKeyStorage(store: store).read(), _key);
+    expect(
+      await AuthKeyStorage(store: store, settings: testSettings).read(),
+      _key,
+    );
     expect(service.hasKey.value, isTrue);
     expect(session.disconnects, 1);
   });
@@ -60,7 +67,10 @@ void main() {
 
     await service.forgetStrap();
 
-    expect(await AuthKeyStorage(store: store).read(), isNull);
+    expect(
+      await AuthKeyStorage(store: store, settings: testSettings).read(),
+      isNull,
+    );
     expect(service.hasKey.value, isFalse);
     expect(session.disconnects, greaterThan(0));
   });
