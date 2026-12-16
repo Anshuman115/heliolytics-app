@@ -1,7 +1,7 @@
-import 'dart:convert';
+
+import '../../../../support/memory_asset_bundle.dart';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
@@ -249,7 +249,7 @@ RequestSigner _fixedSigner() => RequestSigner(
 );
 
 FixtureStore _fixtures() =>
-    FixtureStore(bundle: _MemoryBundle({_fixtureAsset: '{"days": []}'}));
+    FixtureStore(bundle: MemoryAssetBundle({_fixtureAsset: '{"days": []}'}));
 
 _MockedDio _mockDio() {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
@@ -269,15 +269,3 @@ Future<Object> _thrown(Future<Object?> Function() call) async {
   fail('expected the call to throw');
 }
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this._values);
-
-  final Map<String, String> _values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = _values[key];
-    if (value == null) throw FlutterError('Unable to load asset: $key');
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../../../../support/memory_asset_bundle.dart';
 import '../../../../support/memory_store.dart';
 
 import 'package:dio/dio.dart';
@@ -349,7 +350,7 @@ Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 }
 
 FixtureStore _fixtures() => FixtureStore(
-  bundle: _MemoryBundle({
+  bundle: MemoryAssetBundle({
     for (final path in _assets) path: File(path).readAsStringSync(),
   }),
 );
@@ -396,20 +397,5 @@ class _RecordingAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
-}
-
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
 }
 

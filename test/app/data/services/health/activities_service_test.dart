@@ -1,8 +1,8 @@
 import 'dart:convert';
 
+import '../../../../support/memory_asset_bundle.dart';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show FlutterError;
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
@@ -168,7 +168,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
+          bundle: MemoryAssetBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
         );
 
       final detail = await service.fetchDetail('act_01J');
@@ -186,7 +186,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
+          bundle: MemoryAssetBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
         );
 
       await expectLater(
@@ -366,7 +366,7 @@ void main() {
       });
       final service = _service(mocked.dio)
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
+          bundle: MemoryAssetBundle({_detailFixtureAsset: jsonEncode(_detailJson)}),
         );
 
       await expectLater(
@@ -424,21 +424,6 @@ const Map<String, dynamic> _detailJson = {
     {'zone': 5, 'sec': 180},
   ],
 };
-
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this._values);
-
-  final Map<String, String> _values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = _values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
 
 ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
 

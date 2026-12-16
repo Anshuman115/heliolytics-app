@@ -2,8 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show FlutterError;
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
@@ -11,6 +9,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import '../../../../support/memory_asset_bundle.dart';
 import '../../../../support/test_api_config.dart';
 
 const _demoAsset = 'assets/fixtures/demo/daily-metrics.json';
@@ -142,20 +141,6 @@ ApiService _demoService(Map<String, String> assets) {
   DioAdapter(dio: dio);
   return ApiService(testApiConfig, dio: dio)
     ..demo = true
-    ..fixtures = FixtureStore(bundle: _MemoryBundle(assets));
+    ..fixtures = FixtureStore(bundle: MemoryAssetBundle(assets));
 }
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this._values);
-
-  final Map<String, String> _values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = _values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}

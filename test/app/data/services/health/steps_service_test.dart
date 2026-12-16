@@ -1,9 +1,8 @@
-import 'dart:convert';
 import 'dart:io';
 
+import '../../../../support/memory_asset_bundle.dart';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
@@ -176,24 +175,10 @@ StepsService _service(Dio dio) => StepsService(
 )..fixtures = _fixtures();
 
 FixtureStore _fixtures() => FixtureStore(
-  bundle: _MemoryBundle({
+  bundle: MemoryAssetBundle({
     for (final path in _assets) path: File(path).readAsStringSync(),
   }),
 );
 
 const _assets = ['assets/fixtures/demo/steps.json'];
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}

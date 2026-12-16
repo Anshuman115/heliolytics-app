@@ -1,8 +1,8 @@
-import 'dart:convert';
 import 'dart:io';
 
+import '../../../../support/memory_asset_bundle.dart';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
@@ -589,10 +589,10 @@ MetricSeriesService _service(Dio dio, {FixtureStore? fixtures}) =>
         now: () => 1760000000,
         nonce: () => '00112233445566778899aabbccddeeff',
       ),
-    )..fixtures = fixtures ?? FixtureStore(bundle: _MemoryBundle(const {}));
+    )..fixtures = fixtures ?? FixtureStore(bundle: MemoryAssetBundle(const {}));
 
 FixtureStore _fixtures() => FixtureStore(
-  bundle: _MemoryBundle({
+  bundle: MemoryAssetBundle({
     for (final path in _assets) path: File(path).readAsStringSync(),
   }),
 );
@@ -601,21 +601,6 @@ const _assets = [
   'assets/fixtures/routes/metrics-year-trend.json',
   'assets/fixtures/routes/compare.json',
 ];
-
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
 
 class _FailingBundle extends CachingAssetBundle {
   @override

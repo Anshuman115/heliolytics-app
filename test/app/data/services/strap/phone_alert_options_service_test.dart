@@ -1,9 +1,6 @@
 import 'dart:io';
-import 'dart:convert';
 
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/models/phone_alert_options.dart';
@@ -11,28 +8,14 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.dart';
 
+import '../../../../support/memory_asset_bundle.dart';
 import '../../../../support/memory_store.dart';
 import '../../../../support/test_api_config.dart';
-
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
 
 const _fixture = 'assets/fixtures/capabilities/strap-phone-alert-options.json';
 
 ApiService _api() => ApiService(testApiConfig)
-  ..fixtures = FixtureStore(bundle: _MemoryBundle({_fixture: _readFixture()}));
+  ..fixtures = FixtureStore(bundle: MemoryAssetBundle({_fixture: _readFixture()}));
 
 String _readFixture() {
   final file = File(_fixture).readAsStringSync();

@@ -1,9 +1,10 @@
 import 'dart:convert';
 
+import '../../../../support/memory_asset_bundle.dart';
+
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart'
     show MemCacheStore;
-import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -151,7 +152,7 @@ void main() {
         _replyDay(adapter);
         final service = _service(dio)
           ..fixtures = FixtureStore(
-            bundle: _MemoryBundle({
+            bundle: MemoryAssetBundle({
               _fixtureAsset: '{"days": [{"dayKey": "2026-06-02", "steps": 7}]}',
             }),
           );
@@ -229,7 +230,7 @@ void main() {
       final service = ApiService(_config(), dio: dio)
         ..demo = true
         ..fixtures = FixtureStore(
-          bundle: _MemoryBundle({
+          bundle: MemoryAssetBundle({
             _demoAsset: '{"days": [{"dayKey": "2026-06-02", "steps": 11}]}',
           }),
         );
@@ -321,17 +322,3 @@ class _OfflineAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this._values);
-
-  final Map<String, String> _values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = _values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}

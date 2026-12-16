@@ -1,8 +1,8 @@
-import 'dart:convert';
 import 'dart:io';
 
+import '../../../../../support/memory_asset_bundle.dart';
+
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -191,25 +191,10 @@ ZeppSignInService _service({
 )..fixtures = fixtures;
 
 FixtureStore _fixtures(Set<String> assets) => FixtureStore(
-  bundle: _MemoryBundle({
+  bundle: MemoryAssetBundle({
     for (final path in assets) path: File(path).readAsStringSync(),
   }),
 );
-
-class _MemoryBundle extends CachingAssetBundle {
-  _MemoryBundle(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<ByteData> load(String key) async {
-    final value = values[key];
-    if (value == null) {
-      throw FlutterError('Unable to load asset: $key');
-    }
-    return ByteData.sublistView(utf8.encode(value));
-  }
-}
 
 /// Counts the requests that reach the network layer.
 class _CountingAdapter implements HttpClientAdapter {
