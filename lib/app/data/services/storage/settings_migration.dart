@@ -25,6 +25,16 @@ import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dar
 /// The settings key that marks the move out of secure storage as done.
 const String settingsMigratedKey = 'settings_moved_from_secure_storage';
 
+/// Keys an older build kept the Cloud API origin and key under, typed in
+/// Settings or seeded from a build. They come from `config.json` now, so the
+/// migration deletes what is left of them.
+const List<String> _obsoleteKeys = [
+  'api_base_url',
+  'api_key',
+  'api_base_url_seed',
+  'api_key_seed',
+];
+
 enum _Kind { text, flag, number }
 
 /// Every setting that used to live in secure storage as a string, with the
@@ -90,7 +100,8 @@ Object? _convert(_Kind kind, String value) => switch (kind) {
 /// A value that cannot be read as its type is dropped, which gives the
 /// setting its default, as the old reader did. A start that stops partway
 /// repeats the move: a key is deleted from [secure] only after it is in
-/// [settings].
+/// [settings]. Once everything has moved, the keys of [_obsoleteKeys] are
+/// deleted, so an old typed API key does not stay in the keystore.
 Future<void> moveSettingsOutOfSecureStorage({
   required FlutterSecureStorage secure,
   required SettingsStore settings,
@@ -107,6 +118,9 @@ Future<void> moveSettingsOutOfSecureStorage({
     final value = _convert(kind, entry.value);
     if (value != null) await settings.set(entry.key, value);
     await secure.delete(key: entry.key);
+  }
+  for (final key in _obsoleteKeys) {
+    await secure.delete(key: key);
   }
   await settings.set(settingsMigratedKey, true);
 }

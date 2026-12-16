@@ -47,6 +47,11 @@ const _legacy = <String, String>{
   strapBatteryStorageKey: '84',
   strapLastFetchStorageKey: '2026-12-14T06:30:00.000Z',
   'heliolytics.workout_setup.run': '{"goal":"distance"}',
+  // The Cloud API origin and key of builds before config.json.
+  'api_base_url': 'https://api.example.com',
+  'api_key': 'phone.old',
+  'api_base_url_seed': 'https://seed.example.com',
+  'api_key_seed': 'phone.seed',
 };
 
 void main() {
@@ -98,15 +103,18 @@ void main() {
     },
   );
 
-  test('only the secrets stay in secure storage', () async {
-    await migrate(_legacy);
+  test(
+    'only the secrets stay in secure storage, less the old API keys',
+    () async {
+      await migrate(_legacy);
 
-    expect(await secure.readAll(), {
-      authKeyStorageKey: _authKey,
-      strapMacStorageKey: _mac,
-      FilePendingUploadStore.metadataKey: _pendingUpload,
-    });
-  });
+      expect(await secure.readAll(), {
+        authKeyStorageKey: _authKey,
+        strapMacStorageKey: _mac,
+        FilePendingUploadStore.metadataKey: _pendingUpload,
+      });
+    },
+  );
 
   test('it moves once and leaves later values alone', () async {
     await migrate({ThemeService.storageKey: 'dark'});
