@@ -252,10 +252,14 @@ class ManageStrapView extends GetView<ManageStrapController> {
             ),
             const _Title(ManageStrapCopy.checkingTitle, size: TdSize.fsTitle),
             const _Dots(good: 3, rest: DotKind.empty),
-            const _Skeleton(width: double.infinity),
+            const TdSkeleton(
+              width: double.infinity,
+              height: 10,
+              radius: TdSize.rPill,
+            ),
             const Align(
               alignment: Alignment.centerLeft,
-              child: _Skeleton(width: 200),
+              child: TdSkeleton(width: 200, height: 10, radius: TdSize.rPill),
             ),
             Column(children: needs),
           ],
@@ -785,24 +789,6 @@ class _Dots extends StatelessWidget {
                 : (i == filled ? DotKind.pending : rest),
           ),
       ],
-    );
-  }
-}
-
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({required this.width});
-
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: 10,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
     );
   }
 }

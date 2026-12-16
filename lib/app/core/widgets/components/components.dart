@@ -25,3 +25,4 @@ export 'td_dashed.dart';
 export 'td_legend.dart';
 export 'td_stepper.dart';
 export 'td_switch_row.dart';
+export 'td_skeleton.dart';

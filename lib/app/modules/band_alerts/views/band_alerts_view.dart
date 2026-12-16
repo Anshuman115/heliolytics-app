@@ -900,8 +900,8 @@ class _BootstrapBody extends StatelessWidget {
                 ],
               ),
               const _ProgressDots(),
-              const _Skeleton(width: 210),
-              const _Skeleton(width: 160),
+              const TdSkeleton(width: 210, height: TdSize.sp12),
+              const TdSkeleton(width: 160, height: TdSize.sp12),
               Text(
                 BandAlertsCopy.oneMoment,
                 style: TextStyle(
@@ -924,34 +924,14 @@ class _BootstrapBody extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp12,
             children: [
-              _Skeleton(width: 240),
-              _Skeleton(width: 190),
-              _Skeleton(width: 220),
+              TdSkeleton(width: 240, height: TdSize.sp12),
+              TdSkeleton(width: 190, height: TdSize.sp12),
+              TdSkeleton(width: 220, height: TdSize.sp12),
             ],
           ),
         ),
         const _DayDotsSkeleton(),
       ],
-    );
-  }
-}
-
-/// One grey skeleton bar.
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({required this.width});
-
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
-      width: width,
-      height: TdSize.sp12,
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rSm),
-      ),
     );
   }
 }

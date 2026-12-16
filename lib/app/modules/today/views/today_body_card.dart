@@ -212,12 +212,18 @@ class _TileSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp4,
         children: [
-          TodaySkeletonBar(
+          TdSkeleton(
             width: TdSize.sp26,
             height: TdSize.sp6,
             radius: TdSize.rBarLg,
+            tone: SkeletonTone.dl,
           ),
-          TodaySkeletonBar(width: TdSize.sp32 + TdSize.sp2),
+          TdSkeleton(
+            width: TdSize.sp32 + TdSize.sp2,
+            height: TdSize.sp9,
+            radius: TdSize.rPill,
+            tone: SkeletonTone.dl,
+          ),
         ],
       ),
     );

@@ -326,10 +326,11 @@ class TodayAfterSyncCard extends StatelessWidget {
             spacing: TdSize.sp4,
             children: [
               for (var index = 0; index < 5; index++)
-                const TodaySkeletonBar(
+                const TdSkeleton(
                   width: TdSize.sp12,
                   height: TdSize.sp5,
                   radius: TdSize.rPill,
+                  tone: SkeletonTone.dl,
                 ),
             ],
           ),

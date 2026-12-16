@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
@@ -142,9 +143,11 @@ class _SleepCard extends StatelessWidget {
               spacing: TdSize.sp5,
               children: [
                 for (var index = 0; index < 6; index++)
-                  const TodaySkeletonBar(
+                  const TdSkeleton(
                     width: TdSize.sp10,
                     height: TdSize.sp7,
+                    radius: TdSize.rPill,
+                    tone: SkeletonTone.dl,
                   ),
               ],
             ),

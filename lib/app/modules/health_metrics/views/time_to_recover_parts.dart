@@ -8,10 +8,10 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/app/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/time_to_recover_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
-import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_parts.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/time_to_recover_copy.dart';
 
 /// The hero card of one state: the hours left, the word Ready, the pending
@@ -821,10 +821,30 @@ class TimeToRecoverSkeleton extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TdSize.sp10,
             children: [
-              SkeletonBar(width: 120, height: 16, color: color),
-              SkeletonBar(width: 128, height: 58, color: color),
-              SkeletonBar(width: 288, height: 10, color: color),
-              SkeletonBar(width: 200, height: 10, color: color),
+              TdSkeleton(
+                width: 120,
+                height: 16,
+                radius: TdSize.rPill,
+                color: color,
+              ),
+              TdSkeleton(
+                width: 128,
+                height: 58,
+                radius: TdSize.rPill,
+                color: color,
+              ),
+              TdSkeleton(
+                width: 288,
+                height: 10,
+                radius: TdSize.rPill,
+                color: color,
+              ),
+              TdSkeleton(
+                width: 200,
+                height: 10,
+                radius: TdSize.rPill,
+                color: color,
+              ),
             ],
           ),
         ),
@@ -849,9 +869,24 @@ class TimeToRecoverSkeleton extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TdSize.sp12,
             children: [
-              SkeletonBar(width: 288, height: 10, color: color),
-              SkeletonBar(width: 288, height: 10, color: color),
-              SkeletonBar(width: 200, height: 10, color: color),
+              TdSkeleton(
+                width: 288,
+                height: 10,
+                radius: TdSize.rPill,
+                color: color,
+              ),
+              TdSkeleton(
+                width: 288,
+                height: 10,
+                radius: TdSize.rPill,
+                color: color,
+              ),
+              TdSkeleton(
+                width: 200,
+                height: 10,
+                radius: TdSize.rPill,
+                color: color,
+              ),
             ],
           ),
         ),

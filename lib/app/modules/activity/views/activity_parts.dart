@@ -127,27 +127,3 @@ class ActivityEmptyBlock extends StatelessWidget {
     );
   }
 }
-
-/// A loading bar in the `well` tone.
-class ActivitySkeletonBar extends StatelessWidget {
-  const ActivitySkeletonBar({
-    super.key,
-    required this.width,
-    required this.height,
-  });
-
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rSm),
-      ),
-    );
-  }
-}

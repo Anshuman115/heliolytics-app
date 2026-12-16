@@ -155,31 +155,12 @@ class TrendsMetricSwitcherSkeleton extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _Block(width: 28, height: 28),
-          _Block(width: 80),
-          _Block(width: 96),
-          _Block(width: 70),
-          _Block(width: 28, height: 28),
+          TdSkeleton(width: 28, height: 28, radius: TdSize.r8),
+          TdSkeleton(width: 80, height: 30, radius: TdSize.r8),
+          TdSkeleton(width: 96, height: 30, radius: TdSize.r8),
+          TdSkeleton(width: 70, height: 30, radius: TdSize.r8),
+          TdSkeleton(width: 28, height: 28, radius: TdSize.r8),
         ],
-      ),
-    );
-  }
-}
-
-class _Block extends StatelessWidget {
-  const _Block({required this.width, this.height = 30});
-
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.r8),
       ),
     );
   }

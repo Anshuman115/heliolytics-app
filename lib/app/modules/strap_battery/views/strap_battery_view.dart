@@ -192,9 +192,19 @@ class _Hero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 if (loading) ...[
-                  const _Skeleton(width: 130, height: 78),
+                  const TdSkeleton(
+                    width: 130,
+                    height: 78,
+                    radius: TdSize.rLg,
+                    tone: SkeletonTone.muted,
+                  ),
                   const Spacer(),
-                  const _Skeleton(width: 79, height: 36),
+                  const TdSkeleton(
+                    width: 79,
+                    height: 36,
+                    radius: TdSize.rLg,
+                    tone: SkeletonTone.muted,
+                  ),
                 ] else if (unknown) ...[
                   Expanded(
                     child: Align(
@@ -249,9 +259,19 @@ class _Hero extends StatelessWidget {
             child: Row(
               children: [
                 if (loading) ...[
-                  const _Skeleton(width: 150, height: 32),
+                  const TdSkeleton(
+                    width: 150,
+                    height: 32,
+                    radius: TdSize.rLg,
+                    tone: SkeletonTone.muted,
+                  ),
                   const Spacer(),
-                  const _Skeleton(width: 70, height: 10),
+                  const TdSkeleton(
+                    width: 70,
+                    height: 10,
+                    radius: TdSize.rLg,
+                    tone: SkeletonTone.muted,
+                  ),
                 ] else ...[
                   if (chip != null) chip,
                   const Spacer(),
@@ -421,24 +441,6 @@ class _Caps extends StatelessWidget {
         letterSpacing: 1.4,
         color: colors.mut,
         height: 11 / TdSize.fsTiny,
-      ),
-    );
-  }
-}
-
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({required this.width, required this.height});
-  final double width;
-  final double height;
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: colors.mut.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(TdSize.rLg),
       ),
     );
   }

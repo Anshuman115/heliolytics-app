@@ -302,11 +302,21 @@ class _Hero extends StatelessWidget {
         if (reading) ...[
           const Align(
             alignment: Alignment.centerLeft,
-            child: _Skeleton(width: 230, height: 56, radius: TdSize.rTile),
+            child: TdSkeleton(
+              width: 230,
+              height: 56,
+              radius: TdSize.rTile,
+              tone: SkeletonTone.dl,
+            ),
           ),
           const Align(
             alignment: Alignment.centerLeft,
-            child: _Skeleton(width: 130, height: 24, radius: TdSize.rPill),
+            child: TdSkeleton(
+              width: 130,
+              height: 24,
+              radius: TdSize.rPill,
+              tone: SkeletonTone.dl,
+            ),
           ),
         ] else if (failed) ...[
           const Align(
@@ -430,7 +440,12 @@ class _BandCard extends StatelessWidget {
             ],
           ),
           if (reading)
-            const _Skeleton(width: 288, height: 18, radius: TdSize.rPill)
+            const TdSkeleton(
+              width: 288,
+              height: 18,
+              radius: TdSize.rPill,
+              tone: SkeletonTone.dl,
+            )
           else if (failed)
             const _Missing(width: 288, height: 18, radius: TdSize.rPill)
           else
@@ -922,17 +937,37 @@ class _SkeletonBlock extends StatelessWidget {
         Row(
           spacing: TdSize.sp8,
           children: [
-            _Skeleton(width: 110, height: 18, radius: TdSize.rLg),
+            TdSkeleton(
+              width: 110,
+              height: 18,
+              radius: TdSize.rLg,
+              tone: SkeletonTone.dl,
+            ),
             Spacer(),
-            _Skeleton(width: 42, height: 26, radius: TdSize.rToggle),
+            TdSkeleton(
+              width: 42,
+              height: 26,
+              radius: TdSize.rToggle,
+              tone: SkeletonTone.dl,
+            ),
           ],
         ),
         Row(
           spacing: TdSize.sp8,
           children: [
-            _Skeleton(width: 50, height: 12, radius: TdSize.rPill),
+            TdSkeleton(
+              width: 50,
+              height: 12,
+              radius: TdSize.rPill,
+              tone: SkeletonTone.dl,
+            ),
             Spacer(),
-            _Skeleton(width: 140, height: 36, radius: TdSize.rButton),
+            TdSkeleton(
+              width: 140,
+              height: 36,
+              radius: TdSize.rButton,
+              tone: SkeletonTone.dl,
+            ),
           ],
         ),
       ],
@@ -967,31 +1002,6 @@ class _MissingBlock extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-/// A filled placeholder bar.
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({
-    required this.width,
-    required this.height,
-    required this.radius,
-  });
-
-  final double width;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.dl,
-        borderRadius: BorderRadius.circular(radius),
-      ),
     );
   }
 }

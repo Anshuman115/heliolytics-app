@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_copy.dart';
 
 /// The usual card while the activities load.
@@ -52,8 +53,8 @@ class SportUsualSkeleton extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: TdSize.sp8,
                     children: [
-                      _Bar(width: 150, height: 22, radius: TdSize.rSm),
-                      _Bar(width: 100, height: 10, radius: TdSize.rSm),
+                      TdSkeleton(width: 150, height: 22, radius: TdSize.rSm),
+                      TdSkeleton(width: 100, height: 10, radius: TdSize.rSm),
                     ],
                   ),
                 ),
@@ -63,8 +64,8 @@ class SportUsualSkeleton extends StatelessWidget {
           const Row(
             spacing: TdSize.sp8,
             children: [
-              Expanded(child: _Mini()),
-              Expanded(child: _Mini()),
+              Expanded(child: TdSkeleton(height: 46, radius: TdSize.rXl)),
+              Expanded(child: TdSkeleton(height: 46, radius: TdSize.rXl)),
             ],
           ),
           Row(
@@ -105,9 +106,24 @@ class SportRecentSkeleton extends StatelessWidget {
         Row(
           spacing: TdSize.sp8,
           children: [
-            _ChipSkeleton(width: 70),
-            _ChipSkeleton(width: 116),
-            _ChipSkeleton(width: 80),
+            TdSkeleton(
+              width: 70,
+              height: 32,
+              radius: TdSize.rXl,
+              tone: SkeletonTone.card,
+            ),
+            TdSkeleton(
+              width: 116,
+              height: 32,
+              radius: TdSize.rXl,
+              tone: SkeletonTone.card,
+            ),
+            TdSkeleton(
+              width: 80,
+              height: 32,
+              radius: TdSize.rXl,
+              tone: SkeletonTone.card,
+            ),
           ],
         ),
       ],
@@ -131,59 +147,6 @@ class _Caption extends StatelessWidget {
         fontWeight: TdWeight.fwMedium,
         color: colors.mut,
         height: 14 / TdSize.fsCaption,
-      ),
-    );
-  }
-}
-
-class _Bar extends StatelessWidget {
-  const _Bar({required this.width, required this.height, required this.radius});
-
-  final double width;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-    );
-  }
-}
-
-class _Mini extends StatelessWidget {
-  const _Mini();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 46,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rXl),
-      ),
-    );
-  }
-}
-
-class _ChipSkeleton extends StatelessWidget {
-  const _ChipSkeleton({required this.width});
-
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: 32,
-      decoration: BoxDecoration(
-        color: context.td.card,
-        borderRadius: BorderRadius.circular(TdSize.rXl),
       ),
     );
   }

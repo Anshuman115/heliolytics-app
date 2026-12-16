@@ -8,7 +8,6 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/activity/controllers/activity_controller.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_copy.dart';
-import 'package:heliolytics/app/modules/activity/views/activity_parts.dart';
 
 // OpenPencil sizes the ghost skeleton bars by hand; the numbers are the export
 // values.
@@ -91,9 +90,9 @@ class ActivityErrorContent extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp10,
                 children: [
-                  ActivitySkeletonBar(width: _ghostShort, height: TdSize.sp10),
-                  ActivitySkeletonBar(width: _ghostTall, height: TdSize.sp22),
-                  ActivitySkeletonBar(width: _ghostHalf, height: TdSize.sp10),
+                  TdSkeleton(width: _ghostShort, height: TdSize.sp10),
+                  TdSkeleton(width: _ghostTall, height: TdSize.sp22),
+                  TdSkeleton(width: _ghostHalf, height: TdSize.sp10),
                 ],
               ),
             ),

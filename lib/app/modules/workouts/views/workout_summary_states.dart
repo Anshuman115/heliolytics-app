@@ -24,13 +24,13 @@ class WorkoutSummaryLoading extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           spacing: TdSize.sp12,
           children: [
-            WorkoutSkeletonBar(width: 46, height: 46),
+            TdSkeleton(width: 46, height: 46),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: TdSize.sp6,
               children: [
-                WorkoutSkeletonBar(width: 150, height: 14),
-                WorkoutSkeletonBar(width: 110, height: 10),
+                TdSkeleton(width: 150, height: 14),
+                TdSkeleton(width: 110, height: 10),
               ],
             ),
           ],
@@ -65,8 +65,8 @@ class _SkeletonCard extends StatelessWidget {
         vertical: TdSize.sp14,
       ),
       children: [
-        WorkoutSkeletonBar(width: captionWidth, height: 10),
-        WorkoutSkeletonBar(width: barWidth, height: barHeight),
+        TdSkeleton(width: captionWidth, height: 10),
+        TdSkeleton(width: barWidth, height: barHeight),
       ],
     );
   }
@@ -143,9 +143,9 @@ class WorkoutSummaryFailed extends StatelessWidget {
             vertical: TdSize.sp16,
           ),
           children: [
-            WorkoutSkeletonBar(width: 76, height: 10),
-            WorkoutSkeletonBar(width: 210, height: 22),
-            WorkoutSkeletonBar(width: 130, height: 10),
+            TdSkeleton(width: 76, height: 10),
+            TdSkeleton(width: 210, height: 22),
+            TdSkeleton(width: 130, height: 10),
           ],
         ),
         const TdHandNote(WorkoutSummaryCopy.failedNote),

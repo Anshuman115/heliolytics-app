@@ -257,7 +257,7 @@ class TodayHero extends StatelessWidget {
           spacing: TdSize.sp5,
           children: [
             for (var index = 0; index < 7; index++)
-              const TodaySkeletonBar(width: TdSize.sp20, height: TdSize.sp7),
+              const TdSkeleton(width: TdSize.sp20, height: TdSize.sp7, radius: TdSize.rPill, tone: SkeletonTone.dl),
           ],
         ),
         if (mode == TodayHeroMode.noScore)

@@ -87,32 +87,13 @@ class DayErrorContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [
-              _GhostBar(width: _ghostShort, height: TdSize.sp10),
-              _GhostBar(width: _ghostTall, height: TdSize.sp32 + TdSize.sp2),
-              _GhostBar(width: _ghostHalf, height: TdSize.sp10),
+              TdSkeleton(width: _ghostShort, height: TdSize.sp10),
+              TdSkeleton(width: _ghostTall, height: TdSize.sp32 + TdSize.sp2),
+              TdSkeleton(width: _ghostHalf, height: TdSize.sp10),
             ],
           ),
         ),
       ],
-    );
-  }
-}
-
-class _GhostBar extends StatelessWidget {
-  const _GhostBar({required this.width, required this.height});
-
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rSm),
-      ),
     );
   }
 }

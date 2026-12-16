@@ -25,8 +25,8 @@ class SleepScoreLoading extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TdSize.sp10,
             children: [
-              _Block(width: 150, height: 84, radius: TdSize.rCard),
-              _Block(width: 120, height: 12, radius: TdSize.rSm),
+              TdSkeleton(width: 150, height: 84, radius: TdSize.rCard),
+              TdSkeleton(width: 120, height: 12, radius: TdSize.rSm),
             ],
           ),
         ),
@@ -56,11 +56,19 @@ class SleepScoreLoading extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _Block(width: 110, height: 14),
-                        _Block(width: 70, height: 22),
+                        TdSkeleton(
+                          width: 110,
+                          height: 14,
+                          radius: TdSize.rPill,
+                        ),
+                        TdSkeleton(width: 70, height: 22, radius: TdSize.rPill),
                       ],
                     ),
-                    _Block(width: double.infinity, height: 10),
+                    TdSkeleton(
+                      width: double.infinity,
+                      height: 10,
+                      radius: TdSize.rPill,
+                    ),
                   ],
                 ),
             ],
@@ -84,30 +92,6 @@ class SleepScoreLoading extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _Block extends StatelessWidget {
-  const _Block({
-    required this.width,
-    required this.height,
-    this.radius = TdSize.rPill,
-  });
-
-  final double width;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(radius),
-      ),
     );
   }
 }

@@ -859,10 +859,10 @@ class HabitAgeLoading extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: TdSize.sp10,
             children: [
-              _Skeleton(width: 120, height: 16),
-              _Skeleton(width: 128, height: 58),
-              _Skeleton(width: 288, height: 10),
-              _Skeleton(width: 200, height: 10),
+              TdSkeleton(width: 120, height: 16, radius: TdSize.rPill, tone: SkeletonTone.dl),
+              TdSkeleton(width: 128, height: 58, radius: TdSize.rPill, tone: SkeletonTone.dl),
+              TdSkeleton(width: 288, height: 10, radius: TdSize.rPill, tone: SkeletonTone.dl),
+              TdSkeleton(width: 200, height: 10, radius: TdSize.rPill, tone: SkeletonTone.dl),
             ],
           ),
         ),
@@ -889,7 +889,7 @@ class HabitAgeLoading extends StatelessWidget {
                         border: Border.all(color: td.dl),
                       ),
                     ),
-                    const Flexible(child: _Skeleton(width: 258, height: 10)),
+                    const Flexible(child: TdSkeleton(width: 258, height: 10, radius: TdSize.rPill, tone: SkeletonTone.dl)),
                   ],
                 ),
             ],
@@ -1036,8 +1036,8 @@ class _PendingNumber extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp8,
       children: [
-        _Skeleton(width: width, height: 16),
-        _Skeleton(width: width, height: 16),
+        TdSkeleton(width: width, height: 16, radius: TdSize.rPill, tone: SkeletonTone.dl),
+        TdSkeleton(width: width, height: 16, radius: TdSize.rPill, tone: SkeletonTone.dl),
       ],
     );
   }
@@ -1232,25 +1232,6 @@ class _Card extends StatelessWidget {
     return TdCard(
       padding: padding,
       child: child,
-    );
-  }
-}
-
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({required this.width, required this.height});
-
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.dl,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
     );
   }
 }

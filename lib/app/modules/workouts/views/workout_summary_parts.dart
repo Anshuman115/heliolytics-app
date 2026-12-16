@@ -291,30 +291,6 @@ class WorkoutStatTile extends StatelessWidget {
   }
 }
 
-/// A loading bar in the `well` tone.
-class WorkoutSkeletonBar extends StatelessWidget {
-  const WorkoutSkeletonBar({
-    super.key,
-    required this.width,
-    required this.height,
-  });
-
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rSm),
-      ),
-    );
-  }
-}
-
 /// OpenPencil's tracked all-caps caption, for heads that are not a card caption.
 class WorkoutTinyCaps extends StatelessWidget {
   const WorkoutTinyCaps(this.text, {super.key});

@@ -248,11 +248,21 @@ class _Hero extends StatelessWidget {
         if (reading) ...[
           const Align(
             alignment: Alignment.centerLeft,
-            child: _Skeleton(width: 210, height: 56, radius: TdSize.rTile),
+            child: TdSkeleton(
+              width: 210,
+              height: 56,
+              radius: TdSize.rTile,
+              tone: SkeletonTone.dl,
+            ),
           ),
           const Align(
             alignment: Alignment.centerLeft,
-            child: _Skeleton(width: 150, height: 14, radius: TdSize.rPill),
+            child: TdSkeleton(
+              width: 150,
+              height: 14,
+              radius: TdSize.rPill,
+              tone: SkeletonTone.dl,
+            ),
           ),
         ] else if (failed) ...[
           const Align(
@@ -574,12 +584,27 @@ class _SkeletonRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: TdSize.sp8,
               children: [
-                _Skeleton(width: 110, height: 24, radius: TdSize.rLg),
-                _Skeleton(width: 150, height: 10, radius: TdSize.rPill),
+                TdSkeleton(
+                  width: 110,
+                  height: 24,
+                  radius: TdSize.rLg,
+                  tone: SkeletonTone.dl,
+                ),
+                TdSkeleton(
+                  width: 150,
+                  height: 10,
+                  radius: TdSize.rPill,
+                  tone: SkeletonTone.dl,
+                ),
               ],
             ),
           ),
-          _Skeleton(width: 42, height: 26, radius: TdSize.rToggle),
+          TdSkeleton(
+            width: 42,
+            height: 26,
+            radius: TdSize.rToggle,
+            tone: SkeletonTone.dl,
+          ),
         ],
       ),
     );
@@ -609,31 +634,6 @@ class _MissingRow extends StatelessWidget {
           ),
           _Missing(width: 42, height: 26, radius: TdSize.r8),
         ],
-      ),
-    );
-  }
-}
-
-/// A filled placeholder bar.
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({
-    required this.width,
-    required this.height,
-    required this.radius,
-  });
-
-  final double width;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: context.td.dl,
-        borderRadius: BorderRadius.circular(radius),
       ),
     );
   }

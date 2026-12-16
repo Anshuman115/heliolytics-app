@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/app/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/app/core/widgets/components/td_top_bar.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
@@ -790,34 +791,6 @@ class HealthMetricsNote extends StatelessWidget {
   }
 }
 
-/// The 120 x 11 skeleton bar of a loading card's head.
-class SkeletonBar extends StatelessWidget {
-  const SkeletonBar({
-    super.key,
-    required this.width,
-    this.height = TdSize.sp11,
-    this.color,
-  });
-
-  final double width;
-  final double height;
-
-  /// Overrides the bar's fill; null keeps the `well` a loading card draws.
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: color ?? context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-    );
-  }
-}
-
 /// The hero's two placeholder blocks while the day loads.
 class HealthMetricsHeroSkeleton extends StatelessWidget {
   const HealthMetricsHeroSkeleton({super.key, this.color});
@@ -843,7 +816,7 @@ class HealthMetricsHeroSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp10,
         children: [
-          SkeletonBar(width: 120, color: color),
+          TdSkeleton(width: 120, height: TdSize.sp11, radius: TdSize.rPill, color: color),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [block(150, 70), block(96, 32)],
@@ -906,7 +879,7 @@ class HealthMetricsChartSkeleton extends StatelessWidget {
               ],
             ),
           ),
-          SkeletonBar(width: 288, height: TdSize.sp10, color: color),
+          TdSkeleton(width: 288, height: TdSize.sp10, radius: TdSize.rPill, color: color),
         ],
       ),
     );
@@ -931,7 +904,7 @@ class HealthMetricsDotsSkeleton extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: TdSize.sp10,
         children: [
-          SkeletonBar(width: 110, color: color),
+          TdSkeleton(width: 110, height: TdSize.sp11, radius: TdSize.rPill, color: color),
           Column(
             spacing: TdSize.sp8,
             children: [

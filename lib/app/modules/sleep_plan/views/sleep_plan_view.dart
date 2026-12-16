@@ -943,8 +943,8 @@ class _Loading extends StatelessWidget {
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _SkeletonBar(width: 110),
-                      _SkeletonBar(width: 60),
+                      TdSkeleton(width: 110, height: 14, radius: TdSize.rPill),
+                      TdSkeleton(width: 60, height: 14, radius: TdSize.rPill),
                     ],
                   ),
               ],
@@ -975,24 +975,6 @@ class _Loading extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SkeletonBar extends StatelessWidget {
-  const _SkeletonBar({required this.width});
-
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      height: 14,
-      decoration: BoxDecoration(
-        color: context.td.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
       ),
     );
   }

@@ -179,30 +179,6 @@ class TodayInkChip extends StatelessWidget {
   }
 }
 
-/// One grey bar of a loading skeleton.
-class TodaySkeletonBar extends StatelessWidget {
-  const TodaySkeletonBar({
-    super.key,
-    required this.width,
-    this.height = TdSize.sp9,
-    this.radius = TdSize.rPill,
-  });
-
-  final double width;
-  final double height;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: width,
-    height: height,
-    decoration: BoxDecoration(
-      color: context.td.dl,
-      borderRadius: BorderRadius.circular(radius),
-    ),
-  );
-}
-
 /// The day grid with no data at all: 30 empty slots, 10 per row.
 class TodayEmptyDots extends StatelessWidget {
   const TodayEmptyDots({super.key});

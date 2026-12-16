@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_skeleton.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_body_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_hero.dart';
@@ -56,16 +57,23 @@ class _PairSkeleton extends StatelessWidget {
       gap: TdSize.sp8,
       stretch: false,
       children: const [
-        TodaySkeletonBar(width: TdSize.sp40 + TdSize.sp14),
-        TodaySkeletonBar(
+        TdSkeleton(
+          width: TdSize.sp40 + TdSize.sp14,
+          height: TdSize.sp9,
+          radius: TdSize.rPill,
+          tone: SkeletonTone.dl,
+        ),
+        TdSkeleton(
           width: TdSize.sp64 + TdSize.sp20,
           height: TdSize.sp20,
           radius: TdSize.rMd,
+          tone: SkeletonTone.dl,
         ),
-        TodaySkeletonBar(
+        TdSkeleton(
           width: TdSize.sp64 + TdSize.sp40 + TdSize.sp6,
           height: TdSize.sp8,
           radius: TdSize.rXs,
+          tone: SkeletonTone.dl,
         ),
       ],
     );
@@ -86,7 +94,12 @@ class _StripSkeleton extends StatelessWidget {
       gap: TdSize.sp8,
       stretch: false,
       children: [
-        const TodaySkeletonBar(width: TdSize.sp40 + TdSize.sp18),
+        const TdSkeleton(
+          width: TdSize.sp40 + TdSize.sp18,
+          height: TdSize.sp9,
+          radius: TdSize.rPill,
+          tone: SkeletonTone.dl,
+        ),
         SizedBox(
           height: TdSize.sp20,
           child: Row(
@@ -123,14 +136,23 @@ class _DaySkeleton extends StatelessWidget {
       gap: TdSize.sp7,
       stretch: false,
       children: [
-        TodaySkeletonBar(width: TdSize.sp40 + TdSize.sp2),
-        TodaySkeletonBar(
+        TdSkeleton(
+          width: TdSize.sp40 + TdSize.sp2,
+          height: TdSize.sp9,
+          radius: TdSize.rPill,
+          tone: SkeletonTone.dl,
+        ),
+        TdSkeleton(
           width: TdSize.sp64 * 2 + TdSize.sp64 + TdSize.sp40 + TdSize.sp4,
           height: TdSize.sp10,
+          radius: TdSize.rPill,
+          tone: SkeletonTone.dl,
         ),
-        TodaySkeletonBar(
+        TdSkeleton(
           width: TdSize.sp64 * 2 + TdSize.sp40 + TdSize.sp20,
           height: TdSize.sp10,
+          radius: TdSize.rPill,
+          tone: SkeletonTone.dl,
         ),
       ],
     );

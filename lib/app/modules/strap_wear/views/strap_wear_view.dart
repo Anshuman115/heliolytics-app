@@ -144,7 +144,12 @@ class _Hero extends StatelessWidget {
           SizedBox(
             height: 56,
             child: loading
-                ? const _Skeleton(width: 210, height: 52)
+                ? const TdSkeleton(
+                    width: 210,
+                    height: 52,
+                    radius: TdSize.rLg,
+                    tone: SkeletonTone.muted,
+                  )
                 : Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
@@ -168,9 +173,19 @@ class _Hero extends StatelessWidget {
             child: loading
                 ? const Row(
                     children: [
-                      _Skeleton(width: 150, height: 32),
+                      TdSkeleton(
+                        width: 150,
+                        height: 32,
+                        radius: TdSize.rLg,
+                        tone: SkeletonTone.muted,
+                      ),
                       Spacer(),
-                      _Skeleton(width: 70, height: 10),
+                      TdSkeleton(
+                        width: 70,
+                        height: 10,
+                        radius: TdSize.rLg,
+                        tone: SkeletonTone.muted,
+                      ),
                     ],
                   )
                 : Row(
@@ -272,24 +287,6 @@ class _Caps extends StatelessWidget {
         letterSpacing: 1.4,
         color: colors.mut,
         height: 11 / TdSize.fsTiny,
-      ),
-    );
-  }
-}
-
-class _Skeleton extends StatelessWidget {
-  const _Skeleton({required this.width, required this.height});
-  final double width;
-  final double height;
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: colors.mut.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(TdSize.rLg),
       ),
     );
   }

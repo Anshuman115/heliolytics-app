@@ -428,18 +428,14 @@ class _Loading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    Widget block(double height, [double radius = TdSize.rCard]) => Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: colors.well,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-    );
-    return Column(
+    return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
-      children: [block(72, TdSize.rXl), block(273), block(66, TdSize.rButton)],
+      children: [
+        TdSkeleton(height: 72, radius: TdSize.rXl),
+        TdSkeleton(height: 273, radius: TdSize.rCard),
+        TdSkeleton(height: 66, radius: TdSize.rButton),
+      ],
     );
   }
 }
