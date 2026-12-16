@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/day/views/day_view.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -177,6 +178,20 @@ void main() {
     expect(find.text('The API didn\'t answer. Try again.'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
     expect(find.text('the day is offline'), findsOneWidget);
+  });
+
+  testWidgets('tapping the TRAINING LOAD info icon opens the strain sheet', (
+    tester,
+  ) async {
+    await _pump(tester, DayViewFixture()..loaded());
+
+    expect(find.text('Effort, not distance.'), findsNothing);
+
+    await tester.tap(find.byIcon(TdIcons.info));
+    await tester.pumpAndSettle();
+
+    expect(find.text('STRAIN'), findsOneWidget);
+    expect(find.text('Effort, not distance.'), findsOneWidget);
   });
 
   testWidgets('strain sheet opens over the page and closes', (tester) async {

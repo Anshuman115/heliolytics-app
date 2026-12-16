@@ -20,7 +20,7 @@ class DayHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return controller.pageState == DayPageState.needsProfile
-        ? const _ProfileHero()
+        ? _ProfileHero(controller: controller)
         : _LoadHero(controller: controller);
   }
 }
@@ -48,6 +48,7 @@ class _LoadHero extends StatelessWidget {
               DayLoadChip.steady => const _LoadChip('STEADY'),
               null => null,
             },
+            onInfo: controller.openStrainSheet,
           ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -81,7 +82,9 @@ class _LoadHero extends StatelessWidget {
 }
 
 class _ProfileHero extends StatelessWidget {
-  const _ProfileHero();
+  const _ProfileHero({required this.controller});
+
+  final DayController controller;
 
   // OpenPencil sizes the placeholder and the button by hand; the values come from
   // token sums because the OpenPencil gives no single token for them.
@@ -100,7 +103,11 @@ class _ProfileHero extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp8,
         children: [
-          const DayHeroCaption(chip: _ProfileNeededChip(), showRecover: false),
+          DayHeroCaption(
+            chip: const _ProfileNeededChip(),
+            showRecover: false,
+            onInfo: controller.openStrainSheet,
+          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             spacing: TdSize.sp10,
@@ -159,10 +166,16 @@ class _ProfileHero extends StatelessWidget {
 /// The caption row: `TRAINING LOAD`, an optional state chip, the info icon and
 /// the recover entry.
 class DayHeroCaption extends StatelessWidget {
-  const DayHeroCaption({super.key, this.chip, this.showRecover = true});
+  const DayHeroCaption({
+    super.key,
+    this.chip,
+    this.showRecover = true,
+    this.onInfo,
+  });
 
   final Widget? chip;
   final bool showRecover;
+  final VoidCallback? onInfo;
 
   @override
   Widget build(BuildContext context) {
@@ -181,7 +194,11 @@ class DayHeroCaption extends StatelessWidget {
         ),
         if (chip != null) chip!,
         const Spacer(),
-        Icon(TdIcons.info, size: TdSize.sp14, color: colors.mut),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onInfo,
+          child: Icon(TdIcons.info, size: TdSize.sp14, color: colors.mut),
+        ),
         if (showRecover) const TdPill(label: 'Recover', tone: PillTone.well),
       ],
     );
