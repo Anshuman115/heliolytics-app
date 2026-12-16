@@ -239,6 +239,7 @@ class TodayController extends GetxController {
   /// follows it to the next.
   late String _lastToday;
   Worker? _newDay;
+  StreamSubscription<String>? _sleepChanges;
 
   /// The saved strap level at or below which the edges banner draws.
   static const int lowBatteryPercent = 20;
@@ -353,6 +354,7 @@ class TodayController extends GetxController {
     super.onInit();
     _startClock();
     _newDay = ever<String>(_dayKey.today, _onNewDay);
+    _sleepChanges = _sleep.changes.listen(_onSleepChanged);
     unawaited(load());
   }
 
@@ -363,7 +365,20 @@ class TodayController extends GetxController {
     _clockTimer?.cancel();
     _clockTimer = null;
     unawaited(_radio?.cancel());
+    unawaited(_sleepChanges?.cancel());
     super.onClose();
+  }
+
+  /// Sleep on the shown day changed: drop its cached bundle and read the day
+  /// again so the cards show the server's new totals.
+  void _onSleepChanged(String dayKey) {
+    if (dayKey != selectedDayKey.value && dayKey != dataDayKey) return;
+    unawaited(_reloadAfterSleepChange(dayKey));
+  }
+
+  Future<void> _reloadAfterSleepChange(String dayKey) async {
+    await _cache.delete(dayKey);
+    await load();
   }
 
   /// A new IST day: a page that showed the old today moves to the new one;

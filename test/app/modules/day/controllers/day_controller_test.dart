@@ -22,6 +22,7 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
@@ -51,6 +52,8 @@ class _MockAuthStorage extends Mock implements AuthKeyStorage {}
 
 class _MockNotes extends Mock implements NotesService {}
 
+class _MockSleep extends Mock implements SleepService {}
+
 class _Mocks {
   final _MockDailyMetrics metrics = _MockDailyMetrics();
   final _MockActivities activitiesService = _MockActivities();
@@ -59,6 +62,7 @@ class _Mocks {
   final RxBool phoneCopy = false.obs;
   final _MockAuthStorage authStorage = _MockAuthStorage();
   final _MockNotes notesService = _MockNotes();
+  final _MockSleep sleepService = _MockSleep();
 
   void stub({
     required String dayKey,
@@ -113,16 +117,24 @@ class _Mocks {
   DayController controller({
     required String dayKey,
     DateTime Function()? now,
-  }) => DayController(
-    dayKey: dayKey,
-    metrics: metrics,
-    activities: activitiesService,
-    series: series,
-    profile: profileStorage,
-    auth: authStorage,
-    notes: notesService,
-    now: now,
-  );
+  }) {
+    when(() => sleepService.changes).thenAnswer(
+      (_) => changes?.stream ?? const Stream<String>.empty(),
+    );
+    return DayController(
+      dayKey: dayKey,
+      metrics: metrics,
+      activities: activitiesService,
+      series: series,
+      profile: profileStorage,
+      auth: authStorage,
+      notes: notesService,
+      sleep: sleepService,
+      now: now,
+    );
+  }
+
+  StreamController<String>? changes;
 }
 
 /// 31 days ending on [dayKey], with the selected day carrying the shown values.
@@ -214,6 +226,52 @@ List<ActivityMetric> _pastActivities() => [
 
 void main() {
   group('DayController states', () {
+    test('a sleep change reloads only its own day', () async {
+      final mocks = _Mocks()..changes = StreamController<String>.broadcast();
+      addTearDown(mocks.changes!.close);
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now)..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      clearInteractions(mocks.metrics);
+
+      mocks.changes!.add(_past);
+      await pumpEventQueue();
+      verifyNever(
+        () => mocks.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: any(named: 'to'),
+        ),
+      );
+
+      mocks.changes!.add(_today);
+      await pumpEventQueue();
+      verify(
+        () => mocks.metrics.fetchRange(
+          from: shiftDayKey(_today, -30),
+          to: _today,
+        ),
+      ).called(1);
+    });
+
+    test('closing the day cancels its sleep subscription', () async {
+      final mocks = _Mocks()..changes = StreamController<String>.broadcast();
+      addTearDown(mocks.changes!.close);
+      mocks.stub(dayKey: _today, days: _days(_today));
+      final controller = mocks.controller(dayKey: _today, now: _now)..onInit();
+      await pumpEventQueue();
+      expect(mocks.changes!.hasListener, isTrue);
+
+      controller.onClose();
+
+      expect(mocks.changes!.hasListener, isFalse);
+    });
+
     test('the phone profile copy shows the offline status', () async {
       final mocks = _Mocks();
       mocks.stub(
@@ -650,6 +708,7 @@ void main() {
         profile: mocks.profileStorage,
         auth: mocks.authStorage,
         notes: mocks.notesService,
+        sleep: mocks.sleepService,
       );
 
       await controller.load();

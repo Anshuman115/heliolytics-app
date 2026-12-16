@@ -444,6 +444,7 @@ class SleepPlanController extends GetxController {
       plan.value = await write();
       close();
       saved.value = true;
+      _sleep.markChanged(todayKey);
       return true;
     } on ApiException catch (error) {
       saveFailed.value = true;

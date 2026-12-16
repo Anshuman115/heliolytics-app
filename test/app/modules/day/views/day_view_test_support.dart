@@ -15,6 +15,7 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
@@ -42,6 +43,8 @@ class _MockAuthStorage extends Mock implements AuthKeyStorage {}
 
 class _MockNotes extends Mock implements NotesService {}
 
+class _MockSleep extends Mock implements SleepService {}
+
 /// The server's handwritten line for each Day state that reads data. States
 /// without a data note get none.
 String? dayNoteFor(DayPageState state) => switch (state) {
@@ -58,6 +61,7 @@ class DayViewFixture {
   final _MockProfileService _profile = _MockProfileService();
   final _MockAuthStorage _auth = _MockAuthStorage();
   final _MockNotes _notes = _MockNotes();
+  final _MockSleep _sleep = _MockSleep();
 
   String _dayKey = dayToday;
   bool _strainSheet = false;
@@ -162,6 +166,9 @@ class DayViewFixture {
   }
 
   DayController put() {
+    when(() => _sleep.changes).thenAnswer(
+      (_) => const Stream<String>.empty(),
+    );
     final controller = DayController(
       dayKey: _dayKey,
       metrics: _metrics,
@@ -170,6 +177,7 @@ class DayViewFixture {
       profile: _profile,
       auth: _auth,
       notes: _notes,
+      sleep: _sleep,
       now: dayNow,
     );
     Get.put(controller);

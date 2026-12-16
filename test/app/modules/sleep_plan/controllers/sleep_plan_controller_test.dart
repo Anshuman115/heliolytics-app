@@ -281,6 +281,22 @@ void main() {
     expect(sent!.wakeWeekday, '07:00');
     expect(sent!.wakeWeekend, '07:00');
     expect(sent!.daysMask, '1111111');
+    verify(() => sleep.markChanged(sleepToday)).called(1);
+  });
+
+  test('a failed plan save reports no change', () async {
+    when(() => sleep.savePlan(any())).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: SleepService.planPath,
+      ),
+    );
+    final controller = await loaded();
+    controller.openEditWake();
+
+    expect(await controller.saveWake(), isFalse);
+
+    verifyNever(() => sleep.markChanged(any()));
   });
 
   test('the wake save sends what the sheet holds', () async {

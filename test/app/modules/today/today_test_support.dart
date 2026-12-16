@@ -325,6 +325,7 @@ class TodayFixture {
   BandRadioState? bluetooth = BandRadioState.ready;
   DayBundle? cachedBundle;
   StreamController<BandRadioState>? radio;
+  StreamController<String>? sleepChanges;
   final MockMetrics metrics = MockMetrics();
   final MockSleep sleepService = MockSleep();
   final MockActivities activitiesService = MockActivities();
@@ -431,6 +432,10 @@ class TodayFixture {
       return key == savedKey ? cachedBundle : null;
     });
     when(() => cache.write(any(), any())).thenAnswer((_) async {});
+    when(() => cache.delete(any())).thenAnswer((_) async {});
+    when(() => sleepService.changes).thenAnswer(
+      (_) => sleepChanges?.stream ?? const Stream<String>.empty(),
+    );
     when(() => band.bluetoothState()).thenAnswer((_) async => bluetooth!);
     when(
       () => band.bluetoothChanges,

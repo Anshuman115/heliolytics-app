@@ -19,6 +19,7 @@ import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
+import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 
@@ -68,6 +69,7 @@ class DayController extends GetxController {
     required ProfileService profile,
     required AuthKeyStorage auth,
     required NotesService notes,
+    required SleepService sleep,
     DateTime Function()? now,
   }) : _metrics = metrics,
        _activities = activities,
@@ -75,6 +77,7 @@ class DayController extends GetxController {
        _profile = profile,
        _auth = auth,
        _notes = notes,
+       _sleep = sleep,
        _now = now ?? DateTime.now;
 
   static final DateFormat _dayTitle = DateFormat('EEE d MMM');
@@ -89,7 +92,10 @@ class DayController extends GetxController {
   final ProfileService _profile;
   final AuthKeyStorage _auth;
   final NotesService _notes;
+  final SleepService _sleep;
   final DateTime Function() _now;
+
+  StreamSubscription<String>? _sleepChanges;
 
   /// The slot this row draws its handwritten line from.
   static const String noteSlot = 'day-details.day';
@@ -119,7 +125,17 @@ class DayController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _sleepChanges = _sleep.changes.listen((dayKey) {
+      if (dayKey != this.dayKey) return;
+      unawaited(load());
+    });
     unawaited(load());
+  }
+
+  @override
+  void onClose() {
+    unawaited(_sleepChanges?.cancel());
+    super.onClose();
   }
 
   /// Loads the day, its history, heart rate, activities and phone state.

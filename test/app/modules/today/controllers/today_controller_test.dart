@@ -690,6 +690,70 @@ void main() {
     });
   });
 
+  group('sleep changes', () {
+    test('a sleep change drops the cached day and reloads it', () async {
+      final fixture = TodayFixture()
+        ..sleepChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.sleepChanges!.close);
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      clearInteractions(fixture.sleepService);
+      clearInteractions(fixture.cache);
+
+      fixture.sleepChanges!.add(todayKey);
+      await pumpEventQueue();
+
+      verify(() => fixture.cache.delete(todayKey)).called(1);
+      verify(() => fixture.sleepService.fetchDay(todayKey)).called(1);
+    });
+
+    test('a sleep change for another day is ignored', () async {
+      final fixture = TodayFixture()
+        ..sleepChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.sleepChanges!.close);
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      clearInteractions(fixture.sleepService);
+      clearInteractions(fixture.cache);
+
+      fixture.sleepChanges!.add(yesterdayKey);
+      await pumpEventQueue();
+
+      verifyNever(() => fixture.cache.delete(any()));
+      verifyNever(() => fixture.sleepService.fetchDay(any()));
+    });
+
+    test('a plan change reloads the day and its plan', () async {
+      final fixture = TodayFixture()
+        ..sleepChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.sleepChanges!.close);
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      clearInteractions(fixture.sleepService);
+
+      fixture.sleepChanges!.add(todayKey);
+      await pumpEventQueue();
+
+      verify(() => fixture.sleepService.fetchPlan()).called(1);
+    });
+
+    test('closing Today cancels its sleep subscription', () async {
+      final fixture = TodayFixture()
+        ..sleepChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.sleepChanges!.close);
+      final controller = fixture.put()..onInit();
+      await pumpEventQueue();
+      expect(fixture.sleepChanges!.hasListener, isTrue);
+
+      controller.onClose();
+
+      expect(fixture.sleepChanges!.hasListener, isFalse);
+    });
+  });
+
   group('evening and edges', () {
     test('21:35 is 35 minutes before the wind down', () async {
       final fixture = TodayFixture()..now = istAt(21, 35);
