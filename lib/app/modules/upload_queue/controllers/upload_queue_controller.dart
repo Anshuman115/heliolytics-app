@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -198,6 +200,9 @@ class UploadQueueController extends GetxController {
   List<UploadQueueNight> get nights =>
       hasPending ? extras.value?.nights ?? const [] : const [];
 
+  /// How many frozen parts still wait on the phone.
+  int get pendingParts => summary.parts;
+
   /// The bytes kept on the phone.
   int get waitingBytes => summary.bytes;
 
@@ -257,24 +262,18 @@ class UploadQueueController extends GetxController {
     return rows;
   }
 
-  /// False when an upload waits but the nights behind it are not known, so
-  /// no night count may be drawn.
-  bool get nightsKnown => !hasPending || nights.isNotEmpty;
-
-  /// The number the hero draws: nights still to send, or 0.
-  int get nightsLeft =>
-      rows.where((row) => row.status != UploadNightStatus.sent).length;
+  /// The number the hero draws: parts still to send, or 0.
+  int get nightsLeft => summary.parts;
 
   /// How many nights the last send stopped on: one while it failed.
   int get failedCount => lastSendFailed ? 1 : 0;
 
-  /// The oldest night waiting, for the hero foot; null when none is known.
+  /// The oldest waiting part's local day, for the hero foot; null when no
+  /// waiting part carries a time.
   String? get oldestNightDate {
-    final list = nights;
-    if (list.isEmpty) return null;
-    return list
-        .map((night) => night.date)
-        .reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+    final at = summary.oldestAt;
+    if (at == null) return null;
+    return dayKeyFor(istWallClock(at));
   }
 
   /// When the server last confirmed any data in this app run; null before.
@@ -295,7 +294,7 @@ class UploadQueueController extends GetxController {
         UploadHeroDot.empty,
       ),
       UploadQueueState.sent => List.filled(heroDotCount, UploadHeroDot.sent),
-      UploadQueueState.uploading => [
+      UploadQueueState.uploading when rows.isNotEmpty => [
         for (final row in rows.take(heroDotCount))
           switch (row.status) {
             UploadNightStatus.sent => UploadHeroDot.sent,
@@ -303,11 +302,23 @@ class UploadQueueController extends GetxController {
             _ => UploadHeroDot.waiting,
           },
       ],
+      UploadQueueState.uploading => _summaryDots(),
       _ => List.filled(
-        math.min(nights.length, heroDotCount),
+        math.min(pendingParts, heroDotCount),
         UploadHeroDot.waiting,
       ),
     };
+  }
+
+  List<UploadHeroDot> _summaryDots() {
+    final dots = <UploadHeroDot>[
+      if (sentBytes > 0) UploadHeroDot.sent,
+    ];
+    if (dots.length < heroDotCount) dots.add(UploadHeroDot.active);
+    for (var i = 1; i < pendingParts && dots.length < heroDotCount; i++) {
+      dots.add(UploadHeroDot.waiting);
+    }
+    return dots;
   }
 
   /// The last seven nights, today last; empty when they are not known.
@@ -352,7 +363,7 @@ class UploadQueueController extends GetxController {
   }
 
   Future<void> _send(bool useMobileDataOnce) async {
-    final waiting = nights.length;
+    final waiting = pendingParts;
     try {
       final outcome = await _sync.retryLastUpload(
         useMobileDataOnce: useMobileDataOnce,

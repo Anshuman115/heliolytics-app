@@ -178,6 +178,15 @@ class SyncOrchestratorService extends GetxService {
 
   void _publishPending() {
     final held = _held;
+    DateTime? oldestAt;
+    if (held != null) {
+      for (final part in [held, ..._queue]) {
+        final at = part.savedAt;
+        if (at != null && (oldestAt == null || at.isBefore(oldestAt))) {
+          oldestAt = at;
+        }
+      }
+    }
     pendingSummary.value = PendingUploadSummary(
       parts: held == null ? 0 : 1 + _queue.length,
       bytes: held == null
@@ -186,6 +195,7 @@ class SyncOrchestratorService extends GetxService {
                 _queue.fold<int>(0, (sum, part) => sum + part.body.length),
       sentBytes: held == null ? 0 : _sendSentBytes,
       totalBytes: held == null ? 0 : _sendTotalBytes,
+      oldestAt: held == null ? null : oldestAt,
       blockedParts: _blocked.length,
       blockedBytes: _blocked.fold<int>(0, (sum, p) => sum + p.body.length),
       blockedCode: _blocked.isEmpty ? null : _blocked.last.blockedCode,
@@ -795,6 +805,7 @@ class SyncOrchestratorService extends GetxService {
           destination: destination,
           deviceMac: part.session.deviceMac,
           missingTypes: missing,
+          savedAt: _now(),
         ),
       );
     }

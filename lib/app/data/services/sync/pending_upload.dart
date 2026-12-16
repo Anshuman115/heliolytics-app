@@ -13,6 +13,7 @@ class PendingUpload {
     required this.deviceMac,
     this.missingTypes = const {},
     this.blockedCode,
+    this.savedAt,
   });
 
   final String sessionId;
@@ -27,6 +28,10 @@ class PendingUpload {
 
   /// Measured types the fetch did not complete, by catalog code.
   final Map<String, TypeFetchOutcome> missingTypes;
+
+  /// When this part was frozen on the phone; null when the saved record did
+  /// not carry one.
+  final DateTime? savedAt;
 
   /// Why this upload is blocked (the server's error code, or
   /// `destination_changed`); null while it waits to be sent. A blocked upload
@@ -43,6 +48,7 @@ class PendingUpload {
     destination: destination,
     deviceMac: deviceMac,
     missingTypes: missingTypes,
+    savedAt: savedAt,
     blockedCode: code,
   );
 }
@@ -55,6 +61,7 @@ class PendingUploadSummary {
     this.bytes = 0,
     this.sentBytes = 0,
     this.totalBytes = 0,
+    this.oldestAt,
     this.blockedParts = 0,
     this.blockedBytes = 0,
     this.blockedCode,
@@ -75,6 +82,10 @@ class PendingUploadSummary {
   /// The bytes the current send started with; 0 before a send starts.
   final int totalBytes;
 
+  /// When the oldest part still waiting was frozen on the phone; null when no
+  /// waiting part carries a time.
+  final DateTime? oldestAt;
+
   /// How many kept uploads are blocked and never sent again, and their bytes.
   final int blockedParts;
   final int blockedBytes;
@@ -93,6 +104,7 @@ class PendingUploadSummary {
       other.bytes == bytes &&
       other.sentBytes == sentBytes &&
       other.totalBytes == totalBytes &&
+      other.oldestAt == oldestAt &&
       other.blockedParts == blockedParts &&
       other.blockedBytes == blockedBytes &&
       other.blockedCode == blockedCode;
@@ -103,6 +115,7 @@ class PendingUploadSummary {
     bytes,
     sentBytes,
     totalBytes,
+    oldestAt,
     blockedParts,
     blockedBytes,
     blockedCode,

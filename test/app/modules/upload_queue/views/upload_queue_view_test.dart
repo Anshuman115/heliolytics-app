@@ -221,7 +221,29 @@ void main() {
     });
   }
 
-  testWidgets('a held upload with no fixture draws no night count', (
+  testWidgets('page values equal the pending upload values', (tester) async {
+    final summary = PendingUploadSummary(
+      parts: 2,
+      bytes: 2345678,
+      totalBytes: 2345678,
+      oldestAt: DateTime.utc(2026, 11, 26, 6, 30),
+    );
+    await _pump(
+      tester,
+      UploadQueueFixture(summary: summary),
+      mode: TdMode.light,
+    );
+
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('nights'), findsOneWidget);
+    expect(find.text('waiting'), findsOneWidget);
+    expect(find.text('2.3 MB on phone'), findsOneWidget);
+    expect(find.text('Oldest Thu 26'), findsOneWidget);
+    expect(find.text('5.3 MB on phone'), findsNothing);
+    expect(find.text('Oldest Fri 27'), findsNothing);
+  });
+
+  testWidgets('without fixtures the page still shows pending upload values', (
     tester,
   ) async {
     final fixture = UploadQueueFixture(
@@ -230,10 +252,11 @@ void main() {
     );
     await _pump(tester, fixture);
 
-    expect(find.text('0'), findsNothing);
-    expect(find.text('nights'), findsNothing);
-    expect(find.textContaining('0 nights'), findsNothing);
+    expect(find.text('3'), findsOneWidget);
     expect(find.text('5.3 MB on phone'), findsOneWidget);
+    expect(find.text('Oldest Fri 27'), findsOneWidget);
+    expect(find.text('Sun 29 Nov'), findsNothing);
+    expect(find.text('LAST 7 NIGHTS'), findsNothing);
     expect(find.text('Upload now'), findsOneWidget);
 
     await tester.tap(find.text('Upload now'));
@@ -241,7 +264,7 @@ void main() {
     expect(fixture.retries, 1);
   });
 
-  testWidgets('a failed upload with no fixture names no night count', (
+  testWidgets('a failed upload without fixtures names the pending count', (
     tester,
   ) async {
     await _pump(
@@ -253,8 +276,8 @@ void main() {
       ),
     );
 
-    expect(find.text('Cloud rejected'), findsOneWidget);
-    expect(find.textContaining(' of 0'), findsNothing);
+    expect(find.text('Cloud rejected \u00b7 1 of 3'), findsOneWidget);
+    expect(find.text('Sun 29 Nov'), findsNothing);
   });
 
   group('taps', () {

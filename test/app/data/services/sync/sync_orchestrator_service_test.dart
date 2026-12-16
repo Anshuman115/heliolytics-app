@@ -855,6 +855,7 @@ void main() {
       expect(held.bytes, h.repository.requests[0].body.length);
       expect(held.totalBytes, held.bytes);
       expect(held.sentBytes, 0);
+      expect(held.oldestAt, h.now);
 
       h.repository.error = null;
       await h.service.retryLastUpload();

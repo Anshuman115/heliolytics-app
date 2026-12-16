@@ -85,10 +85,10 @@ class UploadQueueView extends GetView<UploadQueueController> {
     UploadQueueState.failed => TdBanner(
       icon: TdIcons.cloudOff,
       title: UploadQueueCopy.failedTitle,
-      subtitle: controller.nightsKnown
+      subtitle: controller.pendingParts > 0
           ? UploadQueueCopy.cloudRejected(
               controller.failedCount,
-              controller.rows.length,
+              controller.pendingParts,
             )
           : UploadQueueCopy.cloudRejectedPlain,
       actionLabel: UploadQueueCopy.retry,

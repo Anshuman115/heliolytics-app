@@ -53,6 +53,7 @@ void main() {
         ).putLoaded();
 
         expect(controller.state, UploadQueueState.threeWaiting);
+        expect(controller.pendingParts, 3);
         expect(controller.nightsLeft, 3);
         expect(controller.waitingBytes, 5300000);
         expect(controller.oldestNightDate, '2026-11-27');
@@ -275,13 +276,62 @@ void main() {
         expect(controller.status.value, LoadStatus.ready);
         expect(controller.extras.value, isNull);
         expect(controller.state, UploadQueueState.threeWaiting);
+        expect(controller.pendingParts, 3);
         expect(controller.waitingBytes, 5300000);
+        expect(controller.oldestNightDate, '2026-11-27');
         expect(controller.rows, isEmpty);
-        expect(controller.nightsKnown, isFalse);
         expect(controller.wifiOnly, isTrue);
         expect(controller.lastNights, isEmpty);
       },
     );
+
+    test('values follow the pending upload summary, not the fixture', () async {
+      final summary = PendingUploadSummary(
+        parts: 4,
+        bytes: 2345678,
+        totalBytes: 2345678,
+        oldestAt: DateTime.utc(2026, 11, 26, 6, 30),
+      );
+      final controller = await UploadQueueFixture(
+        summary: summary,
+        fixturesAvailable: false,
+      ).putLoaded();
+
+      expect(controller.pendingParts, 4);
+      expect(controller.nightsLeft, 4);
+      expect(controller.waitingBytes, 2345678);
+      expect(controller.oldestNightDate, '2026-11-26');
+      expect(controller.heroDots, List.filled(3, UploadHeroDot.waiting));
+    });
+
+    test('sent is reachable without the fixture nights', () async {
+      final fixture = UploadQueueFixture(
+        summary: waiting,
+        fixturesAvailable: false,
+      )..emptyOnRetry();
+      final controller = await fixture.putLoaded();
+
+      await controller.uploadNow();
+
+      expect(controller.state, UploadQueueState.sent);
+      expect(controller.sentNights.value, 3);
+    });
+
+    test('uploading without fixtures still draws dots from the summary', () async {
+      final controller = await UploadQueueFixture(
+        summary: sending,
+        run: uploadingRun,
+        fixturesAvailable: false,
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.uploading);
+      expect(controller.nightsLeft, 2);
+      expect(controller.heroDots, [
+        UploadHeroDot.sent,
+        UploadHeroDot.active,
+        UploadHeroDot.waiting,
+      ]);
+    });
 
     test('a fixture that cannot be read leaves the same page', () async {
       final fixture = UploadQueueFixture(summary: waiting)

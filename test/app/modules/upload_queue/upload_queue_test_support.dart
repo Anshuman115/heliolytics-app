@@ -66,18 +66,20 @@ StrapUploadQueue openPencilQueue({
 }) => StrapUploadQueue(nights: nights, lastNights: openPencilWeek);
 
 /// 5.3 MB waiting, nothing confirmed yet.
-const PendingUploadSummary waiting = PendingUploadSummary(
-  parts: 1,
+final PendingUploadSummary waiting = PendingUploadSummary(
+  parts: 3,
   bytes: 5300000,
   totalBytes: 5300000,
+  oldestAt: DateTime.utc(2026, 11, 27, 6, 30),
 );
 
-/// The send is 3.4 MB across (64 per cent of 5.3 MB).
-const PendingUploadSummary sending = PendingUploadSummary(
-  parts: 1,
+/// The send is 3.4 MB across (64 per cent of 5.3 MB), two parts still waiting.
+final PendingUploadSummary sending = PendingUploadSummary(
+  parts: 2,
   bytes: 1900000,
   sentBytes: 3400000,
   totalBytes: 5300000,
+  oldestAt: DateTime.utc(2026, 11, 27, 6, 30),
 );
 
 const SyncRunSnapshot uploadingRun = SyncRunSnapshot(

@@ -44,8 +44,26 @@ void main() {
     expect(loaded[1].body, parts[1].body);
     expect(loaded[0].contentType, parts[0].contentType);
     expect(loaded[0].destination, parts[0].destination);
-    expect(loaded[0].deviceMac, parts[0].deviceMac);
-    expect(loaded[0].missingTypes, {'0x13': TypeFetchOutcome.timedOut});
+     expect(loaded[0].deviceMac, parts[0].deviceMac);
+     expect(loaded[0].missingTypes, {'0x13': TypeFetchOutcome.timedOut});
+   });
+
+  test('keeps the time each part was frozen', () async {
+    final savedAt = DateTime.utc(2026, 11, 27, 6, 30);
+    await open().save([
+      PendingUpload(
+        sessionId: '100',
+        body: Uint8List.fromList([1]),
+        contentType: 'multipart/form-data; boundary=b',
+        destination: 'https://api.test\nkeydigest',
+        deviceMac: 'AA:BB:CC:DD:EE:FF',
+        savedAt: savedAt,
+      ),
+    ]);
+
+    final loaded = await open().load();
+
+    expect(loaded.single.savedAt, savedAt);
   });
 
   test('a blocked part keeps its code and bytes across a reload', () async {
