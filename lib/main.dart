@@ -105,6 +105,7 @@ import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dar
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
+import 'package:heliolytics/app/data/services/workouts/workout_session_storage.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 
@@ -129,6 +130,7 @@ Future<void> main() async {
   await ensureDailyBundleCacheBox(
     log: (message) => AppLogger.instance.log(message, tag: 'cache'),
   );
+  await _openWorkoutSessionBox();
   Get.put(
     ConnectivityState(
       store: await _openSavedCopyStore(),
@@ -301,13 +303,20 @@ Future<void> main() async {
     ),
     permanent: true,
   );
-  Get.put(
+  final recorder = Get.put(
     WorkoutRecorderService(
       uploader: Get.find<WorkoutSessionService>(),
       hrZones: hrZones,
+      storage: WorkoutSessionStorage(),
+      liveHr: Get.find<LiveHrService>(),
+      profile: profileService,
+      connectivity: Get.find<ConnectivityState>(),
     ),
     permanent: true,
   );
+  // A workout the app was killed in the middle of comes back, and workouts
+  // the server never got are sent again.
+  unawaited(recorder.restore());
   // A profile saved in setup before the server was reachable never reached
   // it; send the phone copy once per start.
   unawaited(profileService.uploadPhoneProfile());
@@ -344,6 +353,19 @@ Future<void> main() async {
 
 /// The Hive box that keeps the last good reply for every API GET. A box that
 /// cannot open leaves the cache empty, so reads go to the network as before.
+/// Opens the box that keeps a running workout across a kill. A box that will
+/// not open leaves workouts unsaved on the phone, never a failed start.
+Future<void> _openWorkoutSessionBox() async {
+  try {
+    await Hive.openBox<String>(workoutSessionBoxName);
+  } catch (error) {
+    AppLogger.instance.log(
+      'Workout session box unavailable: $error',
+      tag: 'cache',
+    );
+  }
+}
+
 Future<HiveCacheStore> _openSavedCopyStore() async {
   final documents = await getApplicationDocumentsDirectory();
   final store = HiveCacheStore('${documents.path}/saved_copies');

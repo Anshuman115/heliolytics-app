@@ -127,7 +127,8 @@ class LiveDistanceController extends GetxController {
   @override
   void onClose() {
     _liveWorker?.dispose();
-    unawaited(_liveHr.stopMonitoring());
+    // A running workout keeps its strap heart rate after the page closes.
+    if (!_recorder.isRunning) unawaited(_liveHr.stopMonitoring());
     super.onClose();
   }
 

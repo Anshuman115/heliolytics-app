@@ -13,11 +13,12 @@ import '../../../modules/workouts/live_distance_test_support.dart';
 import '../../../../support/hr_zones_support.dart';
 import '../../../../support/memory_asset_bundle.dart';
 
-WorkoutRecorderService _recorder(
+/// A recorder that starts every workout from the capability fixture.
+SeededRecorder _recorder(
   TestClock clock, {
   String? fixture,
   MockWorkoutSessionService? uploader,
-}) => WorkoutRecorderService(
+}) => SeededRecorder(
   uploader: uploader ?? acceptingUploader(),
   hrZones: resolvedHrZones(),
   fixtures: FixtureStore(

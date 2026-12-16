@@ -125,14 +125,33 @@ const List<Map<String, Object?>> _roundPeaks = [
   {'round': 4, 'bpm': 176},
 ];
 
-WorkoutRecorderService recorderFor(
+/// A recorder that starts every workout from the capability fixture, so a
+/// screen test gets a workout that is already part way through whatever the
+/// sport.
+class SeededRecorder extends WorkoutRecorderService {
+  SeededRecorder({
+    required super.uploader,
+    required super.hrZones,
+    super.storage,
+    super.liveHr,
+    super.profile,
+    super.connectivity,
+    super.fixtures,
+    super.now,
+  });
+
+  @override
+  Future<WorkoutRecording> start(String sportId) => startSeeded(sportId);
+}
+
+SeededRecorder recorderFor(
   TestClock clock, {
   required WorkoutSessionService uploader,
   HrZonesService? hrZones,
   String? fixture,
 }) {
   final source = fixture ?? recordingFixture();
-  return WorkoutRecorderService(
+  return SeededRecorder(
     uploader: uploader,
     hrZones: hrZones ?? resolvedHrZones(),
     fixtures: FixtureStore(

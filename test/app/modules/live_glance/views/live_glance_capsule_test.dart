@@ -10,7 +10,6 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
-import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_capsule.dart';
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_copy.dart';
@@ -162,7 +161,7 @@ void main() {
       return invocation.positionalArguments[1] as WorkoutSession;
     });
     final now = DateTime.utc(2026, 12, 11, 9);
-    final recorder = WorkoutRecorderService(
+    final recorder = live_support.SeededRecorder(
       uploader: uploader,
       hrZones: resolvedHrZones(),
       fixtures: FixtureStore(bundle: live_support.bundledCapability()),

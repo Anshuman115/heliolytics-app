@@ -247,6 +247,28 @@ class WorkoutTrackPoint {
   Map<String, dynamic> toJson() => _$WorkoutTrackPointToJson(this);
 }
 
+/// One heart-rate reading of a live workout, at most one per second.
+///
+/// The phone sends it as a `samples` entry `{ts, hr}`; the entry has no
+/// `lat` or `lng` because the reading carries no position.
+@JsonSerializable()
+class WorkoutHrSample {
+  const WorkoutHrSample({required this.at, required this.hr});
+
+  /// When the strap reported the reading.
+  @JsonKey(name: 'ts')
+  @UtcDateTimeConverter()
+  final DateTime at;
+
+  /// The heart rate in bpm.
+  final int hr;
+
+  factory WorkoutHrSample.fromJson(Map<String, dynamic> json) =>
+      _$WorkoutHrSampleFromJson(json);
+
+  Map<String, dynamic> toJson() => _$WorkoutHrSampleToJson(this);
+}
+
 /// One live workout as `PUT /api/workouts/{clientId}` stores it.
 ///
 /// The phone owns every live value; the server stores the session the phone
@@ -272,6 +294,7 @@ class WorkoutSession {
     this.laps = const <WorkoutLap>[],
     this.pauses = const <WorkoutPause>[],
     this.gps = const <WorkoutTrackPoint>[],
+    this.hrSamples = const <WorkoutHrSample>[],
   });
 
   /// The server's workout id; null before the first call.
@@ -340,8 +363,15 @@ class WorkoutSession {
   @JsonKey(defaultValue: <WorkoutTrackPoint>[])
   final List<WorkoutTrackPoint> gps;
 
+  /// The heart-rate readings the strap gave while the workout recorded, in
+  /// order. They are the phone's own copy: the stored workout returns them
+  /// inside `gps`, and the request sends them in `samples`.
+  @JsonKey(defaultValue: <WorkoutHrSample>[])
+  final List<WorkoutHrSample> hrSamples;
+
   /// A copy with the live fields the phone changes as the workout runs.
   WorkoutSession copyWith({
+    String? id,
     WorkoutSessionState? state,
     DateTime? endedAt,
     int? distanceM,
@@ -355,9 +385,10 @@ class WorkoutSession {
     List<WorkoutLap>? laps,
     List<WorkoutPause>? pauses,
     List<WorkoutTrackPoint>? gps,
+    List<WorkoutHrSample>? hrSamples,
   }) {
     return WorkoutSession(
-      id: id,
+      id: id ?? this.id,
       sportId: sportId,
       sportFamily: sportFamily,
       state: state ?? this.state,
@@ -374,18 +405,27 @@ class WorkoutSession {
       laps: laps ?? this.laps,
       pauses: pauses ?? this.pauses,
       gps: gps ?? this.gps,
+      hrSamples: hrSamples ?? this.hrSamples,
     );
   }
 
   /// The body the phone sends to `PUT /api/workouts/{clientId}`.
   ///
-  /// The request names the track points `samples` and carries the `clientId`;
-  /// the stored workout returns the points as `gps`. The server's id and the
-  /// previous body's id are never sent back.
+  /// The request names the track points and the heart-rate readings
+  /// `samples`, oldest first, and carries the `clientId`; the stored workout
+  /// returns them as `gps`. The server's id and the previous body's id are
+  /// never sent back.
   Map<String, dynamic> toRequestJson(String clientId) {
-    final json = toJson()..remove('id');
+    final json = toJson()
+      ..remove('id')
+      ..remove('hrSamples');
     json['clientId'] = clientId;
-    json['samples'] = json.remove('gps') ?? const <Object>[];
+    final points = <(DateTime, Map<String, dynamic>)>[
+      for (final point in gps) (point.at, point.toJson()),
+      for (final sample in hrSamples) (sample.at, sample.toJson()),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    json['samples'] = [for (final point in points) point.$2];
+    json.remove('gps');
     return json;
   }
 
