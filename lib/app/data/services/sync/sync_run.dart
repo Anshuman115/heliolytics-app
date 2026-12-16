@@ -43,6 +43,11 @@ class SyncRunSnapshot {
 
   bool get isRunning => phase != SyncPhase.idle;
   bool get isUploading => phase == SyncPhase.uploading;
+
+  /// True for the one snapshot a run ends on: idle, with its result. A run
+  /// that fetched has saved the battery and the last fetch time by then, so a
+  /// page that reloads on this reads the new values.
+  bool get hasEnded => !isRunning && outcome != null;
 }
 
 /// How long the run still needs, rounded up to whole minutes, or null before

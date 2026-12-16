@@ -20,6 +20,8 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
 /// The states OpenPencil draws for You & settings › You, named after the frames.
 enum YouPageState {
@@ -72,6 +74,7 @@ class YouController extends GetxController {
     required ConnectivityState connectivity,
     required BandAlertsService bandAlerts,
     required BandSessionService band,
+    required SyncOrchestratorService sync,
   }) : _dayKey = dayKey,
        _profileService = profile,
        _metrics = metrics,
@@ -80,7 +83,8 @@ class YouController extends GetxController {
        _auth = auth,
        _connectivity = connectivity,
        _bandAlerts = bandAlerts,
-       _band = band;
+       _band = band,
+       _sync = sync;
 
   /// The records card reads the [recordDays] days ending today.
   static const int recordDays = 30;
@@ -106,6 +110,7 @@ class YouController extends GetxController {
   final ConnectivityState _connectivity;
   final BandAlertsService _bandAlerts;
   final BandSessionService _band;
+  final SyncOrchestratorService _sync;
 
   /// The records card: loading, the served 30 days, or the card's own error.
   final Rx<LoadStatus> recordsStatus = LoadStatus.loading.obs;
@@ -144,16 +149,36 @@ class YouController extends GetxController {
   /// Reloads the page when the IST day changes.
   Worker? _newDay;
 
+  /// Follows the sync runs. The page is built at launch, so without this it
+  /// keeps what it read before the sync: the old scores, the old battery and
+  /// the old last-sync time.
+  Worker? _syncEnded;
+
   @override
   void onInit() {
     super.onInit();
     _newDay = ever<String>(_dayKey.today, (_) => unawaited(load()));
+    _syncEnded = ever<SyncRunSnapshot>(_sync.run, _onSyncRun);
     unawaited(load());
+  }
+
+  /// A run that ended moved the battery and the last-sync time, and an
+  /// accepted upload also moved the scores, so it reloads the whole page. A
+  /// run with nothing uploaded only re-reads the strap row, so the page does
+  /// not blank on every quiet auto-sync.
+  void _onSyncRun(SyncRunSnapshot run) {
+    if (!run.hasEnded) return;
+    if (run.outcome is SyncAccepted) {
+      unawaited(load());
+    } else {
+      unawaited(_readDevice(_generation));
+    }
   }
 
   @override
   void onClose() {
     _newDay?.dispose();
+    _syncEnded?.dispose();
     _generation++;
     super.onClose();
   }

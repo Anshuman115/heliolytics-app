@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 
 import '../you_test_support.dart';
@@ -673,6 +674,95 @@ void main() {
 
       expect(controller.profile.value?.name, 'Newer');
       expect(controller.profileFailed, isFalse);
+    });
+  });
+
+  group('sync runs', () {
+    final syncedAt = DateTime.utc(2026, 12, 16, 13, 17, 43);
+
+    test(
+      'an accepted upload reloads the scores, the battery and the sync time',
+      () async {
+        final fixture = YouFixture.scoresMissing();
+        final controller = fixture.build()..onInit();
+        addTearDown(controller.onClose);
+        await pumpEventQueue();
+        expect(controller.hasScores, isFalse);
+        expect(controller.batteryPercent.value, 84);
+
+        when(
+          () => fixture.mocks.metrics.fetchRange(
+            from: any(named: 'from'),
+            to: youTodayKey,
+          ),
+        ).thenAnswer((_) async => youFullDays());
+        when(
+          () => fixture.mocks.auth.readBattery(),
+        ).thenAnswer((_) async => 28);
+        when(
+          () => fixture.mocks.auth.readLastFetchAt(),
+        ).thenAnswer((_) async => syncedAt);
+        fixture.run.value = const SyncRunSnapshot(outcome: SyncAccepted());
+        await pumpEventQueue();
+
+        expect(controller.todayRecovery, 78);
+        expect(controller.todaySleepScore, 86);
+        expect(controller.batteryPercent.value, 28);
+        expect(controller.syncedAt.value, syncedAt);
+      },
+    );
+
+    test(
+      'a run with nothing new re-reads only the strap row, so the page keeps '
+      'its data',
+      () async {
+        final fixture = YouFixture.loaded();
+        final controller = fixture.build()..onInit();
+        addTearDown(controller.onClose);
+        await pumpEventQueue();
+
+        when(
+          () => fixture.mocks.auth.readBattery(),
+        ).thenAnswer((_) async => 28);
+        when(
+          () => fixture.mocks.auth.readLastFetchAt(),
+        ).thenAnswer((_) async => syncedAt);
+        fixture.run.value = const SyncRunSnapshot(outcome: SyncNothingNew());
+        await pumpEventQueue();
+
+        expect(controller.batteryPercent.value, 28);
+        expect(controller.syncedAt.value, syncedAt);
+        expect(controller.recordsStatus.value, LoadStatus.ready);
+        expect(controller.days, isNotEmpty);
+        verify(
+          () => fixture.mocks.metrics.fetchRange(
+            from: any(named: 'from'),
+            to: youTodayKey,
+          ),
+        ).called(1);
+      },
+    );
+
+    test('a run that is still going reads nothing again', () async {
+      final fixture = YouFixture.loaded();
+      final controller = fixture.build()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+
+      fixture.run.value = SyncRunSnapshot(
+        phase: SyncPhase.uploading,
+        progressPct: 90,
+        startedAt: syncedAt,
+      );
+      await pumpEventQueue();
+
+      verify(
+        () => fixture.mocks.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: youTodayKey,
+        ),
+      ).called(1);
+      verify(() => fixture.mocks.auth.readBattery()).called(1);
     });
   });
 

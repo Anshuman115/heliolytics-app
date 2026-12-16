@@ -22,6 +22,8 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/you/controllers/you_controller.dart';
 
 /// The day the You page is opened on in the fixtures.
@@ -44,6 +46,7 @@ class YouMocks {
   final MockAuthKeyStorage auth = MockAuthKeyStorage();
   final MockBandAlertsService bandAlerts = MockBandAlertsService();
   final MockBandSessionService band = MockBandSessionService();
+  final MockSyncOrchestratorService sync = MockSyncOrchestratorService();
 }
 
 class MockProfileService extends Mock
@@ -71,6 +74,10 @@ class MockBandAlertsService extends Mock
 class MockBandSessionService extends Mock
     with _ServiceLifecycle
     implements BandSessionService {}
+
+class MockSyncOrchestratorService extends Mock
+    with _ServiceLifecycle
+    implements SyncOrchestratorService {}
 
 DayMetric youDay(
   String dayKey, {
@@ -307,6 +314,9 @@ class YouFixture {
   final YouMocks mocks = YouMocks();
   final ConnectivityState connectivity = ConnectivityState();
 
+  /// The sync run the controller follows; a test moves it to end a run.
+  final Rx<SyncRunSnapshot> run = Rx<SyncRunSnapshot>(const SyncRunSnapshot());
+
   /// The day key the controller listens to; a test moves [clock] and calls its
   /// `refresh` to cross midnight.
   DateTime clock = dayKeyToDate(youTodayKey);
@@ -330,6 +340,7 @@ class YouFixture {
       connectivity: connectivity,
       bandAlerts: mocks.bandAlerts,
       band: mocks.band,
+      sync: mocks.sync,
     );
   }
 
@@ -409,6 +420,7 @@ class YouFixture {
     when(
       () => mocks.band.connectPhase,
     ).thenReturn(Rx<BandConnectPhase?>(phase));
+    when(() => mocks.sync.run).thenReturn(run);
   }
 
   void _failDevice() {
