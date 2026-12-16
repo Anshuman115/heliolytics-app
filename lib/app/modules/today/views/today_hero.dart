@@ -1,7 +1,9 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
@@ -11,6 +13,7 @@ import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The recovery card's variants: the scored hero, the baseline in progress,
 /// the withheld score, the empty day and the loading skeleton.
@@ -325,7 +328,7 @@ class TodayHero extends StatelessWidget {
 
   Widget _dots(BuildContext context) {
     final dots = controller.dots;
-    final today = dots.length - 1;
+    final end = controller.displayedDayKey;
     final stale = mode == TodayHeroMode.stale;
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -336,17 +339,40 @@ class TodayHero extends StatelessWidget {
             children: [
               for (var column = 0; column < 10; column++)
                 if (row * 10 + column < dots.length)
-                  if (row * 10 + column == today)
-                    TdDot(kind: stale ? DotKind.pending : DotKind.today)
-                  else
-                    TdDot(
-                      kind: stale
-                          ? _staleDotKind(dots[row * 10 + column])
-                          : _dotKind(dots[row * 10 + column]),
+                  _dot(
+                    dots,
+                    row * 10 + column,
+                    stale,
+                    shiftDayKey(
+                      end,
+                      row * 10 + column - (dots.length - 1),
                     ),
+                  ),
             ],
           ),
       ],
+    );
+  }
+
+  Widget _dot(
+    List<ReadinessBand?> dots,
+    int index,
+    bool stale,
+    String dayKey,
+  ) {
+    final future = controller.isFutureDay(dayKey);
+    final dot = index == dots.length - 1
+        ? TdDot(kind: stale ? DotKind.pending : DotKind.today)
+        : TdDot(
+            kind: stale
+                ? _staleDotKind(dots[index])
+                : _dotKind(dots[index]),
+          );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: future ? null : () => Get.toNamed<void>(Routes.day(dayKey)),
+      onLongPress: future ? null : controller.openCalendar,
+      child: dot,
     );
   }
 

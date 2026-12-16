@@ -97,6 +97,7 @@ Future<void> _systemBack(WidgetTester tester) async {
 final List<GetPage<void>> _routeTargets = [
   GetPage<void>(name: Routes.strap, page: () => const SizedBox()),
   GetPage<void>(name: Routes.allMetrics, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.dayPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.recoveryPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.bodyPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.stressPattern, page: () => const SizedBox()),
@@ -769,10 +770,30 @@ void main() {
   ) async {
     await _pumpRouted(tester, openPencilPastDay());
 
-    await tester.tap(find.byType(TodayHero));
+    await tester.tap(find.text(TodayCopy.recovery));
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.recovery(savedKey));
+  });
+
+  testWidgets('a dot tap opens that day', (tester) async {
+    await _pumpRouted(tester, openPencilGoodMorning());
+
+    await tester.tap(find.byType(TdDot).first);
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.day(shiftDayKey(todayKey, -28)));
+  });
+
+  testWidgets('a dot long press opens the calendar sheet', (tester) async {
+    final fixture = openPencilGoodMorning();
+    await _pumpRouted(tester, fixture);
+
+    await tester.longPress(find.byType(TdDot).first);
+    await tester.pumpAndSettle();
+
+    expect(fixture.controller.state, TodayPageState.calendarSheet);
+    expect(find.text(TodayCopy.futureDaysDisabled), findsOneWidget);
   });
 
   testWidgets('the body card opens the page for the shown day', (tester) async {
