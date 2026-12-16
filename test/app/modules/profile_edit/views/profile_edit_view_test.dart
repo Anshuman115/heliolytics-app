@@ -27,24 +27,6 @@ import '../../../core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../profile_edit_test_support.dart';
 
-Future<void> _loadAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
-
 Future<ProfileEditController> _pump(
   WidgetTester tester,
   ProfileEditFixture fixture, {
@@ -68,7 +50,7 @@ Future<ProfileEditController> _pump(
 
 void main() {
   setUpAll(() async {
-    await _loadAppFonts();
+    await loadOpenPencilFonts();
     registerFallbackValue(const UserProfile());
   });
   tearDown(resetGetx);

@@ -14,24 +14,6 @@ import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../workouts_ready_support.dart';
 
-Future<void> _loadAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
-
 Future<ReadyController> _pump(
   WidgetTester tester,
   ReadyScreenFixture fixture, {
@@ -57,7 +39,7 @@ Future<ReadyController> _pump(
 void main() {
   setUpAll(() async {
     registerReadyFallbacks();
-    await _loadAppFonts();
+    await loadOpenPencilFonts();
   });
   tearDown(resetGetx);
 

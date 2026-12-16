@@ -71,18 +71,22 @@ void componentGolden(
 
 const Set<String> _openPencilFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
 
-bool _openPencilFontsLoaded = false;
+final Set<String> _loadedFontFamilies = {};
 
 /// Loads the fonts the OpenPencil exports use, so text measures like the design.
-Future<void> loadOpenPencilFonts() async {
-  if (_openPencilFontsLoaded) {
+///
+/// [extraFamilies] adds families beyond the three OpenPencil ones.
+Future<void> loadOpenPencilFonts({Set<String> extraFamilies = const {}}) async {
+  final wanted = {..._openPencilFontFamilies, ...extraFamilies}
+    ..removeAll(_loadedFontFamilies);
+  if (wanted.isEmpty) {
     return;
   }
   final manifestJson = await rootBundle.loadString('FontManifest.json');
   final manifest = json.decode(manifestJson) as List<dynamic>;
   for (final entry in manifest.cast<Map<String, dynamic>>()) {
     final family = entry['family'] as String;
-    if (!_openPencilFontFamilies.contains(family)) {
+    if (!wanted.contains(family)) {
       continue;
     }
     final loader = FontLoader(family);
@@ -91,8 +95,8 @@ Future<void> loadOpenPencilFonts() async {
       loader.addFont(rootBundle.load(font['asset'] as String));
     }
     await loader.load();
+    _loadedFontFamilies.add(family);
   }
-  _openPencilFontsLoaded = true;
 }
 
 /// Captures transparent-background PNGs that match OpenPencil masters.

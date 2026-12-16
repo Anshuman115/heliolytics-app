@@ -22,26 +22,6 @@ import '../you/you_test_support.dart' show YouFixture;
 
 import 'goals_test_support.dart';
 
-/// Loads the app's three font families, so text measures as it does on the
-/// phone instead of falling back to the test font.
-Future<void> loadGoalsAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
-
 /// The Thursday the OpenPencil week marks as today, with Monday and Tuesday worked.
 const String openPencilToday = '2026-12-03';
 

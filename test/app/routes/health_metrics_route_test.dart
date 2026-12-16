@@ -68,6 +68,7 @@ import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
+import '../core/support/component_harness.dart';
 import '../../support/getx_test_helpers.dart';
 import '../../support/setup_state_support.dart';
 import '../../support/test_api_config.dart';
@@ -346,28 +347,10 @@ class _MemoryStore implements AuthKeyStore {
   Future<void> write(String key, String value) async => values[key] = value;
 }
 
-Future<void> _loadAppFonts() async {
-  final manifest =
-      json.decode(await rootBundle.loadString('FontManifest.json'))
-          as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(_loadAppFonts);
+  setUpAll(loadOpenPencilFonts);
 
   late _StubEnergy energy;
   late _StubHealthMetrics healthMetrics;

@@ -28,7 +28,7 @@ Future<GoalsScreen> _pump(WidgetTester tester, GoalsScreen screen) async {
 }
 
 void main() {
-  setUpAll(loadGoalsAppFonts);
+  setUpAll(loadOpenPencilFonts);
   setUpAll(
     () => registerFallbackValue(
       const GoalTargets(

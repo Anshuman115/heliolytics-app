@@ -14,35 +14,7 @@ import '../../../support/getx_test_helpers.dart';
 import 'component_harness.dart';
 
 const Size _fallbackFrameSize = Size(360, 760);
-const Set<String> _openPencilFontFamilies = {
-  'Space Grotesk',
-  'Caveat',
-  'Space Mono',
-  'packages/lucide_icons_flutter/Lucide',
-};
-
-bool _openPencilFontsLoaded = false;
-
-Future<void> _loadOpenPencilFonts() async {
-  if (_openPencilFontsLoaded) {
-    return;
-  }
-  final manifestJson = await rootBundle.loadString('FontManifest.json');
-  final manifest = json.decode(manifestJson) as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!_openPencilFontFamilies.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-  _openPencilFontsLoaded = true;
-}
+const Set<String> _screenFontFamilies = {'packages/lucide_icons_flutter/Lucide'};
 
 String? _exportsDir() {
   final local = '${Directory.current.path}/docs/local/openpencil/exports';
@@ -144,7 +116,7 @@ void screenCaptureTests(
     return;
   }
 
-  setUpAll(_loadOpenPencilFonts);
+  setUpAll(() => loadOpenPencilFonts(extraFamilies: _screenFontFamilies));
   for (final capture in captures) {
     testWidgets(
       '$pageRow/${capture.stem}-${capture.mode.name}',

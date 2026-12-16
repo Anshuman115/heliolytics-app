@@ -36,33 +36,8 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-const Set<String> _openPencilFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
-
-bool _fontsLoaded = false;
-
-Future<void> _loadOpenPencilFonts() async {
-  if (_fontsLoaded) {
-    return;
-  }
-  final manifestJson = await rootBundle.loadString('FontManifest.json');
-  final manifest = json.decode(manifestJson) as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!_openPencilFontFamilies.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-  _fontsLoaded = true;
-}
-
 void main() {
-  setUpAll(_loadOpenPencilFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   testWidgets('loaded shows the hero, signals, activities and weekly load', (

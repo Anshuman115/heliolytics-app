@@ -18,26 +18,9 @@ import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_parts.da
 import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_view.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
+import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../zepp_sign_in_test_support.dart';
-
-Future<void> _loadAppFonts() async {
-  final manifest = json.decode(
-    await rootBundle.loadString('FontManifest.json'),
-  ) as List<dynamic>;
-  for (final entry in manifest.cast<Map<String, dynamic>>()) {
-    final family = entry['family'] as String;
-    if (!const {'Space Grotesk', 'Caveat', 'Space Mono'}.contains(family)) {
-      continue;
-    }
-    final loader = FontLoader(family);
-    for (final font
-        in (entry['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
-      loader.addFont(rootBundle.load(font['asset'] as String));
-    }
-    await loader.load();
-  }
-}
 
 /// What the page that opened Zepp sign-in received, and how often it popped.
 class _Opener {
@@ -109,7 +92,7 @@ String _passwordText(WidgetTester tester) => tester
     .text;
 
 void main() {
-  setUpAll(_loadAppFonts);
+  setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
   for (final mode in TdMode.values) {
