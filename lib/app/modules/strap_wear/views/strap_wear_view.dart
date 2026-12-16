@@ -198,40 +198,43 @@ class _Hero extends StatelessWidget {
   /// The hero chip; none on wrist, where the strap reports no contact
   /// quality to show.
   Widget? _chip() => switch (state) {
-    StrapWearPageState.noData => const _HeroChip(
+    StrapWearPageState.noData => const TdPill(
       icon: TdIcons.watch,
       label: StrapWearCopy.noWearData,
-      accent: true,
+      size: PillSize.hero,
     ),
-    StrapWearPageState.charging => const _HeroChip(
+    StrapWearPageState.charging => const TdPill(
       icon: TdIcons.zap,
       label: StrapWearCopy.onCharger,
-      accent: true,
+      size: PillSize.hero,
     ),
-    StrapWearPageState.historyFailed => const _HeroChip(
+    StrapWearPageState.historyFailed => const TdPill(
       icon: TdIcons.info,
       label: StrapWearCopy.noHistory,
-      accent: false,
+      tone: PillTone.well,
+      size: PillSize.hero,
     ),
-    StrapWearPageState.strapAway => _HeroChip(
+    StrapWearPageState.strapAway => TdPill(
       icon: TdIcons.clock3,
       label: StrapWearCopy.seenAgo(controller.savedAgo),
-      accent: false,
+      tone: PillTone.well,
+      size: PillSize.hero,
     ),
-    StrapWearPageState.offline => const _HeroChip(
+    StrapWearPageState.offline => const TdPill(
       icon: TdIcons.clock3,
       label: StrapWearCopy.savedCopy,
-      accent: false,
+      tone: PillTone.well,
+      size: PillSize.hero,
     ),
-    StrapWearPageState.offWrist => _HeroChip(
+    StrapWearPageState.offWrist => TdPill(
       icon: TdIcons.clock3,
       label: StrapWearCopy.offLine(controller.offMinutes),
-      accent: true,
+      size: PillSize.hero,
     ),
-    StrapWearPageState.partDay => _HeroChip(
+    StrapWearPageState.partDay => TdPill(
       icon: TdIcons.watch,
       label: StrapWearCopy.wornLine(controller.shownWornMin),
-      accent: true,
+      size: PillSize.hero,
     ),
     _ => null,
   };
@@ -251,48 +254,6 @@ class _Hero extends StatelessWidget {
           ?.start,
     ),
   };
-}
-
-class _HeroChip extends StatelessWidget {
-  const _HeroChip({
-    required this.icon,
-    required this.label,
-    required this.accent,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
-      decoration: BoxDecoration(
-        color: accent ? colors.ac : colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: accent ? colors.onac : colors.ink),
-          const SizedBox(width: TdSize.sp6),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsTitle,
-              fontWeight: TdWeight.fwBold,
-              color: accent ? colors.onac : colors.ink,
-              height: 17 / TdSize.fsTitle,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Caps extends StatelessWidget {

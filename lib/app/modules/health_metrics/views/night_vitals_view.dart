@@ -13,6 +13,7 @@ import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
+import 'package:heliolytics/app/core/widgets/components/td_legend.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
@@ -352,14 +353,30 @@ class _NightCard extends StatelessWidget {
                 ? NightVitalsCopy.dash
                 : NightVitalsCopy.window(start, end),
           ),
-          _Legend(color: td.dg, label: NightVitalsCopy.heartRateLegend),
+          SizedBox(
+            height: 15,
+            child: TdLegend(
+              dotColor: td.dg,
+              dotSize: 8,
+              gap: TdSize.sp6,
+              label: NightVitalsCopy.heartRateLegend,
+            ),
+          ),
           _Chart(
             height: 96,
             points: controller.hrSeries,
             color: td.dg,
             lowAt: controller.hrMinAt,
           ),
-          _Legend(color: td.df, label: NightVitalsCopy.breathingLegend),
+          SizedBox(
+            height: 15,
+            child: TdLegend(
+              dotColor: td.df,
+              dotSize: 8,
+              gap: TdSize.sp6,
+              label: NightVitalsCopy.breathingLegend,
+            ),
+          ),
           _Chart(height: 56, points: controller.breathSeries, color: td.df),
           SizedBox(
             height: 13,
@@ -403,39 +420,6 @@ class _NightCard extends StatelessWidget {
 
   static String _clock(DateTime instant) =>
       _clockFormat.format(istWallClock(instant));
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 15,
-      child: Row(
-        spacing: TdSize.sp6,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsSm,
-              fontWeight: TdWeight.fwRegular,
-              color: context.td.mut,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Chart extends StatelessWidget {
@@ -687,7 +671,15 @@ class _NoNightCard extends StatelessWidget {
                 ? NightVitalsCopy.dash
                 : NightVitalsCopy.window(start, end),
           ),
-          _Legend(color: td.df, label: NightVitalsCopy.heartRateLegend),
+          SizedBox(
+            height: 15,
+            child: TdLegend(
+              dotColor: td.df,
+              dotSize: 8,
+              gap: TdSize.sp6,
+              label: NightVitalsCopy.heartRateLegend,
+            ),
+          ),
           _EmptyChart(
             height: 96,
             label: NightVitalsCopy.noHeartData,

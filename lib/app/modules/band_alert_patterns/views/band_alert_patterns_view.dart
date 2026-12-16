@@ -10,6 +10,7 @@ import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/app/core/widgets/components/td_legend.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -268,8 +269,18 @@ class _TimelineCard extends StatelessWidget {
           Row(
             spacing: TdSize.sp12,
             children: [
-              const _LegendKey(on: true),
-              const _LegendKey(on: false),
+              TdLegend(
+                marker: _legendSquare(colors, on: true),
+                label: BandAlertPatternsCopy.legendOn,
+                fontSize: TdSize.fsXs,
+                lineHeight: 13,
+              ),
+              TdLegend(
+                marker: _legendSquare(colors, on: false),
+                label: BandAlertPatternsCopy.legendOff,
+                fontSize: TdSize.fsXs,
+                lineHeight: 13,
+              ),
               const Spacer(),
               Text(
                 BandAlertPatternsCopy.legendWidth,
@@ -285,42 +296,6 @@ class _TimelineCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// One legend key: the filled On square or the empty Off square.
-class _LegendKey extends StatelessWidget {
-  const _LegendKey({required this.on});
-
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Row(
-      spacing: TdSize.sp5,
-      children: [
-        Container(
-          width: TdSize.sp10,
-          height: TdSize.sp10,
-          decoration: BoxDecoration(
-            color: on ? colors.ac : colors.well,
-            border: on ? null : Border.all(color: colors.df),
-            borderRadius: BorderRadius.circular(TdSize.rBar),
-          ),
-        ),
-        Text(
-          on ? BandAlertPatternsCopy.legendOn : BandAlertPatternsCopy.legendOff,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsXs,
-            fontWeight: TdWeight.fwRegular,
-            color: colors.mut,
-            height: 13 / TdSize.fsXs,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -822,3 +797,14 @@ class _Note extends StatelessWidget {
     return TdHandNote(note);
   }
 }
+
+/// One legend square: the filled On square or the empty Off square.
+Widget _legendSquare(TdColors colors, {required bool on}) => Container(
+  width: TdSize.sp10,
+  height: TdSize.sp10,
+  decoration: BoxDecoration(
+    color: on ? colors.ac : colors.well,
+    border: on ? null : Border.all(color: colors.df),
+    borderRadius: BorderRadius.circular(TdSize.rBar),
+  ),
+);

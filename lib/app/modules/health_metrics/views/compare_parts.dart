@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/core/widgets/components/td_legend.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/compare_series.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/compare_controller.dart';
@@ -159,9 +160,9 @@ class CompareChartCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              _LegendKey(color: td.ink, label: firstLegend),
+              TdLegend(dotColor: td.ink, label: firstLegend, lineHeight: 15),
               const SizedBox(width: TdSize.sp10),
-              _LegendKey(color: td.acx, label: secondLegend),
+              TdLegend(dotColor: td.acx, label: secondLegend, lineHeight: 15),
             ],
           ),
           SizedBox(
@@ -201,40 +202,6 @@ class CompareChartCard extends StatelessWidget {
   List<String> _axisLabels() {
     if (axis.length < 3) return axis;
     return [axis.first, axis[axis.length ~/ 2 - 1], axis.last];
-  }
-}
-
-/// One 10 px key and its word under the card head.
-class _LegendKey extends StatelessWidget {
-  const _LegendKey({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: TdSize.sp5,
-      children: [
-        Container(
-          width: TdSize.sp10,
-          height: TdSize.sp10,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsSm,
-            fontWeight: TdWeight.fwRegular,
-            color: td.mut,
-            height: 15 / TdSize.fsSm,
-          ),
-        ),
-      ],
-    );
   }
 }
 

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
+import 'package:heliolytics/app/core/widgets/components/td_legend.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
@@ -69,10 +70,10 @@ class DistanceChartCard extends StatelessWidget {
               ),
               const Spacer(),
               if (!_estimated) ...[
-                _LegendKey(color: td.dg, label: DistanceCopy.legendRoute),
+                TdLegend(dotColor: td.dg, label: DistanceCopy.legendRoute),
                 const SizedBox(width: TdSize.sp10),
               ],
-              _LegendKey(color: td.df, label: DistanceCopy.legendSteps),
+              TdLegend(dotColor: td.df, label: DistanceCopy.legendSteps),
             ],
           ),
           SizedBox(
@@ -193,37 +194,6 @@ class DistanceChartCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// One key in the card's head: a 10 px dot and its word.
-class _LegendKey extends StatelessWidget {
-  const _LegendKey({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      spacing: TdSize.sp5,
-      children: [
-        Container(
-          width: TdSize.sp10,
-          height: TdSize.sp10,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsSm,
-            fontWeight: TdWeight.fwRegular,
-            color: context.td.mut,
-          ),
-        ),
-      ],
     );
   }
 }

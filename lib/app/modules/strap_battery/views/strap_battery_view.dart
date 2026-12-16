@@ -279,41 +279,45 @@ class _Hero extends StatelessWidget {
     final level = controller.shownLevel;
     final drain = controller.drainPerDay;
     return switch (state) {
-      StrapBatteryPageState.charging => _HeroChip(
+      StrapBatteryPageState.charging => TdPill(
         icon: TdIcons.zap,
         label:
             StrapBatteryCopy.fullIn(controller.chargeMinutes) ??
             StrapBatteryCopy.onCharger,
-        accent: true,
+        size: PillSize.hero,
       ),
-      StrapBatteryPageState.historyFailed => const _HeroChip(
+      StrapBatteryPageState.historyFailed => const TdPill(
         icon: TdIcons.info,
         label: StrapBatteryCopy.noEstimate,
-        accent: false,
+        tone: PillTone.well,
+        size: PillSize.hero,
       ),
-      StrapBatteryPageState.unknown => const _HeroChip(
+      StrapBatteryPageState.unknown => const TdPill(
         icon: TdIcons.info,
         label: StrapBatteryCopy.noReading,
-        accent: false,
+        tone: PillTone.well,
+        size: PillSize.hero,
       ),
-      StrapBatteryPageState.strapAway => _HeroChip(
+      StrapBatteryPageState.strapAway => TdPill(
         icon: TdIcons.clock3,
         label: StrapBatteryCopy.readAgo(controller.lastReadAgo),
-        accent: false,
+        tone: PillTone.well,
+        size: PillSize.hero,
       ),
-      StrapBatteryPageState.offline => _HeroChip(
+      StrapBatteryPageState.offline => TdPill(
         icon: TdIcons.clock3,
         label:
             StrapBatteryCopy.daysLeftChip(level, drain) ??
             StrapBatteryCopy.noEstimate,
-        accent: false,
+        tone: PillTone.well,
+        size: PillSize.hero,
       ),
       _ =>
         level != null && drain != null && drain > 0
-            ? _HeroChip(
+            ? TdPill(
                 icon: TdIcons.clock3,
                 label: StrapBatteryCopy.daysLeftChip(level, drain)!,
-                accent: true,
+                size: PillSize.hero,
               )
             : null,
     };
@@ -330,48 +334,6 @@ class _Hero extends StatelessWidget {
     ),
     _ => StrapBatteryCopy.syncedAgo(controller.lastSyncAgo, saved: false),
   };
-}
-
-class _HeroChip extends StatelessWidget {
-  const _HeroChip({
-    required this.icon,
-    required this.label,
-    required this.accent,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Container(
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
-      decoration: BoxDecoration(
-        color: accent ? colors.ac : colors.well,
-        borderRadius: BorderRadius.circular(TdSize.rPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: accent ? colors.onac : colors.ink),
-          const SizedBox(width: TdSize.sp6),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsTitle,
-              fontWeight: TdWeight.fwBold,
-              color: accent ? colors.onac : colors.ink,
-              height: 17 / TdSize.fsTitle,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Glyph extends StatelessWidget {
@@ -893,22 +855,11 @@ class _Legend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    Widget key(Widget dot, String label) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        dot,
-        const SizedBox(width: TdSize.sp5),
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: TdFont.fontSans,
-            fontSize: TdSize.fsCaption,
-            fontWeight: TdWeight.fwRegular,
-            color: colors.mut,
-            height: 14 / TdSize.fsCaption,
-          ),
-        ),
-      ],
+    Widget key(Widget dot, String label) => TdLegend(
+      marker: dot,
+      label: label,
+      fontSize: TdSize.fsCaption,
+      lineHeight: 14,
     );
     return Row(
       spacing: TdSize.sp12,
