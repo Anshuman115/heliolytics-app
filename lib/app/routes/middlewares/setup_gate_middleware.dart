@@ -8,8 +8,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 ///
 /// Profile setup comes first; then a strap auth key is required. Once the key
 /// is saved, Auth key hands over to the strap steps ([SetupWizard.first]); the
-/// wizard ends at Home. [hasKey] is null until storage has been read, so the
-/// auth screen never flashes on cold start.
+/// wizard ends at Home.
 ///
 /// [coldStartResume] is the strap step an interrupted setup resumes at (see
 /// [strapSetupResume]). Pass it only for the route chosen at cold start: Home
@@ -24,7 +23,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 String? setupRedirect({
   required String location,
   required bool onboardingComplete,
-  required bool? hasKey,
+  required bool hasKey,
   String? coldStartResume,
   String? backTo,
 }) {
@@ -39,13 +38,9 @@ String? setupRedirect({
   if (location == backTo && (onAuth || location == Routes.setupAboutYou)) {
     return null;
   }
-  if (hasKey == false && !onAuth && location != Routes.zeppSignIn) {
-    return Routes.auth;
-  }
-  if (hasKey != false && onAuth) return SetupWizard.first;
-  if (hasKey != false &&
-      coldStartResume != null &&
-      location != coldStartResume) {
+  if (!hasKey && !onAuth && location != Routes.zeppSignIn) return Routes.auth;
+  if (hasKey && onAuth) return SetupWizard.first;
+  if (hasKey && coldStartResume != null && location != coldStartResume) {
     return coldStartResume;
   }
   return null;
@@ -70,8 +65,8 @@ class SetupGateMiddleware extends GetMiddleware {
     final setup = Get.find<SetupStateService>();
     final target = setupRedirect(
       location: Uri.parse(route ?? Routes.home).path,
-      onboardingComplete: setup.onboardingComplete,
-      hasKey: setup.hasKey,
+      onboardingComplete: setup.onboardingDone.value,
+      hasKey: setup.hasKey.value,
       coldStartResume: setup.takeColdStartResume(),
       backTo: setup.backTo,
     );

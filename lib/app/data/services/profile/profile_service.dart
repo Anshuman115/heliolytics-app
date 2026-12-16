@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart' hide Response;
 
 import 'package:heliolytics/app/core/logging/app_logger.dart';
@@ -186,10 +185,3 @@ class ProfileService extends ApiService {
     throw ApiException.forResponse(path: profilePath, response: response);
   }
 }
-
-final profileServiceProvider = Provider<ProfileService>((ref) {
-  return ProfileService(
-    ref.watch(apiConfigStorageProvider),
-    phone: ref.watch(userProfileStorageProvider),
-  );
-});

@@ -1,24 +1,23 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
+
+import '../../support/memory_store.dart';
+import '../../support/setup_state_support.dart';
+
+class _MockBand extends Mock implements BandSessionService {}
 
 void main() {
   group('setupRedirect', () {
     String? go(
       String loc, {
       bool onboarded = true,
-      bool? hasKey = true,
+      bool hasKey = true,
       String? resume,
       String? backTo,
     }) => setupRedirect(
@@ -58,21 +57,17 @@ void main() {
       );
     });
 
-    test(
-      'auth leaves to the strap steps once a key exists or storage is unread',
-      () {
-        expect(go(Routes.auth), Routes.setupBluetooth);
-        expect(go(Routes.auth, hasKey: null), Routes.setupBluetooth);
-        expect(go(Routes.home, hasKey: null), isNull);
-      },
-    );
+    test('auth leaves to the strap steps once a key exists', () {
+      expect(go(Routes.auth), Routes.setupBluetooth);
+      expect(go(Routes.home), isNull);
+    });
   });
 
   group('cold start resume', () {
     String? go(
       String loc, {
       bool onboarded = true,
-      bool? hasKey = true,
+      bool hasKey = true,
       String? resume,
       String? backTo,
     }) => setupRedirect(
@@ -88,11 +83,12 @@ void main() {
       String? mac,
       bool pending = false,
     }) async {
-      final store = _MemoryStore({
-        authKeyStorageKey: ?key,
-        strapMacStorageKey: ?mac,
-        if (pending) strapSetupPendingStorageKey: '1',
-      });
+      final store = MemoryStore()
+        ..data.addAll({
+          authKeyStorageKey: ?key,
+          strapMacStorageKey: ?mac,
+          if (pending) strapSetupPendingStorageKey: '1',
+        });
       return strapSetupResume(AuthKeyStorage(store: store));
     }
 
@@ -131,13 +127,6 @@ void main() {
       },
     );
 
-    test('a key still loading does not lose the resume', () {
-      expect(
-        go(Routes.home, hasKey: null, resume: Routes.setupConnect),
-        Routes.setupConnect,
-      );
-    });
-
     test('a deliberate Back reaches About you without a key', () {
       expect(go(Routes.setupAboutYou, hasKey: false), Routes.auth);
       expect(
@@ -153,7 +142,6 @@ void main() {
     test('a deliberate Back reaches Auth key with a key saved', () {
       expect(go(Routes.auth), Routes.setupBluetooth);
       expect(go(Routes.auth, backTo: Routes.auth), isNull);
-      expect(go(Routes.auth, hasKey: null, backTo: Routes.auth), isNull);
     });
 
     test('Back does not open other steps to a missing key', () {
@@ -174,31 +162,15 @@ void main() {
   });
 
   group('GetMaterialApp with the gate', () {
-    late ProviderContainer container;
-    // Created inside each test body: providers first read in setUp run their
-    // futures outside the test's fake-async zone and pumpWidget never returns.
-    final hasKey = StateProvider<bool>((_) => true);
-
-    void start() {
-      container = ProviderContainer(
-        overrides: [
-          authKeyStatusProvider.overrideWith((ref) async => ref.watch(hasKey)),
-          onboardingProvider.overrideWith(_Onboarded.new),
-        ],
-      );
-      Get.put(SetupStateService(container), permanent: true);
-    }
-
     tearDown(() {
       Get.deleteAll(force: true);
       Get.reset();
-      container.dispose();
     });
 
-    Widget app() => GetMaterialApp(
+    Widget app(List<String> names) => GetMaterialApp(
       initialRoute: Routes.home,
       getPages: [
-        for (final name in [Routes.home, Routes.auth, Routes.settingsAbout])
+        for (final name in names)
           GetPage<void>(
             name: name,
             page: () => Text(name),
@@ -210,10 +182,8 @@ void main() {
     testWidgets('opening a route while the key is missing lands on auth', (
       tester,
     ) async {
-      start();
-      container.read(hasKey.notifier).state = false;
-      await container.read(authKeyStatusProvider.future);
-      await tester.pumpWidget(app());
+      Get.put(setupStateFor(hasKey: false), permanent: true);
+      await tester.pumpWidget(app([Routes.home, Routes.auth]));
       await tester.pumpAndSettle();
       expect(find.text(Routes.auth), findsOneWidget);
     });
@@ -221,33 +191,12 @@ void main() {
     testWidgets(
       'cold start resumes setup once; later routes are not redirected',
       (tester) async {
-        container = ProviderContainer(
-          overrides: [
-            authKeyStatusProvider.overrideWith((ref) async => true),
-            onboardingProvider.overrideWith(_Onboarded.new),
-          ],
-        );
         Get.put(
-          SetupStateService(container, coldStartResume: Routes.setupConnect),
+          setupStateFor(coldStartResume: Routes.setupConnect),
           permanent: true,
         );
-        await container.read(authKeyStatusProvider.future);
         await tester.pumpWidget(
-          GetMaterialApp(
-            initialRoute: Routes.home,
-            getPages: [
-              for (final name in [
-                Routes.home,
-                Routes.setupConnect,
-                Routes.settingsAbout,
-              ])
-                GetPage<void>(
-                  name: name,
-                  page: () => Text(name),
-                  middlewares: [SetupGateMiddleware()],
-                ),
-            ],
-          ),
+          app([Routes.home, Routes.setupConnect, Routes.settingsAbout]),
         );
         await tester.pumpAndSettle();
         expect(find.text(Routes.setupConnect), findsOneWidget);
@@ -261,79 +210,25 @@ void main() {
       },
     );
 
-    testWidgets('cold start resumes setup while the key status still loads', (
+    testWidgets('forgetting the strap while a screen is open moves to auth', (
       tester,
     ) async {
-      final loading = Completer<bool>();
-      container = ProviderContainer(
-        overrides: [
-          authKeyStatusProvider.overrideWith((ref) => loading.future),
-          onboardingProvider.overrideWith(_Onboarded.new),
-        ],
-      );
-      Get.put(
-        SetupStateService(container, coldStartResume: Routes.setupConnect),
-        permanent: true,
-      );
-      container.read(authKeyStatusProvider);
-      expect(Get.find<SetupStateService>().hasKey, isNull);
+      final band = _MockBand();
+      when(() => band.forget()).thenAnswer((_) async {});
+      final setup = setupStateFor(band: band);
+      Get.put(setup, permanent: true);
       await tester.pumpWidget(
-        GetMaterialApp(
-          initialRoute: Routes.home,
-          getPages: [
-            for (final name in [Routes.home, Routes.setupConnect])
-              GetPage<void>(
-                name: name,
-                page: () => Text(name),
-                middlewares: [SetupGateMiddleware()],
-              ),
-          ],
-        ),
+        app([Routes.home, Routes.auth, Routes.settingsAbout]),
       );
-      await tester.pumpAndSettle();
-      expect(find.text(Routes.setupConnect), findsOneWidget);
-      loading.complete(true);
-      await tester.pumpAndSettle();
-      expect(find.text(Routes.setupConnect), findsOneWidget);
-    });
-
-    testWidgets('removing the key while a screen is open moves to auth', (
-      tester,
-    ) async {
-      start();
-      await container.read(authKeyStatusProvider.future);
-      await tester.pumpWidget(app());
       await tester.pumpAndSettle();
       Get.toNamed<void>(Routes.settingsAbout);
       await tester.pumpAndSettle();
       expect(find.text(Routes.settingsAbout), findsOneWidget);
 
-      container.read(hasKey.notifier).state = false;
-      container.read(authKeyStatusProvider);
+      await setup.forgetStrap();
       await tester.pumpAndSettle();
       expect(find.text(Routes.auth), findsOneWidget);
       expect(Get.currentRoute, Routes.auth);
     });
   });
-}
-
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
 }

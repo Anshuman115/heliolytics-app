@@ -1,24 +1,20 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
-import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
@@ -28,32 +24,19 @@ import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 import 'package:heliolytics/app/modules/workouts/views/sport_chooser_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 
 import '../modules/workouts/support/ready_fixture.dart';
 import '../modules/workouts/support/sport_chooser_fixture.dart';
 import '../../support/getx_test_helpers.dart';
-
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
+import '../../support/setup_state_support.dart';
 
 void main() {
   setUpAll(registerReadyFallbacks);
 
-  late ProviderContainer container;
   late ReadyHarness harness;
 
   void start() {
-    container = ProviderContainer(
-      overrides: [
-        authKeyStatusProvider.overrideWith((ref) async => true),
-        onboardingProvider.overrideWith(_Onboarded.new),
-      ],
-    );
-    Get.put(SetupStateService(container), permanent: true);
+    Get.put(setupStateFor(), permanent: true);
     harness = ReadyHarness();
     Get.put<ActivitiesService>(harness.readActivities);
     Get.put<WorkoutPlansService>(harness.readPlans);
@@ -67,7 +50,6 @@ void main() {
 
   tearDown(() {
     resetGetx();
-    container.dispose();
   });
 
   GetPage<void> page(String name) =>

@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:heliolytics/app/data/models/api_key.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/core/build_config.dart';
@@ -54,11 +52,3 @@ class ApiConfigStorage {
     }
   }
 }
-
-final apiConfigStorageProvider = Provider<ApiConfigStorage>((ref) {
-  return ApiConfigStorage(ref.watch(authKeyStoreProvider));
-});
-
-final apiConfiguredProvider = FutureProvider<bool>((ref) async {
-  return ref.watch(apiConfigStorageProvider).isConfigured();
-});

@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_validator.dart';
 
@@ -10,10 +9,6 @@ const String strapNameStorageKey = 'heliolytics.strap_name';
 const String strapSetupPendingStorageKey = 'heliolytics.strap_setup_pending';
 const String strapBatteryStorageKey = 'heliolytics.strap_battery';
 const String strapLastFetchStorageKey = 'heliolytics.strap_last_fetch';
-
-final authKeyStorageProvider = Provider<AuthKeyStorage>(
-  (ref) => AuthKeyStorage(store: ref.watch(authKeyStoreProvider)),
-);
 
 class AuthKeyStorage {
   final AuthKeyStore _store;

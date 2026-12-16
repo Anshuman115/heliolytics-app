@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -10,41 +9,24 @@ import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/data/services/strap/auth/strap_pairing.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
-import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/modules/setup/views/welcome_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 
 import '../../support/getx_test_helpers.dart';
+import '../../support/setup_state_support.dart';
 import '../modules/setup/support/setup_test_services.dart';
 
-class _MockStrapPairing extends Mock implements StrapPairing {}
-
 class _MockAuthKeyStorage extends Mock implements AuthKeyStorage {}
-
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-
-  @override
-  Future<void> saveProfile(UserProfile profile) async {
-    state = OnboardingState(onboardingComplete: true, profile: profile);
-  }
-}
 
 void main() {
   setUpAll(() {
@@ -54,31 +36,19 @@ void main() {
     registerFallbackValue(BandSessionOp.none);
   });
 
-  late ProviderContainer container;
   late SetupTestServices services;
-  late _MockStrapPairing pairing;
 
   void start({required bool key, String? savedKey}) {
     services = SetupTestServices()..wireScanRow();
     addTearDown(services.dispose);
     when(() => services.band.disconnect()).thenAnswer((_) async {});
-    pairing = _MockStrapPairing();
-    final hasKey = StateProvider<bool>((_) => key);
-    final storage = _MockAuthKeyStorage();
-    when(() => storage.read()).thenAnswer((_) async => savedKey);
-    container = ProviderContainer(
-      overrides: [
-        authKeyStatusProvider.overrideWith((ref) async => ref.watch(hasKey)),
-        onboardingProvider.overrideWith(_Onboarded.new),
-        strapPairingProvider.overrideWithValue(pairing),
-        authKeyStorageProvider.overrideWithValue(storage),
-      ],
+    when(() => services.band.saveAuthKey(any())).thenAnswer((_) async {});
+    final auth = _MockAuthKeyStorage();
+    when(() => auth.read()).thenAnswer((_) async => savedKey);
+    Get.put(
+      setupStateFor(hasKey: key, band: services.band, auth: auth),
+      permanent: true,
     );
-    when(() => pairing.saveAuthKey(any())).thenAnswer((_) async {
-      container.read(hasKey.notifier).state = true;
-      container.invalidate(authKeyStatusProvider);
-    });
-    Get.put(SetupStateService(container), permanent: true);
     Get.put<BandSessionService>(services.band);
     Get.put<ProfileService>(services.profileService);
     Get.put<ZeppSignInService>(services.zepp);
@@ -89,16 +59,12 @@ void main() {
     ).thenAnswer((_) async => const SyncAccepted());
   }
 
-  tearDown(() {
-    resetGetx();
-    container.dispose();
-  });
+  tearDown(resetGetx);
 
   Future<void> open(WidgetTester tester, String route) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 1600);
     addTearDown(tester.view.reset);
-    await container.read(authKeyStatusProvider.future);
     await tester.pumpWidget(
       GetMaterialApp(
         theme: tdTheme(TdMode.light, TdDayState.on),

@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -10,7 +9,6 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
@@ -20,15 +18,13 @@ import 'package:heliolytics/app/data/services/health/metric_series_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/app/modules/night/views/night_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/getx_test_helpers.dart';
+import '../../support/setup_state_support.dart';
 
 class _MemoryStore implements AuthKeyStore {
   final Map<String, String> values = {};
@@ -115,26 +111,13 @@ SleepSession _night() => SleepSession(
   ],
 );
 
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late ProviderContainer container;
   late _StubSleep sleep;
 
   setUp(() {
-    container = ProviderContainer(
-      overrides: [
-        authKeyStatusProvider.overrideWith((ref) async => true),
-        onboardingProvider.overrideWith(_Onboarded.new),
-      ],
-    );
-    Get.put(SetupStateService(container), permanent: true);
+    Get.put(setupStateFor(), permanent: true);
     Get.put<DailyMetricsService>(_StubMetrics());
     Get.put<MetricSeriesService>(_StubSeries());
     sleep = _StubSleep(session: _night());
@@ -145,7 +128,6 @@ void main() {
 
   tearDown(() {
     resetGetx();
-    container.dispose();
   });
 
   testWidgets('the night route opens the page for the day in the path', (

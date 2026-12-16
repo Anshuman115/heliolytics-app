@@ -4,7 +4,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
@@ -19,7 +18,6 @@ import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/models/heart_points_day.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/models/night_vitals.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/regularity_day.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
@@ -43,7 +41,6 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/active_minutes_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/energy_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/floors_controller.dart';
@@ -69,12 +66,11 @@ import 'package:heliolytics/app/modules/health_metrics/views/distance_view.dart'
 import 'package:heliolytics/app/modules/health_metrics/views/vo2_max_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
 import 'package:heliolytics/app/modules/activity/views/activity_view.dart';
-import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 
 import '../../support/getx_test_helpers.dart';
+import '../../support/setup_state_support.dart';
 
 /// The energy route as GetX sees it: a real service, with the read stubbed.
 class _StubEnergy extends EnergyService {
@@ -350,12 +346,6 @@ class _MemoryStore implements AuthKeyStore {
   Future<void> write(String key, String value) async => values[key] = value;
 }
 
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
-
 Future<void> _loadAppFonts() async {
   final manifest =
       json.decode(await rootBundle.loadString('FontManifest.json'))
@@ -379,7 +369,6 @@ void main() {
 
   setUpAll(_loadAppFonts);
 
-  late ProviderContainer container;
   late _StubEnergy energy;
   late _StubHealthMetrics healthMetrics;
   late _StubSteps steps;
@@ -388,13 +377,7 @@ void main() {
   late _StubNormal normal;
 
   setUp(() {
-    container = ProviderContainer(
-      overrides: [
-        authKeyStatusProvider.overrideWith((ref) async => true),
-        onboardingProvider.overrideWith(_Onboarded.new),
-      ],
-    );
-    Get.put(SetupStateService(container), permanent: true);
+    Get.put(setupStateFor(), permanent: true);
     Get.put(ConnectivityState());
     energy = _StubEnergy();
     Get.put<EnergyService>(energy);
@@ -418,7 +401,6 @@ void main() {
 
   tearDown(() {
     resetGetx();
-    container.dispose();
   });
 
   Future<void> open(WidgetTester tester) async {

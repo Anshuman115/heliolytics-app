@@ -1,31 +1,27 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/app/app_update_capabilities_service.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/app/release_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
 import 'package:heliolytics/app/modules/updates/bindings/updates_binding.dart';
 import 'package:heliolytics/app/modules/updates/controllers/updates_controller.dart';
 import 'package:heliolytics/app/modules/updates/views/updates_view.dart';
-import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 
 import '../modules/updates/updates_test_support.dart';
 import '../../support/getx_test_helpers.dart';
+import '../../support/setup_state_support.dart';
 import '../../support/memory_store.dart';
 
 /// Gives a mocked service the lifecycle callbacks Get calls when it deletes
@@ -39,16 +35,9 @@ void _stubLifecycle(GetLifeCycleBase service) {
   ).thenReturn(InternalFinalCallback<void>(callback: () {}));
 }
 
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late ProviderContainer container;
 
   setUpAll(() {
     registerFallbackValue(release());
@@ -56,18 +45,11 @@ void main() {
   });
 
   setUp(() {
-    container = ProviderContainer(
-      overrides: [
-        authKeyStatusProvider.overrideWith((ref) async => true),
-        onboardingProvider.overrideWith(_Onboarded.new),
-      ],
-    );
-    Get.put(SetupStateService(container), permanent: true);
+    Get.put(setupStateFor(), permanent: true);
   });
 
   tearDown(() {
     resetGetx();
-    container.dispose();
   });
 
   test('the updates route points at its page and binding', () {

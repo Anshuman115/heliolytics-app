@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 
@@ -64,9 +63,3 @@ class DailyBundleCacheStorage {
   }
 
 }
-
-final dailyBundleCacheStorageProvider = Provider<DailyBundleCacheStorage>((
-  ref,
-) {
-  return DailyBundleCacheStorage();
-});

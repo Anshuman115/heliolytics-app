@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_app_patterns_storage.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_call_pattern_storage.dart';
@@ -10,25 +9,21 @@ import 'package:heliolytics/app/data/models/band_alerts_config.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_init.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_permissions.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_platform.dart';
-import 'package:heliolytics/band_alerts/band_alerts_provider.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_prefs_storage.dart';
 import 'package:heliolytics/app/data/models/band_alerts_readiness.dart';
 import 'package:heliolytics/app/data/models/band_alerts_runtime.dart';
 import 'package:heliolytics/app/data/models/notification_caps.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 
 import '../../../../support/memory_store.dart';
 import '../../../../support/fake_band_radio.dart';
 import '../../../../support/fake_band_scanner.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 
 Future<void> settle() async {
   for (var i = 0; i < 20; i++) {
@@ -619,101 +614,12 @@ void main() {
     });
   });
 
-  group('Riverpod adapters', () {
-    Future<(ProviderContainer, BandAlertsService, _FakeInit, MemoryStore)>
-    build({bool enabled = false, _FakePermissions? permissions}) async {
-      final store = MemoryStore();
-      await AuthKeyStorage(
-        store: store,
-      ).save('0102030405060708090a0b0c0d0e0f10');
-      await AuthKeyStorage(store: store).saveMac('AA:BB:CC:DD:EE:FF');
-      store.data[bandAlertsAllowlistKey] = jsonEncode(['com.whatsapp']);
-      if (enabled) store.data[bandAlertsEnabledKey] = '1';
-      final init = _FakeInit();
-      final perms = permissions ?? _FakePermissions();
-      final container = ProviderContainer(
-        overrides: [
-          authKeyStoreProvider.overrideWithValue(store),
-          bandSessionTransportProvider.overrideWithValue(_FakeSession()),
-          bandRadioProvider.overrideWithValue(FakeBandRadio()),
-          bandAlertsServiceProvider.overrideWith((ref) {
-            final service = BandAlertsService(
-              band: ref.read(bandSessionServiceProvider),
-              prefs: BandAlertsPrefsStorage(store),
-              appPatterns: BandAlertsAppPatterns(
-                BandAlertsAppPatternsStorage(store),
-              ),
-              callPattern: BandAlertsCallPattern(
-                BandAlertsCallPatternStorage(store),
-              ),
-              permissions: perms,
-              strapInit: init,
-            );
-            ref.onDispose(() => service.onDelete());
-            return service;
-          }),
-        ],
-      );
-      addTearDown(container.dispose);
-      return (
-        container,
-        container.read(bandAlertsServiceProvider),
-        init,
-        store,
-      );
-    }
-
-    test('reading the service does not start band alerts; reading the '
-        'provider does', () async {
-      final (container, _, init, _) = await build(enabled: true);
-      await settle();
-      expect(init.runs, isEmpty);
-
-      expect(container.read(bandAlertsProvider).isLoading, isTrue);
-      await settle();
-      expect(container.read(bandAlertsProvider).isLoading, isFalse);
-      expect(init.runs.length, 1);
-    });
-
-    test('the mirror is synchronous', () async {
-      final (container, _, _, _) = await build(
-        permissions: _FakePermissions()
-          ..readiness = const BandAlertsReadiness(),
-      );
-      container.read(bandAlertsProvider);
-      await settle();
-      expect(
-        await container.read(bandAlertsProvider.notifier).setEnabled(true),
-        isFalse,
-      );
-      expect(
-        container.read(bandAlertsProvider).runtime,
-        BandAlertsRuntime.actionNeeded,
-      );
-      expect(container.read(bandAlertsProvider).config.enabled, isTrue);
-    });
-
-    test('alerts hold the one band lease', () async {
-      final (container, _, _, _) = await build();
-      container.read(bandAlertsProvider);
-      await settle();
-      expect(
-        await container.read(bandAlertsProvider.notifier).setEnabled(true),
-        isTrue,
-      );
-      expect(
-        container.read(bandSessionProvider).activeOp,
-        BandSessionOp.bandAlerts,
-      );
-    });
-
-    test('a saved app pattern reaches the other app patterns reader', () async {
-      final (_, service, _, _) = await build();
-      service.appPatterns.start();
-      final p = VibrationPattern.tryFrom(const [100, 200])!;
-      await service.appPatterns.setPattern('com.whatsapp', p);
-      expect(service.appPatterns.patterns.value['com.whatsapp'], p);
-      expect(service.appPatterns.patternFor('com.whatsapp'), p);
-    });
+  test('a saved app pattern reaches the other app patterns reader', () async {
+    final rig = await _Rig.create();
+    rig.service.appPatterns.start();
+    final p = VibrationPattern.tryFrom(const [100, 200])!;
+    await rig.service.appPatterns.setPattern('com.whatsapp', p);
+    expect(rig.service.appPatterns.patterns.value['com.whatsapp'], p);
+    expect(rig.service.appPatterns.patternFor('com.whatsapp'), p);
   });
 }

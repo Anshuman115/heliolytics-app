@@ -5,25 +5,22 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/recovery_time_summary_service.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/workout_summary_binding.dart';
 import 'package:heliolytics/app/modules/workouts/views/workout_summary_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 
 import '../../support/getx_test_helpers.dart';
+import '../../support/setup_state_support.dart';
 import '../modules/workouts/support/workout_summary_fixture.dart';
 
 const String _id = 'act_01J';
@@ -46,26 +43,15 @@ Future<void> _loadAppFonts() async {
   }
 }
 
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
-
 void main() {
   setUpAll(_loadAppFonts);
-  late ProviderContainer container;
 
   setUp(() {
-    container = ProviderContainer(
-      overrides: [onboardingProvider.overrideWith(_Onboarded.new)],
-    );
-    Get.put(SetupStateService(container), permanent: true);
+    Get.put(setupStateFor(), permanent: true);
   });
 
   tearDown(() {
     resetGetx();
-    container.dispose();
   });
 
   test('the workout summary route carries the id in the path', () {

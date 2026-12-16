@@ -144,6 +144,12 @@ class BandSessionService extends GetxService {
     await pairingChanged();
   }
 
+  /// Saves a validated auth key and drops any link made with the old one.
+  Future<void> saveAuthKey(String key) async {
+    await _auth.save(key);
+    await pairingChanged();
+  }
+
   /// Removes the strap's address, name and key from this phone and drops the
   /// link. Health data saved on the phone stays.
   Future<void> forget() async {

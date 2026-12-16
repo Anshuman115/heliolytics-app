@@ -1,41 +1,27 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
-import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/phone/phone_settings_service.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_actions_background_service.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_restart_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
-import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/modules/strap_actions/bindings/strap_actions_binding.dart';
 import 'package:heliolytics/app/modules/strap_actions/views/strap_actions_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 
 import '../../support/getx_test_helpers.dart';
+import '../../support/setup_state_support.dart';
 import '../modules/strap_actions/strap_actions_test_support.dart';
-
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-
-  @override
-  Future<void> saveProfile(UserProfile profile) async {}
-}
 
 void _putServices(StrapActionsFixture fixture, {SetupStateService? setup}) {
   Get.put<SetupStateService>(setup ?? fixture.setup, permanent: true);
@@ -93,24 +79,12 @@ void main() {
     tester,
   ) async {
     final fixture = StrapActionsFixture();
-    var keySaved = true;
-    final container = ProviderContainer(
-      overrides: [
-        onboardingProvider.overrideWith(_Onboarded.new),
-        authKeyStatusProvider.overrideWith((ref) async => keySaved),
-        bandSessionServiceProvider.overrideWithValue(fixture.band),
-      ],
-    );
-    addTearDown(container.dispose);
-    container.read(onboardingProvider);
-    await container.read(authKeyStatusProvider.future);
     final moves = <String>[];
-    _putServices(fixture, setup: SetupStateService(container, goTo: moves.add));
-    // The real forget deletes the saved key, so the status read now says
-    // there is none.
-    when(() => fixture.band.forget()).thenAnswer((_) async {
-      keySaved = false;
-    });
+    _putServices(
+      fixture,
+      setup: setupStateFor(band: fixture.band, goTo: moves.add),
+    );
+    when(() => fixture.band.forget()).thenAnswer((_) async {});
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 1600);
     addTearDown(tester.view.reset);

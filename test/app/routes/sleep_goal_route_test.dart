@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/td_theme.dart';
@@ -16,15 +15,13 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/bindings/sleep_goal_binding.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_goal_view.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
-import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../modules/sleep_plan/sleep_plan_test_support.dart';
 import '../modules/sleep_plan/views/sleep_goal_view_support.dart';
 import '../../support/getx_test_helpers.dart';
+import '../../support/setup_state_support.dart';
 
 class _StubGoals extends GoalsService {
   _StubGoals() : super(ApiConfigStorage(MemoryKeyStore()));
@@ -55,25 +52,14 @@ class _StubProfile extends ProfileService {
   );
 }
 
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
-
 void main() {
-  late ProviderContainer container;
 
   setUp(() {
-    container = ProviderContainer(
-      overrides: [onboardingProvider.overrideWith(_Onboarded.new)],
-    );
-    Get.put(SetupStateService(container), permanent: true);
+    Get.put(setupStateFor(), permanent: true);
   });
 
   tearDown(() {
     resetGetx();
-    container.dispose();
   });
 
   test('the sleep goal route is a sheet over the page that opened it', () {

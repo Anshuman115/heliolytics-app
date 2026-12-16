@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/models/vibration_pattern.dart';
@@ -41,8 +40,3 @@ class BandAlertsAppPatternsStorage {
     await _store.write(bandAlertsAppPatternsKey, jsonEncode(out));
   }
 }
-
-final bandAlertsAppPatternsStorageProvider =
-    Provider<BandAlertsAppPatternsStorage>((ref) {
-  return BandAlertsAppPatternsStorage(ref.watch(authKeyStoreProvider));
-});

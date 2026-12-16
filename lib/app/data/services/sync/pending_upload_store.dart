@@ -3,8 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
@@ -160,10 +158,3 @@ class FilePendingUploadStore implements PendingUploadStore {
     await temp.rename(file.path);
   }
 }
-
-final pendingUploadStoreProvider = Provider<PendingUploadStore>(
-  (ref) => FilePendingUploadStore(
-    metadata: ref.watch(authKeyStoreProvider),
-    baseDirectory: getApplicationSupportDirectory,
-  ),
-);

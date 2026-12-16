@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_constants.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
@@ -28,8 +27,3 @@ class StrapHealthPreferencesStorage {
   Future<void> saveLowAlert(int value) =>
       store.write(_lowAlertKey, '${requireStrapHealthLowAlertChoice(value)}');
 }
-
-final strapHealthPreferencesStorageProvider =
-    Provider<StrapHealthPreferencesStorage>((ref) {
-      return StrapHealthPreferencesStorage(ref.watch(authKeyStoreProvider));
-    });

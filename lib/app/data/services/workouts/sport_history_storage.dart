@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
@@ -34,7 +33,3 @@ class SportHistoryStorage {
     jsonEncode([for (final row in rows) row.toJson()]),
   );
 }
-
-final sportHistoryStorageProvider = Provider<SportHistoryStorage>((ref) {
-  return SportHistoryStorage(ref.watch(authKeyStoreProvider));
-});

@@ -1,17 +1,17 @@
 import 'dart:typed_data';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_config.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_session_provider.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
-import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+import 'package:heliolytics/app/data/services/sync/pending_upload_store.dart';
+import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import '../../../../support/fake_band_scanner.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session.dart';
-import 'package:heliolytics/app/data/services/sync/sync_orchestrator.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_preferences_storage.dart';
 
 import 'health_config/health_config_service_test.dart'
@@ -77,23 +77,57 @@ class TestBandSession extends BandSession {
   }
 }
 
-Future<(ProviderContainer, AuthKeyStorage, StrapHealthPreferencesStorage)>
-harness(TestBandSession session) async {
+/// The services one test runs, built the way main.dart builds them.
+class Harness {
+  Harness(this.band, this.health, this.sync);
+
+  final BandSessionService band;
+  final StrapHealthConfigService health;
+  final SyncOrchestratorService sync;
+}
+
+Future<(Harness, AuthKeyStorage, StrapHealthPreferencesStorage)> harness(
+  TestBandSession session,
+) async {
   final memory = MemoryStore();
   final auth = AuthKeyStorage(store: memory);
   await auth.save('0102030405060708090a0b0c0d0e0f10');
   await auth.saveMac('AA:BB:CC:DD:EE:FF');
   final preferences = StrapHealthPreferencesStorage(memory);
-  final container = ProviderContainer(
-    overrides: [
-      authKeyStoreProvider.overrideWithValue(memory),
-      bandSessionTransportProvider.overrideWithValue(session),
-      bandRadioProvider.overrideWithValue(FakeBandRadio()),
-      strapHealthPreferencesStorageProvider.overrideWithValue(preferences),
-    ],
+  final band = BandSessionService(
+    session: session,
+    auth: auth,
+    radio: FakeBandRadio(),
+    scanner: FakeBandScanner(),
   );
-  addTearDown(container.dispose);
-  return (container, auth, preferences);
+  final health = StrapHealthConfigService(band: band, preferences: preferences);
+  final sync = SyncOrchestratorService(
+    band: band,
+    auth: auth,
+    apiConfigured: () async => false,
+    reconcileWithinSession: health.reconcileWithinSession,
+    fetchCoverage: () => throw UnimplementedError(),
+    repository: () => throw UnimplementedError(),
+    afterUpload: () async {},
+    pendingStore: _NoPendingUploads(),
+  );
+  addTearDown(() {
+    sync.onDelete();
+    health.onDelete();
+    band.onDelete();
+  });
+  return (Harness(band, health, sync), auth, preferences);
+}
+
+class _NoPendingUploads implements PendingUploadStore {
+  @override
+  Future<List<PendingUpload>> load() async => const [];
+
+  @override
+  Future<void> save(List<PendingUpload> parts) async {}
+
+  @override
+  Future<void> clear() async {}
 }
 
 Uint8List _frame(String hex) => Uint8List.fromList(
@@ -112,8 +146,7 @@ const _setLow85 = [0x05, 0x08, 0x03, 0x00, 0x01, 0x32, 0x10, 0x55];
 const _setLow90 = [0x05, 0x08, 0x03, 0x00, 0x01, 0x32, 0x10, 0x5a];
 
 /// Runs setup connect through the orchestrator; true when it connected.
-Future<bool> _connectForSetup(ProviderContainer container) =>
-    container.read(syncOrchestratorProvider.notifier).connectForSetup();
+Future<bool> _connectForSetup(Harness h) => h.sync.connectForSetup();
 
 void main() {
   test('matching saved choices send no SET', () async {
@@ -122,17 +155,17 @@ void main() {
       (allDay: true, low: 85, frame: _f185),
     ]) {
       final port = FakeHealthPort([_frame(scenario.frame)]);
-      final (container, _, preferences) = await harness(
+      final (h, _, preferences) = await harness(
         TestBandSession(() => HealthBandLink(port)),
       );
       await preferences.saveAllDay(scenario.allDay);
       await preferences.saveLowAlert(scenario.low);
 
-      final connected = await _connectForSetup(container);
+      final connected = await _connectForSetup(h);
 
       expect(port.sent, [_read]);
-      final state = container
-          .read(strapHealthConfigServiceProvider)
+      final state = h
+          .health
           .state
           .value;
       expect(state.config!.spo2AllDay, scenario.allDay);
@@ -149,15 +182,15 @@ void main() {
       (allDay: true, low: 85, frame: _f185),
     ]) {
       final port = FakeHealthPort([_frame(scenario.frame)]);
-      final (container, _, preferences) = await harness(
+      final (h, _, preferences) = await harness(
         TestBandSession(() => HealthBandLink(port)),
       );
 
-      await _connectForSetup(container);
+      await _connectForSetup(h);
 
       expect(port.sent, [_read]);
-      final state = container
-          .read(strapHealthConfigServiceProvider)
+      final state = h
+          .health
           .state
           .value;
       expect(state.desired.allDay, isNull);
@@ -172,15 +205,15 @@ void main() {
 
   test('differing all-day choice is sent once then read back', () async {
     final port = FakeHealthPort([_frame(_f00), _frame(_ack), _frame(_f10)]);
-    final (container, _, preferences) = await harness(
+    final (h, _, preferences) = await harness(
       TestBandSession(() => HealthBandLink(port)),
     );
     await preferences.saveAllDay(true);
 
-    await _connectForSetup(container);
+    await _connectForSetup(h);
 
     expect(port.sent, [_read, _setOn, _read]);
-    final state = container.read(strapHealthConfigServiceProvider).state.value;
+    final state = h.health.state.value;
     expect(state.config!.spo2AllDay, isTrue);
     expect(state.config!.spo2LowAlert, 0);
     expect(state.error, isNull);
@@ -188,15 +221,15 @@ void main() {
 
   test('low alert is sent while all-day is off', () async {
     final port = FakeHealthPort([_frame(_f00), _frame(_ack), _frame(_f085)]);
-    final (container, _, preferences) = await harness(
+    final (h, _, preferences) = await harness(
       TestBandSession(() => HealthBandLink(port)),
     );
     await preferences.saveLowAlert(85);
 
-    await _connectForSetup(container);
+    await _connectForSetup(h);
 
     expect(port.sent, [_read, _setLow85, _read]);
-    final state = container.read(strapHealthConfigServiceProvider).state.value;
+    final state = h.health.state.value;
     expect(state.config!.spo2AllDay, isFalse);
     expect(state.config!.spo2LowAlert, 85);
     expect(state.error, isNull);
@@ -204,17 +237,17 @@ void main() {
 
   test('only the differing choice is sent', () async {
     final port = FakeHealthPort([_frame(_f00), _frame(_ack), _frame(_f085)]);
-    final (container, _, preferences) = await harness(
+    final (h, _, preferences) = await harness(
       TestBandSession(() => HealthBandLink(port)),
     );
     await preferences.saveAllDay(false);
     await preferences.saveLowAlert(85);
 
-    await _connectForSetup(container);
+    await _connectForSetup(h);
 
     expect(port.sent, [_read, _setLow85, _read]);
     expect(
-      container.read(strapHealthConfigServiceProvider).state.value.error,
+      h.health.state.value.error,
       isNull,
     );
   });
@@ -227,16 +260,16 @@ void main() {
       _frame(_ack),
       _frame(_f185),
     ]);
-    final (container, _, preferences) = await harness(
+    final (h, _, preferences) = await harness(
       TestBandSession(() => HealthBandLink(port)),
     );
     await preferences.saveAllDay(true);
     await preferences.saveLowAlert(85);
 
-    await _connectForSetup(container);
+    await _connectForSetup(h);
 
     expect(port.sent, [_read, _setOn, _read, _setLow85, _read]);
-    final state = container.read(strapHealthConfigServiceProvider).state.value;
+    final state = h.health.state.value;
     expect(state.config!.spo2AllDay, isTrue);
     expect(state.config!.spo2LowAlert, 85);
     expect(state.error, isNull);
@@ -244,16 +277,16 @@ void main() {
 
   test('readback mismatch shows an error and the actual value', () async {
     final port = FakeHealthPort([_frame(_f00), _frame(_ack), _frame(_f00)]);
-    final (container, _, preferences) = await harness(
+    final (h, _, preferences) = await harness(
       TestBandSession(() => HealthBandLink(port)),
     );
     await preferences.saveAllDay(true);
     await preferences.saveLowAlert(85);
 
-    await _connectForSetup(container);
+    await _connectForSetup(h);
 
     expect(port.sent, [_read, _setOn, _read]);
-    final state = container.read(strapHealthConfigServiceProvider).state.value;
+    final state = h.health.state.value;
     expect(state.phase, StrapHealthConfigPhase.error);
     expect(state.error, contains('did not match readback'));
     expect(state.config!.spo2AllDay, isFalse);
@@ -262,25 +295,25 @@ void main() {
     expect(state.desired.lowAlert, 85);
     expect((await preferences.load()).allDay, isTrue);
     expect((await preferences.load()).lowAlert, 85);
-    expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
+    expect(h.band.snapshot.value.activeOp, BandSessionOp.none);
   });
 
   test('unreadable reply shows an error and setup still connects', () async {
     final port = FakeHealthPort([_frame('04 01 08')]);
     final session = TestBandSession(() => HealthBandLink(port));
-    final (container, _, preferences) = await harness(session);
+    final (h, _, preferences) = await harness(session);
     await preferences.saveAllDay(true);
 
-    final connected = await _connectForSetup(container);
+    final connected = await _connectForSetup(h);
 
     expect(port.sent, [_read]);
     expect(connected, isTrue);
-    final state = container.read(strapHealthConfigServiceProvider).state.value;
+    final state = h.health.state.value;
     expect(state.phase, StrapHealthConfigPhase.error);
     expect(state.error, 'Invalid HEALTH response header');
     expect(state.config, isNull);
-    expect(container.read(bandSessionProvider).isConnected, isTrue);
-    expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
+    expect(h.band.snapshot.value.isConnected, isTrue);
+    expect(h.band.snapshot.value.activeOp, BandSessionOp.none);
   });
 
   test('user setLowAlert(90) with all-day off sends one SET', () async {
@@ -290,16 +323,16 @@ void main() {
       _frame(_ack),
       _frame(_f090),
     ]);
-    final (container, _, preferences) = await harness(
+    final (h, _, preferences) = await harness(
       TestBandSession(() => HealthBandLink(port)),
     );
-    final health = container.read(strapHealthConfigServiceProvider);
+    final health = h.health;
     await health.load();
 
     await health.setLowAlert(90);
 
     expect(port.sent, [_read, _read, _setLow90, _read]);
-    final state = container.read(strapHealthConfigServiceProvider).state.value;
+    final state = h.health.state.value;
     expect(state.config!.spo2AllDay, isFalse);
     expect(state.config!.spo2LowAlert, 90);
     expect(state.desired.allDay, isNull);
@@ -312,37 +345,37 @@ void main() {
   test('setLowAlert rejects values outside 0/80/85/90', () async {
     final port = FakeHealthPort([]);
     final session = TestBandSession(() => HealthBandLink(port));
-    final (container, _, preferences) = await harness(session);
+    final (h, _, preferences) = await harness(session);
 
     await expectLater(
-      container.read(strapHealthConfigServiceProvider).setLowAlert(70),
+      h.health.setLowAlert(70),
       throwsArgumentError,
     );
 
     expect((await preferences.load()).allDay, isNull);
     expect((await preferences.load()).lowAlert, isNull);
     expect(port.sent, isEmpty);
-    expect(container.read(bandSessionProvider).isConnected, isFalse);
+    expect(h.band.snapshot.value.isConnected, isFalse);
   });
 
   test('blocked lane saves nothing', () async {
     final port = FakeHealthPort([]);
     final session = TestBandSession(() => HealthBandLink(port));
-    final (container, _, preferences) = await harness(session);
-    final band = container.read(bandSessionProvider.notifier);
+    final (h, _, preferences) = await harness(session);
+    final band = h.band;
     final lease = await band.open(BandSessionOp.sync);
 
-    await container.read(strapHealthConfigServiceProvider).setAllDay(true);
+    await h.health.setAllDay(true);
 
-    final state = container.read(strapHealthConfigServiceProvider).state.value;
+    final state = h.health.state.value;
     expect(state.phase, StrapHealthConfigPhase.error);
     expect(state.error, isNotNull);
     expect(state.desired.allDay, isNull);
     expect((await preferences.load()).allDay, isNull);
     expect(port.sent, isEmpty);
-    expect(container.read(bandSessionProvider).activeOp, BandSessionOp.sync);
+    expect(h.band.snapshot.value.activeOp, BandSessionOp.sync);
     lease.release();
-    expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
+    expect(h.band.snapshot.value.activeOp, BandSessionOp.none);
   });
 
   test(
@@ -353,13 +386,13 @@ void main() {
         Uint8List.fromList([6, 1]),
         response(version: 7),
       ]);
-      final (container, _, preferences) = await harness(
+      final (h, _, preferences) = await harness(
         TestBandSession(() => HealthBandLink(port)),
       );
       await preferences.saveAllDay(true);
-      await container.read(strapHealthConfigServiceProvider).load();
-      final state = container
-          .read(strapHealthConfigServiceProvider)
+      await h.health.load();
+      final state = h
+          .health
           .state
           .value;
       expect(state.config!.spo2AllDay, isTrue);
@@ -370,24 +403,24 @@ void main() {
       ]);
       expect(state.desired.allDay, isTrue);
       expect((await preferences.load()).allDay, isTrue);
-      expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
+      expect(h.band.snapshot.value.activeOp, BandSessionOp.none);
     },
   );
 
   test('disconnect clears actual state and shows an error', () async {
     final port = FakeHealthPort([response()]);
     final session = TestBandSession(() => HealthBandLink(port));
-    final (container, _, preferences) = await harness(session);
+    final (h, _, preferences) = await harness(session);
     await preferences.saveAllDay(true);
     await preferences.saveLowAlert(85);
-    await container.read(strapHealthConfigServiceProvider).load();
+    await h.health.load();
     final link = session.link!;
     expect(
-      container.read(strapHealthConfigServiceProvider).state.value.config,
+      h.health.state.value.config,
       isNotNull,
     );
     await link.disconnect();
-    final state = container.read(strapHealthConfigServiceProvider).state.value;
+    final state = h.health.state.value;
     expect(state.config, isNull);
     expect(state.phase, StrapHealthConfigPhase.error);
     expect(state.error, 'Strap disconnected.');
@@ -395,7 +428,7 @@ void main() {
     expect(state.desired.lowAlert, 85);
     expect((await preferences.load()).allDay, isTrue);
     expect((await preferences.load()).lowAlert, 85);
-    expect(container.read(bandSessionProvider).isConnected, isFalse);
+    expect(h.band.snapshot.value.isConnected, isFalse);
   });
 
   test(
@@ -407,22 +440,22 @@ void main() {
         Uint8List.fromList([6, 1]),
       ]);
       final session = TestBandSession(() => HealthBandLink(port));
-      final (container, _, preferences) = await harness(session);
-      final health = container.read(strapHealthConfigServiceProvider);
+      final (h, _, preferences) = await harness(session);
+      final health = h.health;
       await health.load();
       final pending = health.setAllDay(true);
       await Future<void>.delayed(Duration.zero);
       expect(port.sent, [_read, _read, _setOn, _read]);
       await session.link!.disconnect();
       await pending;
-      final state = container
-          .read(strapHealthConfigServiceProvider)
+      final state = h
+          .health
           .state
           .value;
       expect(state.config, isNull);
       expect(state.desired.allDay, isTrue);
       expect((await preferences.load()).allDay, isTrue);
-      expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
+      expect(h.band.snapshot.value.activeOp, BandSessionOp.none);
       expect(state.phase, StrapHealthConfigPhase.error);
       expect(state.error, 'HEALTH response timed out');
     },
@@ -436,19 +469,19 @@ void main() {
         Uint8List.fromList([6, 1]),
         response(allDay: false),
       ]);
-      final (container, _, preferences) = await harness(
+      final (h, _, preferences) = await harness(
         TestBandSession(() => HealthBandLink(port)),
       );
-      await container.read(strapHealthConfigServiceProvider).setAllDay(true);
-      final state = container
-          .read(strapHealthConfigServiceProvider)
+      await h.health.setAllDay(true);
+      final state = h
+          .health
           .state
           .value;
       expect(state.desired.allDay, isTrue);
       expect(state.config!.spo2AllDay, isFalse);
       expect(state.error, contains('did not match readback'));
       expect((await preferences.load()).allDay, isTrue);
-      expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
+      expect(h.band.snapshot.value.activeOp, BandSessionOp.none);
     },
   );
 
@@ -456,22 +489,22 @@ void main() {
     'overlapping user operations ignore the second change without interrupting the first',
     () async {
       final port = FakeHealthPort([]);
-      final (container, _, preferences) = await harness(
+      final (h, _, preferences) = await harness(
         TestBandSession(() => HealthBandLink(port)),
       );
-      final health = container.read(strapHealthConfigServiceProvider);
+      final health = h.health;
       final first = health.setAllDay(true);
       await Future<void>.delayed(Duration.zero);
       expect(port.sent, [_read]);
       await health.setLowAlert(85);
       expect(port.sent, [_read]);
       expect(
-        container.read(strapHealthConfigServiceProvider).state.value.isBusy,
+        h.health.state.value.isBusy,
         isTrue,
       );
       expect(
-        container
-            .read(strapHealthConfigServiceProvider)
+        h
+            .health
             .state
             .value
             .desired
@@ -487,14 +520,14 @@ void main() {
       await first;
       expect(port.sent, [_read, _setOn, _read]);
       expect((await preferences.load()).lowAlert, isNull);
-      final state = container
-          .read(strapHealthConfigServiceProvider)
+      final state = h
+          .health
           .state
           .value;
       expect(state.config!.spo2AllDay, isTrue);
       expect(state.desired.lowAlert, isNull);
       expect(state.error, isNull);
-      expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
+      expect(h.band.snapshot.value.activeOp, BandSessionOp.none);
     },
   );
 
@@ -506,16 +539,16 @@ void main() {
   ]) {
     test('$holder blocks health commands and releases its lock', () async {
       final port = FakeHealthPort([]);
-      final (container, _, _) = await harness(
+      final (h, _, _) = await harness(
         TestBandSession(() => HealthBandLink(port)),
       );
-      final band = container.read(bandSessionProvider.notifier);
+      final band = h.band;
       final lease = await band.open(holder);
-      await container.read(strapHealthConfigServiceProvider).load();
+      await h.health.load();
       expect(port.sent, isEmpty);
-      expect(container.read(bandSessionProvider).activeOp, holder);
+      expect(h.band.snapshot.value.activeOp, holder);
       lease.release();
-      expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
+      expect(h.band.snapshot.value.activeOp, BandSessionOp.none);
     });
   }
 
@@ -533,26 +566,26 @@ void main() {
           port.sendError = StateError('send failed');
         }
         final session = TestBandSession(() => HealthBandLink(port));
-        final (container, _, preferences) = await harness(session);
-        final health = container.read(strapHealthConfigServiceProvider);
+        final (h, _, preferences) = await harness(session);
+        final health = h.health;
         await health.load();
         expect(
-          container.read(strapHealthConfigServiceProvider).state.value.config,
+          h.health.state.value.config,
           isNotNull,
         );
         await health.setAllDay(true);
-        final state = container
-            .read(strapHealthConfigServiceProvider)
+        final state = h
+            .health
             .state
             .value;
         expect(port.sent, [_read, _read, _setOn]);
-        expect(container.read(bandSessionProvider).isConnected, isFalse);
+        expect(h.band.snapshot.value.isConnected, isFalse);
         expect(state.config, isNull);
         expect(state.desired.allDay, isTrue);
         expect(state.error, isNotNull);
         expect((await preferences.load()).allDay, isTrue);
         expect(
-          container.read(bandSessionProvider).activeOp,
+          h.band.snapshot.value.activeOp,
           BandSessionOp.none,
         );
       },
@@ -570,16 +603,16 @@ void main() {
           Uint8List.fromList(failure == 'ACK' ? [6] : [4, 1, 8]),
         ]);
         final session = TestBandSession(() => HealthBandLink(port));
-        final (container, _, preferences) = await harness(session);
-        final health = container.read(strapHealthConfigServiceProvider);
+        final (h, _, preferences) = await harness(session);
+        final health = h.health;
         await health.load();
         expect(
-          container.read(strapHealthConfigServiceProvider).state.value.config,
+          h.health.state.value.config,
           isNotNull,
         );
         await health.setAllDay(true);
-        final state = container
-            .read(strapHealthConfigServiceProvider)
+        final state = h
+            .health
             .state
             .value;
         expect(state.config, isNull);
@@ -593,9 +626,9 @@ void main() {
         expect(state.desired.allDay, isTrue);
         expect((await preferences.load()).allDay, isTrue);
         final dropsLink = failure == 'ACK';
-        expect(container.read(bandSessionProvider).isConnected, !dropsLink);
+        expect(h.band.snapshot.value.isConnected, !dropsLink);
         expect(
-          container.read(bandSessionProvider).activeOp,
+          h.band.snapshot.value.activeOp,
           BandSessionOp.none,
         );
       },
@@ -613,10 +646,10 @@ void main() {
         Uint8List.fromList([6, 1]),
         response(low: 0),
       ]);
-      final (container, _, preferences) = await harness(
+      final (h, _, preferences) = await harness(
         TestBandSession(() => HealthBandLink(port)),
       );
-      final health = container.read(strapHealthConfigServiceProvider);
+      final health = h.health;
       await health.setLowAlert(85);
       await health.setLowAlert(0);
       expect(port.sent.where((frame) => frame.first == 5), [
@@ -625,8 +658,8 @@ void main() {
       ]);
       expect((await preferences.load()).lowAlert, 0);
       expect(
-        container
-            .read(strapHealthConfigServiceProvider)
+        h
+            .health
             .state
             .value
             .config!
@@ -645,35 +678,35 @@ void main() {
         Uint8List.fromList(failure == 'ACK' ? [6] : [4, 1, 8]),
       ]);
       final session = TestBandSession(() => HealthBandLink(port));
-      final (container, _, preferences) = await harness(session);
-      await container.read(strapHealthConfigServiceProvider).load();
+      final (h, _, preferences) = await harness(session);
+      await h.health.load();
       expect(
-        container.read(strapHealthConfigServiceProvider).state.value.config,
+        h.health.state.value.config,
         isNotNull,
       );
       if (failure != 'read') {
         await preferences.saveAllDay(true);
       }
-      final connected = await _connectForSetup(container);
+      final connected = await _connectForSetup(h);
       final dropsLink = failure == 'ACK';
       expect(connected, !dropsLink);
       if (dropsLink) {
         expect(
-          container.read(syncOrchestratorProvider),
+          h.sync.lastError.value,
           'Malformed HEALTH ACK',
         );
       } else {
         expect(
-          container.read(strapHealthConfigServiceProvider).state.value.error,
+          h.health.state.value.error,
           'Invalid HEALTH response header',
         );
       }
-      expect(container.read(bandSessionProvider).isConnected, !dropsLink);
+      expect(h.band.snapshot.value.isConnected, !dropsLink);
       expect(
-        container.read(strapHealthConfigServiceProvider).state.value.config,
+        h.health.state.value.config,
         isNull,
       );
-      expect(container.read(bandSessionProvider).activeOp, BandSessionOp.none);
+      expect(h.band.snapshot.value.activeOp, BandSessionOp.none);
     });
   }
 }

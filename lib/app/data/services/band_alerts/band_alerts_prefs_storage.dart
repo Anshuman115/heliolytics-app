@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:heliolytics/app/data/models/band_alerts_config.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
@@ -67,7 +66,3 @@ class BandAlertsPrefsStorage {
     }
   }
 }
-
-final bandAlertsPrefsStorageProvider = Provider<BandAlertsPrefsStorage>((ref) {
-  return BandAlertsPrefsStorage(ref.watch(authKeyStoreProvider));
-});

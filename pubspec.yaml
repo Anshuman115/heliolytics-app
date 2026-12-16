@@ -34,7 +34,6 @@ dependencies:
   cupertino_icons: 1.0.9
 
   # State management
-  flutter_riverpod: 2.6.1
   get: 4.7.3
 
   # BLE

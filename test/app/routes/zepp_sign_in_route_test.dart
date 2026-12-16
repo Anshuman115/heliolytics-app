@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -9,7 +8,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
-import 'package:heliolytics/app/data/models/onboarding_provider_state.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/zepp_sign_in.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
@@ -21,7 +19,6 @@ import 'package:heliolytics/app/modules/auth_key/views/auth_key_copy.dart';
 import 'package:heliolytics/app/modules/auth_key/views/auth_key_settings_view.dart';
 import 'package:heliolytics/app/modules/setup/bindings/setup_binding.dart';
 import 'package:heliolytics/app/modules/setup/views/auth_key_view.dart';
-import 'package:heliolytics/app/modules/strap/controllers/auth_key_status_provider.dart';
 import 'package:heliolytics/app/modules/zepp_sign_in/bindings/zepp_sign_in_binding.dart';
 import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_link_row.dart';
 import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_copy.dart';
@@ -29,17 +26,11 @@ import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_parts.da
 import 'package:heliolytics/app/modules/zepp_sign_in/views/zepp_sign_in_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
-import 'package:heliolytics/profile/onboarding_provider.dart';
 
 import '../../support/getx_test_helpers.dart';
+import '../../support/setup_state_support.dart';
 import '../modules/auth_key/auth_key_test_support.dart';
 import '../modules/zepp_sign_in/zepp_sign_in_test_support.dart';
-
-class _Onboarded extends OnboardingNotifier {
-  @override
-  OnboardingState build() =>
-      const OnboardingState(onboardingComplete: true, profile: null);
-}
 
 mixin _Lifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -53,7 +44,6 @@ class _MockSetupStateService extends Mock
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late ProviderContainer container;
   late MockAuthKeyStorage storage;
   late MockZeppSignInService zepp;
 
@@ -63,13 +53,7 @@ void main() {
   });
 
   setUp(() {
-    container = ProviderContainer(
-      overrides: [
-        authKeyStatusProvider.overrideWith((ref) async => true),
-        onboardingProvider.overrideWith(_Onboarded.new),
-      ],
-    );
-    Get.put(SetupStateService(container), permanent: true);
+    Get.put(setupStateFor(), permanent: true);
     storage = MockAuthKeyStorage();
     when(() => storage.read()).thenAnswer((_) async => null);
     when(() => storage.save(any())).thenAnswer((_) async {});
@@ -95,7 +79,6 @@ void main() {
 
   tearDown(() {
     resetGetx();
-    container.dispose();
   });
 
   GetPage<void> page(String route) =>

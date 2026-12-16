@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
@@ -38,7 +37,3 @@ class UserProfileStorage {
   Future<void> markOnboardingComplete() =>
       _store.write(onboardingCompleteStorageKey, '1');
 }
-
-final userProfileStorageProvider = Provider<UserProfileStorage>((ref) {
-  return UserProfileStorage(ref.watch(authKeyStoreProvider));
-});

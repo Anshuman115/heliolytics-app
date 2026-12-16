@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 
@@ -84,7 +83,3 @@ class PendingUploadInvalidation {
     }
   }
 }
-
-final pendingUploadInvalidationProvider = Provider<PendingUploadInvalidation>(
-  (ref) => PendingUploadInvalidation(),
-);
