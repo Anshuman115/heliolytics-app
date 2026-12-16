@@ -8,6 +8,8 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
+import 'package:heliolytics/app/modules/night/views/night_hero.dart';
+import 'package:heliolytics/app/modules/night/views/night_links.dart';
 import 'package:heliolytics/app/modules/night/views/night_view.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
@@ -82,7 +84,7 @@ void main() {
       expect(find.text('1h 06m'), findsOneWidget);
       expect(find.text('High'), findsOneWidget);
       expect(find.text('0m'), findsOneWidget);
-      expect(find.text('Night vitals'), findsOneWidget);
+      expect(find.text('Vitals'), findsOneWidget);
       expect(find.text('Breathing'), findsOneWidget);
       expect(find.text('Regularity'), findsOneWidget);
       expect(find.text('NAPS'), findsNothing);
@@ -157,7 +159,7 @@ void main() {
       expect(find.text('\u2014'), findsNWidgets(3));
       expect(find.text('strap stayed on the desk'), findsOneWidget);
       expect(find.text('SLEEP CYCLE'), findsNothing);
-      expect(find.text('Night vitals'), findsNothing);
+      expect(find.text('Vitals'), findsNothing);
     });
 
     testWidgets('a failed load offers a retry', (tester) async {
@@ -169,7 +171,7 @@ void main() {
       expect(find.text('SLEEP'), findsOneWidget);
       expect(find.text('\u2014'), findsOneWidget);
       expect(find.text('Plan'), findsOneWidget);
-      expect(find.text('Night vitals'), findsOneWidget);
+      expect(find.text('Vitals'), findsOneWidget);
       expect(find.text('Breathing'), findsOneWidget);
       expect(find.text('Regularity'), findsOneWidget);
       expect(find.text('Nothing to show.'), findsOneWidget);
@@ -192,6 +194,25 @@ void main() {
     final controller = await _pump(tester, NightFixture.good());
     expect(controller.pageState, NightPageState.goodNight);
     expect(controller.dayKey, nightDayKey);
+  });
+
+  testWidgets('the hero keeps no plan pill', (tester) async {
+    await _pump(tester, NightFixture.good());
+
+    expect(
+      find.descendant(
+        of: find.byType(NightHero),
+        matching: find.text('Plan'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(NightLinks),
+        matching: find.text('Plan'),
+      ),
+      findsOneWidget,
+    );
   });
 
   Future<void> pumpRouted(WidgetTester tester, NightFixture fixture) async {
