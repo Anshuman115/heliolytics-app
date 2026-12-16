@@ -205,14 +205,33 @@ class StrapWearController extends GetxController {
     return segments.isEmpty ? null : segments.last.end;
   }
 
-  /// When the current off-wrist run started; null when not off wrist.
-  String? get offSince {
+  /// The start (`HH:mm`) of the current worn stretch; null when today's last
+  /// segment is not worn. The server splits segments at midnight, so a stretch
+  /// that began yesterday starts at `00:00` today; read yesterday's last
+  /// segment when it joins. One day back only.
+  String? get wornSince => _stretchStart('worn');
+
+  /// When the current off-wrist run started; null when not off wrist. Uses
+  /// the same yesterday join rule as [wornSince].
+  String? get offSince => _stretchStart('off');
+
+  String? _stretchStart(String state) {
     final day = today.value ?? savedToday.value;
-    var since = '';
-    for (final segment in day?.segments ?? const <WearSegment>[]) {
-      since = segment.state == 'off' ? segment.start : '';
+    final segments = day?.segments ?? const <WearSegment>[];
+    if (segments.isEmpty) return null;
+    final last = segments.last;
+    if (last.state != state) return null;
+    if (last.start == '00:00') {
+      final yesterdayKey = shiftDayKey(todayDayKey(now: _now()), -1);
+      final yesterday = week[yesterdayKey] ?? savedWeek[yesterdayKey];
+      final previous = yesterday?.segments.lastOrNull;
+      if (previous != null &&
+          previous.state == state &&
+          (previous.end == '24:00' || previous.end == '23:59')) {
+        return previous.start;
+      }
     }
-    return since.isEmpty ? null : since;
+    return last.start;
   }
 
   /// Off-wrist minutes for the current off run.

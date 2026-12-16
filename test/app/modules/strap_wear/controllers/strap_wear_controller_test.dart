@@ -361,4 +361,92 @@ void main() {
     expect(controller.wornMinFor('2026-12-07'), 900);
     expect(controller.wornMinFor('2026-12-05'), 1300);
   });
+
+  test('worn since yesterday 22:10 through now reads 22:10', () async {
+    final controller = StrapWearFixture(
+      today: openPencilToday(
+        segments: const [
+          WearSegment(start: '00:00', end: '21:30', state: 'worn'),
+        ],
+      ),
+      week: {
+        ...openPencilWeek(),
+        '2026-12-10': wearDay(
+          '2026-12-10',
+          segments: const [
+            WearSegment(start: '22:10', end: '24:00', state: 'worn'),
+          ],
+        ),
+      },
+    ).put();
+    await controller.loaded;
+    expect(controller.state, StrapWearPageState.onWrist);
+    expect(controller.wornSince, '22:10');
+  });
+
+  test('worn since today 08:05 reads 08:05', () async {
+    final controller = StrapWearFixture().put();
+    await controller.loaded;
+    expect(controller.wornSince, '08:05');
+  });
+
+  test('worn from 00:00 when yesterday ends off reads 00:00', () async {
+    final controller = StrapWearFixture(
+      today: openPencilToday(
+        segments: const [
+          WearSegment(start: '00:00', end: '21:30', state: 'worn'),
+        ],
+      ),
+      week: {
+        ...openPencilWeek(),
+        '2026-12-10': wearDay(
+          '2026-12-10',
+          segments: const [
+            WearSegment(start: '22:00', end: '24:00', state: 'off'),
+          ],
+        ),
+      },
+    ).put();
+    await controller.loaded;
+    expect(controller.wornSince, '00:00');
+  });
+
+  test('off since yesterday 23:00 reads offSince 23:00', () async {
+    final controller = StrapWearFixture(
+      today: openPencilToday(
+        wornMin: 800,
+        segments: const [
+          WearSegment(start: '00:00', end: '21:30', state: 'off'),
+        ],
+      ),
+      week: {
+        ...openPencilWeek(),
+        '2026-12-10': wearDay(
+          '2026-12-10',
+          segments: const [
+            WearSegment(start: '23:00', end: '23:59', state: 'off'),
+          ],
+        ),
+      },
+    ).put();
+    await controller.loaded;
+    expect(controller.state, StrapWearPageState.offWrist);
+    expect(controller.offSince, '23:00');
+  });
+
+  test('no yesterday data keeps today start', () async {
+    final controller = StrapWearFixture(
+      today: openPencilToday(
+        segments: const [
+          WearSegment(start: '00:00', end: '21:30', state: 'worn'),
+        ],
+      ),
+      week: {
+        ...openPencilWeek(),
+        '2026-12-10': wearDay('2026-12-10', segments: const []),
+      },
+    ).put();
+    await controller.loaded;
+    expect(controller.wornSince, '00:00');
+  });
 }
