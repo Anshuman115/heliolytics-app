@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_controller.dart';
 import 'package:heliolytics/app/modules/settings_hub/views/settings_hub_copy.dart';
@@ -63,8 +64,10 @@ void main() {
   late _MockExports exports;
   late BackupSettingsStorage settings;
   late ConnectivityState connectivity;
+  late DisplayPrefsService display;
 
   setUp(() {
+    display = DisplayPrefsService(testSettings);
     profile = _MockProfile();
     exports = _MockExports();
     settings = _goodSettings();
@@ -80,9 +83,25 @@ void main() {
     connectivity: connectivity,
     exports: exports,
     settings: settings,
+    display: display,
     additionalFixes: additionalFixes,
     now: () => _now,
   );
+
+  test('the Preferences row follows the choices the app applies', () async {
+    final controller = await newController();
+    await controller.load();
+
+    await display.apply(
+      units: 'imperial',
+      timeFormat: '12h',
+      weekStart: 'sunday',
+    );
+
+    expect(controller.units, 'imperial');
+    expect(controller.timeFormat, '12h');
+    expect(controller.weekStart, 'sunday');
+  });
 
   test('starts in loading before the profile arrives', () async {
     final pending = Completer<UserProfileDetails>();

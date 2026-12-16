@@ -118,5 +118,11 @@ Widget _bar(
   bool muted = false,
 }) => SizedBox(
   width: 328,
-  child: TdTopBar(kind: kind, title: title, status: status, statusMuted: muted),
+  child: TdTopBar(
+    kind: kind,
+    title: title,
+    status: status,
+    statusMuted: muted,
+    onBoard: () {},
+  ),
 );

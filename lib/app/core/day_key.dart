@@ -32,8 +32,14 @@ String shiftDayKey(String dayKey, int days) {
   return dayKeyFor(date.add(Duration(days: days)));
 }
 
-/// The Monday that starts [dayKey]'s week.
-String weekStartKey(String dayKey) {
+/// Days from the week's first day, [startWeekday], to [weekday]; both are
+/// `DateTime.monday` to `DateTime.sunday`.
+int daysSinceWeekStart(int weekday, int startWeekday) =>
+    (weekday - startWeekday) % 7;
+
+/// The day that starts [dayKey]'s week, when weeks start on [startWeekday].
+String weekStartKey(String dayKey, {required int startWeekday}) {
   final date = dayKeyToDate(dayKey);
-  return dayKeyFor(date.subtract(Duration(days: date.weekday - 1)));
+  final back = daysSinceWeekStart(date.weekday, startWeekday);
+  return dayKeyFor(date.subtract(Duration(days: back)));
 }

@@ -135,6 +135,8 @@ class SyncFailed extends SyncRunOutcome {
     this.failureType,
     this.requestRejected = false,
     this.cause = SyncFailureCause.other,
+    this.blockedCode,
+    this.held = false,
     SyncRecovery? recovery,
     super.missingTypes = const {},
   }) : _recovery = recovery;
@@ -157,6 +159,16 @@ class SyncFailed extends SyncRunOutcome {
 
   /// Why the run stopped, for the failure that has its own screen row.
   final SyncFailureCause cause;
+
+  /// Set when the upload is blocked: the server's error code (for example
+  /// `session_conflict`) or `destination_changed`. The bytes stay saved and
+  /// are never sent again.
+  final String? blockedCode;
+
+  /// The upload waits because of the owner's upload choices; nothing failed.
+  final bool held;
+
+  bool get isBlocked => blockedCode != null;
 
   final SyncRecovery? _recovery;
 

@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/recovery_time_summary.dart';
@@ -69,7 +69,6 @@ class TimeToRecoverController extends GetxController {
   static const String hoursLeftSlot =
       'health-metrics.time-to-recover.hours-left';
 
-  static final DateFormat _clockFormat = DateFormat('HH:mm');
 
   final RecoveryTimeSummaryService _summary;
   final NotesService _notes;
@@ -170,7 +169,7 @@ class TimeToRecoverController extends GetxController {
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
-    return saved == null ? null : _clockFormat.format(istWallClock(saved));
+    return saved == null ? null : formatWallClock(istWallClock(saved));
   }
 
   @override

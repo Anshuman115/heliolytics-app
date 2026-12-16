@@ -34,21 +34,10 @@ StrapUploadQueue _$StrapUploadQueueFromJson(Map<String, dynamic> json) =>
       lastNights: (json['lastNights'] as List<dynamic>)
           .map((e) => UploadQueueDay.fromJson(e as Map<String, dynamic>))
           .toList(),
-      wifiOnly: json['wifiOnly'] as bool,
-      uploadAfterSync: json['uploadAfterSync'] as bool,
-      connection: $enumDecode(_$UploadConnectionEnumMap, json['connection']),
     );
 
 Map<String, dynamic> _$StrapUploadQueueToJson(StrapUploadQueue instance) =>
     <String, dynamic>{
       'nights': instance.nights.map((e) => e.toJson()).toList(),
       'lastNights': instance.lastNights.map((e) => e.toJson()).toList(),
-      'wifiOnly': instance.wifiOnly,
-      'uploadAfterSync': instance.uploadAfterSync,
-      'connection': _$UploadConnectionEnumMap[instance.connection]!,
     };
-
-const _$UploadConnectionEnumMap = {
-  UploadConnection.wifi: 'wifi',
-  UploadConnection.mobile: 'mobile',
-};

@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
@@ -52,7 +53,6 @@ class DistanceController extends GetxController {
   static const String noteSlot = 'health-metrics.distance';
 
   static final DateFormat _dayFormat = DateFormat('EEE d MMM');
-  static final DateFormat _clock = DateFormat('HH:mm');
 
   final HealthMetricsService _health;
   final StepsService _steps;
@@ -140,13 +140,13 @@ class DistanceController extends GetxController {
   /// `07:10`, the route workout's start in IST.
   String? get routeStartClock {
     final started = routeActivity?.startedAt;
-    return started == null ? null : _clock.format(istWallClock(started));
+    return started == null ? null : formatWallClock(istWallClock(started));
   }
 
   /// `07:52`, the route workout's end in IST.
   String? get routeEndClock {
     final ended = routeActivity?.endedAt;
-    return ended == null ? null : _clock.format(istWallClock(ended));
+    return ended == null ? null : formatWallClock(istWallClock(ended));
   }
 
   /// The day's steps, the count the step estimate was made from.
@@ -162,7 +162,7 @@ class DistanceController extends GetxController {
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
-    return saved == null ? null : _clock.format(istWallClock(saved));
+    return saved == null ? null : formatWallClock(istWallClock(saved));
   }
 
   /// True when the page shows today, where the next arrow stops.

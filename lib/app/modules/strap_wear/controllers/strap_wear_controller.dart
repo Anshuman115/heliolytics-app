@@ -205,22 +205,46 @@ class StrapWearController extends GetxController {
     return segments.isEmpty ? null : segments.last.end;
   }
 
-  /// When the current off-wrist run started; null when not off wrist.
-  String? get offSince {
+  /// The start (`HH:mm`) of the current worn stretch; null when today's last
+  /// segment is not worn. The server splits segments at midnight, so a stretch
+  /// that began yesterday starts at `00:00` today; read yesterday's last
+  /// segment when it joins. One day back only.
+  String? get wornSince => _stretch('worn')?.start;
+
+  /// When the current off-wrist run started; null when not off wrist. Uses
+  /// the same yesterday join rule as [wornSince].
+  String? get offSince => _stretch('off')?.start;
+
+  ({String start, bool crossedMidnight})? _stretch(String state) {
     final day = today.value ?? savedToday.value;
-    var since = '';
-    for (final segment in day?.segments ?? const <WearSegment>[]) {
-      since = segment.state == 'off' ? segment.start : '';
+    final segments = day?.segments ?? const <WearSegment>[];
+    if (segments.isEmpty) return null;
+    final last = segments.last;
+    if (last.state != state) return null;
+    if (last.start == '00:00') {
+      final yesterdayKey = shiftDayKey(todayDayKey(now: _now()), -1);
+      final yesterday = week[yesterdayKey] ?? savedWeek[yesterdayKey];
+      final previous = yesterday?.segments.lastOrNull;
+      if (previous != null &&
+          previous.state == state &&
+          (previous.end == '24:00' || previous.end == '23:59')) {
+        return (start: previous.start, crossedMidnight: true);
+      }
     }
-    return since.isEmpty ? null : since;
+    return (start: last.start, crossedMidnight: false);
   }
 
-  /// Off-wrist minutes for the current off run.
+  /// Off-wrist minutes for the current off run. A stretch that joined from
+  /// yesterday crosses midnight, so count yesterday's part to 24:00 plus
+  /// today's part to the latest segment end.
   int get offMinutes {
-    final start = offSince;
-    if (start == null) return 0;
-    final end = latestSegmentEnd ?? start;
-    return _minutesBetween(start, end);
+    final stretch = _stretch('off');
+    if (stretch == null) return 0;
+    final end = latestSegmentEnd ?? stretch.start;
+    if (stretch.crossedMidnight) {
+      return 1440 - _toMinutes(stretch.start) + _toMinutes(end);
+    }
+    return _minutesBetween(stretch.start, end);
   }
 
   /// Whether the strap buzzes when removed; null before it is read.

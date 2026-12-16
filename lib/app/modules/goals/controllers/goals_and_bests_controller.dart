@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/models/rewards.dart';
@@ -61,7 +62,7 @@ class GoalsAndBestsController extends GetxController {
   /// The row's hand note slot.
   static const String noteSlot = 'goals-recaps.goals-and-bests';
 
-  /// The days the week card's strip draws, Monday first.
+  /// The days the week card's strip draws.
   static const int weekDays = 7;
 
   /// The weeks the streak strip draws, ending with this week.
@@ -168,18 +169,20 @@ class GoalsAndBestsController extends GetxController {
   /// The week card's goal dots: filled for each workout, up to the goal.
   int get goalDotsFilled => weekCount.clamp(0, weekGoal);
 
-  /// The seven days this week with a workout, Monday first.
+  /// The seven days this week with a workout, the chosen week start first.
   List<bool> get weekDots {
     final days = rewards.value?.week.days ?? const <String>[];
-    final monday = _mondayOf(todayKey);
+    final first = _weekStartOf(todayKey);
     return [
       for (var index = 0; index < weekDays; index++)
-        days.contains(shiftDayKey(monday, index)),
+        days.contains(shiftDayKey(first, index)),
     ];
   }
 
-  /// The weekday of today, Monday zero; the strip rings it.
-  int get todayIndex => dayKeyToDate(todayKey).weekday - 1;
+  /// Today's place in the week, the chosen week start zero; the strip rings
+  /// it.
+  int get todayIndex =>
+      daysSinceWeekStart(dayKeyToDate(todayKey).weekday, displayWeekStartDay());
 
   /// Weeks in the streak that ends with the last completed week.
   int get streakWeeks => rewards.value?.streak.current ?? 0;
@@ -192,7 +195,7 @@ class GoalsAndBestsController extends GetxController {
   List<bool> get streakDots {
     final weeks = rewards.value?.streak.weeks ?? const <String>[];
     final first = shiftDayKey(
-      _mondayOf(todayKey),
+      _weekStartOf(todayKey),
       -7 * (streakWindowWeeks - 1),
     );
     return [
@@ -267,9 +270,9 @@ class GoalsAndBestsController extends GetxController {
 
   void closeInfo() => infoOpen.value = false;
 
-  /// The Monday of the week that holds [dayKey].
-  static String _mondayOf(String dayKey) =>
-      shiftDayKey(dayKey, -(dayKeyToDate(dayKey).weekday - 1));
+  /// The first day of the week that holds [dayKey], on the chosen week start.
+  static String _weekStartOf(String dayKey) =>
+      weekStartKey(dayKey, startWeekday: displayWeekStartDay());
 
   Future<void> _readNotes() async {
     try {

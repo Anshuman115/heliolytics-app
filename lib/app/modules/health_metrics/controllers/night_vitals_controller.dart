@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/night_vitals.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -33,7 +34,6 @@ class NightVitalsController extends GetxController {
   static const String noteSlot = 'health-metrics.night-vitals';
 
   static final DateFormat _dayFormat = DateFormat('EEE d MMM');
-  static final DateFormat _clock = DateFormat('HH:mm');
 
   final SleepService _sleep;
   final NotesService _notes;
@@ -118,7 +118,7 @@ class NightVitalsController extends GetxController {
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
-    return saved == null ? null : _clock.format(istWallClock(saved));
+    return saved == null ? null : formatWallClock(istWallClock(saved));
   }
 
   /// `Mon 30 Nov`, the selected day as the caption writes it.
@@ -170,7 +170,7 @@ class NightVitalsController extends GetxController {
   }
 
   String? _clockOf(DateTime? instant) =>
-      instant == null ? null : _clock.format(istWallClock(instant));
+      instant == null ? null : formatWallClock(istWallClock(instant));
 
   bool _isCurrent(int generation, String key) =>
       generation == _generation && key == dayKey.value;

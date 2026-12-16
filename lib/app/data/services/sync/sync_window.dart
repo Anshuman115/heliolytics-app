@@ -56,6 +56,38 @@ class SyncWindow {
     return plan.perJobSince[part]!;
   }
 
+  /// Stored cursors below 2014-01-01 00:00 UTC+08:00 are clamped to it; a
+  /// stored cursor more than one hour ahead of [now] is repaired to [now]
+  /// minus 48 hours, never past now.
+  static DateTime _repairCursorOnRead(DateTime cursor, DateTime now) {
+    var repaired = cursor;
+    if (repaired.millisecondsSinceEpoch ~/ 1000 < _minCursorEpochSeconds) {
+      repaired = DateTime.fromMillisecondsSinceEpoch(
+        _minCursorEpochSeconds * 1000,
+        isUtc: true,
+      );
+    }
+    if (repaired.isAfter(now.add(_maxCursorAhead))) {
+      final back = now.subtract(_cursorRepairBack);
+      repaired = back.isAfter(now) ? now : back;
+    }
+    if (repaired.millisecondsSinceEpoch ~/ 1000 < _minCursorEpochSeconds) {
+      repaired = DateTime.fromMillisecondsSinceEpoch(
+        _minCursorEpochSeconds * 1000,
+        isUtc: true,
+      );
+    }
+    return repaired;
+  }
+
+  /// On write, a cursor more than one hour ahead of [now] becomes [now].
+  static DateTime repairCursorOnWrite(DateTime cursor, DateTime now) =>
+      cursor.isAfter(now.add(_maxCursorAhead)) ? now : cursor;
+
+  static const int _minCursorEpochSeconds = 1388505600;
+  static const Duration _maxCursorAhead = Duration(hours: 1);
+  static const Duration _cursorRepairBack = Duration(hours: 48);
+
   static SyncWindowPlan _fromPerType(
     SyncCoverage cov,
     List<String> jobParts,
@@ -68,7 +100,8 @@ class SyncWindow {
       // A measured type resumes from its coverage mark, a raw-only type and
       // 0x46 from the server's `cursors` (ticket 126). No row: the first-sync
       // floor.
-      final row = cov.markFor(type.key);
+      final stored = cov.markFor(type.key);
+      final row = stored == null ? null : _repairCursorOnRead(stored, clock);
       perType[type.key] = switch (type.code) {
         // Daily types: the first START is local midnight of the cursor's day
         // (ticket 116). 0x3D without a row of its own takes the 0x01 row's day.
@@ -91,7 +124,10 @@ class SyncWindow {
     }
     // 0x39 reads 0x38's cursor and writes none.
     perType[strapRecordKey(0x39)] = perType[strapRecordKey(0x38)]!;
-    final dayRow = cov.markFor(strapRecordKey(0x2C))?.toLocal();
+    final storedDay = cov.markFor(strapRecordKey(0x2C));
+    final dayRow = storedDay == null
+        ? null
+        : _repairCursorOnRead(storedDay, clock).toLocal();
     final today = clock.toLocal();
     if (dayRow != null &&
         dayRow.year == today.year &&
@@ -103,7 +139,7 @@ class SyncWindow {
       for (final part in jobParts)
         part: switch (cov.cursors[part]) {
           null => historyStart,
-          final row => row.subtract(overlap),
+          final row => _repairCursorOnRead(row, clock).subtract(overlap),
         },
     };
     return SyncWindowPlan(

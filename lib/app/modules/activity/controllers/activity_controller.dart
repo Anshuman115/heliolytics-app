@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/activity_detail.dart';
@@ -71,8 +71,6 @@ class ActivityController extends GetxController {
        _series = series,
        _notes = notes;
 
-  static final DateFormat _shortClock = DateFormat('H:mm');
-  static final DateFormat _paddedClock = DateFormat('HH:mm');
 
   /// The day the workout belongs to.
   final String dayKey;
@@ -208,8 +206,8 @@ class ActivityController extends GetxController {
     final start = startedAt;
     final end = endedAt;
     if (start == null || end == null) return '';
-    return '${_shortClock.format(istWallClock(start))}'
-        '\u2013${_shortClock.format(istWallClock(end))}';
+    return '${formatWallClock(istWallClock(start), padHour: false)}'
+        '\u2013${formatWallClock(istWallClock(end), padHour: false)}';
   }
 
   /// `07:10` for the summary rows.
@@ -300,7 +298,7 @@ class ActivityController extends GetxController {
       value == null ? null : formatStepCount(value);
 
   static String _rowClock(DateTime? instant) =>
-      instant == null ? _dash : _paddedClock.format(istWallClock(instant));
+      instant == null ? _dash : formatWallClock(istWallClock(instant));
 
   /// Zone lower bounds for the workout's max heart rate, from the app's
   /// rest-plus-five zone model. OpenPencil draws six tiles.

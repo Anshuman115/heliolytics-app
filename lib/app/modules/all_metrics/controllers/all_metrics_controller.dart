@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/all_metrics_day.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_detail.dart';
@@ -297,7 +298,7 @@ class AllMetricsController extends GetxController {
       AllMetricId.activeMinutes => _int(_activeMinutes(day)),
       AllMetricId.distance => day.distance.totalM == null
           ? null
-          : _decimal(day.distance.totalM! / 1000),
+          : _decimal(distanceInChosenUnit(day.distance.totalM! / 1000)),
       AllMetricId.heartRate => _int(latestHr),
       AllMetricId.restingHr => _decimal(day.day?.restingHr),
       AllMetricId.hrv => _decimal(day.day?.hrvRmssd),

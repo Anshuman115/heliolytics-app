@@ -85,10 +85,10 @@ class UploadQueueView extends GetView<UploadQueueController> {
     UploadQueueState.failed => TdBanner(
       icon: TdIcons.cloudOff,
       title: UploadQueueCopy.failedTitle,
-      subtitle: controller.nightsKnown
+      subtitle: controller.pendingParts > 0
           ? UploadQueueCopy.cloudRejected(
               controller.failedCount,
-              controller.rows.length,
+              controller.pendingParts,
             )
           : UploadQueueCopy.cloudRejectedPlain,
       actionLabel: UploadQueueCopy.retry,
@@ -101,10 +101,12 @@ class UploadQueueView extends GetView<UploadQueueController> {
       actionLabel: UploadQueueCopy.retry,
       onAction: () => unawaited(controller.uploadNow()),
     ),
-    UploadQueueState.wifiOnly => const TdBanner(
+    UploadQueueState.wifiOnly => TdBanner(
       icon: TdIcons.wifi,
       title: UploadQueueCopy.waitingForWifiTitle,
       subtitle: UploadQueueCopy.waitingForWifiSub,
+      actionLabel: UploadQueueCopy.useData,
+      onAction: () => unawaited(controller.uploadOnMobileData()),
     ),
     _ => null,
   };
@@ -119,6 +121,12 @@ class UploadQueueView extends GetView<UploadQueueController> {
       label: UploadQueueCopy.retryUpload,
       icon: TdIcons.refreshCw,
       onPressed: () => unawaited(controller.uploadNow()),
+    ),
+    UploadQueueState.wifiOnly => TdButton(
+      label: UploadQueueCopy.useMobileDataOnce,
+      icon: TdIcons.smartphone,
+      kind: ButtonKind.secondary,
+      onPressed: () => unawaited(controller.uploadOnMobileData()),
     ),
     UploadQueueState.offline => const TdButton(
       label: UploadQueueCopy.uploadNow,
@@ -136,7 +144,7 @@ class UploadQueueView extends GetView<UploadQueueController> {
         state == UploadQueueState.threeWaiting ||
         state == UploadQueueState.wifiOnly;
     return [
-      if (onList && wifi != null)
+      if (onList)
         UploadQueueSetting(
           icon: TdIcons.wifi,
           title: UploadQueueCopy.wifiOnlyTitle,
@@ -144,7 +152,7 @@ class UploadQueueView extends GetView<UploadQueueController> {
           value: wifi,
           onChanged: (next) => unawaited(controller.setWifiOnly(next)),
         ),
-      if (state == UploadQueueState.empty && afterSync != null)
+      if (state == UploadQueueState.empty)
         UploadQueueSetting(
           icon: TdIcons.refreshCw,
           title: UploadQueueCopy.afterSyncTitle,

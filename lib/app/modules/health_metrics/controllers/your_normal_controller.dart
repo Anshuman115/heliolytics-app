@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/trend_metric_summaries.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
@@ -37,7 +37,6 @@ class YourNormalController extends GetxController {
        _trends = trends,
        _connectivity = connectivity;
 
-  static final DateFormat _clock = DateFormat('HH:mm');
 
   final YourNormalService _normal;
   final TrendsService _trends;
@@ -162,7 +161,7 @@ class YourNormalController extends GetxController {
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
-    return saved == null ? null : _clock.format(istWallClock(saved));
+    return saved == null ? null : formatWallClock(istWallClock(saved));
   }
 
   @override

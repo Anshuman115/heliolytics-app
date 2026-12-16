@@ -45,7 +45,11 @@ class EditTodayView extends GetView<EditTodayController> {
             _sheet(context, state),
           ],
           if (state == EditTodayPageState.longPressMenu) ...[
-            const TodayScrim(),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: controller.closeMenu,
+              child: const TodayScrim(),
+            ),
             _holdMenu(context),
           ],
           if (state == EditTodayPageState.savedToast)
@@ -354,35 +358,39 @@ class EditTodayView extends GetView<EditTodayController> {
     TodayCardId id,
     int index,
     TdColors td,
-  ) => Container(
-    height: TdSize.sp40 + TdSize.sp4,
-    padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
-    decoration: BoxDecoration(
-      color: td.well,
-      borderRadius: BorderRadius.circular(TdSize.rXl),
-    ),
-    child: Row(
-      spacing: TdSize.sp10,
-      children: [
-        ReorderableDragStartListener(
-          index: index,
-          child: Icon(TdIcons.gripVertical, size: 18, color: td.mut),
-        ),
-        Icon(_cardIcon(id), size: 18, color: td.acx),
-        Expanded(
-          child: Text(
-            EditTodayCopy.cardLabel(id),
-            style: _sans(TdSize.fsBodyLg, TdWeight.fwBold, td.ink),
+  ) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onLongPress: () => controller.openMenu(id),
+    child: Container(
+      height: TdSize.sp40 + TdSize.sp4,
+      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
+      decoration: BoxDecoration(
+        color: td.well,
+        borderRadius: BorderRadius.circular(TdSize.rXl),
+      ),
+      child: Row(
+        spacing: TdSize.sp10,
+        children: [
+          ReorderableDragStartListener(
+            index: index,
+            child: Icon(TdIcons.gripVertical, size: 18, color: td.mut),
           ),
-        ),
-        TdPill(
-          label: EditTodayCopy.pinnedChip,
-          icon: TdIcons.pin,
-          tone: PillTone.accent,
-          size: PillSize.regular,
-          onTap: () => controller.unpin(id),
-        ),
-      ],
+          Icon(_cardIcon(id), size: 18, color: td.acx),
+          Expanded(
+            child: Text(
+              EditTodayCopy.cardLabel(id),
+              style: _sans(TdSize.fsBodyLg, TdWeight.fwBold, td.ink),
+            ),
+          ),
+          TdPill(
+            label: EditTodayCopy.pinnedChip,
+            icon: TdIcons.pin,
+            tone: PillTone.accent,
+            size: PillSize.regular,
+            onTap: () => controller.unpin(id),
+          ),
+        ],
+      ),
     ),
   );
 
@@ -412,56 +420,60 @@ class EditTodayView extends GetView<EditTodayController> {
     final pinned = controller.isPinned(id);
     final full = controller.isFull(id);
     final showGrip = controller.pinnedCards.length >= TodayLayout.maxPinned;
-    return Container(
-      height: TdSize.sp40 + TdSize.sp4,
-      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
-      decoration: BoxDecoration(
-        color: td.well,
-        borderRadius: BorderRadius.circular(TdSize.rXl),
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          SizedBox(
-            width: 18,
-            child: showGrip
-                ? Icon(TdIcons.gripVertical, size: 18, color: td.mut)
-                : null,
-          ),
-          Icon(_cardIcon(id), size: 18, color: td.acx),
-          Expanded(
-            child: Text(
-              EditTodayCopy.cardLabel(id),
-              style: _sans(TdSize.fsBodyLg, TdWeight.fwBold, td.ink),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPress: () => controller.openMenu(id),
+      child: Container(
+        height: TdSize.sp40 + TdSize.sp4,
+        padding: const EdgeInsets.symmetric(horizontal: TdSize.sp10),
+        decoration: BoxDecoration(
+          color: td.well,
+          borderRadius: BorderRadius.circular(TdSize.rXl),
+        ),
+        child: Row(
+          spacing: TdSize.sp10,
+          children: [
+            SizedBox(
+              width: 18,
+              child: showGrip
+                  ? Icon(TdIcons.gripVertical, size: 18, color: td.mut)
+                  : null,
             ),
-          ),
-          if (pinned)
-            TdPill(
-              label: EditTodayCopy.pinnedChip,
-              icon: TdIcons.pin,
-              tone: PillTone.accent,
-              size: PillSize.regular,
-              onTap: () => controller.unpin(id),
-            )
-          else if (full)
-            Text(
-              EditTodayCopy.full,
-              style: _sans(TdSize.fsSm, TdWeight.fwBold, td.mut),
-            )
-          else
-            _sheetChip(
-              context,
-              label: EditTodayCopy.pin,
-              icon: TdIcons.pin,
-              color: td.ink,
-              onTap: () => controller.pin(id),
+            Icon(_cardIcon(id), size: 18, color: td.acx),
+            Expanded(
+              child: Text(
+                EditTodayCopy.cardLabel(id),
+                style: _sans(TdSize.fsBodyLg, TdWeight.fwBold, td.ink),
+              ),
             ),
-          TdToggle(
-            value: !controller.isHidden(id),
-            onChanged: (shown) =>
-                controller.setHidden(id, hidden: !shown),
-          ),
-        ],
+            if (pinned)
+              TdPill(
+                label: EditTodayCopy.pinnedChip,
+                icon: TdIcons.pin,
+                tone: PillTone.accent,
+                size: PillSize.regular,
+                onTap: () => controller.unpin(id),
+              )
+            else if (full)
+              Text(
+                EditTodayCopy.full,
+                style: _sans(TdSize.fsSm, TdWeight.fwBold, td.mut),
+              )
+            else
+              _sheetChip(
+                context,
+                label: EditTodayCopy.pin,
+                icon: TdIcons.pin,
+                color: td.ink,
+                onTap: () => controller.pin(id),
+              ),
+            TdToggle(
+              value: !controller.isHidden(id),
+              onChanged: (shown) =>
+                  controller.setHidden(id, hidden: !shown),
+            ),
+          ],
+        ),
       ),
     );
   }

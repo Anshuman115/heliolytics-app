@@ -36,6 +36,7 @@ import 'package:heliolytics/app/modules/today/views/today_sleep_load.dart';
 import 'package:heliolytics/app/modules/today/views/today_strap_alert.dart';
 import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
 import 'package:heliolytics/app/modules/today/views/today_copy.dart';
+import 'package:heliolytics/app/modules/today/views/today_overlays.dart';
 import 'package:heliolytics/app/modules/today/views/today_view.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_card.dart';
@@ -43,6 +44,7 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../../../app/core/support/component_harness.dart';
 import '../../live_glance/live_glance_test_support.dart';
+import '../../../../support/display_prefs.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../today_test_support.dart';
 
@@ -95,6 +97,7 @@ Future<void> _systemBack(WidgetTester tester) async {
 final List<GetPage<void>> _routeTargets = [
   GetPage<void>(name: Routes.strap, page: () => const SizedBox()),
   GetPage<void>(name: Routes.allMetrics, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.dayPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.recoveryPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.bodyPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.stressPattern, page: () => const SizedBox()),
@@ -621,6 +624,50 @@ void main() {
     expect(find.text('Mon 30 Nov'), findsOneWidget);
   });
 
+  testWidgets('a 12 h and imperial choice redraws the past day rows', (
+    tester,
+  ) async {
+    await chooseDisplayPrefs(units: 'imperial', timeFormat: '12h');
+    await _pump(tester, openPencilPastDay());
+
+    expect(find.text('7:40 am \u00b7 3.7 mi'), findsOneWidget);
+    expect(find.text('6:30 pm'), findsOneWidget);
+    expect(find.text('07:40 \u00b7 6.0 km'), findsNothing);
+  });
+
+  testWidgets('a Sunday week start leads the calendar sheet with Sunday', (
+    tester,
+  ) async {
+    await chooseDisplayPrefs(weekStart: 'sunday');
+    await _pump(tester, openPencilCalendarSheet());
+
+    final initials = find
+        .descendant(
+          of: find.byType(TodayCalendarSheet),
+          matching: find.byType(Text),
+        )
+        .evaluate()
+        .map((element) => element.widget as Text)
+        .where((text) => RegExp(r'^[A-Z]$').hasMatch(text.data ?? ''))
+        .toList();
+    initials.sort(
+      (a, b) => tester
+          .getCenter(find.byWidget(a))
+          .dx
+          .compareTo(tester.getCenter(find.byWidget(b)).dx),
+    );
+
+    expect([for (final text in initials) text.data], [
+      'S',
+      'M',
+      'T',
+      'W',
+      'T',
+      'F',
+      'S',
+    ]);
+  });
+
   testWidgets('the calendar sheet closes with Done', (tester) async {
     await _pump(tester, openPencilCalendarSheet());
 
@@ -723,10 +770,30 @@ void main() {
   ) async {
     await _pumpRouted(tester, openPencilPastDay());
 
-    await tester.tap(find.byType(TodayHero));
+    await tester.tap(find.text(TodayCopy.recovery));
     await tester.pumpAndSettle();
 
     expect(Get.currentRoute, Routes.recovery(savedKey));
+  });
+
+  testWidgets('a dot tap opens that day', (tester) async {
+    await _pumpRouted(tester, openPencilGoodMorning());
+
+    await tester.tap(find.byType(TdDot).first);
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.day(shiftDayKey(todayKey, -28)));
+  });
+
+  testWidgets('a dot long press opens the calendar sheet', (tester) async {
+    final fixture = openPencilGoodMorning();
+    await _pumpRouted(tester, fixture);
+
+    await tester.longPress(find.byType(TdDot).first);
+    await tester.pumpAndSettle();
+
+    expect(fixture.controller.state, TodayPageState.calendarSheet);
+    expect(find.text(TodayCopy.futureDaysDisabled), findsOneWidget);
   });
 
   testWidgets('the body card opens the page for the shown day', (tester) async {

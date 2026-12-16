@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -12,6 +14,8 @@ import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
+import 'package:heliolytics/app/data/services/storage/upload_preferences_storage.dart';
 
 /// The Upload queue states OpenPencil draws, in manifest order.
 enum UploadQueueState {
@@ -57,17 +61,23 @@ enum UploadHeroDot { sent, active, waiting, empty }
 /// What the phone holds comes from [SyncOrchestratorService]: whether an
 /// upload waits, its bytes, how much of the send the server confirmed, the
 /// run's phase and failure, and the retry. [ConnectivityState] says offline.
-/// The nights behind the bytes, the last nights, the two preferences and the
-/// connection kind are not held by the phone and come from
-/// [StrapUploadQueueService]. The page never starts an upload when it loads.
+/// The nights behind the bytes and the last nights are not held by the phone
+/// and come from [StrapUploadQueueService]. The two upload choices are saved
+/// by [UploadPreferencesStorage] and the connection comes from
+/// [UploadNetworkGate], which is also what holds the sync's upload. The page
+/// never starts an upload when it loads.
 class UploadQueueController extends GetxController {
   UploadQueueController({
     required SyncOrchestratorService sync,
     required StrapUploadQueueService queue,
     required ConnectivityState connectivity,
+    required UploadPreferencesStorage preferences,
+    required UploadNetworkGate network,
   }) : _sync = sync,
        _queue = queue,
-       _connectivity = connectivity;
+       _connectivity = connectivity,
+       _preferences = preferences,
+       _network = network;
 
   static const String _logTag = 'upload-queue';
 
@@ -80,12 +90,14 @@ class UploadQueueController extends GetxController {
   final SyncOrchestratorService _sync;
   final StrapUploadQueueService _queue;
   final ConnectivityState _connectivity;
+  final UploadPreferencesStorage _preferences;
+  final UploadNetworkGate _network;
 
   /// The first read's state; the rest of the page follows the sync service.
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
 
-  /// What the phone does not hold; null before the read and when the build
-  /// serves no fixtures.
+  /// The nights, which the phone does not hold; null before the read and when
+  /// the build serves no fixtures.
   final Rxn<StrapUploadQueue> extras = Rxn<StrapUploadQueue>();
 
   /// How many nights the last upload started here sent; null until one lands
@@ -95,12 +107,8 @@ class UploadQueueController extends GetxController {
   /// True while an upload started here runs.
   final RxBool sending = false.obs;
 
-  /// True while a preference write runs.
-  final RxBool savingPreference = false.obs;
-
   int _generation = 0;
   Future<void>? _sendInFlight;
-  bool _writing = false;
 
   @override
   void onInit() {
@@ -117,6 +125,7 @@ class UploadQueueController extends GetxController {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
     await _sync.restorePending();
+    await _readConnection();
     StrapUploadQueue? read;
     try {
       read = await _queue.fetch();
@@ -134,13 +143,25 @@ class UploadQueueController extends GetxController {
     status.value = LoadStatus.ready;
   }
 
+  Future<void> _readConnection() async {
+    try {
+      await _network.refresh();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Connection read failed',
+        tag: _logTag,
+        error: error,
+      );
+    }
+  }
+
   /// The state OpenPencil draws. The first match wins:
   /// 1. the first read is running,
   /// 2. a send is running with an upload waiting,
   /// 3. a send started here landed and nothing waits,
   /// 4. an upload waits and the phone is offline,
-  /// 5. an upload waits and the last send failed,
-  /// 6. an upload waits, Wi-Fi only is on and the phone is on mobile data,
+  /// 5. an upload waits, Wi-Fi only is on and the phone is on mobile data,
+  /// 6. an upload waits and the last send failed,
   /// 7. an upload waits,
   /// 8. nothing waits.
   UploadQueueState get state {
@@ -149,8 +170,8 @@ class UploadQueueController extends GetxController {
     if (!hasPending && sentNights.value != null) return UploadQueueState.sent;
     if (!hasPending) return UploadQueueState.empty;
     if (_connectivity.offline.value) return UploadQueueState.offline;
-    if (lastSendFailed) return UploadQueueState.failed;
     if (waitingForWifi) return UploadQueueState.wifiOnly;
+    if (lastSendFailed) return UploadQueueState.failed;
     return UploadQueueState.threeWaiting;
   }
 
@@ -167,17 +188,20 @@ class UploadQueueController extends GetxController {
     return hasPending && !run.isRunning && run.outcome is SyncFailed;
   }
 
-  bool get waitingForWifi {
-    final read = extras.value;
-    return read != null &&
-        read.wifiOnly &&
-        read.connection == UploadConnection.mobile;
-  }
+  /// True while an upload waits, Wi-Fi only is on and the phone is on mobile
+  /// data.
+  bool get waitingForWifi =>
+      hasPending &&
+      _preferences.wifiOnly.value &&
+      _network.connection.value == UploadConnection.mobile;
 
   /// The nights behind the waiting upload, newest first; empty when nothing
   /// waits or the nights are not known.
   List<UploadQueueNight> get nights =>
       hasPending ? extras.value?.nights ?? const [] : const [];
+
+  /// How many frozen parts still wait on the phone.
+  int get pendingParts => summary.parts;
 
   /// The bytes kept on the phone.
   int get waitingBytes => summary.bytes;
@@ -238,24 +262,18 @@ class UploadQueueController extends GetxController {
     return rows;
   }
 
-  /// False when an upload waits but the nights behind it are not known, so
-  /// no night count may be drawn.
-  bool get nightsKnown => !hasPending || nights.isNotEmpty;
-
-  /// The number the hero draws: nights still to send, or 0.
-  int get nightsLeft =>
-      rows.where((row) => row.status != UploadNightStatus.sent).length;
+  /// The number the hero draws: parts still to send, or 0.
+  int get nightsLeft => summary.parts;
 
   /// How many nights the last send stopped on: one while it failed.
   int get failedCount => lastSendFailed ? 1 : 0;
 
-  /// The oldest night waiting, for the hero foot; null when none is known.
+  /// The oldest waiting part's local day, for the hero foot; null when no
+  /// waiting part carries a time.
   String? get oldestNightDate {
-    final list = nights;
-    if (list.isEmpty) return null;
-    return list
-        .map((night) => night.date)
-        .reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+    final at = summary.oldestAt;
+    if (at == null) return null;
+    return dayKeyFor(istWallClock(at));
   }
 
   /// When the server last confirmed any data in this app run; null before.
@@ -276,7 +294,7 @@ class UploadQueueController extends GetxController {
         UploadHeroDot.empty,
       ),
       UploadQueueState.sent => List.filled(heroDotCount, UploadHeroDot.sent),
-      UploadQueueState.uploading => [
+      UploadQueueState.uploading when rows.isNotEmpty => [
         for (final row in rows.take(heroDotCount))
           switch (row.status) {
             UploadNightStatus.sent => UploadHeroDot.sent,
@@ -284,11 +302,23 @@ class UploadQueueController extends GetxController {
             _ => UploadHeroDot.waiting,
           },
       ],
+      UploadQueueState.uploading => _summaryDots(),
       _ => List.filled(
-        math.min(nights.length, heroDotCount),
+        math.min(pendingParts, heroDotCount),
         UploadHeroDot.waiting,
       ),
     };
+  }
+
+  List<UploadHeroDot> _summaryDots() {
+    final dots = <UploadHeroDot>[
+      if (sentBytes > 0) UploadHeroDot.sent,
+    ];
+    if (dots.length < heroDotCount) dots.add(UploadHeroDot.active);
+    for (var i = 1; i < pendingParts && dots.length < heroDotCount; i++) {
+      dots.add(UploadHeroDot.waiting);
+    }
+    return dots;
   }
 
   /// The last seven nights, today last; empty when they are not known.
@@ -298,24 +328,33 @@ class UploadQueueController extends GetxController {
   bool get allNightsSent =>
       lastNights.isNotEmpty && lastNights.every((day) => day.sent);
 
-  /// The Wi-Fi only choice; null when the choices are not known.
-  bool? get wifiOnly => extras.value?.wifiOnly;
+  /// The Wi-Fi only choice.
+  bool get wifiOnly => _preferences.wifiOnly.value;
 
-  /// The upload after sync choice; null when the choices are not known.
-  bool? get uploadAfterSync => extras.value?.uploadAfterSync;
+  /// The upload after sync choice.
+  bool get uploadAfterSync => _preferences.afterSync.value;
 
   /// Sends the waiting upload through the sync service's retry, which uses no
   /// strap and no new fetch. A second call while one runs returns the open
-  /// one. Nothing waiting sends nothing. A refused or failed send leaves the
-  /// upload waiting and the page in the failed or offline state the sync
-  /// service reports; the same bytes are sent on the next call.
+  /// one. Nothing waiting sends nothing, and neither does an upload held for
+  /// Wi-Fi: that one goes with [uploadOnMobileData]. A refused or failed send
+  /// leaves the upload waiting and the page in the failed or offline state the
+  /// sync service reports; the same bytes are sent on the next call.
   Future<void> uploadNow() {
+    if (waitingForWifi) return Future<void>.value();
+    return _start(useMobileDataOnce: false);
+  }
+
+  /// Sends the waiting upload now over mobile data, once; Wi-Fi only stays on.
+  Future<void> uploadOnMobileData() => _start(useMobileDataOnce: true);
+
+  Future<void> _start({required bool useMobileDataOnce}) {
     final open = _sendInFlight;
     if (open != null) return open;
     if (!hasPending) return Future<void>.value();
     sentNights.value = null;
     sending.value = true;
-    final call = _send().whenComplete(() {
+    final call = _send(useMobileDataOnce).whenComplete(() {
       _sendInFlight = null;
       sending.value = false;
     });
@@ -323,10 +362,12 @@ class UploadQueueController extends GetxController {
     return call;
   }
 
-  Future<void> _send() async {
-    final waiting = nights.length;
+  Future<void> _send(bool useMobileDataOnce) async {
+    final waiting = pendingParts;
     try {
-      final outcome = await _sync.retryLastUpload();
+      final outcome = await _sync.retryLastUpload(
+        useMobileDataOnce: useMobileDataOnce,
+      );
       if (outcome is SyncAccepted && !hasPending && waiting > 0) {
         sentNights.value = waiting;
       }
@@ -338,24 +379,17 @@ class UploadQueueController extends GetxController {
   /// Hides the uploaded toast and shows the empty page.
   void dismissSent() => sentNights.value = null;
 
-  /// Keeps the Wi-Fi only choice. A second call while one runs returns false
-  /// at once. A failure keeps the old value.
+  /// Keeps the Wi-Fi only choice; false when it could not be saved.
   Future<bool> setWifiOnly(bool value) =>
-      _writePreference(() => _queue.setWifiOnly(value));
+      _save(() => _preferences.setWifiOnly(value));
 
-  /// Keeps the upload after sync choice. A second call while one runs returns
-  /// false at once. A failure keeps the old value.
+  /// Keeps the upload after sync choice; false when it could not be saved.
   Future<bool> setUploadAfterSync(bool value) =>
-      _writePreference(() => _queue.setUploadAfterSync(value));
+      _save(() => _preferences.setAfterSync(value));
 
-  Future<bool> _writePreference(
-    Future<StrapUploadQueue> Function() write,
-  ) async {
-    if (_writing || extras.value == null) return false;
-    _writing = true;
-    savingPreference.value = true;
+  Future<bool> _save(Future<void> Function() write) async {
     try {
-      extras.value = await write();
+      await write();
       return true;
     } catch (error) {
       AppLogger.instance.log(
@@ -364,9 +398,6 @@ class UploadQueueController extends GetxController {
         error: error,
       );
       return false;
-    } finally {
-      savingPreference.value = false;
-      _writing = false;
     }
   }
 }

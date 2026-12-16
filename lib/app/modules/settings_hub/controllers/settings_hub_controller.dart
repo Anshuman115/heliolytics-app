@@ -5,11 +5,11 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/backup_status.dart';
-import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 
 /// The Settings hub states OpenPencil draws, in priority order.
@@ -28,6 +28,7 @@ class SettingsHubController extends GetxController {
     required ConnectivityState connectivity,
     required ExportService exports,
     required BackupSettingsStorage settings,
+    required DisplayPrefsService display,
     int additionalFixes = 0,
     DateTime Function()? now,
   }) : _profileService = profile,
@@ -35,6 +36,7 @@ class SettingsHubController extends GetxController {
        _connectivity = connectivity,
        _exports = exports,
        _settings = settings,
+       _display = display,
        _additionalFixes = additionalFixes,
        _now = now ?? DateTime.now;
 
@@ -43,11 +45,11 @@ class SettingsHubController extends GetxController {
   final ConnectivityState _connectivity;
   final ExportService _exports;
   final BackupSettingsStorage _settings;
+  final DisplayPrefsService _display;
   final int _additionalFixes;
   final DateTime Function() _now;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
-  final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
   final Rxn<BackupStatus> backup = Rxn<BackupStatus>();
   int _backupGeneration = 0;
 
@@ -63,10 +65,9 @@ class SettingsHubController extends GetxController {
   Future<void> load() async {
     status.value = LoadStatus.loading;
     final backupRead = _loadBackup();
-    UserProfileDetails? loaded;
     Object? error;
     try {
-      loaded = await _profileService.fetchProfile();
+      await _profileService.fetchProfile();
     } catch (caught) {
       error = caught;
     }
@@ -80,7 +81,6 @@ class SettingsHubController extends GetxController {
       );
       return;
     }
-    profile.value = loaded;
     status.value = LoadStatus.ready;
   }
 
@@ -159,10 +159,11 @@ class SettingsHubController extends GetxController {
   /// The installed version the About row draws, such as `1.0.2`.
   String get version => _version.version.value;
 
-  /// The Preferences row's stored values, for the view's summary line.
-  String? get units => profile.value?.units;
+  /// The Preferences row's values, for the view's summary line: the choices
+  /// the app applies, so a save on Preferences shows here at once.
+  String get units => _display.units.value.wireName;
 
-  String? get timeFormat => profile.value?.timeFormat;
+  String get timeFormat => _display.hour24.value ? '24h' : '12h';
 
-  String? get weekStart => profile.value?.weekStart;
+  String get weekStart => _display.weekStart.value.wireName;
 }

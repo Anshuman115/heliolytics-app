@@ -148,8 +148,8 @@ void main() {
       expect(find.text('Tue 1 Dec'), findsOneWidget);
       expect(find.text('Not worn'), findsOneWidget);
       expect(find.text('No sleep recorded this night.'), findsOneWidget);
-      expect(find.text('Wear it tonight'), findsOneWidget);
-      expect(find.byIcon(TdIcons.moon), findsOneWidget);
+      expect(find.text('Wear it tonight'), findsNothing);
+      expect(find.byIcon(TdIcons.moon), findsNothing);
       expect(find.text('In bed'), findsOneWidget);
       expect(find.text('Wakes'), findsOneWidget);
       expect(find.text('Naps'), findsOneWidget);

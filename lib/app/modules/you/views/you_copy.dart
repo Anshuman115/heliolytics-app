@@ -1,7 +1,9 @@
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
+import 'package:heliolytics/app/core/utils/unit_formatters.dart';
 
 /// The words the You screen puts around its numbers.
 abstract final class YouCopy {
@@ -91,10 +93,17 @@ abstract final class YouCopy {
 
   /// The detail line under the name, e.g. `34 · 178 cm · 72 kg`.
   static String identity({int? age, double? heightCm, double? weightKg}) {
+    final imperial = displayImperial();
     return [
       if (age != null) '$age',
-      if (heightCm != null) '${number(heightCm)}$centimetres',
-      if (weightKg != null) '${number(weightKg)}$kilograms',
+      if (heightCm != null)
+        imperial
+            ? formatHeight(heightCm, imperial: true)
+            : '${number(heightCm)}$centimetres',
+      if (weightKg != null)
+        imperial
+            ? formatWeight(weightKg, imperial: true)
+            : '${number(weightKg)}$kilograms',
     ].join(separator);
   }
 

@@ -8,6 +8,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/preferences/controllers/preferences_controller.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_copy.dart';
 import 'package:heliolytics/app/modules/preferences/views/preferences_view.dart';
@@ -84,6 +86,61 @@ void main() {
 
     expect(find.text(PreferencesCopy.savedToast), findsOneWidget);
     expect(find.text(PreferencesCopy.imperial), findsNWidgets(2));
+  });
+
+  testWidgets('tapping a choice saves it and shows the Saved toast', (
+    tester,
+  ) async {
+    final fixture = PreferencesFixture.unitsMetric();
+    final controller = await _pump(tester, fixture);
+
+    await tester.tap(find.text(PreferencesCopy.imperial));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, PreferencesPageState.saved);
+    expect(find.text(PreferencesCopy.savedToast), findsOneWidget);
+    verify(
+      () => fixture.profile.submitPreferences(
+        units: 'imperial',
+        timeFormat: '24h',
+        weekStart: 'monday',
+      ),
+    ).called(1);
+  });
+
+  testWidgets('a failed tap save shows Retry and Retry re-sends', (
+    tester,
+  ) async {
+    final fixture = PreferencesFixture.unitsMetric();
+    var attempts = 0;
+    when(
+      () => fixture.profile.submitPreferences(
+        units: any(named: 'units'),
+        timeFormat: any(named: 'timeFormat'),
+        weekStart: any(named: 'weekStart'),
+      ),
+    ).thenAnswer((_) async {
+      attempts++;
+      if (attempts == 1) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: ProfileService.profilePath,
+        );
+      }
+    });
+    final controller = await _pump(tester, fixture);
+
+    await tester.tap(find.text(PreferencesCopy.imperial));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, PreferencesPageState.saveFailed);
+    expect(find.text(PreferencesCopy.retry), findsOneWidget);
+
+    await tester.tap(find.text(PreferencesCopy.retry));
+    await tester.pumpAndSettle();
+
+    expect(controller.pageState, PreferencesPageState.saved);
+    expect(attempts, 2);
   });
 
   testWidgets('a failed save offers Retry and says nothing saved', (

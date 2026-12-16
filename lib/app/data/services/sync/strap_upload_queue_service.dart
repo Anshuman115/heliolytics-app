@@ -4,13 +4,13 @@ import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 
 /// The upload queue facts the phone does not hold yet: the nights behind the
-/// waiting upload, the last nights, the two upload preferences and the kind of
-/// connection.
+/// waiting upload and the last nights.
 ///
-/// They come from the `strap-upload-queue` capability fixture in debug builds
-/// and tests, and nowhere else. A write keeps the value in memory for this
-/// session only. The preferences change nothing in the sync: real Wi-Fi
-/// gating needs its own sync ticket.
+/// The sync engine holds one frozen upload split by size, with no night on it,
+/// so these come from the `strap-upload-queue` capability fixture in debug
+/// builds and tests, and nowhere else. The two upload choices and the
+/// connection are not here: the phone keeps them (`UploadPreferencesStorage`
+/// and `UploadNetworkGate`).
 class StrapUploadQueueService extends ApiService {
   StrapUploadQueueService(
     super.config, {
@@ -23,7 +23,7 @@ class StrapUploadQueueService extends ApiService {
 
   final Rxn<StrapUploadQueue> _queue = Rxn<StrapUploadQueue>();
 
-  /// The last value read or written; null before the first read.
+  /// The last value read; null before the first read.
   Rxn<StrapUploadQueue> get queue => _queue;
 
   /// Reads the capability fixture; outside debug and tests it throws
@@ -33,22 +33,5 @@ class StrapUploadQueueService extends ApiService {
     final found = parseModel(capability, () => StrapUploadQueue.fromJson(data));
     _queue.value = found;
     return found;
-  }
-
-  /// Keeps the Wi-Fi only choice in memory.
-  Future<StrapUploadQueue> setWifiOnly(bool value) async {
-    final current = _queue.value ?? await fetch();
-    return _store(current.copyWith(wifiOnly: value));
-  }
-
-  /// Keeps the upload after sync choice in memory.
-  Future<StrapUploadQueue> setUploadAfterSync(bool value) async {
-    final current = _queue.value ?? await fetch();
-    return _store(current.copyWith(uploadAfterSync: value));
-  }
-
-  StrapUploadQueue _store(StrapUploadQueue value) {
-    _queue.value = value;
-    return value;
   }
 }

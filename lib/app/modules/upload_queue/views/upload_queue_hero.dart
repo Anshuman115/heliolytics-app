@@ -67,45 +67,44 @@ class UploadQueueHero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp12,
       children: [
-        if (controller.nightsKnown)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: TdSize.sp10,
-            children: [
-              ...[
-                Text(
-                  '${controller.nightsLeft}',
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsHero,
-                    fontWeight: TdWeight.fwBold,
-                    letterSpacing: -5,
-                    color: colors.bg,
-                    height: 0.9,
-                  ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: TdSize.sp10,
+          children: [
+            ...[
+              Text(
+                '${controller.nightsLeft}',
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: TdSize.fsHero,
+                  fontWeight: TdWeight.fwBold,
+                  letterSpacing: -5,
+                  color: colors.bg,
+                  height: 0.9,
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _unit(colors, UploadQueueCopy.nightsWord),
-                    _unit(
-                      colors,
-                      state == UploadQueueState.uploading
-                          ? UploadQueueCopy.leftWord
-                          : UploadQueueCopy.waitingWord,
-                    ),
-                  ],
-                ),
-              ],
-              const Spacer(),
-              Row(
-                spacing: TdSize.sp8,
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final dot in controller.heroDots) _HeroDot(dot: dot),
+                  _unit(colors, UploadQueueCopy.nightsWord),
+                  _unit(
+                    colors,
+                    state == UploadQueueState.uploading
+                        ? UploadQueueCopy.leftWord
+                        : UploadQueueCopy.waitingWord,
+                  ),
                 ],
               ),
             ],
-          ),
+            const Spacer(),
+            Row(
+              spacing: TdSize.sp8,
+              children: [
+                for (final dot in controller.heroDots) _HeroDot(dot: dot),
+              ],
+            ),
+          ],
+        ),
         SizedBox(
           height: 32,
           child: Row(

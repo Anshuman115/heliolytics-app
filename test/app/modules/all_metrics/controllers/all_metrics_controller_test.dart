@@ -1,9 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/modules/all_metrics/controllers/all_metrics_controller.dart';
+import 'package:heliolytics/app/modules/all_metrics/views/all_metrics_copy.dart';
 
+import '../../../../support/display_prefs.dart';
 import '../all_metrics_test_support.dart';
 
 void main() {
@@ -104,6 +107,16 @@ void main() {
 
     expect(controller.pageState, AllMetricsPageState.offlineSaved);
     expect(controller.isOffline, isTrue);
+  });
+
+  test('an imperial choice draws the distance row in miles', () async {
+    addTearDown(Get.reset);
+    await chooseDisplayPrefs(units: 'imperial');
+    final controller = AllMetricsFixture().put();
+    await controller.load();
+
+    expect(controller.valueFor(AllMetricId.distance), '5.2');
+    expect(AllMetricsCopy.unit(AllMetricId.distance), 'mi');
   });
 
   test('the row values and bands match the OpenPencil frame', () async {

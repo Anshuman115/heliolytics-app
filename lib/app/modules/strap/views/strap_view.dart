@@ -69,7 +69,10 @@ class StrapView extends GetView<StrapController> {
                   if (toast != null)
                     SizedBox(height: 35, child: Center(child: toast)),
                   StrapSecondaryRow(controller: controller),
-                  if (!kindsHero) StrapEntryChips(controller: controller),
+                  // Always drawn: after a sync the page stays in the kinds
+                  // view, and hiding the entries left every strap setting
+                  // unreachable until restart.
+                  StrapEntryChips(controller: controller),
                 ],
               ),
               const Spacer(),

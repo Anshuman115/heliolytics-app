@@ -32,7 +32,6 @@ class ReadyDistanceHero extends StatelessWidget {
     final minutes = controller.estimatedMinutes;
     return ReadyHeroCard(
       caption: ReadyCopy.distanceGoal,
-      trailing: const ReadyHeroEdit(),
       children: [
         ReadyHeroNumber(number: goalKm.toStringAsFixed(1), unit: ReadyCopy.km),
         ReadyRuler(
@@ -40,6 +39,7 @@ class ReadyDistanceHero extends StatelessWidget {
           max: (start + 6).toDouble(),
           value: goalKm,
           labels: labels,
+          onStep: controller.stepDistance,
         ),
         ReadyHeroLine(
           icon: TdIcons.vibrate,
@@ -76,6 +76,7 @@ class ReadyTimeHero extends StatelessWidget {
       endFirst: true,
       endIcon: TdIcons.clock,
       buzz: ReadyCopy.buzzHalfway,
+      onStep: controller.stepTimeMinutes,
     );
   }
 }
@@ -96,6 +97,7 @@ class ReadyMindHero extends StatelessWidget {
       endFirst: false,
       endIcon: TdIcons.timer,
       buzz: ReadyCopy.oneBuzzEnd,
+      onStep: controller.stepMindMinutes,
     );
   }
 }
@@ -109,6 +111,7 @@ class _MinutesHero extends StatelessWidget {
     required this.endFirst,
     required this.endIcon,
     required this.buzz,
+    required this.onStep,
   });
 
   final ReadyController controller;
@@ -118,6 +121,7 @@ class _MinutesHero extends StatelessWidget {
   final bool endFirst;
   final IconData endIcon;
   final String buzz;
+  final ValueChanged<int> onStep;
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +138,6 @@ class _MinutesHero extends StatelessWidget {
           );
     return ReadyHeroCard(
       caption: caption,
-      trailing: const ReadyHeroEdit(),
       children: [
         ReadyHeroNumber(number: '$minutes', unit: ReadyCopy.min),
         ReadyRuler(
@@ -142,6 +145,7 @@ class _MinutesHero extends StatelessWidget {
           max: (start + step * 6).toDouble(),
           value: minutes.toDouble(),
           labels: labels,
+          onStep: onStep,
         ),
         if (endFirst && endLine != null) endLine,
         ReadyHeroLine(icon: TdIcons.vibrate, text: buzz),
@@ -301,7 +305,6 @@ class ReadyIntervalHero extends StatelessWidget {
           );
     return ReadyHeroCard(
       caption: ReadyCopy.intervalGoal,
-      trailing: const ReadyHeroEdit(),
       children: [
         ReadyHeroNumber(number: '$reps', unit: unit),
         ReadyCountDots(count: reps, gap: TdSize.sp6, dashWidth: 14),
@@ -327,7 +330,6 @@ class ReadyStrengthHero extends StatelessWidget {
     final endsAt = controller.endsAt;
     return ReadyHeroCard(
       caption: ReadyCopy.strengthGoal,
-      trailing: const ReadyHeroEdit(),
       children: [
         ReadyHeroNumber(
           number: '${controller.strengthSets}',
@@ -360,7 +362,6 @@ class ReadyHiitTimedHero extends StatelessWidget {
     final duration = controller.plannedDurationSec ?? 0;
     return ReadyHeroCard(
       caption: ReadyCopy.timedGoal,
-      trailing: const ReadyHeroEdit(),
       children: [
         ReadyHeroNumber(
           number: '${controller.hiitRounds}',
@@ -449,7 +450,6 @@ class ReadyHiitEveryMinuteHero extends StatelessWidget {
   Widget build(BuildContext context) {
     return ReadyHeroCard(
       caption: ReadyCopy.everyMinuteGoal,
-      trailing: const ReadyHeroEdit(),
       children: [
         ReadyHeroNumber(
           number: '${controller.hiitRounds}',
@@ -483,7 +483,6 @@ class ReadyGameHero extends StatelessWidget {
     final split = controller.setup.value.gameSplit ?? PeriodSplit.halves;
     return ReadyHeroCard(
       caption: ReadyCopy.gameGoal,
-      trailing: const ReadyHeroEdit(),
       children: [
         ReadyHeroNumber(
           number: '${controller.periodCount}',

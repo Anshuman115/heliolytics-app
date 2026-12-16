@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/widgets/components/components.dart';
-import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/sleep_score/controllers/sleep_score_controller.dart';
 import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_copy.dart';
 
@@ -30,7 +29,6 @@ class SleepScoreHeader extends StatelessWidget {
     return TdBackBar(
       title: title,
       onBack: detail ? controller.closeDetail : Get.back<void>,
-      actions: [TdIconButton(icon: TdIcons.info, onPressed: () {})],
     );
   }
 }

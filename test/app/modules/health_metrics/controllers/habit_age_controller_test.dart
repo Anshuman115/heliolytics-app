@@ -12,6 +12,7 @@ import 'package:heliolytics/app/modules/health_metrics/controllers/habit_age_con
 
 import '../../../../support/getx_test_helpers.dart';
 import '../health_metrics_test_support.dart';
+import '../../../../support/display_prefs.dart';
 
 Future<HabitAgeController> _load(HabitAgeFixture fixture) async {
   final controller = fixture.put();
@@ -220,6 +221,23 @@ void main() {
     await controller.load();
 
     verify(() => fixture.health.fetchHabitAge('2026-11-30')).called(1);
+  });
+
+  test('a Sunday week start reads the Sunday before the day', () async {
+    await chooseDisplayPrefs(weekStart: 'sunday');
+    final fixture = HabitAgeFixture.estimate();
+    _stubQuietReads(fixture);
+    final controller = HabitAgeController(
+      dayKey: '2026-12-03',
+      healthMetrics: fixture.health,
+      notes: fixture.notes,
+      profile: fixture.profileService,
+      connectivity: fixture.connectivity,
+    );
+
+    await controller.load();
+
+    verify(() => fixture.health.fetchHabitAge('2026-11-29')).called(1);
   });
 
   test('a late reply is dropped when a newer read started', () async {

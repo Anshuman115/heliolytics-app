@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/rewards.dart';
 
 /// The words the Goals and bests page draws around its values.
@@ -124,8 +125,10 @@ abstract final class GoalsAndBestsCopy {
   /// A best in its tile's own shape: `4:58`, `8.2 km`, `80 kg`, `18,420`.
   static String bestValue(int value, String? unit) => switch (unit) {
     's' => _time(value),
-    'm' => '${_trimKilometres(value / 1000)} km',
-    'kg' => '$value kg',
+    'm' =>
+      '${_trimKilometres(distanceInChosenUnit(value / 1000))} '
+          '${distanceUnitLabel()}',
+    'kg' => displayWeight(value.toDouble()),
     _ => _grouped.format(value),
   };
 

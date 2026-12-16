@@ -6,7 +6,6 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
-import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -34,7 +33,6 @@ class YourNormalView extends GetView<YourNormalController> {
             const TdBackBar(
               title: YourNormalCopy.title,
               padding: EdgeInsets.zero,
-              actions: [TdIconButton(icon: TdIcons.info)],
             ),
             ..._content(state),
             const Spacer(),

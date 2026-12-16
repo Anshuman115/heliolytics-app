@@ -1,3 +1,4 @@
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_modes_controller.dart';
@@ -249,7 +250,9 @@ abstract final class LiveModesCopy {
   static String setRow(int? reps, int? weightKg) {
     if (reps == null && weightKg == null) return empty;
     final repsText = reps == null ? empty : '$reps';
-    final weightText = weightKg == null ? empty : '$weightKg $kg';
+    final weightText = weightKg == null
+        ? empty
+        : displayWeight(weightKg.toDouble());
     return '$repsText \u00d7 $weightText';
   }
 

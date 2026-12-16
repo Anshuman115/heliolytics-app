@@ -122,6 +122,7 @@ class StrapFixture {
     ).thenReturn(automaticConnectBlocked);
     when(() => sync.run).thenReturn(runRx);
     when(() => sync.kinds).thenReturn(kindsRx);
+    when(() => sync.lastSyncDone).thenReturn(lastSyncDoneRx);
     when(() => sync.hasPendingUpload).thenReturn(hasPendingUpload);
     when(() => health.state).thenReturn(healthRx);
     when(() => auth.hasKey()).thenAnswer((_) async => hasKey);
@@ -164,6 +165,9 @@ class StrapFixture {
   final Rx<BandSessionSnapshot> bandRx;
   final Rx<SyncRunSnapshot> runRx;
   final Rx<SyncKindsSnapshot> kindsRx;
+
+  /// When the last full sync finished; null before one did.
+  final Rxn<DateTime> lastSyncDoneRx = Rxn<DateTime>();
   final Rx<StrapHealthConfigState> healthRx;
 
   int? battery;

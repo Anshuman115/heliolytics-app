@@ -109,6 +109,71 @@ void main() {
     expect(find.text(EditTodayCopy.sheetTitle), findsOneWidget);
   });
 
+  testWidgets('long-pressing a card row opens the hold menu', (tester) async {
+    final screen = EditTodayScreen(
+      layout: const TodayLayout(pinned: [TodayCardId.sleep]),
+    );
+    await _pump(tester, screen);
+
+    await tester.longPress(find.text(EditTodayCopy.cardLabel(TodayCardId.load)));
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.pageState, EditTodayPageState.longPressMenu);
+    expect(find.text(EditTodayCopy.menuPin), findsOneWidget);
+    expect(find.text(EditTodayCopy.menuHide), findsOneWidget);
+    expect(find.text(EditTodayCopy.menuEdit), findsOneWidget);
+
+    await tester.tapAt(const Offset(10, 700));
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.pageState, EditTodayPageState.editMode);
+    expect(find.text(EditTodayCopy.sheetTitle), findsOneWidget);
+  });
+
+  testWidgets('the hold menu Pin pins the card and saves the layout', (
+    tester,
+  ) async {
+    final screen = EditTodayScreen(
+      layout: const TodayLayout(pinned: [TodayCardId.sleep]),
+    );
+    await _pump(tester, screen);
+
+    await tester.longPress(find.text(EditTodayCopy.cardLabel(TodayCardId.load)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(EditTodayCopy.menuPin));
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.draft.value.pinned, [
+      TodayCardId.sleep,
+      TodayCardId.load,
+    ]);
+    expect(screen.storage.layout.pinned, [
+      TodayCardId.sleep,
+      TodayCardId.load,
+    ]);
+    expect(screen.controller.pageState, EditTodayPageState.savedToast);
+  });
+
+  testWidgets('the hold menu Hide hides the card and saves the layout', (
+    tester,
+  ) async {
+    final screen = EditTodayScreen(
+      layout: const TodayLayout(pinned: [TodayCardId.sleep]),
+    );
+    await _pump(tester, screen);
+
+    await tester.longPress(
+      find.text(EditTodayCopy.cardLabel(TodayCardId.stress)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(EditTodayCopy.menuHide));
+    await tester.pumpAndSettle();
+
+    expect(screen.controller.draft.value.hidden, contains(TodayCardId.stress));
+    expect(screen.storage.layout.hidden, contains(TodayCardId.stress));
+    expect(screen.controller.pageState, EditTodayPageState.savedToast);
+  });
+
   testWidgets('the hold menu hides a card', (tester) async {
     final screen = EditTodayScreen(
       layout: const TodayLayout(pinned: [TodayCardId.sleep]),

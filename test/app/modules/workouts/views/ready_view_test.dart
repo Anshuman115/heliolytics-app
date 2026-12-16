@@ -1,11 +1,12 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
+import 'package:heliolytics/app/modules/workouts/views/ready_ruler.dart';
 import 'package:heliolytics/app/modules/workouts/views/ready_view.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -32,6 +33,14 @@ Future<ReadyController> _pump(
   );
   await tester.pumpAndSettle();
   return controller;
+}
+
+Future<void> _tapRuler(WidgetTester tester, {required bool right}) async {
+  final ruler = find.byType(ReadyRuler);
+  final center = tester.getCenter(ruler);
+  final width = tester.getSize(ruler).width;
+  await tester.tapAt(center + Offset(right ? width / 4 : -width / 4, 0));
+  await tester.pump();
 }
 
 void main() {
@@ -410,4 +419,70 @@ void main() {
       expect(find.text('INTERVALS'), findsOneWidget);
     });
   }
+
+  group('goal ruler editing', () {
+    testWidgets('the distance ruler steps the goal and Start saves it', (
+      tester,
+    ) async {
+      final fixture = ReadyScreenFixture.distance();
+      final controller = await _pump(tester, fixture);
+      expect(controller.distanceM, 5000);
+
+      await _tapRuler(tester, right: true);
+      expect(controller.distanceM, 5250);
+      await _tapRuler(tester, right: false);
+      expect(controller.distanceM, 5000);
+      await _tapRuler(tester, right: true);
+
+      await controller.start();
+      expect(fixture.harness!.savedSetup!.distanceM, 5250);
+    });
+
+    testWidgets('the time ruler steps the goal and Start saves it', (
+      tester,
+    ) async {
+      final fixture = ReadyScreenFixture.time();
+      final controller = await _pump(tester, fixture);
+      expect(controller.timeMinutes, 30);
+
+      await _tapRuler(tester, right: true);
+      expect(controller.timeMinutes, 35);
+
+      await controller.start();
+      expect(fixture.harness!.savedSetup!.timeSec, 2100);
+    });
+
+    testWidgets('the mind ruler steps the goal and Start saves it', (
+      tester,
+    ) async {
+      final fixture = ReadyScreenFixture.mind();
+      final controller = await _pump(tester, fixture);
+      expect(controller.mindMinutes, 20);
+
+      await _tapRuler(tester, right: false);
+      expect(controller.mindMinutes, 15);
+
+      await controller.start();
+      expect(fixture.harness!.savedSetup!.mindTimeSec, 900);
+    });
+  });
+
+  testWidgets('goal heroes draw no pencil', (tester) async {
+    final fixtures = [
+      ReadyScreenFixture.distance(),
+      ReadyScreenFixture.time(),
+      ReadyScreenFixture.zone(),
+      ReadyScreenFixture.intervals(),
+      ReadyScreenFixture.strength(),
+      ReadyScreenFixture.hiitTimed(),
+      ReadyScreenFixture.hiitEveryMinute(),
+      ReadyScreenFixture.game(),
+      ReadyScreenFixture.mind(),
+    ];
+    for (final fixture in fixtures) {
+      await _pump(tester, fixture);
+      expect(find.byIcon(TdIcons.pencil), findsNothing);
+      resetGetx();
+    }
+  });
 }

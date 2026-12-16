@@ -250,6 +250,12 @@ class _LiveModesSceneViewState extends State<LiveModesSceneView> {
   }
 
   @override
+  void dispose() {
+    widget.scene.fixture.controller.onClose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) =>
       _ready ? const LiveModesView() : const SizedBox.shrink();
 }

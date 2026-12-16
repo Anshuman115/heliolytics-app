@@ -2,6 +2,7 @@
 
 import 'package:intl/intl.dart';
 
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/battery_history.dart';
 import 'package:heliolytics/app/modules/strap_battery/controllers/strap_battery_controller.dart';
 
@@ -108,7 +109,7 @@ abstract final class StrapBatteryCopy {
   /// `20:40` in IST for the charging start.
   static String timeOfDay(DateTime at) {
     final wall = at.add(const Duration(hours: 5, minutes: 30));
-    return DateFormat('HH:mm').format(wall);
+    return formatWallClock(wall);
   }
 
   /// `Since 20:40`.

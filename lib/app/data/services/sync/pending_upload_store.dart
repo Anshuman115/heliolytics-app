@@ -97,10 +97,15 @@ class FilePendingUploadStore implements PendingUploadStore {
       contentType: j['contentType'] as String,
       destination: j['destination'] as String,
       deviceMac: j['deviceMac'] as String?,
+      savedAt: switch (j['savedAt']) {
+        final String raw => DateTime.tryParse(raw),
+        _ => null,
+      },
       missingTypes: {
         for (final e in (j['missingTypes'] as Map<String, dynamic>).entries)
           e.key: TypeFetchOutcome.values.byName(e.value as String),
       },
+      blockedCode: j['blockedCode'] as String?,
     );
   }
 
@@ -128,6 +133,9 @@ class FilePendingUploadStore implements PendingUploadStore {
         'bodyFile': name,
         'bodyBytes': part.body.length,
         'bodySha256': sha256.convert(part.body).toString(),
+        if (part.blockedCode != null) 'blockedCode': part.blockedCode,
+        if (part.savedAt != null)
+          'savedAt': part.savedAt!.toUtc().toIso8601String(),
       });
     }
     await _metadata.write(

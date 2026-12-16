@@ -3,6 +3,7 @@
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/modules/upload_queue/controllers/upload_queue_controller.dart';
 
 /// The words the Upload queue page puts around its numbers.
@@ -23,6 +24,8 @@ abstract final class UploadQueueCopy {
   static const String uploadNow = 'Upload now';
   static const String retryUpload = 'Retry upload';
   static const String retry = 'Retry';
+  static const String useData = 'Use data';
+  static const String useMobileDataOnce = 'Use mobile data once';
 
   static const String failedTitle = 'Upload failed';
   static const String offlineTitle = 'You\u2019re offline';
@@ -105,7 +108,7 @@ abstract final class UploadQueueCopy {
 
   /// `Last sent 02:14`, the clock as the app reads it (IST).
   static String lastSent(DateTime at) =>
-      'Last sent ${DateFormat('HH:mm').format(istWallClock(at))}';
+      'Last sent ${formatWallClock(istWallClock(at))}';
 
   /// `3 nights uploaded`.
   static String uploaded(int nights) =>

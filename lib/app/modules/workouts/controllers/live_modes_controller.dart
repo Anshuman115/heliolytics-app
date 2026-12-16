@@ -80,13 +80,15 @@ class LiveModesController extends GetxController {
     required NotesService notes,
     required ProfileService profile,
     DateTime Function()? now,
+    Timer Function(Duration, void Function())? timer,
   }) : _recorder = recorder,
        _liveHr = liveHr,
        _band = band,
        _setupStorage = setupStorage,
        _notes = notes,
        _profile = profile,
-       _now = now ?? DateTime.now {
+       _now = now ?? DateTime.now,
+       _newTimer = timer ?? Timer.new {
     setup = Rx<WorkoutSetup>(WorkoutSetup.defaultsFor(sport));
     live = Rx<LiveHrState>(_liveHr.state.value);
     dayKey = todayDayKey(now: _now());
@@ -94,6 +96,9 @@ class LiveModesController extends GetxController {
 
   /// How often the countdowns recompute.
   static const Duration tickInterval = Duration(seconds: 1);
+
+  /// How long a lit mind and body screen waits before dimming.
+  static const Duration dimDelay = Duration(seconds: 10);
 
   /// Seconds one tap on the rest button adds.
   static const int restExtensionSec = 30;
@@ -111,6 +116,7 @@ class LiveModesController extends GetxController {
   final NotesService _notes;
   final ProfileService _profile;
   final DateTime Function() _now;
+  final Timer Function(Duration, void Function()) _newTimer;
 
   late final Rx<WorkoutSetup> setup;
   late final Rx<LiveHrState> live;
@@ -129,6 +135,12 @@ class LiveModesController extends GetxController {
   final tick = 0.obs;
 
   Worker? _liveWorker;
+  Worker? _dimWorker;
+  Worker? _recordingWorker;
+  Worker? _setupWorker;
+  Worker? _statusWorker;
+  Timer? _dimTimer;
+  bool _closed = false;
   int? _maxHr;
   DateTime? _restSkippedAt;
   int _hiitSkippedSec = 0;
@@ -136,13 +148,27 @@ class LiveModesController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _liveWorker = ever(_liveHr.state, (value) {
+      live.value = value;
+      _syncDimTimer();
+    });
+    _dimWorker = ever(dimmed, (_) => _syncDimTimer());
+    _recordingWorker = ever(_recorder.recording, (_) => _syncDimTimer());
+    _setupWorker = ever(setup, (_) => _syncDimTimer());
+    _statusWorker = ever(status, (_) => _syncDimTimer());
     unawaited(load());
   }
 
   @override
   void onClose() {
+    if (_closed) return;
+    _closed = true;
+    _cancelDimTimer();
     _liveWorker?.dispose();
+    _dimWorker?.dispose();
+    _recordingWorker?.dispose();
+    _setupWorker?.dispose();
+    _statusWorker?.dispose();
     unawaited(_liveHr.stopMonitoring());
     super.onClose();
   }
@@ -163,6 +189,7 @@ class LiveModesController extends GetxController {
   /// Starts the recording, reads the setup, then the strap battery, the
   /// profile's max heart rate and the day's notes in parallel.
   Future<void> load() async {
+    _cancelDimTimer();
     status.value = LoadStatus.loading;
     setup.value = await _readSetup();
     final WorkoutRecording started;
@@ -186,6 +213,7 @@ class LiveModesController extends GetxController {
       _recorder.push(),
     ]);
     status.value = LoadStatus.ready;
+    _syncDimTimer();
   }
 
   /// The mode this workout runs, from the sport family and its setup.
@@ -542,10 +570,43 @@ class LiveModesController extends GetxController {
   bool get quietStrap => setup.value.quietStrap;
 
   /// Dims the screen for the rest of the session.
-  void dim() => dimmed.value = true;
+  void dim() {
+    _cancelDimTimer();
+    dimmed.value = true;
+  }
 
-  /// Lights the screen again after a tap.
-  void wake() => dimmed.value = false;
+  /// Lights the screen again after a tap and restarts the dim timer.
+  void wake() {
+    dimmed.value = false;
+    _syncDimTimer();
+  }
+
+  /// True while a lit mind and body session should schedule the dim timer.
+  bool get _shouldDimAutomatically {
+    if (_closed || mode != LiveMode.mindBody) return false;
+    if (status.value != LoadStatus.ready) return false;
+    if (state != LiveModesState.mindBody) return false;
+    final current = sessionState;
+    return current != null &&
+        current != WorkoutSessionState.paused &&
+        current != WorkoutSessionState.finished;
+  }
+
+  void _syncDimTimer() {
+    _cancelDimTimer();
+    if (!_shouldDimAutomatically) return;
+    _dimTimer = _newTimer(dimDelay, _onDimElapsed);
+  }
+
+  void _cancelDimTimer() {
+    _dimTimer?.cancel();
+    _dimTimer = null;
+  }
+
+  void _onDimElapsed() {
+    _dimTimer = null;
+    if (_shouldDimAutomatically) dim();
+  }
 
   // Games plan.
 
@@ -663,6 +724,7 @@ class LiveModesController extends GetxController {
 
   /// Pauses the workout.
   Future<void> pause() async {
+    _cancelDimTimer();
     logOpen.value = false;
     await _recorder.pause();
   }
@@ -670,6 +732,7 @@ class LiveModesController extends GetxController {
   /// Resumes a paused workout.
   Future<void> resume() async {
     await _recorder.resume();
+    _syncDimTimer();
   }
 
   /// Marks a lap.
@@ -679,6 +742,7 @@ class LiveModesController extends GetxController {
 
   /// Ends the workout.
   Future<void> stop() async {
+    _cancelDimTimer();
     await _recorder.stop();
   }
 

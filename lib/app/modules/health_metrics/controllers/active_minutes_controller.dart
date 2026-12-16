@@ -6,6 +6,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -80,7 +81,6 @@ class ActiveMinutesController extends GetxController {
   static const String noteSlot = 'health-metrics.active-minutes';
 
   static final DateFormat _dayFormat = DateFormat('EEE d MMM');
-  static final DateFormat _clock = DateFormat('HH:mm');
   static final DateFormat _letter = DateFormat('EEEEE');
   static final DateFormat _weekday = DateFormat('EEEE');
 
@@ -225,7 +225,7 @@ class ActiveMinutesController extends GetxController {
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
-    return saved == null ? null : _clock.format(istWallClock(saved));
+    return saved == null ? null : formatWallClock(istWallClock(saved));
   }
 
   /// `T`, the weekday letter under one bar.

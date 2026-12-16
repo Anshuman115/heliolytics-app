@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
@@ -71,6 +72,7 @@ class PreferencesFixture {
     required this.sleep,
     required this.numberStyle,
     required this.theme,
+    required this.display,
     required this.day,
     required this.section,
     required this.saveStatus,
@@ -83,6 +85,7 @@ class PreferencesFixture {
   final SleepService sleep;
   final NumberStyleStorage numberStyle;
   final ThemeService theme;
+  final DisplayPrefsService display;
   final String day;
   final PreferencesSection? section;
   final PreferencesSaveStatus? saveStatus;
@@ -146,6 +149,7 @@ class PreferencesFixture {
       sleep: sleep,
       numberStyle: NumberStyleStorage(testSettings),
       theme: ThemeService(testSettings),
+      display: DisplayPrefsService(testSettings),
       day: day,
       section: section,
       saveStatus: saveStatus,
@@ -225,6 +229,7 @@ class PreferencesFixture {
     Get.put<SleepService>(sleep, permanent: true);
     Get.put<NumberStyleStorage>(numberStyle, permanent: true);
     Get.put<ThemeService>(theme, permanent: true);
+    Get.put<DisplayPrefsService>(display, permanent: true);
     final controller = Get.put<PreferencesController>(
       PreferencesController(
         profile: profile,
@@ -234,6 +239,7 @@ class PreferencesFixture {
         sleep: sleep,
         numberStyle: numberStyle,
         theme: theme,
+        display: display,
         now: () => DateTime(2026, 12, 11, 22, 58),
         today: () => day,
       ),

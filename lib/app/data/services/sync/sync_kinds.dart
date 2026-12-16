@@ -47,6 +47,10 @@ class SyncKindEntry {
     this.uploadStatus,
     this.rejected = false,
     this.lastGoodAt,
+    this.lastCheckedAt,
+    this.newestSampleAt,
+    this.lastError,
+    this.lastErrorAt,
   });
 
   final SyncKind kind;
@@ -71,6 +75,17 @@ class SyncKindEntry {
   /// When the kind last synced without a failure.
   final DateTime? lastGoodAt;
 
+  /// When the strap was last asked for this kind, whatever it answered.
+  final DateTime? lastCheckedAt;
+
+  /// The newest record time the server reported for this kind.
+  final DateTime? newestSampleAt;
+
+  /// Why the kind last failed (a fetch outcome name or `type_rejected`) and
+  /// when. Kept after a later success; compare with [lastGoodAt].
+  final String? lastError;
+  final DateTime? lastErrorAt;
+
   bool get failed => status == SyncKindStatus.failed;
 
   SyncKindEntry copyWith({
@@ -82,6 +97,10 @@ class SyncKindEntry {
     IngestStatus? uploadStatus,
     bool? rejected,
     DateTime? lastGoodAt,
+    DateTime? lastCheckedAt,
+    DateTime? newestSampleAt,
+    String? lastError,
+    DateTime? lastErrorAt,
   }) => SyncKindEntry(
     kind: kind,
     status: status ?? this.status,
@@ -93,11 +112,16 @@ class SyncKindEntry {
     uploadStatus: uploadStatus ?? this.uploadStatus,
     rejected: rejected ?? this.rejected,
     lastGoodAt: lastGoodAt ?? this.lastGoodAt,
+    lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
+    newestSampleAt: newestSampleAt ?? this.newestSampleAt,
+    lastError: lastError ?? this.lastError,
+    lastErrorAt: lastErrorAt ?? this.lastErrorAt,
   );
 }
 
 /// The last sync per kind, kept on the phone. A new run keeps each kind's
-/// [SyncKindEntry.lastGoodAt] and clears the rest.
+/// clocks (last good, last checked, newest sample, last error) and clears the
+/// rest.
 class SyncKindsSnapshot {
   const SyncKindsSnapshot(this.entries, {required this.hasRun});
 
@@ -145,10 +169,17 @@ class SyncKindsSnapshot {
 
   SyncKindEntry entryOf(SyncKind kind) => entries[kind.index];
 
-  /// A new run: every kind waits again, last good times stay.
+  /// A new run: every kind waits again, its clocks stay.
   SyncKindsSnapshot begin() => SyncKindsSnapshot([
     for (final e in entries)
-      SyncKindEntry(kind: e.kind, lastGoodAt: e.lastGoodAt),
+      SyncKindEntry(
+        kind: e.kind,
+        lastGoodAt: e.lastGoodAt,
+        lastCheckedAt: e.lastCheckedAt,
+        newestSampleAt: e.newestSampleAt,
+        lastError: e.lastError,
+        lastErrorAt: e.lastErrorAt,
+      ),
   ], hasRun: true);
 
   /// The fetch reached [typeKey]: kinds whose types all come earlier in the
@@ -177,8 +208,9 @@ class SyncKindsSnapshot {
   }
 
   /// The fetch finished: each kind is done, or failed with the outcome its
-  /// first unfinished type ended on. With nothing to upload a done kind is
-  /// good at [at] now; otherwise only the upload makes it good.
+  /// first unfinished type ended on, and was checked at [at]. With nothing to
+  /// upload a done kind is good at [at] now; otherwise only the upload makes
+  /// it good.
   SyncKindsSnapshot fetched(SyncPayload payload, DateTime at) {
     return SyncKindsSnapshot([
       for (final e in entries) _fetchedEntry(e, payload, at),
@@ -206,6 +238,10 @@ class SyncKindsSnapshot {
       lastGoodAt: outcome == null && payload.rawByCode.isEmpty
           ? at
           : e.lastGoodAt,
+      lastCheckedAt: at,
+      newestSampleAt: e.newestSampleAt,
+      lastError: outcome == null ? e.lastError : outcome.name,
+      lastErrorAt: outcome == null ? e.lastErrorAt : at,
     );
   }
 
@@ -228,12 +264,19 @@ class SyncKindsSnapshot {
     var seen = false;
     var rejected = false;
     IngestStatus? status;
+    DateTime? newest;
     for (final key in e.kind.typeKeys) {
       if (rejectedCodes.contains(key)) rejected = true;
       final type = result.types[key];
       if (type == null) continue;
       seen = true;
-      if (!rejectedCodes.contains(key)) rows += type.rows;
+      if (!rejectedCodes.contains(key)) {
+        rows += type.rows;
+        final through = type.dataThrough;
+        if (through != null && (newest == null || through.isAfter(newest))) {
+          newest = through;
+        }
+      }
       status = _worse(status, type.status);
     }
     if (!seen && !rejected) {
@@ -243,13 +286,28 @@ class SyncKindsSnapshot {
           : e;
     }
     final failed = rejected || e.failed;
+    // After a restart a kind whose upload was still open is not reached; the
+    // server's answer makes it done.
     return e.copyWith(
-      status: rejected ? SyncKindStatus.failed : e.status,
+      status: rejected
+          ? SyncKindStatus.failed
+          : e.status == SyncKindStatus.waiting
+          ? SyncKindStatus.done
+          : e.status,
       rows: (e.rows ?? 0) + rows,
       uploadStatus: status,
       rejected: rejected || e.rejected,
       lastGoodAt: failed ? e.lastGoodAt : at,
+      newestSampleAt: _later(e.newestSampleAt, newest),
+      lastError: rejected ? typeRejectedWarning : null,
+      lastErrorAt: rejected ? at : null,
     );
+  }
+
+  static DateTime? _later(DateTime? a, DateTime? b) {
+    if (a == null) return b;
+    if (b == null) return a;
+    return b.isAfter(a) ? b : a;
   }
 
   static IngestStatus? _worse(IngestStatus? a, IngestStatus b) {
@@ -264,14 +322,20 @@ class SyncKindsSnapshot {
   }
 
   /// The run stopped before the fetch finished: the kind being pulled failed
-  /// with [outcome], the rest keep what they had.
+  /// with [outcome] (at [at], when given), the rest keep what they had.
   SyncKindsSnapshot interrupted([
     TypeFetchOutcome outcome = TypeFetchOutcome.disconnected,
+    DateTime? at,
   ]) {
     return SyncKindsSnapshot([
       for (final e in entries)
         e.status == SyncKindStatus.pulling
-            ? e.copyWith(status: SyncKindStatus.failed, fetchOutcome: outcome)
+            ? e.copyWith(
+                status: SyncKindStatus.failed,
+                fetchOutcome: outcome,
+                lastError: outcome.name,
+                lastErrorAt: at,
+              )
             : e,
     ], hasRun: true);
   }

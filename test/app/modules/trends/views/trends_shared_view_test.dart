@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_shared_states.dart';
@@ -29,6 +30,7 @@ void main() {
     expect(find.text('No reading for this day'), findsOneWidget);
     expect(find.text('HRV was not recorded overnight.'), findsOneWidget);
     expect(find.text('nothing overnight'), findsOneWidget);
+    expect(find.byIcon(TdIcons.layoutGrid), findsNothing);
   });
 
   testWidgets('the shared day caption names a past day', (tester) async {

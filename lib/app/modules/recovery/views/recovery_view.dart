@@ -37,8 +37,6 @@ class RecoveryView extends GetView<RecoveryController> {
             TdBackBar(
               title: _title,
               actions: [
-                TdIconButton(icon: TdIcons.calendar, onPressed: () {}),
-                TdIconButton(icon: TdIcons.info, onPressed: () {}),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => Get.toNamed<void>(

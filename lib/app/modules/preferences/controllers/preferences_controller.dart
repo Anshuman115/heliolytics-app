@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/unit_formatters.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/display_prefs.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/number_style.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
@@ -18,6 +19,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
@@ -62,6 +64,7 @@ class PreferencesController extends GetxController {
     required SleepService sleep,
     required NumberStyleStorage numberStyle,
     required ThemeService theme,
+    required DisplayPrefsService display,
     DateTime Function()? now,
     String Function()? today,
   }) : _profile = profile,
@@ -71,6 +74,7 @@ class PreferencesController extends GetxController {
        _sleep = sleep,
        _numberStyle = numberStyle,
        _theme = theme,
+       _display = display,
        _now = now ?? DateTime.now,
        _today = today ?? todayDayKey;
 
@@ -93,6 +97,7 @@ class PreferencesController extends GetxController {
   final SleepService _sleep;
   final NumberStyleStorage _numberStyle;
   final ThemeService _theme;
+  final DisplayPrefsService _display;
   final DateTime Function() _now;
   final String Function() _today;
 
@@ -118,6 +123,10 @@ class PreferencesController extends GetxController {
   /// a newer one.
   int _loadGeneration = 0;
 
+  /// Moves on every [save] and every [load], so a save reply from before a
+  /// reload cannot report over the new page.
+  int _saveGeneration = 0;
+
   final Rxn<UserProfileDetails> profile = Rxn<UserProfileDetails>();
   final Rxn<DistanceDay> distance = Rxn<DistanceDay>();
   final Rxn<SleepPlan> plan = Rxn<SleepPlan>();
@@ -139,6 +148,7 @@ class PreferencesController extends GetxController {
   /// again.
   Future<void> load() async {
     final generation = ++_loadGeneration;
+    _saveGeneration++;
     loadStatus.value = LoadStatus.loading;
     offline.value = false;
     saveStatus.value = PreferencesSaveStatus.idle;
@@ -174,6 +184,11 @@ class PreferencesController extends GetxController {
           _known(details.weekStart, weekStartOptions) ?? weekStartOptions.first;
       offline.value = _connectivity.offline.value;
       loadStatus.value = LoadStatus.ready;
+      await _display.apply(
+        units: units.value,
+        timeFormat: timeFormat.value,
+        weekStart: weekStart.value,
+      );
     } on ApiException catch (error) {
       if (generation != _loadGeneration) return;
       loadStatus.value = LoadStatus.failed;
@@ -350,48 +365,80 @@ class PreferencesController extends GetxController {
   void selectUnits(String value) {
     final known = _known(value, unitOptions);
     if (known == null) return;
+    final changed = units.value != known;
     units.value = known;
     section.value = PreferencesSection.units;
     _clearSaveStatus();
+    if (changed) unawaited(save());
   }
 
   void selectTimeFormat(String value) {
     final known = _known(value, timeFormatOptions);
     if (known == null) return;
+    final changed = timeFormat.value != known;
     timeFormat.value = known;
     section.value = PreferencesSection.timeFormat;
     _clearSaveStatus();
+    if (changed) unawaited(save());
   }
 
   void selectWeekStart(String value) {
     final known = _known(value, weekStartOptions);
     if (known == null) return;
+    final changed = weekStart.value != known;
     weekStart.value = known;
     section.value = PreferencesSection.weekStart;
     _clearSaveStatus();
+    if (changed) unawaited(save());
   }
 
   /// Sends the draft to the profile. A failure keeps the draft as it is and
-  /// offers [retry].
+  /// offers [retry]. A choice made while a save is in flight is sent when that
+  /// save ends, so the latest draft always reaches the server last.
   Future<void> save() async {
     if (!canSave) return;
-    saveStatus.value = PreferencesSaveStatus.saving;
+    final generation = ++_saveGeneration;
     saveError.value = null;
-    try {
-      await _profile.submitPreferences(
-        units: units.value,
-        timeFormat: timeFormat.value,
-        weekStart: weekStart.value,
+    while (generation == _saveGeneration) {
+      saveStatus.value = PreferencesSaveStatus.saving;
+      final sentUnits = units.value;
+      final sentTimeFormat = timeFormat.value;
+      final sentWeekStart = weekStart.value;
+      try {
+        await _profile.submitPreferences(
+          units: sentUnits,
+          timeFormat: sentTimeFormat,
+          weekStart: sentWeekStart,
+        );
+      } catch (error) {
+        if (generation != _saveGeneration) return;
+        final changed =
+            units.value != sentUnits ||
+            timeFormat.value != sentTimeFormat ||
+            weekStart.value != sentWeekStart;
+        if (changed) continue;
+        AppLogger.instance.log(
+          'Preferences save failed',
+          tag: 'preferences',
+          error: error,
+        );
+        saveError.value = error is ApiException ? error : null;
+        saveStatus.value = PreferencesSaveStatus.failed;
+        return;
+      }
+      await _display.apply(
+        units: sentUnits,
+        timeFormat: sentTimeFormat,
+        weekStart: sentWeekStart,
       );
+      if (generation != _saveGeneration) return;
+      final changed =
+          units.value != sentUnits ||
+          timeFormat.value != sentTimeFormat ||
+          weekStart.value != sentWeekStart;
+      if (changed) continue;
       saveStatus.value = PreferencesSaveStatus.saved;
-    } catch (error) {
-      AppLogger.instance.log(
-        'Preferences save failed',
-        tag: 'preferences',
-        error: error,
-      );
-      saveError.value = error is ApiException ? error : null;
-      saveStatus.value = PreferencesSaveStatus.failed;
+      return;
     }
   }
 
@@ -408,11 +455,10 @@ class PreferencesController extends GetxController {
   }
 
   /// Days from the draft week start to [weekday].
-  int _daysSinceStart(int weekday) => switch (weekStart.value) {
-    'sunday' => weekday % 7,
-    'saturday' => (weekday + 1) % 7,
-    _ => weekday - 1,
-  };
+  int _daysSinceStart(int weekday) => daysSinceWeekStart(
+    weekday,
+    (WeekStart.fromWire(weekStart.value) ?? WeekStart.monday).weekday,
+  );
 
   static String? _known(String? value, List<String> options) =>
       options.contains(value) ? value : null;

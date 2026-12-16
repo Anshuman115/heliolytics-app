@@ -1,8 +1,8 @@
 import 'package:intl/intl.dart';
 
 const double _cmPerInch = 2.54;
-const double _kgPerLb = 0.45359237;
-const double _mPerMile = 1609.344;
+const double kgPerLb = 0.45359237;
+const double mPerMile = 1609.344;
 
 /// The units line of the Preferences screen's UNITS section.
 String unitsSummary({required bool imperial}) =>
@@ -19,19 +19,24 @@ String formatHeight(double? cm, {required bool imperial}) {
 /// The profile weight in the given units: `72 kg` or `159 lb`.
 String formatWeight(double? kg, {required bool imperial}) {
   if (kg == null) return '—';
-  return imperial ? '${(kg / _kgPerLb).round()} lb' : '${_whole(kg)} kg';
+  return imperial ? '${(kg / kgPerLb).round()} lb' : '${_whole(kg)} kg';
 }
 
 /// A distance in metres in the given units: `4.2 km` or `2.6 mi`.
 String formatDistance(double? metres, {required bool imperial}) {
   if (metres == null) return '—';
-  final value = imperial ? metres / _mPerMile : metres / 1000;
+  final value = imperial ? metres / mPerMile : metres / 1000;
   return '${value.toStringAsFixed(1)} ${imperial ? 'mi' : 'km'}';
 }
 
 /// The phone clock in the chosen time format: `22:58` or `10:58 pm`.
-String formatClock(DateTime now, {required bool hour24}) {
-  if (hour24) return DateFormat('HH:mm').format(now);
+/// [padHour] false draws the 24 h hour without its leading zero: `6:44`.
+String formatClock(
+  DateTime now, {
+  required bool hour24,
+  bool padHour = true,
+}) {
+  if (hour24) return DateFormat(padHour ? 'HH:mm' : 'H:mm').format(now);
   return DateFormat('h:mm a').format(now).toLowerCase();
 }
 

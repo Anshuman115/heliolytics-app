@@ -1,17 +1,22 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
+import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/app/modules/upload_queue/controllers/upload_queue_controller.dart';
+
+import '../../../support/memory_settings.dart';
 
 mixin _ServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
@@ -57,31 +62,24 @@ const List<UploadQueueDay> openPencilWeek = [
 ];
 
 StrapUploadQueue openPencilQueue({
-  bool wifiOnly = true,
-  bool uploadAfterSync = true,
-  UploadConnection connection = UploadConnection.wifi,
   List<UploadQueueNight> nights = openPencilNights,
-}) => StrapUploadQueue(
-  nights: nights,
-  lastNights: openPencilWeek,
-  wifiOnly: wifiOnly,
-  uploadAfterSync: uploadAfterSync,
-  connection: connection,
-);
+}) => StrapUploadQueue(nights: nights, lastNights: openPencilWeek);
 
 /// 5.3 MB waiting, nothing confirmed yet.
-const PendingUploadSummary waiting = PendingUploadSummary(
-  parts: 1,
+final PendingUploadSummary waiting = PendingUploadSummary(
+  parts: 3,
   bytes: 5300000,
   totalBytes: 5300000,
+  oldestAt: DateTime.utc(2026, 11, 27, 6, 30),
 );
 
-/// The send is 3.4 MB across (64 per cent of 5.3 MB).
-const PendingUploadSummary sending = PendingUploadSummary(
-  parts: 1,
+/// The send is 3.4 MB across (64 per cent of 5.3 MB), two parts still waiting.
+final PendingUploadSummary sending = PendingUploadSummary(
+  parts: 2,
   bytes: 1900000,
   sentBytes: 3400000,
   totalBytes: 5300000,
+  oldestAt: DateTime.utc(2026, 11, 27, 6, 30),
 );
 
 const SyncRunSnapshot uploadingRun = SyncRunSnapshot(
@@ -97,7 +95,8 @@ const SyncRunSnapshot failedRun = SyncRunSnapshot(
   ),
 );
 
-/// A mocked sync service and queue service with live values, a real
+/// A mocked sync service and queue service with live values, real upload
+/// choices over a memory store, a gate over a scripted connection, a real
 /// [ConnectivityState] and the controller under test.
 class UploadQueueFixture {
   UploadQueueFixture({
@@ -105,7 +104,11 @@ class UploadQueueFixture {
     SyncRunSnapshot run = const SyncRunSnapshot(),
     StrapUploadQueue? queue,
     this.fixturesAvailable = true,
-  }) : summaryRx = Rx<PendingUploadSummary>(summary),
+    bool wifiOnly = true,
+    bool uploadAfterSync = true,
+    ConnectivityResult connection = ConnectivityResult.wifi,
+  }) : connectionNow = connection,
+       summaryRx = Rx<PendingUploadSummary>(summary),
        runRx = Rx<SyncRunSnapshot>(run),
        queueValue = queue ?? openPencilQueue() {
     when(() => sync.pendingSummary).thenReturn(summaryRx);
@@ -115,8 +118,15 @@ class UploadQueueFixture {
       final gate = restoreGate;
       if (gate != null) await gate.future;
     });
-    when(() => sync.retryLastUpload()).thenAnswer((_) async {
+    preferences.wifiOnly.value = wifiOnly;
+    preferences.afterSync.value = uploadAfterSync;
+    when(
+      () => sync.retryLastUpload(
+        useMobileDataOnce: any(named: 'useMobileDataOnce'),
+      ),
+    ).thenAnswer((call) async {
       retries++;
+      if (call.namedArguments[#useMobileDataOnce] == true) onceRetries++;
       final gate = retryGate;
       if (gate != null) await gate.future;
       return retryOutcome();
@@ -132,34 +142,25 @@ class UploadQueueFixture {
       if (fetchError != null) throw fetchError!;
       return value;
     });
-    when(() => queueService.setWifiOnly(any())).thenAnswer((invocation) async {
-      writes++;
-      final gate = writeGate;
-      if (gate != null) await gate.future;
-      if (writeError != null) throw writeError!;
-      queueValue = queueValue.copyWith(
-        wifiOnly: invocation.positionalArguments.first as bool,
-      );
-      return queueValue;
-    });
-    when(() => queueService.setUploadAfterSync(any())).thenAnswer((
-      invocation,
-    ) async {
-      writes++;
-      final gate = writeGate;
-      if (gate != null) await gate.future;
-      if (writeError != null) throw writeError!;
-      queueValue = queueValue.copyWith(
-        uploadAfterSync: invocation.positionalArguments.first as bool,
-      );
-      return queueValue;
-    });
   }
 
   final MockSyncOrchestrator sync = MockSyncOrchestrator();
   final MockStrapUploadQueueService queueService =
       MockStrapUploadQueueService();
   final ConnectivityState connectivity = ConnectivityState();
+  final UploadPreferencesStorage preferences = UploadPreferencesStorage(
+    testSettings,
+  );
+  final StreamController<List<ConnectivityResult>> connectionChanges =
+      StreamController<List<ConnectivityResult>>.broadcast();
+  late final UploadNetworkGate network = UploadNetworkGate(
+    preferences: preferences,
+    check: () async => [connectionNow],
+    changes: connectionChanges.stream,
+  );
+
+  /// What `connectivity_plus` reports now.
+  ConnectivityResult connectionNow;
   final Rx<PendingUploadSummary> summaryRx;
   final Rx<SyncRunSnapshot> runRx;
   final Rx<SyncKindsSnapshot> kindsRx = Rx(SyncKindsSnapshot.initial());
@@ -169,13 +170,11 @@ class UploadQueueFixture {
 
   int retries = 0;
   int fetches = 0;
-  int writes = 0;
-  Object? writeError;
+  int onceRetries = 0;
   Object? fetchError;
   Completer<void>? restoreGate;
   Completer<void>? fetchGate;
   Completer<void>? retryGate;
-  Completer<void>? writeGate;
 
   /// What the retry answers; by default it lands and empties the queue.
   SyncRunOutcome Function() retryOutcome = () => const SyncAccepted();
@@ -190,10 +189,13 @@ class UploadQueueFixture {
   }
 
   UploadQueueController put() {
+    Get.put(network);
     final controller = UploadQueueController(
       sync: sync,
       queue: queueService,
       connectivity: connectivity,
+      preferences: preferences,
+      network: network,
     );
     Get.put(controller);
     return controller;

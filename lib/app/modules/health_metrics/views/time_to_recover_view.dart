@@ -6,7 +6,6 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
-import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/time_to_recover_controller.dart';
@@ -33,7 +32,6 @@ class TimeToRecoverView extends GetView<TimeToRecoverController> {
             const TdBackBar(
               title: TimeToRecoverCopy.title,
               padding: EdgeInsets.zero,
-              actions: [TdIconButton(icon: TdIcons.info)],
             ),
             ..._content(context, state),
             const Spacer(),

@@ -146,6 +146,110 @@ void main() {
     });
   });
 
+  group('per kind clocks', () {
+    test('a fetch stamps every kind as checked and a failed one with its error', () {
+      final kinds = SyncKindsSnapshot.initial().begin().fetched(
+        _payload(
+          bytes: {'0x48': 594},
+          incomplete: {'0x38': TypeFetchOutcome.timedOut},
+        ),
+        _at,
+      );
+
+      expect(kinds.entries.every((e) => e.lastCheckedAt == _at), isTrue);
+      final rate = kinds.entryOf(SyncKind.breathingRate);
+      expect(rate.lastError, 'timedOut');
+      expect(rate.lastErrorAt, _at);
+      expect(kinds.entryOf(SyncKind.sleep).lastError, isNull);
+    });
+
+    test('the newest sample is the latest data time the server reports', () {
+      final through = DateTime.utc(2026, 12, 10, 8, 30);
+      final kinds = SyncKindsSnapshot.initial()
+          .begin()
+          .fetched(_payload(bytes: {'0x13': 60}), _at)
+          .uploaded(
+            IngestResult(
+              sessionId: '1',
+              complete: true,
+              types: {
+                '0x13': IngestTypeResult(
+                  code: '0x13',
+                  status: IngestStatus.accepted,
+                  dropped: 0,
+                  rows: 4,
+                  dataThrough: through,
+                ),
+              },
+            ),
+            _at,
+          );
+
+      expect(kinds.entryOf(SyncKind.stress).newestSampleAt, through);
+      expect(kinds.entryOf(SyncKind.sleep).newestSampleAt, isNull);
+    });
+
+    test('a later answer without a time never moves the newest sample back', () {
+      final through = DateTime.utc(2026, 12, 10, 8, 30);
+      IngestResult answer(DateTime? at) => IngestResult(
+        sessionId: '1',
+        complete: true,
+        types: {
+          '0x13': IngestTypeResult(
+            code: '0x13',
+            status: IngestStatus.accepted,
+            dropped: 0,
+            rows: 1,
+            dataThrough: at,
+          ),
+        },
+      );
+      final kinds = SyncKindsSnapshot.initial()
+          .begin()
+          .fetched(_payload(bytes: {'0x13': 60}), _at)
+          .uploaded(answer(through), _at)
+          .begin()
+          .fetched(_payload(bytes: {'0x13': 60}), _at)
+          .uploaded(answer(null), _at);
+
+      expect(kinds.entryOf(SyncKind.stress).newestSampleAt, through);
+    });
+
+    test('a new run keeps every clock and a rejection records its error', () {
+      final kinds = SyncKindsSnapshot.initial()
+          .begin()
+          .fetched(_payload(bytes: {'0x13': 60}), _at)
+          .uploaded(
+            IngestResult(
+              sessionId: '1',
+              complete: false,
+              types: {
+                '0x13': _row('0x13', 0, warnings: ['type_rejected reason=x']),
+              },
+            ),
+            _at,
+          )
+          .begin();
+
+      final stress = kinds.entryOf(SyncKind.stress);
+      expect(stress.lastCheckedAt, _at);
+      expect(stress.lastError, 'type_rejected');
+      expect(stress.lastErrorAt, _at);
+      expect(stress.status, SyncKindStatus.waiting);
+    });
+
+    test('a drop records the error of the kind being pulled', () {
+      final kinds = SyncKindsSnapshot.initial()
+          .begin()
+          .reached('0x48')
+          .interrupted(TypeFetchOutcome.disconnected, _at);
+
+      expect(kinds.entryOf(SyncKind.sleep).lastError, 'disconnected');
+      expect(kinds.entryOf(SyncKind.sleep).lastErrorAt, _at);
+      expect(kinds.entryOf(SyncKind.stress).lastError, isNull);
+    });
+  });
+
   group('after the upload', () {
     SyncKindsSnapshot fetched() => SyncKindsSnapshot.initial().begin().fetched(
       _payload(bytes: {'0x48': 594, '0x13': 60}),

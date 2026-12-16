@@ -7,7 +7,9 @@ import 'package:get/get.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
@@ -209,6 +211,44 @@ void main() {
     expect(find.text('AVERAGE · 12 MONTHS'), findsOneWidget);
   });
 
+  testWidgets('Recovery Day without nights scored shows Scored and mapped flags', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      TrendPeriod.day,
+      day: const RecoveryDaySummary(
+        dayKey: recoveryDayKey,
+        readiness: 78,
+        verdict: Verdict.push,
+        status: ReadinessStatus.scored,
+        flags: ['missing:load'],
+      ),
+    );
+
+    expect(find.text('Scored · no load data'), findsOneWidget);
+  });
+
+  testWidgets('Recovery Day drops flags with no mapped text', (tester) async {
+    await _pump(
+      tester,
+      TrendPeriod.day,
+      day: const RecoveryDaySummary(
+        dayKey: recoveryDayKey,
+        readiness: 78,
+        verdict: Verdict.push,
+        status: ReadinessStatus.scored,
+        nightsScored: 12,
+        flags: ['unknown_code', 'low_coverage'],
+      ),
+    );
+
+    expect(
+      find.text('Scored over 12 nights · low wear coverage'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Recovery Day renders in the dark theme', (tester) async {
     await _pump(tester, TrendPeriod.day, mode: TdMode.dark);
 
@@ -226,6 +266,7 @@ Future<void> _pump(
   Object? error,
   Completer<RecoveryYearSummary>? pending,
   ConnectivityState? connectivity,
+  RecoveryDaySummary? day,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(800, 900);
@@ -237,6 +278,7 @@ Future<void> _pump(
     yearError: error,
     yearPending: pending,
     connectivity: connectivity,
+    day: day,
   );
   await tester.pumpWidget(
     MaterialApp(

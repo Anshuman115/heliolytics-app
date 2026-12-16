@@ -182,20 +182,23 @@ void main() {
     test('a page that gives no later cursor is a normal stop', () {
       fakeAsync((async) {
         final engine = newEngine();
-        final fetched = _capture(_fetch(engine, 0x01, since));
+        final firstPage = _epochPayload([since], 6);
+        final fetched = _capture(_fetch(engine, 0x3A, since));
         engine.onControl(_startReply(expected: 1, start: since));
-        engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
-        engine.onControl(_completion(List.filled(12, 1)));
+        engine.onData(Uint8List.fromList([0, ...firstPage]));
+        engine.onControl(_completion(firstPage));
         async.elapse(_window);
         engine.onControl(_ackReply);
-        engine.onControl(_startReply(expected: 1, start: since));
-        engine.onData(Uint8List.fromList([0, 9, 9, 9, 9]));
-        engine.onControl(_completion([9, 9, 9, 9]));
+        final secondPage = List.filled(6, 0);
+        final next = since.add(const Duration(seconds: 1));
+        engine.onControl(_startReply(expected: 1, start: next));
+        engine.onData(Uint8List.fromList([0, ...secondPage]));
+        engine.onControl(_completion(secondPage));
         async.elapse(_window);
         async.flushMicrotasks();
         final result = fetched()!;
         expect(result.outcome, TypeFetchOutcome.complete);
-        expect(result.raw, [...List.filled(12, 1), 9, 9, 9, 9]);
+        expect(result.raw, [...firstPage, ...secondPage]);
         expect(result.roundSegments, hasLength(2));
       });
     });
@@ -628,6 +631,7 @@ void main() {
         async.elapse(const Duration(seconds: 30));
         expect(fetched()?.outcome, TypeFetchOutcome.timedOut);
         expect(e.writes.where((w) => w[0] == 0x01), hasLength(1));
+        expect(e.writes.last, [0x03, 0x09]);
       });
     });
   });
@@ -808,7 +812,7 @@ void main() {
       );
     });
 
-    test('a non-advancing header is logged and the page still transfers', () {
+    test('a non-advancing header stops the type as cyclic', () {
       fakeAsync((async) {
         final e = newEngine();
         final fetched = _capture(_fetch(e.engine, 0x01, since));
@@ -833,13 +837,14 @@ void main() {
             '${previousTime.toIso8601String()})',
           ),
         );
-        e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
-        e.engine.onControl(_completion(List.filled(12, 1)));
-        async.elapse(_window);
+        async.flushMicrotasks();
 
         final result = fetched()!;
-        expect(result.outcome, TypeFetchOutcome.complete);
-        expect(result.raw, hasLength(24));
+        expect(result.outcome, TypeFetchOutcome.cyclic);
+        expect(result.raw, hasLength(12));
+        expect(result.roundSegments, hasLength(1));
+        expect(e.writes.where((w) => w[0] == 0x02), hasLength(1));
+        expect(e.writes.last, [0x03, 0x09]);
       });
     });
 
@@ -1938,7 +1943,11 @@ void main() {
     test('a payload the START size does not divide is badPage', () {
       fakeAsync((async) {
         final logs = <String>[];
-        final engine = TypeSyncEngine((_) async {}, log: logs.add);
+        final writes = <List<int>>[];
+        final engine = TypeSyncEngine(
+          (b) async => writes.add(List.of(b)),
+          log: logs.add,
+        );
         final fetched = _capture(_fetch(engine, 0x46, since));
         engine.onControl(_startReply(expected: 4, start: since));
         engine.onData(Uint8List.fromList([0, ...List.filled(6, 1)]));
@@ -1953,6 +1962,7 @@ void main() {
             '  bad page: START size 4 does not divide payload 6',
           ),
         );
+        expect(writes.last, [0x03, 0x09]);
       });
     });
 

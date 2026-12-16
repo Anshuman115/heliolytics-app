@@ -15,12 +15,14 @@ const Set<int> startSizeExemptTypes = {60, 80, 84, 0x0D};
 
 /// Huami activity-fetch over plaintext GATT (control 0x0004, data 0x0005).
 /// Protocol: [0x01,type]+HuamiTime → meta reply [0x10,0x01,status,expected,date]
-/// → [0x02] fetch → data on 0x0005 [counter,payload..] → [0x03,0x09] ack (keep).
+/// → [0x02] fetch → data on 0x0005 [counter,payload..] → [0x03,0x09] close.
 class TypeSyncEngine {
   static const int _response = 0x10;
   static const int _cmdStartDate = 0x01;
   static const int _cmdFetchData = 0x02;
   static const int _cmdAck = 0x03;
+
+  /// Always 0x09: keeps the data on the strap (owner rule: never delete strap data); the reference's result code 1 may let the strap drop sent history.
   static const int _ackKeep = 0x09;
 
   /// Fixed window after the completion reply in which the next expected
@@ -278,6 +280,8 @@ class TypeSyncEngine {
           '  cyclic page suspected (header '
           '${roundStart.toIso8601String()} <= ${previous.toIso8601String()})',
         );
+        _closeWith(job, TypeFetchOutcome.cyclic);
+        return;
       }
       job.roundStart = roundStart;
       job.startReply = Uint8List.fromList(p);
@@ -608,7 +612,7 @@ class _FetchJob {
   /// START reply currently awaited repeats the previous cursor.
   bool retrying = false;
 
-  /// Header time of the latest accepted page, used by the cyclic log.
+  /// Header time of the latest accepted page, used by the cyclic check.
   DateTime? lastAcceptedHeader;
 
   /// Whether this page's START reply flagged its bytes as zlib.

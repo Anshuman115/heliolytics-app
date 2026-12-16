@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
-import 'package:heliolytics/app/core/widgets/components/components.dart';
-import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/app/modules/night/views/night_copy.dart';
 import 'package:heliolytics/app/modules/night/views/night_style.dart';
@@ -62,11 +60,6 @@ class NightEmpty extends StatelessWidget {
             color: colors.mut,
             height: 17 / TdSize.fsLabel,
           ),
-        ),
-        TdButton(
-          label: NightCopy.wearTonight,
-          icon: TdIcons.moon,
-          onPressed: () {},
         ),
       ],
     );

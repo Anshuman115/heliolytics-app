@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
 import 'package:heliolytics/app/data/services/backup/backup_settings_storage.dart';
 import 'package:heliolytics/app/data/services/backup/export_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/modules/settings_hub/controllers/settings_hub_controller.dart';
 
@@ -157,6 +158,7 @@ class SettingsHubFixture {
         connectivity: connectivity,
         exports: exports,
         settings: settings,
+        display: DisplayPrefsService(testSettings),
         additionalFixes: additionalFixes,
         now: () => hubNow,
       ),

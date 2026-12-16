@@ -4,7 +4,6 @@ import '../../../../support/memory_asset_bundle.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.dart';
@@ -33,9 +32,6 @@ void main() {
       expect(queue.nights.first.kinds, ['sleep', 'hr', 'steps']);
       expect(queue.lastNights, hasLength(7));
       expect(queue.lastNights.every((day) => day.sent), isTrue);
-      expect(queue.wifiOnly, isTrue);
-      expect(queue.uploadAfterSync, isTrue);
-      expect(queue.connection, UploadConnection.wifi);
       expect(service.queue.value?.nights, hasLength(3));
     });
 
@@ -54,30 +50,6 @@ void main() {
       );
     });
 
-    test('a Wi-Fi only write keeps the rest', () async {
-      final service = _service();
-      await service.fetch();
-
-      final next = await service.setWifiOnly(false);
-
-      expect(next.wifiOnly, isFalse);
-      expect(next.uploadAfterSync, isTrue);
-      expect(next.nights, hasLength(3));
-      expect(service.queue.value?.wifiOnly, isFalse);
-    });
-
-    test(
-      'an upload after sync write before a read reads the fixture first',
-      () async {
-        final service = _service();
-
-        final next = await service.setUploadAfterSync(false);
-
-        expect(next.uploadAfterSync, isFalse);
-        expect(next.wifiOnly, isTrue);
-        expect(next.nights, hasLength(3));
-      },
-    );
   });
 }
 

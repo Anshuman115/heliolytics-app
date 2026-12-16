@@ -14,9 +14,13 @@ import 'package:heliolytics/app/data/services/storage/number_style_storage.dart'
 import 'package:heliolytics/app/data/services/storage/settings_migration.dart';
 import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 import 'package:heliolytics/app/data/services/storage/setup_state_service.dart';
+import 'package:heliolytics/app/data/services/storage/sync_clocks_storage.dart';
+import 'package:heliolytics/app/data/services/storage/sync_kinds_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
+import 'package:heliolytics/app/data/services/storage/upload_retry_storage.dart';
 import 'package:heliolytics/app/data/services/storage/update_check_storage.dart';
+import 'package:heliolytics/app/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wake_buzz_storage.dart';
 import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/data/services/strap/actions/strap_actions_background_service.dart';
@@ -43,6 +47,7 @@ import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
 import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.dart';
+import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -87,6 +92,7 @@ import 'package:heliolytics/app/data/services/health/steps_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/week_summary_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/app/app_update_capabilities_service.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
@@ -172,10 +178,21 @@ Future<void> main() async {
   Get.put(LiveHrService(band: band), permanent: true);
   final dailyBundleCache = Get.put(DailyBundleCacheStorage(), permanent: true);
   final syncService = SyncService(apiConfig);
+  final uploadPreferences = Get.put(
+    UploadPreferencesStorage(settings),
+    permanent: true,
+  );
+  final uploadGate = Get.put(
+    UploadNetworkGate(preferences: uploadPreferences),
+    permanent: true,
+  );
   final syncOrchestrator = Get.put(
     SyncOrchestratorService(
       band: band,
       auth: auth,
+      kindsStorage: SyncKindsStorage(settings),
+      clocksStorage: SyncClocksStorage(settings),
+      retryStorage: UploadRetryStorage(settings),
       reconcileWithinSession: strapHealthConfig.reconcileWithinSession,
       fetchCoverage: syncService.fetchCoverage,
       repository: () => syncService,
@@ -184,6 +201,7 @@ Future<void> main() async {
         metadata: store,
         baseDirectory: getApplicationSupportDirectory,
       ),
+      uploadGate: uploadGate,
     ),
     permanent: true,
   );
@@ -288,6 +306,13 @@ Future<void> main() async {
   Get.put(BadgeSeenStorage(settings), permanent: true);
   Get.put(ThemeService(settings), permanent: true);
   Get.put(NumberStyleStorage(settings), permanent: true);
+  // The units, clock and week start start from the phone copy; the profile
+  // read then brings them up to date.
+  final displayPrefs = Get.put(
+    DisplayPrefsService(settings, profile: profileService),
+    permanent: true,
+  );
+  unawaited(displayPrefs.refresh());
   Get.put(auth, permanent: true);
   Get.put<SetupPermissions>(const PlatformSetupPermissions(), permanent: true);
   Get.put<NotificationPermission>(

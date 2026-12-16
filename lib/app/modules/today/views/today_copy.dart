@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 
@@ -62,7 +63,6 @@ abstract final class TodayCopy {
   static const String kcalSuffix = ' kcal';
   static const String stepsSuffix = ' steps';
   static const String percentSuffix = '%';
-  static const String distanceSuffix = ' km';
   static const String dash = '\u2014';
   static const String separator = ' \u00b7 ';
   static const String range = ' \u2013 ';
@@ -159,10 +159,15 @@ abstract final class TodayCopy {
   /// The Load card's small line: the training load with its unit.
   static String loadLine(double? value) => '${formatLoad(value)} $trimp';
 
-  /// `6.0 km` under ten kilometres, `12 km` from there up.
+  /// `6.0 km` under ten kilometres, `12 km` from there up; `mi` when the
+  /// owner chose miles.
   static String distance(double metres) {
-    final km = metres / 1000;
-    return '${(km < 10 ? km : km.roundToDouble()).toStringAsFixed(km < 10 ? 1 : 0)}$distanceSuffix';
+    final value = distanceInChosenUnit(metres / 1000);
+    final digits = value < 10 ? 1 : 0;
+    final shown = (value < 10 ? value : value.roundToDouble()).toStringAsFixed(
+      digits,
+    );
+    return '$shown ${distanceUnitLabel()}';
   }
 
   static String minutes(int seconds) => '${seconds ~/ 60}m';

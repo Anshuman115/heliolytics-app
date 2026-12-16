@@ -264,12 +264,7 @@ class _Hero extends StatelessWidget {
     StrapWearPageState.offWrist => StrapWearCopy.sinceTime(controller.offSince),
     StrapWearPageState.partDay || StrapWearPageState.noData =>
       StrapWearCopy.needsLine(controller.scoringFloorMin),
-    _ => StrapWearCopy.sinceTime(
-      controller.today.value?.segments
-          .where((s) => s.state == 'worn')
-          .lastOrNull
-          ?.start,
-    ),
+    _ => StrapWearCopy.sinceTime(controller.wornSince),
   };
 }
 

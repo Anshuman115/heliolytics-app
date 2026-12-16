@@ -47,47 +47,21 @@ class UploadQueueDay {
 }
 
 /// What the phone does not hold about its upload queue: the nights behind the
-/// waiting bytes, the last nights, the two upload preferences and the kind of
-/// connection.
+/// waiting bytes and the last nights.
 ///
-/// The phone keeps one frozen upload split by size, not by night, and no
-/// connection type, so every value here comes from the `strap-upload-queue`
-/// capability fixture. The waiting bytes, progress, failure and offline state
-/// come from the sync service, never from here.
+/// The phone keeps one frozen upload split by size, not by night, so these
+/// come from the `strap-upload-queue` capability fixture. The waiting bytes,
+/// progress, failure and offline state come from the sync service, and the
+/// upload choices and the connection from the phone, never from here.
 @JsonSerializable()
 class StrapUploadQueue {
-  const StrapUploadQueue({
-    required this.nights,
-    required this.lastNights,
-    required this.wifiOnly,
-    required this.uploadAfterSync,
-    required this.connection,
-  });
+  const StrapUploadQueue({required this.nights, required this.lastNights});
 
   /// The nights behind the waiting upload, newest first.
   final List<UploadQueueNight> nights;
 
   /// The last seven nights in date order, today last.
   final List<UploadQueueDay> lastNights;
-
-  /// Whether uploads wait for Wi-Fi.
-  final bool wifiOnly;
-
-  /// Whether a night is sent as soon as a sync finishes.
-  final bool uploadAfterSync;
-
-  /// The connection the phone has now.
-  final UploadConnection connection;
-
-  /// Copies the value with the given changes.
-  StrapUploadQueue copyWith({bool? wifiOnly, bool? uploadAfterSync}) =>
-      StrapUploadQueue(
-        nights: nights,
-        lastNights: lastNights,
-        wifiOnly: wifiOnly ?? this.wifiOnly,
-        uploadAfterSync: uploadAfterSync ?? this.uploadAfterSync,
-        connection: connection,
-      );
 
   factory StrapUploadQueue.fromJson(Map<String, dynamic> json) =>
       _$StrapUploadQueueFromJson(json);

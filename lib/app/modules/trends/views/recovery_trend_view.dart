@@ -1053,15 +1053,27 @@ class RecoveryTrendView extends StatelessWidget {
   }
 
   String? _statusText(RecoveryDaySummary day) => switch (day.status) {
-    ReadinessStatus.scored =>
-      'Scored over ${day.nightsScored ?? '—'} nights · '
-          '${day.flags.isEmpty ? 'no flags' : day.flags.join(', ')}',
+    ReadinessStatus.scored => [
+      day.nightsScored == null
+          ? 'Scored'
+          : 'Scored over ${day.nightsScored} nights',
+      _flagsText(day.flags),
+    ].join(' · '),
     ReadinessStatus.calibrating =>
       'Calibrating · ${day.baselineNights} of 14 nights',
     ReadinessStatus.noBaseline => 'No usable HRV baseline yet',
     ReadinessStatus.noData => 'No overnight HRV data',
     null => null,
   };
+
+  String _flagsText(List<String> flags) {
+    final mapped = <String>[];
+    for (final flag in flags) {
+      final text = TrendsCopy.readinessFlagText(flag);
+      if (text != null) mapped.add(text);
+    }
+    return mapped.isEmpty ? 'no flags' : mapped.join(', ');
+  }
 
   String _baselineAverageText() {
     final value = controller.recoveryBaselineText;

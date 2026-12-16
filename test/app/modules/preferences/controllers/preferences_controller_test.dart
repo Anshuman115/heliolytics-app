@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/display_prefs.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/number_style.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
@@ -19,6 +20,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
+import 'package:heliolytics/app/data/services/profile/display_prefs_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/storage/number_style_storage.dart';
 import 'package:heliolytics/app/data/services/storage/theme_service.dart';
@@ -53,6 +55,7 @@ void main() {
   late ConnectivityState connectivity;
   late NumberStyleStorage numberStyle;
   late ThemeService theme;
+  late DisplayPrefsService display;
 
   setUp(() async {
     profile = _MockProfile();
@@ -63,6 +66,7 @@ void main() {
     connectivity = ConnectivityState();
     numberStyle = NumberStyleStorage(testSettings);
     theme = ThemeService(testSettings);
+    display = DisplayPrefsService(testSettings);
 
     when(() => profile.fetchProfile()).thenAnswer((_) async => _details);
     when(
@@ -75,6 +79,13 @@ void main() {
         to: any(named: 'to'),
       ),
     ).thenAnswer((_) async => const <DayMetric>[]);
+    when(
+      () => profile.submitPreferences(
+        units: any(named: 'units'),
+        timeFormat: any(named: 'timeFormat'),
+        weekStart: any(named: 'weekStart'),
+      ),
+    ).thenAnswer((_) async {});
   });
 
   PreferencesController newController({
@@ -88,6 +99,7 @@ void main() {
     daily: daily,
     numberStyle: numberStyle,
     theme: theme,
+    display: display,
     now: now ?? () => DateTime(2026, 12, 11, 22, 58),
     today: today ?? () => _day,
   );
@@ -161,29 +173,140 @@ void main() {
     expect(controller.pageState, PreferencesPageState.unitsMetric);
   });
 
-  test('a save sends the draft and reports saved', () async {
+  test('each choice saves the new draft and reports saved', () async {
+    final calls = <Map<String, String>>[];
     when(
       () => profile.submitPreferences(
         units: any(named: 'units'),
         timeFormat: any(named: 'timeFormat'),
         weekStart: any(named: 'weekStart'),
       ),
-    ).thenAnswer((_) async {});
+    ).thenAnswer((invocation) async {
+      calls.add({
+        'units': invocation.namedArguments[#units] as String,
+        'timeFormat': invocation.namedArguments[#timeFormat] as String,
+        'weekStart': invocation.namedArguments[#weekStart] as String,
+      });
+    });
     final controller = newController();
     await controller.load();
+
     controller.selectUnits('imperial');
-    controller.selectWeekStart('sunday');
-
-    await controller.save();
-
+    await pumpEventQueue();
     expect(controller.pageState, PreferencesPageState.saved);
-    verify(
+    expect(calls.last, {
+      'units': 'imperial',
+      'timeFormat': '24h',
+      'weekStart': 'monday',
+    });
+
+    controller.selectTimeFormat('12h');
+    await pumpEventQueue();
+    expect(controller.pageState, PreferencesPageState.saved);
+    expect(calls.last, {
+      'units': 'imperial',
+      'timeFormat': '12h',
+      'weekStart': 'monday',
+    });
+
+    controller.selectWeekStart('sunday');
+    await pumpEventQueue();
+    expect(controller.pageState, PreferencesPageState.saved);
+    expect(calls.last, {
+      'units': 'imperial',
+      'timeFormat': '12h',
+      'weekStart': 'sunday',
+    });
+  });
+
+  test('a choice equal to the current value sends nothing', () async {
+    final controller = newController();
+    await controller.load();
+
+    controller.selectUnits('metric');
+    controller.selectTimeFormat('24h');
+    controller.selectWeekStart('monday');
+    await pumpEventQueue();
+
+    verifyNever(
       () => profile.submitPreferences(
-        units: 'imperial',
-        timeFormat: '24h',
-        weekStart: 'sunday',
+        units: any(named: 'units'),
+        timeFormat: any(named: 'timeFormat'),
+        weekStart: any(named: 'weekStart'),
       ),
-    ).called(1);
+    );
+    expect(controller.pageState, PreferencesPageState.weekStart);
+  });
+
+  test('rapid choices send the latest draft after the in-flight save', () async {
+    final first = Completer<void>();
+    final calls = <Map<String, String>>[];
+    when(
+      () => profile.submitPreferences(
+        units: any(named: 'units'),
+        timeFormat: any(named: 'timeFormat'),
+        weekStart: any(named: 'weekStart'),
+      ),
+    ).thenAnswer((invocation) {
+      calls.add({
+        'units': invocation.namedArguments[#units] as String,
+        'timeFormat': invocation.namedArguments[#timeFormat] as String,
+        'weekStart': invocation.namedArguments[#weekStart] as String,
+      });
+      if (calls.length == 1) return first.future;
+      return Future<void>.value();
+    });
+    final controller = newController();
+    await controller.load();
+
+    controller.selectUnits('imperial');
+    controller.selectTimeFormat('12h');
+    expect(controller.saving, isTrue);
+    expect(calls, [
+      {'units': 'imperial', 'timeFormat': '24h', 'weekStart': 'monday'},
+    ]);
+
+    first.complete();
+    await pumpEventQueue();
+
+    expect(calls, [
+      {'units': 'imperial', 'timeFormat': '24h', 'weekStart': 'monday'},
+      {'units': 'imperial', 'timeFormat': '12h', 'weekStart': 'monday'},
+    ]);
+    expect(controller.pageState, PreferencesPageState.saved);
+  });
+
+  test('reopening the page shows the saved choice', () async {
+    var stored = _details;
+    when(() => profile.fetchProfile()).thenAnswer((_) async => stored);
+    when(
+      () => profile.submitPreferences(
+        units: any(named: 'units'),
+        timeFormat: any(named: 'timeFormat'),
+        weekStart: any(named: 'weekStart'),
+      ),
+    ).thenAnswer((invocation) async {
+      stored = UserProfileDetails(
+        units: invocation.namedArguments[#units] as String,
+        timeFormat: invocation.namedArguments[#timeFormat] as String,
+        weekStart: invocation.namedArguments[#weekStart] as String,
+        heightCm: stored.heightCm,
+        weightKg: stored.weightKg,
+      );
+    });
+    final first = newController();
+    await first.load();
+    first.selectUnits('imperial');
+    first.selectWeekStart('sunday');
+    await pumpEventQueue();
+    expect(first.pageState, PreferencesPageState.saved);
+
+    final reopened = newController();
+    await reopened.load();
+
+    expect(reopened.pageState, PreferencesPageState.unitsImperial);
+    expect(reopened.units.value, 'imperial');
+    expect(reopened.weekStart.value, 'sunday');
   });
 
   test('a save in flight blocks a second save', () async {
@@ -208,6 +331,43 @@ void main() {
     expect(controller.pageState, PreferencesPageState.saved);
   });
 
+  test('a saved choice reaches the shared display preferences', () async {
+    final controller = newController();
+    await controller.load();
+
+    controller.selectUnits('imperial');
+    controller.selectTimeFormat('12h');
+    controller.selectWeekStart('sunday');
+    await pumpEventQueue();
+
+    expect(display.imperial, isTrue);
+    expect(display.hour24.value, isFalse);
+    expect(display.weekStart.value, WeekStart.sunday);
+  });
+
+  test('a failed save leaves the shared display preferences as they were', () async {
+    when(
+      () => profile.submitPreferences(
+        units: any(named: 'units'),
+        timeFormat: any(named: 'timeFormat'),
+        weekStart: any(named: 'weekStart'),
+      ),
+    ).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/profile',
+      ),
+    );
+    final controller = newController();
+    await controller.load();
+
+    controller.selectUnits('imperial');
+    await pumpEventQueue();
+
+    expect(controller.pageState, PreferencesPageState.saveFailed);
+    expect(display.imperial, isFalse);
+  });
+
   test('a failed save keeps the draft and Retry sends it again', () async {
     var attempts = 0;
     when(
@@ -228,8 +388,7 @@ void main() {
     final controller = newController();
     await controller.load();
     controller.selectUnits('imperial');
-
-    await controller.save();
+    await pumpEventQueue();
 
     expect(controller.pageState, PreferencesPageState.saveFailed);
     expect(controller.units.value, 'imperial');
@@ -241,23 +400,25 @@ void main() {
     expect(attempts, 2);
   });
 
-  test('a new chip tap clears the saved report', () async {
-    when(
+  test('tapping the saved chip again clears the report and sends nothing', () async {
+    final controller = newController();
+    await controller.load();
+    controller.selectUnits('imperial');
+    await pumpEventQueue();
+    expect(controller.pageState, PreferencesPageState.saved);
+    clearInteractions(profile);
+
+    controller.selectUnits('imperial');
+    await pumpEventQueue();
+
+    expect(controller.pageState, PreferencesPageState.unitsImperial);
+    verifyNever(
       () => profile.submitPreferences(
         units: any(named: 'units'),
         timeFormat: any(named: 'timeFormat'),
         weekStart: any(named: 'weekStart'),
       ),
-    ).thenAnswer((_) async {});
-    final controller = newController();
-    await controller.load();
-    controller.selectUnits('imperial');
-    await controller.save();
-    expect(controller.pageState, PreferencesPageState.saved);
-
-    controller.selectUnits('metric');
-
-    expect(controller.pageState, PreferencesPageState.unitsMetric);
+    );
   });
 
   test('a failed profile read shows no choices and blocks Save', () async {

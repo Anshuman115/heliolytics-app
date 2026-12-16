@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 
 /// Every word and number format on Health metrics › Time to recover. OpenPencil's
@@ -40,13 +41,12 @@ abstract final class TimeToRecoverCopy {
   static const String savedCopyLabel = 'Saved copy';
   static const String done = 'Done';
 
-  static final DateFormat _clockFormat = DateFormat('HH:mm');
   static final DateFormat _weekdayFormat = DateFormat('EEE');
   static final DateFormat _dayHeaderFormat = DateFormat('EEE d MMM');
 
   /// `05:52`, the IST wall clock of an instant.
   static String clock(DateTime instant) =>
-      _clockFormat.format(istWallClock(instant));
+      formatWallClock(istWallClock(instant));
 
   /// `Tue`, the IST weekday of an instant.
   static String weekday(DateTime instant) =>
