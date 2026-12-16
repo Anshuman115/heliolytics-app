@@ -21,7 +21,7 @@ abstract final class WindDownCopy {
   static const String reminder = 'reminder';
   static const String lightsOut = 'lights out';
   static const String wake = 'wake';
-  static const String sheetCaption = 'WIND-DOWN PATTERN';
+  static const String sheetCaption = 'STRAP PATTERN';
   static const String test = 'Test';
   static const String save = 'Save';
   static const String noteOff = '45 min to unwind';

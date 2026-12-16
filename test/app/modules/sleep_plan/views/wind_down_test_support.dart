@@ -104,7 +104,7 @@ class WindDownFixture {
     unawaited(
       store.set(
         WindDownReminderStorage.patternKey,
-        WindDownPattern.double.wireName,
+        WindDownPattern.twoShort.wireName,
       ),
     );
     final settings = WindDownReminderStorage(store);

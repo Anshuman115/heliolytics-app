@@ -92,7 +92,7 @@ class WindDownReminderController extends GetxController {
   final RxBool notificationsGranted = true.obs;
 
   final RxBool patternSheetOpen = false.obs;
-  final Rx<WindDownPattern> draftPattern = WindDownPattern.double.obs;
+  final Rx<WindDownPattern> draftPattern = WindDownReminderStorage.defaultPattern.obs;
 
   /// True after the pattern save landed, until the next change.
   final RxBool saved = false.obs;
@@ -267,7 +267,7 @@ class WindDownReminderController extends GetxController {
   }
 
   /// The chosen pattern's steps, with the trailing off the strap needs.
-  List<int> get buzzSteps => [...pattern.value.barMs, 0];
+  List<int> get buzzSteps => [...draftPattern.value.barMs, 0];
 
   /// The test buzz plays only while the strap has a link.
   bool get canTestBuzz => strapConnected;
@@ -275,7 +275,7 @@ class WindDownReminderController extends GetxController {
   /// Plays the chosen pattern once on the strap.
   Future<void> testBuzz() async {
     if (!strapConnected) return;
-    final buzz = VibrationPattern.forBuzz(pattern.value.barMs);
+    final buzz = VibrationPattern.forBuzz(draftPattern.value.barMs);
     if (buzz == null) return;
     try {
       await _band.withLink(

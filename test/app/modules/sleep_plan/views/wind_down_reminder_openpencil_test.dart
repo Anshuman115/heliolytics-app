@@ -16,7 +16,7 @@ void main() {
   screenCaptureTests('sleep/wind-down-reminder', {
     '00-off': () => _screen(WindDownFixture.off()),
     '01-on-45-min-before-bed': () => _screen(WindDownFixture.on()),
-    '02-pattern-chosen': () => _screen(WindDownFixture.patternChosen()),
+    '06-strap-pattern': () => _screen(WindDownFixture.patternChosen()),
     '03-notification-permission-missing': () => _screen(
       WindDownFixture.blocked(),
     ),

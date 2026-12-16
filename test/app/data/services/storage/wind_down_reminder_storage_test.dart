@@ -13,7 +13,7 @@ void main() {
     expect(settings.enabled.value, isFalse);
     expect(settings.phoneBuzz.value, isTrue);
     expect(settings.strapBuzz.value, isTrue);
-    expect(settings.pattern.value, WindDownPattern.double);
+    expect(settings.pattern.value, WindDownPattern.twoShort);
   });
 
   test('every setting survives a restart', () async {
@@ -22,13 +22,13 @@ void main() {
     await first.setEnabled(true);
     await first.setPhoneBuzz(false);
     await first.setStrapBuzz(false);
-    await first.setPattern(WindDownPattern.triple);
+    await first.setPattern(WindDownPattern.oneLong);
 
     final restarted = WindDownReminderStorage(await SettingsStore.open());
     expect(restarted.enabled.value, isTrue);
     expect(restarted.phoneBuzz.value, isFalse);
     expect(restarted.strapBuzz.value, isFalse);
-    expect(restarted.pattern.value, WindDownPattern.triple);
+    expect(restarted.pattern.value, WindDownPattern.oneLong);
   });
 
   test('an unknown pattern falls back', () async {
@@ -38,7 +38,7 @@ void main() {
       }),
     );
 
-    expect(settings.pattern.value, WindDownPattern.double);
+    expect(settings.pattern.value, WindDownPattern.twoShort);
   });
 
   test('the switch is stored as a boolean the Today chip reads', () async {
@@ -54,19 +54,22 @@ void main() {
 
   test('the four patterns carry the names and bars the sheet draws', () {
     expect(WindDownPattern.values.map((pattern) => pattern.label), [
-      'Soft pulse',
-      'Double',
-      'Triple',
-      'Long',
+      'One short',
+      'Two short',
+      'Three short',
+      'One long',
     ]);
-    expect(WindDownPattern.double.barMs, [300, 200, 300]);
+    expect(WindDownPattern.twoShort.barMs, [150, 150, 150]);
     expect(WindDownPattern.values.map((pattern) => pattern.wireName), [
-      'softPulse',
-      'double',
-      'triple',
-      'long',
+      'oneShort',
+      'twoShort',
+      'threeShort',
+      'oneLong',
     ]);
-    expect(WindDownPattern.tryFromWireName('triple'), WindDownPattern.triple);
+    expect(
+      WindDownPattern.tryFromWireName('threeShort'),
+      WindDownPattern.threeShort,
+    );
     expect(WindDownPattern.tryFromWireName('morse'), isNull);
     expect(WindDownPattern.tryFromWireName(null), isNull);
   });

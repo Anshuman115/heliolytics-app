@@ -5,7 +5,7 @@ import 'package:heliolytics/app/data/services/storage/settings_store.dart';
 
 /// The wind down reminder settings kept on the phone: the switch, whether
 /// the phone and the strap buzz, and the buzz pattern. It starts off with
-/// both buzzes on and the Double pattern; the sleep screen edits it. The
+/// both buzzes on and the Two short pattern; the sleep screen edits it. The
 /// lead before lights out lives on the server's sleep plan.
 class WindDownReminderStorage extends GetxService {
   WindDownReminderStorage(this._store)
@@ -25,7 +25,7 @@ class WindDownReminderStorage extends GetxService {
   static const String patternKey = 'wind_down_reminder_pattern';
 
   /// The pattern the screen draws before the user picks one.
-  static const WindDownPattern defaultPattern = WindDownPattern.double;
+  static const WindDownPattern defaultPattern = WindDownPattern.twoShort;
 
   final RxBool _enabled;
   final RxBool _phoneBuzz;

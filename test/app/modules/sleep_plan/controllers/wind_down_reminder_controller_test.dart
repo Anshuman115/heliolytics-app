@@ -40,7 +40,7 @@ void main() {
     registerFallbackValue(MockBandLink());
     registerFallbackValue(VibrationSlot.appAlerts);
     registerFallbackValue(
-      VibrationPattern.forBuzz(WindDownPattern.double.barMs)!,
+      VibrationPattern.forBuzz(WindDownPattern.twoShort.barMs)!,
     );
   });
 
@@ -132,17 +132,17 @@ void main() {
 
     controller.openPatternSheet();
     expect(controller.pageState, WindDownPageState.patternChosen);
-    expect(controller.draftPattern.value, WindDownPattern.double);
+    expect(controller.draftPattern.value, WindDownPattern.twoShort);
 
-    controller.selectPattern(WindDownPattern.triple);
+    controller.selectPattern(WindDownPattern.threeShort);
     await controller.savePattern();
 
     expect(controller.pageState, WindDownPageState.saved);
     expect(controller.patternSheetOpen.value, isFalse);
-    expect(settings.pattern.value, WindDownPattern.triple);
+    expect(settings.pattern.value, WindDownPattern.threeShort);
     expect(
       testSettings.getString(WindDownReminderStorage.patternKey),
-      WindDownPattern.triple.wireName,
+      WindDownPattern.threeShort.wireName,
     );
       });
 
@@ -297,6 +297,8 @@ void main() {
       await body(link);
     });
     final controller = await loaded();
+    controller.openPatternSheet();
+    controller.selectPattern(WindDownPattern.oneLong);
     expect(controller.canTestBuzz, isTrue);
 
     await controller.testBuzz();
@@ -311,8 +313,16 @@ void main() {
         pattern: captureAny(named: 'pattern'),
       ),
     ).captured.single as VibrationPattern;
-    expect(played.onOffMs, [300, 200, 300, 0]);
-    expect(controller.buzzSteps, [300, 200, 300, 0]);
+    expect(played.onOffMs, [600, 0]);
+    expect(controller.buzzSteps, [600, 0]);
+  });
+
+  test('the default pattern is Two short with the strap play steps', () async {
+    final controller = await loaded();
+
+    expect(controller.pattern.value, WindDownPattern.twoShort);
+    expect(controller.pattern.value.label, 'Two short');
+    expect(controller.buzzSteps, [150, 150, 150, 0]);
   });
 
   test('the test buzz waits for a strap link', () async {
