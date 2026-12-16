@@ -319,8 +319,13 @@ class _PlanCard extends StatelessWidget {
           _PlanRow(
             icon: TdIcons.sunset,
             label: SleepPlanCopy.windDown,
-            value: controller.windDownTime ?? SleepPlanCopy.missing,
-            onTap: controller.openEditWake,
+            value: controller.windDownTime == null
+                ? SleepPlanCopy.missing
+                : SleepPlanCopy.windDownLine(
+                    controller.windDownTime!,
+                    on: controller.windDownOn,
+                  ),
+            onTap: () => Get.toNamed<void>(Routes.windDown),
             last: releaseHiddenControls,
           ),
           if (!releaseHiddenControls)

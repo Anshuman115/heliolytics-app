@@ -43,6 +43,9 @@ abstract final class SleepPlanCopy {
 
   static String tonightWake(String wake) => 'Tonight \u00b7 wake $wake';
 
+  static String windDownLine(String time, {required bool on}) =>
+      '$time \u00b7 ${on ? SleepPlanCopy.on : SleepPlanCopy.off}';
+
   static String planSaved(String wake) => 'Plan saved \u00b7 wake $wake';
 
   static String goalSaved(int minutes) =>

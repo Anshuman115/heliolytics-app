@@ -64,6 +64,7 @@ void main() {
     daily: daily,
     notes: notes,
     connectivity: connectivity ?? ConnectivityState(),
+    reminder: reminderStorage(),
     today: () => today,
   );
 
@@ -362,6 +363,26 @@ void main() {
     );
     expect(controller.editWakeOpen.value, isTrue);
     expect(controller.pageState, SleepPlanPageState.editWake);
+  });
+
+  test('the wind-down row follows the reminder switch', () async {
+    final settings = reminderStorage();
+    final controller = SleepPlanController(
+      sleep: sleep,
+      profile: profile,
+      daily: daily,
+      notes: notes,
+      connectivity: ConnectivityState(),
+      reminder: settings,
+      today: () => sleepToday,
+    );
+    await controller.load();
+
+    expect(controller.windDownOn, isFalse);
+
+    await settings.setEnabled(true);
+
+    expect(controller.windDownOn, isTrue);
   });
 
   test('offline blocks both saves before any service call', () async {

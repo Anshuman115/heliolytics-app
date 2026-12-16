@@ -18,6 +18,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/routes/release_hidden.dart';
 
 /// The sleep plan states OpenPencil draws, in priority order.
@@ -65,12 +66,14 @@ class SleepPlanController extends GetxController {
     required DailyMetricsService daily,
     required NotesService notes,
     required ConnectivityState connectivity,
+    required WindDownReminderStorage reminder,
     String Function()? today,
   }) : _sleep = sleep,
        _profile = profile,
        _daily = daily,
        _notes = notes,
        _connectivity = connectivity,
+       _reminder = reminder,
        _today = today ?? todayDayKey;
 
   /// The row's hand note slot.
@@ -90,6 +93,7 @@ class SleepPlanController extends GetxController {
   final DailyMetricsService _daily;
   final NotesService _notes;
   final ConnectivityState _connectivity;
+  final WindDownReminderStorage _reminder;
   final String Function() _today;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
@@ -214,6 +218,9 @@ class SleepPlanController extends GetxController {
 
   /// The clock time the wind down starts, lights out minus the plan lead.
   String? get windDownTime => plan.value?.windDownTime;
+
+  /// Whether the wind-down reminder switch is on.
+  bool get windDownOn => _reminder.enabled.value;
 
   /// The need the plan uses: its own copy, else the profile's.
   int? get needMin => plan.value?.sleepNeedMin ?? profile.value?.sleepNeedMin;

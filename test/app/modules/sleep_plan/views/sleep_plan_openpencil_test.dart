@@ -22,5 +22,6 @@ void main() {
     '05-saved': () => _screen(SleepPlanFixture.saved()),
     '06-loading': () => _screen(SleepPlanFixture.loading()),
     '07-offline': () => _screen(SleepPlanFixture.offline()),
+    '09-wind-down-entry': () => _screen(SleepPlanFixture.windDownEntry()),
   });
 }
