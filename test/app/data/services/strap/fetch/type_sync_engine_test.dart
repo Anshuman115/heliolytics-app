@@ -297,7 +297,7 @@ void main() {
       ], code: 0x05);
       expect(r.outcome, TypeFetchOutcome.badPage);
       expect(r.raw, isEmpty);
-      expect(writes.last, [0x03, 0x06]);
+      expect(writes.last, [0x03, 0x09]);
     });
 
     test('a repeated index with different bytes is a bad page', () {
@@ -399,7 +399,7 @@ void main() {
         engine.onControl(_completion([1, 2]));
         async.elapse(_window);
         expect(fetched(), isNull);
-        expect(writes.last, [0x03, 0x08]);
+        expect(writes.last, [0x03, 0x09]);
         engine.onControl(_ackReply);
         expect(writes.last, [0x01, 0x0D, ...HuamiTime.fromDateTime(since)]);
         engine.onControl(_startReply(expected: 2, start: since));
@@ -457,7 +457,7 @@ void main() {
         final e = newEngine();
         _fetch(e.engine, 0x01, since);
         async.elapse(idle);
-        expect(e.writes, [startBytes(0x01, since), [0x03, 0x32]]);
+        expect(e.writes, [startBytes(0x01, since), [0x03, 0x09]]);
         e.engine.onControl(_ackReply);
         expect(e.writes.last, startBytes(0x01, since));
       });
@@ -495,7 +495,7 @@ void main() {
         e.engine.onControl(_startReply(expected: 3, start: since));
         e.engine.onData(Uint8List.fromList([0, 1]));
         async.elapse(const Duration(seconds: 21));
-        expect(e.writes.last, [0x03, 0x32]);
+        expect(e.writes.last, [0x03, 0x09]);
         e.engine.onControl(_ackReply);
         expect(e.writes.last, startBytes(0x0D, since));
       });
@@ -631,7 +631,7 @@ void main() {
         async.elapse(const Duration(seconds: 30));
         expect(fetched()?.outcome, TypeFetchOutcome.timedOut);
         expect(e.writes.where((w) => w[0] == 0x01), hasLength(1));
-        expect(e.writes.last, [0x03, 0x32]);
+        expect(e.writes.last, [0x03, 0x09]);
       });
     });
   });
@@ -669,7 +669,7 @@ void main() {
       e.engine.onData(Uint8List.fromList([0, ...List.filled(12, 1)]));
       e.engine.onControl(_completion(List.filled(12, 1)));
       async.elapse(_window);
-      expect(e.writes.last, [0x03, 0x01]);
+      expect(e.writes.last, [0x03, 0x09]);
       return e;
     }
 
@@ -725,7 +725,7 @@ void main() {
         async.elapse(_window);
 
         expect(fetched()?.outcome, TypeFetchOutcome.complete);
-        expect(e.writes.last, [0x03, 0x01]);
+        expect(e.writes.last, [0x03, 0x09]);
         async.elapse(idle);
         expect(e.writes.where((w) => w[0] == 0x01), hasLength(1));
       });
@@ -767,7 +767,7 @@ void main() {
       expect(result.raw, isEmpty);
       expect(e.writes, [
         startBytes(0x01, since),
-        [0x03, 0x04],
+        [0x03, 0x09],
       ]);
       expect(
         e.logs,
@@ -844,7 +844,7 @@ void main() {
         expect(result.raw, hasLength(12));
         expect(result.roundSegments, hasLength(1));
         expect(e.writes.where((w) => w[0] == 0x02), hasLength(1));
-        expect(e.writes.last, [0x03, 0x04]);
+        expect(e.writes.last, [0x03, 0x09]);
       });
     });
 
@@ -978,7 +978,7 @@ void main() {
         );
         expect(e.writes.where((w) => w[0] != 0x02), [
           _startBytes(0x05, trackId),
-          [0x03, 0x01],
+          [0x03, 0x09],
           _startBytes(0x05, trackId.add(const Duration(seconds: 1))),
         ]);
         expect(
@@ -1180,7 +1180,7 @@ void main() {
       final start = [0x01, 0x0D, ...HuamiTime.fromDateTime(since)];
       expect(r.writes.where((w) => w[0] != 0x02).take(3), [
         start,
-        [0x03, 0x0D],
+        [0x03, 0x09],
         start,
       ]);
       expect(r.logs.any((l) => l.startsWith('  inflate failed')), isTrue);
@@ -1296,7 +1296,7 @@ void main() {
             '  failed exchange 1 of 3: crc mismatch got=$crc exp=${crc - 1}',
           ),
         );
-        expect(writes.last, [0x03, 0x08]);
+        expect(writes.last, [0x03, 0x09]);
         engine.onControl(_ackReply);
         expect(writes.last, [0x01, 0x0D, ...HuamiTime.fromDateTime(since)]);
         engine.onControl(_startReply(expected: 1, start: since));
@@ -1465,7 +1465,7 @@ void main() {
         expect(result.roundStart, isNull);
         expect(writes, [
           [0x01, code, ...HuamiTime.fromDateTime(since)],
-          [0x03, 0x01],
+          [0x03, 0x09],
         ]);
       },
     );
@@ -1962,7 +1962,7 @@ void main() {
             '  bad page: START size 4 does not divide payload 6',
           ),
         );
-        expect(writes.last, [0x03, 0x0E]);
+        expect(writes.last, [0x03, 0x09]);
       });
     });
 

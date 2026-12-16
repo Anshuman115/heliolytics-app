@@ -15,20 +15,15 @@ const Set<int> startSizeExemptTypes = {60, 80, 84, 0x0D};
 
 /// Huami activity-fetch over plaintext GATT (control 0x0004, data 0x0005).
 /// Protocol: [0x01,type]+HuamiTime → meta reply [0x10,0x01,status,expected,date]
-/// → [0x02] fetch → data on 0x0005 [counter,payload..] → [0x03,resultCode]
-/// close.
+/// → [0x02] fetch → data on 0x0005 [counter,payload..] → [0x03,0x09] close.
 class TypeSyncEngine {
   static const int _response = 0x10;
   static const int _cmdStartDate = 0x01;
   static const int _cmdFetchData = 0x02;
   static const int _cmdAck = 0x03;
-  static const int _resultSuccess = 0x01;
-  static const int _resultOtherFailure = 0x04;
-  static const int _resultIndexError = 0x06;
-  static const int _resultCrcMismatch = 0x08;
-  static const int _resultDecompressFailed = 0x0D;
-  static const int _resultSizeMismatch = 0x0E;
-  static const int _resultTimeout = 0x32;
+
+  /// Always 0x09: keeps the data on the strap (owner rule: never delete strap data); the reference's result code 1 may let the strap drop sent history.
+  static const int _ackKeep = 0x09;
 
   /// Fixed window after the completion reply in which the next expected
   /// packets may still arrive. A receiver policy, not a strap guarantee.
@@ -118,7 +113,7 @@ class TypeSyncEngine {
         job.cancelTimers();
         if (_job == job) _job = null;
         Future.sync(
-          () => writeControl([_cmdAck, _resultTimeout]),
+          () => writeControl([_cmdAck, _ackKeep]),
         ).catchError((Object e) => log?.call('  timeout ack failed: $e'));
         return job.result(TypeFetchOutcome.timedOut);
       },
@@ -149,11 +144,7 @@ class TypeSyncEngine {
   void _closeWith(_FetchJob job, TypeFetchOutcome outcome) {
     job.cancelTimers();
     job.phase = _Phase.closing;
-    _write(
-      job,
-      [_cmdAck, job.resultCode],
-      onWritten: () => _complete(outcome),
-    );
+    _write(job, [_cmdAck, _ackKeep], onWritten: () => _complete(outcome));
   }
 
   void _startRound() {
@@ -177,7 +168,6 @@ class TypeSyncEngine {
     job.badPage = null;
     job.completionStatus = 0;
     job.compressed = false;
-    job.resultCode = _resultSuccess;
     job.retrying = retry;
     job.phase = _Phase.starting;
     _armIdle(job);
@@ -195,7 +185,6 @@ class TypeSyncEngine {
 
   void _onIdle(_FetchJob job) {
     if (_job != job) return;
-    job.resultCode = _resultTimeout;
     _failExchange(
       job,
       job.phase == _Phase.starting
@@ -204,13 +193,10 @@ class TypeSyncEngine {
     );
   }
 
-  /// Closes a failed exchange with its `03 resultCode`, then re-requests the
-  /// same cursor while the type's failure budget lasts, else ends as badPage.
+  /// Closes a failed exchange with ACK 03 09, then re-requests the same
+  /// cursor while the type's failure budget lasts, else ends as badPage.
   void _failExchange(_FetchJob job, String reason) {
     job.cancelTimers();
-    if (job.resultCode == _resultSuccess) {
-      job.resultCode = _resultOtherFailure;
-    }
     job.failures++;
     final budget =
         strapRecordType(job.code)?.failedExchangeBudget ??
@@ -261,7 +247,6 @@ class TypeSyncEngine {
           log?.call(
             "The strap is in fast-charge mode. Sync again once it's off.",
           );
-          job.resultCode = _resultOtherFailure;
           _closeWith(job, TypeFetchOutcome.fastCharge);
           return;
         }
@@ -295,7 +280,6 @@ class TypeSyncEngine {
           '  cyclic page suspected (header '
           '${roundStart.toIso8601String()} <= ${previous.toIso8601String()})',
         );
-        job.resultCode = _resultOtherFailure;
         _closeWith(job, TypeFetchOutcome.cyclic);
         return;
       }
@@ -350,7 +334,6 @@ class TypeSyncEngine {
       job.badPage = previous != null && index == previous[0]
           ? 'changed repeat of packet $index'
           : 'index got=$index exp=${job.nextIndex}';
-      job.resultCode = _resultIndexError;
       log?.call('  bad page: ${job.badPage}');
       return;
     }
@@ -368,16 +351,12 @@ class TypeSyncEngine {
             ? null
             : 'completion status 0x${status.toRadixString(16)}');
     if (problem != null) {
-      if (job.badPage == null) job.resultCode = _resultOtherFailure;
       _failExchange(job, problem);
       return;
     }
     final wire = job.data.toBytes();
     final crcProblem = _crcProblem(job, wire);
     if (crcProblem != null) {
-      job.resultCode = crcProblem.startsWith('crc mismatch')
-          ? _resultCrcMismatch
-          : _resultOtherFailure;
       _failExchange(job, crcProblem);
       return;
     }
@@ -387,7 +366,6 @@ class TypeSyncEngine {
         page = Uint8List.fromList(ZLibDecoder().convert(wire));
       } on FormatException catch (e) {
         log?.call('  inflate failed: $e');
-        job.resultCode = _resultDecompressFailed;
         _failExchange(job, 'inflate failed');
         return;
       }
@@ -395,7 +373,6 @@ class TypeSyncEngine {
     final sizeProblem = _sizeProblem(job, page);
     if (sizeProblem != null) {
       log?.call('  bad page: $sizeProblem');
-      job.resultCode = _resultSizeMismatch;
       _closeWith(job, TypeFetchOutcome.badPage);
       return;
     }
@@ -503,10 +480,9 @@ class TypeSyncEngine {
     _closeWith(job, TypeFetchOutcome.complete);
   }
 
-  /// Writes the close with this exchange's result code, then sends the next
-  /// START once the strap's reply to the close arrives or after
-  /// [_ackReplyTimeout]. The reply is optional: the START goes out on timeout
-  /// too.
+  /// Writes ACK 03 09, then sends the next START once the strap's reply to the
+  /// ACK arrives or after [_ackReplyTimeout]. The reply is optional: the
+  /// START goes out on timeout too.
   void _ackThenStart(_FetchJob job, {bool retry = false}) {
     job.pendingRetry = retry;
     job.phase = _Phase.waitingAck;
@@ -516,7 +492,7 @@ class TypeSyncEngine {
       log?.call('  ack reply timed out');
       _sendNext(job);
     });
-    _write(job, [_cmdAck, job.resultCode]);
+    _write(job, [_cmdAck, _ackKeep]);
   }
 
   /// Sends the START held back by the ACK wait.
@@ -638,9 +614,6 @@ class _FetchJob {
 
   /// Header time of the latest accepted page, used by the cyclic check.
   DateTime? lastAcceptedHeader;
-
-  /// Result code sent with the current exchange's close (`03 resultCode`).
-  int resultCode = TypeSyncEngine._resultSuccess;
 
   /// Whether this page's START reply flagged its bytes as zlib.
   bool compressed = false;
