@@ -117,9 +117,10 @@ class LiveDistanceMapCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final zone = controller.bpm == null
+    final liveBpm = controller.liveBpm;
+    final zone = liveBpm == null
         ? null
-        : LiveDistanceCopy.zoneChip(controller.bpm!, controller.zone);
+        : LiveDistanceCopy.zoneChip(liveBpm, controller.zone);
     return ClipRRect(
       borderRadius: BorderRadius.circular(TdSize.rCard),
       child: SizedBox(

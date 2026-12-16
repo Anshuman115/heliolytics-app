@@ -164,8 +164,9 @@ class LiveGlanceController extends GetxController {
     return _recorder.paceFor(steps: _recorder.needsSteps);
   }
 
-  /// The newest strap heart rate, or null before a reading arrives.
-  int? get bpm => live.value.bpm;
+  /// The strap heart rate while it is live, or null before a reading arrives
+  /// and once the newest one has aged.
+  int? get bpm => live.value.isLive ? live.value.bpm : null;
 
   int? get avgBpm => _recorder.current?.avgBpm;
 

@@ -620,21 +620,24 @@ void main() {
       await controller.start();
     });
 
-    test('distance steps by 250 metres and clamps to the OpenPencil window', () async {
-      final controller = await _loaded(
-        ReadyHarness(storedSetup: _setupFor('run')),
-      );
+    test(
+      'distance steps by 250 metres and clamps to the OpenPencil window',
+      () async {
+        final controller = await _loaded(
+          ReadyHarness(storedSetup: _setupFor('run')),
+        );
 
-      controller.stepDistance(1);
-      expect(controller.distanceM, 5250);
-      controller.stepDistance(-1);
-      expect(controller.distanceM, 5000);
+        controller.stepDistance(1);
+        expect(controller.distanceM, 5250);
+        controller.stepDistance(-1);
+        expect(controller.distanceM, 5000);
 
-      controller.stepDistance(-100);
-      expect(controller.distanceM, ReadyController.distanceMinM);
-      controller.stepDistance(1000);
-      expect(controller.distanceM, ReadyController.distanceMaxM);
-    });
+        controller.stepDistance(-100);
+        expect(controller.distanceM, ReadyController.distanceMinM);
+        controller.stepDistance(1000);
+        expect(controller.distanceM, ReadyController.distanceMaxM);
+      },
+    );
 
     test('time and mind steps move in five minutes', () async {
       final rowing = await _loaded(
@@ -686,11 +689,10 @@ void main() {
         ),
       );
 
-      expect(controller.maxHr, 196);
-      expect(controller.zoneRange(1), (low: 98, high: 117));
-      expect(controller.zoneRange(2), (low: 118, high: 137));
-      expect(controller.zoneRange(3), (low: 138, high: 157));
-      expect(controller.zoneRange(5), (low: 177, high: 177));
+      expect(controller.zoneRange(1), (low: 96, high: 114));
+      expect(controller.zoneRange(2), (low: 115, high: 133));
+      expect(controller.zoneRange(3), (low: 134, high: 152));
+      expect(controller.zoneRange(5), (low: 172, high: 172));
     });
 
     test('a profile without an age falls back to 190', () async {
@@ -698,14 +700,20 @@ void main() {
         ReadyHarness(profile: const UserProfileDetails()),
       );
 
-      expect(controller.maxHr, 190);
       expect(controller.zoneRange(1), (low: 95, high: 113));
     });
 
     test('a failed profile read falls back to 190', () async {
       final controller = await _loaded(ReadyHarness(profileFail: true));
 
-      expect(controller.maxHr, 190);
+      expect(controller.zoneRange(1), (low: 95, high: 113));
+    });
+
+    test('the zone ranges are unresolved before the maximum is read', () {
+      final harness = ReadyHarness();
+      final controller = harness.controller();
+
+      expect(controller.zoneRange(1), isNull);
     });
 
     test('interval steppers use OpenPencil step sizes', () async {

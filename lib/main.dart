@@ -103,6 +103,7 @@ import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/app/data/services/workouts/sport_history_storage.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
@@ -166,8 +167,12 @@ Future<void> main() async {
     BandAlertsService(
       band: band,
       prefs: BandAlertsPrefsStorage(settings),
-      appPatterns: BandAlertsAppPatterns(BandAlertsAppPatternsStorage(settings)),
-      callPattern: BandAlertsCallPattern(BandAlertsCallPatternStorage(settings)),
+      appPatterns: BandAlertsAppPatterns(
+        BandAlertsAppPatternsStorage(settings),
+      ),
+      callPattern: BandAlertsCallPattern(
+        BandAlertsCallPatternStorage(settings),
+      ),
     ),
     permanent: true,
   );
@@ -284,12 +289,23 @@ Future<void> main() async {
     permanent: true,
   );
   Get.put(WorkoutSessionService(apiConfig), permanent: true);
-  Get.put(
-    WorkoutRecorderService(uploader: Get.find<WorkoutSessionService>()),
-    permanent: true,
-  );
   final profileService = Get.put(
     ProfileService(apiConfig, phone: userProfile),
+    permanent: true,
+  );
+  final hrZones = Get.put(
+    HrZonesService(
+      api: Get.find<ApiService>(),
+      profile: profileService,
+      settings: settings,
+    ),
+    permanent: true,
+  );
+  Get.put(
+    WorkoutRecorderService(
+      uploader: Get.find<WorkoutSessionService>(),
+      hrZones: hrZones,
+    ),
     permanent: true,
   );
   // A profile saved in setup before the server was reachable never reached

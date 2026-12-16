@@ -4,10 +4,12 @@ import 'package:get/get.dart';
 import 'package:synchronized/synchronized.dart';
 
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_recording_seed.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_session_service.dart';
 
 /// The phone values a live workout shows: the session the phone uploads plus
@@ -15,6 +17,7 @@ import 'package:heliolytics/app/data/services/workouts/workout_session_service.d
 class WorkoutRecording {
   const WorkoutRecording({
     required this.session,
+    required this.zones,
     required this.gpsAccuracyM,
     required this.findingGps,
     required this.autoPauseAfter,
@@ -31,6 +34,11 @@ class WorkoutRecording {
   });
 
   final WorkoutSession session;
+
+  /// The maximum heart rate, zone starts and revision the workout started
+  /// with. They stay the same for the whole workout, whatever the profile
+  /// does meanwhile.
+  final HrZoneProfile zones;
 
   /// The latest GPS fix's accuracy in metres; null while finding a fix.
   final int? gpsAccuracyM;
@@ -69,6 +77,7 @@ class WorkoutRecording {
 
   WorkoutRecording copyWith({WorkoutSession? session}) => WorkoutRecording(
     session: session ?? this.session,
+    zones: zones,
     gpsAccuracyM: gpsAccuracyM,
     findingGps: findingGps,
     autoPauseAfter: autoPauseAfter,
@@ -95,9 +104,11 @@ class WorkoutRecording {
 class WorkoutRecorderService extends GetxService {
   WorkoutRecorderService({
     required WorkoutSessionService uploader,
+    required HrZonesService hrZones,
     FixtureStore? fixtures,
     DateTime Function()? now,
   }) : _uploader = uploader,
+       _hrZones = hrZones,
        _fixtures = fixtures ?? FixtureStore(),
        _now = now ?? DateTime.now;
 
@@ -109,6 +120,7 @@ class WorkoutRecorderService extends GetxService {
   static const int weakAccuracyM = 25;
 
   final WorkoutSessionService _uploader;
+  final HrZonesService _hrZones;
   final FixtureStore _fixtures;
   final DateTime Function() _now;
 
@@ -186,6 +198,7 @@ class WorkoutRecorderService extends GetxService {
   /// Starts a workout for [sportId] from the fixture snapshot.
   Future<WorkoutRecording> start(String sportId) async {
     await load();
+    final zones = await _hrZones.resolve();
     stillDismissed.value = false;
     notSaved.value = false;
     final seed = _seed!;
@@ -213,6 +226,7 @@ class WorkoutRecorderService extends GetxService {
     );
     final value = WorkoutRecording(
       session: session,
+      zones: zones,
       gpsAccuracyM: accuracy,
       findingGps: finding,
       autoPauseAfter: Duration(seconds: seed.autoPauseAfterSec),

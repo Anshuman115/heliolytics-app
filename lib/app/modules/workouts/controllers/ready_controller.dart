@@ -6,7 +6,6 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
-import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
@@ -14,7 +13,7 @@ import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
-import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
@@ -89,7 +88,7 @@ class ReadyController extends GetxController {
     required LiveHrService liveHr,
     required BandSessionService band,
     required ConnectivityState connectivity,
-    required ProfileService profile,
+    required HrZonesService hrZones,
     DateTime Function()? now,
     Future<bool> Function()? locationAllowed,
     Future<bool> Function()? requestLocationPermission,
@@ -100,7 +99,7 @@ class ReadyController extends GetxController {
        _liveHr = liveHr,
        _band = band,
        _connectivity = connectivity,
-       _profile = profile,
+       _hrZones = hrZones,
        _now = now ?? DateTime.now,
        _locationAllowed = locationAllowed ?? _defaultLocationAllowed,
        _requestLocationPermission =
@@ -173,7 +172,7 @@ class ReadyController extends GetxController {
   final LiveHrService _liveHr;
   final BandSessionService _band;
   final ConnectivityState _connectivity;
-  final ProfileService _profile;
+  final HrZonesService _hrZones;
   final DateTime Function() _now;
   final Future<bool> Function() _locationAllowed;
   final Future<bool> Function() _requestLocationPermission;
@@ -199,8 +198,6 @@ class ReadyController extends GetxController {
 
   final saveStage = ReadySaveStage.closed.obs;
   final planName = ''.obs;
-
-  int? _maxHr;
 
   Worker? _liveWorker;
   String _fromKey = '';
@@ -250,7 +247,7 @@ class ReadyController extends GetxController {
       _loadNotes(dayKey),
       _loadBattery(),
       _loadLocationPermission(),
-      _loadMaxHr(),
+      _hrZones.resolve(),
     ]);
     status.value = LoadStatus.ready;
   }
@@ -538,20 +535,15 @@ class ReadyController extends GetxController {
 
   int get zoneHigh => setup.value.zoneHigh ?? 3;
 
-  /// The estimated maximum heart rate, from the profile's age when the
-  /// profile is served, else [defaultMaxHrFallback].
-  int get maxHr => _maxHr ?? defaultMaxHrFallback;
-
-  /// The six zone lower bounds from the app's rest plus five zone model.
-  List<int> get zoneLowerBounds => hrZoneLowerBounds(maxHr);
-
-  /// The bpm range of [zone], 1 to 5. The top zone is open ended.
-  ({int low, int high}) zoneRange(int zone) {
-    final bounds = zoneLowerBounds;
+  /// The bpm range of [zone], 1 to 5, from the shared maximum; null while
+  /// the maximum is unresolved. The top zone is open ended: its [high] is
+  /// its [low].
+  ({int low, int high})? zoneRange(int zone) {
+    final model = _hrZones.current.value?.model;
+    if (model == null) return null;
     final index = zone.clamp(zoneMin, zoneMax);
-    final low = bounds[index];
-    final high = index >= zoneMax ? low : bounds[index + 1] - 1;
-    return (low: low, high: high);
+    final low = model.startBpm(index);
+    return (low: low, high: model.endBpm(index) ?? low);
   }
 
   int get intervalReps => setup.value.intervalReps ?? 6;
@@ -1124,21 +1116,6 @@ class ReadyController extends GetxController {
     if (meters == null || pace == null) return null;
     final repSec = meters / 1000 * pace;
     return (reps * (repSec + rest)).round();
-  }
-
-  Future<void> _loadMaxHr() async {
-    try {
-      final profile = await _profile.fetchProfile();
-      final birthDate = profile.birthDate;
-      if (birthDate == null) return;
-      _maxHr = maxHrFromBirthDate(birthDate, today: _now());
-    } catch (error) {
-      AppLogger.instance.log(
-        'Ready profile read failed',
-        tag: 'workouts',
-        error: error,
-      );
-    }
   }
 
   Future<void> _loadPlans() async {

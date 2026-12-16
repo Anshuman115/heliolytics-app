@@ -6,13 +6,12 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
-import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
@@ -20,6 +19,7 @@ import 'package:heliolytics/app/data/services/workouts/workout_session_service.d
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/live_distance_controller.dart';
 
+import '../../../support/hr_zones_support.dart';
 import '../../../support/memory_asset_bundle.dart';
 
 /// A clock the tests move by hand.
@@ -42,8 +42,6 @@ class MockWorkoutSetupStorage extends Mock implements WorkoutSetupStorage {}
 class MockConnectivityState extends Mock implements ConnectivityState {}
 
 class MockNotesService extends Mock implements NotesService {}
-
-class MockProfileService extends Mock implements ProfileService {}
 
 const String liveCapabilityAsset =
     'assets/fixtures/capabilities/workout-recording.json';
@@ -130,12 +128,16 @@ const List<Map<String, Object?>> _roundPeaks = [
 WorkoutRecorderService recorderFor(
   TestClock clock, {
   required WorkoutSessionService uploader,
+  HrZonesService? hrZones,
   String? fixture,
 }) {
   final source = fixture ?? recordingFixture();
   return WorkoutRecorderService(
     uploader: uploader,
-    fixtures: FixtureStore(bundle: MemoryAssetBundle({liveCapabilityAsset: source})),
+    hrZones: hrZones ?? resolvedHrZones(),
+    fixtures: FixtureStore(
+      bundle: MemoryAssetBundle({liveCapabilityAsset: source}),
+    ),
     now: () => clock.now,
   );
 }
@@ -168,7 +170,6 @@ class LiveDistanceFixture {
     required this.setupStorage,
     required this.connectivity,
     required this.notes,
-    required this.profile,
     required this.recorder,
     required this.controller,
   });
@@ -182,7 +183,6 @@ class LiveDistanceFixture {
   final MockWorkoutSetupStorage setupStorage;
   final MockConnectivityState connectivity;
   final MockNotesService notes;
-  final MockProfileService profile;
   final WorkoutRecorderService recorder;
   final LiveDistanceController controller;
 
@@ -202,7 +202,6 @@ class LiveDistanceFixture {
     final setupStorage = MockWorkoutSetupStorage();
     final connectivity = MockConnectivityState();
     final notes = MockNotesService();
-    final profile = MockProfileService();
     final time = clock ?? TestClock();
     final live = Rx<LiveHrState>(
       LiveHrState(phase: LiveHrPhase.fresh, bpm: bpm, sampledAt: time.now),
@@ -232,9 +231,6 @@ class LiveDistanceFixture {
     when(
       () => notes.fetchDay(any()),
     ).thenAnswer((_) async => dayNotes ?? livedistanceNotes());
-    when(() => profile.fetchProfile()).thenAnswer(
-      (_) async => UserProfileDetails(birthDate: DateTime.utc(1992, 6, 15)),
-    );
 
     final recorder = recorderFor(time, uploader: uploader, fixture: fixture);
     final controller = LiveDistanceController(
@@ -245,7 +241,6 @@ class LiveDistanceFixture {
       setupStorage: setupStorage,
       connectivity: connectivity,
       notes: notes,
-      profile: profile,
       now: () => time.now,
       locationAllowed: () async => locationAllowed,
       requestLocationPermission: () async => true,
@@ -261,7 +256,6 @@ class LiveDistanceFixture {
       setupStorage: setupStorage,
       connectivity: connectivity,
       notes: notes,
-      profile: profile,
       recorder: recorder,
       controller: controller,
     );

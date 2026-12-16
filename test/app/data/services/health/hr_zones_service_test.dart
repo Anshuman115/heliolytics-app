@@ -1,0 +1,247 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
+import 'package:heliolytics/app/data/models/user_profile_details.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
+import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+
+import '../../../../support/hr_zones_support.dart';
+import '../../../../support/memory_settings.dart';
+
+class _MockProfile extends Mock implements ProfileService {}
+
+final DateTime _today = DateTime.utc(2026, 12, 16);
+
+class _Harness {
+  _Harness({int? ageYears = 30, this.profileFails = false}) {
+    when(() => api.demo).thenReturn(false);
+    when(() => profile.fetchProfile()).thenAnswer((_) async {
+      if (profileFails) throw StateError('profile unavailable');
+      return UserProfileDetails(
+        birthDate: ageYears == null
+            ? null
+            : DateTime.utc(_today.year - ageYears, 1, 1),
+      );
+    });
+  }
+
+  final bool profileFails;
+  final api = MockHrZonesApi();
+  final profile = _MockProfile();
+
+  HrZonesService get service => HrZonesService(
+    api: api,
+    profile: profile,
+    settings: testSettings,
+    now: () => _today,
+  );
+
+  void serve(Map<String, dynamic> reply) => when(
+    () => api.getJsonObject(HrZonesService.path),
+  ).thenAnswer((_) async => reply);
+
+  void serveError(int status) =>
+      when(() => api.getJsonObject(HrZonesService.path)).thenThrow(
+        ApiException(
+          type: ApiFailureType.serverError,
+          path: HrZonesService.path,
+          statusCode: status,
+        ),
+      );
+}
+
+Map<String, dynamic> _served({
+  int max = 194,
+  String source = 'learned',
+  int revision = 42,
+  List<num> starts = const [50, 60, 70, 80, 90],
+}) => {
+  'maxHrBpm': max,
+  'source': source,
+  'zoneStartsPct': starts,
+  'profileRevision': revision,
+  'modelVersion': 'hr-max-v1',
+  'resolvedAt': '2026-12-15T02:00:00Z',
+};
+
+void main() {
+  group('server reply', () {
+    test(
+      'the served shape sets the maximum, source, starts and revision',
+      () async {
+        final harness = _Harness()
+          ..serve(_served(starts: [55, 65, 75, 85, 95]));
+
+        final zones = await harness.service.resolve();
+
+        expect(zones.maxHr, 194);
+        expect(zones.source, MaxHrSource.learned);
+        expect(zones.zoneStartsPct, [55, 65, 75, 85, 95]);
+        expect(zones.revision, 42);
+        expect(zones.fromServer, isTrue);
+        expect(zones.isEstimate, isFalse);
+      },
+    );
+
+    test(
+      'the old shape {maxHr, source} reads, profile meaning manual',
+      () async {
+        final harness = _Harness()..serve({'maxHr': 185, 'source': 'profile'});
+
+        final zones = await harness.service.resolve();
+
+        expect(zones.maxHr, 185);
+        expect(zones.source, MaxHrSource.manual);
+        expect(zones.zoneStartsPct, defaultZoneStartsPct);
+        expect(zones.revision, isNull);
+      },
+    );
+
+    test('invalid zone starts fall back to the defaults', () async {
+      final harness = _Harness()..serve(_served(starts: [50, 60, 60, 80, 90]));
+
+      expect(
+        (await harness.service.resolve()).zoneStartsPct,
+        defaultZoneStartsPct,
+      );
+    });
+
+    test('a reply with no maximum falls back to the phone estimate', () async {
+      final harness = _Harness()..serve({'maxHr': null, 'source': null});
+
+      final zones = await harness.service.resolve();
+
+      expect(zones.maxHr, 187);
+      expect(zones.source, MaxHrSource.age);
+      expect(zones.fromServer, isFalse);
+      expect(zones.isEstimate, isTrue);
+    });
+
+    test('an unusable maximum is not taken', () async {
+      final harness = _Harness()..serve({'maxHr': 0, 'source': 'age'});
+
+      expect((await harness.service.resolve()).source, MaxHrSource.age);
+    });
+
+    test('an older revision never replaces a newer cached one', () async {
+      final harness = _Harness()..serve(_served(max: 200, revision: 7));
+      await harness.service.resolve();
+
+      harness.serve(_served(max: 180, revision: 6));
+      final zones = await harness.service.resolve();
+
+      expect(zones.maxHr, 200);
+      expect(zones.revision, 7);
+    });
+
+    test('a newer revision replaces the cached one', () async {
+      final harness = _Harness()..serve(_served(max: 200, revision: 7));
+      await harness.service.resolve();
+
+      harness.serve(_served(max: 205, revision: 8));
+
+      expect((await harness.service.resolve()).maxHr, 205);
+    });
+  });
+
+  group('offline', () {
+    test(
+      'the cached reply stands in when the server cannot be reached',
+      () async {
+        final harness = _Harness()..serve(_served(max: 200, revision: 7));
+        await harness.service.resolve();
+
+        harness.serveError(503);
+        final zones = await harness.service.resolve();
+
+        expect(zones.maxHr, 200);
+        expect(zones.fromServer, isTrue);
+      },
+    );
+
+    test('age 30 with no server and no cache gives 187, an estimate', () async {
+      final harness = _Harness()..serveError(404);
+
+      final zones = await harness.service.resolve();
+
+      expect(zones.maxHr, 187);
+      expect(zones.source, MaxHrSource.age);
+      expect(zones.isEstimate, isTrue);
+    });
+
+    test('a manual maximum wins over age', () async {
+      final harness = _Harness()..serveError(404);
+      await testSettings.set(HrZonesService.manualKey, 185);
+
+      final zones = await harness.service.resolve();
+
+      expect(zones.maxHr, 185);
+      expect(zones.source, MaxHrSource.manual);
+      expect(zones.isEstimate, isFalse);
+    });
+
+    test('without an age the strap maximum stands in', () async {
+      final harness = _Harness(ageYears: null)..serveError(404);
+      await testSettings.set(HrZonesService.strapKey, 201);
+
+      final zones = await harness.service.resolve();
+
+      expect(zones.maxHr, 201);
+      expect(zones.source, MaxHrSource.strap);
+    });
+
+    test('a failed profile read ends at 190', () async {
+      final harness = _Harness(profileFails: true)..serveError(404);
+
+      final zones = await harness.service.resolve();
+
+      expect(zones.maxHr, 190);
+      expect(zones.source, MaxHrSource.fallback);
+    });
+
+    test('demo mode never calls the server', () async {
+      final harness = _Harness();
+      when(() => harness.api.demo).thenReturn(true);
+
+      expect((await harness.service.resolve()).maxHr, 187);
+      verifyNever(() => harness.api.getJsonObject(any()));
+    });
+  });
+
+  group('resolve', () {
+    test('publishes the result on current', () async {
+      final harness = _Harness()..serve(_served());
+      final service = harness.service;
+      expect(service.current.value, isNull);
+
+      await service.resolve();
+
+      expect(service.current.value?.maxHr, 194);
+    });
+
+    test('calls made while one is running share it', () async {
+      final harness = _Harness()..serve(_served());
+      final service = harness.service;
+
+      await Future.wait([service.resolve(), service.resolve()]);
+
+      verify(() => harness.api.getJsonObject(HrZonesService.path)).called(1);
+    });
+  });
+
+  group('HrZones', () {
+    test('round trips through json', () {
+      final zones = HrZones.fromJson(_served());
+
+      expect(
+        HrZones.fromJson(jsonDecode(jsonEncode(zones.toJson()))).maxHrBpm,
+        194,
+      );
+    });
+  });
+}

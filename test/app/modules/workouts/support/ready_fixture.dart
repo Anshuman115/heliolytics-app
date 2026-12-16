@@ -21,6 +21,9 @@ import 'package:heliolytics/app/data/services/workouts/workout_plans_service.dar
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/ready_controller.dart';
 
+import '../../../../support/hr_zones_support.dart';
+import '../../../../support/memory_settings.dart';
+
 mixin ReadyServiceLifecycle {
   final onStart = InternalFinalCallback<void>(callback: () {});
   final onDelete = InternalFinalCallback<void>(callback: () {});
@@ -288,6 +291,11 @@ class ReadyHarness {
   final liveHr = MockReadyLiveHr();
   final band = MockReadyBand();
   final readProfile = MockReadyProfile();
+  late final hrZones = offlineHrZones(
+    profile: readProfile,
+    settings: testSettings,
+    now: readyNow,
+  );
 
   WorkoutSetup? savedSetup;
   IntervalPlan? sentPlan;
@@ -302,7 +310,7 @@ class ReadyHarness {
       liveHr: liveHr,
       band: band,
       connectivity: connectivity,
-      profile: readProfile,
+      hrZones: hrZones,
       now: () => now ?? readyNow(),
       locationAllowed: () async => locationAllowed,
       requestLocationPermission: () async => locationAfterRequest,

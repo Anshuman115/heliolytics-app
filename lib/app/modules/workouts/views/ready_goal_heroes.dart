@@ -191,10 +191,11 @@ class ReadyZoneHero extends StatelessWidget {
             ],
           ),
         ),
-        ReadyHeroLine(
-          icon: TdIcons.heart,
-          text: ReadyCopy.keepBpm(lowRange.low, highRange.high),
-        ),
+        if (lowRange != null && highRange != null)
+          ReadyHeroLine(
+            icon: TdIcons.heart,
+            text: ReadyCopy.keepBpm(lowRange.low, highRange.high),
+          ),
         const ReadyHeroLine(icon: TdIcons.vibrate, text: ReadyCopy.buzzDrift),
       ],
     );
@@ -238,7 +239,7 @@ class _ZoneTile extends StatelessWidget {
 
   final int zone;
   final bool selected;
-  final ({int low, int high}) range;
+  final ({int low, int high})? range;
 
   @override
   Widget build(BuildContext context) {
@@ -266,16 +267,17 @@ class _ZoneTile extends StatelessWidget {
               height: 19 / TdSize.fsBodyLg,
             ),
           ),
-          Text(
-            ReadyCopy.zoneRange(range.low, range.high, open: zone == 5),
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsXs,
-              fontWeight: TdWeight.fwRegular,
-              color: sub,
-              height: 13 / TdSize.fsXs,
+          if (range != null)
+            Text(
+              ReadyCopy.zoneRange(range!.low, range!.high, open: zone == 5),
+              style: TextStyle(
+                fontFamily: TdFont.fontSans,
+                fontSize: TdSize.fsXs,
+                fontWeight: TdWeight.fwRegular,
+                color: sub,
+                height: 13 / TdSize.fsXs,
+              ),
             ),
-          ),
         ],
       ),
     );

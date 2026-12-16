@@ -7,14 +7,12 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/core/utils/distance_progress.dart';
-import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
-import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
@@ -64,7 +62,6 @@ class LiveDistanceController extends GetxController {
     required WorkoutSetupStorage setupStorage,
     required ConnectivityState connectivity,
     required NotesService notes,
-    required ProfileService profile,
     DateTime Function()? now,
     Future<bool> Function()? locationAllowed,
     Future<bool> Function()? requestLocationPermission,
@@ -74,7 +71,6 @@ class LiveDistanceController extends GetxController {
        _setupStorage = setupStorage,
        _connectivity = connectivity,
        _notes = notes,
-       _profile = profile,
        _now = now ?? DateTime.now,
        _locationAllowed = locationAllowed ?? _defaultLocationAllowed,
        _requestLocationPermission =
@@ -99,7 +95,6 @@ class LiveDistanceController extends GetxController {
   final WorkoutSetupStorage _setupStorage;
   final ConnectivityState _connectivity;
   final NotesService _notes;
-  final ProfileService _profile;
   final DateTime Function() _now;
   final Future<bool> Function() _locationAllowed;
   final Future<bool> Function() _requestLocationPermission;
@@ -119,7 +114,6 @@ class LiveDistanceController extends GetxController {
 
   Worker? _liveWorker;
   DateTime? _holdStartedAt;
-  int? _maxHr;
   int? _bpmBeforePause;
 
   @override
@@ -169,7 +163,6 @@ class LiveDistanceController extends GetxController {
     await Future.wait<void>([
       _loadBattery(),
       _loadLocationPermission(),
-      _loadMaxHr(),
       _loadNotes(),
       _recorder.push(),
     ]);
@@ -240,28 +233,13 @@ class LiveDistanceController extends GetxController {
   /// The newest strap heart rate, kept after it ages.
   int? get bpm => live.value.bpm;
 
-  /// The estimated maximum heart rate, from the profile's age when the
-  /// profile is served, else [defaultMaxHrFallback].
-  int get maxHr => _maxHr ?? defaultMaxHrFallback;
+  /// The strap heart rate while it is live; null once the newest sample has
+  /// aged, so the zone chip clears instead of showing an old reading.
+  int? get liveBpm => live.value.isLive ? live.value.bpm : null;
 
-  /// The six zone lower bounds from the app's rest plus five zone model.
-  List<int> get zoneLowerBounds => hrZoneLowerBounds(maxHr);
-
-  /// The zone the newest heart rate sits in; null without a reading.
-  int? get zone {
-    final value = bpm;
-    return value == null ? null : hrZoneFor(value, zoneLowerBounds);
-  }
-
-  /// The bpm range of [zone], 1 to 5. The top zone is open ended.
-  ({int low, int high})? get zoneRange {
-    final index = zone;
-    if (index == null) return null;
-    final bounds = zoneLowerBounds;
-    final low = bounds[index];
-    final high = index >= 5 ? low : bounds[index + 1] - 1;
-    return (low: low, high: high);
-  }
+  /// The zone [liveBpm] sits in, 1 to 5, against the maximum and zone starts
+  /// the workout started with; null without a live reading.
+  int? get zone => _recorder.current?.zones.model.liveZoneOf(liveBpm);
 
   int? get gpsAccuracyM => _recorder.current?.gpsAccuracyM;
 
@@ -504,21 +482,6 @@ class LiveDistanceController extends GetxController {
         error: error,
       );
       locationGranted.value = false;
-    }
-  }
-
-  Future<void> _loadMaxHr() async {
-    try {
-      final profile = await _profile.fetchProfile();
-      final birthDate = profile.birthDate;
-      if (birthDate == null) return;
-      _maxHr = maxHrFromBirthDate(birthDate, today: _now());
-    } catch (error) {
-      AppLogger.instance.log(
-        'Live workout profile read failed',
-        tag: 'workouts',
-        error: error,
-      );
     }
   }
 

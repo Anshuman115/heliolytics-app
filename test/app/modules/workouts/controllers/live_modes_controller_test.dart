@@ -113,9 +113,7 @@ void main() {
         expect(controller.zoneMinutes, [1, 3, 12, 7, 2]);
         expect(controller.exercise, 'Bench press');
         expect(controller.batteryPercent.value, 84);
-        expect(controller.maxHr, 186);
         expect(controller.zone, 4);
-        expect(controller.zoneRange, (low: 150, high: 167));
         expect(controller.note, 'steady');
         verify(() => harness.uploader.upsert(any(), any())).called(1);
         verify(() => harness.liveHr.startMonitoring()).called(1);
@@ -147,7 +145,6 @@ void main() {
         band: harness.band,
         setupStorage: harness.setupStorage,
         notes: harness.notes,
-        profile: harness.profile,
         now: () => harness.clock.now,
       );
       await reopened.load();
@@ -413,6 +410,14 @@ void main() {
       expect(controller.note, 'fills in later');
       expect(controller.bpm, isNull);
       expect(controller.zone, isNull);
+    });
+
+    test('a stale heart rate keeps its number but shows no zone', () async {
+      final harness = await _loaded(phase: LiveHrPhase.stale);
+
+      expect(harness.controller.bpm, 152);
+      expect(harness.controller.liveBpm, isNull);
+      expect(harness.controller.zone, isNull);
     });
 
     test('a stale strap shows the strap frame', () async {

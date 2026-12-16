@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/services/storage/update_check_storage.dart'
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/modules/updates/controllers/updates_controller.dart';
 
+import '../../../support/hr_zones_support.dart';
 import '../../../support/memory_settings.dart';
 
 class MockReleaseService extends Mock implements ReleaseService {}
@@ -66,6 +67,7 @@ WorkoutRecording runningRecording() => WorkoutRecording(
     state: WorkoutSessionState.recording,
     startedAt: DateTime.utc(2026, 12, 12, 6),
   ),
+  zones: testHrZoneProfile,
   gpsAccuracyM: 4,
   findingGps: false,
   autoPauseAfter: const Duration(minutes: 8),

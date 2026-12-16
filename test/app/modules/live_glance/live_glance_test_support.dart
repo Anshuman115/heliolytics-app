@@ -9,6 +9,8 @@ import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
 
+import '../../../support/hr_zones_support.dart';
+
 class MockWorkoutRecorderService extends Mock
     implements WorkoutRecorderService {}
 
@@ -81,6 +83,7 @@ WorkoutRecording glanceRecording({
       elapsedSec: elapsedSec,
       pauses: pauses,
     ),
+    zones: testHrZoneProfile,
     gpsAccuracyM: gpsAccuracyM,
     findingGps: findingGps,
     autoPauseAfter: const Duration(seconds: 480),

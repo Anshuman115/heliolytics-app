@@ -16,6 +16,7 @@ import 'package:heliolytics/app/modules/live_glance/views/live_glance_capsule.da
 import 'package:heliolytics/app/modules/live_glance/views/live_glance_copy.dart';
 
 import '../../../../support/getx_test_helpers.dart';
+import '../../../../support/hr_zones_support.dart';
 import '../../workouts/live_distance_test_support.dart' as live_support;
 import '../live_glance_test_support.dart';
 
@@ -163,6 +164,7 @@ void main() {
     final now = DateTime.utc(2026, 12, 11, 9);
     final recorder = WorkoutRecorderService(
       uploader: uploader,
+      hrZones: resolvedHrZones(),
       fixtures: FixtureStore(bundle: live_support.bundledCapability()),
       now: () => now,
     );

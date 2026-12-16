@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:heliolytics/app/core/utils/hr_zones.dart';
+import 'package:heliolytics/app/data/models/hr_zones.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 
 import '../../../modules/workouts/live_distance_test_support.dart';
+import '../../../../support/hr_zones_support.dart';
 import '../../../../support/memory_asset_bundle.dart';
 
 WorkoutRecorderService _recorder(
@@ -16,6 +19,7 @@ WorkoutRecorderService _recorder(
   MockWorkoutSessionService? uploader,
 }) => WorkoutRecorderService(
   uploader: uploader ?? acceptingUploader(),
+  hrZones: resolvedHrZones(),
   fixtures: FixtureStore(
     bundle: fixture == null
         ? bundledCapability()
@@ -168,11 +172,71 @@ void main() {
     test('throws when the capability fixture is missing', () async {
       final service = WorkoutRecorderService(
         uploader: acceptingUploader(),
+        hrZones: resolvedHrZones(),
         fixtures: FixtureStore(bundle: MemoryAssetBundle({})),
         now: () => DateTime.utc(2026, 12, 11, 9),
       );
 
       await expectLater(service.start('run'), throwsA(anything));
+    });
+  });
+
+  group('zones', () {
+    test('a workout keeps the maximum and starts it began with', () async {
+      final clock = TestClock();
+      final provider = resolvedHrZones(
+        const HrZoneProfile(
+          maxHr: 185,
+          source: MaxHrSource.manual,
+          revision: 3,
+          fromServer: true,
+        ),
+      );
+      final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
+        hrZones: provider,
+        fixtures: FixtureStore(bundle: bundledCapability()),
+        now: () => clock.now,
+      );
+
+      final started = await service.start('run');
+      when(provider.resolve).thenAnswer(
+        (_) async => const HrZoneProfile(
+          maxHr: 200,
+          source: MaxHrSource.manual,
+          revision: 4,
+          fromServer: true,
+        ),
+      );
+      await service.lap();
+      await service.pause();
+      await service.resume();
+
+      expect(started.zones.maxHr, 185);
+      expect(service.current?.zones.maxHr, 185);
+      expect(service.current?.zones.revision, 3);
+      verify(provider.resolve).called(1);
+    });
+
+    test('the next workout takes the changed profile', () async {
+      final clock = TestClock();
+      final provider = resolvedHrZones();
+      final service = WorkoutRecorderService(
+        uploader: acceptingUploader(),
+        hrZones: provider,
+        fixtures: FixtureStore(bundle: bundledCapability()),
+        now: () => clock.now,
+      );
+      await service.start('run');
+      await service.stop();
+      when(provider.resolve).thenAnswer(
+        (_) async =>
+            const HrZoneProfile(maxHr: 200, source: MaxHrSource.manual),
+      );
+
+      final next = await service.start('run');
+
+      expect(next.zones.maxHr, 200);
     });
   });
 

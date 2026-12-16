@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
-import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -76,10 +75,23 @@ void main() {
       final harness = await _loaded();
       final controller = harness.controller;
 
-      expect(controller.maxHr, 186);
-      expect(controller.zoneLowerBounds, hrZoneLowerBounds(186));
       expect(controller.zone, 4);
-      expect(controller.zoneRange, (low: 150, high: 167));
+    });
+
+    test('a heart rate that is no longer live shows no zone', () async {
+      final harness = await _loaded();
+      expect(harness.controller.zone, 4);
+      expect(harness.controller.liveBpm, 152);
+
+      harness.controller.live.value = LiveHrState(
+        phase: LiveHrPhase.stale,
+        bpm: 152,
+        sampledAt: harness.clock.now,
+      );
+
+      expect(harness.controller.bpm, 152);
+      expect(harness.controller.liveBpm, isNull);
+      expect(harness.controller.zone, isNull);
     });
 
     test('uploads the started workout', () async {
@@ -129,17 +141,6 @@ void main() {
       expect(harness.controller.state, LiveDistanceState.recording);
     });
 
-    test('keeps the screen ready when the profile fails', () async {
-      final harness = LiveDistanceFixture.create();
-      when(
-        () => harness.profile.fetchProfile(),
-      ).thenThrow(Exception('profile'));
-      await harness.controller.load();
-
-      expect(harness.controller.status.value, LoadStatus.ready);
-      expect(harness.controller.maxHr, defaultMaxHrFallback);
-    });
-
     test('fails the screen when the recording source cannot start', () async {
       final harness = LiveDistanceFixture.create(fixture: 'not json');
       await harness.controller.load();
@@ -167,7 +168,6 @@ void main() {
         setupStorage: harness.setupStorage,
         connectivity: harness.connectivity,
         notes: harness.notes,
-        profile: harness.profile,
         now: () => harness.clock.now,
         locationAllowed: () async => true,
         requestLocationPermission: () async => true,
