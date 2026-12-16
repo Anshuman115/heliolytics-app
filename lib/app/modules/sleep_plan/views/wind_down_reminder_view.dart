@@ -60,7 +60,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        const _Header(),
+        const TdBackBar(title: WindDownCopy.title),
         _Hero(
           state: state,
           buzz: buzz,
@@ -117,49 +117,6 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
     WindDownPageState.strapDisconnected => WindDownCopy.noteDisconnected,
     _ => controller.note,
   };
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          TdSize.sp2,
-          TdSize.sp4,
-          TdSize.sp2,
-          TdSize.sp2,
-        ),
-        child: Row(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: Get.back,
-              child: Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: td.card,
-                  borderRadius: BorderRadius.circular(TdSize.rButton),
-                ),
-                child: Icon(TdIcons.chevronLeft, size: 18, color: td.ink),
-              ),
-            ),
-            const SizedBox(width: TdSize.sp10),
-            Text(
-              WindDownCopy.title,
-              style: _sans(size: TdSize.fsTitle, weight: TdWeight.fwBold),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _Hero extends StatelessWidget {

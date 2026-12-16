@@ -35,7 +35,19 @@ class BandAlertsView extends GetView<BandAlertsController> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp10,
                 children: [
-                  _BackBar(controller: controller),
+                  TdBackBar(
+                    title: BandAlertsCopy.title,
+                    actions: [
+                      const TdIconButton(icon: TdIcons.bell),
+                      TdIconButton(
+                        icon: TdIcons.slidersHorizontal,
+                        size: 32,
+                        iconSize: 16,
+                        onPressed: () =>
+                            Get.toNamed<void>(Routes.phoneAlertOptions),
+                      ),
+                    ],
+                  ),
                   if (state == BandAlertsPageState.disconnected)
                     _LostBanner(controller: controller),
                   _Hero(controller: controller, state: state),
@@ -87,56 +99,6 @@ class BandAlertsView extends GetView<BandAlertsController> {
       ],
     ),
   };
-}
-
-/// The back bar with the bell and the alert options entry OpenPencil draws.
-class _BackBar extends StatelessWidget {
-  const _BackBar({required this.controller});
-
-  final BandAlertsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              BandAlertsCopy.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-          const TdIconButton(icon: TdIcons.bell),
-          TdIconButton(
-            icon: TdIcons.slidersHorizontal,
-            size: 32,
-            iconSize: 16,
-            onPressed: () => Get.toNamed<void>(Routes.phoneAlertOptions),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// The disconnected banner: the Strap out of reach problem strip.

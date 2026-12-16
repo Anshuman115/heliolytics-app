@@ -34,7 +34,33 @@ class RecoveryView extends GetView<RecoveryController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            _BackBar(title: _title, dayKey: controller.dayKey),
+            TdBackBar(
+              title: _title,
+              actions: [
+                TdIconButton(icon: TdIcons.calendar, onPressed: () {}),
+                TdIconButton(icon: TdIcons.info, onPressed: () {}),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Get.toNamed<void>(
+                    Routes.recoveryContributors(controller.dayKey),
+                  ),
+                  child: Container(
+                    width: TdSize.sp32,
+                    height: TdSize.sp32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: context.td.card,
+                      borderRadius: BorderRadius.circular(TdSize.rXl),
+                    ),
+                    child: Icon(
+                      TdIcons.listFilter,
+                      size: TdSize.sp16,
+                      color: context.td.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             ..._body(context, controller),
           ],
         ),
@@ -171,62 +197,6 @@ TextStyle _sans({
   letterSpacing: letterSpacing,
   height: height,
 );
-
-/// The page title bar: back, the screen name, and this day's entries.
-class _BackBar extends StatelessWidget {
-  const _BackBar({required this.title, required this.dayKey});
-
-  final String title;
-  final String dayKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: () => Get.back()),
-          const SizedBox(width: TdSize.sp10),
-          Expanded(
-            child: Text(
-              title,
-              style: _sans(
-                size: TdSize.fsTitle,
-                weight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ),
-          TdIconButton(icon: TdIcons.calendar, onPressed: () {}),
-          const SizedBox(width: TdSize.sp10),
-          TdIconButton(icon: TdIcons.info, onPressed: () {}),
-          const SizedBox(width: TdSize.sp10),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Get.toNamed<void>(Routes.recoveryContributors(dayKey)),
-            child: Container(
-              width: TdSize.sp32,
-              height: TdSize.sp32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: td.card,
-                borderRadius: BorderRadius.circular(TdSize.rXl),
-              ),
-              child: Icon(TdIcons.listFilter, size: TdSize.sp16, color: td.ink),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 /// A card surface of the page: the card fill, the card radius and its padding.
 class _Card extends StatelessWidget {

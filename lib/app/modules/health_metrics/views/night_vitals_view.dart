@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
@@ -36,7 +37,14 @@ class NightVitalsView extends GetView<NightVitalsController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const _BackBar(),
+            const TdBackBar(
+              title: NightVitalsCopy.title,
+              padding: EdgeInsets.zero,
+              actions: [
+                TdIconButton(icon: TdIcons.calendar),
+                TdIconButton(icon: TdIcons.info),
+              ],
+            ),
             ...switch (state) {
               NightVitalsPageState.loading => const [
                 _HeroSkeleton(),
@@ -113,41 +121,6 @@ class NightVitalsView extends GetView<NightVitalsController> {
         ),
       );
     });
-  }
-}
-
-class _BackBar extends StatelessWidget {
-  const _BackBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              NightVitalsCopy.title,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ),
-          const TdIconButton(icon: TdIcons.calendar),
-          const TdIconButton(icon: TdIcons.info),
-        ],
-      ),
-    );
   }
 }
 

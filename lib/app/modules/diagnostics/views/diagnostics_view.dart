@@ -36,7 +36,18 @@ class DiagnosticsView extends GetView<DiagnosticsController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [
-              const _Header(),
+              TdBackBar(
+                title: DiagnosticsCopy.title,
+                actions: [
+                  Tooltip(
+                    message: DiagnosticsCopy.logsActionTooltip,
+                    child: TdIconButton(
+                      icon: TdIcons.scrollText,
+                      onPressed: () => Get.toNamed<void>(Routes.settingsLogs),
+                    ),
+                  ),
+                ],
+              ),
               if (state == DiagnosticsPageState.findError)
                 TdBanner(
                   icon: TdIcons.unplug,
@@ -67,54 +78,6 @@ class DiagnosticsView extends GetView<DiagnosticsController> {
         ),
       );
     });
-  }
-}
-
-/// The back bar: back, the title, and the way into Logs.
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              DiagnosticsCopy.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-          Tooltip(
-            message: DiagnosticsCopy.logsActionTooltip,
-            child: TdIconButton(
-              icon: TdIcons.scrollText,
-              onPressed: () => Get.toNamed<void>(Routes.settingsLogs),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

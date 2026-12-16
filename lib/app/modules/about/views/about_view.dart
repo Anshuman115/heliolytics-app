@@ -26,7 +26,7 @@ class AboutView extends GetView<AboutController> {
           crossAxisAlignment: CrossAxisAlignment.center,
           spacing: TdSize.sp10,
           children: [
-            const _Header(),
+            const TdBackBar(title: AboutCopy.title),
             const _BrandDots(),
             const _Wordmark(),
             if (state == AboutPageState.about)
@@ -54,47 +54,6 @@ class AboutView extends GetView<AboutController> {
         ),
       );
     });
-  }
-}
-
-/// The back bar: back and the title.
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              AboutCopy.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

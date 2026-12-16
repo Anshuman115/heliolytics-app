@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/modules/backup/controllers/backup_controller.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_copy.dart';
-import 'package:heliolytics/app/modules/backup/views/backup_header.dart';
 import 'package:heliolytics/app/modules/backup/views/backup_hero.dart';
 
 /// You and settings › Backup › Restore: the copies on this phone.
@@ -30,7 +29,7 @@ class BackupRestoreList extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: TdSize.sp10,
         children: [
-          const BackupHeader(title: BackupCopy.restoreTitle),
+          const TdBackBar(title: BackupCopy.restoreTitle),
           BackupHero(
             word: '${controller.copies.length}',
             number: true,

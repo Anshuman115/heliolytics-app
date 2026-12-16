@@ -5,7 +5,9 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
+import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -16,7 +18,6 @@ import 'package:heliolytics/app/modules/health_metrics/views/compare_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/compare_parts.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_parts.dart';
-import 'package:heliolytics/app/modules/health_metrics/views/metric_back_bar.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/time_to_recover_copy.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 
@@ -37,10 +38,15 @@ class CompareView extends GetView<CompareController> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TdSize.sp10,
               children: [
-                MetricBackBar(
+                TdBackBar(
                   title: CompareCopy.title,
-                  action: TdIcons.arrowLeftRight,
-                  onAction: controller.swap,
+                  padding: EdgeInsets.zero,
+                  actions: [
+                    TdIconButton(
+                      icon: TdIcons.arrowLeftRight,
+                      onPressed: controller.swap,
+                    ),
+                  ],
                 ),
                 MetricPeriodControl(
                   selected: controller.range.value.index,

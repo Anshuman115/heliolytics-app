@@ -27,7 +27,7 @@ class ProfileEditView extends GetView<ProfileEditController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [
-              const _BackBar(),
+              const TdBackBar(title: ProfileEditCopy.title),
               TdLoadFailed(
                 caption: ProfileEditCopy.caption,
                 title: ProfileEditCopy.noProfile,
@@ -43,7 +43,7 @@ class ProfileEditView extends GetView<ProfileEditController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const _BackBar(),
+            const TdBackBar(title: ProfileEditCopy.title),
             if (state == ProfileEditState.offline)
               TdBanner(
                 icon: TdIcons.cloudOff,
@@ -90,61 +90,6 @@ class ProfileEditView extends GetView<ProfileEditController> {
           ],
         );
       }),
-    );
-  }
-}
-
-class _BackBar extends StatelessWidget {
-  const _BackBar();
-
-  static const double _barHeight = 42;
-  static const double _buttonSize = 36;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return SizedBox(
-      height: _barHeight,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          TdSize.sp2,
-          TdSize.sp4,
-          TdSize.sp2,
-          TdSize.sp2,
-        ),
-        child: Row(
-          spacing: TdSize.sp10,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: Get.back<void>,
-              child: Container(
-                width: _buttonSize,
-                height: _buttonSize,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: colors.card,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(TdIcons.chevronLeft, size: 18, color: colors.ink),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                ProfileEditCopy.title,
-                maxLines: 1,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsTitle,
-                  fontWeight: TdWeight.fwBold,
-                  height: 22 / TdSize.fsTitle,
-                  color: colors.ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

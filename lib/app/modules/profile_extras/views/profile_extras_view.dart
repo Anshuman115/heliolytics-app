@@ -10,7 +10,6 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/profile_extras/controllers/profile_extras_controller.dart';
 import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_activity_card.dart';
 import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_copy.dart';
-import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_header.dart';
 import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_hero.dart';
 import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_need_card.dart';
 import 'package:heliolytics/app/modules/profile_extras/views/profile_extras_switches_card.dart';
@@ -31,7 +30,7 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [
-              const ProfileExtrasHeader(),
+              const TdBackBar(title: ProfileExtrasCopy.title),
               TdLoadFailed(
                 caption: ProfileExtrasCopy.detailsCaption,
                 title: ProfileExtrasCopy.notLoaded,
@@ -50,7 +49,7 @@ class ProfileExtrasView extends GetView<ProfileExtrasController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            const ProfileExtrasHeader(),
+            const TdBackBar(title: ProfileExtrasCopy.title),
             if (state == ProfileExtrasState.offline)
               TdBanner(
                 icon: TdIcons.cloudOff,

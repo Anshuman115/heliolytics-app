@@ -57,7 +57,7 @@ class SleepPlanView extends GetView<SleepPlanController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        const _Header(),
+        const TdBackBar(title: SleepPlanCopy.title, padding: EdgeInsets.zero),
         Expanded(child: body),
         if (state == SleepPlanPageState.notSet)
           _PrimaryButton(
@@ -74,41 +74,6 @@ class SleepPlanView extends GetView<SleepPlanController> {
             onTap: controller.openEditWake,
           ),
       ],
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: Get.back,
-            child: Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: td.card,
-                borderRadius: BorderRadius.circular(TdSize.rButton),
-              ),
-              child: Icon(TdIcons.chevronLeft, size: 18, color: td.ink),
-            ),
-          ),
-          const SizedBox(width: TdSize.sp10),
-          Text(
-            SleepPlanCopy.title,
-            style: _sans(size: TdSize.fsTitle, weight: TdWeight.fwBold),
-          ),
-        ],
-      ),
     );
   }
 }

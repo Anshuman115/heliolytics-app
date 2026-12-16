@@ -50,10 +50,16 @@ class YourWeekView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _BackBar(
+              TdBackBar(
                 title: dayByDay ? YourWeekCopy.dayByDay : YourWeekCopy.title,
-                share: !dayByDay,
-                onBack: dayByDay ? controller.back : () => Get.back<void>(),
+                padding: const EdgeInsets.symmetric(horizontal: TdSize.sp2),
+                onBack: dayByDay ? controller.back : null,
+                actions: [
+                  if (dayByDay)
+                    const SizedBox(width: TdSize.sp40 + TdSize.sp2)
+                  else
+                    TdIconButton(icon: TdIcons.share2, onPressed: () {}),
+                ],
               ),
               const SizedBox(height: TdSize.sp10),
               body,
@@ -62,53 +68,6 @@ class YourWeekView extends StatelessWidget {
         ),
       );
     });
-  }
-}
-
-/// The 42 px bar: the back button, the page title and the story's share
-/// action.
-class _BackBar extends StatelessWidget {
-  const _BackBar({
-    required this.title,
-    required this.share,
-    required this.onBack,
-  });
-
-  final String title;
-  final bool share;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: TdSize.sp2),
-      child: SizedBox(
-        height: TdSize.sp40 + TdSize.sp2,
-        child: Row(
-          spacing: TdSize.sp10,
-          children: [
-            TdIconButton(icon: TdIcons.chevronLeft, onPressed: onBack),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: todaySans(
-                  size: TdSize.fsTitle,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
-                ),
-              ),
-            ),
-            if (share)
-              TdIconButton(icon: TdIcons.share2, onPressed: () {})
-            else
-              const SizedBox(width: TdSize.sp40 + TdSize.sp2),
-          ],
-        ),
-      ),
-    );
   }
 }
 

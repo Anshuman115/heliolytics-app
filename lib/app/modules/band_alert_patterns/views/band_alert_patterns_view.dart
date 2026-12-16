@@ -6,10 +6,10 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
-import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toast.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -36,7 +36,11 @@ class BandAlertPatternsView extends GetView<BandAlertPatternsController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [
-              _BackBar(controller: controller),
+              TdBackBar(
+                title:
+                    controller.packageLabel ??
+                    BandAlertPatternsCopy.title(controller.slot),
+              ),
               _Hero(controller: controller, state: state),
               _TimelineCard(controller: controller, state: state),
               _PairsCard(controller: controller, state: state),
@@ -50,51 +54,6 @@ class BandAlertPatternsView extends GetView<BandAlertPatternsController> {
         ),
       );
     });
-  }
-}
-
-/// The back bar: back, the app or call title.
-class _BackBar extends StatelessWidget {
-  const _BackBar({required this.controller});
-
-  final BandAlertPatternsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    final title =
-        controller.packageLabel ?? BandAlertPatternsCopy.title(controller.slot);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

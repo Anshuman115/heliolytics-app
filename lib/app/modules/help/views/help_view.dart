@@ -36,7 +36,7 @@ class HelpView extends GetView<HelpController> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TdSize.sp10,
               children: [
-                _Header(
+                TdBackBar(
                   title: _titleFor(state),
                   onBack: controller.state == HelpState.readTheDots
                       ? () => Get.back<void>()
@@ -115,45 +115,6 @@ class HelpView extends GetView<HelpController> {
     HelpState.sendFailed => _FeedbackForm(controller: controller, failed: true),
     HelpState.feedbackSent => _FeedbackSent(controller: controller),
   };
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.title, required this.onBack});
-
-  final String title;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: onBack),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Hero extends StatelessWidget {

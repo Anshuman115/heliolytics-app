@@ -36,7 +36,7 @@ class MorningSummaryView extends GetView<MorningSummaryController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [
-              const _Header(),
+              const TdBackBar(title: MorningSummaryCopy.title),
               _Hero(controller: controller, state: state),
               _PlanCard(controller: controller),
               _BuzzCard(controller: controller),
@@ -48,57 +48,6 @@ class MorningSummaryView extends GetView<MorningSummaryController> {
           ),
         );
       }),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          TdSize.sp2,
-          TdSize.sp4,
-          TdSize.sp2,
-          TdSize.sp2,
-        ),
-        child: Row(
-          spacing: TdSize.sp10,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: Get.back<void>,
-              child: Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: td.card,
-                  borderRadius: BorderRadius.circular(TdSize.rButton),
-                ),
-                child: Icon(TdIcons.chevronLeft, size: 18, color: td.ink),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                MorningSummaryCopy.title,
-                maxLines: 1,
-                softWrap: false,
-                style: _sans(
-                  size: TdSize.fsTitle,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

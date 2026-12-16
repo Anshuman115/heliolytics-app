@@ -27,7 +27,10 @@ class AllowedAppsView extends GetView<BandAlertsController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            _BackBar(),
+            const TdBackBar(
+              title: BandAlertsCopy.appsTitle,
+              actions: [TdIconButton(icon: TdIcons.slidersHorizontal)],
+            ),
             _Hero(controller: controller, state: state),
             _SuggestedHead(controller: controller),
             _SuggestedCard(controller: controller),
@@ -36,46 +39,6 @@ class AllowedAppsView extends GetView<BandAlertsController> {
         ),
       );
     });
-  }
-}
-
-/// The back bar with the sliders entry OpenPencil draws.
-class _BackBar extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              BandAlertsCopy.appsTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-          const TdIconButton(icon: TdIcons.slidersHorizontal),
-        ],
-      ),
-    );
   }
 }
 

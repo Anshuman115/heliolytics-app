@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
@@ -41,13 +42,11 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            _BackBar(
-              title: state == RecoveryContributorsPageState.oneDetail
+            TdBackBar(title: state == RecoveryContributorsPageState.oneDetail
                   ? RecoveryContributorsCopy.label(
                       controller.detailRow?.name ?? '',
                     )
-                  : RecoveryContributorsCopy.title,
-            ),
+                  : RecoveryContributorsCopy.title, padding: EdgeInsets.zero, actions: const [TdIconButton(icon: TdIcons.info)]),
             ...switch (state) {
               RecoveryContributorsPageState.loading => const [
                 _HeroSkeleton(),
@@ -103,42 +102,6 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
         ),
       );
     });
-  }
-}
-
-class _BackBar extends StatelessWidget {
-  const _BackBar({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ),
-          const TdIconButton(icon: TdIcons.info),
-        ],
-      ),
-    );
   }
 }
 

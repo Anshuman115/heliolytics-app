@@ -1,56 +1,17 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_dot.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
-import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/breathing_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/breathing_copy.dart';
-
-/// The page's back bar: back, the title, and the info sheet.
-class BreathingBackBar extends StatelessWidget {
-  const BreathingBackBar({super.key, required this.onInfo});
-
-  final VoidCallback onInfo;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              BreathingCopy.title,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-          ),
-          TdIconButton(icon: TdIcons.info, onPressed: onInfo),
-        ],
-      ),
-    );
-  }
-}
 
 /// The caption a card heads with, and the muted value at its right end.
 class BreathingCaptionRow extends StatelessWidget {

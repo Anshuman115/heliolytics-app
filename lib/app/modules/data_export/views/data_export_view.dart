@@ -112,7 +112,7 @@ class _DataExportViewState extends State<DataExportView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TdSize.sp10,
               children: [
-                const _Header(),
+                const TdBackBar(title: DataExportCopy.title),
                 if (state == DataExportState.failed || _shareError != null)
                   TdBanner(
                     icon: TdIcons.triangleAlert,
@@ -508,45 +508,6 @@ class _DataExportViewState extends State<DataExportView> {
       days[days.length - 1] = DotKind.today;
     }
     return days;
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              DataExportCopy.title,
-              maxLines: 1,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

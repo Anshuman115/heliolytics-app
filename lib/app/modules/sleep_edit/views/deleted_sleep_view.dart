@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/modules/sleep_edit/controllers/delete_sleep_controller.dart';
-import 'package:heliolytics/app/modules/sleep_edit/views/sleep_back_bar.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/sleep_edit_copy.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/sleep_sheets.dart';
 
@@ -34,7 +33,7 @@ class DeletedSleepView extends GetView<DeleteSleepController> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: TdSize.sp10,
               children: [
-                const SleepBackBar(title: SleepEditCopy.deletedSleep),
+                const TdBackBar(title: SleepEditCopy.deletedSleep),
                 if (state == DeleteSleepState.loading) const _Loading(),
                 if (state == DeleteSleepState.error) _Error(controller),
                 if (ready) ...[

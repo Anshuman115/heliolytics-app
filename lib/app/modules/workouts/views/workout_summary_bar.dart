@@ -26,37 +26,13 @@ class WorkoutSummaryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(icon: TdIcons.chevronLeft, onPressed: onBack),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-          if (showEdit) const TdIconButton(icon: TdIcons.pencil, iconSize: 17),
-          const TdIconButton(icon: TdIcons.share2, iconSize: 17),
-        ],
-      ),
+    return TdBackBar(
+      title: title,
+      onBack: onBack,
+      actions: [
+        if (showEdit) const TdIconButton(icon: TdIcons.pencil, iconSize: 17),
+        const TdIconButton(icon: TdIcons.share2, iconSize: 17),
+      ],
     );
   }
 }

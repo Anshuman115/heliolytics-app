@@ -28,11 +28,17 @@ class WakeBuzzView extends GetView<WakeBuzzController> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: TdSize.sp10,
             children: [
-              _Header(
-                showRemove:
-                    state == WakeBuzzPageState.on ||
-                    state == WakeBuzzPageState.strapLost,
-                onRemove: controller.removeAlarm,
+              TdBackBar(
+                title: WakeBuzzCopy.title,
+                actions: [
+                  if (state == WakeBuzzPageState.on ||
+                      state == WakeBuzzPageState.strapLost)
+                    TdIconButton(
+                      icon: TdIcons.trash2,
+                      iconSize: 17,
+                      onPressed: controller.removeAlarm,
+                    ),
+                ],
               ),
               _Hero(controller: controller, state: state),
               if (lost) const _StrapLostBanner(),
@@ -49,75 +55,6 @@ class WakeBuzzView extends GetView<WakeBuzzController> {
           ),
         );
       }),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.showRemove, required this.onRemove});
-
-  final bool showRemove;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          TdSize.sp2,
-          TdSize.sp4,
-          TdSize.sp2,
-          TdSize.sp2,
-        ),
-        child: Row(
-          spacing: TdSize.sp10,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: Get.back<void>,
-              child: Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: td.card,
-                  borderRadius: BorderRadius.circular(TdSize.rButton),
-                ),
-                child: Icon(TdIcons.chevronLeft, size: 18, color: td.ink),
-              ),
-            ),
-            Expanded(
-              child: Text(
-                WakeBuzzCopy.title,
-                maxLines: 1,
-                softWrap: false,
-                style: _sans(
-                  size: TdSize.fsTitle,
-                  weight: TdWeight.fwBold,
-                  color: td.ink,
-                ),
-              ),
-            ),
-            if (showRemove)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onRemove,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: td.card,
-                    borderRadius: BorderRadius.circular(TdSize.rButton),
-                  ),
-                  child: Icon(TdIcons.trash2, size: 17, color: td.ink),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

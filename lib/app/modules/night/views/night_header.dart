@@ -9,7 +9,6 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/night/controllers/night_controller.dart';
 import 'package:heliolytics/app/modules/night/views/night_copy.dart';
-import 'package:heliolytics/app/modules/night/views/night_style.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The Night page's title bar: back, the screen name, the calendar and info
@@ -36,38 +35,7 @@ class NightHeader extends StatelessWidget {
     final state = controller.pageState;
     final unworn =
         state == NightPageState.loading || state == NightPageState.notWorn;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: Get.back<void>,
-          ),
-          Expanded(
-            child: Text(
-              NightCopy.title,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.visible,
-              style: nightSans(
-                size: TdSize.fsTitle,
-                weight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-          TdIconButton(icon: TdIcons.calendar, onPressed: () {}),
-          TdIconButton(icon: TdIcons.info, onPressed: () {}),
-          GestureDetector(
+    return TdBackBar(title: NightCopy.title, actions: [TdIconButton(icon: TdIcons.calendar, onPressed: () {}), TdIconButton(icon: TdIcons.info, onPressed: () {}), GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => _openAdjust(context),
             child: Container(
@@ -84,9 +52,6 @@ class NightHeader extends StatelessWidget {
                 color: colors.ink,
               ),
             ),
-          ),
-        ],
-      ),
-    );
+          )]);
   }
 }

@@ -37,7 +37,16 @@ class TrendsUnknownMetric extends StatelessWidget {
           child: Column(
             spacing: TdSize.sp10,
             children: [
-              _BackBar(controller: controller),
+              TdBackBar(
+                title: TrendsCopy.pageTitle,
+                padding: EdgeInsets.zero,
+                onBack: controller.backToTrends,
+                actions: const [
+                  _Entry(icon: TdIcons.layoutGrid),
+                  _Entry(icon: TdIcons.calendarDays),
+                  _Entry(icon: TdIcons.tags, tile: true),
+                ],
+              ),
               Expanded(
                 // Short content still fills and centres; a taller one scrolls
                 // instead of overflowing above the tab bar.
@@ -124,52 +133,6 @@ class TrendsUnknownMetric extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _BackBar extends StatelessWidget {
-  const _BackBar({required this.controller});
-
-  final TrendsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final td = context.td;
-    return SizedBox(
-      height: 42,
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: controller.backToTrends,
-            child: Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: td.card,
-                borderRadius: BorderRadius.circular(TdSize.rButton),
-              ),
-              child: Icon(TdIcons.chevronLeft, size: 18, color: td.ink),
-            ),
-          ),
-          Text(
-            TrendsCopy.pageTitle,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsTitle,
-              fontWeight: TdWeight.fwBold,
-              color: td.ink,
-            ),
-          ),
-          const Spacer(),
-          const _Entry(icon: TdIcons.layoutGrid),
-          const _Entry(icon: TdIcons.calendarDays),
-          const _Entry(icon: TdIcons.tags, tile: true),
-        ],
       ),
     );
   }

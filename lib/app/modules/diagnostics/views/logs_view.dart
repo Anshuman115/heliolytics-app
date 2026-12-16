@@ -25,7 +25,20 @@ class LogsView extends GetView<LogsController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            _Header(controller: controller),
+            TdBackBar(
+              title: LogsCopy.title,
+              actions: [
+                Tooltip(
+                  message: LogsCopy.trashTooltip,
+                  child: TdIconButton(
+                    icon: TdIcons.trash2,
+                    onPressed: controller.clearing.value
+                        ? null
+                        : () => controller.clear(),
+                  ),
+                ),
+              ],
+            ),
             _Hero(controller: controller, empty: empty),
             _Filters(controller: controller),
             if (controller.clearError.value != null)
@@ -45,58 +58,6 @@ class LogsView extends GetView<LogsController> {
         ),
       );
     });
-  }
-}
-
-/// The back bar: back, the title, and the clear action.
-class _Header extends StatelessWidget {
-  const _Header({required this.controller});
-
-  final LogsController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp2,
-        TdSize.sp4,
-        TdSize.sp2,
-        TdSize.sp2,
-      ),
-      child: Row(
-        spacing: TdSize.sp10,
-        children: [
-          TdIconButton(
-            icon: TdIcons.chevronLeft,
-            onPressed: () => Get.back<void>(),
-          ),
-          Expanded(
-            child: Text(
-              LogsCopy.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsTitle,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 22 / TdSize.fsTitle,
-              ),
-            ),
-          ),
-          Tooltip(
-            message: LogsCopy.trashTooltip,
-            child: TdIconButton(
-              icon: TdIcons.trash2,
-              onPressed: controller.clearing.value
-                  ? null
-                  : () => controller.clear(),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
