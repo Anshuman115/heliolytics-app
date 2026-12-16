@@ -10,10 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
-import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
@@ -261,36 +260,33 @@ void main() {
   });
 
   group('uploadPhoneProfile', () {
-    test('a Cloud API save sends the phone profile', () async {
+    test('an upload sends the phone profile', () async {
       final dio = _dio();
       final hits = _putHits(dio);
       final mocked = _service(dio, phone: _ana);
 
-      await mocked.config.save(ApiConfig.parse(_baseUrl, _apiKey));
-      await _settle();
+      await mocked.service.uploadPhoneProfile();
 
       expect(hits.bodies, hasLength(1));
       expect(jsonDecode(utf8.decode(hits.bodies.single)), _ana.toWireJson());
     });
 
-    test('a save with no phone profile sends nothing', () async {
+    test('an upload with no phone profile sends nothing', () async {
       final dio = _dio();
       final hits = _putHits(dio);
       final mocked = _service(dio);
 
-      await mocked.config.save(ApiConfig.parse(_baseUrl, _apiKey));
-      await _settle();
+      await mocked.service.uploadPhoneProfile();
 
       expect(hits.bodies, isEmpty);
     });
 
-    test('a failing PUT does not escape the listener', () async {
+    test('a failing PUT does not throw', () async {
       final dio = _dio();
       final hits = _putHits(dio, status: 500);
       final mocked = _service(dio, phone: _ana);
 
-      await mocked.config.save(ApiConfig.parse(_baseUrl, _apiKey));
-      await _settle();
+      await mocked.service.uploadPhoneProfile();
 
       expect(hits.bodies, hasLength(1));
     });
@@ -311,13 +307,6 @@ void main() {
   });
 }
 
-/// Lets the upload fired by the config change run to its end.
-Future<void> _settle() async {
-  for (var i = 0; i < 5; i++) {
-    await Future<void>.delayed(Duration.zero);
-  }
-}
-
 /// Answers every PUT to the profile route and records its body.
 ({List<Uint8List> bodies}) _putHits(
   Dio dio, {
@@ -335,14 +324,12 @@ Future<void> _settle() async {
 
 Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
-({ProfileService service, ApiConfigStorage config}) _service(
+({ProfileService service, ApiConfig config}) _service(
   Dio dio, {
   UserProfile? phone,
   FixtureStore? fixtures,
 }) {
-  final config = ApiConfigStorage(
-    _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-  );
+  final config = ApiConfig.parse(_baseUrl, _apiKey);
   final service = ProfileService(
     config,
     phone: UserProfileStorage(

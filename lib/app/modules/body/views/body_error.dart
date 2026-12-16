@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -9,10 +8,8 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/body/controllers/body_controller.dart';
 import 'package:heliolytics/app/modules/body/views/body_copy.dart';
-import 'package:heliolytics/app/routes/app_routes.dart';
 
-/// The failed load: OpenPencil's error card with a retry and the Cloud API settings
-/// entry.
+/// The failed load: OpenPencil's error card with a retry entry.
 class BodyError extends StatelessWidget {
   const BodyError({super.key, required this.controller});
 
@@ -69,11 +66,6 @@ class BodyError extends StatelessWidget {
             label: BodyCopy.retry,
             icon: TdIcons.refreshCw,
             onPressed: controller.load,
-          ),
-          TdButton(
-            label: BodyCopy.cloudApiSettings,
-            kind: ButtonKind.secondary,
-            onPressed: () => Get.toNamed<void>(Routes.cloudApi),
           ),
         ],
       ),

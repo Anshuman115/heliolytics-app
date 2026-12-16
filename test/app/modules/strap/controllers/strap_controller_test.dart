@@ -819,7 +819,6 @@ void main() {
 
     test('each typed cause has its own page state', () async {
       final states = {
-        SyncFailureCause.cloudNotConfigured: StrapPageState.cloudNotSet,
         SyncFailureCause.bandBusy: StrapPageState.strapBusy,
         SyncFailureCause.strapSettings: StrapPageState.settingsFailed,
       };

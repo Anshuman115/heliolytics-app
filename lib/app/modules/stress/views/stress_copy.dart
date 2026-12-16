@@ -33,7 +33,6 @@ abstract final class StressCopy {
   static const String couldNotLoad = 'Could not load';
   static const String stressDidNotArrive = "Stress data didn't arrive.";
   static const String retry = 'Retry';
-  static const String cloudApiSettings = 'Cloud API settings';
 
   static const String noStressData = 'No stress data';
   static const String syncNow = 'Sync now';

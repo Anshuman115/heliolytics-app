@@ -16,7 +16,6 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/hr_sample.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
@@ -24,9 +23,9 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
+import '../../../../support/test_api_config.dart';
 
 const _today = '2026-11-30';
 const _past = '2026-11-28';
@@ -606,7 +605,7 @@ void main() {
 
   group('demo data', () {
     test('metrics-hr demo file parses through the real service', () async {
-      final service = MetricSeriesService(ApiConfigStorage(_MemoryStore()))
+      final service = MetricSeriesService(testApiConfig)
         ..demo = true
         ..fixtures = _demoBundle('metrics-hr');
 
@@ -617,7 +616,7 @@ void main() {
     });
 
     test('activities demo file parses through the real service', () async {
-      final service = ActivitiesService(ApiConfigStorage(_MemoryStore()))
+      final service = ActivitiesService(testApiConfig)
         ..demo = true
         ..fixtures = _demoBundle('activities');
 
@@ -642,13 +641,13 @@ void main() {
       ).thenAnswer((_) async => DayNotes(dayKey: todayDayKey()));
       final controller = DayController(
         dayKey: todayDayKey(),
-        metrics: DailyMetricsService(ApiConfigStorage(_MemoryStore()))
+        metrics: DailyMetricsService(testApiConfig)
           ..demo = true
           ..fixtures = _demoBundle('daily-metrics'),
-        activities: ActivitiesService(ApiConfigStorage(_MemoryStore()))
+        activities: ActivitiesService(testApiConfig)
           ..demo = true
           ..fixtures = _demoBundle('activities'),
-        series: MetricSeriesService(ApiConfigStorage(_MemoryStore()))
+        series: MetricSeriesService(testApiConfig)
           ..demo = true
           ..fixtures = _demoBundle('metrics-hr'),
         profile: mocks.profileStorage,
@@ -693,19 +692,6 @@ class _MemoryBundle extends CachingAssetBundle {
     if (value == null) throw FlutterError('Unable to load asset: $key');
     return ByteData.sublistView(utf8.encode(value));
   }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  final Map<String, String> values = {};
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }
 
 UserProfileDetails _details(UserProfile? profile) => UserProfileDetails(

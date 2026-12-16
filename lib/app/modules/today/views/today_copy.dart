@@ -82,16 +82,12 @@ abstract final class TodayCopy {
 
   // The page's own states.
   static const String offline = 'Offline';
-  static const String cloudApiNotSet = 'Cloud API not set';
-  static const String addUrlAndKey = 'Add URL and key';
-  static const String setUp = 'Set up';
   static const String couldNotLoad = "Couldn't load today";
   static const String checkConnection = 'Check your connection.';
   static const String keyRefused = 'Refused';
   static const String keyRefusedBody =
-      'The server refused the phone key. Update it in Cloud API settings.';
+      'The server refused the phone key. Check API_KEY in config.json.';
   static const String retry = 'Retry';
-  static const String cloudApiSettings = 'Cloud API settings';
   static const String waitingForSync = 'WAITING FOR SYNC';
   static const String lastGoodDay = 'Last good day';
   static const String noDataYet = 'No data yet';

@@ -6,7 +6,6 @@ import 'package:get/get.dart' hide Response;
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -16,21 +15,14 @@ import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart'
 /// outcome.
 class ProfileService extends ApiService {
   ProfileService(
-    ApiConfigStorage config, {
+    super.config, {
     required UserProfileStorage phone,
     super.dio,
     super.policy,
     super.signer,
-  }) : _phone = phone,
-       super(config) {
-    _uploadOnConfigChange = config.changes.listen((_) {
-      unawaited(uploadPhoneProfile());
-    });
-  }
+  }) : _phone = phone;
 
   final UserProfileStorage _phone;
-
-  StreamSubscription<void>? _uploadOnConfigChange;
 
   /// The upload already running, so a second call joins it instead of
   /// sending the profile twice.
@@ -95,7 +87,7 @@ class ProfileService extends ApiService {
         weightKg: profile.weightKg,
       );
 
-  /// Sends the profile saved on the phone after a Cloud API save, since the
+  /// Sends the profile saved on the phone once per app start, since the
   /// phone copy is the newest. Every error is logged and swallowed.
   Future<void> uploadPhoneProfile() {
     final running = _uploading;
@@ -112,22 +104,16 @@ class ProfileService extends ApiService {
       await submitProfile(profile);
     } catch (error) {
       AppLogger.instance.log(
-        'Profile upload after Cloud API save failed',
+        'Phone profile upload failed',
         tag: 'profile',
         error: error,
       );
     }
   }
 
-  @override
-  void onClose() {
-    _uploadOnConfigChange?.cancel();
-    super.onClose();
-  }
-
   Future<void> submitProfile(UserProfile profile) async {
     final request = await buildJsonPut(profilePath, profile.toWireJson());
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     if (response.statusCode == 204) return;
     throw ApiException.forResponse(path: profilePath, response: response);
   }
@@ -146,7 +132,7 @@ class ProfileService extends ApiService {
       'timeFormat': timeFormat,
       'weekStart': weekStart,
     });
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     if (response.statusCode == 204) return;
     throw ApiException.forResponse(path: profilePath, response: response);
   }
@@ -158,7 +144,7 @@ class ProfileService extends ApiService {
     final request = await buildJsonPut(profilePath, {
       'sleepNeedMin': sleepNeedMin,
     });
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     if (response.statusCode == 204) return;
     throw ApiException.forResponse(path: profilePath, response: response);
   }
@@ -180,7 +166,7 @@ class ProfileService extends ApiService {
       'pregnant': pregnant,
       'sleepNeedMin': sleepNeedMin,
     });
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     if (response.statusCode == 204) return;
     throw ApiException.forResponse(path: profilePath, response: response);
   }

@@ -153,9 +153,7 @@ class YourWeekController extends GetxController {
   /// The week's days, oldest first.
   List<WeekSummaryDay> get days => week.value?.days ?? const [];
 
-  int get recordedDays => week.value == null
-      ? 0
-      : recordedDaysOf(week.value!);
+  int get recordedDays => week.value == null ? 0 : recordedDaysOf(week.value!);
 
   int get goalDays => week.value == null ? 0 : goalDaysOf(week.value!);
 
@@ -472,10 +470,11 @@ class YourWeekController extends GetxController {
       return;
     }
     if (generation != _generation) return;
-    final workouts = activities
-        .where((activity) => activity.kind == ActivityKind.workout)
-        .toList()
-      ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    final workouts =
+        activities
+            .where((activity) => activity.kind == ActivityKind.workout)
+            .toList()
+          ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
     final first = <String, String>{};
     for (final workout in workouts) {
       first.putIfAbsent(workout.dayKey, () => workout.sportName);

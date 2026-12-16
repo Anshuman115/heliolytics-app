@@ -140,7 +140,7 @@ class SleepService extends ApiService {
   /// the server code, and never falls back to the fixture.
   Future<SleepPlan> savePlan(SleepPlanUpdate update) async {
     final request = await buildJsonPut(planPath, update.toJson());
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     final data = decodeJsonObject(planPath, response);
     return parseModel(planPath, () => SleepPlan.fromJson(data));
   }
@@ -163,7 +163,7 @@ class SleepService extends ApiService {
       method: 'PATCH',
       body: update.toJson(),
     );
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     final data = decodeJsonObject(path, response);
     final saved = parseModel(path, () => SleepTimes.fromJson(data));
     final key = saved.dayKey;
@@ -176,14 +176,14 @@ class SleepService extends ApiService {
   Future<void> deleteSession(String id) async {
     final path = sessionPath(id);
     final request = await buildWrite(path, method: 'DELETE');
-    _requireAccepted(path, await send(request, await requireApiKey()));
+    _requireAccepted(path, await send(request));
   }
 
   /// Puts a soft deleted session back into totals and scores.
   Future<void> restoreSession(String id) async {
     final path = '${sessionPath(id)}/restore';
     final request = await buildWrite(path, method: 'POST');
-    _requireAccepted(path, await send(request, await requireApiKey()));
+    _requireAccepted(path, await send(request));
   }
 
   /// The sessions waiting to be restored. The route is not served yet, so its

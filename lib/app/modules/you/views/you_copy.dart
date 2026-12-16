@@ -65,13 +65,9 @@ abstract final class YouCopy {
   static const String alertsNeedSetup = 'Alerts need setup';
   static const String grantNotifications = 'Grant notification access';
   static const String open = 'Open';
-  static const String cloudApiRequired = 'Cloud API required';
-  static const String addUrlAndKey = 'Add URL and key';
-  static const String setUp = 'Set up';
 
   // Menu.
   static const String bandAlerts = 'Band alerts';
-  static const String cloudApi = 'Cloud API';
   static const String authKey = 'Auth key';
   static const String diagnostics = 'Diagnostics';
   static const String logs = 'Logs';
@@ -81,7 +77,6 @@ abstract final class YouCopy {
   static const String setupRequired = 'Setup required';
   static const String off = 'Off';
   static const String disconnected = 'Disconnected';
-  static const String connected = 'Connected';
   static const String required = 'Required';
   static const String saved = 'Saved';
 

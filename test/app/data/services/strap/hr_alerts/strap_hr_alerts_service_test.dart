@@ -6,9 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/models/strap_hr_alerts.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/strap/hr_alerts/strap_hr_alerts_service.dart';
 
 const _baseUrl = 'https://example.test';
@@ -115,9 +114,7 @@ const StrapHrAlerts hrAlertsSettings = StrapHrAlerts(
 );
 
 StrapHrAlertsService _service() => StrapHrAlertsService(
-  ApiConfigStorage(
-    _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-  ),
+  ApiConfig.parse(_baseUrl, _apiKey),
 )..fixtures = _fixtures();
 
 FixtureStore _fixtures() => FixtureStore(
@@ -141,19 +138,4 @@ class _MemoryBundle extends CachingAssetBundle {
     }
     return ByteData.sublistView(utf8.encode(value));
   }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

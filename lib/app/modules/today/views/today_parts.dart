@@ -410,63 +410,63 @@ class TodayAllHiddenCard extends StatelessWidget {
             vertical: TdSize.sp22,
             horizontal: TdSize.sp20,
           ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: TdSize.sp40 + TdSize.sp4,
-              height: TdSize.sp40 + TdSize.sp4,
-              decoration: BoxDecoration(
-                color: td.ac,
-                borderRadius: BorderRadius.circular(TdSize.rTile),
-              ),
-              child: Icon(TdIcons.eyeOff, size: 22, color: td.onac),
-            ),
-            const SizedBox(height: TdSize.sp10),
-            Text(
-              TodayCopy.allHidden,
-              style: todaySans(
-                size: TdSize.fsValue,
-                weight: TdWeight.fwBold,
-                color: td.ink,
-              ),
-            ),
-            const SizedBox(height: TdSize.sp10),
-            Text(
-              TodayCopy.onlyRecoveryShows,
-              style: todaySans(size: TdSize.fsLabel, color: td.mut),
-            ),
-            const SizedBox(height: TdSize.sp10),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onShowCards,
-              child: Container(
-                height: TdSize.sp40 + TdSize.sp8,
-                alignment: Alignment.center,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: TdSize.sp40 + TdSize.sp4,
+                height: TdSize.sp40 + TdSize.sp4,
                 decoration: BoxDecoration(
-                  color: td.well,
-                  borderRadius: BorderRadius.circular(TdSize.rButton),
+                  color: td.ac,
+                  borderRadius: BorderRadius.circular(TdSize.rTile),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: TdSize.sp8,
-                  children: [
-                    Icon(TdIcons.eye, size: 18, color: td.ink),
-                    Text(
-                      TodayCopy.showCards,
-                      style: todaySans(
-                        size: TdSize.fsTitleSm,
-                        weight: TdWeight.fwBold,
-                        color: td.ink,
-                      ),
-                    ),
-                  ],
+                child: Icon(TdIcons.eyeOff, size: 22, color: td.onac),
+              ),
+              const SizedBox(height: TdSize.sp10),
+              Text(
+                TodayCopy.allHidden,
+                style: todaySans(
+                  size: TdSize.fsValue,
+                  weight: TdWeight.fwBold,
+                  color: td.ink,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: TdSize.sp10),
+              Text(
+                TodayCopy.onlyRecoveryShows,
+                style: todaySans(size: TdSize.fsLabel, color: td.mut),
+              ),
+              const SizedBox(height: TdSize.sp10),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onShowCards,
+                child: Container(
+                  height: TdSize.sp40 + TdSize.sp8,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: td.well,
+                    borderRadius: BorderRadius.circular(TdSize.rButton),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: TdSize.sp8,
+                    children: [
+                      Icon(TdIcons.eye, size: 18, color: td.ink),
+                      Text(
+                        TodayCopy.showCards,
+                        style: todaySans(
+                          size: TdSize.fsTitleSm,
+                          weight: TdWeight.fwBold,
+                          color: td.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

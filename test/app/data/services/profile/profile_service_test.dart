@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/models/user_profile.dart';
 import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
@@ -331,9 +331,7 @@ void main() {
 ProfileService _client(HttpClientAdapter adapter) {
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
   dio.httpClientAdapter = adapter;
-  final config = ApiConfigStorage(
-    _MemoryStore({'api_base_url': 'https://example.test', 'api_key': _key}),
-  );
+  final config = ApiConfig.parse('https://example.test', _key);
   return ProfileService(
     config,
     phone: UserProfileStorage(_MemoryStore({})),

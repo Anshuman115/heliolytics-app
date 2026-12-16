@@ -43,7 +43,7 @@ class GoalsService extends ApiService {
   @visibleForTesting
   Future<void> save(GoalTargets targets) async {
     final request = await buildJsonPut(path, targets.toJson());
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     final status = response.statusCode;
     if (status != null && status >= 200 && status < 300) return;
     throw ApiException.forResponse(path: path, response: response);

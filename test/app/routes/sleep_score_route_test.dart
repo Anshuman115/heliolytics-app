@@ -10,7 +10,6 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/modules/sleep_score/bindings/sleep_score_binding.dart';
@@ -18,9 +17,9 @@ import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_view.dart'
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 
-import '../modules/sleep_plan/sleep_plan_test_support.dart';
 import '../../support/getx_test_helpers.dart';
 import '../../support/setup_state_support.dart';
+import '../../support/test_api_config.dart';
 
 const String _dayKey = '2026-11-30';
 
@@ -41,7 +40,7 @@ const SleepScore _score = SleepScore(
 );
 
 class _StubSleep extends SleepService {
-  _StubSleep() : super(ApiConfigStorage(MemoryKeyStore()));
+  _StubSleep() : super(testApiConfig);
 
   final List<String> scored = [];
 
@@ -56,7 +55,7 @@ class _StubSleep extends SleepService {
 }
 
 class _StubNotes extends NotesService {
-  _StubNotes() : super(ApiConfigStorage(MemoryKeyStore()));
+  _StubNotes() : super(testApiConfig);
 
   @override
   Future<DayNotes> fetchDay(String dayKey) async => DayNotes(dayKey: dayKey);

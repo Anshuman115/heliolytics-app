@@ -18,7 +18,6 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -273,7 +272,6 @@ class MockSync extends Mock implements SyncOrchestratorService {}
 
 class MockCache extends Mock implements DailyBundleCacheStorage {}
 
-class MockConfig extends Mock implements ApiConfigStorage {}
 
 class MockWindDownReminder extends Mock implements WindDownReminderStorage {}
 
@@ -304,9 +302,7 @@ class TodayFixture {
   /// The live glance controller the page reads; mounted by [put] when set.
   LiveGlanceFixture? liveGlance;
 
-  bool apiMissing = false;
   bool offline = false;
-  final Map<String, DayBundle> savedBundles = {};
   bool stressFail = false;
   bool pending = false;
   int battery = 84;
@@ -328,9 +324,6 @@ class TodayFixture {
   BandRadioState? bluetooth = BandRadioState.ready;
   DayBundle? cachedBundle;
   StreamController<BandRadioState>? radio;
-  final StreamController<void> configChanges =
-      StreamController<void>.broadcast();
-
   final MockMetrics metrics = MockMetrics();
   final MockSleep sleepService = MockSleep();
   final MockActivities activitiesService = MockActivities();
@@ -347,7 +340,6 @@ class TodayFixture {
   /// The strap state behind a stopped sync; disconnected when null.
   Rx<BandSessionSnapshot>? bandState;
   final MockCache cache = MockCache();
-  final MockConfig config = MockConfig();
   final MockWindDownReminder reminder = MockWindDownReminder();
   final MockDailySteps stepsService = MockDailySteps();
   final MockWeek weekService = MockWeek();
@@ -430,13 +422,9 @@ class TodayFixture {
     when(() => cache.newestDayKey()).thenAnswer((_) async => newestSaved);
     when(() => cache.read(any())).thenAnswer((invocation) async {
       final key = invocation.positionalArguments.first as String;
-      final saved = savedBundles[key];
-      if (saved != null) return saved;
       return key == savedKey ? cachedBundle : null;
     });
     when(() => cache.write(any(), any())).thenAnswer((_) async {});
-    when(() => config.isConfigured()).thenAnswer((_) async => !apiMissing);
-    when(() => config.changes).thenAnswer((_) => configChanges.stream);
     when(() => band.bluetoothState()).thenAnswer((_) async => bluetooth!);
     when(
       () => band.bluetoothChanges,
@@ -481,7 +469,6 @@ class TodayFixture {
       band: band,
       sync: sync,
       cache: cache,
-      config: config,
       connectivity: connectivity,
       reminder: reminder,
       layout: layout,
@@ -1098,21 +1085,6 @@ TodayFixture openPencilFailedToLoad() => TodayFixture()
   ..battery = 61
   ..newestSaved = savedKey
   ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2));
-
-/// 05: no Cloud API configured, the phone's saved days still draw.
-TodayFixture openPencilCloudApiNotSet() {
-  final fixture = openPencilGoodMorning()..apiMissing = true;
-  for (var index = 0; index < TodayController.dotCount; index++) {
-    final key = shiftDayKey(todayKey, -index);
-    fixture.savedBundles[key] = DayBundle(day: fixture.metric(key));
-  }
-  fixture.savedBundles[todayKey] = DayBundle(
-    day: fixture.metric(todayKey),
-    sleep: fixture.sleep,
-    activities: fixture.activities,
-  );
-  return fixture;
-}
 
 /// 06: the day exists but carries no data.
 TodayFixture openPencilNoData() => TodayFixture()

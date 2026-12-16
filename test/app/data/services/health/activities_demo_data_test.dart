@@ -9,10 +9,9 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
+import '../../../../support/test_api_config.dart';
 
 const _assets = [
   'assets/fixtures/demo/activities.json',
@@ -66,7 +65,7 @@ void main() {
 }
 
 ActivitiesService _demoService() =>
-    ActivitiesService(ApiConfigStorage(_MemoryStore()), dio: _dio())
+    ActivitiesService(testApiConfig, dio: _dio())
       ..demo = true
       ..fixtures = FixtureStore(
         bundle: _MemoryBundle({
@@ -93,17 +92,4 @@ class _MemoryBundle extends CachingAssetBundle {
     }
     return ByteData.sublistView(utf8.encode(value));
   }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  final Map<String, String> values = {};
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

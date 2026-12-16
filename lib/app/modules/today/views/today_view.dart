@@ -36,7 +36,6 @@ class TodayView extends GetView<TodayController> {
   const TodayView({
     super.key,
     this.tag,
-    this.onOpenSettings,
     this.onOpenActivity,
     this.onEdit,
     this.onShowCards,
@@ -48,10 +47,6 @@ class TodayView extends GetView<TodayController> {
   /// untagged route controller.
   @override
   final String? tag;
-
-  /// The shell's way into Cloud API settings, drawn on the strip and the
-  /// failed card.
-  final VoidCallback? onOpenSettings;
 
   /// The shell's way into the activity tab, drawn on the empty day card.
   final VoidCallback? onOpenActivity;
@@ -607,7 +602,6 @@ class TodayView extends GetView<TodayController> {
     return switch (state) {
       TodayPageState.loading => TodayLoading(controller: controller),
       TodayPageState.failedToLoad => _failed(),
-      TodayPageState.cloudApiNotSet => _cloudMismatch(),
       TodayPageState.noDataForDay => _noData(),
       TodayPageState.calendarSheet ||
       TodayPageState.bluetoothOff => _underOverlay(),
@@ -766,11 +760,7 @@ class TodayView extends GetView<TodayController> {
 
   /// The layout's cards below the hero, pinned first. Sleep and load share a
   /// row when both show; hiding one leaves the other full width.
-  List<Widget> _cards({
-    bool dimmed = false,
-    bool stale = false,
-    bool hideStress = false,
-  }) {
+  List<Widget> _cards({bool dimmed = false, bool stale = false}) {
     final cards = controller.visibleCards;
     if (cards.isEmpty) {
       return [
@@ -781,7 +771,7 @@ class TodayView extends GetView<TodayController> {
     final hasLoad = cards.contains(TodayCardId.load);
     return [
       for (final id in cards)
-        if (id != TodayCardId.stress || (!stale && !hideStress))
+        if (id != TodayCardId.stress || !stale)
           if (id != TodayCardId.load || !hasSleep)
             switch (id) {
               TodayCardId.sleep => _opens(
@@ -878,41 +868,6 @@ class TodayView extends GetView<TodayController> {
     ),
   );
 
-  /// The saved days under the Cloud API strip, or the no-data layout when the
-  /// phone has nothing saved. The strip's own data comes from the API, so its
-  /// card is not drawn.
-  Widget _cloudMismatch() => controller.hasDayData
-      ? SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TdSize.sp6,
-            children: [
-              TodayCloudStrip(onSetUp: onOpenSettings),
-              TodayHero(controller: controller, onTap: _openRecovery),
-              ..._cards(hideStress: true),
-              if (footer case final footer?) footer,
-            ],
-          ),
-        )
-      : Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: TdSize.sp6,
-            children: [
-              TodayCloudStrip(onSetUp: onOpenSettings),
-              TodayHero(
-                controller: controller,
-                mode: TodayHeroMode.empty,
-                onTap: _openRecovery,
-              ),
-              TodaySyncCard(onSync: controller.syncNow),
-              const TodayAfterSyncCard(),
-            ],
-          ),
-        );
-
   /// The failed day: the error card over the last good day and its empty grid.
   Widget _failed() => Center(
     child: Column(
@@ -923,7 +878,6 @@ class TodayView extends GetView<TodayController> {
         TodayErrorCard(
           keyRefused: controller.keyRefused.value,
           onRetry: controller.load,
-          onCloudSettings: onOpenSettings,
         ),
         TodayWaitingCard(
           waitingDays: controller.notSyncedDays,

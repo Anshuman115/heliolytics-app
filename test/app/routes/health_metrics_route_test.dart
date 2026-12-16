@@ -27,7 +27,6 @@ import 'package:heliolytics/app/data/models/vo2_max_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
@@ -71,10 +70,11 @@ import 'package:heliolytics/app/routes/app_routes.dart';
 
 import '../../support/getx_test_helpers.dart';
 import '../../support/setup_state_support.dart';
+import '../../support/test_api_config.dart';
 
 /// The energy route as GetX sees it: a real service, with the read stubbed.
 class _StubEnergy extends EnergyService {
-  _StubEnergy() : super(ApiConfigStorage(_MemoryStore()));
+  _StubEnergy() : super(testApiConfig);
 
   final List<String> fetched = [];
 
@@ -86,7 +86,7 @@ class _StubEnergy extends EnergyService {
 }
 
 class _StubSteps extends StepsService {
-  _StubSteps() : super(ApiConfigStorage(_MemoryStore()));
+  _StubSteps() : super(testApiConfig);
 
   final List<String> fetched = [];
 
@@ -98,7 +98,7 @@ class _StubSteps extends StepsService {
 }
 
 class _StubHealthMetrics extends HealthMetricsService {
-  _StubHealthMetrics() : super(ApiConfigStorage(_MemoryStore()));
+  _StubHealthMetrics() : super(testApiConfig);
 
   final List<String> fetched = [];
   final List<String> heartFetched = [];
@@ -192,7 +192,7 @@ class _StubHealthMetrics extends HealthMetricsService {
 class _StubProfile extends ProfileService {
   _StubProfile()
     : super(
-        ApiConfigStorage(_MemoryStore()),
+        testApiConfig,
         phone: UserProfileStorage(_MemoryStore()),
       );
 
@@ -205,7 +205,7 @@ class _StubProfile extends ProfileService {
 }
 
 class _StubActivities extends ActivitiesService {
-  _StubActivities() : super(ApiConfigStorage(_MemoryStore()));
+  _StubActivities() : super(testApiConfig);
 
   @override
   Future<List<ActivityMetric>> fetchDay(String dayKey) async => [
@@ -224,7 +224,7 @@ class _StubActivities extends ActivitiesService {
 }
 
 class _StubNormal extends YourNormalService {
-  _StubNormal() : super(ApiConfigStorage(_MemoryStore()));
+  _StubNormal() : super(testApiConfig);
 
   final List<String> fetched = [];
 
@@ -249,7 +249,7 @@ class _StubNormal extends YourNormalService {
 }
 
 class _StubSleep extends SleepService {
-  _StubSleep() : super(ApiConfigStorage(_MemoryStore()));
+  _StubSleep() : super(testApiConfig);
 
   final List<String> nights = [];
 
@@ -279,7 +279,7 @@ class _StubSleep extends SleepService {
 }
 
 class _StubNotes extends NotesService {
-  _StubNotes() : super(ApiConfigStorage(_MemoryStore()));
+  _StubNotes() : super(testApiConfig);
 
   final List<String> fetched = [];
 
@@ -291,7 +291,7 @@ class _StubNotes extends NotesService {
 }
 
 class _StubMetrics extends DailyMetricsService {
-  _StubMetrics() : super(ApiConfigStorage(_MemoryStore()));
+  _StubMetrics() : super(testApiConfig);
 
   final List<String> fetched = [];
   final List<String> ranges = [];
@@ -391,7 +391,7 @@ void main() {
     metrics = _StubMetrics();
     Get.put<DailyMetricsService>(metrics);
     Get.put<MetricSeriesService>(
-      MetricSeriesService(ApiConfigStorage(_MemoryStore())),
+      MetricSeriesService(testApiConfig),
     );
     Get.put<ActivitiesService>(_StubActivities());
     Get.put<ProfileService>(_StubProfile());

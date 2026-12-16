@@ -64,15 +64,12 @@ abstract final class StrapCopy {
 
   static const String details = 'Details';
   static const String retrySync = 'Retry sync';
-  static const String setUp = 'Set up';
   static const String statusAction = 'Status';
   static const String preparing = 'Preparing';
   static const String syncing = 'Syncing';
   static const String notUploaded = 'Not uploaded';
   static const String syncStoppedTitle = 'Sync stopped';
   static const String uploadWaitingTitle = 'Upload waiting';
-  static const String cloudApiNeeded = 'Cloud API needed';
-  static const String setUpCloudApi = 'Set up Cloud API.';
   static const String syncInterruptedTitle = 'Sync interrupted';
   static const String strapLostDuringSync = 'Strap lost during sync.';
   static const String syncFailedTitle = 'Sync failed';
@@ -81,11 +78,9 @@ abstract final class StrapCopy {
   static const String couldNotReadSettingsLine = 'Could not read settings.';
   static const String strapUnavailable = 'Strap unavailable';
   static const String collectionRunning = 'Collection already running.';
-  static const String cloudNotSetUp = 'Cloud not set up';
   static const String settingsUnavailable = 'Settings unavailable';
   static const String busy = 'Busy';
   static const String syncErrorStatus = 'Sync error';
-  static const String localDataSafe = 'Local data is safe.';
   static const String lastBatteryReading = 'Last battery reading.';
   static const String noNewExport = 'No new export yet.';
   static const String showingLastSettings = 'Showing last strap settings.';
@@ -123,7 +118,6 @@ abstract final class StrapCopy {
     StrapPageState.linkDropped || StrapPageState.syncFailed => syncErrorStatus,
     StrapPageState.uploadWaiting => syncedJustNow,
     StrapPageState.uploadComplete when kinds => syncedJustNow,
-    StrapPageState.cloudNotSet => cloudNotSetUp,
     StrapPageState.syncInterrupted => 'Disconnected',
     StrapPageState.settingsFailed => settingsUnavailable,
     StrapPageState.strapBusy => busy,
@@ -177,7 +171,6 @@ abstract final class StrapCopy {
     StrapPageState.keyRequired => 'key, then sync',
     StrapPageState.linkDropped => null,
     StrapPageState.uploadWaiting => 'safe on phone',
-    StrapPageState.cloudNotSet ||
     StrapPageState.syncInterrupted ||
     StrapPageState.syncFailed ||
     StrapPageState.strapBusy => 'sync paused',
@@ -188,7 +181,6 @@ abstract final class StrapCopy {
   static String? heroNote(StrapPageState state) => switch (state) {
     StrapPageState.syncError => syncFailedNote,
     StrapPageState.linkDropped => triesAgain,
-    StrapPageState.cloudNotSet => localDataSafe,
     StrapPageState.syncInterrupted => lastBatteryReading,
     StrapPageState.syncFailed => noNewExport,
     StrapPageState.settingsFailed => showingLastSettings,
@@ -223,7 +215,6 @@ abstract final class StrapCopy {
     StrapPageState.syncError || StrapPageState.linkDropped => retrySync,
     StrapPageState.keyRequired => 'Add key',
     StrapPageState.preparing => syncing,
-    StrapPageState.cloudNotSet => setUp,
     StrapPageState.syncInterrupted => reconnect,
     StrapPageState.syncFailed => retry,
     StrapPageState.settingsFailed => readAgain,
@@ -243,7 +234,6 @@ abstract final class StrapCopy {
 
   /// The states where the last run failed outside the upload.
   static bool isSyncFailure(StrapPageState state) => switch (state) {
-    StrapPageState.cloudNotSet ||
     StrapPageState.syncInterrupted ||
     StrapPageState.syncFailed ||
     StrapPageState.settingsFailed ||

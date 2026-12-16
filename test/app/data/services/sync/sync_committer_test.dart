@@ -14,7 +14,7 @@ class _Repository implements CloudSyncRepository {
   final Future<IngestResult> Function() reply;
 
   @override
-  Future<String?> destination() async => 'dest';
+  String get destination => 'dest';
 
   @override
   Future<IngestResult> uploadPayload(SyncUploadRequest request) => reply();
@@ -67,7 +67,7 @@ void main() {
 
     expect(conflict, isA<UploadRefused>());
     expect((conflict as UploadRefused).retryable, isFalse);
-    expect((forbidden as UploadRefused).needsSettings, isTrue);
+    expect((forbidden as UploadRefused).retryable, isFalse);
     expect((busy as UploadRefused).retryable, isTrue);
     expect(other4xx, isA<UploadRefused>());
     expect((other4xx as UploadRefused).retryable, isFalse);

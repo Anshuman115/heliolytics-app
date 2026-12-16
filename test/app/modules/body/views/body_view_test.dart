@@ -181,13 +181,12 @@ void main() {
     expect(find.text('Not synced'), findsOneWidget);
   });
 
-  testWidgets('a failed load offers retry and settings', (tester) async {
+  testWidgets('a failed load offers retry', (tester) async {
     await _pump(tester, BodyFixture()..error());
 
     expect(find.text('Could not load'), findsOneWidget);
     expect(find.text("Body data didn't arrive."), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.text('Cloud API settings'), findsOneWidget);
   });
 
   testWidgets('a building baseline shows its progress', (tester) async {

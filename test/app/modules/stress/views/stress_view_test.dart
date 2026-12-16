@@ -190,7 +190,6 @@ void main() {
       expect(find.text('Could not load'), findsOneWidget);
       expect(find.text("Stress data didn't arrive."), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
-      expect(find.text('Cloud API settings'), findsOneWidget);
 
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();

@@ -43,7 +43,7 @@ class ApiEndpointPolicy {
   Uri parseOrigin(String raw) {
     final value = raw.trim();
     if (value.isEmpty) {
-      throw const ApiEndpointException('Set the API URL in Settings.');
+      throw const ApiEndpointException('Set API_URL in config.json.');
     }
     final uri = Uri.tryParse(value);
     if (uri == null || !uri.hasScheme) {

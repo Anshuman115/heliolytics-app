@@ -8,12 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 
 const _baseUrl = 'https://example.test';
 const _dayKey = '2026-11-30';
@@ -106,9 +105,7 @@ Dio _dio() => Dio(BaseOptions(validateStatus: (_) => true));
 
 YourNormalService _service(Dio dio, {FixtureStore? fixtures}) =>
     YourNormalService(
-      ApiConfigStorage(
-        _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-      ),
+      ApiConfig.parse(_baseUrl, _apiKey),
       dio: dio,
       signer: RequestSigner(
         now: () => 1760000000,
@@ -140,19 +137,4 @@ class _MemoryBundle extends CachingAssetBundle {
     }
     return ByteData.sublistView(utf8.encode(value));
   }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

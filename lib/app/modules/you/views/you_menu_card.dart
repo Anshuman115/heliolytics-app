@@ -44,15 +44,6 @@ class YouMenuCard extends StatelessWidget {
             onTap: () => Get.toNamed<void>(Routes.bandAlerts),
           ),
           TdListRow(
-            icon: TdIcons.cloud,
-            label: YouCopy.cloudApi,
-            value: _cloudText,
-            valueColor: controller.cloudConfigured.value == false
-                ? colors.acx
-                : null,
-            onTap: () => Get.toNamed<void>(Routes.cloudApi),
-          ),
-          TdListRow(
             icon: TdIcons.keyRound,
             label: YouCopy.authKey,
             value: keyMissing ? null : _keyText,
@@ -85,12 +76,6 @@ class YouMenuCard extends StatelessWidget {
       ),
     );
   }
-
-  String get _cloudText => switch (controller.cloudConfigured.value) {
-    true => YouCopy.connected,
-    false => YouCopy.required,
-    null => YouCopy.empty,
-  };
 
   String get _keyText => switch (controller.authKeySaved.value) {
     true => YouCopy.saved,

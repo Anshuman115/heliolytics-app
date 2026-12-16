@@ -12,12 +12,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 
 const _url = String.fromEnvironment('HELIOLYTICS_TEST_API_URL');
 const _apiKey = String.fromEnvironment('HELIOLYTICS_TEST_API_KEY');
@@ -32,9 +31,7 @@ void main() {
   }
 
   const policy = ApiEndpointPolicy.development;
-  final config = ApiConfigStorage(
-    _MemoryStore({'api_base_url': _url, 'api_key': _apiKey}),
-  );
+  final config = ApiConfig.parse(_url, _apiKey);
   final dio = Dio(BaseOptions(validateStatus: (_) => true));
   final dailyMetrics = DailyMetricsService(config, dio: dio, policy: policy);
   final sleep = SleepService(config, dio: dio, policy: policy);
@@ -118,19 +115,4 @@ List<String> _daysBetween(String from, String to) {
     key = shiftDayKey(key, 1);
   }
   return out;
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

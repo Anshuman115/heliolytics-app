@@ -10,7 +10,6 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
@@ -35,7 +34,6 @@ enum YouPageState {
   bandSetup,
   bandForwarding,
   bandDisconnected,
-  cloudMissing,
   keyMissing,
 }
 
@@ -70,7 +68,6 @@ class YouController extends GetxController {
     required YourNormalService normal,
     required NotesService notes,
     required AuthKeyStorage auth,
-    required ApiConfigStorage cloud,
     required ConnectivityState connectivity,
     required BandAlertsService bandAlerts,
     required BandSessionService band,
@@ -79,7 +76,6 @@ class YouController extends GetxController {
        _normalService = normal,
        _notes = notes,
        _auth = auth,
-       _cloud = cloud,
        _connectivity = connectivity,
        _bandAlerts = bandAlerts,
        _band = band;
@@ -104,7 +100,6 @@ class YouController extends GetxController {
   final YourNormalService _normalService;
   final NotesService _notes;
   final AuthKeyStorage _auth;
-  final ApiConfigStorage _cloud;
   final ConnectivityState _connectivity;
   final BandAlertsService _bandAlerts;
   final BandSessionService _band;
@@ -129,14 +124,11 @@ class YouController extends GetxController {
   final RxBool offline = false.obs;
   final Rxn<YourNormal> normal = Rxn<YourNormal>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
-  final RxnBool cloudConfigured = RxnBool();
   final RxnBool authKeySaved = RxnBool();
   final RxnString strapName = RxnString();
   final RxnString strapSuffix = RxnString();
   final Rxn<DateTime> syncedAt = Rxn<DateTime>();
   final RxnInt batteryPercent = RxnInt();
-
-  StreamSubscription<void>? _configChanges;
 
   /// Moves on every [load], so a slow earlier read cannot write over a
   /// newer one.
@@ -149,14 +141,12 @@ class YouController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    _configChanges = _cloud.changes.listen((_) => unawaited(load()));
     unawaited(load());
   }
 
   @override
   void onClose() {
     _generation++;
-    unawaited(_configChanges?.cancel());
     super.onClose();
   }
 
@@ -171,7 +161,6 @@ class YouController extends GetxController {
     offline.value = false;
     normal.value = null;
     dayNotes.value = null;
-    cloudConfigured.value = null;
     authKeySaved.value = null;
     strapName.value = null;
     strapSuffix.value = null;
@@ -207,27 +196,25 @@ class YouController extends GetxController {
   ///
   /// 1. `recordsLoading`: the records card is still reading, so its loading
   ///    frame stands for the first paint.
-  /// 2. `cloudMissing`: no cloud origin and key, which stops every read.
-  /// 3. `recordsError`: the records run failed.
-  /// 4. `profileFailed`: the profile read failed; the card says so and the
+  /// 2. `recordsError`: the records run failed.
+  /// 3. `profileFailed`: the profile read failed; the card says so and the
   ///    rest of the page stays.
-  /// 5. `offline`: the page shows saved copies.
-  /// 6. `bandSetup`: a permission or a forwarding target is missing.
-  /// 7. `profileEmpty`: the profile has no name.
-  /// 8. `scoresMissing`: today has neither a readiness nor a sleep score.
-  /// 9. `noRecords`: fewer than [recordMinDays] days carry a card value.
-  /// 10. `keyMissing`: no strap auth key on the phone.
-  /// 11. `bandDisconnected`: alerts on, gates pass, the strap is away.
-  /// 12. `bandOff`: gates pass, alerts off.
-  /// 13. `bandForwarding`: alerts on and forwarding.
-  /// 14. `loaded`: everything present. OpenPencil draws this and `bandForwarding`
+  /// 4. `offline`: the page shows saved copies.
+  /// 5. `bandSetup`: a permission or a forwarding target is missing.
+  /// 6. `profileEmpty`: the profile has no name.
+  /// 7. `scoresMissing`: today has neither a readiness nor a sleep score.
+  /// 8. `noRecords`: fewer than [recordMinDays] days carry a card value.
+  /// 9. `keyMissing`: no strap auth key on the phone.
+  /// 10. `bandDisconnected`: alerts on, gates pass, the strap is away.
+  /// 11. `bandOff`: gates pass, alerts off.
+  /// 12. `bandForwarding`: alerts on and forwarding.
+  /// 13. `loaded`: everything present. OpenPencil draws this and `bandForwarding`
   ///     the same, so this state stands for the page before the alert
   ///     service reports its saved choice.
   YouPageState get pageState {
     if (recordsStatus.value == LoadStatus.loading) {
       return YouPageState.recordsLoading;
     }
-    if (cloudConfigured.value == false) return YouPageState.cloudMissing;
     if (recordsStatus.value != LoadStatus.ready) {
       return YouPageState.recordsError;
     }
@@ -467,7 +454,6 @@ class YouController extends GetxController {
       _read(() => _auth.readLastFetchAt()),
       _read(() => _auth.readBattery()),
       _read(() => _auth.hasKey()),
-      _read(() => _cloud.isConfigured()),
     ]);
     if (generation != _generation) return;
     strapName.value = readings[0] as String?;
@@ -476,7 +462,6 @@ class YouController extends GetxController {
     syncedAt.value = readings[2] as DateTime?;
     batteryPercent.value = readings[3] as int?;
     authKeySaved.value = readings[4] as bool?;
-    cloudConfigured.value = readings[5] as bool?;
   }
 
   /// A phone setting read; a failing store leaves the value null.

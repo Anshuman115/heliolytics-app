@@ -26,7 +26,7 @@ class WorkoutSessionService extends ApiService {
       return _fixtureSession(route);
     }
     final request = await buildJsonPut(route, session.toRequestJson(clientId));
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     final data = decodeJsonObject(route, response);
     return parseModel<WorkoutSession>(
       route,

@@ -34,7 +34,6 @@ import 'package:heliolytics/app/data/services/band_alerts/band_alerts_call_patte
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_prefs_storage.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/strap/health_config/strap_health_preferences_storage.dart';
-import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload_store.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_service.dart';
@@ -52,7 +51,7 @@ import 'package:heliolytics/app/data/services/strap/firmware/strap_firmware_serv
 import 'package:heliolytics/app/data/services/strap/auth/zepp_sign_in_service.dart';
 import 'package:heliolytics/app/core/secure_store/secure_key_store.dart';
 import 'package:heliolytics/app/data/services/health/cache_box_bootstrap.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/backup/backup_capabilities_service.dart';
@@ -71,7 +70,6 @@ import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/energy_service.dart';
 import 'package:heliolytics/app/data/services/health/goals_service.dart';
-import 'package:heliolytics/app/data/services/health/health_data_refresh_coordinator.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -114,16 +112,8 @@ Future<void> main() async {
   );
 
   final store = SecureKeyStore();
-  final apiConfig = ApiConfigStorage(store);
-  await apiConfig.ensureDevDefaults();
-
+  final apiConfig = _buildApiConfig();
   final auth = AuthKeyStorage(store: store);
-  if (defaultStrapAuthKey.isNotEmpty && !await auth.hasKey()) {
-    await auth.save(defaultStrapAuthKey);
-  }
-  if (defaultStrapMac.isNotEmpty && !await auth.hasMac()) {
-    await auth.saveMac(defaultStrapMac);
-  }
 
   final band = BandSessionService(
     session: BandSession(),
@@ -162,29 +152,19 @@ Future<void> main() async {
   );
   Get.put(LiveHrService(band: band), permanent: true);
   final dailyBundleCache = Get.put(DailyBundleCacheStorage(), permanent: true);
-  final pendingUploads = PendingUploadInvalidation();
-  final refreshCoordinator = Get.put(
-    HealthDataRefreshCoordinator(
-      dailyBundleCache,
-      pendingUploads: pendingUploads,
-    ),
-    permanent: true,
-  );
   final syncService = SyncService(apiConfig);
   final syncOrchestrator = Get.put(
     SyncOrchestratorService(
       band: band,
       auth: auth,
-      apiConfigured: apiConfig.isConfigured,
       reconcileWithinSession: strapHealthConfig.reconcileWithinSession,
       fetchCoverage: syncService.fetchCoverage,
       repository: () => syncService,
-      afterUpload: refreshCoordinator.afterSync,
+      afterUpload: dailyBundleCache.clear,
       pendingStore: FilePendingUploadStore(
         metadata: store,
         baseDirectory: getApplicationSupportDirectory,
       ),
-      invalidation: pendingUploads,
     ),
     permanent: true,
   );
@@ -197,7 +177,6 @@ Future<void> main() async {
     permanent: true,
   );
 
-  Get.put(apiConfig, permanent: true);
   Get.put(ApiService(apiConfig), permanent: true);
   Get.put(StrapAlarmService(apiConfig), permanent: true);
   Get.put(StrapUploadQueueService(apiConfig), permanent: true);
@@ -205,19 +184,10 @@ Future<void> main() async {
   Get.put(StrapRestartService(apiConfig), permanent: true);
   Get.put(PhoneSettingsService(), permanent: true);
   Get.put(StrapHrAlertsService(apiConfig), permanent: true);
-  Get.put(
-    await AfMonitoringService(
-      store,
-      band,
-    ).init(),
-    permanent: true,
-  );
+  Get.put(await AfMonitoringService(store, band).init(), permanent: true);
   Get.put(StrapOffBodyService(apiConfig), permanent: true);
   Get.put(
-    PhoneAlertOptionsService(
-      Get.find<ApiService>(),
-      store,
-    ),
+    PhoneAlertOptionsService(Get.find<ApiService>(), store),
     permanent: true,
   );
   Get.put(DailyMetricsService(apiConfig), permanent: true);
@@ -272,58 +242,23 @@ Future<void> main() async {
     ProfileService(apiConfig, phone: userProfile),
     permanent: true,
   );
-  // A profile saved in setup before Cloud API was set never reached the
-  // server; send the phone copy once per start when the API is set.
-  if (await apiConfig.isConfigured()) {
-    unawaited(profileService.uploadPhoneProfile());
-  }
+  // A profile saved in setup before the server was reachable never reached
+  // it; send the phone copy once per start.
+  unawaited(profileService.uploadPhoneProfile());
   Get.put(userProfile, permanent: true);
   Get.put(await AppVersionService().init(), permanent: true);
   Get.put(SportHistoryStorage(store), permanent: true);
-  Get.put(
-    WorkoutSetupStorage(store),
-    permanent: true,
-  );
-  Get.put(
-    await WindDownReminderStorage(store).init(),
-    permanent: true,
-  );
-  Get.put(
-    await BackupSettingsStorage(store).init(),
-    permanent: true,
-  );
-  Get.put(
-    await WakeBuzzStorage(store).init(),
-    permanent: true,
-  );
-  Get.put(
-    await TodayLayoutStorage(store).init(),
-    permanent: true,
-  );
-  Get.put(
-    await UpdateCheckStorage(store).init(),
-    permanent: true,
-  );
-  Get.put(
-    await CheckInPendingStorage(store).init(),
-    permanent: true,
-  );
-  Get.put(
-    await FeedbackPendingStorage(store).init(),
-    permanent: true,
-  );
-  Get.put(
-    await BadgeSeenStorage(store).init(),
-    permanent: true,
-  );
-  Get.put(
-    await ThemeService(store).init(),
-    permanent: true,
-  );
-  Get.put(
-    await NumberStyleStorage(store).init(),
-    permanent: true,
-  );
+  Get.put(WorkoutSetupStorage(store), permanent: true);
+  Get.put(await WindDownReminderStorage(store).init(), permanent: true);
+  Get.put(await BackupSettingsStorage(store).init(), permanent: true);
+  Get.put(await WakeBuzzStorage(store).init(), permanent: true);
+  Get.put(await TodayLayoutStorage(store).init(), permanent: true);
+  Get.put(await UpdateCheckStorage(store).init(), permanent: true);
+  Get.put(await CheckInPendingStorage(store).init(), permanent: true);
+  Get.put(await FeedbackPendingStorage(store).init(), permanent: true);
+  Get.put(await BadgeSeenStorage(store).init(), permanent: true);
+  Get.put(await ThemeService(store).init(), permanent: true);
+  Get.put(await NumberStyleStorage(store).init(), permanent: true);
   Get.put(auth, permanent: true);
   Get.put<SetupPermissions>(const PlatformSetupPermissions(), permanent: true);
   Get.put<NotificationPermission>(
@@ -382,5 +317,19 @@ class HeliolyticsApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() => buildApp(themeMode: Get.find<ThemeService>().mode.value));
+  }
+}
+
+/// The Cloud API origin and phone key this build was made with. A build
+/// without them cannot call the server, so it stops here with the fix.
+ApiConfig _buildApiConfig() {
+  if (demoMode && buildApiUrl.isEmpty) return ApiConfig.demo();
+  try {
+    return ApiConfig.parse(buildApiUrl, buildApiKey);
+  } on Exception catch (error) {
+    throw StateError(
+      'Set API_URL and API_KEY in config.json and run with '
+      '--dart-define-from-file=config.json: $error',
+    );
   }
 }

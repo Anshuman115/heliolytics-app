@@ -118,7 +118,7 @@ class YouView extends GetView<YouController> {
   }
 
   /// The strip OpenPencil adds above the hero: the saved copy, or the setup strip for
-  /// the two blocked states.
+  /// the blocked state.
   Widget? _banner(YouPageState state) => switch (state) {
     YouPageState.offline => TdBanner(
       icon: TdIcons.cloudOff,
@@ -133,12 +133,6 @@ class YouView extends GetView<YouController> {
       title: YouCopy.alertsNeedSetup,
       subtitle: YouCopy.grantNotifications,
       actionLabel: YouCopy.open,
-    ),
-    YouPageState.cloudMissing => const TdBanner(
-      icon: TdIcons.cloud,
-      title: YouCopy.cloudApiRequired,
-      subtitle: YouCopy.addUrlAndKey,
-      actionLabel: YouCopy.setUp,
     ),
     _ => null,
   };

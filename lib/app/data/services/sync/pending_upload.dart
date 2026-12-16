@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 
 /// One immutable upload held for a manual retry. The session id, bytes and
@@ -66,20 +65,4 @@ class PendingUploadSummary {
 
   @override
   int get hashCode => Object.hash(parts, bytes, sentBytes, totalBytes);
-}
-
-/// Carries a Cloud API configuration change to whoever holds a pending upload,
-/// without the configuration code knowing the sync orchestrator.
-class PendingUploadInvalidation {
-  final List<void Function()> _listeners = [];
-
-  void add(void Function() listener) => _listeners.add(listener);
-
-  void remove(void Function() listener) => _listeners.remove(listener);
-
-  void invalidate() {
-    for (final listener in List<void Function()>.of(_listeners)) {
-      listener();
-    }
-  }
 }

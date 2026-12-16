@@ -20,18 +20,9 @@ class SyncUploadRequest {
   final String destination;
 }
 
-/// The Cloud API destination changed after the upload was prepared.
-class StaleUploadTarget implements Exception {
-  const StaleUploadTarget();
-
-  @override
-  String toString() => 'The Cloud API destination changed';
-}
-
 abstract class CloudSyncRepository {
-  /// Origin and key identity this repository sends to, or null when the Cloud
-  /// API is not configured.
-  Future<String?> destination();
+  /// Origin and key identity this repository sends to.
+  String get destination;
 
   /// Posts the frozen [request] bytes, signed against the current config.
   Future<IngestResult> uploadPayload(SyncUploadRequest request);

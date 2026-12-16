@@ -50,7 +50,6 @@ class StrapPrimaryControl extends StatelessWidget {
       height: 56,
       onPressed: switch (state) {
         StrapPageState.keyRequired => () => Get.toNamed<void>(Routes.authKey),
-        StrapPageState.cloudNotSet => () => Get.toNamed<void>(Routes.cloudApi),
         StrapPageState.settingsFailed => controller.readAgain,
         StrapPageState.strapBusy => controller.retryStatus,
         _ => controller.syncNow,
@@ -245,11 +244,6 @@ class StrapNotice {
       icon: TdIcons.cloudOff,
       title: StrapCopy.uploadWaitingTitle,
       subtitle: StrapCopy.uploadWaitingLine(controller.kinds),
-    ),
-    StrapPageState.cloudNotSet => const _FailureNotice(
-      icon: TdIcons.cloudOff,
-      title: StrapCopy.cloudApiNeeded,
-      subtitle: StrapCopy.setUpCloudApi,
     ),
     StrapPageState.syncInterrupted => const _FailureNotice(
       icon: TdIcons.bluetoothOff,

@@ -171,11 +171,7 @@ class TodayHero extends StatelessWidget {
                   color: td.ink,
                 ),
               ),
-              Icon(
-                TdIcons.arrowUpRight,
-                size: TdSize.sp11,
-                color: td.acx,
-              ),
+              Icon(TdIcons.arrowUpRight, size: TdSize.sp11, color: td.acx),
             ],
           ),
         ),
@@ -406,7 +402,10 @@ class _Legend extends StatelessWidget {
                 ),
         ),
       ),
-      Text(label, style: todaySans(size: TdSize.fsSm, color: context.td.mut)),
+      Text(
+        label,
+        style: todaySans(size: TdSize.fsSm, color: context.td.mut),
+      ),
     ],
   );
 }

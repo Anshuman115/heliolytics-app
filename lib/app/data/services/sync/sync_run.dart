@@ -2,14 +2,11 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 
 /// What the user can do after a run stops.
-enum SyncRecovery { none, retryUpload, syncAgain, openSettings }
+enum SyncRecovery { none, retryUpload, syncAgain }
 
 /// Why a run stopped, when the sync stack knows. [other] covers every stop
 /// that has no row of its own.
 enum SyncFailureCause {
-  /// The Cloud API address or key is not set.
-  cloudNotConfigured,
-
   /// The strap link dropped during the run.
   linkDropped,
 

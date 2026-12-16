@@ -23,32 +23,6 @@ void main() {
       );
     });
 
-    test('no cloud origin and key is cloudMissing', () async {
-      final controller = YouFixture.cloudMissing().build();
-
-      await controller.load();
-
-      expect(controller.cloudConfigured.value, isFalse);
-      expect(controller.pageState, YouPageState.cloudMissing);
-    });
-
-    test('a saved Cloud API clears cloudMissing', () async {
-      final fixture = YouFixture.cloudMissing();
-      final controller = fixture.build();
-      controller.onInit();
-      addTearDown(controller.onClose);
-
-      await pumpEventQueue();
-
-      expect(controller.cloudConfigured.value, isFalse);
-
-      fixture.cloudConfigured = true;
-      fixture.configChanges.add(null);
-      await pumpEventQueue();
-
-      expect(controller.cloudConfigured.value, isTrue);
-    });
-
     test('a slow earlier load does not overwrite a newer one', () async {
       final fixture = YouFixture();
       final controller = fixture.build();
@@ -480,7 +454,6 @@ void main() {
       expect(controller.batteryPercent.value, isNull);
       expect(controller.syncedAt.value, isNull);
       expect(controller.authKeySaved.value, isNull);
-      expect(controller.cloudConfigured.value, isNull);
       expect(controller.pageState, YouPageState.bandForwarding);
     });
   });
@@ -633,20 +606,6 @@ void main() {
         expect(controller.pageState, YouPageState.profileFailed);
       },
     );
-
-    test('a missing cloud is not a failed profile', () async {
-      final controller = YouFixture(
-        profileFails: true,
-        profileFailure: ApiFailureType.notConfigured,
-        cloudConfigured: false,
-      ).build();
-
-      await controller.load();
-
-      expect(controller.profileStatus.value, LoadStatus.notConfigured);
-      expect(controller.profileFailed, isFalse);
-      expect(controller.pageState, YouPageState.cloudMissing);
-    });
 
     test('Try again reads only the profile', () async {
       final fixture = YouFixture(profileFails: true);

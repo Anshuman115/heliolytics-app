@@ -104,7 +104,6 @@ Future<(Harness, AuthKeyStorage, StrapHealthPreferencesStorage)> harness(
   final sync = SyncOrchestratorService(
     band: band,
     auth: auth,
-    apiConfigured: () async => false,
     reconcileWithinSession: health.reconcileWithinSession,
     fetchCoverage: () => throw UnimplementedError(),
     repository: () => throw UnimplementedError(),

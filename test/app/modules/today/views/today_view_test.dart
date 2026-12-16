@@ -70,7 +70,6 @@ Future<void> _pump(
   TodayFixture fixture, {
   TdMode mode = TdMode.light,
   TdDayState dayState = TdDayState.on,
-  VoidCallback? onOpenSettings,
   VoidCallback? onOpenActivity,
   Size size = const Size(360, 760),
 }) async {
@@ -87,7 +86,6 @@ Future<void> _pump(
           mode,
           dayState,
           TodayView(
-            onOpenSettings: onOpenSettings,
             onOpenActivity: onOpenActivity,
           ),
         ),
@@ -258,7 +256,6 @@ void main() {
     expect(find.text("Couldn't load today"), findsOneWidget);
     expect(find.text('Check your connection.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
-    expect(find.text('Cloud API settings'), findsOneWidget);
     expect(find.text('WAITING FOR SYNC'), findsOneWidget);
     expect(find.text('2 days'), findsOneWidget);
     expect(find.text('Last good day'), findsOneWidget);
@@ -277,61 +274,11 @@ void main() {
     expect(find.text('Offline'), findsNothing);
     expect(
       find.text(
-        'The server refused the phone key. Update it in Cloud API settings.',
+        'The server refused the phone key. Check API_KEY in config.json.',
       ),
       findsOneWidget,
     );
     expect(find.text('Check your connection.'), findsNothing);
-    expect(find.text('Cloud API settings'), findsOneWidget);
-  });
-
-  testWidgets('a missing Cloud API draws the strip over the saved day', (
-    tester,
-  ) async {
-    final fixture = openPencilCloudApiNotSet();
-    await _pump(tester, fixture);
-
-    expect(find.text('Cloud API not set'), findsOneWidget);
-    expect(find.text('Add URL and key'), findsOneWidget);
-    expect(find.text('Set up'), findsOneWidget);
-    expect(find.text('RECOVERY'), findsOneWidget);
-    expect(find.text('84'), findsOneWidget);
-    expect(find.text('All normal'), findsOneWidget);
-    expect(find.text('2,480 kcal'), findsOneWidget);
-    expect(find.text('STRESS'), findsNothing);
-    expect(find.text('DAY'), findsOneWidget);
-    verifyNever(() => fixture.metrics.fetchDay(any()));
-    verifyNever(() => fixture.sleepService.fetchDay(any()));
-  });
-
-  testWidgets('the Cloud API strip asks the shell for settings', (
-    tester,
-  ) async {
-    var opened = false;
-    await _pump(
-      tester,
-      openPencilCloudApiNotSet(),
-      onOpenSettings: () => opened = true,
-    );
-
-    await tester.tap(find.text('Set up'));
-    await tester.pumpAndSettle();
-
-    expect(opened, isTrue);
-  });
-
-  testWidgets('the failed card asks the shell for settings', (tester) async {
-    var opened = false;
-    await _pump(
-      tester,
-      openPencilFailedToLoad(),
-      onOpenSettings: () => opened = true,
-    );
-
-    await tester.tap(find.text('Cloud API settings'));
-    await tester.pumpAndSettle();
-
-    expect(opened, isTrue);
   });
 
   testWidgets('the empty day Add asks the shell for the activity tab', (
@@ -348,20 +295,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(opened, isTrue);
-  });
-
-  testWidgets('no Cloud API and nothing saved shows the banner over no data', (
-    tester,
-  ) async {
-    await _pump(tester, TodayFixture()..apiMissing = true);
-
-    expect(find.text('Cloud API not set'), findsOneWidget);
-    expect(find.text('Add URL and key'), findsOneWidget);
-    expect(find.text('No data yet'), findsOneWidget);
-    expect(find.text('Sync to fill this day.'), findsOneWidget);
-    expect(find.text('AFTER SYNC'), findsOneWidget);
-    expect(find.text('DAY'), findsNothing);
-    expect(find.text('RECOVERY'), findsOneWidget);
   });
 
   testWidgets('a saved copy shows Offline in the top bar', (tester) async {

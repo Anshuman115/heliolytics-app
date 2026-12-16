@@ -11,7 +11,6 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
@@ -42,7 +41,6 @@ class YouMocks {
   final MockYourNormalService normal = MockYourNormalService();
   final MockNotesService notes = MockNotesService();
   final MockAuthKeyStorage auth = MockAuthKeyStorage();
-  final MockApiConfigStorage cloud = MockApiConfigStorage();
   final MockBandAlertsService bandAlerts = MockBandAlertsService();
   final MockBandSessionService band = MockBandSessionService();
 }
@@ -65,7 +63,6 @@ class MockNotesService extends Mock
 
 class MockAuthKeyStorage extends Mock implements AuthKeyStorage {}
 
-class MockApiConfigStorage extends Mock implements ApiConfigStorage {}
 
 class MockBandAlertsService extends Mock
     with _ServiceLifecycle
@@ -215,7 +212,6 @@ class YouFixture {
     this.band = youAlertsForwardingState,
     this.session = const BandSessionSnapshot(),
     this.phase,
-    this.cloudConfigured = true,
     this.authKeySaved = true,
     this.recordsFailure,
     this.recordsPending = false,
@@ -280,10 +276,6 @@ class YouFixture {
   factory YouFixture.bandDisconnected({Duration? syncedAgo}) =>
       YouFixture(band: youAlertsAwayState, syncedAgo: syncedAgo);
 
-  /// No cloud origin and key.
-  factory YouFixture.cloudMissing({Duration? syncedAgo}) =>
-      YouFixture(cloudConfigured: false, syncedAgo: syncedAgo);
-
   /// No strap auth key on the phone.
   factory YouFixture.keyMissing({Duration? syncedAgo}) =>
       YouFixture(authKeySaved: false, syncedAgo: syncedAgo);
@@ -294,7 +286,6 @@ class YouFixture {
   final BandAlertsState band;
   final BandSessionSnapshot session;
   final BandConnectPhase? phase;
-  bool cloudConfigured;
   final bool authKeySaved;
   final ApiFailureType? recordsFailure;
   final bool recordsPending;
@@ -315,8 +306,6 @@ class YouFixture {
 
   final YouMocks mocks = YouMocks();
   final ConnectivityState connectivity = ConnectivityState();
-  final StreamController<void> configChanges =
-      StreamController<void>.broadcast();
 
   YouController build({String todayKey = youTodayKey}) {
     _stub();
@@ -330,7 +319,6 @@ class YouFixture {
       normal: mocks.normal,
       notes: mocks.notes,
       auth: mocks.auth,
-      cloud: mocks.cloud,
       connectivity: connectivity,
       bandAlerts: mocks.bandAlerts,
       band: mocks.band,
@@ -406,11 +394,6 @@ class YouFixture {
       _failDevice();
       return authKeySaved;
     });
-    when(() => mocks.cloud.isConfigured()).thenAnswer((_) async {
-      _failDevice();
-      return cloudConfigured;
-    });
-    when(() => mocks.cloud.changes).thenAnswer((_) => configChanges.stream);
     when(() => mocks.bandAlerts.alerts).thenReturn(Rx<BandAlertsState>(band));
     when(
       () => mocks.band.snapshot,

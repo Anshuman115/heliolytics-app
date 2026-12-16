@@ -115,7 +115,6 @@ abstract final class Routes {
   /// Sleep › Sleep score, with the night in the path:
   /// /sleep/score/2026-11-30.
   static const sleepScore = '/sleep/score/:$dayKeyParam';
-  static const cloudApi = '/you/cloud-api';
 
   /// You & settings › Auth key, opened from the You menu and the Strap page.
   static const authKey = '/you/auth-key';

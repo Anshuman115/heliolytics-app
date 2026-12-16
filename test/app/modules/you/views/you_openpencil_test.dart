@@ -37,8 +37,6 @@ void main() {
     'band-disconnected': () => _screen(
       YouFixture.bandDisconnected(syncedAgo: const Duration(days: 2)),
     ),
-    'cloud-missing': () =>
-        _screen(YouFixture.cloudMissing(syncedAgo: const Duration(hours: 3))),
     'key-missing': () =>
         _screen(YouFixture.keyMissing(syncedAgo: const Duration(minutes: 12))),
     '12-offline': () =>

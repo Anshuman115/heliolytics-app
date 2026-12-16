@@ -1,6 +1,5 @@
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
@@ -54,7 +53,6 @@ class TodayBinding extends Bindings {
     band: Get.find<BandSessionService>(),
     sync: Get.find<SyncOrchestratorService>(),
     cache: Get.find<DailyBundleCacheStorage>(),
-    config: Get.find<ApiConfigStorage>(),
     connectivity: Get.find<ConnectivityState>(),
     reminder: Get.find<WindDownReminderStorage>(),
     layout: Get.find<TodayLayoutStorage>(),

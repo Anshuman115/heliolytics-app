@@ -7,12 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/models/phone_alert_options.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/api_service.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.dart';
 
 import '../../../../support/memory_store.dart';
+import '../../../../support/test_api_config.dart';
 
 class _MemoryBundle extends CachingAssetBundle {
   _MemoryBundle(this.values);
@@ -31,7 +31,7 @@ class _MemoryBundle extends CachingAssetBundle {
 
 const _fixture = 'assets/fixtures/capabilities/strap-phone-alert-options.json';
 
-ApiService _api() => ApiService(ApiConfigStorage(MemoryStore()))
+ApiService _api() => ApiService(testApiConfig)
   ..fixtures = FixtureStore(bundle: _MemoryBundle({_fixture: _readFixture()}));
 
 String _readFixture() {

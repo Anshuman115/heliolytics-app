@@ -8,7 +8,6 @@ import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/goals.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/goals_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
@@ -22,9 +21,10 @@ import '../modules/sleep_plan/sleep_plan_test_support.dart';
 import '../modules/sleep_plan/views/sleep_goal_view_support.dart';
 import '../../support/getx_test_helpers.dart';
 import '../../support/setup_state_support.dart';
+import '../../support/test_api_config.dart';
 
 class _StubGoals extends GoalsService {
-  _StubGoals() : super(ApiConfigStorage(MemoryKeyStore()));
+  _StubGoals() : super(testApiConfig);
 
   final List<GoalTargets> saved = [];
 
@@ -38,7 +38,7 @@ class _StubGoals extends GoalsService {
 class _StubProfile extends ProfileService {
   _StubProfile()
     : super(
-        ApiConfigStorage(MemoryKeyStore()),
+        testApiConfig,
         phone: UserProfileStorage(MemoryKeyStore()),
       );
 

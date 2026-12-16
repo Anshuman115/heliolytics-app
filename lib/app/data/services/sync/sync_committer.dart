@@ -22,19 +22,12 @@ class UploadAccepted extends UploadAttempt {
 }
 
 class UploadRefused extends UploadAttempt {
-  const UploadRefused(
-    this.error, {
-    required this.retryable,
-    this.needsSettings = false,
-  });
+  const UploadRefused(this.error, {required this.retryable});
 
   final Object error;
 
   /// Whether sending the same bytes again can help.
   final bool retryable;
-
-  /// The fix is in the Cloud API settings.
-  final bool needsSettings;
 }
 
 /// The server refused the request itself: 422 `invalid_catalog` or a 400
@@ -65,11 +58,7 @@ class SyncCommitter {
     } catch (e) {
       syncLog('✗ cloud upload failed: ${friendlyError(e).message}', error: e);
       if (_requestLevel(e)) return UploadRequestRejected(e as ApiException);
-      return UploadRefused(
-        e,
-        retryable: _retryable(e),
-        needsSettings: friendlyApiError(e)?.needsSettings ?? false,
-      );
+      return UploadRefused(e, retryable: _retryable(e));
     }
     syncLog('✓ cloud upload done (${_summary(result)})');
     for (final warning in result.warnings) {
@@ -90,7 +79,6 @@ class SyncCommitter {
 
   /// A deterministic answer cannot be fixed by sending the same bytes again.
   static bool _retryable(Object error) {
-    if (error is StaleUploadTarget) return false;
     if (error is ApiKeyFormatException) return false;
     if (error is ApiEndpointException) return false;
     if (error is DioException) return true;

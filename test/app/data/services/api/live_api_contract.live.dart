@@ -11,8 +11,7 @@ import 'package:heliolytics/app/data/services/sync/session.dart';
 import 'package:heliolytics/app/data/services/sync/session_catalog.dart';
 import 'package:heliolytics/app/data/services/sync/sync_payload.dart';
 import 'package:heliolytics/app/data/models/user_profile.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/sync/sync_service.dart';
 import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
 import 'package:heliolytics/app/data/services/sync/ingest_request_encoder.dart';
@@ -51,9 +50,7 @@ void main() {
   const policy = ApiEndpointPolicy.development;
   final origin = policy.parseOrigin(_url);
   final transportDio = Dio(BaseOptions(validateStatus: (_) => true));
-  final config = ApiConfigStorage(
-    _MemoryStore({'api_base_url': _url, 'api_key': _apiKey}),
-  );
+  final config = ApiConfig.parse(_url, _apiKey);
   final coverageSync = SyncService(
     config,
     dio: transportDio,
@@ -266,19 +263,4 @@ Future<Response<dynamic>> _send(
       receiveDataWhenStatusError: true,
     ),
   );
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

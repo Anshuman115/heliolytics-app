@@ -87,72 +87,6 @@ void main() {
       },
     );
 
-    test('an unconfigured Cloud API asks nothing', () async {
-      final fixture = TodayFixture()..apiMissing = true;
-      final controller = fixture.put();
-
-      await controller.load();
-
-      expect(controller.apiMissing.value, isTrue);
-      expect(controller.status.value, LoadStatus.ready);
-      expect(controller.state, TodayPageState.cloudApiNotSet);
-      expect(controller.hasDayData, isFalse);
-      verifyNever(() => fixture.metrics.fetchDay(any()));
-      verifyNever(
-        () => fixture.metrics.fetchRange(
-          from: any(named: 'from'),
-          to: any(named: 'to'),
-        ),
-      );
-      verifyNever(() => fixture.sleepService.fetchDay(any()));
-      verifyNever(() => fixture.activitiesService.fetchDay(any()));
-      verifyNever(() => fixture.normalService.fetchDay(any()));
-      verifyNever(() => fixture.notesService.fetchDay(any()));
-      verifyNever(() => fixture.trendsService.stressDay(any()));
-    });
-
-    test('a saved Cloud API reaches the page', () async {
-      final fixture = TodayFixture()..apiMissing = true;
-      final controller = fixture.put();
-      controller.onInit();
-      addTearDown(controller.onClose);
-
-      await pumpEventQueue();
-
-      expect(controller.apiMissing.value, isTrue);
-
-      fixture.apiMissing = false;
-      fixture.configChanges.add(null);
-      await pumpEventQueue();
-
-      expect(controller.apiMissing.value, isFalse);
-    });
-
-    test('an unconfigured Cloud API draws the saved days', () async {
-      final fixture = TodayFixture()..apiMissing = true;
-      for (var index = 0; index < TodayController.dotCount; index++) {
-        final key = shiftDayKey(todayKey, -index);
-        fixture.savedBundles[key] = DayBundle(day: dayMetric(key));
-      }
-      fixture.savedBundles[todayKey] = DayBundle(
-        day: dayMetric(todayKey),
-        sleep: defaultSleep(),
-        activities: defaultActivities(),
-      );
-      final controller = fixture.put();
-
-      await controller.load();
-
-      expect(controller.state, TodayPageState.cloudApiNotSet);
-      expect(controller.hasDayData, isTrue);
-      expect(controller.day.value?.dayKey, todayKey);
-      expect(controller.mainSleep, isNotNull);
-      expect(controller.activities, isNotEmpty);
-      expect(controller.dots, hasLength(TodayController.dotCount));
-      expect(controller.history, isNotEmpty);
-      verifyNever(() => fixture.metrics.fetchDay(any()));
-    });
-
     test('offline follows the app-wide saved-copy state', () async {
       final fixture = TodayFixture()..offline = true;
       final controller = fixture.put();
@@ -888,16 +822,6 @@ void main() {
       expect(controller.sleepPlan, isNull);
       expect(controller.status.value, LoadStatus.ready);
       expect(controller.state, TodayPageState.goodMorning);
-    });
-
-    test('an unconfigured Cloud API does not ask for the plan', () async {
-      final fixture = TodayFixture()..apiMissing = true;
-      final controller = fixture.put();
-
-      await controller.load();
-
-      verifyNever(() => fixture.sleepService.fetchPlan());
-      expect(controller.isEvening, isFalse);
     });
 
     test('the reminder chip reads the phone switch, off by default', () {

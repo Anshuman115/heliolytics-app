@@ -28,7 +28,6 @@ class _HelioShellState extends State<HelioShell> {
 
   Widget _page(NavTab tab) => switch (tab) {
     NavTab.today => TodayTabView(
-      onOpenSettings: () => Get.toNamed<void>(Routes.cloudApi),
       onOpenActivity: () => Get.toNamed<void>(Routes.workoutSportChooser),
     ),
     NavTab.trends => const TrendsTabView(),

@@ -112,7 +112,6 @@ void main() {
     '02-moderate': () => _screen(openPencilModerate()),
     '03-loading': () => _screen(TodayFixture()..pending = true),
     '04-failed-to-load': () => _screen(openPencilFailedToLoad()),
-    '05-cloud-api-not-set': () => _screen(openPencilCloudApiNotSet()),
     '06-no-data-for-day': () => _screen(openPencilNoData()),
     '07-baseline-learning': () => _screen(openPencilBaselineLearning()),
     '08-no-readiness-score': () => _screen(openPencilNoReadiness()),

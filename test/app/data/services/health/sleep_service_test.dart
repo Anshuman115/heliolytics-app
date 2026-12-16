@@ -11,11 +11,10 @@ import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/data/models/sleep_times.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
-import 'package:heliolytics/app/data/services/storage/auth_key_store.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 
 const _baseUrl = 'https://example.test';
@@ -969,9 +968,7 @@ void main() {
   });
 }
 
-ApiConfigStorage _config() => ApiConfigStorage(
-  _MemoryStore({'api_base_url': _baseUrl, 'api_key': _apiKey}),
-);
+ApiConfig _config() => ApiConfig.parse(_baseUrl, _apiKey);
 
 RequestSigner _fixedSigner() => RequestSigner(
   now: () => 1760000000,
@@ -1029,19 +1026,4 @@ class _MemoryBundle extends CachingAssetBundle {
     }
     return ByteData.sublistView(utf8.encode(value));
   }
-}
-
-class _MemoryStore implements AuthKeyStore {
-  _MemoryStore(this.values);
-
-  final Map<String, String> values;
-
-  @override
-  Future<void> delete(String key) async => values.remove(key);
-
-  @override
-  Future<String?> read(String key) async => values[key];
-
-  @override
-  Future<void> write(String key, String value) async => values[key] = value;
 }

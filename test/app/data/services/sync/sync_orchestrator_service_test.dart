@@ -6,10 +6,9 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
-import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/app/data/models/ingest_result.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
+import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
@@ -180,7 +179,7 @@ typedef _Responder = FutureOr<IngestResult> Function(SyncUploadRequest);
 class _FakeRepository implements CloudSyncRepository {
   final List<SyncUploadRequest> requests = [];
   final Completer<void> started = Completer<void>();
-  String? destinationId = 'dest-a';
+  String destinationId = 'dest-a';
   Object? error;
   Completer<void>? gate;
   void Function()? onSend;
@@ -188,7 +187,7 @@ class _FakeRepository implements CloudSyncRepository {
       IngestResult(sessionId: request.sessionId, complete: true);
 
   @override
-  Future<String?> destination() async => destinationId;
+  String get destination => destinationId;
 
   @override
   Future<IngestResult> uploadPayload(SyncUploadRequest request) async {
@@ -230,11 +229,9 @@ class _Harness {
   final AuthKeyStorage auth;
   final _FakeRepository repository = _FakeRepository();
   final List<SyncRunSnapshot> snapshots = [];
-  final PendingUploadInvalidation invalidation = PendingUploadInvalidation();
   int afterUploads = 0;
   Object? afterUploadError;
   int coverageFetches = 0;
-  bool apiConfigured = true;
   DateTime now = DateTime.utc(2026, 12, 10, 9);
   Future<HealthConfigSnapshot> Function(BandLink link) reconcile = (_) async =>
       _snapshot;
@@ -246,7 +243,6 @@ class _Harness {
   SyncOrchestratorService build() => SyncOrchestratorService(
     band: band,
     auth: auth,
-    apiConfigured: () async => apiConfigured,
     reconcileWithinSession: (link) => reconcile(link),
     fetchCoverage: () {
       coverageFetches++;
@@ -259,7 +255,6 @@ class _Harness {
       afterUploads++;
     },
     pendingStore: store,
-    invalidation: invalidation,
     encoder: encoder,
     now: () => now,
     delay: (_) async {},
@@ -435,27 +430,6 @@ void main() {
   });
 
   test(
-    'not configured records the message and never connects; next run clears it',
-    () async {
-      final h = await _harness();
-      h.apiConfigured = false;
-
-      final refused = await h.service.connect();
-
-      expect(refused, isA<SyncFailed>());
-      expect((refused as SyncFailed).message, cloudApiNotConfiguredMessage);
-      expect(h.service.lastError.value, cloudApiNotConfiguredMessage);
-      expect(h.session.connects, 0);
-
-      h.apiConfigured = true;
-      await h.service.connect();
-
-      expect(h.service.lastError.value, isNull);
-      expect(h.repository.requests, hasLength(1));
-    },
-  );
-
-  test(
     'a held strap blocks the sync with the holder-specific message',
     () async {
       final h = await _harness();
@@ -510,15 +484,14 @@ void main() {
 
     final first = h.service.connect();
     await Future<void>.delayed(Duration.zero);
-    final fetchesBefore = h.coverageFetches;
     final second = await h.service.connect();
 
     expect((second as SyncFailed).message, 'Wait for the current sync operation to finish');
-    expect(h.coverageFetches, fetchesBefore);
 
     gate.complete();
     expect(await first, isA<SyncAccepted>());
 
+    expect(h.coverageFetches, 1);
     expect(h.repository.requests, hasLength(1));
     expect(h.service.lastError.value, isNull);
   });
@@ -798,38 +771,6 @@ void main() {
       expect(h.service.lastError.value, isNotNull);
     });
 
-    test('a Cloud API settings change drops the pending upload', () async {
-      final h = await _harness();
-      h.repository.error = Exception('offline');
-      await h.service.connect();
-      expect(h.service.hasPendingUpload, isTrue);
-
-      h.repository.destinationId = 'dest-b';
-      h.invalidation.invalidate();
-
-      expect(h.service.hasPendingUpload, isFalse);
-      final outcome = await h.service.retryLastUpload();
-      expect((outcome as SyncFailed).message, contains('No upload'));
-      expect(h.repository.requests, hasLength(1));
-    });
-
-    test('a completion after a settings change is not accepted', () async {
-      final h = await _harness();
-      h.repository.gate = Completer<void>();
-      final run = h.service.connect();
-      await h.repository.started.future;
-
-      h.invalidation.invalidate();
-      h.repository.gate!.complete();
-
-      final outcome = await run as SyncFailed;
-      expect(outcome.canRetryUpload, isFalse);
-      expect(outcome.recovery, SyncRecovery.openSettings);
-      expect(outcome.message, contains('settings changed'));
-      expect(h.afterUploads, 0);
-      expect(h.service.hasPendingUpload, isFalse);
-    });
-
     test('a completion for another session is not accepted', () async {
       final h = await _harness();
       h.repository.respond = (_) =>
@@ -859,17 +800,6 @@ void main() {
 
       h.repository.error = null;
       await h.service.retryLastUpload();
-
-      expect(h.service.pendingSummary.value, PendingUploadSummary.none);
-    });
-
-    test('the pending summary clears when a settings change drops the upload', () async {
-      final h = await _harness();
-      h.repository.error = Exception('offline');
-      await h.service.connect();
-      expect(h.service.pendingSummary.value.hasPending, isTrue);
-
-      h.invalidation.invalidate();
 
       expect(h.service.pendingSummary.value, PendingUploadSummary.none);
     });
@@ -1170,9 +1100,9 @@ void main() {
 
       test('a successful run clears the previous error without uploading', () async {
         final h = await _harness();
-        h.apiConfigured = false;
+        h.repository.error = Exception('offline');
         await h.service.connect();
-        expect(h.service.lastError.value, cloudApiNotConfiguredMessage);
+        expect(h.service.lastError.value, isNotNull);
 
         expect(await h.service.connectForSetup(), isTrue);
 
@@ -1269,12 +1199,6 @@ void main() {
       expect(h.band.automaticConnectBlocked, isTrue);
 
       await expectSkipped(h, connects: h.session.connects);
-    });
-
-    test('when the API is not configured', () async {
-      final h = await _harness();
-      h.apiConfigured = false;
-      await expectSkipped(h);
     });
 
     test('within the cooldown', () async {
@@ -1399,7 +1323,6 @@ void main() {
       h.service = SyncOrchestratorService(
         band: h.band,
         auth: h.auth,
-        apiConfigured: () async => h.apiConfigured,
         reconcileWithinSession: (link) => h.reconcile(link),
         fetchCoverage: () {
           h.coverageFetches++;
@@ -1408,7 +1331,6 @@ void main() {
         repository: () => h.repository,
         afterUpload: () async => h.afterUploads++,
         pendingStore: h.store,
-        invalidation: h.invalidation,
         now: () => h.now,
         delay: (_) => gate.future,
       );
@@ -1490,11 +1412,7 @@ void main() {
       final adapter = DioAdapter(dio: dio);
       var nonce = 0;
       h.repositoryOverride = SyncService(
-        ApiConfigStorage(
-          MemoryStore()
-            ..data['api_base_url'] = origin
-            ..data['api_key'] = apiKey,
-        ),
+        ApiConfig.parse(origin, apiKey),
         dio: dio,
         signer: RequestSigner(
           now: () => 1760000000,
@@ -1691,21 +1609,6 @@ void main() {
 
       expect(restarted.hasPendingUpload, isFalse);
       expect(h.metadata.data, isEmpty);
-      expect(h.repository.requests, hasLength(1));
-    });
-
-    test('a settings change removes the saved upload', () async {
-      final h = await _harness();
-      h.repository.error = TimeoutException('no answer');
-      await h.service.connect();
-      expect(h.metadata.data, isNotEmpty);
-
-      h.invalidation.invalidate();
-      await h.service.settled;
-
-      expect(h.metadata.data, isEmpty);
-      final restarted = h.restart();
-      expect(await restarted.retryLastUpload(), isA<SyncFailed>());
       expect(h.repository.requests, hasLength(1));
     });
 
@@ -2128,17 +2031,6 @@ void main() {
       );
       expect(kinds.doneCount, greaterThan(0));
       expect(entryOf(h, SyncKind.otherData).status, SyncKindStatus.waiting);
-    });
-
-    test('missing Cloud API settings say so and open settings', () async {
-      final h = await _harness();
-      h.apiConfigured = false;
-
-      final outcome = await h.service.connect() as SyncFailed;
-
-      expect(outcome.cause, SyncFailureCause.cloudNotConfigured);
-      expect(outcome.recovery, SyncRecovery.openSettings);
-      expect(h.service.kinds.value.started, isFalse);
     });
 
     test('a workout on the strap is a busy strap', () async {

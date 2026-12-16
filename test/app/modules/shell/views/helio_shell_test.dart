@@ -10,7 +10,6 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/health_sample.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
@@ -121,7 +120,6 @@ TodayFixture _putServices() {
   Get.put<BandSessionService>(fixture.band);
   Get.put<SyncOrchestratorService>(fixture.sync);
   Get.put<DailyBundleCacheStorage>(fixture.cache);
-  Get.put<ApiConfigStorage>(fixture.config);
   Get.put<ConnectivityState>(fixture.connectivity);
   Get.put<WindDownReminderStorage>(fixture.reminder);
   Get.put<StepsService>(fixture.stepsService);

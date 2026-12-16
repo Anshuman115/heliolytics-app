@@ -36,7 +36,6 @@ class StrapBatteryHero extends StatelessWidget {
       StrapPageState.preparing ||
       StrapPageState.linkDropped ||
       StrapPageState.uploadWaiting ||
-      StrapPageState.cloudNotSet ||
       StrapPageState.syncInterrupted ||
       StrapPageState.syncFailed ||
       StrapPageState.settingsFailed ||
@@ -386,7 +385,6 @@ class _StatusDot extends StatelessWidget {
       StrapPageState.syncError ||
       StrapPageState.keyRequired ||
       StrapPageState.linkDropped ||
-      StrapPageState.cloudNotSet ||
       StrapPageState.syncInterrupted ||
       StrapPageState.syncFailed ||
       StrapPageState.settingsFailed ||

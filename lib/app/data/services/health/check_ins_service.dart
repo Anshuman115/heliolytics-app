@@ -29,7 +29,7 @@ class CheckInsService extends ApiService {
   Future<void> save(String dayKey, int score) async {
     final writePath = '$path/${ApiPath.day(dayKey)}';
     final request = await buildJsonPut(writePath, {'score': score});
-    final response = await send(request, await requireApiKey());
+    final response = await send(request);
     final status = response.statusCode;
     if (status != null && status >= 200 && status < 300) return;
     throw ApiException.forResponse(path: writePath, response: response);

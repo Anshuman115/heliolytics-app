@@ -45,7 +45,6 @@ enum StrapPageState {
 
   /// Every kind is on the phone and the upload waits for a network.
   uploadWaiting,
-  cloudNotSet,
 
   /// The link dropped before any kind was pulled.
   syncInterrupted,
@@ -211,8 +210,6 @@ class StrapController extends GetxController {
     final outcome = run.outcome;
     if (outcome is SyncFailed) {
       switch (outcome.cause) {
-        case SyncFailureCause.cloudNotConfigured:
-          return StrapPageState.cloudNotSet;
         case SyncFailureCause.bandBusy:
           return StrapPageState.strapBusy;
         case SyncFailureCause.strapSettings:

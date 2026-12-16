@@ -22,7 +22,6 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
-import 'package:heliolytics/app/data/services/api/api_config_storage.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
@@ -54,7 +53,6 @@ enum TodayPageState {
   moderate,
   loading,
   failedToLoad,
-  cloudApiNotSet,
   noDataForDay,
   baselineLearning,
   noReadinessScore,
@@ -154,7 +152,6 @@ class TodayController extends GetxController {
     required BandSessionService band,
     required SyncOrchestratorService sync,
     required DailyBundleCacheStorage cache,
-    required ApiConfigStorage config,
     required ConnectivityState connectivity,
     required WindDownReminderStorage reminder,
     required TodayLayoutStorage layout,
@@ -173,7 +170,6 @@ class TodayController extends GetxController {
        _band = band,
        _sync = sync,
        _cache = cache,
-       _config = config,
        _connectivity = connectivity,
        _reminder = reminder,
        _layout = layout,
@@ -225,7 +221,6 @@ class TodayController extends GetxController {
   final BandSessionService _band;
   final SyncOrchestratorService _sync;
   final DailyBundleCacheStorage _cache;
-  final ApiConfigStorage _config;
   final ConnectivityState _connectivity;
   final WindDownReminderStorage _reminder;
   final TodayLayoutStorage _layout;
@@ -316,9 +311,6 @@ class TodayController extends GetxController {
   final Rxn<DateTime> lastSyncedAt = Rxn<DateTime>();
   final RxnInt batteryPercent = RxnInt();
 
-  /// True when no Cloud API is configured; read from the stored config only.
-  final RxBool apiMissing = false.obs;
-
   /// True while the page draws a saved copy because the phone cannot reach
   /// the server.
   bool get offline => _connectivity.offline.value;
@@ -332,7 +324,6 @@ class TodayController extends GetxController {
   final Rx<BandRadioState?> bluetoothState = Rx<BandRadioState?>(null);
 
   StreamSubscription<BandRadioState>? _radio;
-  StreamSubscription<void>? _configChanges;
   Timer? _clockTimer;
   bool _syncOnRadioReady = false;
   int _generation = 0;
@@ -350,7 +341,6 @@ class TodayController extends GetxController {
   void onInit() {
     super.onInit();
     _startClock();
-    _configChanges = _config.changes.listen((_) => unawaited(load()));
     unawaited(load());
   }
 
@@ -360,7 +350,6 @@ class TodayController extends GetxController {
     _clockTimer?.cancel();
     _clockTimer = null;
     unawaited(_radio?.cancel());
-    unawaited(_configChanges?.cancel());
     super.onClose();
   }
 
@@ -395,34 +384,25 @@ class TodayController extends GetxController {
     _listenToBluetooth();
 
     final device = await Future.wait<Object?>([
-      _readApiMissing(),
       _readBattery(),
       _readLastSyncedAt(),
       _readNewestSavedDay(),
       _readBluetoothState(),
     ]);
     if (generation != _generation) return;
-    apiMissing.value = device[0]! as bool;
-    batteryPercent.value = device[1] as int?;
-    lastSyncedAt.value = device[2] as DateTime?;
-    newestSavedDayKey.value = device[3] as String?;
-    bluetoothState.value = device[4] as BandRadioState?;
+    batteryPercent.value = device[0] as int?;
+    lastSyncedAt.value = device[1] as DateTime?;
+    newestSavedDayKey.value = device[2] as String?;
+    bluetoothState.value = device[3] as BandRadioState?;
 
     final target = dataDayKey;
-    // With no Cloud API there is nothing to ask: the day and the days around
-    // it come from the phone's saved copies only.
-    final online = !apiMissing.value;
-    final notes = online ? _fetchNotes(target) : Future<DayNotes?>.value();
-    final bands = online ? _fetchNormal(target) : Future<YourNormal?>.value();
-    final range = online ? _fetchRange(target) : _fetchSavedRange(target);
+    final notes = _fetchNotes(target);
+    final bands = _fetchNormal(target);
+    final range = _fetchRange(target);
     final bundle = _fetchBundle(target);
-    final stress = online
-        ? _fetchStress(target, generation)
-        : Future<void>.value();
-    final planRead = online ? _fetchPlan() : Future<SleepPlan?>.value();
-    final momentReads = online
-        ? _loadMoments(target, generation)
-        : Future<void>.value();
+    final stress = _fetchStress(target, generation);
+    final planRead = _fetchPlan();
+    final momentReads = _loadMoments(target, generation);
     _settleLater(bands);
     _settleLater(range);
     // The plan lands on its own so the Evening layout can draw while the day
@@ -524,7 +504,6 @@ class TodayController extends GetxController {
     if (status.value == LoadStatus.loading) return TodayPageState.loading;
     if (calendarOpen.value) return TodayPageState.calendarSheet;
     if (bluetoothPromptOpen.value) return TodayPageState.bluetoothOff;
-    if (apiMissing.value) return TodayPageState.cloudApiNotSet;
     if (status.value == LoadStatus.failed ||
         status.value == LoadStatus.notConfigured) {
       return TodayPageState.failedToLoad;
@@ -1268,12 +1247,9 @@ class TodayController extends GetxController {
 
   Future<DayBundle> _fetchBundle(String dayKey) async {
     final finalDay = isFinalDayKey(dayKey, now: _now());
-    if (finalDay || apiMissing.value) {
+    if (finalDay) {
       final cached = await _cache.read(dayKey);
       if (cached != null) return cached;
-      // No Cloud API and nothing saved for the day: the page has no data to
-      // draw and shows the banner over the no-data layout.
-      if (apiMissing.value) return const DayBundle();
     }
     final responses = await Future.wait<Object?>([
       _metrics.fetchDay(dayKey),
@@ -1293,19 +1269,6 @@ class TodayController extends GetxController {
     from: shiftDayKey(dayKey, -(dotCount - 1)),
     to: dayKey,
   );
-
-  /// The saved days' metrics for the dot grid and the load bars, read from the
-  /// phone when no Cloud API is configured.
-  Future<List<DayMetric>> _fetchSavedRange(String dayKey) async {
-    final saved = await Future.wait([
-      for (var index = 0; index < dotCount; index++)
-        _cache.read(shiftDayKey(dayKey, -index)),
-    ]);
-    return [
-      for (final bundle in saved.reversed)
-        if (bundle?.day != null) bundle!.day!,
-    ];
-  }
 
   /// Your normal is a later milestone's route: until the server serves it,
   /// the body card shows no normal bands instead of failing.
@@ -1384,14 +1347,6 @@ class TodayController extends GetxController {
     } catch (error) {
       AppLogger.instance.log('Today notes failed', tag: 'today', error: error);
       return null;
-    }
-  }
-
-  Future<bool> _readApiMissing() async {
-    try {
-      return !await _config.isConfigured();
-    } catch (_) {
-      return false;
     }
   }
 

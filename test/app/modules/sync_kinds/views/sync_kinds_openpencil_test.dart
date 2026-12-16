@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/app/data/services/sync/sync_kinds.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/setup/controllers/sync_interrupted_controller.dart';
@@ -96,14 +95,6 @@ void main() {
   });
 
   screenCaptureTests('strap/sync-failures', {
-    '00-cloud-config-missing': () => _strap(
-      run: _failed(
-        SyncFailureCause.cloudNotConfigured,
-        message: cloudApiNotConfiguredMessage,
-      ),
-      kinds: SyncKindsSnapshot.initial(),
-      lastSync: const Duration(days: 2),
-    ),
     '01-disconnected-while-syncing': () => _strap(
       run: _failed(SyncFailureCause.linkDropped),
       kinds: kindsWith(hasRun: true),

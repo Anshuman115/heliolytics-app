@@ -162,24 +162,6 @@ void main() {
     group('Sync failures on the Strap page, ${mode.name}', () {
       const twoDays = Duration(days: 2);
 
-      testWidgets('Cloud API settings missing', (tester) async {
-        await _pump(
-          tester,
-          mode: mode,
-          run: _failed(SyncFailureCause.cloudNotConfigured),
-          lastSync: twoDays,
-        );
-
-        expect(find.text('Cloud API needed'), findsOneWidget);
-        expect(find.text('Set up Cloud API.'), findsOneWidget);
-        expect(find.text('Cloud not set up'), findsOneWidget);
-        expect(find.text('Local data is safe.'), findsOneWidget);
-        expect(find.text('Synced 2d ago'), findsOneWidget);
-        expect(find.text('Set up'), findsOneWidget);
-        expect(find.text('sync paused'), findsOneWidget);
-        expect(find.text('Wake buzz'), findsNothing);
-      });
-
       testWidgets('the link dropped before any kind', (tester) async {
         await _pump(
           tester,

@@ -103,7 +103,6 @@ void main() {
     expect(find.text('Habit Age'), findsOneWidget);
     expect(find.text('Helio strap ..A3F2'), findsOneWidget);
     expect(find.text('Forwarding'), findsOneWidget);
-    expect(find.text('Connected'), findsOneWidget);
     expect(find.text('Saved'), findsOneWidget);
     expect(find.text('84%'), findsNWidgets(2));
     expect(find.text('battery'), findsOneWidget);
@@ -261,20 +260,6 @@ void main() {
     expect(controller.pageState, YouPageState.bandDisconnected);
     expect(find.byType(TdBanner), findsNothing);
     expect(find.text('Disconnected'), findsOneWidget);
-  });
-
-  testWidgets('cloud missing draws the cloud banner and a required row', (
-    tester,
-  ) async {
-    final controller = await _pump(tester, YouFixture.cloudMissing());
-
-    expect(controller.pageState, YouPageState.cloudMissing);
-    expect(find.text('Cloud API required'), findsOneWidget);
-    expect(find.text('Add URL and key'), findsOneWidget);
-    expect(find.text('Set up'), findsOneWidget);
-    expect(find.text('Required'), findsOneWidget);
-    expect(find.text('Saved'), findsOneWidget);
-    expect(find.text('8h 52m'), findsOneWidget);
   });
 
   testWidgets('key missing draws the required pill in the auth row', (
