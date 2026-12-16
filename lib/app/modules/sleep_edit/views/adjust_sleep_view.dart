@@ -51,7 +51,7 @@ class AdjustSleepView extends GetView<AdjustSleepController> {
                 TdBanner(
                   icon: TdIcons.cloudOff,
                   title: SleepEditCopy.couldNotSave,
-                  subtitle: SleepEditCopy.noCloudEditsKept,
+                  subtitle: _saveFailureLine(controller),
                   actionLabel: SleepEditCopy.retry,
                   onAction: controller.retry,
                   size: TdBannerSize.problem,
@@ -75,6 +75,13 @@ class AdjustSleepView extends GetView<AdjustSleepController> {
       }),
     );
   }
+}
+
+String _saveFailureLine(AdjustSleepController controller) {
+  final message = controller.saveError.value?.message;
+  return message == null || message.isEmpty
+      ? SleepEditCopy.noCloudEditsKept
+      : message;
 }
 
 class _Hero extends StatelessWidget {

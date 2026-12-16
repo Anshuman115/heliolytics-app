@@ -102,6 +102,18 @@ void main() {
     expect(find.text('Retry'), findsOneWidget);
   });
 
+  testWidgets('a failed save shows the server message', (tester) async {
+    await _pump(
+      tester,
+      AdjustSleepFixture.saveFailed(message: 'Wake is before bed'),
+    );
+
+    expect(find.text("Couldn't save times"), findsOneWidget);
+    expect(find.text('Wake is before bed'), findsOneWidget);
+    expect(find.text('No cloud. Edits kept.'), findsNothing);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
   testWidgets('a saved night reports the score and stops offering the save', (
     tester,
   ) async {

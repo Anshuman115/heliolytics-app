@@ -70,6 +70,17 @@ void main() {
     expect(find.text('Heart rate stays'), findsNothing);
   });
 
+  testWidgets('a failed delete shows the server message', (tester) async {
+    await _pump(
+      tester,
+      DeleteSleepFixture.deleteFailed(message: 'Night already deleted'),
+    );
+
+    expect(find.text("Couldn't delete"), findsOneWidget);
+    expect(find.text('Night already deleted'), findsOneWidget);
+    expect(find.text('No cloud. Nothing changed.'), findsNothing);
+  });
+
   testWidgets('a deleted night drops the sheet and offers the undo', (
     tester,
   ) async {

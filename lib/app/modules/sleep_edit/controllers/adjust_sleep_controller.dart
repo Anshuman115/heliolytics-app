@@ -94,6 +94,7 @@ class AdjustSleepController extends GetxController {
 
   final RxBool saving = false.obs;
   final RxBool saveFailed = false.obs;
+  final Rxn<ApiException> saveError = Rxn<ApiException>();
   final RxBool saved = false.obs;
   final RxnInt savedScore = RxnInt();
 
@@ -322,6 +323,7 @@ class AdjustSleepController extends GetxController {
     final seq = ++_saveSeq;
     saving.value = true;
     saveFailed.value = false;
+    saveError.value = null;
     saved.value = false;
     savedScore.value = null;
     try {
@@ -341,6 +343,7 @@ class AdjustSleepController extends GetxController {
     } on ApiException catch (error) {
       if (seq != _saveSeq) return false;
       saveFailed.value = true;
+      saveError.value = error;
       AppLogger.instance.log(
         'Sleep times save failed',
         tag: 'sleep_edit',
@@ -406,6 +409,7 @@ class AdjustSleepController extends GetxController {
     if (saving.value) return;
     saved.value = false;
     saveFailed.value = false;
+    saveError.value = null;
     savedScore.value = null;
   }
 

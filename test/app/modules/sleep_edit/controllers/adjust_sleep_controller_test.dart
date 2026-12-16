@@ -180,10 +180,27 @@ void main() {
 
     expect(adjust.pageState, AdjustSleepPageState.saveFailed);
     expect(adjust.saveFailed.value, isTrue);
+    expect(adjust.saveError.value?.message, 'Wake is before bed');
     expect(adjust.saved.value, isFalse);
     expect(adjust.startClockMin, 23 * 60 + 10);
     expect(adjust.endClockMin, 6 * 60 + 44);
     expect(adjust.edited, isTrue);
+  });
+
+  test('a save failure without a message leaves saveError empty', () async {
+    final adjust = await loaded();
+    adjust.setStart(23 * 60 + 10);
+    when(() => sleep.saveTimes(sleepEditId, any())).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/sleep/slp_01J',
+      ),
+    );
+
+    expect(await adjust.save(), isFalse);
+
+    expect(adjust.pageState, AdjustSleepPageState.saveFailed);
+    expect(adjust.saveError.value?.message, isNull);
   });
 
   test('retry saves again after a failure', () async {

@@ -114,6 +114,7 @@ void main() {
 
     expect(controller.restoreFailed.value, isTrue);
     expect(find.text("Couldn't restore"), findsOneWidget);
+    expect(find.text('Nothing changed.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
 
     await tester.tap(find.text('Retry'));
@@ -123,6 +124,26 @@ void main() {
       () => fixture.sleep.restoreSession(sleepEditId),
     ).called(2);
     expect(controller.selected.value, isNotNull);
+  });
+
+  testWidgets('a failed restore shows the server message', (tester) async {
+    final fixture = DeleteSleepFixture.restoreConfirm();
+    await _pump(tester, fixture);
+    when(() => fixture.sleep.restoreSession(any())).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.conflict,
+        path: '/api/sleep/slp_01J/restore',
+        statusCode: 409,
+        message: 'The hold has ended',
+      ),
+    );
+
+    await tester.tap(find.text('Restore').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text("Couldn't restore"), findsOneWidget);
+    expect(find.text('The hold has ended'), findsOneWidget);
+    expect(find.text('Nothing changed.'), findsNothing);
   });
 
   testWidgets('the restore sheet closes on cancel without a restore', (
