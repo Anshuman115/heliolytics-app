@@ -22,10 +22,7 @@ class HrZoneBreakdown {
   final List<HrZone> zones; // ascending, index 0..5
   final int totalSeconds;
 
-  const HrZoneBreakdown({
-    required this.zones,
-    required this.totalSeconds,
-  });
+  const HrZoneBreakdown({required this.zones, required this.totalSeconds});
 
   bool get hasData => totalSeconds > 0;
 }
@@ -39,19 +36,17 @@ const int _tailSeconds = 60; // nominal dwell for the final sample
 HrZoneBreakdown computeHrZones(List<HeartRateSample> samples, {int? maxHr}) {
   final ref = (maxHr == null || maxHr <= 0) ? defaultMaxHrFallback : maxHr;
 
-  final bounds = <int>[
-    for (final f in hrZoneLowerFractions) (ref * f).round(),
-  ];
+  final bounds = <int>[for (final f in hrZoneLowerFractions) (ref * f).round()];
   final acc = List<int>.filled(hrZoneLowerFractions.length, 0);
 
-  final sorted = [...samples]..sort((a, b) => a.sampledAt.compareTo(b.sampledAt));
+  final sorted = [...samples]
+    ..sort((a, b) => a.sampledAt.compareTo(b.sampledAt));
   for (var i = 0; i < sorted.length; i++) {
     final dwell = i < sorted.length - 1
-        ? sorted[i + 1]
-            .sampledAt
-            .difference(sorted[i].sampledAt)
-            .inSeconds
-            .clamp(0, _maxGapSeconds)
+        ? sorted[i + 1].sampledAt
+              .difference(sorted[i].sampledAt)
+              .inSeconds
+              .clamp(0, _maxGapSeconds)
         : _tailSeconds;
     acc[_zoneFor(sorted[i].bpm, bounds)] += dwell;
   }
@@ -77,34 +72,107 @@ int _zoneFor(int bpm, List<int> bounds) {
   return z;
 }
 
-/// The six zone lower bounds of the app's rest plus five zone model for
-/// [maxHr].
-///
-/// The OpenPencil bands are continuous whole-bpm ranges: Z1 starts at 50 % of max
-/// HR, and each later zone starts one bpm above the previous band's end.
-List<int> hrZoneLowerBounds(int maxHr) {
-  final ref = maxHr <= 0 ? defaultMaxHrFallback : maxHr;
-  final bounds = <int>[0, (ref * hrZoneLowerFractions[1]).round()];
-  for (var zone = 1; zone <= 4; zone++) {
-    final end = zone == 1
-        ? (ref * hrZoneLowerFractions[2]).round() - 1
-        : (ref * hrZoneLowerFractions[zone + 1]).round();
-    bounds.add(end + 1);
+/// The five zone start percentages every profile begins with.
+const List<double> defaultZoneStartsPct = [50, 60, 70, 80, 90];
+
+/// A heart rate outside this range is not a reading (30 to 230 bpm).
+const int minValidBpm = 30;
+const int maxValidBpm = 230;
+
+/// A manually tested maximum is only taken from 120 through 230 bpm.
+const int minManualMaxHr = 120;
+const int maxManualMaxHr = 230;
+
+/// A strap PAI profile maximum is only taken from 140 through 225 bpm.
+const int minStrapMaxHr = 140;
+const int maxStrapMaxHr = 225;
+
+/// True when [bpm] is a heart rate the app accepts as a reading.
+bool isValidBpm(int bpm) => bpm >= minValidBpm && bpm <= maxValidBpm;
+
+/// True when [starts] are five finite, strictly rising percentages, the first
+/// at least 30 and the last below 100.
+bool validZoneStarts(List<double> starts) {
+  if (starts.length != 5) return false;
+  for (var i = 0; i < starts.length; i++) {
+    if (!starts[i].isFinite) return false;
+    if (i > 0 && starts[i] <= starts[i - 1]) return false;
   }
-  return bounds;
+  return starts.first >= 30 && starts.last < 100;
 }
 
-/// The zone ordinal of [bpm] among [lowerBounds], from 0 (rest) to 5.
-int hrZoneFor(int bpm, List<int> lowerBounds) => _zoneFor(bpm, lowerBounds);
-
-/// The estimated maximum heart rate from [birthDate] on [today], or null when
-/// the date gives no usable age.
-int? maxHrFromBirthDate(DateTime birthDate, {required DateTime today}) {
+/// The age in whole years on [today] for [birthDate].
+int ageOn(DateTime birthDate, {required DateTime today}) {
   var age = today.year - birthDate.year;
   if (today.month < birthDate.month ||
       (today.month == birthDate.month && today.day < birthDate.day)) {
     age -= 1;
   }
-  if (age <= 0) return null;
-  return 220 - age;
+  return age;
+}
+
+/// Where a personal maximum heart rate came from.
+enum MaxHrSource { manual, learned, age, strap, fallback }
+
+/// A maximum heart rate with its source.
+class MaxHr {
+  const MaxHr(this.bpm, this.source);
+
+  final int bpm;
+  final MaxHrSource source;
+}
+
+/// The maximum heart rate the phone works out alone, in priority order: a
+/// manual value from 120 to 230, the Tanaka estimate `208 - 0.7 x age` for an
+/// age of 10 to 100, a strap PAI profile maximum from 140 to 225, else 190.
+MaxHr resolveLocalMaxHr({int? manual, int? age, int? strapMax}) {
+  if (manual != null && manual >= minManualMaxHr && manual <= maxManualMaxHr) {
+    return MaxHr(manual, MaxHrSource.manual);
+  }
+  if (age != null && age >= 10 && age <= 100) {
+    return MaxHr((208 - 0.7 * age).round(), MaxHrSource.age);
+  }
+  if (strapMax != null &&
+      strapMax >= minStrapMaxHr &&
+      strapMax <= maxStrapMaxHr) {
+    return MaxHr(strapMax, MaxHrSource.strap);
+  }
+  return const MaxHr(defaultMaxHrFallback, MaxHrSource.fallback);
+}
+
+/// The five heart-rate zones for one [maxHr] and its zone [startsPct].
+///
+/// Zones are numbered 1 to 5. Zone `i` starts at `ceil(start x max / 100 -
+/// 0.001)` bpm and ends one bpm before the next start; the fifth is open.
+class HrZoneModel {
+  const HrZoneModel({
+    required this.maxHr,
+    this.startsPct = defaultZoneStartsPct,
+  });
+
+  final int maxHr;
+  final List<double> startsPct;
+
+  /// The first bpm of [zone], 1 to 5.
+  int startBpm(int zone) => (startsPct[zone - 1] * maxHr / 100 - 0.001).ceil();
+
+  /// The last bpm of [zone], or null for the open fifth zone.
+  int? endBpm(int zone) => zone >= 5 ? null : startBpm(zone + 1) - 1;
+
+  /// The zone of [bpm], 1 to 5, or null below the first zone's start.
+  int? zoneOf(int bpm) {
+    final pct = bpm * 100 / maxHr;
+    int? zone;
+    for (var i = 0; i < startsPct.length; i++) {
+      if (pct >= startsPct[i] - 0.001) zone = i + 1;
+    }
+    return zone;
+  }
+
+  /// The zone a live reading shows: a valid reading below the first zone
+  /// reads as zone 1, and a missing or invalid reading has none.
+  int? liveZoneOf(int? bpm) {
+    if (bpm == null || !isValidBpm(bpm)) return null;
+    return zoneOf(bpm) ?? 1;
+  }
 }
