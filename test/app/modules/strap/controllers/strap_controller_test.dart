@@ -606,6 +606,51 @@ void main() {
       expect(controller.lastSyncAt.value, strapNow);
     });
 
+    test('sync now within 120 s of the last full sync explains instead of syncing', () async {
+      final fixture = StrapFixture(bandState: unlinked);
+      fixture.lastSyncDoneRx.value = strapNow.subtract(const Duration(seconds: 119));
+      final controller = await fixture.putAndLoad();
+
+      await controller.syncNow();
+
+      verifyNever(() => fixture.sync.connect());
+      expect(controller.syncNowReason.value, SyncNowReason.recentSync);
+    });
+
+    test('sync now 120 s after the last full sync syncs and clears the reason', () async {
+      final fixture = StrapFixture(bandState: unlinked);
+      fixture.lastSyncDoneRx.value = strapNow.subtract(const Duration(seconds: 119));
+      final controller = await fixture.putAndLoad();
+      await controller.syncNow();
+      expect(controller.syncNowReason.value, SyncNowReason.recentSync);
+
+      fixture.lastSyncDoneRx.value = strapNow.subtract(const Duration(seconds: 120));
+      await controller.syncNow();
+
+      verify(() => fixture.sync.connect()).called(1);
+      expect(controller.syncNowReason.value, isNull);
+    });
+
+    test('sync now with no full sync on record syncs', () async {
+      final fixture = StrapFixture(bandState: unlinked);
+      final controller = await fixture.putAndLoad();
+
+      await controller.syncNow();
+
+      verify(() => fixture.sync.connect()).called(1);
+      expect(controller.syncNowReason.value, isNull);
+    });
+
+    test('sync now while a run is active says so and starts nothing', () async {
+      final fixture = StrapFixture(runState: running(progress: 30));
+      final controller = await fixture.putAndLoad();
+
+      await controller.syncNow();
+
+      verifyNever(() => fixture.sync.connect());
+      expect(controller.syncNowReason.value, SyncNowReason.running);
+    });
+
     test('retry upload resends the held bytes', () async {
       final fixture = StrapFixture(
         runState: stopped(const SyncFailed('Held', hasPendingUpload: true)),
