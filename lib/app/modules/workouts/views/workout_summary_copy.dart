@@ -24,8 +24,6 @@ abstract final class WorkoutSummaryCopy {
   static const String heartSettled = 'HEART SETTLED';
   static const String timeToRecover = 'TIME TO RECOVER';
   static const String hours = 'hours';
-  static const String km = 'km';
-  static const String kg = 'kg';
   static const String roundsUnit = 'rounds';
   static const String bpm = 'bpm';
   static const String justNow = 'Just now';
@@ -132,7 +130,9 @@ abstract final class WorkoutSummaryCopy {
   static String durationText(int seconds) => formatClockDuration(seconds);
 
   /// `6.0` for 6000 metres.
-  static String distanceKm(int metres) => (metres / 1000).toStringAsFixed(1);
+  /// The hero distance in the chosen unit, one decimal.
+  static String distanceKm(int metres) =>
+      distanceInChosenUnit(metres / 1000).toStringAsFixed(1);
 
   /// `7:03` from seconds per kilometre.
   static String paceText(int secondsPerKm) =>
@@ -152,7 +152,8 @@ abstract final class WorkoutSummaryCopy {
   static String hoursText(int value) => '$value h';
 
   /// `3,320` for a lifted total.
-  static String liftedText(double kg) => formatStepCount(kg.round());
+  static String liftedText(double kg) =>
+      formatStepCount(weightInChosenUnit(kg).round());
 
   /// `~380` when the calories are an estimate, else the plain count.
   static String caloriesText(int calories, {required bool estimated}) =>
@@ -179,10 +180,11 @@ abstract final class WorkoutSummaryCopy {
   static String setsText({required int count, int? reps, double? kg}) {
     final shape = reps == null ? '$count sets' : '$count$times$reps';
     if (kg == null) return shape;
-    final weight = kg == kg.roundToDouble()
-        ? kg.round().toString()
-        : kg.toStringAsFixed(1);
-    return '$shape$dot$weight kg';
+    final shown = weightInChosenUnit(kg);
+    final weight = shown == shown.roundToDouble()
+        ? shown.round().toString()
+        : shown.toStringAsFixed(1);
+    return '$shape$dot$weight ${weightUnitLabel()}';
   }
 
   /// `8 of 9 done`.

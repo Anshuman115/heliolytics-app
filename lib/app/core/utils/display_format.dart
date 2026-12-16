@@ -41,6 +41,13 @@ String displayDistance(double? metres) =>
 /// The unit word a distance carries: `km` or `mi`.
 String distanceUnitLabel() => displayImperial() ? 'mi' : 'km';
 
+/// The unit word a weight carries: `kg` or `lb`.
+String weightUnitLabel() => displayImperial() ? 'lb' : 'kg';
+
+/// [kg] in the chosen weight unit.
+double weightInChosenUnit(double kg) =>
+    displayImperial() ? kg / kgPerLb : kg;
+
 /// [km] in the chosen distance unit.
 double distanceInChosenUnit(double km) =>
     displayImperial() ? km * 1000 / mPerMile : km;

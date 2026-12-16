@@ -1,3 +1,4 @@
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/modules/all_metrics/controllers/all_metrics_controller.dart';
 
 /// The words the All metrics screen puts around its numbers.
@@ -75,7 +76,7 @@ abstract final class AllMetricsCopy {
     AllMetricId.disturbances => '/h',
     AllMetricId.calories => 'kcal',
     AllMetricId.activeMinutes => 'min',
-    AllMetricId.distance => 'km',
+    AllMetricId.distance => distanceUnitLabel(),
     AllMetricId.heartRate || AllMetricId.restingHr => 'bpm',
     AllMetricId.hrv => 'ms',
     AllMetricId.spo2 => '%',

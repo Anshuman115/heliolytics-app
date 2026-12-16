@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/workouts/controllers/workout_summary_controller.dart';
@@ -151,7 +152,7 @@ class _RunCards extends StatelessWidget {
           value: distance == null
               ? WorkoutSummaryCopy.dash
               : WorkoutSummaryCopy.distanceKm(distance),
-          unit: WorkoutSummaryCopy.km,
+          unit: distanceUnitLabel(),
           sideCaption: WorkoutSummaryCopy.duration,
           sideValue: duration == null
               ? WorkoutSummaryCopy.dash
@@ -774,7 +775,7 @@ class _StrengthCards extends StatelessWidget {
         WorkoutHero(
           caption: WorkoutSummaryCopy.lifted,
           value: WorkoutSummaryCopy.liftedText(controller.liftedKg),
-          unit: WorkoutSummaryCopy.kg,
+          unit: weightUnitLabel(),
           sideCaption: WorkoutSummaryCopy.duration,
           sideValue: controller.durationSec == null
               ? WorkoutSummaryCopy.dash

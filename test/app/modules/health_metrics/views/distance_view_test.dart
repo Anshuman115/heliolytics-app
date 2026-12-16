@@ -56,7 +56,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('7.3'), findsOneWidget);
-      expect(find.text(DistanceCopy.unit), findsOneWidget);
+      expect(find.text('km'), findsOneWidget);
       expect(find.text(DistanceCopy.chipRouteSteps), findsOneWidget);
       expect(find.text(DistanceCopy.chartCaption), findsOneWidget);
       expect(find.text(DistanceCopy.legendRoute), findsOneWidget);

@@ -1,7 +1,7 @@
 import 'package:intl/intl.dart';
 
 const double _cmPerInch = 2.54;
-const double _kgPerLb = 0.45359237;
+const double kgPerLb = 0.45359237;
 const double mPerMile = 1609.344;
 
 /// The units line of the Preferences screen's UNITS section.
@@ -19,7 +19,7 @@ String formatHeight(double? cm, {required bool imperial}) {
 /// The profile weight in the given units: `72 kg` or `159 lb`.
 String formatWeight(double? kg, {required bool imperial}) {
   if (kg == null) return '—';
-  return imperial ? '${(kg / _kgPerLb).round()} lb' : '${_whole(kg)} kg';
+  return imperial ? '${(kg / kgPerLb).round()} lb' : '${_whole(kg)} kg';
 }
 
 /// A distance in metres in the given units: `4.2 km` or `2.6 mi`.
