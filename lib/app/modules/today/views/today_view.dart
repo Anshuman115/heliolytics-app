@@ -23,11 +23,13 @@ import 'package:heliolytics/app/modules/today/views/today_evening.dart';
 import 'package:heliolytics/app/modules/today/views/today_hero.dart';
 import 'package:heliolytics/app/modules/today/views/today_loading.dart';
 import 'package:heliolytics/app/modules/today/views/today_overlays.dart';
+import 'package:heliolytics/app/modules/today/views/today_partial_day.dart';
 import 'package:heliolytics/app/modules/today/views/today_parts.dart';
 import 'package:heliolytics/app/modules/today/views/today_sleep_load.dart';
 import 'package:heliolytics/app/modules/today/views/today_strap_alert.dart';
 import 'package:heliolytics/app/modules/today/views/today_state_cards.dart';
 import 'package:heliolytics/app/modules/today/views/today_stress_card.dart';
+import 'package:heliolytics/app/modules/today/views/today_stuck_sync.dart';
 import 'package:heliolytics/app/modules/today/views/your_week_card.dart';
 
 /// Today: the morning's readiness and vitals, last night's sleep, the week's
@@ -104,9 +106,11 @@ class TodayView extends GetView<TodayController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.state;
+      final partialSheet = controller.partialDaySheetOpen.value;
       final overlayOpen =
           state == TodayPageState.calendarSheet ||
-          state == TodayPageState.bluetoothOff;
+          state == TodayPageState.bluetoothOff ||
+          partialSheet;
       return PopScope(
         canPop: !overlayOpen,
         onPopInvokedWithResult: (didPop, _) {
@@ -115,6 +119,8 @@ class TodayView extends GetView<TodayController> {
             controller.closeCalendar();
           } else if (state == TodayPageState.bluetoothOff) {
             controller.dismissBluetoothPrompt();
+          } else if (partialSheet) {
+            controller.closePartialDaySheet();
           }
         },
         child: _page(context, state),
@@ -165,7 +171,9 @@ class TodayView extends GetView<TodayController> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp10,
                 children: [
-                  if (controller.syncRunning) _syncStrip(context),
+                  if (controller.syncRunning &&
+                      base != TodayPageState.retrying)
+                    _syncStrip(context),
                   _bar(context, base, edge: edge),
                   if (edge != null && !eveningOffline) _edgeBanner(edge),
                   Expanded(
@@ -219,6 +227,30 @@ class TodayView extends GetView<TodayController> {
                 ),
               ),
             ],
+            if (controller.partialDaySheetOpen.value) ...[
+              const TodayScrim(),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: TodayPartialDaySheet(controller: controller),
+              ),
+            ],
+            if (base == TodayPageState.strapNotConnected)
+              const Positioned(
+                left: TdSize.sp16,
+                right: TdSize.sp16,
+                bottom:
+                    TdSize.sp16 +
+                    (TdSize.sp40 + TdSize.sp14) +
+                    TdSize.sp24,
+                child: IgnorePointer(
+                  child: TdToast(
+                    icon: TdIcons.bluetoothOff,
+                    label: TodayCopy.strapNotConnected,
+                  ),
+                ),
+              ),
             if (!editing)
               if (_strapAlert case final alert?)
                 Positioned.fill(child: StrapAlertSheetLayer(controller: alert)),
@@ -507,6 +539,16 @@ class TodayView extends GetView<TodayController> {
         statusColor: td.acx,
       );
     }
+    if (state == TodayPageState.waitingForSync ||
+        state == TodayPageState.retrying ||
+        state == TodayPageState.syncFailed ||
+        state == TodayPageState.strapNotConnected) {
+      return TodayStuckTopBar(
+        controller: controller,
+        state: state,
+        onOpenStrap: _openStrap,
+      );
+    }
     final edgeColor = edge == TodayPageState.batteryLow ? td.acx : null;
     return switch (state) {
       TodayPageState.loading => TdTopBar(
@@ -615,9 +657,22 @@ class TodayView extends GetView<TodayController> {
       ),
       TodayPageState.baselineLearning => _standard(TodayHeroMode.learning, gap),
       TodayPageState.noReadinessScore => _standard(TodayHeroMode.noScore, gap),
+      TodayPageState.waitingForSync => _stuck(TodayStuckSyncVariant.waiting),
+      TodayPageState.retrying => _stuck(TodayStuckSyncVariant.retrying),
+      TodayPageState.syncFailed => _stuck(TodayStuckSyncVariant.syncFailed),
+      TodayPageState.strapNotConnected => _stuck(
+        TodayStuckSyncVariant.strapNotConnected,
+      ),
       _ => _standard(TodayHeroMode.score, gap),
     };
   }
+
+  Widget _stuck(TodayStuckSyncVariant variant) => TodayStuckSyncBody(
+    controller: controller,
+    variant: variant,
+    onSync: controller.syncNow,
+    onOpenNight: _openNight,
+  );
 
   /// The four Evening edges OpenPencil draws, null for the rest of the page.
   ///
@@ -737,6 +792,8 @@ class TodayView extends GetView<TodayController> {
             ],
           ),
         ),
+        if (!editing && controller.showPartialDay)
+          TodayPartialDayStrip(controller: controller),
         if (!editing) ..._conditionalCards(),
         ..._cards(),
         if (footer case final footer?) footer,
