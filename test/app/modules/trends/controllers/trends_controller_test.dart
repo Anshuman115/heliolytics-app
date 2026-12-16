@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -19,6 +20,8 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import '../../../../support/fixed_today.dart';
 
@@ -27,6 +30,8 @@ const _dayKey = '2026-11-30';
 class _MockTrendsService extends Mock implements TrendsService {}
 
 class _MockNotesService extends Mock implements NotesService {}
+
+class _MockSyncOrchestrator extends Mock implements SyncOrchestratorService {}
 
 NotesService _stubNotes([DayNotes? dayNotes]) {
   final notes = _MockNotesService();
@@ -1428,6 +1433,91 @@ void main() {
       expect(controller.isToday, isFalse);
       verifyNever(() => service.recoveryDay(any()));
     });
+  });
+
+  group('after a sync', () {
+    late _MockTrendsService service;
+    late Rx<SyncRunSnapshot> run;
+    late TrendsController controller;
+
+    setUp(() {
+      service = _MockTrendsService();
+      run = Rx<SyncRunSnapshot>(const SyncRunSnapshot());
+      final sync = _MockSyncOrchestrator();
+      when(() => sync.run).thenReturn(run);
+      controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        dayKeys: fixedToday(_dayKey),
+        sync: sync,
+      );
+    });
+
+    tearDown(() => controller.onClose());
+
+    test('an accepted upload reads today again', () async {
+      when(
+        () => service.recoveryDay(any()),
+      ).thenAnswer((_) async => const RecoveryDaySummary(dayKey: _dayKey));
+      controller.onInit();
+      await pumpEventQueue();
+      expect(controller.recoveryDay.value?.readiness, isNull);
+
+      when(
+        () => service.recoveryDay(any()),
+      ).thenAnswer((_) async => _recoveryDay());
+      run.value = const SyncRunSnapshot(outcome: SyncAccepted());
+      await pumpEventQueue();
+
+      expect(controller.recoveryDay.value?.readiness, 78);
+      expect(controller.status.value, LoadStatus.ready);
+      expect(controller.recoveryValueText, '78');
+    });
+
+    test(
+      'a failed read after the upload shows the error, not a skeleton',
+      () async {
+        when(
+          () => service.recoveryDay(any()),
+        ).thenAnswer((_) async => _recoveryDay());
+        controller.onInit();
+        await pumpEventQueue();
+
+        when(() => service.recoveryDay(any())).thenAnswer(
+          (_) async => throw const ApiException(
+            type: ApiFailureType.malformedResponse,
+            path: '/api/daily-metrics',
+          ),
+        );
+        run.value = const SyncRunSnapshot(outcome: SyncAccepted());
+        await pumpEventQueue();
+
+        expect(controller.status.value, LoadStatus.failed);
+        expect(controller.screenState, TrendsScreenState.failed);
+      },
+    );
+
+    test(
+      'a run with nothing new, a failed run and a live run read nothing',
+      () async {
+        when(
+          () => service.recoveryDay(any()),
+        ).thenAnswer((_) async => _recoveryDay());
+        controller.onInit();
+        await pumpEventQueue();
+
+        run.value = const SyncRunSnapshot(outcome: SyncNothingNew());
+        run.value = const SyncRunSnapshot(outcome: SyncFailed('no upload'));
+        run.value = SyncRunSnapshot(
+          phase: SyncPhase.uploading,
+          progressPct: 90,
+          startedAt: DateTime.utc(2026, 11, 30),
+        );
+        await pumpEventQueue();
+
+        verify(() => service.recoveryDay(_dayKey)).called(1);
+      },
+    );
   });
 }
 

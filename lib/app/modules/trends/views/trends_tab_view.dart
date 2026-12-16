@@ -7,6 +7,7 @@ import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_view.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
@@ -30,6 +31,7 @@ class _TrendsTabViewState extends State<TrendsTabView> {
     normal: Get.find<YourNormalService>(),
     notes: Get.find<NotesService>(),
     dayKeys: Get.find<TodayDayKeyService>(),
+    sync: Get.find<SyncOrchestratorService>(),
   );
 
   @override

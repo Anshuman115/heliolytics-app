@@ -18,6 +18,8 @@ import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
+import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 
 /// The metric rows this module owns.
 enum TrendsMetric {
@@ -167,9 +169,11 @@ class TrendsController extends GetxController {
     this.initialDay,
     YourNormalService? normal,
     ConnectivityState? connectivity,
+    SyncOrchestratorService? sync,
   }) : _notes = notes,
        _normal = normal,
        _connectivity = connectivity,
+       _sync = sync,
        _dayKeys = dayKeys {
     _lastToday = _dayKeys.today.value;
     dayKey.value = (initialDay == null || initialDay!.isEmpty)
@@ -181,12 +185,17 @@ class TrendsController extends GetxController {
   final NotesService _notes;
   final YourNormalService? _normal;
   final ConnectivityState? _connectivity;
+  final SyncOrchestratorService? _sync;
   final TodayDayKeyService _dayKeys;
 
   /// Today when the page last looked; a page on that day follows it to the
   /// next.
   late String _lastToday;
   Worker? _newDay;
+
+  /// Reloads the page when an upload is accepted. The tab is built at launch,
+  /// so without this it keeps the days it read before the sync.
+  Worker? _uploaded;
 
   /// The metric name a link asked for, if it named one.
   final String? initialMetric;
@@ -271,6 +280,8 @@ class TrendsController extends GetxController {
   void onInit() {
     super.onInit();
     _newDay = ever<String>(_dayKeys.today, _onNewDay);
+    final sync = _sync;
+    if (sync != null) _uploaded = ever<SyncRunSnapshot>(sync.run, _onSyncRun);
     final requested = initialMetric;
     if (requested != null) {
       final resolved = TrendsMetric.fromLinkId(requested);
@@ -286,7 +297,15 @@ class TrendsController extends GetxController {
   @override
   void onClose() {
     _newDay?.dispose();
+    _uploaded?.dispose();
     super.onClose();
+  }
+
+  /// A run that uploaded new data moves what every frame reads, so the page
+  /// reads it again. A run with nothing new leaves the page as it is.
+  void _onSyncRun(SyncRunSnapshot run) {
+    if (!run.hasEnded || run.outcome is! SyncAccepted) return;
+    if (!unknownMetric.value) unawaited(load());
   }
 
   /// A new IST day: a page on the old today moves to the new one and reloads;
