@@ -21,6 +21,7 @@ import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
@@ -348,6 +349,12 @@ class TodayFixture {
   late final TodayLayoutStorage layout = TodayLayoutStorage(testSettings);
   TodayLayout initialLayout = const TodayLayout();
 
+  /// The day key the controller listens to, on the fixture's clock. A test
+  /// moves [now] and calls its `refresh` to cross midnight.
+  late final TodayDayKeyService dayKeyService = TodayDayKeyService(
+    now: () => _now,
+  );
+
   TodayController? _controller;
 
   DateTime get _now => now ?? fixedNow();
@@ -474,6 +481,7 @@ class TodayFixture {
       dailySteps: stepsService,
       week: weekService,
       recorder: recorder,
+      dayKey: dayKeyService,
       initialDayKey: initialDayKey,
       now: () => _now,
     );

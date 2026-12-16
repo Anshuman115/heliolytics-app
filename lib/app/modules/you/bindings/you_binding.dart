@@ -1,7 +1,7 @@
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -17,7 +17,7 @@ class YouBinding extends Bindings {
   void dependencies() {
     Get.lazyPut<YouController>(
       () => YouController(
-        todayKey: todayDayKey(),
+        dayKey: Get.find<TodayDayKeyService>(),
         profile: Get.find<ProfileService>(),
         metrics: Get.find<DailyMetricsService>(),
         normal: Get.find<YourNormalService>(),

@@ -90,6 +90,7 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/app/app_update_capabilities_service.dart';
 import 'package:heliolytics/app/data/services/app/app_version_service.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/app/release_service.dart';
 import 'package:heliolytics/app/data/services/profile/user_profile_storage.dart';
 import 'package:heliolytics/app/data/services/setup/setup_permissions.dart';
@@ -195,6 +196,7 @@ Future<void> main() async {
     permanent: true,
   );
 
+  Get.put(TodayDayKeyService(), permanent: true);
   Get.put(ApiService(apiConfig), permanent: true);
   Get.put(StrapAlarmService(apiConfig), permanent: true);
   Get.put(StrapUploadQueueService(apiConfig), permanent: true);

@@ -1,0 +1,53 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:heliolytics/app/core/lifecycle/app_lifecycle_scope.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
+import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
+import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
+
+import '../../../support/getx_test_helpers.dart';
+
+class _MockBand extends Mock implements BandSessionService {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
+class _MockAlerts extends Mock implements BandAlertsService {
+  @override
+  final onStart = InternalFinalCallback<void>(callback: () {});
+  @override
+  final onDelete = InternalFinalCallback<void>(callback: () {});
+}
+
+void main() {
+  tearDown(resetGetx);
+
+  testWidgets('resuming after midnight moves today to the new IST day', (
+    tester,
+  ) async {
+    final band = _MockBand();
+    when(band.onAppResumed).thenAnswer((_) async {});
+    when(band.onAppPaused).thenAnswer((_) async {});
+    final alerts = _MockAlerts();
+    when(alerts.onAppResumed).thenAnswer((_) async {});
+    var now = DateTime.utc(2026, 12, 11, 18);
+    final day = TodayDayKeyService(now: () => now);
+    Get.put<BandSessionService>(band);
+    Get.put<BandAlertsService>(alerts);
+    Get.put<TodayDayKeyService>(day);
+    addTearDown(day.onClose);
+    await tester.pumpWidget(const AppLifecycleScope(child: SizedBox()));
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    now = DateTime.utc(2026, 12, 11, 19);
+    expect(day.today.value, '2026-12-11');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    expect(day.today.value, '2026-12-12');
+  });
+}

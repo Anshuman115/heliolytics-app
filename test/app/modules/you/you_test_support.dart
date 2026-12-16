@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -62,7 +63,6 @@ class MockNotesService extends Mock
     implements NotesService {}
 
 class MockAuthKeyStorage extends Mock implements AuthKeyStorage {}
-
 
 class MockBandAlertsService extends Mock
     with _ServiceLifecycle
@@ -307,13 +307,21 @@ class YouFixture {
   final YouMocks mocks = YouMocks();
   final ConnectivityState connectivity = ConnectivityState();
 
+  /// The day key the controller listens to; a test moves [clock] and calls its
+  /// `refresh` to cross midnight.
+  DateTime clock = dayKeyToDate(youTodayKey);
+  late final TodayDayKeyService dayKeyService = TodayDayKeyService(
+    now: () => clock,
+  );
+
   YouController build({String todayKey = youTodayKey}) {
+    clock = dayKeyToDate(todayKey);
     _stub();
     if (savedCopy) {
       connectivity.markSavedCopy(DateTime.utc(2026, 12, 11, 5, 49));
     }
     return YouController(
-      todayKey: todayKey,
+      dayKey: dayKeyService,
       profile: mocks.profile,
       metrics: mocks.metrics,
       normal: mocks.normal,

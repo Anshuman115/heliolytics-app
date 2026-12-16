@@ -19,6 +19,7 @@ import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.d
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/metric_series_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -134,6 +135,8 @@ TodayFixture _putServices() {
   Get.put<StepsService>(fixture.stepsService);
   Get.put<WeekSummaryService>(fixture.weekService);
   Get.put<WorkoutRecorderService>(fixture.recorder);
+  Get.put<TodayDayKeyService>(fixture.dayKeyService);
+  addTearDown(fixture.dayKeyService.onClose);
   Get.put<TodayLayoutStorage>(fixture.layout);
   Get.put<CheckInsService>(checkIns);
   Get.put<NudgesService>(nudges);

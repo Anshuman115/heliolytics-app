@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 
-/// Reconnects the strap on resume and releases it on pause.
+/// Reconnects the strap on resume, takes today's day key again, and releases
+/// the strap on pause.
 class AppLifecycleScope extends StatefulWidget {
   final Widget child;
 
@@ -39,6 +41,8 @@ class _AppLifecycleScopeState extends State<AppLifecycleScope>
         // At most one alert activation per resume; the service serializes it.
         final alerts = Get.find<BandAlertsService>()..start();
         unawaited(alerts.onAppResumed());
+        // A suspended app can sleep through midnight; take the day again.
+        Get.find<TodayDayKeyService>().refresh();
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
         unawaited(band.onAppPaused());

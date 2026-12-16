@@ -24,6 +24,7 @@ import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_bundle_cache_storage.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
@@ -158,6 +159,7 @@ class TodayController extends GetxController {
     required StepsService dailySteps,
     required WeekSummaryService week,
     required WorkoutRecorderService recorder,
+    required TodayDayKeyService dayKey,
     String? initialDayKey,
     DateTime Function()? now,
   }) : _metrics = metrics,
@@ -176,8 +178,10 @@ class TodayController extends GetxController {
        _dailySteps = dailySteps,
        _week = week,
        _recorder = recorder,
+       _dayKey = dayKey,
        _now = now ?? DateTime.now {
-    final start = _validDayKey(initialDayKey) ?? todayDayKey(now: _now());
+    _lastToday = todayDayKey(now: _now());
+    final start = _validDayKey(initialDayKey) ?? _lastToday;
     selectedDayKey = start.obs;
     calendarMonth = _monthOf(dayKeyToDate(start)).obs;
     clock = _now().obs;
@@ -227,7 +231,13 @@ class TodayController extends GetxController {
   final StepsService _dailySteps;
   final WeekSummaryService _week;
   final WorkoutRecorderService _recorder;
+  final TodayDayKeyService _dayKey;
   final DateTime Function() _now;
+
+  /// The day key of today when the page last looked; a page on that day
+  /// follows it to the next.
+  late String _lastToday;
+  Worker? _newDay;
 
   /// The saved strap level at or below which the edges banner draws.
   static const int lowBatteryPercent = 20;
@@ -341,16 +351,27 @@ class TodayController extends GetxController {
   void onInit() {
     super.onInit();
     _startClock();
+    _newDay = ever<String>(_dayKey.today, _onNewDay);
     unawaited(load());
   }
 
   @override
   void onClose() {
+    _newDay?.dispose();
     _generation++;
     _clockTimer?.cancel();
     _clockTimer = null;
     unawaited(_radio?.cancel());
     super.onClose();
+  }
+
+  /// A new IST day: a page that showed the old today moves to the new one;
+  /// a page on a past day stays on it.
+  void _onNewDay(String newToday) {
+    final followedToday = selectedDayKey.value == _lastToday;
+    _lastToday = newToday;
+    clock.value = _now();
+    if (followedToday) unawaited(selectDay(newToday));
   }
 
   /// Re-reads the clock every minute so the Evening layout starts and ends

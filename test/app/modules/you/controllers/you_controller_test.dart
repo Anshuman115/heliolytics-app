@@ -675,4 +675,42 @@ void main() {
       expect(controller.profileFailed, isFalse);
     });
   });
+
+  group('day rollover', () {
+    test('the records move to the new day at midnight', () async {
+      final fixture = YouFixture.loaded();
+      final controller = fixture.build()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+
+      fixture.clock = DateTime.utc(2026, 12, 12);
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      expect(controller.todayKey, '2026-12-12');
+      verify(
+        () => fixture.mocks.metrics.fetchRange(
+          from: '2026-11-13',
+          to: '2026-12-12',
+        ),
+      ).called(1);
+    });
+
+    test('a refresh on the same day reads nothing again', () async {
+      final fixture = YouFixture.loaded();
+      final controller = fixture.build()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      verify(
+        () => fixture.mocks.metrics.fetchRange(
+          from: any(named: 'from'),
+          to: youTodayKey,
+        ),
+      ).called(1);
+    });
+  });
 }

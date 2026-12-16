@@ -1189,4 +1189,50 @@ void main() {
       );
     });
   });
+
+  group('day rollover', () {
+    test('a page on today moves to the new day at midnight', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      expect(controller.selectedDayKey.value, todayKey);
+
+      fixture.now = istAt(0, 5, month: 12, day: 1);
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      expect(controller.selectedDayKey.value, '2026-12-01');
+      expect(controller.isTodaySelected, isTrue);
+      expect(controller.loadedDayKey.value, '2026-12-01');
+    });
+
+    test('a page on a past day stays on it', () async {
+      final fixture = TodayFixture()..initialDayKey = yesterdayKey;
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+
+      fixture.now = istAt(0, 5, month: 12, day: 1);
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      expect(controller.selectedDayKey.value, yesterdayKey);
+      expect(controller.isTodaySelected, isFalse);
+    });
+
+    test('a refresh on the same day loads nothing again', () async {
+      final fixture = TodayFixture();
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      clearInteractions(fixture.metrics);
+
+      fixture.dayKeyService.refresh();
+      await pumpEventQueue();
+
+      verifyZeroInteractions(fixture.metrics);
+      expect(controller.selectedDayKey.value, todayKey);
+    });
+  });
 }

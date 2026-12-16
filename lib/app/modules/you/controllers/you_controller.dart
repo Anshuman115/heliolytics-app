@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/band_alerts/band_alerts_service.dart';
 import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -62,7 +63,7 @@ enum YouBandAlertsStatus {
 /// records, today's scores, the strap card and the settings menu.
 class YouController extends GetxController {
   YouController({
-    required this.todayKey,
+    required TodayDayKeyService dayKey,
     required ProfileService profile,
     required DailyMetricsService metrics,
     required YourNormalService normal,
@@ -71,7 +72,8 @@ class YouController extends GetxController {
     required ConnectivityState connectivity,
     required BandAlertsService bandAlerts,
     required BandSessionService band,
-  }) : _profileService = profile,
+  }) : _dayKey = dayKey,
+       _profileService = profile,
        _metrics = metrics,
        _normalService = normal,
        _notes = notes,
@@ -93,8 +95,9 @@ class YouController extends GetxController {
   static const String tempSignalId = 'temp';
 
   /// The last day of the records window and today's scores.
-  final String todayKey;
+  String get todayKey => _dayKey.today.value;
 
+  final TodayDayKeyService _dayKey;
   final ProfileService _profileService;
   final DailyMetricsService _metrics;
   final YourNormalService _normalService;
@@ -138,14 +141,19 @@ class YouController extends GetxController {
   /// over a newer one.
   int _profileReads = 0;
 
+  /// Reloads the page when the IST day changes.
+  Worker? _newDay;
+
   @override
   void onInit() {
     super.onInit();
+    _newDay = ever<String>(_dayKey.today, (_) => unawaited(load()));
     unawaited(load());
   }
 
   @override
   void onClose() {
+    _newDay?.dispose();
     _generation++;
     super.onClose();
   }
