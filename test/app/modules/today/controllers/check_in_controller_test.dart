@@ -201,6 +201,54 @@ void main() {
     expect(checkIn.score, isNull);
   });
 
+  test('a failed read draws the load-failed state', () async {
+    when(() => service.fetchDay(any())).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.serverError,
+        path: '/api/check-ins',
+      ),
+    );
+    final checkIn = await loaded();
+
+    expect(checkIn.phase, CheckInPhase.loadFailed);
+    expect(checkIn.loadFailed.value, isTrue);
+  });
+
+  test('Retry after a failed read reads again and draws the scale', () async {
+    var fail = true;
+    when(() => service.fetchDay(any())).thenAnswer((_) async {
+      if (fail) {
+        throw const ApiException(
+          type: ApiFailureType.serverError,
+          path: '/api/check-ins',
+        );
+      }
+      return const CheckIn(dayKey: todayKey);
+    });
+    final checkIn = await loaded();
+    expect(checkIn.phase, CheckInPhase.loadFailed);
+
+    fail = false;
+    checkIn.retryLoad();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(checkIn.phase, CheckInPhase.howDoYouFeel);
+    verify(() => service.fetchDay(todayKey)).called(2);
+  });
+
+  test('an unserved check-in route is not a failed read', () async {
+    when(() => service.fetchDay(any())).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.notFound,
+        path: '/api/check-ins',
+      ),
+    );
+    final checkIn = await loaded();
+
+    expect(checkIn.phase, CheckInPhase.howDoYouFeel);
+    expect(checkIn.loadFailed.value, isFalse);
+  });
+
   test('a pending answer the server already has is dropped', () async {
     when(
       () => pending.read(),

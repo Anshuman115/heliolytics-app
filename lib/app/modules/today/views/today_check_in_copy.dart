@@ -11,6 +11,7 @@ abstract final class TodayCheckInCopy {
   static const String cancel = 'Cancel';
   static const String save = 'Save';
   static const String notSaved = 'Not saved';
+  static const String loadFailed = "Couldn't load check-in";
   static const String retry = 'Retry';
   static const String saving = 'Saving…';
   static const String sendsWhenOnline = 'Sends when online';
