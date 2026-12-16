@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -11,6 +12,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/modules/goals/controllers/goals_and_bests_controller.dart';
 
 import '../goals_test_support.dart';
+import '../../../../support/display_prefs.dart';
 
 void main() {
   late MockRewardsService rewardsService;
@@ -67,6 +69,15 @@ void main() {
 
     expect(controller.todayIndex, 5);
     expect(controller.weekDots, [true, false, true, false, true, false, false]);
+  });
+
+  test('a Sunday week start moves the strip and rings today', () async {
+    addTearDown(Get.reset);
+    await chooseDisplayPrefs(weekStart: 'sunday');
+    final controller = await loaded(rewards());
+
+    expect(controller.todayIndex, 6);
+    expect(controller.weekDots, [false, true, false, true, false, true, false]);
   });
 
   test('a Monday rings the first day of the week', () async {

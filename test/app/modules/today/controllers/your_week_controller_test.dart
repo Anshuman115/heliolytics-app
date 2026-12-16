@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -15,6 +16,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/modules/today/controllers/your_week_controller.dart';
 
 import '../today_test_support.dart';
+import '../../../../support/display_prefs.dart';
 
 const String weekStart = todayKey;
 
@@ -392,6 +394,26 @@ void main() {
     expect(
       YourWeekController.weekStartFor(shiftDayKey(weekStart, 7)),
       shiftDayKey(weekStart, 7),
+    );
+  });
+
+  test('weekStartFor follows the chosen week start', () async {
+    addTearDown(Get.reset);
+    await chooseDisplayPrefs(weekStart: 'sunday');
+    final sunday = shiftDayKey(weekStart, -1);
+
+    for (var i = 0; i < 7; i++) {
+      expect(
+        YourWeekController.weekStartFor(shiftDayKey(sunday, i)),
+        sunday,
+      );
+    }
+
+    await chooseDisplayPrefs(weekStart: 'saturday');
+
+    expect(
+      YourWeekController.weekStartFor(weekStart),
+      shiftDayKey(weekStart, -2),
     );
   });
 

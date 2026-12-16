@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
@@ -39,7 +40,7 @@ class TodayCalendarSheet extends StatelessWidget {
     final month = controller.calendarMonth.value;
     final first = DateTime.utc(month.year, month.month);
     final daysInMonth = DateTime.utc(month.year, month.month + 1, 0).day;
-    final leading = first.weekday - 1;
+    final leading = daysSinceWeekStart(first.weekday, displayWeekStartDay());
     final weeks = ((leading + daysInMonth) / 7).ceil();
     final start = first.subtract(Duration(days: leading));
     return ConstrainedBox(

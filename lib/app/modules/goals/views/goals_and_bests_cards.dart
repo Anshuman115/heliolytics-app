@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/rewards.dart';
@@ -148,7 +149,7 @@ class WeekCard extends StatelessWidget {
             children: [
               for (var index = 0; index < GoalsAndBestsCopy.weekDays; index++)
                 _Day(
-                  letter: GoalsAndBestsCopy.dayLetters[index],
+                  letter: weekOrdered(GoalsAndBestsCopy.dayLetters)[index],
                   done: controller.weekDots[index],
                   today: index == controller.todayIndex,
                 ),

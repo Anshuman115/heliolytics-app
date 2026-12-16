@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
@@ -1328,11 +1329,9 @@ class TodayController extends GetxController {
     ]);
   }
 
-  /// The Monday that starts [dayKey]'s week.
-  String _weekStartFor(String dayKey) {
-    final date = dayKeyToDate(dayKey);
-    return dayKeyFor(date.subtract(Duration(days: date.weekday - 1)));
-  }
+  /// The day that starts [dayKey]'s week, on the week start the owner chose.
+  String _weekStartFor(String dayKey) =>
+      weekStartKey(dayKey, startWeekday: displayWeekStartDay());
 
   /// Reads the sleep plan. A failure logs and leaves the morning layout all
   /// day; the page keeps its own state.
