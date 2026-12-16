@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_header.dart';
 import 'package:heliolytics/app/modules/strap_wear/controllers/strap_wear_controller.dart';
 import 'package:heliolytics/app/modules/strap_wear/views/strap_wear_copy.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 /// Strap › Wear: the wear word hero, today's hour bars, the last 7 days and
 /// the off-body reminder.
@@ -61,6 +62,7 @@ class StrapWearView extends GetView<StrapWearController> {
   }
 
   bool _showSetting(StrapWearPageState state) =>
+      !releaseHiddenControls &&
       state != StrapWearPageState.loading &&
       state != StrapWearPageState.historyFailed;
 

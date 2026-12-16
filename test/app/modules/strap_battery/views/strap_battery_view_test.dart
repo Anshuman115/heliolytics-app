@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/core/widgets/components/td_toggle.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/modules/strap_battery/views/strap_battery_view.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -56,7 +57,10 @@ List<int> drainingLevels() => const [
 
 void main() {
   setUpAll(loadOpenPencilFonts);
-  tearDown(resetGetx);
+  tearDown(() {
+    debugSetRelease(false);
+    resetGetx();
+  });
 
   testWidgets('loading shows skeletons and the reading strap note', (
     tester,
@@ -293,6 +297,19 @@ void main() {
     await tester.tap(find.text('Dismiss'));
     await tester.pumpAndSettle();
     expect(find.text('Critical battery'), findsNothing);
+  });
+
+  testWidgets('a build outside debug draws no reminder toggle row', (
+    tester,
+  ) async {
+    debugSetRelease(true);
+    await _pump(
+      tester,
+      StrapBatteryFixture(reminder: const StrapBatteryReminder(enabled: true)),
+    );
+
+    expect(find.text('LAST 14 DAYS'), findsOneWidget);
+    expect(find.byType(TdToggle), findsNothing);
   });
 
   testWidgets('double tap on the reminder toggle sends once', (tester) async {

@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -14,6 +13,7 @@ import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wake_buzz_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 import '../core/support/component_harness.dart';
 import '../../support/getx_test_helpers.dart';
@@ -24,13 +24,13 @@ import '../modules/sleep_plan/views/sleep_rows_test_support.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-
   setUp(() {
     Get.put(setupStateFor(), permanent: true);
   });
 
   setUpAll(loadOpenPencilFonts);
   tearDown(() {
+    debugSetRelease(false);
     resetGetx();
   });
 
@@ -95,5 +95,23 @@ void main() {
     expect(Get.currentRoute, Routes.sleepWakeBuzz);
     expect(find.byType(WakeBuzzView), findsOneWidget);
     expect(find.text(MorningSummaryCopy.title), findsNothing);
+  });
+
+  testWidgets('a build outside debug draws no wake buzz row on the plan', (
+    tester,
+  ) async {
+    debugSetRelease(true);
+    SleepPlanFixture.set().put();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const SleepPlanView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(SleepPlanCopy.wake), findsOneWidget);
+    expect(find.text(SleepPlanCopy.windDown), findsOneWidget);
+    expect(find.text(SleepPlanCopy.wakeBuzz), findsNothing);
   });
 }

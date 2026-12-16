@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/models/battery_history.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_header.dart';
 import 'package:heliolytics/app/modules/strap_battery/controllers/strap_battery_controller.dart';
 import 'package:heliolytics/app/modules/strap_battery/views/strap_battery_copy.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 /// Strap › Battery: the level hero, the charging and drain cards, the
 /// 14-day history dots and the low-battery reminder.
@@ -87,12 +88,13 @@ class StrapBatteryView extends GetView<StrapBatteryController> {
       state == StrapBatteryPageState.low15;
 
   bool _showReminder(StrapBatteryPageState state) =>
-      state == StrapBatteryPageState.loaded ||
-      state == StrapBatteryPageState.charging ||
-      state == StrapBatteryPageState.strapAway ||
-      state == StrapBatteryPageState.unknown ||
-      state == StrapBatteryPageState.critical5 ||
-      state == StrapBatteryPageState.low15;
+      !releaseHiddenControls &&
+      (state == StrapBatteryPageState.loaded ||
+          state == StrapBatteryPageState.charging ||
+          state == StrapBatteryPageState.strapAway ||
+          state == StrapBatteryPageState.unknown ||
+          state == StrapBatteryPageState.critical5 ||
+          state == StrapBatteryPageState.low15);
 
   Widget? _banner(StrapBatteryPageState state) => switch (state) {
     StrapBatteryPageState.offline => TdBanner(

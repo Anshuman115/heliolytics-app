@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/manage_strap/controllers/manage_strap_controller.dart';
 import 'package:heliolytics/app/modules/manage_strap/views/manage_strap_copy.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_header.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 TextStyle _sans({
   required double size,
@@ -493,6 +494,7 @@ class _DetailsCard extends StatelessWidget {
           ),
           _DetailRow(
             height: 44,
+            last: releaseHiddenControls,
             icon: TdIcons.bluetooth,
             label: ManageStrapCopy.address,
             value: mac,
@@ -502,21 +504,22 @@ class _DetailsCard extends StatelessWidget {
                 ? null
                 : () => Clipboard.setData(ClipboardData(text: mac)),
           ),
-          _DetailRow(
-            height: 51,
-            icon: TdIcons.cpu,
-            label: ManageStrapCopy.firmwareRow,
-            value:
-                controller.firmware.value?.installedVersion ??
-                ManageStrapCopy.dash,
-            valueSize: TdSize.fsLabel,
-            last: true,
-            trailing: TdPill(
-              label: ManageStrapCopy.check,
-              tone: PillTone.well,
-              onTap: controller.checkFirmware,
+          if (!releaseHiddenControls)
+            _DetailRow(
+              height: 51,
+              icon: TdIcons.cpu,
+              label: ManageStrapCopy.firmwareRow,
+              value:
+                  controller.firmware.value?.installedVersion ??
+                  ManageStrapCopy.dash,
+              valueSize: TdSize.fsLabel,
+              last: true,
+              trailing: TdPill(
+                label: ManageStrapCopy.check,
+                tone: PillTone.well,
+                onTap: controller.checkFirmware,
+              ),
             ),
-          ),
         ],
       ),
     );

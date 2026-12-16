@@ -20,6 +20,7 @@ import 'package:heliolytics/app/modules/band_alerts/views/band_alerts_view.dart'
 import 'package:heliolytics/app/modules/phone_alert_options/bindings/phone_alert_options_binding.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -62,9 +63,27 @@ void main() {
     registerPhoneAlertFallbacks();
     await loadOpenPencilFonts();
   });
-  tearDown(resetGetx);
+  tearDown(() {
+    debugSetRelease(false);
+    resetGetx();
+  });
 
   group('Band alerts', () {
+    testWidgets('a build outside debug draws no Phone alert options entry', (
+      tester,
+    ) async {
+      debugSetRelease(true);
+      await _pump(
+        tester,
+        BandAlertsFixture(
+          alerts: stateWith(config: const BandAlertsConfig(enabled: true)),
+        ),
+      );
+
+      expect(find.byIcon(TdIcons.bell), findsOneWidget);
+      expect(find.byIcon(TdIcons.slidersHorizontal), findsNothing);
+    });
+
     testWidgets('bootstrapping shows the reading skeleton', (tester) async {
       await _pump(
         tester,

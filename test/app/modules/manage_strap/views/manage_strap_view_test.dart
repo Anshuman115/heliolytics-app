@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/strap_firmware.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_scanner.dart';
 import 'package:heliolytics/app/modules/manage_strap/controllers/manage_strap_controller.dart';
 import 'package:heliolytics/app/modules/manage_strap/views/manage_strap_view.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -72,9 +73,23 @@ void main() {
     await loadOpenPencilFonts();
     registerManageStrapFallbacks();
   });
-  tearDown(resetGetx);
+  tearDown(() {
+    debugSetRelease(false);
+    resetGetx();
+  });
 
   group('details', () {
+    testWidgets('a build outside debug draws no firmware row or check', (
+      tester,
+    ) async {
+      debugSetRelease(true);
+      await _pump(tester, ManageStrapHarness());
+
+      expect(find.text('Address'), findsOneWidget);
+      expect(find.text('Firmware'), findsNothing);
+      expect(find.text('Check'), findsNothing);
+    });
+
     testWidgets('shows the strap, its rows and the two actions', (
       tester,
     ) async {

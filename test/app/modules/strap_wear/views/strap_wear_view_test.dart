@@ -14,6 +14,7 @@ import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/modules/strap_wear/controllers/strap_wear_controller.dart';
 import 'package:heliolytics/app/modules/strap_wear/views/strap_wear_view.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
@@ -46,7 +47,10 @@ const _offSegments = [
 
 void main() {
   setUpAll(loadOpenPencilFonts);
-  tearDown(resetGetx);
+  tearDown(() {
+    debugSetRelease(false);
+    resetGetx();
+  });
 
   testWidgets('loading shows the reading wrist note', (tester) async {
     final fixture = StrapWearFixture(todayGate: true)
@@ -244,6 +248,16 @@ void main() {
     await tester.tap(find.byType(GestureDetector).last);
     await tester.pumpAndSettle();
     expect(fixture.reminderCalls, [false]);
+  });
+
+  testWidgets('a build outside debug draws no off-body reminder row', (
+    tester,
+  ) async {
+    debugSetRelease(true);
+    await _pump(tester, StrapWearFixture());
+
+    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('Off-body reminder'), findsNothing);
   });
 
   testWidgets('find calls once and a second tap does nothing', (tester) async {

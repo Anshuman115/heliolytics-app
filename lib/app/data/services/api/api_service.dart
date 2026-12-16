@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:get/get.dart' hide Response;
 
 import 'package:heliolytics/app/data/services/api/api_endpoint_policy.dart';
@@ -206,7 +205,7 @@ class ApiService extends GetxService {
 
   /// Route and capability fixtures exist only in debug builds and tests.
   /// Tests set this to false to model a release or profile build.
-  bool fixturesAllowed = kDebugMode;
+  bool fixturesAllowed = debugBuild;
 
   /// Like [getJsonObject], but a route the server has not registered (404 with
   /// no error object) returns the bundled [fixture] instead. Every other

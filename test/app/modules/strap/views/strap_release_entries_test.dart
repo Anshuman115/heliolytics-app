@@ -38,8 +38,8 @@ void main() {
   const hidden = ['Alarms', 'HR alerts', 'Off-body', 'Actions'];
   const kept = ['Battery', 'Wear', 'Manage'];
 
-  testWidgets('a release build draws no entry for the screens without a '
-      'strap protocol', (tester) async {
+  testWidgets('a build outside debug draws no entry for the screens without '
+      'a strap protocol', (tester) async {
     debugSetRelease(true);
     await _pumpStrap(tester);
 
