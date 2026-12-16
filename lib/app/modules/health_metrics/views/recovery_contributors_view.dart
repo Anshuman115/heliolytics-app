@@ -8,7 +8,6 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
-import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
@@ -42,11 +41,14 @@ class RecoveryContributorsView extends GetView<RecoveryContributorsController> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: TdSize.sp10,
           children: [
-            TdBackBar(title: state == RecoveryContributorsPageState.oneDetail
+            TdBackBar(
+              title: state == RecoveryContributorsPageState.oneDetail
                   ? RecoveryContributorsCopy.label(
                       controller.detailRow?.name ?? '',
                     )
-                  : RecoveryContributorsCopy.title, padding: EdgeInsets.zero, actions: const [TdIconButton(icon: TdIcons.info)]),
+                  : RecoveryContributorsCopy.title,
+              padding: EdgeInsets.zero,
+            ),
             ...switch (state) {
               RecoveryContributorsPageState.loading => const [
                 _HeroSkeleton(),

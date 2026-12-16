@@ -58,7 +58,6 @@ class HrvDetailHeader extends StatelessWidget {
               ],
             ),
           ),
-          TdIconButton(icon: TdIcons.info, onPressed: () {}),
         ],
       ),
     );

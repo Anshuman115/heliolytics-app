@@ -65,7 +65,7 @@ void main() {
       expect(find.text('60m'), findsOneWidget);
       expect(find.text('Adjust times'), findsOneWidget);
       expect(find.text('Delete'), findsOneWidget);
-      expect(find.byIcon(TdIcons.info), findsOneWidget);
+      expect(find.byIcon(TdIcons.info), findsNothing);
       expect(find.byType(TdHandNote), findsOneWidget);
     });
 

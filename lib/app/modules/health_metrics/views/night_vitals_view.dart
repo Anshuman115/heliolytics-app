@@ -12,7 +12,6 @@ import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
-import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/components/td_legend.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
@@ -41,10 +40,6 @@ class NightVitalsView extends GetView<NightVitalsController> {
             const TdBackBar(
               title: NightVitalsCopy.title,
               padding: EdgeInsets.zero,
-              actions: [
-                TdIconButton(icon: TdIcons.calendar),
-                TdIconButton(icon: TdIcons.info),
-              ],
             ),
             ...switch (state) {
               NightVitalsPageState.loading => const [

@@ -149,13 +149,14 @@ class TdTopBar extends StatelessWidget {
           radius: TdSize.rPill,
           onTap: onRecaps,
         ),
-        _entry(
-          colors,
-          icon: TdIcons.layoutGrid,
-          size: 30,
-          radius: TdSize.rPill,
-          onTap: onBoard,
-        ),
+        if (onBoard != null)
+          _entry(
+            colors,
+            icon: TdIcons.layoutGrid,
+            size: 30,
+            radius: TdSize.rPill,
+            onTap: onBoard,
+          ),
         dot,
         statusText,
         _tap(onInfo, Icon(TdIcons.info, size: _iconSize, color: colors.mut)),
