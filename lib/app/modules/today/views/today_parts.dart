@@ -401,8 +401,8 @@ class TodayAllHiddenCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return CustomPaint(
-      painter: _DashedCardPainter(color: td.line),
+    return TdDashed(
+      color: td.line,
       child: SizedBox(
         height: TdSize.sp64 * 3 + TdSize.sp15,
         child: Padding(
@@ -472,37 +472,3 @@ class TodayAllHiddenCard extends StatelessWidget {
   }
 }
 
-/// The dashed edge of a card with no fill.
-class _DashedCardPainter extends CustomPainter {
-  const _DashedCardPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          const Radius.circular(TdSize.rCard),
-        ),
-      );
-    const dash = 5.0;
-    const gap = 4.0;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        canvas.drawPath(metric.extractPath(distance, distance + dash), paint);
-        distance += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedCardPainter oldDelegate) =>
-      oldDelegate.color != color;
-}

@@ -483,8 +483,9 @@ class AllMetricsView extends GetView<AllMetricsController> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        CustomPaint(
-          foregroundPainter: _DashedOutlinePainter(color: td.line),
+        TdDashed(
+          color: td.line,
+          overChild: true,
           child: TdCard(
             height: TdSize.sp64 * 3 + TdSize.sp40 + TdSize.sp15,
             padding: const EdgeInsets.symmetric(
@@ -899,38 +900,3 @@ class _AllMetricsKeyboard extends StatelessWidget {
   );
 }
 
-
-/// The dashed edge OpenPencil draws around the empty search result.
-class _DashedOutlinePainter extends CustomPainter {
-  const _DashedOutlinePainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          const Radius.circular(TdSize.rCard),
-        ),
-      );
-    const dash = 5.0;
-    const gap = 4.0;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        canvas.drawPath(metric.extractPath(distance, distance + dash), paint);
-        distance += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedOutlinePainter oldDelegate) =>
-      oldDelegate.color != color;
-}

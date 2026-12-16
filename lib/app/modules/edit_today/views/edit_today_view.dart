@@ -386,8 +386,9 @@ class EditTodayView extends GetView<EditTodayController> {
     ),
   );
 
-  Widget _emptySlot(TdColors td) => CustomPaint(
-    painter: _DashedBorderPainter(color: td.line),
+  Widget _emptySlot(TdColors td) => TdDashed(
+    color: td.line,
+    radius: TdSize.rXl,
     child: SizedBox(
       height: TdSize.sp40 + TdSize.sp4,
       child: Padding(
@@ -585,41 +586,3 @@ TextStyle _sans(double size, FontWeight weight, Color color) => TextStyle(
   color: color,
 );
 
-
-/// The dashed outline of the empty pinned place.
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          const Radius.circular(TdSize.rXl),
-        ),
-      );
-    const dash = 5.0;
-    const gap = 4.0;
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        canvas.drawPath(
-          metric.extractPath(distance, distance + dash),
-          paint,
-        );
-        distance += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
