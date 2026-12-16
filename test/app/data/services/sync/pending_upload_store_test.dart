@@ -48,6 +48,15 @@ void main() {
     expect(loaded[0].missingTypes, {'0x13': TypeFetchOutcome.timedOut});
   });
 
+  test('a blocked part keeps its code and bytes across a reload', () async {
+    await open().save([_upload('100', [1, 2, 3]).blocked('session_conflict'), _upload('200', [4])]);
+
+    final loaded = await open().load();
+
+    expect(loaded.map((p) => p.blockedCode), ['session_conflict', null]);
+    expect(loaded[0].body, [1, 2, 3]);
+  });
+
   test('the metadata record holds no body bytes', () async {
     await open().save([_upload('100', List.filled(5000, 1))]);
 

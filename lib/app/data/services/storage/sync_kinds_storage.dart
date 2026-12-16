@@ -32,7 +32,7 @@ class SyncKindsStorage {
         for (final kind in SyncKind.values) _decode(kind, decoded[kind.name]),
       ];
       final hasRun = entries.any((e) => e.status != SyncKindStatus.waiting);
-      if (!hasRun && entries.every((e) => e.lastGoodAt == null)) return null;
+      if (!hasRun && entries.every(_blank)) return null;
       return SyncKindsSnapshot(entries, hasRun: hasRun);
     } on FormatException {
       return null;
@@ -51,6 +51,18 @@ class SyncKindsStorage {
         : _store.set(storageKey, jsonEncode(kept));
   }
 
+  /// True when the entry holds no clock at all.
+  static bool _blank(SyncKindEntry e) =>
+      e.lastGoodAt == null &&
+      e.lastCheckedAt == null &&
+      e.newestSampleAt == null &&
+      e.lastError == null;
+
+  static String _iso(DateTime at) => at.toUtc().toIso8601String();
+
+  static DateTime? _time(Object? raw) =>
+      raw is String ? DateTime.tryParse(raw)?.toUtc() : null;
+
   /// A kind is done for good only when the server answered for its bytes (or
   /// it had none) and a good time is on record; a failed kind keeps its
   /// reason; every other state is kept as not reached.
@@ -60,15 +72,18 @@ class SyncKindsStorage {
         e.lastGoodAt != null &&
         (e.bytes == 0 || e.rows != null);
     final failed = e.status == SyncKindStatus.failed;
-    if (!confirmed && !failed && e.lastGoodAt == null) return null;
+    if (!confirmed && !failed && _blank(e)) return null;
     return {
       'status': confirmed
           ? 'done'
           : failed
           ? 'failed'
           : 'waiting',
-      if (e.lastGoodAt != null)
-        'lastGoodAt': e.lastGoodAt!.toUtc().toIso8601String(),
+      if (e.lastGoodAt != null) 'lastGoodAt': _iso(e.lastGoodAt!),
+      if (e.lastCheckedAt != null) 'lastCheckedAt': _iso(e.lastCheckedAt!),
+      if (e.newestSampleAt != null) 'newestSampleAt': _iso(e.newestSampleAt!),
+      if (e.lastError != null) 'lastError': e.lastError,
+      if (e.lastErrorAt != null) 'lastErrorAt': _iso(e.lastErrorAt!),
       if (confirmed || failed) ...{
         if (e.fetchOutcome != null) 'fetchOutcome': e.fetchOutcome!.name,
         'bytes': e.bytes,
@@ -81,10 +96,13 @@ class SyncKindsStorage {
 
   static SyncKindEntry _decode(SyncKind kind, Object? raw) {
     if (raw is! Map<String, Object?>) return SyncKindEntry(kind: kind);
-    final lastGoodAt = switch (raw['lastGoodAt']) {
-      final String s => DateTime.tryParse(s)?.toUtc(),
-      _ => null,
-    };
+    final lastGoodAt = _time(raw['lastGoodAt']);
+    final lastCheckedAt = _time(raw['lastCheckedAt']);
+    final newestSampleAt = _time(raw['newestSampleAt']);
+    final lastError = raw['lastError'] is String
+        ? raw['lastError'] as String
+        : null;
+    final lastErrorAt = _time(raw['lastErrorAt']);
     final outcome = _named(TypeFetchOutcome.values, raw['fetchOutcome']);
     final upload = _named(IngestStatus.values, raw['upload']);
     final rejected = raw['rejected'] == true;
@@ -97,7 +115,14 @@ class SyncKindsStorage {
       _ => SyncKindStatus.waiting,
     };
     if (status == SyncKindStatus.waiting) {
-      return SyncKindEntry(kind: kind, lastGoodAt: lastGoodAt);
+      return SyncKindEntry(
+        kind: kind,
+        lastGoodAt: lastGoodAt,
+        lastCheckedAt: lastCheckedAt,
+        newestSampleAt: newestSampleAt,
+        lastError: lastError,
+        lastErrorAt: lastErrorAt,
+      );
     }
     return SyncKindEntry(
       kind: kind,
@@ -108,6 +133,10 @@ class SyncKindsStorage {
       uploadStatus: upload,
       rejected: rejected,
       lastGoodAt: lastGoodAt,
+      lastCheckedAt: lastCheckedAt,
+      newestSampleAt: newestSampleAt,
+      lastError: lastError,
+      lastErrorAt: lastErrorAt,
     );
   }
 

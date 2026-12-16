@@ -53,6 +53,59 @@ void main() {
     expect(loaded.entryOf(SyncKind.sleep).lastGoodAt, isNull);
   });
 
+  test('the clocks of each kind round trip', () async {
+    final storage = SyncKindsStorage(await openMemorySettings());
+    final checked = DateTime.utc(2026, 12, 10, 9);
+    final sample = DateTime.utc(2026, 12, 10, 8, 45);
+    final failed = DateTime.utc(2026, 12, 9, 9);
+    await storage.save(
+      SyncKindsSnapshot([
+        for (final kind in SyncKind.values)
+          kind == SyncKind.sleep
+              ? SyncKindEntry(
+                  kind: kind,
+                  lastCheckedAt: checked,
+                  newestSampleAt: sample,
+                  lastError: 'timedOut',
+                  lastErrorAt: failed,
+                )
+              : SyncKindEntry(kind: kind),
+      ], hasRun: false),
+    );
+
+    final loaded = (await storage.load())!;
+
+    final sleep = loaded.entryOf(SyncKind.sleep);
+    expect(sleep.lastCheckedAt, checked);
+    expect(sleep.newestSampleAt, sample);
+    expect(sleep.lastError, 'timedOut');
+    expect(sleep.lastErrorAt, failed);
+    expect(sleep.lastGoodAt, isNull);
+    final other = loaded.entryOf(SyncKind.stress);
+    expect(other.lastCheckedAt, isNull);
+    expect(other.newestSampleAt, isNull);
+    expect(other.lastError, isNull);
+  });
+
+  test('a value saved before the clocks existed still loads', () async {
+    final settings = await openMemorySettings({
+      SyncKindsStorage.storageKey:
+          '{"heartRate":{"status":"done","lastGoodAt":"2026-12-10T09:00:00.000Z",'
+          '"bytes":8,"rows":7,"upload":"accepted"}}',
+    });
+
+    final loaded = (await SyncKindsStorage(settings).load())!;
+
+    final heart = loaded.entryOf(SyncKind.heartRate);
+    expect(heart.status, SyncKindStatus.done);
+    expect(heart.rows, 7);
+    expect(heart.lastGoodAt, DateTime.utc(2026, 12, 10, 9));
+    expect(heart.lastCheckedAt, isNull);
+    expect(heart.newestSampleAt, isNull);
+    expect(heart.lastError, isNull);
+    expect(loaded.entryOf(SyncKind.sleep).status, SyncKindStatus.waiting);
+  });
+
   test('a kind that was never synced stays empty', () async {
     final storage = SyncKindsStorage(await openMemorySettings());
 

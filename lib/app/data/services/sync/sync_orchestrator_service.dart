@@ -7,7 +7,9 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
+import 'package:heliolytics/app/data/services/storage/sync_clocks_storage.dart';
 import 'package:heliolytics/app/data/services/storage/sync_kinds_storage.dart';
+import 'package:heliolytics/app/data/services/storage/upload_retry_storage.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
@@ -29,6 +31,7 @@ import 'package:heliolytics/app/data/services/sync/sync_payload_split.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window.dart';
 import 'package:heliolytics/app/data/services/sync/sync_window_plan.dart';
+import 'package:heliolytics/app/data/services/sync/upload_backoff.dart';
 import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 
 /// Avoid reconnecting and re-uploading on every cold app launch. Manual sync
@@ -50,6 +53,19 @@ const String _afterSyncOffMessage =
 const String _notSavedMessage =
     'The upload could not be saved on this phone, so nothing was sent. '
     'Sync again.';
+const String _otherAccountMessage =
+    'The saved upload was prepared for another Cloud API account, so it was '
+    'not sent. It stays saved on this phone. Sync again to send the strap '
+    'data to the current account.';
+const String _otherSessionMessage =
+    'The server answered for another session. Retry the upload.';
+const TypeFetchOutcome _disconnected = TypeFetchOutcome.disconnected;
+
+/// The blocked code for bytes prepared for another origin or key.
+const String destinationChangedCode = 'destination_changed';
+
+/// The blocked code when the server's 409 names no error code.
+const String sessionConflictCode = 'session_conflict';
 
 /// Runs strap syncs. Manual sync, auto-sync and first-time setup all go through
 /// one run guard. The strap lease is held only for health settings and the BLE
@@ -65,10 +81,13 @@ class SyncOrchestratorService extends GetxService {
     required Future<void> Function() afterUpload,
     required PendingUploadStore pendingStore,
     SyncKindsStorage? kindsStorage,
+    SyncClocksStorage? clocksStorage,
+    UploadRetryStorage? retryStorage,
     IngestRequestEncoder? encoder,
     UploadNetworkGate? uploadGate,
     DateTime Function()? now,
     Future<void> Function(Duration)? delay,
+    math.Random? random,
   }) : _band = band,
        _auth = auth,
        _reconcileWithinSession = reconcileWithinSession,
@@ -77,10 +96,16 @@ class SyncOrchestratorService extends GetxService {
        _afterUpload = afterUpload,
        _store = pendingStore,
        _kindsStorage = kindsStorage,
+       _clocks = clocksStorage,
+       _retryStorage = retryStorage,
        _encoder = encoder ?? IngestRequestEncoder(),
        _uploadGate = uploadGate,
        _now = now ?? DateTime.now,
-       _delay = delay ?? Future<void>.delayed;
+       _delay = delay ?? Future<void>.delayed,
+       _random = random ?? math.Random() {
+    lastSyncDone.value = clocksStorage?.lastSyncDone;
+    syncFailingSince.value = clocksStorage?.failingSince;
+  }
 
   final BandSessionService _band;
   final AuthKeyStorage _auth;
@@ -93,6 +118,12 @@ class SyncOrchestratorService extends GetxService {
 
   /// Where the last sync per kind is kept; null keeps it for this run only.
   final SyncKindsStorage? _kindsStorage;
+
+  /// Where the whole-sync clocks and the saved upload's retry time are kept;
+  /// null keeps them for this run only.
+  final SyncClocksStorage? _clocks;
+  final UploadRetryStorage? _retryStorage;
+  final math.Random _random;
   final IngestRequestEncoder _encoder;
 
   /// Decides whether an upload may go over the connection the phone has;
@@ -118,6 +149,25 @@ class SyncOrchestratorService extends GetxService {
   /// The parts after [_pending], in send order.
   final List<PendingUpload> _queue = [];
 
+  /// Uploads the server or the account guard blocked. Their bytes stay saved
+  /// and are never sent again; a new sync fetches under a new session.
+  final List<PendingUpload> _blocked = [];
+
+  /// When the last run fetched and uploaded everything it should. A failed
+  /// or partial run does not move it.
+  final Rxn<DateTime> lastSyncDone = Rxn<DateTime>();
+
+  /// When runs started failing; kept through repeated failures, cleared by
+  /// the next full success.
+  final Rxn<DateTime> syncFailingSince = Rxn<DateTime>();
+
+  /// No automatic send of the pending upload before this time; null means no
+  /// wait. Upload now and Sync now ignore it.
+  final Rxn<DateTime> nextUploadTryAt = Rxn<DateTime>();
+
+  /// Failed sends in a row for the pending upload; sets the backoff.
+  int _uploadAttempts = 0;
+
   /// What the current send started with and how much the server confirmed.
   int _sendTotalBytes = 0;
   int _sendSentBytes = 0;
@@ -128,16 +178,18 @@ class SyncOrchestratorService extends GetxService {
 
   void _publishPending() {
     final held = _held;
-    pendingSummary.value = held == null
-        ? PendingUploadSummary.none
-        : PendingUploadSummary(
-            parts: 1 + _queue.length,
-            bytes:
-                held.body.length +
+    pendingSummary.value = PendingUploadSummary(
+      parts: held == null ? 0 : 1 + _queue.length,
+      bytes: held == null
+          ? 0
+          : held.body.length +
                 _queue.fold<int>(0, (sum, part) => sum + part.body.length),
-            sentBytes: _sendSentBytes,
-            totalBytes: _sendTotalBytes,
-          );
+      sentBytes: held == null ? 0 : _sendSentBytes,
+      totalBytes: held == null ? 0 : _sendTotalBytes,
+      blockedParts: _blocked.length,
+      blockedBytes: _blocked.fold<int>(0, (sum, p) => sum + p.body.length),
+      blockedCode: _blocked.isEmpty ? null : _blocked.last.blockedCode,
+    );
   }
 
   bool _running = false;
@@ -163,6 +215,9 @@ class SyncOrchestratorService extends GetxService {
   /// True while fetched bytes wait for a manual upload retry. After a restart
   /// it turns true once [restorePending] has read the saved upload.
   bool get hasPendingUpload => _pending != null;
+
+  /// True while a blocked upload's bytes are kept on the phone.
+  bool get hasBlockedUpload => _blocked.isNotEmpty;
 
   /// Loads what was saved before the app last stopped, once: the last sync of
   /// each kind, then the pending upload. The saved bytes and session id are
@@ -208,19 +263,30 @@ class SyncOrchestratorService extends GetxService {
   Future<void> _restore() async {
     try {
       final parts = await _store.load();
-      if (parts.isEmpty || _pending != null) return;
+      if (parts.isEmpty || _pending != null || _blocked.isNotEmpty) return;
       final current = _repository().destination;
       if (parts.any((p) => p.destination != current)) {
         syncLog('• saved upload dropped: Cloud API destination changed');
         await _forget();
         return;
       }
-      _pending = parts.first;
+      final live = [
+        for (final part in parts)
+          if (!part.isBlocked) part,
+      ];
+      _blocked.addAll(parts.where((p) => p.isBlocked));
+      if (live.isEmpty) {
+        _publishPending();
+        syncLog('• restored ${_blocked.length} blocked upload(s)');
+        return;
+      }
+      _pending = live.first;
       _queue
         ..clear()
-        ..addAll(parts.skip(1));
+        ..addAll(live.skip(1));
       _publishPending();
-      syncLog('• restored saved upload ${parts.first.sessionId}');
+      _restoreRetry(live.first.sessionId);
+      syncLog('• restored saved upload ${live.first.sessionId}');
     } catch (e) {
       syncLog('• saved upload not restored', error: e);
     }
@@ -234,10 +300,11 @@ class SyncOrchestratorService extends GetxService {
     return next;
   }
 
-  /// Removes the saved upload. A failure is logged: the worst case is that a
-  /// restart resends bytes the server already has, and it answers with the
-  /// recorded result.
+  /// Removes everything saved, blocked uploads included. A failure is logged:
+  /// the worst case is that a restart resends bytes the server already has,
+  /// and it answers with the recorded result.
   Future<void> _forget() async {
+    _blocked.clear();
     try {
       await _storeOp(_store.clear);
     } catch (e) {
@@ -245,14 +312,84 @@ class SyncOrchestratorService extends GetxService {
     }
   }
 
-  /// Saves the parts that are still to send, after one was confirmed.
-  Future<void> _saveRemaining() async {
-    final parts = [_pending!, ..._queue];
+  /// Saves what is still held after a part was confirmed, dropped or
+  /// blocked: the live parts, then the blocked ones, which are never
+  /// removed here. With nothing held the saved upload is removed.
+  Future<void> _persistParts() async {
+    final held = _held;
+    final parts = [if (held != null) held, ..._queue, ..._blocked];
     try {
-      await _storeOp(() => _store.save(parts));
+      await _storeOp(
+        () => parts.isEmpty ? _store.clear() : _store.save(parts),
+      );
     } catch (e) {
       syncLog('• saved upload not updated', error: e);
     }
+  }
+
+  /// Takes back the wait saved for [sessionId] after a restart. A wait saved
+  /// for another session is removed.
+  void _restoreRetry(String sessionId) {
+    final saved = _retryStorage?.load();
+    if (saved == null) return;
+    if (saved.sessionId != sessionId) {
+      unawaited(_clearRetry());
+      return;
+    }
+    _uploadAttempts = saved.attempts;
+    nextUploadTryAt.value = saved.nextTryAt;
+  }
+
+  /// No wait for the next send: the upload went through, or a new one begins.
+  Future<void> _clearRetry() async {
+    _uploadAttempts = 0;
+    nextUploadTryAt.value = null;
+    try {
+      await _retryStorage?.clear();
+    } catch (e) {
+      syncLog('• upload retry time not removed', error: e);
+    }
+  }
+
+  /// Sets and keeps the earliest automatic resend of [pending] after a
+  /// failed send: the server's `Retry-After` for 429 and 503 when it sent a
+  /// readable one, otherwise capped exponential backoff with jitter.
+  Future<void> _scheduleRetry(PendingUpload pending, Object? error) async {
+    final asked = switch (error) {
+      ApiException(
+        type: ApiFailureType.rateLimited || ApiFailureType.serverBusy,
+        :final retryAfter,
+      ) =>
+        parseRetryAfter(retryAfter, _now()),
+      _ => null,
+    };
+    final Duration wait;
+    if (asked != null) {
+      wait = asked;
+    } else {
+      _uploadAttempts++;
+      wait = uploadBackoff(_uploadAttempts, _random);
+    }
+    final next = _now().add(wait);
+    nextUploadTryAt.value = next;
+    syncLog('• next automatic upload try in ${wait.inSeconds} s');
+    try {
+      await _retryStorage?.save(
+        UploadRetryState(
+          sessionId: pending.sessionId,
+          attempts: _uploadAttempts,
+          nextTryAt: next,
+        ),
+      );
+    } catch (e) {
+      syncLog('• upload retry time not saved', error: e);
+    }
+  }
+
+  /// True while an automatic send must wait for the saved retry time.
+  bool get _retryWaiting {
+    final next = nextUploadTryAt.value;
+    return next != null && _now().isBefore(next);
   }
 
   Future<SyncRunOutcome> connect() => _sync();
@@ -305,6 +442,13 @@ class SyncOrchestratorService extends GetxService {
       return;
     }
     if (_pending != null) {
+      if (_retryWaiting) {
+        syncLog(
+          'Auto-sync skipped: the saved upload waits until '
+          '${nextUploadTryAt.value!.toIso8601String()}',
+        );
+        return;
+      }
       if (await _automaticHold() != null) {
         syncLog('Auto-sync skipped: the saved upload waits (upload choices)');
         return;
@@ -410,6 +554,7 @@ class SyncOrchestratorService extends GetxService {
       UploadHold.waitingForWifi => _waitingForWifiMessage,
       UploadHold.afterSyncOff => _afterSyncOffMessage,
     },
+    held: true,
     hasPendingUpload: true,
     canRetryUpload: true,
     recovery: SyncRecovery.retryUpload,
@@ -472,7 +617,7 @@ class SyncOrchestratorService extends GetxService {
           return session.withProbe(link.probeEntries);
         });
       } on BandUnavailable catch (e) {
-        await _keepKinds(kinds.value.interrupted());
+        await _keepKinds(kinds.value.interrupted(_disconnected, _now()));
         return _finish(
           SyncFailed(
             e.message,
@@ -482,12 +627,12 @@ class SyncOrchestratorService extends GetxService {
           ),
         );
       } on HealthConfigError catch (e) {
-        await _keepKinds(kinds.value.interrupted());
+        await _keepKinds(kinds.value.interrupted(_disconnected, _now()));
         return _finish(
           SyncFailed(e.message, cause: SyncFailureCause.strapSettings),
         );
       } on BandLinkDisconnectedException {
-        await _keepKinds(kinds.value.interrupted());
+        await _keepKinds(kinds.value.interrupted(_disconnected, _now()));
         return _finish(
           const SyncFailed(
             _disconnectedMessage,
@@ -496,7 +641,9 @@ class SyncOrchestratorService extends GetxService {
         );
       } catch (e) {
         syncLog('✗ unexpected failure', error: e);
-        await _keepKinds(kinds.value.interrupted(TypeFetchOutcome.failed));
+        await _keepKinds(
+          kinds.value.interrupted(TypeFetchOutcome.failed, _now()),
+        );
         return _finish(SyncFailed('Sync failed: ${friendlyError(e).message}'));
       }
       await _keepKinds(kinds.value.fetched(payload, _now()));
@@ -604,7 +751,7 @@ class SyncOrchestratorService extends GetxService {
       );
     }
     try {
-      await _storeOp(() => _store.save(parts));
+      await _storeOp(() => _store.save([...parts, ..._blocked]));
     } catch (e) {
       syncLog('✗ upload could not be saved', error: e);
       return SyncFailed(_notSavedMessage, missingTypes: missing);
@@ -614,6 +761,8 @@ class SyncOrchestratorService extends GetxService {
       ..clear()
       ..addAll(parts.skip(1));
     _publishPending();
+    // A new session never inherits the wait of an older one.
+    await _clearRetry();
     // An automatic sync keeps what it fetched, saved, when the upload choices
     // say it must wait; the owner sends it with Upload now.
     final hold = automatic ? await _automaticHold() : null;
@@ -688,7 +837,7 @@ class SyncOrchestratorService extends GetxService {
         );
       }
       _pending = _queue.removeAt(0);
-      await _saveRemaining();
+      await _persistParts();
     }
   }
 
@@ -696,14 +845,19 @@ class SyncOrchestratorService extends GetxService {
   /// never rewritten; only the signature is rebuilt by the repository.
   Future<SyncRunOutcome> _upload(PendingUpload pending) async {
     _enter(SyncPhase.uploading);
-    final attempt = await SyncCommitter(
-      repository: _repository(),
-    ).commit(pending);
+    final repository = _repository();
+    // The account guard: bytes prepared for another origin or key are never
+    // sent to this one. They stay saved, blocked.
+    if (pending.destination != repository.destination) {
+      return _blockDestination(pending);
+    }
+    final attempt = await SyncCommitter(repository: repository).commit(pending);
     switch (attempt) {
       case UploadAccepted(:final result):
         if (result.sessionId != pending.sessionId) {
+          await _scheduleRetry(pending, null);
           return SyncFailed(
-            'The server answered for another session. Retry the upload.',
+            _otherSessionMessage,
             hasPendingUpload: true,
             canRetryUpload: true,
             recovery: SyncRecovery.retryUpload,
@@ -712,10 +866,11 @@ class SyncOrchestratorService extends GetxService {
         }
         await _keepKinds(kinds.value.uploaded(result, _now()));
         final lastPart = _queue.isEmpty;
+        await _clearRetry();
         if (lastPart) {
           _pending = null;
           _queue.clear();
-          await _forget();
+          await _persistParts();
           await _auth.completeSetup();
         }
         final refreshFailed = lastPart ? await _refresh() : false;
@@ -738,7 +893,8 @@ class SyncOrchestratorService extends GetxService {
         // again from the server's unmoved marks.
         _pending = null;
         _queue.clear();
-        await _forget();
+        await _clearRetry();
+        await _persistParts();
         return SyncFailed(
           _requestRejectedMessage,
           failureType: error.type,
@@ -747,10 +903,14 @@ class SyncOrchestratorService extends GetxService {
           missingTypes: pending.missingTypes,
         );
       case UploadRefused(:final error, :final retryable):
+        if (error is ApiException && error.type == ApiFailureType.conflict) {
+          return _blockConflict(pending, error);
+        }
         if (!retryable) {
           _pending = null;
           _queue.clear();
-          await _forget();
+          await _clearRetry();
+          await _persistParts();
           return SyncFailed(
             _uploadMessage(error),
             failureType: _failureType(error),
@@ -758,6 +918,7 @@ class SyncOrchestratorService extends GetxService {
             missingTypes: pending.missingTypes,
           );
         }
+        await _scheduleRetry(pending, error);
         return SyncFailed(
           _uploadMessage(error),
           hasPendingUpload: true,
@@ -767,6 +928,52 @@ class SyncOrchestratorService extends GetxService {
           missingTypes: pending.missingTypes,
         );
     }
+  }
+
+  /// The server holds a different upload under this session id (409). The
+  /// bytes are kept, blocked with the server's code, and never sent again; a
+  /// later sync fetches again under a new session. The parts queued behind it
+  /// stay waiting.
+  Future<SyncRunOutcome> _blockConflict(
+    PendingUpload pending,
+    ApiException error,
+  ) async {
+    final code = error.code ?? sessionConflictCode;
+    syncLog('✗ upload ${pending.sessionId} blocked: $code');
+    _blocked.add(pending.blocked(code));
+    _pending = _queue.isEmpty ? null : _queue.removeAt(0);
+    await _clearRetry();
+    await _persistParts();
+    final more = _pending != null;
+    return SyncFailed(
+      _uploadMessage(error),
+      hasPendingUpload: more,
+      canRetryUpload: more,
+      failureType: error.type,
+      blockedCode: code,
+      recovery: more ? SyncRecovery.retryUpload : SyncRecovery.syncAgain,
+      missingTypes: pending.missingTypes,
+    );
+  }
+
+  /// The saved bytes were prepared for another origin or key. Every waiting
+  /// part is kept, blocked, and none is sent.
+  Future<SyncRunOutcome> _blockDestination(PendingUpload pending) async {
+    syncLog('✗ upload ${pending.sessionId} blocked: $destinationChangedCode');
+    _blocked.add(pending.blocked(destinationChangedCode));
+    for (final part in _queue) {
+      _blocked.add(part.blocked(destinationChangedCode));
+    }
+    _queue.clear();
+    _pending = null;
+    await _clearRetry();
+    await _persistParts();
+    return SyncFailed(
+      _otherAccountMessage,
+      blockedCode: destinationChangedCode,
+      recovery: SyncRecovery.syncAgain,
+      missingTypes: pending.missingTypes,
+    );
   }
 
   ApiFailureType? _failureType(Object error) =>
@@ -857,8 +1064,33 @@ class SyncOrchestratorService extends GetxService {
       _state = null;
       syncLog('✓ ${outcome.message}');
     }
+    _recordClocks(outcome);
     run.value = SyncRunSnapshot(outcome: outcome);
     return outcome;
+  }
+
+  /// Moves the whole-sync clocks for a run that ended with [outcome]. Only a
+  /// run that fetched and uploaded everything moves [lastSyncDone] and clears
+  /// [syncFailingSince]. A failure sets [syncFailingSince] if it is not set
+  /// yet. A partial result, and an upload the owner's choices hold back,
+  /// change neither clock.
+  void _recordClocks(SyncRunOutcome outcome) {
+    final at = _now();
+    final Future<void> write;
+    switch (outcome) {
+      case SyncAccepted(partial: false) || SyncNothingNew():
+        lastSyncDone.value = at;
+        syncFailingSince.value = null;
+        write = _clocks?.saveSyncDone(at) ?? Future<void>.value();
+      case SyncFailed(held: false) when syncFailingSince.value == null:
+        syncFailingSince.value = at;
+        write = _clocks?.saveFailingSince(at) ?? Future<void>.value();
+      default:
+        return;
+    }
+    unawaited(
+      write.catchError((Object e) => syncLog('• sync time not saved', error: e)),
+    );
   }
 
   /// Records a refusal without touching the active run's snapshot.
