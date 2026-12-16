@@ -40,6 +40,7 @@ class ReadyDistanceHero extends StatelessWidget {
           max: (start + 6).toDouble(),
           value: goalKm,
           labels: labels,
+          onStep: controller.stepDistance,
         ),
         ReadyHeroLine(
           icon: TdIcons.vibrate,
@@ -76,6 +77,7 @@ class ReadyTimeHero extends StatelessWidget {
       endFirst: true,
       endIcon: TdIcons.clock,
       buzz: ReadyCopy.buzzHalfway,
+      onStep: controller.stepTimeMinutes,
     );
   }
 }
@@ -96,6 +98,7 @@ class ReadyMindHero extends StatelessWidget {
       endFirst: false,
       endIcon: TdIcons.timer,
       buzz: ReadyCopy.oneBuzzEnd,
+      onStep: controller.stepMindMinutes,
     );
   }
 }
@@ -109,6 +112,7 @@ class _MinutesHero extends StatelessWidget {
     required this.endFirst,
     required this.endIcon,
     required this.buzz,
+    required this.onStep,
   });
 
   final ReadyController controller;
@@ -118,6 +122,7 @@ class _MinutesHero extends StatelessWidget {
   final bool endFirst;
   final IconData endIcon;
   final String buzz;
+  final ValueChanged<int> onStep;
 
   @override
   Widget build(BuildContext context) {
@@ -142,6 +147,7 @@ class _MinutesHero extends StatelessWidget {
           max: (start + step * 6).toDouble(),
           value: minutes.toDouble(),
           labels: labels,
+          onStep: onStep,
         ),
         if (endFirst && endLine != null) endLine,
         ReadyHeroLine(icon: TdIcons.vibrate, text: buzz),

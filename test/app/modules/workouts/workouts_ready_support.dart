@@ -405,6 +405,7 @@ class ReadyScreenFixture {
   final Completer<IntervalPlan>? saveGate;
   final ConnectivityState? connectivity;
   final Future<void> Function(ReadyController)? prepare;
+  ReadyHarness? harness;
 
   ReadyController put() {
     final harness = ReadyHarness(
@@ -426,6 +427,7 @@ class ReadyScreenFixture {
         if (note != null) 'workouts.ready.01-time-goal': note!,
       },
     );
+    this.harness = harness;
     final controller = harness.controller(sport: sport, now: now);
     controller.setup.value = setup;
     Get.put(controller);
