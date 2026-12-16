@@ -1,12 +1,12 @@
 import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 
 /// The words the Sleep times and Deleted sleep screens put around their
 /// numbers.
 abstract final class SleepEditCopy {
   static final DateFormat _day = DateFormat('EEE d MMM');
-  static final DateFormat _hhmm = DateFormat('HH:mm');
 
   // Sleep times.
   static const String sleepTimes = 'Sleep times';
@@ -81,7 +81,7 @@ abstract final class SleepEditCopy {
   /// `22:58` from a clock minute of the day.
   static String clock(int minutes) {
     final rest = minutes % (24 * 60);
-    return _hhmm.format(DateTime.utc(2026, 1, 1, rest ~/ 60, rest % 60));
+    return formatWallClock(DateTime.utc(2026, 1, 1, rest ~/ 60, rest % 60));
   }
 
   /// `22:58 → 06:44`.
@@ -94,7 +94,7 @@ abstract final class SleepEditCopy {
 
   /// `22:58` for a session instant, in IST.
   static String clockOf(DateTime? instant) =>
-      instant == null ? dash : _hhmm.format(istWallClock(instant));
+      instant == null ? dash : formatWallClock(istWallClock(instant));
 
   /// `22:58\u{2013}06:44`, the sheet's times line.
   static String sessionTimes(DateTime? start, DateTime? end) =>

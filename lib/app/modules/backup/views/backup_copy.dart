@@ -1,4 +1,5 @@
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/relative_time.dart';
 import 'package:heliolytics/app/data/models/export_job.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
@@ -236,12 +237,10 @@ abstract final class BackupCopy {
     'Dec',
   ];
 
-  static String _hour(int hour) => '${_two(hour)}:00';
+  static String _hour(int hour) =>
+      formatWallClock(DateTime.utc(2026, 1, 1, hour));
 
-  static String _clock(DateTime at) {
-    final ist = istWallClock(at);
-    return '${_two(ist.hour)}:${_two(ist.minute)}';
-  }
+  static String _clock(DateTime at) => formatWallClock(istWallClock(at));
 
   static String _two(int value) => value.toString().padLeft(2, '0');
 }

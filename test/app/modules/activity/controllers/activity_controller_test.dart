@@ -6,6 +6,7 @@ import 'package:heliolytics/app/modules/activity/controllers/activity_controller
 
 import '../../../../support/getx_test_helpers.dart';
 import '../views/activity_view_test_support.dart';
+import '../../../../support/display_prefs.dart';
 
 void main() {
   tearDown(resetGetx);
@@ -86,6 +87,18 @@ void main() {
       expect(controller.kind, ActivityKind.auto);
       expect(controller.title, 'Walking');
       expect(controller.state, ActivityState.loaded);
+    });
+
+    test('a 12 h choice draws the workout times with am and pm', () async {
+      await chooseDisplayPrefs(timeFormat: '12h');
+      final fixture = ActivityViewFixture()..noDetail();
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.startedText, '7:10 am');
+      expect(controller.endedText, '7:52 am');
+      expect(controller.spanText, '7:10 am\u20137:52 am');
     });
 
     test('a summary without a trace is the no-detail state', () async {

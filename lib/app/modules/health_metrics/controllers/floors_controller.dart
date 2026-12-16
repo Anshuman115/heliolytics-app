@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/floors_day.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
@@ -82,7 +83,6 @@ class FloorsController extends GetxController {
   static const int stripDays = 30;
 
   static final DateFormat _dayFormat = DateFormat('EEE d MMM');
-  static final DateFormat _clock = DateFormat('HH:mm');
 
   final HealthMetricsService _health;
   final NotesService _notes;
@@ -161,7 +161,7 @@ class FloorsController extends GetxController {
   /// `15:10`, the last recorded minute in IST.
   String? get asOfClock {
     final instant = asOfAt;
-    return instant == null ? null : _clock.format(istWallClock(instant));
+    return instant == null ? null : formatWallClock(istWallClock(instant));
   }
 
   /// `MON 30 NOV`, the selected day as OpenPencil writes it.

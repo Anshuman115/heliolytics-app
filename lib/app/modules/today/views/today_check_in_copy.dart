@@ -1,6 +1,5 @@
-import 'package:intl/intl.dart';
-
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 
 /// The words the Today check-in card puts around its numbers.
 abstract final class TodayCheckInCopy {
@@ -30,5 +29,5 @@ abstract final class TodayCheckInCopy {
 
   /// `06:55` on the IST wall clock.
   static String clock(DateTime instant) =>
-      DateFormat('HH:mm').format(istWallClock(instant));
+      formatWallClock(istWallClock(instant));
 }

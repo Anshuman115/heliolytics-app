@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 
 /// The words and number formats of the Workout summary frames.
@@ -125,7 +126,6 @@ abstract final class WorkoutSummaryCopy {
   /// The load track's full scale, as OpenPencil draws it: a load of 16 fills it.
   static const double loadScale = 16;
 
-  static final DateFormat _clock = DateFormat('H:mm');
   static final DateFormat _dayMonth = DateFormat('EEE d MMM');
 
   /// `42:18`, or `1:05:20` past an hour.
@@ -229,7 +229,7 @@ abstract final class WorkoutSummaryCopy {
     final end = istWallClock(endedAt);
     final sameDay = istToday(now: now) == istToday(now: startedAt);
     final prefix = sameDay ? justNow : _dayMonth.format(start);
-    return '$prefix$separator${_clock.format(start)}$range'
-        '${_clock.format(end)}';
+    return '$prefix$separator${formatWallClock(start, padHour: false)}$range'
+        '${formatWallClock(end, padHour: false)}';
   }
 }

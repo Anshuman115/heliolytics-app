@@ -11,6 +11,7 @@ import 'package:heliolytics/app/modules/health_metrics/controllers/steps_control
 
 import '../../../../support/getx_test_helpers.dart';
 import '../health_metrics_test_support.dart';
+import '../../../../support/display_prefs.dart';
 
 Future<StepsController> _load(StepsFixture fixture) async {
   final controller = fixture.put();
@@ -145,6 +146,13 @@ void main() {
 
     expect(controller.pageState, StepsPageState.offline);
     expect(controller.savedCopyClock, '09:40');
+  });
+
+  test('a 12 h choice draws the saved copy time with am and pm', () async {
+    await chooseDisplayPrefs(timeFormat: '12h');
+    final controller = await _load(StepsFixture.offline());
+
+    expect(controller.savedCopyClock, '9:40 am');
   });
 
   test('a failed note read leaves the note empty', () async {

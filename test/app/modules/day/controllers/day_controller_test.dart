@@ -26,6 +26,7 @@ import 'package:heliolytics/app/data/services/profile/profile_service.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/modules/day/controllers/day_controller.dart';
 import '../../../../support/test_api_config.dart';
+import '../../../../support/display_prefs.dart';
 
 const _today = '2026-11-30';
 const _past = '2026-11-28';
@@ -228,6 +229,24 @@ void main() {
 
       expect(controller.pageState, DayPageState.loaded);
       expect(controller.statusKind, DayStatusKind.offline);
+    });
+
+    test('a 12 h choice draws the workout times with am and pm', () async {
+      addTearDown(Get.reset);
+      await chooseDisplayPrefs(timeFormat: '12h');
+      final mocks = _Mocks();
+      mocks.stub(
+        dayKey: _today,
+        days: _days(_today),
+        heartRate: _zoneHeartRate(),
+        dayActivities: _todayActivities(),
+      );
+      final controller = mocks.controller(dayKey: _today, now: _now);
+
+      await controller.load();
+
+      expect(controller.activityRows.first.timeText, '7:10 am');
+      expect(controller.activityRows.last.timeText, '6:05 pm');
     });
 
     test('loaded: today with every value', () async {

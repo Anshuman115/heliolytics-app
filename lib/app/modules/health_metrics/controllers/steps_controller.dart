@@ -8,6 +8,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
@@ -81,7 +82,6 @@ class StepsController extends GetxController {
   static const double futureBarHeight = 3;
 
   static final DateFormat _dayFormat = DateFormat('EEE d MMM');
-  static final DateFormat _clock = DateFormat('HH:mm');
 
   final DailyMetricsService _metrics;
   final StepsService _steps;
@@ -180,19 +180,19 @@ class StepsController extends GetxController {
   /// `15:10`, the last recorded minute in IST.
   String? get asOfClock {
     final instant = asOfAt;
-    return instant == null ? null : _clock.format(istWallClock(instant));
+    return instant == null ? null : formatWallClock(istWallClock(instant));
   }
 
   /// `18:32`, the goal time in IST.
   String? get goalMetClock {
     final instant = goalMetAt;
-    return instant == null ? null : _clock.format(istWallClock(instant));
+    return instant == null ? null : formatWallClock(istWallClock(instant));
   }
 
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
-    return saved == null ? null : _clock.format(istWallClock(saved));
+    return saved == null ? null : formatWallClock(istWallClock(saved));
   }
 
   /// `MON 30 NOV`, the selected day as OpenPencil writes it.

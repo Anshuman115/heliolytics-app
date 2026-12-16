@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/models/vo2_max_day.dart';
@@ -53,7 +53,6 @@ class Vo2MaxController extends GetxController {
   /// The reason the server gives when no workout fed an estimate.
   static const String noEstimateReason = 'noEstimate';
 
-  static final DateFormat _clock = DateFormat('HH:mm');
 
   final HealthMetricsService _health;
   final NotesService _notes;
@@ -157,7 +156,7 @@ class Vo2MaxController extends GetxController {
   /// `09:40`, the saved copy's IST time while offline.
   String? get savedCopyClock {
     final saved = _connectivity.savedCopyAt.value;
-    return saved == null ? null : _clock.format(istWallClock(saved));
+    return saved == null ? null : formatWallClock(istWallClock(saved));
   }
 
   @override

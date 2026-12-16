@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/on_your_feet_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
@@ -253,9 +254,7 @@ class OnYourFeetChartCard extends StatelessWidget {
     return OnYourFeetCopy.longestSit(OnYourFeetCopy.duration(minutes), clock);
   }
 
-  static String _clock(int minuteOfDay) {
-    final hour = (minuteOfDay ~/ 60).toString().padLeft(2, '0');
-    final minute = (minuteOfDay % 60).toString().padLeft(2, '0');
-    return '$hour:$minute';
-  }
+  static String _clock(int minuteOfDay) => formatWallClock(
+    DateTime.utc(2026, 1, 1, minuteOfDay ~/ 60, minuteOfDay % 60),
+  );
 }

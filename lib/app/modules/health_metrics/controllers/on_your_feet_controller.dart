@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/on_your_feet_day.dart';
 import 'package:heliolytics/app/data/services/health/health_metrics_service.dart';
@@ -52,7 +53,6 @@ class OnYourFeetController extends GetxController {
   static const int chartFullMinutes = 60;
 
   static final DateFormat _dayFormat = DateFormat('EEE d MMM');
-  static final DateFormat _clock = DateFormat('HH:mm');
 
   final HealthMetricsService _metrics;
   final NotesService _notes;
@@ -112,7 +112,7 @@ class OnYourFeetController extends GetxController {
   /// `14:00`, the longest sit's start in IST.
   String? get longestSitClock {
     final instant = longestSitStartedAt;
-    return instant == null ? null : _clock.format(istWallClock(instant));
+    return instant == null ? null : formatWallClock(istWallClock(instant));
   }
 
   int get recordedMin => day.value?.coverage?.recordedMin ?? 0;

@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
 
@@ -35,13 +36,13 @@ abstract final class SleepScoreCopy {
   static const String awakeLabel = 'Staying asleep';
 
   static final DateFormat _day = DateFormat('EEE d MMM');
-  static final DateFormat _clock = DateFormat('HH:mm');
 
   static String day(String dayKey) => _day.format(dayKeyToDate(dayKey));
 
   static String dayCaption(String dayKey) => day(dayKey).toUpperCase();
 
-  static String clock(DateTime instant) => _clock.format(istWallClock(instant));
+  static String clock(DateTime instant) =>
+      formatWallClock(istWallClock(instant));
 
   static String band(ReadinessBand band) => switch (band) {
     ReadinessBand.good => 'Good',

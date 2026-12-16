@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/day_key.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 
 final _stepsFmt = NumberFormat.decimalPattern();
 final _shortDayFmt = DateFormat.MMMEd();
@@ -56,10 +57,10 @@ String formatSleepComparisonDay(String dayKey) {
 
 String formatWorkoutTime(DateTime dt) => _timeFmt.format(istWallClock(dt));
 
-final _hmFmt = DateFormat.Hm();
 final _jmFmt = DateFormat.jm();
 
-String formatChartTime(DateTime dt) => _hmFmt.format(istWallClock(dt));
+/// A clock time on the IST wall clock in the chosen 12 h or 24 h format.
+String formatChartTime(DateTime dt) => formatWallClock(istWallClock(dt));
 
 /// Clock time on the IST wall clock, for activity and stress labels.
 String formatTimeOfDay(DateTime dt) => _jmFmt.format(istWallClock(dt));

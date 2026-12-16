@@ -7,6 +7,7 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/formatters.dart';
 import 'package:heliolytics/app/core/utils/hr_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
@@ -78,7 +79,6 @@ class DayController extends GetxController {
 
   static final DateFormat _dayTitle = DateFormat('EEE d MMM');
   static final DateFormat _weekday = DateFormat('E');
-  static final DateFormat _clock = DateFormat('H:mm');
 
   /// The day this page shows.
   final String dayKey;
@@ -297,7 +297,10 @@ class DayController extends GetxController {
       DayActivityRow(
         title: activity.title,
         kind: activity.kind,
-        timeText: _clock.format(istWallClock(activity.startedAt)),
+        timeText: formatWallClock(
+          istWallClock(activity.startedAt),
+          padHour: false,
+        ),
         durationText: formatClockDuration(activity.durationSec),
       ),
   ];

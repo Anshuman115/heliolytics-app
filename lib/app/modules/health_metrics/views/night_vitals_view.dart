@@ -4,11 +4,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
@@ -416,10 +416,9 @@ class _NightCard extends StatelessWidget {
     ];
   }
 
-  static final DateFormat _clockFormat = DateFormat('HH:mm');
 
   static String _clock(DateTime instant) =>
-      _clockFormat.format(istWallClock(instant));
+      formatWallClock(istWallClock(instant));
 }
 
 class _Chart extends StatelessWidget {
