@@ -74,6 +74,8 @@ dependencies:
   json_annotation: 4.12.0
   lucide_icons_flutter: 4.0.5
   dotted_border: 3.1.0
+  # Placeholder loading frames drawn over the real layout.
+  skeletonizer: 3.0.0
 
   # Checksums (strap transfer CRC32 log)
   archive: 4.7.1
