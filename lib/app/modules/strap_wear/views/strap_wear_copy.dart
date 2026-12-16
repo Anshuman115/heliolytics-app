@@ -1,7 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-import 'package:intl/intl.dart';
-
 import 'package:heliolytics/app/modules/strap_wear/controllers/strap_wear_controller.dart';
 
 /// The words the Wear page puts around its numbers.
@@ -23,12 +21,7 @@ abstract final class StrapWearCopy {
   static const String why = 'Why';
 
   static const String hourWorn = 'Worn';
-  static const String hourWeak = 'Weak';
   static const String hourOff = 'Off';
-
-  static const String fit = 'FIT';
-  static const String tightenOneNotch = 'Tighten one notch';
-  static const String wearAboveBone = 'Wear above wrist bone';
 
   static const String offBodyReminder = 'Off-body reminder';
   static const String strapBuzzesWhenRemoved = 'Strap buzzes when removed';
@@ -39,9 +32,6 @@ abstract final class StrapWearCopy {
   static const String cloudDidNotAnswer = "Cloud didn't answer";
   static const String strapNotConnected = 'Strap not connected';
   static const String wearUnknownNow = 'Wear unknown now';
-  static const String looseTitle = 'Strap is loose';
-  static const String signalKeepsDropping = 'Signal keeps dropping';
-  static const String tips = 'Tips';
   static const String noPermissionTitle = 'Phone alerts are off';
   static const String allowNotifications = 'Allow notifications';
   static const String offTitle = 'Strap is off';
@@ -50,8 +40,6 @@ abstract final class StrapWearCopy {
 
   static const String onCharger = 'On charger';
   static const String wearDataPaused = 'Wear data paused';
-  static const String goodContact = 'Good contact';
-  static const String weakSignal = 'Weak signal';
   static const String noHistory = 'No history';
   static const String fromStrap = 'From strap';
   static const String savedCopy = 'Saved copy';
@@ -63,8 +51,6 @@ abstract final class StrapWearCopy {
     WearFooterNote.readingWrist => 'reading wrist',
     WearFooterNote.tryAgain => 'try again',
     WearFooterNote.offline => 'offline',
-    WearFooterNote.snugFit => 'snug fit',
-    WearFooterNote.oneNotchTighter => 'one notch tighter',
     WearFooterNote.putItOn => 'put it on',
     WearFooterNote.gapsHurtScores => 'gaps hurt scores',
     WearFooterNote.outOfRange => 'out of range',
@@ -76,7 +62,6 @@ abstract final class StrapWearCopy {
   static String heroWord(StrapWearPageState state) => switch (state) {
     StrapWearPageState.charging => 'Charging',
     StrapWearPageState.offWrist => 'Off wrist',
-    StrapWearPageState.looseFit => 'Loose fit',
     StrapWearPageState.partDay => 'Part day',
     StrapWearPageState.noData => 'No data',
     StrapWearPageState.strapAway => 'Unknown',
@@ -97,27 +82,12 @@ abstract final class StrapWearCopy {
   /// `Off 2h 10m`.
   static String offLine(int minutes) => 'Off ${duration(minutes)}';
 
-  /// `Weak 11h`.
-  static String weakLine(int minutes) => 'Weak ${duration(minutes)}';
-
   /// `Scores need 10h`, from the scoring floor in minutes.
   static String scoresNeedLine(int minutes) =>
       'Scores need ${duration(minutes)}';
 
   /// `Needs 10h`, from the scoring floor in minutes.
   static String needsLine(int minutes) => 'Needs ${duration(minutes)}';
-
-  /// `Contact 2 of 5`.
-  static String contactLine(int score) => 'Contact $score of 5';
-
-  /// `HH:mm` in IST for an instant.
-  static String istTime(DateTime at) {
-    final wall = at.add(const Duration(hours: 5, minutes: 30));
-    return DateFormat('HH:mm').format(wall);
-  }
-
-  /// `Since 08:05`.
-  static String since(DateTime at) => 'Since ${istTime(at)}';
 
   /// `Since 14:20` from an `HH:mm` segment time, or a dash.
   static String sinceTime(String? time) => time == null ? dash : 'Since $time';
@@ -146,10 +116,6 @@ abstract final class StrapWearCopy {
   /// `Tracking paused since 14:20`.
   static String trackingPausedSince(String? time) =>
       time == null ? 'Tracking paused' : 'Tracking paused since $time';
-
-  /// `Buzzed at 14:25`.
-  static String buzzedAt(DateTime? at) =>
-      at == null ? strapBuzzesWhenRemoved : 'Buzzed at ${istTime(at)}';
 
   /// The hour axis Pen draws under the bars.
   static const List<String> hourAxis = ['00', '06', '12', '18', '23'];

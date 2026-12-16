@@ -1,15 +1,18 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
-import 'package:heliolytics/app/data/models/strap_wear_contact.dart';
 import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/modules/strap_wear/controllers/strap_wear_controller.dart';
 import 'package:heliolytics/app/modules/strap_wear/views/strap_wear_view.dart';
 
 import '../../../../app/core/support/component_harness.dart';
@@ -57,36 +60,48 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('on wrist shows contact, today and the week', (tester) async {
+  testWidgets('on wrist shows today and the week, no contact quality', (
+    tester,
+  ) async {
     await _pump(tester, StrapWearFixture());
     expect(find.text('On wrist'), findsOneWidget);
-    expect(find.text('Good contact'), findsOneWidget);
     expect(find.text('20h 40m worn'), findsOneWidget);
     expect(find.text('Full day = 20h+'), findsOneWidget);
     expect(find.text('Off-body reminder'), findsOneWidget);
     expect(find.text('Strap buzzes when removed'), findsOneWidget);
-    expect(find.text('snug fit'), findsOneWidget);
+    expect(find.text('Worn'), findsOneWidget);
+    expect(find.text('Off'), findsOneWidget);
+    expect(find.text('Good contact'), findsNothing);
+    expect(find.text('Weak'), findsNothing);
+    expect(find.text('snug fit'), findsNothing);
   });
 
-  testWidgets('loose fit shows the tips and fit card', (tester) async {
-    await _pump(
-      tester,
-      StrapWearFixture(
-        contact: StrapWearContact(
-          contactScore: 2,
-          reminderEnabled: true,
-          weakSince: DateTime.utc(2026, 12, 11, 4, 30),
-        ),
+  testWidgets('worn time and hours follow the served wear segments', (
+    tester,
+  ) async {
+    final served = WearSegmentsDay.fromJson(
+      jsonDecode(
+            File(
+              'test/contract_fixtures/live/wear-segments.json',
+            ).readAsStringSync(),
+          )
+          as Map<String, dynamic>,
+    );
+    final fixture = StrapWearFixture(
+      today: WearSegmentsDay(
+        dayKey: '2026-12-11',
+        wornMin: served.wornMin,
+        partial: served.partial,
+        thresholdMin: served.thresholdMin,
+        segments: served.segments,
       ),
     );
-    expect(find.text('Loose fit'), findsOneWidget);
-    expect(find.text('Strap is loose'), findsOneWidget);
-    expect(find.text('Signal keeps dropping'), findsOneWidget);
-    expect(find.text('Weak signal'), findsOneWidget);
-    expect(find.text('Contact 2 of 5'), findsOneWidget);
-    expect(find.text('Tighten one notch'), findsOneWidget);
-    expect(find.text('Wear above wrist bone'), findsOneWidget);
-    expect(find.text('one notch tighter'), findsOneWidget);
+    await _pump(tester, fixture);
+    expect(find.text('22h 30m worn'), findsOneWidget);
+    final hours = Get.find<StrapWearController>().hourKinds;
+    expect(hours[6], WearHourKind.worn);
+    expect(hours[7], WearHourKind.off);
+    expect(hours[8], WearHourKind.worn);
   });
 
   testWidgets('off wrist shows the find banner', (tester) async {
@@ -217,7 +232,6 @@ void main() {
     expect(find.text('Allow notifications'), findsOneWidget);
     expect(find.text('Allow'), findsOneWidget);
     expect(find.text('Strap still buzzes'), findsOneWidget);
-    expect(find.text('snug fit'), findsOneWidget);
   });
 
   testWidgets('the reminder toggle calls the controller once', (tester) async {

@@ -11,7 +11,7 @@ import 'package:heliolytics/app/data/services/notifications/notification_permiss
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
-import 'package:heliolytics/app/data/services/strap/wear/strap_wear_contact_service.dart';
+import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
 import 'package:heliolytics/app/modules/strap_wear/bindings/strap_wear_binding.dart';
@@ -40,7 +40,7 @@ void main() {
     Get.put<WearSegmentsService>(fixture.wearService, permanent: true);
     Get.put<AuthKeyStorage>(fixture.auth, permanent: true);
     Get.put<ConnectivityState>(fixture.connectivity, permanent: true);
-    Get.put<StrapWearContactService>(fixture.contactService, permanent: true);
+    Get.put<StrapOffBodyService>(fixture.offBodyService, permanent: true);
     Get.put<NotificationPermission>(fixture.permission, permanent: true);
     Get.put<FindDeviceService>(fixture.findService, permanent: true);
     tester.view.devicePixelRatio = 1;

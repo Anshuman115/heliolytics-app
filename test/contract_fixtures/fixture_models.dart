@@ -7,7 +7,6 @@ import 'package:heliolytics/app/data/models/backup_schedule_status.dart';
 import 'package:heliolytics/app/data/models/backup_zip.dart';
 import 'package:heliolytics/app/data/models/battery_history.dart';
 import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
-import 'package:heliolytics/app/data/models/strap_wear_contact.dart';
 import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/models/strap_battery_reminder.dart';
 import 'package:heliolytics/app/data/models/strap_off_body_reminder.dart';
@@ -92,10 +91,6 @@ final Map<String, FixtureModel> fixtureModels = {
   'capabilities/strap-wake-alarm': (
     fromJson: StrapWakeAlarm.fromJson,
     toJson: (alarm) => (alarm as StrapWakeAlarm).toJson(),
-  ),
-  'capabilities/strap-wear-contact': (
-    fromJson: StrapWearContact.fromJson,
-    toJson: (model) => (model as StrapWearContact).toJson(),
   ),
   'live/wear-segments': (
     fromJson: WearSegmentsDay.fromJson,

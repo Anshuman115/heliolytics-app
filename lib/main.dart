@@ -38,7 +38,6 @@ import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/ui/tokens/helio_colors.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/battery/battery_history_service.dart';
-import 'package:heliolytics/app/data/services/strap/wear/strap_wear_contact_service.dart';
 import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/app/data/services/strap/battery/strap_battery_reminder_service.dart';
 import 'package:heliolytics/app/data/services/strap/firmware/strap_firmware_service.dart';
@@ -172,7 +171,6 @@ Future<void> main() async {
   Get.put(StrapBatteryReminderService(apiConfig), permanent: true);
   Get.put(StrapFirmwareService(apiConfig), permanent: true);
   Get.put(WearSegmentsService(apiConfig), permanent: true);
-  Get.put(StrapWearContactService(apiConfig), permanent: true);
   Get.put(ActivitiesService(apiConfig), permanent: true);
   Get.put(MetricSeriesService(apiConfig), permanent: true);
   Get.put(YourNormalService(apiConfig), permanent: true);

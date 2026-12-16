@@ -13,12 +13,11 @@ import 'package:heliolytics/app/modules/strap_wear/controllers/strap_wear_contro
 import 'package:heliolytics/app/modules/strap_wear/views/strap_wear_copy.dart';
 
 /// Strap › Wear: the wear word hero, today's hour bars, the last 7 days and
-/// the off-body reminder, with the loose-fit tips on the loose frame.
+/// the off-body reminder.
 class StrapWearView extends GetView<StrapWearController> {
   const StrapWearView({super.key});
 
   static const Set<StrapWearPageState> _offTone = {
-    StrapWearPageState.looseFit,
     StrapWearPageState.offWrist,
     StrapWearPageState.partDay,
     StrapWearPageState.noData,
@@ -44,13 +43,8 @@ class StrapWearView extends GetView<StrapWearController> {
               if (_banner(state) != null) _banner(state)!,
               _Hero(controller: controller, state: state),
               _TodayCard(controller: controller, state: state),
-              if (state == StrapWearPageState.looseFit)
-                _FitCard(controller: controller)
-              else ...[
-                _WeekCard(controller: controller, state: state),
-                if (_showSetting(state))
-                  _OffBodySetting(controller: controller),
-              ],
+              _WeekCard(controller: controller, state: state),
+              if (_showSetting(state)) _OffBodySetting(controller: controller),
               const Spacer(),
               if (note != WearFooterNote.none)
                 Center(
@@ -106,12 +100,6 @@ class StrapWearView extends GetView<StrapWearController> {
       actionLabel: StrapWearCopy.find,
       onAction: controller.buzzFind,
     ),
-    StrapWearPageState.looseFit => const TdBanner(
-      icon: TdIcons.ruler,
-      title: StrapWearCopy.looseTitle,
-      subtitle: StrapWearCopy.signalKeepsDropping,
-      actionLabel: StrapWearCopy.tips,
-    ),
     StrapWearPageState.partDay => TdBanner(
       icon: TdIcons.clock3,
       title: StrapWearCopy.partDayTitle,
@@ -134,6 +122,7 @@ class _Hero extends StatelessWidget {
     final colors = context.td;
     final loading = state == StrapWearPageState.loading;
     final away = state == StrapWearPageState.strapAway;
+    final chip = _chip();
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
@@ -177,7 +166,8 @@ class _Hero extends StatelessWidget {
           ),
           const SizedBox(height: TdSize.sp12),
           SizedBox(
-            height: 32,
+            // Without a chip the foot is just its 14 px caption line.
+            height: loading || chip != null ? 32 : 14,
             child: loading
                 ? const Row(
                     children: [
@@ -188,8 +178,7 @@ class _Hero extends StatelessWidget {
                   )
                 : Row(
                     children: [
-                      _chip(),
-                      const Spacer(),
+                      if (chip != null) ...[chip, const Spacer()],
                       Text(
                         _rightText(),
                         maxLines: 1,
@@ -209,7 +198,9 @@ class _Hero extends StatelessWidget {
     );
   }
 
-  Widget _chip() => switch (state) {
+  /// The hero chip; none on wrist, where the strap reports no contact
+  /// quality to show.
+  Widget? _chip() => switch (state) {
     StrapWearPageState.noData => const _HeroChip(
       icon: TdIcons.watch,
       label: StrapWearCopy.noWearData,
@@ -240,21 +231,12 @@ class _Hero extends StatelessWidget {
       label: StrapWearCopy.offLine(controller.offMinutes),
       accent: true,
     ),
-    StrapWearPageState.looseFit => const _HeroChip(
-      icon: TdIcons.signal,
-      label: StrapWearCopy.weakSignal,
-      accent: true,
-    ),
     StrapWearPageState.partDay => _HeroChip(
       icon: TdIcons.watch,
       label: StrapWearCopy.wornLine(controller.shownWornMin),
       accent: true,
     ),
-    _ => const _HeroChip(
-      icon: TdIcons.check,
-      label: StrapWearCopy.goodContact,
-      accent: true,
-    ),
+    _ => null,
   };
 
   String _rightText() => switch (state) {
@@ -263,12 +245,6 @@ class _Hero extends StatelessWidget {
     StrapWearPageState.strapAway => StrapWearCopy.notLive,
     StrapWearPageState.offline => StrapWearCopy.savedAgo(controller.savedAgo),
     StrapWearPageState.offWrist => StrapWearCopy.sinceTime(controller.offSince),
-    StrapWearPageState.looseFit =>
-      controller.weakSince != null
-          ? StrapWearCopy.since(controller.weakSince!)
-          : StrapWearCopy.sinceTime(
-              controller.today.value?.segments.lastOrNull?.start,
-            ),
     StrapWearPageState.partDay || StrapWearPageState.noData =>
       StrapWearCopy.needsLine(controller.scoringFloorMin),
     _ => StrapWearCopy.sinceTime(
@@ -379,8 +355,6 @@ class _TodayCard extends StatelessWidget {
         ? StrapWearCopy.unavailable
         : away
         ? StrapWearCopy.untilTime(controller.latestSegmentEnd)
-        : state == StrapWearPageState.looseFit
-        ? StrapWearCopy.weakLine(controller.weakMinutes)
         : state == StrapWearPageState.noData
         ? StrapWearCopy.noWearData
         : StrapWearCopy.wornLine(controller.shownWornMin);
@@ -480,7 +454,6 @@ class _TodayCard extends StatelessWidget {
     final kind = controller.hourKinds[hour];
     final (color, height, ring) = switch (kind) {
       WearHourKind.worn => (colors.dg, 34.0, false),
-      WearHourKind.weak => (colors.df, 22.0, false),
       WearHourKind.off => (colors.dl, 10.0, false),
       WearHourKind.charging => (colors.dl, 10.0, false),
       // A gap has no wear evidence: the empty full-height track, outlined,
@@ -555,7 +528,6 @@ class _HourLegend extends StatelessWidget {
       spacing: TdSize.sp12,
       children: [
         key(colors.dg, StrapWearCopy.hourWorn),
-        key(colors.df, StrapWearCopy.hourWeak),
         key(colors.dl, StrapWearCopy.hourOff),
       ],
     );
@@ -686,103 +658,6 @@ class _WeekCard extends StatelessWidget {
   }
 }
 
-class _FitCard extends StatelessWidget {
-  const _FitCard({required this.controller});
-
-  final StrapWearController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    final score = controller.contactScore ?? 2;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(TdSize.rCard),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                StrapWearCopy.fit,
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsCaption,
-                  fontWeight: TdWeight.fwMedium,
-                  color: colors.mut,
-                  height: 14 / TdSize.fsCaption,
-                ),
-              ),
-              Text(
-                StrapWearCopy.contactLine(score),
-                style: TextStyle(
-                  fontFamily: TdFont.fontSans,
-                  fontSize: TdSize.fsCaption,
-                  fontWeight: TdWeight.fwBold,
-                  color: colors.acx,
-                  height: 14 / TdSize.fsCaption,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: TdSize.sp8),
-          Row(
-            spacing: TdSize.sp8,
-            children: [
-              for (var i = 0; i < 5; i++)
-                TdDot(kind: i < score ? DotKind.good : DotKind.empty, size: 20),
-            ],
-          ),
-          const SizedBox(height: TdSize.sp8),
-          const _FitRow(
-            icon: TdIcons.ruler,
-            label: StrapWearCopy.tightenOneNotch,
-          ),
-          const _FitRow(
-            icon: TdIcons.watch,
-            label: StrapWearCopy.wearAboveBone,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FitRow extends StatelessWidget {
-  const _FitRow({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.td;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: TdSize.sp12),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: colors.acx),
-          const SizedBox(width: TdSize.sp12),
-          Text(
-            label,
-            style: TextStyle(
-              fontFamily: TdFont.fontSans,
-              fontSize: TdSize.fsBodyLg,
-              fontWeight: TdWeight.fwMedium,
-              color: colors.ink,
-              height: 19 / TdSize.fsBodyLg,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _OffBodySetting extends StatelessWidget {
   const _OffBodySetting({required this.controller});
 
@@ -793,7 +668,7 @@ class _OffBodySetting extends StatelessWidget {
     final colors = context.td;
     final subtitle = controller.state == StrapWearPageState.noPermission
         ? StrapWearCopy.strapStillBuzzes
-        : StrapWearCopy.buzzedAt(controller.reminderBuzzedAt);
+        : StrapWearCopy.strapBuzzesWhenRemoved;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: 20,

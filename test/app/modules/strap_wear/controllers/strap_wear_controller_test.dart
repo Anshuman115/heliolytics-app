@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
-import 'package:heliolytics/app/data/models/strap_wear_contact.dart';
+import 'package:heliolytics/app/data/models/strap_off_body_reminder.dart';
 import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/modules/strap_wear/controllers/strap_wear_controller.dart';
@@ -33,31 +33,23 @@ void main() {
     expect(controller.state, StrapWearPageState.onWrist);
   });
 
-  test('on wrist when worn with good contact', () async {
+  test('on wrist when worn', () async {
     final controller = StrapWearFixture().put();
     await controller.loaded;
     expect(controller.status.value, LoadStatus.ready);
     expect(controller.state, StrapWearPageState.onWrist);
     expect(controller.heroLabel, 'HELIO ..A3F2');
-    expect(controller.footerNote, WearFooterNote.snugFit);
+    expect(controller.footerNote, WearFooterNote.none);
     expect(controller.shownWornMin, 1240);
     expect(controller.reminderEnabled, isTrue);
   });
 
-  test('loose fit when contact is 2 of 5', () async {
+  test('the reminder switch shows the strap buzz setting', () async {
     final controller = StrapWearFixture(
-      contact: StrapWearContact(
-        contactScore: 2,
-        reminderEnabled: true,
-        weakSince: DateTime.utc(2026, 12, 11, 4, 30),
-      ),
+      reminder: const StrapOffBodyReminder(buzz: false, phoneNote: true),
     ).put();
     await controller.loaded;
-    expect(controller.state, StrapWearPageState.looseFit);
-    expect(controller.contactScore, 2);
-    expect(controller.weakMinutes, 660);
-    expect(controller.footerNote, WearFooterNote.oneNotchTighter);
-    expect(controller.hourKinds[12], WearHourKind.weak);
+    expect(controller.reminderEnabled, isFalse);
   });
 
   test('off wrist when the latest segment is off', () async {
@@ -114,7 +106,7 @@ void main() {
     final controller = StrapWearFixture(granted: false).put();
     await controller.loaded;
     expect(controller.state, StrapWearPageState.noPermission);
-    expect(controller.footerNote, WearFooterNote.snugFit);
+    expect(controller.footerNote, WearFooterNote.none);
   });
 
   test('strap away when disconnected', () async {
@@ -165,7 +157,7 @@ void main() {
     final second = controller.setReminderEnabled(true);
     expect(fixture.reminderCalls, [false]);
     fixture.reminderGate!.complete(
-      const StrapWearContact(contactScore: 5, reminderEnabled: false),
+      const StrapOffBodyReminder(buzz: false, phoneNote: true),
     );
     await Future.wait([first, second]);
     expect(controller.reminderEnabled, isFalse);
@@ -176,10 +168,10 @@ void main() {
     final controller = fixture.put();
     await controller.loaded;
     expect(controller.reminderEnabled, isTrue);
-    fixture.contactServiceError = StateError('write failed');
+    fixture.offBodyServiceError = StateError('write failed');
     await controller.setReminderEnabled(false);
     expect(controller.reminderEnabled, isTrue);
-    fixture.contactServiceError = null;
+    fixture.offBodyServiceError = null;
     await controller.setReminderEnabled(false);
     expect(controller.reminderEnabled, isFalse);
   });

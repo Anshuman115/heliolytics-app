@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
-import 'package:heliolytics/app/data/models/strap_wear_contact.dart';
 import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
 import 'package:heliolytics/app/modules/strap_wear/views/strap_wear_view.dart';
@@ -48,15 +47,6 @@ void main() {
       StrapWearFixture(todayGate: true)..todayCompleter = Completer(),
     ),
     'on-wrist': () => _screen(StrapWearFixture()),
-    'loose-fit': () => _screen(
-      StrapWearFixture(
-        contact: StrapWearContact(
-          contactScore: 2,
-          reminderEnabled: true,
-          weakSince: DateTime.utc(2026, 12, 11, 4, 30),
-        ),
-      ),
-    ),
     'off-wrist': () => _screen(
       StrapWearFixture(today: penToday(wornMin: 800, segments: _offSegments)),
     ),

@@ -6,15 +6,15 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/utils/strap_label.dart';
-import 'package:heliolytics/app/data/models/strap_wear_contact.dart';
+import 'package:heliolytics/app/data/models/strap_off_body_reminder.dart';
 import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
 import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
-import 'package:heliolytics/app/data/services/strap/wear/strap_wear_contact_service.dart';
 import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
 
 /// The Wear page states Pen draws.
@@ -27,7 +27,6 @@ enum StrapWearPageState {
   strapAway,
   charging,
   offWrist,
-  looseFit,
   partDay,
   onWrist,
 }
@@ -37,8 +36,6 @@ enum WearFooterNote {
   readingWrist,
   tryAgain,
   offline,
-  snugFit,
-  oneNotchTighter,
   putItOn,
   gapsHurtScores,
   outOfRange,
@@ -46,26 +43,26 @@ enum WearFooterNote {
   none,
 }
 
-/// One hour of today on the wear strip: worn, weak, off, charging, a gap with
-/// no wear evidence, or not yet known.
-enum WearHourKind { worn, weak, off, charging, gap, upcoming, accent }
+/// One hour of today on the wear strip: worn, off, charging, a gap with no
+/// wear evidence, or not yet known.
+enum WearHourKind { worn, off, charging, gap, upcoming, accent }
 
 /// How a past day reads on the week dots.
 enum WearDayKind { good, fair, low, empty }
 
-/// Strap › Wear: today's wear segments from the server route, contact
-/// quality from the capability fixture, and the live strap link state.
+/// Strap › Wear: today's wear segments from the server route, the off-body
+/// reminder setting and the live strap link state. The strap reports no
+/// contact quality (owner decision 2026-12-16), so the page shows none.
 ///
-/// Rules from `notes/strap-setup-you.md`: contact 3 or more is a snug fit,
-/// 2 or less is loose, and a part day is today's worn time below the scoring
-/// floor the server sends as `thresholdMin`, flagged by its `partial`.
+/// A part day is today's worn time below the scoring floor the server sends
+/// as `thresholdMin`, flagged by its `partial`.
 class StrapWearController extends GetxController {
   StrapWearController({
     required BandSessionService band,
     required WearSegmentsService wear,
     required AuthKeyStorage auth,
     required ConnectivityState connectivity,
-    required StrapWearContactService contact,
+    required StrapOffBodyService offBody,
     required NotificationPermission permission,
     FindDeviceService? find,
     DateTime Function()? now,
@@ -73,7 +70,7 @@ class StrapWearController extends GetxController {
        _wear = wear,
        _auth = auth,
        _connectivity = connectivity,
-       _contactService = contact,
+       _offBody = offBody,
        _permission = permission,
        _find = find,
        _now = now ?? DateTime.now {
@@ -86,7 +83,7 @@ class StrapWearController extends GetxController {
   final WearSegmentsService _wear;
   final AuthKeyStorage _auth;
   final ConnectivityState _connectivity;
-  final StrapWearContactService _contactService;
+  final StrapOffBodyService _offBody;
   final NotificationPermission _permission;
   final FindDeviceService? _find;
   final DateTime Function() _now;
@@ -105,7 +102,7 @@ class StrapWearController extends GetxController {
   final Map<String, WearSegmentsDay> week = <String, WearSegmentsDay>{};
   final Map<String, WearSegmentsDay> savedWeek = <String, WearSegmentsDay>{};
   final RxBool historyFailed = false.obs;
-  final Rxn<StrapWearContact> contact = Rxn<StrapWearContact>();
+  final Rxn<StrapOffBodyReminder> reminder = Rxn<StrapOffBodyReminder>();
   final RxBool notificationsGranted = true.obs;
   final Rxn<DateTime> lastSyncAt = Rxn<DateTime>();
   final Rx<String> strapLabel = Rx<String>('');
@@ -138,17 +135,6 @@ class StrapWearController extends GetxController {
 
   /// The injected clock, for the view's day grid.
   DateTime get nowForView => _now();
-
-  /// Contact on the 1 to 5 scale; null before the fixture read.
-  int? get contactScore => contact.value?.contactScore;
-
-  bool get looseFit => (contactScore ?? 5) <= 2;
-
-  /// Weak-contact minutes the capability fixture reports.
-  int get weakMinutes => (contactScore ?? 5) <= 2 ? 660 : 0;
-
-  /// When weak contact started, from the fixture.
-  DateTime? get weakSince => contact.value?.weakSince;
 
   /// When the strap last reported worn, on the away frame.
   DateTime? get lastSeenAt => lastSyncAt.value;
@@ -185,9 +171,8 @@ class StrapWearController extends GetxController {
   /// 6. the strap link is not connected,
   /// 7. the strap is charging,
   /// 8. the latest segment is off wrist,
-  /// 9. contact is loose,
-  /// 10. today is a part day,
-  /// 11. everything else.
+  /// 9. today is a part day,
+  /// 10. everything else.
   StrapWearPageState get state {
     if (status.value == LoadStatus.loading) {
       return StrapWearPageState.loading;
@@ -203,7 +188,6 @@ class StrapWearController extends GetxController {
     if (!strapConnected) return StrapWearPageState.strapAway;
     if (charging) return StrapWearPageState.charging;
     if (_latestState == 'off') return StrapWearPageState.offWrist;
-    if (looseFit) return StrapWearPageState.looseFit;
     if (partDay) return StrapWearPageState.partDay;
     return StrapWearPageState.onWrist;
   }
@@ -239,11 +223,8 @@ class StrapWearController extends GetxController {
     return _minutesBetween(start, end);
   }
 
-  /// Whether the off-body reminder is on; null before it is read.
-  bool? get reminderEnabled => contact.value?.reminderEnabled;
-
-  /// When the reminder last buzzed; null when it never buzzed.
-  DateTime? get reminderBuzzedAt => contact.value?.reminderBuzzedAt;
+  /// Whether the strap buzzes when removed; null before it is read.
+  bool? get reminderEnabled => reminder.value?.buzz;
 
   /// The footer line for [state].
   WearFooterNote get footerNote => switch (state) {
@@ -251,18 +232,17 @@ class StrapWearController extends GetxController {
     StrapWearPageState.historyFailed => WearFooterNote.tryAgain,
     StrapWearPageState.noData => WearFooterNote.none,
     StrapWearPageState.offline => WearFooterNote.offline,
-    StrapWearPageState.noPermission => WearFooterNote.snugFit,
+    StrapWearPageState.noPermission => WearFooterNote.none,
     StrapWearPageState.strapAway => WearFooterNote.outOfRange,
     StrapWearPageState.charging => WearFooterNote.seeYouSoon,
     StrapWearPageState.offWrist => WearFooterNote.putItOn,
-    StrapWearPageState.looseFit => WearFooterNote.oneNotchTighter,
     StrapWearPageState.partDay => WearFooterNote.gapsHurtScores,
-    StrapWearPageState.onWrist => WearFooterNote.snugFit,
+    StrapWearPageState.onWrist => WearFooterNote.none,
   };
 
-  /// Reads today's segments, the six days before it in one range request, the saved sync time, the
-  /// contact fixture and the notification permission. A reply from an
-  /// older load never replaces a newer one.
+  /// Reads today's segments, the six days before it in one range request,
+  /// the saved sync time, the off-body reminder and the notification
+  /// permission. A reply from an older load never replaces a newer one.
   Future<void> load() {
     final generation = ++_generation;
     status.value = LoadStatus.loading;
@@ -275,7 +255,7 @@ class StrapWearController extends GetxController {
       _readToday(generation, todayKey),
       _readWeek(generation, todayKey),
       _readSaved(),
-      _readContact(),
+      _readReminder(),
       _readPermission(),
     ];
     await Future.wait(reads);
@@ -326,11 +306,11 @@ class StrapWearController extends GetxController {
     }
   }
 
-  Future<void> _readContact() async {
+  Future<void> _readReminder() async {
     try {
-      contact.value = await _contactService.fetch();
+      reminder.value = await _offBody.fetch();
     } catch (_) {
-      contact.value = null;
+      reminder.value = null;
     }
   }
 
@@ -425,19 +405,19 @@ class StrapWearController extends GetxController {
     update();
   }
 
-  /// Turns the off-body reminder on or off. A second tap while one write is
-  /// open returns the open one; a failure keeps the old value.
+  /// Turns the strap's off-body buzz on or off. A second tap while one write
+  /// is open returns the open one; a failure keeps the old value.
   Future<void> setReminderEnabled(bool on) {
     final open = _toggleInFlight;
     if (open != null) return open;
-    final previous = contact.value;
-    final call = _contactService
-        .setReminderEnabled(on)
+    final previous = reminder.value;
+    final call = _offBody
+        .setBuzz(on)
         .then((value) {
-          contact.value = value;
+          reminder.value = value;
         })
         .catchError((Object _) {
-          contact.value = previous;
+          reminder.value = previous;
         })
         .whenComplete(() => _toggleInFlight = null);
     _toggleInFlight = call;
@@ -482,7 +462,7 @@ class StrapWearController extends GetxController {
     return switch (best.state) {
       'charging' => WearHourKind.charging,
       'off' => WearHourKind.off,
-      _ => looseFit && hour >= 10 ? WearHourKind.weak : WearHourKind.worn,
+      _ => WearHourKind.worn,
     };
   }
 

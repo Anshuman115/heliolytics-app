@@ -8,7 +8,7 @@ import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/strap_battery_status.dart';
-import 'package:heliolytics/app/data/models/strap_wear_contact.dart';
+import 'package:heliolytics/app/data/models/strap_off_body_reminder.dart';
 import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/notifications/notification_permission.dart';
@@ -16,8 +16,8 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_link.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/strap/off_body/strap_off_body_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
-import 'package:heliolytics/app/data/services/strap/wear/strap_wear_contact_service.dart';
 import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/app/modules/strap_wear/controllers/strap_wear_controller.dart';
 
@@ -36,9 +36,9 @@ class MockWear extends Mock
 
 class MockAuth extends Mock with _ServiceLifecycle implements AuthKeyStorage {}
 
-class MockContact extends Mock
+class MockOffBody extends Mock
     with _ServiceLifecycle
-    implements StrapWearContactService {}
+    implements StrapOffBodyService {}
 
 class MockPermission extends Mock
     with _ServiceLifecycle
@@ -104,7 +104,6 @@ void _registerFallbacks() {
   _fallbacksRegistered = true;
   registerFallbackValue(const Duration(seconds: 1));
   registerFallbackValue(const WearSegmentsDay(dayKey: '2026-01-01'));
-  registerFallbackValue(const StrapWearContact());
   registerFallbackValue(MockBandLink());
   registerFallbackValue(BandSessionOp.motorProof);
   registerFallbackValue((BandLink _) async {});
@@ -124,7 +123,7 @@ class StrapWearFixture {
     this.todayError,
     Map<String, WearSegmentsDay>? week,
     this.weekError,
-    StrapWearContact? contact,
+    StrapOffBodyReminder? reminder,
     bool granted = true,
     DateTime? syncedAt,
     this.todayGate = false,
@@ -132,13 +131,9 @@ class StrapWearFixture {
        batteryRx = Rxn<StrapBatteryStatus>(battery),
        todayValue = today ?? penToday(),
        weekValue = week ?? penWeek(),
-       contactValue =
-           contact ??
-           StrapWearContact(
-             contactScore: 5,
-             reminderEnabled: true,
-             weakSince: DateTime.utc(2026, 12, 11, 4, 30),
-           ),
+       reminderValue =
+           reminder ??
+           const StrapOffBodyReminder(buzz: true, phoneNote: true),
        grantedValue = granted,
        syncedAtValue = syncedAt ?? wearSyncedAt {
     _registerFallbacks();
@@ -158,20 +153,15 @@ class StrapWearFixture {
     when(() => auth.readLastFetchAt()).thenAnswer((_) async => syncedAtValue);
     when(() => auth.readName()).thenAnswer((_) async => 'Helio');
     when(() => auth.readMac()).thenAnswer((_) async => 'AA:BB:CC:DD:A3:F2');
-    when(() => contactService.fetch()).thenAnswer((_) async => contactValue);
-    when(() => contactService.setReminderEnabled(any())).thenAnswer((
-      call,
-    ) async {
-      final error = contactServiceError;
+    when(() => offBodyService.fetch()).thenAnswer((_) async => reminderValue);
+    when(() => offBodyService.setBuzz(any())).thenAnswer((call) async {
+      final error = offBodyServiceError;
       if (error != null) throw error;
       reminderCalls.add(call.positionalArguments.first as bool);
       final gate = reminderGate;
       if (gate != null) return gate.future;
-      return StrapWearContact(
-        contactScore: contactValue.contactScore,
-        weakSince: contactValue.weakSince,
-        reminderEnabled: call.positionalArguments.first as bool,
-        reminderBuzzedAt: contactValue.reminderBuzzedAt,
+      return reminderValue.copyWith(
+        buzz: call.positionalArguments.first as bool,
       );
     });
     when(() => permission.isGranted()).thenAnswer((_) async => grantedValue);
@@ -233,7 +223,7 @@ class StrapWearFixture {
   final MockBand band = MockBand();
   final MockWear wearService = MockWear();
   final MockAuth auth = MockAuth();
-  final MockContact contactService = MockContact();
+  final MockOffBody offBodyService = MockOffBody();
   final MockPermission permission = MockPermission();
   final MockFind findService = MockFind();
   final ConnectivityState connectivity = ConnectivityState();
@@ -243,8 +233,8 @@ class StrapWearFixture {
   Object? todayError;
   final Map<String, WearSegmentsDay> weekValue;
   Object? weekError;
-  final StrapWearContact contactValue;
-  Object? contactServiceError;
+  final StrapOffBodyReminder reminderValue;
+  Object? offBodyServiceError;
   bool grantedValue;
   final DateTime syncedAtValue;
   final bool todayGate;
@@ -257,7 +247,7 @@ class StrapWearFixture {
   final List<bool> reminderCalls = [];
   Completer<WearSegmentsDay>? todayCompleter;
   Completer<WearSegmentsRange>? weekCompleter;
-  Completer<StrapWearContact>? reminderGate;
+  Completer<StrapOffBodyReminder>? reminderGate;
   Completer<void>? findGate;
 
   StrapWearController put() {
@@ -266,7 +256,7 @@ class StrapWearFixture {
       wear: wearService,
       auth: auth,
       connectivity: connectivity,
-      contact: contactService,
+      offBody: offBodyService,
       permission: permission,
       find: findService,
       now: () => wearNow,
