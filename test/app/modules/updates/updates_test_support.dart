@@ -61,12 +61,27 @@ AppUpdateCapability capability({
 );
 
 /// A live workout the recorder reports, so the install waits for it.
-WorkoutRecording runningRecording() => WorkoutRecording(
-  session: WorkoutSession(
+WorkoutRecording runningRecording() => _recording(
+  WorkoutSession(
     sportId: 'run',
     state: WorkoutSessionState.recording,
     startedAt: DateTime.utc(2026, 12, 12, 6),
   ),
+);
+
+/// A workout that has ended: the recorder keeps it in memory, and an install
+/// does not wait for it.
+WorkoutRecording finishedRecording() => _recording(
+  WorkoutSession(
+    sportId: 'run',
+    state: WorkoutSessionState.finished,
+    startedAt: DateTime.utc(2026, 12, 12, 6),
+    endedAt: DateTime.utc(2026, 12, 12, 7),
+  ),
+);
+
+WorkoutRecording _recording(WorkoutSession session) => WorkoutRecording(
+  session: session,
   zones: testHrZoneProfile,
   gpsAccuracyM: 4,
   findingGps: false,

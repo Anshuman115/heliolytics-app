@@ -281,6 +281,30 @@ void main() {
       controller.onClose();
     });
 
+    test('a finished workout the recorder still holds does not block', () async {
+      recorder = recorderStub(live: finishedRecording());
+      final controller = await opened();
+
+      await controller.install();
+
+      expect(controller.pageState, isNot(UpdatesState.waitsForWorkout));
+      controller.onClose();
+    });
+
+    test('waits for workout clears when the workout finishes', () async {
+      recorder = recorderStub(live: runningRecording());
+      final controller = await opened();
+      await controller.install();
+      expect(controller.pageState, UpdatesState.waitsForWorkout);
+
+      // The recorder keeps the finished workout; it is not null.
+      recorder.recording.value = finishedRecording();
+      await pumpEventQueue();
+
+      expect(controller.pageState, UpdatesState.available);
+      controller.onClose();
+    });
+
     test('waits for workout clears when the workout ends', () async {
       recorder = recorderStub(live: runningRecording());
       final controller = await opened();
