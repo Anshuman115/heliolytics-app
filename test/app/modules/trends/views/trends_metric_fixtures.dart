@@ -11,6 +11,7 @@ import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
 import 'trends_recovery_fixtures.dart';
+import '../../../../support/fixed_today.dart';
 
 const metricDayKey = recoveryDayKey;
 
@@ -280,7 +281,7 @@ TrendsController metricControllerSync({
   final controller = TrendsController(
     service,
     notes: notesService(notes ?? trendsNotes()),
-    today: () => metricDayKey,
+    dayKeys: fixedToday(metricDayKey),
     normal: _yourNormalService(),
   );
   controller.metric.value = metric;

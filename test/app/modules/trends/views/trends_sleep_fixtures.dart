@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
 import 'trends_recovery_fixtures.dart';
+import '../../../../support/fixed_today.dart';
 
 /// The OpenPencil's hand note line for the Sleep frames.
 const sleepNotes = DayNotes(
@@ -42,7 +43,7 @@ TrendsController sleepController({
   final controller = TrendsController(
     service,
     notes: notesService(sleepNotes),
-    today: () => recoveryDayKey,
+    dayKeys: fixedToday(recoveryDayKey),
   );
   controller.metric.value = TrendsMetric.sleep;
   controller.period.value = period;

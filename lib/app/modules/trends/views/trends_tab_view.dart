@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
@@ -28,6 +29,7 @@ class _TrendsTabViewState extends State<TrendsTabView> {
     Get.find<TrendsService>(),
     normal: Get.find<YourNormalService>(),
     notes: Get.find<NotesService>(),
+    dayKeys: Get.find<TodayDayKeyService>(),
   );
 
   @override

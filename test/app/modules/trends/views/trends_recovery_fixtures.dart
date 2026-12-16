@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
+import '../../../../support/fixed_today.dart';
 
 const recoveryDayKey = '2026-11-30';
 
@@ -77,7 +78,7 @@ TrendsController recoveryController(
     service,
     notes: notesService(recoveryNotes),
     connectivity: connectivity,
-    today: () => recoveryDayKey,
+    dayKeys: fixedToday(recoveryDayKey),
   );
   controller.period.value = period;
   Get.put(controller);

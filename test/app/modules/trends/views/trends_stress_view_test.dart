@@ -16,6 +16,7 @@ import '../../../../support/getx_test_helpers.dart';
 import '../../../core/support/component_harness.dart';
 import 'trends_recovery_fixtures.dart';
 import 'trends_stress_fixtures.dart';
+import '../../../../support/fixed_today.dart';
 
 void main() {
   tearDown(resetGetx);
@@ -141,7 +142,7 @@ void main() {
     final controller = TrendsController(
       service,
       notes: notesService(),
-      today: () => recoveryDayKey,
+      dayKeys: fixedToday(recoveryDayKey),
     );
     controller.metric.value = TrendsMetric.stress;
     controller.period.value = TrendPeriod.week;

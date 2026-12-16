@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -584,6 +585,16 @@ void main() {
     );
     final controller = await loaded();
 
+    expect(controller.wakeAlarmOn.value, isTrue);
+  });
+
+  test('a build outside debug never reads the wake alarm', () async {
+    debugSetRelease(true);
+    addTearDown(() => debugSetRelease(false));
+
+    final controller = await loaded();
+
+    verifyNever(() => sleep.fetchWakeAlarm());
     expect(controller.wakeAlarmOn.value, isTrue);
   });
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
@@ -12,6 +14,7 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/year_trend.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/app/today_day_key_service.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/data/services/health/your_normal_service.dart';
@@ -159,7 +162,7 @@ class TrendsController extends GetxController {
   TrendsController(
     this._service, {
     required NotesService notes,
-    String Function()? today,
+    required TodayDayKeyService dayKeys,
     this.initialMetric,
     this.initialDay,
     YourNormalService? normal,
@@ -167,9 +170,10 @@ class TrendsController extends GetxController {
   }) : _notes = notes,
        _normal = normal,
        _connectivity = connectivity,
-       _today = today ?? todayDayKey {
+       _dayKeys = dayKeys {
+    _lastToday = _dayKeys.today.value;
     dayKey.value = (initialDay == null || initialDay!.isEmpty)
-        ? _today()
+        ? _lastToday
         : initialDay!;
   }
 
@@ -177,7 +181,12 @@ class TrendsController extends GetxController {
   final NotesService _notes;
   final YourNormalService? _normal;
   final ConnectivityState? _connectivity;
-  final String Function() _today;
+  final TodayDayKeyService _dayKeys;
+
+  /// Today when the page last looked; a page on that day follows it to the
+  /// next.
+  late String _lastToday;
+  Worker? _newDay;
 
   /// The metric name a link asked for, if it named one.
   final String? initialMetric;
@@ -256,11 +265,12 @@ class TrendsController extends GetxController {
 
   int _request = 0;
 
-  bool get isToday => dayKey.value == _today();
+  bool get isToday => dayKey.value == _dayKeys.today.value;
 
   @override
   void onInit() {
     super.onInit();
+    _newDay = ever<String>(_dayKeys.today, _onNewDay);
     final requested = initialMetric;
     if (requested != null) {
       final resolved = TrendsMetric.fromLinkId(requested);
@@ -271,6 +281,22 @@ class TrendsController extends GetxController {
       metric.value = resolved;
     }
     load();
+  }
+
+  @override
+  void onClose() {
+    _newDay?.dispose();
+    super.onClose();
+  }
+
+  /// A new IST day: a page on the old today moves to the new one and reloads;
+  /// a page on a past day stays on it.
+  void _onNewDay(String newToday) {
+    final followedToday = dayKey.value == _lastToday;
+    _lastToday = newToday;
+    if (!followedToday) return;
+    dayKey.value = newToday;
+    if (!unknownMetric.value) unawaited(load());
   }
 
   /// Leaves the unknown-metric state for the default Day frame.

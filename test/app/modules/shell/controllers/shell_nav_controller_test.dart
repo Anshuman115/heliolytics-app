@@ -13,6 +13,7 @@ import 'package:heliolytics/app/data/services/health/trends_service.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
+import '../../../../support/fixed_today.dart';
 
 const _day = '2026-12-01';
 
@@ -41,7 +42,7 @@ TrendsController _putTrends(TrendsService service) {
   final controller = TrendsController(
     service,
     notes: _notes(),
-    today: () => _day,
+    dayKeys: fixedToday(_day),
     initialMetric: 'hrv',
   );
   Get.put<TrendsController>(controller, tag: ShellNavController.trendsTag);

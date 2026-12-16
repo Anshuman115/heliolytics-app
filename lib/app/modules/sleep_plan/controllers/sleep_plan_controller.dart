@@ -18,6 +18,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 /// The sleep plan states OpenPencil draws, in priority order.
 enum SleepPlanPageState {
@@ -159,7 +160,10 @@ class SleepPlanController extends GetxController {
     final notesFuture = _readNotes(generation);
     final profileFuture = _readProfile(generation);
     final historyFuture = _readHistory(generation);
-    final alarmFuture = _readWakeAlarm(generation);
+    // Outside debug builds the Wake buzz row is hidden, so nothing reads it.
+    final alarmFuture = releaseHiddenControls
+        ? Future<void>.value()
+        : _readWakeAlarm(generation);
     try {
       final fresh = await _sleep.fetchPlan();
       if (generation != _loadGeneration) return;

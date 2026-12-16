@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dart';
 
 import 'trends_recovery_fixtures.dart';
+import '../../../../support/fixed_today.dart';
 
 /// The OpenPencil's hand note line for the Stress frames.
 const stressNotes = DayNotes(
@@ -39,7 +40,7 @@ TrendsController stressController({required TrendPeriod period}) {
   final controller = TrendsController(
     service,
     notes: notesService(stressNotes),
-    today: () => recoveryDayKey,
+    dayKeys: fixedToday(recoveryDayKey),
   );
   controller.metric.value = TrendsMetric.stress;
   controller.period.value = period;

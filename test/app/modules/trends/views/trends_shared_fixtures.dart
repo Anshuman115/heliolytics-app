@@ -9,6 +9,7 @@ import 'package:heliolytics/app/modules/trends/controllers/trends_controller.dar
 
 import 'trends_metric_fixtures.dart';
 import 'trends_recovery_fixtures.dart';
+import '../../../../support/fixed_today.dart';
 
 /// The data behind each shared Trends state.
 enum SharedScenario {
@@ -112,7 +113,7 @@ TrendsController sharedControllerSync({
   final controller = TrendsController(
     service,
     notes: notesService(),
-    today: () => metricDayKey,
+    dayKeys: fixedToday(metricDayKey),
     normal: normal,
     initialMetric: scenario == SharedScenario.unknown ? 'skin_temp_v2' : null,
   );
