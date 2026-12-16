@@ -36,52 +36,61 @@ class TdSwitchRow extends StatelessWidget {
     final titleLine = dense ? 19.0 : 20.0;
     final subtitleSize = dense ? TdSize.fsCaption : TdSize.fsSm;
     final subtitleLine = dense ? 14.0 : 15.0;
-    return SizedBox(
-      height: dense ? 35 : 39,
-      child: Padding(
-        padding: dense
-            ? const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp2, TdSize.sp4, 0)
-            : const EdgeInsets.symmetric(
+    final row = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: dense ? TdSize.sp2 : 0,
+            children: [
+              Text(
+                title,
+                maxLines: dense ? 1 : null,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: titleSize,
+                  fontWeight: TdWeight.fwBold,
+                  color: colors.ink,
+                  height: titleLine / titleSize,
+                ),
+              ),
+              Text(
+                subtitle,
+                maxLines: dense ? 1 : null,
+                overflow: dense ? TextOverflow.ellipsis : null,
+                style: TextStyle(
+                  fontFamily: TdFont.fontSans,
+                  fontSize: subtitleSize,
+                  fontWeight: TdWeight.fwRegular,
+                  color: colors.mut,
+                  height: subtitleLine / subtitleSize,
+                ),
+              ),
+            ],
+          ),
+        ),
+        TdToggle(value: value, onChanged: onChanged),
+      ],
+    );
+    return dense
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(
+              TdSize.sp4,
+              TdSize.sp2,
+              TdSize.sp4,
+              0,
+            ),
+            child: SizedBox(height: 35, child: row),
+          )
+        : SizedBox(
+            height: 39,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
                 vertical: TdSize.sp2,
                 horizontal: TdSize.sp4,
               ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: dense ? TdSize.sp2 : 0,
-                children: [
-                  Text(
-                    title,
-                    maxLines: dense ? 1 : null,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: titleSize,
-                      fontWeight: TdWeight.fwBold,
-                      color: colors.ink,
-                      height: titleLine / titleSize,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: dense ? 1 : null,
-                    overflow: dense ? TextOverflow.ellipsis : null,
-                    style: TextStyle(
-                      fontFamily: TdFont.fontSans,
-                      fontSize: subtitleSize,
-                      fontWeight: TdWeight.fwRegular,
-                      color: colors.mut,
-                      height: subtitleLine / subtitleSize,
-                    ),
-                  ),
-                ],
-              ),
+              child: row,
             ),
-            TdToggle(value: value, onChanged: onChanged),
-          ],
-        ),
-      ),
-    );
+          );
   }
 }
