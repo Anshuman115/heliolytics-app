@@ -174,7 +174,9 @@ class HrvDetailController extends GetxController {
     try {
       final results = await Future.wait<Object?>([
         _metrics.fetchDay(target),
-        _normal.fetchDay(target),
+        // Your normal is a later milestone's route: until the server serves
+        // it, the page shows no normal bands instead of failing.
+        unlessUnserved<YourNormal?>(() => _normal.fetchDay(target), null),
         _trends.hrvTrend(dayKey: target, period: TrendPeriod.week),
         _trends.recoveryDay(target),
         _series.fetchSeriesForDay(target),
@@ -182,7 +184,7 @@ class HrvDetailController extends GetxController {
       ], eagerError: true);
       if (generation != _generation) return;
       day.value = results[0] as DayMetric?;
-      normal.value = results[1] as YourNormal;
+      normal.value = results[1] as YourNormal?;
       _trend = results[2] as MetricTrendSummary;
       _recovery = results[3] as RecoveryDaySummary;
       _setChart(results[4] as List<HealthSample>, results[5] as SleepDay?);

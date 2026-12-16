@@ -64,6 +64,18 @@ void main() {
       expect(controller.pageState, HrvDetailPageState.loaded);
       expect(controller.stripBands, everyElement(isNull));
     });
+
+    test('an unserved your-normal route still loads the page', () async {
+      final fixture = Fixture()..normalUnserved = true;
+      final controller = fixture.put();
+      await controller.load();
+      expect(controller.pageState, HrvDetailPageState.loaded);
+      expect(controller.normal.value, isNull);
+      expect(controller.normalLow, isNull);
+      expect(controller.normalHigh, isNull);
+      expect(controller.hrvMs, 52);
+      expect(controller.sevenNightAvg, 51);
+    });
   });
 
   group('night ranges', () {
