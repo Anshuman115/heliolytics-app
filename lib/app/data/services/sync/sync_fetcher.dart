@@ -261,8 +261,20 @@ Future<SyncPayload> fetchSession({
             );
         entries.addAll(_workoutEntries(job, type, detailType));
         if (!job.failed && job.incomplete == null) {
-          _withCursor(entries, type, job.summaryRaw, job.summarySegments);
-          _withCursor(entries, detailType, job.detailRaw, job.detailSegments);
+          _withCursor(
+            entries,
+            type,
+            job.summaryRaw,
+            job.summarySegments,
+            clock(),
+          );
+          _withCursor(
+            entries,
+            detailType,
+            job.detailRaw,
+            job.detailSegments,
+            clock(),
+          );
         }
         if (!job.failed && job.summaryRaw.isNotEmpty) {
           rawByCode[type.key] = job.summaryRaw;
@@ -315,7 +327,13 @@ Future<SyncPayload> fetchSession({
         if (type.code == 0x2C) {
           _withCursorAt(entries, type, since);
         } else {
-          _withCursor(entries, type, fetched.raw, fetched.roundSegments);
+          _withCursor(
+            entries,
+            type,
+            fetched.raw,
+            fetched.roundSegments,
+            clock(),
+          );
         }
       }
       finishedTypes += 1;
@@ -363,6 +381,7 @@ DateTime? nextCursorFor(
   StrapRecordType type,
   Uint8List raw,
   List<SyncPageAnchor> segments,
+  DateTime now,
 ) {
   if ((singleStartTypes.contains(type.code) &&
           !singleStartCursorTypes.contains(type.code)) ||
@@ -379,7 +398,11 @@ DateTime? nextCursorFor(
     stream: () => raw,
     roundStart: last.roundStart,
   );
-  return time?.add(nextStartAdvance(type.code));
+  if (time == null) return null;
+  return SyncWindow.repairCursorOnWrite(
+    time.add(nextStartAdvance(type.code)),
+    now,
+  );
 }
 
 /// Puts the cursor on the entry just added for [type], replacing it.
@@ -388,8 +411,9 @@ void _withCursor(
   StrapRecordType type,
   Uint8List raw,
   List<SyncPageAnchor> segments,
+  DateTime now,
 ) {
-  final cursor = nextCursorFor(type, raw, segments);
+  final cursor = nextCursorFor(type, raw, segments, now);
   if (cursor == null) return;
   final at = entries.lastIndexWhere((e) => e.code == type.key);
   final e = entries[at];

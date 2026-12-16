@@ -118,4 +118,46 @@ void main() {
       expect(SyncWindow.sinceForType(plan, code), since);
     }
   });
+
+  test('a stored cursor below 1388505600 is clamped to 1388505600', () {
+    final low = DateTime.fromMillisecondsSinceEpoch(1000000000 * 1000, isUtc: true);
+    final plan = SyncWindow.plan(
+      coverage: SyncCoverage(
+        hasData: true,
+        types: {for (final code in productionFetchTypeCodes) code: null},
+        cursors: {'0x08': low},
+      ),
+      now: now,
+    );
+
+    expect(
+      SyncWindow.sinceForType(plan, '0x08'),
+      DateTime.fromMillisecondsSinceEpoch(1388505600 * 1000, isUtc: true),
+    );
+  });
+
+  test('a stored cursor more than an hour ahead is repaired 48 hours back', () {
+    final ahead = now.add(const Duration(hours: 2));
+    final plan = SyncWindow.plan(
+      coverage: SyncCoverage(
+        hasData: true,
+        types: {for (final code in productionFetchTypeCodes) code: null},
+        cursors: {'0x08': ahead},
+      ),
+      now: now,
+    );
+
+    expect(
+      SyncWindow.sinceForType(plan, '0x08'),
+      now.subtract(const Duration(hours: 48)),
+    );
+  });
+
+  test('on write, more than an hour ahead becomes now; 30 min ahead is kept', () {
+    final twoHours = now.add(const Duration(hours: 2));
+    final thirtyMinutes = now.add(const Duration(minutes: 30));
+
+    expect(SyncWindow.repairCursorOnWrite(twoHours, now), now);
+    expect(SyncWindow.repairCursorOnWrite(thirtyMinutes, now), thirtyMinutes);
+  });
 }

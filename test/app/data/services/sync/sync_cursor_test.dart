@@ -344,7 +344,7 @@ void main() {
       ]);
 
       expect(
-        nextCursorFor(strapRecordType(0x57)!, raw, anchors),
+        nextCursorFor(strapRecordType(0x57)!, raw, anchors, now),
         t0.add(const Duration(seconds: 2)),
       );
     });
@@ -361,7 +361,7 @@ void main() {
             byteOffset: first.length,
             roundStart: t0.add(const Duration(hours: 1)),
           ),
-        ]),
+        ], now),
         t0.add(const Duration(hours: 1, seconds: 2)),
       );
     });
@@ -376,7 +376,7 @@ void main() {
         ]);
 
         expect(
-          nextCursorFor(strapRecordType(code)!, raw, anchors),
+          nextCursorFor(strapRecordType(code)!, raw, anchors, now),
           t0.add(const Duration(seconds: 10)),
         );
       });
@@ -480,15 +480,15 @@ void main() {
           Uint8List.fromList([...ts, ...List.filled(size - 4, 1)]);
 
       expect(
-        nextCursorFor(strapRecordType(0x3A)!, rec(6), anchors),
+        nextCursorFor(strapRecordType(0x3A)!, rec(6), anchors, now),
         t.add(const Duration(seconds: 1)),
       );
       expect(
-        nextCursorFor(strapRecordType(0x3D)!, rec(6), anchors),
+        nextCursorFor(strapRecordType(0x3D)!, rec(6), anchors, now),
         t.add(const Duration(seconds: 1)),
       );
       expect(
-        nextCursorFor(strapRecordType(0x4E)!, rec(9), anchors),
+        nextCursorFor(strapRecordType(0x4E)!, rec(9), anchors, now),
         t.add(const Duration(minutes: 1)),
       );
     });
@@ -533,6 +533,7 @@ void main() {
           strapRecordType(0x4A)!,
           Uint8List.fromList(rec(2896)),
           anchors,
+          now,
         ),
         t.add(const Duration(minutes: 1)),
       );
@@ -545,6 +546,7 @@ void main() {
             strapRecordType(0x27)!,
             Uint8List.fromList(raw),
             anchors,
+            now,
           ),
           t.add(const Duration(seconds: 30)),
         );
@@ -572,12 +574,12 @@ void main() {
       );
     });
 
-    test('a cursor in the future goes back one month', () {
+    test('a cursor more than an hour ahead is repaired 48 hours back', () {
       final row = DateTime.utc(2026, 7, 28);
 
       expect(
         SyncWindow.sinceForType(planAt(row), '0x3B'),
-        DateTime.utc(2026, 6, 26),
+        clock.subtract(const Duration(hours: 48)),
       );
     });
 
@@ -622,6 +624,7 @@ void main() {
           strapRecordType(0x3B)!,
           message(end.millisecondsSinceEpoch ~/ 1000),
           anchors,
+          now,
         ),
         end.add(const Duration(seconds: 1)),
       );
@@ -631,7 +634,7 @@ void main() {
       final expected = header.add(const Duration(seconds: 1));
 
       expect(
-        nextCursorFor(strapRecordType(0x3B)!, message(null), anchors),
+        nextCursorFor(strapRecordType(0x3B)!, message(null), anchors, now),
         expected,
       );
       expect(
@@ -639,6 +642,7 @@ void main() {
           strapRecordType(0x3B)!,
           message(header.millisecondsSinceEpoch ~/ 1000 - 600),
           anchors,
+          now,
         ),
         expected,
       );
@@ -646,7 +650,7 @@ void main() {
 
     test('an empty transfer sends no cursor', () {
       expect(
-        nextCursorFor(strapRecordType(0x3B)!, Uint8List(0), anchors),
+        nextCursorFor(strapRecordType(0x3B)!, Uint8List(0), anchors, now),
         isNull,
       );
     });
@@ -667,7 +671,7 @@ void main() {
       expect(
         nextCursorFor(strapRecordType(0x0D)!, raw, [
           SyncPageAnchor(byteOffset: 0, roundStart: t),
-        ]),
+        ], now),
         t.add(const Duration(seconds: 1)),
         reason: 'v${e.key}',
       );
@@ -684,10 +688,35 @@ void main() {
           strapRecordType(code) ?? StrapRecordType(code, 'x'),
           Uint8List.fromList(List.filled(40, 1)),
           [SyncPageAnchor(byteOffset: 0, roundStart: now)],
+          now,
         ),
         isNull,
         reason: '$code',
       );
     }
+  });
+
+  test('a computed next cursor more than an hour ahead is written as now', () {
+    final start = now.add(const Duration(hours: 2));
+    final raw = Uint8List.fromList(List.filled(12, 1));
+
+    expect(
+      nextCursorFor(strapRecordType(0x01)!, raw, [
+        SyncPageAnchor(byteOffset: 0, roundStart: start),
+      ], now),
+      now,
+    );
+  });
+
+  test('a computed next cursor 30 minutes ahead is kept', () {
+    final start = now.add(const Duration(minutes: 30));
+    final raw = Uint8List.fromList(List.filled(12, 1));
+
+    expect(
+      nextCursorFor(strapRecordType(0x01)!, raw, [
+        SyncPageAnchor(byteOffset: 0, roundStart: start),
+      ], now),
+      start.add(const Duration(minutes: 3)),
+    );
   });
 }
