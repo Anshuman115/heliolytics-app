@@ -151,7 +151,10 @@ class StrapController extends GetxController {
       _sync.kinds.listen((_) => update()),
       _health.state.listen(_onHealth),
     ]);
-    _loading = load();
+    // The view creates this controller from inside an Obx build. The first
+    // read writes the health settings state that Obx watches, and a write
+    // during a build throws, so it waits until the build has returned.
+    _loading = Future<void>.microtask(load);
   }
 
   /// Reads the stored strap status, today's note and, when the strap is
