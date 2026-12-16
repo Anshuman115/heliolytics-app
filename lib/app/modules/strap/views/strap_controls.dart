@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -150,20 +151,20 @@ class StrapEntryChips extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: TdSize.sp5,
       children: [
-        _row([
+        ?_row([
           StrapCopy.batteryEntry,
           StrapCopy.wearEntry,
           StrapCopy.queueEntry,
           StrapCopy.manageEntry,
         ]),
-        _row([
+        ?_row([
           StrapCopy.alarmsEntry,
           StrapCopy.hrAlertsEntry,
           StrapCopy.offBodyEntry,
           StrapCopy.actionsEntry,
         ]),
         if (!controlsOnly)
-          _row([if (syncEntry != null) syncEntry, StrapCopy.wakeBuzzEntry]),
+          ?_row([if (syncEntry != null) syncEntry, StrapCopy.wakeBuzzEntry]),
       ],
     );
   }
@@ -181,23 +182,39 @@ class StrapEntryChips extends StatelessWidget {
     StrapCopy.actionsEntry: Routes.strapActions,
   };
 
-  static Widget _row(List<String> labels) => Wrap(
-    spacing: TdSize.sp6,
-    runSpacing: TdSize.sp5,
-    children: [
+  static bool _hidden(String label) => switch (_routes[label]) {
+    final route? => releaseHidden(route),
+    null => false,
+  };
+
+  /// One row of entries, less the ones [releaseHidden] hides; null when none
+  /// is left, so the column draws no empty row.
+  static Widget? _row(List<String> labels) {
+    final shown = [
       for (final label in labels)
-        TdPill(
-          label: label,
-          tone: PillTone.well,
-          onTap: switch (StrapCopy.isSyncEntry(label)
-              ? Routes.syncKinds
-              : _routes[label]) {
-            final route? => () => Get.toNamed<void>(route),
-            null => null,
-          },
-        ),
-    ],
-  );
+        if (!_hidden(label)) label,
+    ];
+    if (shown.isEmpty) {
+      return null;
+    }
+    return Wrap(
+      spacing: TdSize.sp6,
+      runSpacing: TdSize.sp5,
+      children: [
+        for (final label in shown)
+          TdPill(
+            label: label,
+            tone: PillTone.well,
+            onTap: switch (StrapCopy.isSyncEntry(label)
+                ? Routes.syncKinds
+                : _routes[label]) {
+              final route? => () => Get.toNamed<void>(route),
+              null => null,
+            },
+          ),
+      ],
+    );
+  }
 }
 
 /// The problem strip above the hero; null for the states OpenPencil gives none.

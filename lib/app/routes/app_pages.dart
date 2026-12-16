@@ -165,11 +165,22 @@ import 'package:heliolytics/app/modules/sleep_edit/views/deleted_sleep_view.dart
 import 'package:heliolytics/app/routes/middlewares/route_params_middleware.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
 
 abstract final class AppPages {
   static const initial = Routes.home;
 
-  static final List<GetPage<void>> pages = [
+  /// The routes the app registers: every page, less the ones [releaseHidden]
+  /// drops from a release build.
+  static final List<GetPage<void>> pages = visiblePages();
+
+  /// [_all] without the pages [releaseHidden] hides right now.
+  static List<GetPage<void>> visiblePages() => [
+    for (final page in _all)
+      if (!releaseHidden(page.name)) page,
+  ];
+
+  static final List<GetPage<void>> _all = [
     _page(Routes.auth, () => const AuthKeyView(), binding: SetupBinding()),
     _page(Routes.intro, () => const WelcomeView(), binding: SetupBinding()),
     _page(

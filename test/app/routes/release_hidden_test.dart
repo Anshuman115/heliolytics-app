@@ -1,0 +1,34 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:heliolytics/app/routes/app_pages.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
+import 'package:heliolytics/app/routes/release_hidden.dart';
+
+void main() {
+  tearDown(() => debugSetRelease(false));
+
+  const noProtocol = [
+    Routes.strapAlarms,
+    Routes.strapHrAlerts,
+    Routes.strapOffBody,
+    Routes.strapActions,
+  ];
+
+  test('a release build registers no route for the screens without a strap '
+      'protocol and keeps the rest', () {
+    debugSetRelease(true);
+    final names = AppPages.visiblePages().map((page) => page.name).toSet();
+
+    for (final route in noProtocol) {
+      expect(names, isNot(contains(route)), reason: route);
+    }
+    expect(names, containsAll([Routes.strapBattery, Routes.manageStrap]));
+  });
+
+  test('a debug build registers every screen', () {
+    debugSetRelease(false);
+    final names = AppPages.visiblePages().map((page) => page.name).toSet();
+
+    expect(names, containsAll(noProtocol));
+  });
+}
