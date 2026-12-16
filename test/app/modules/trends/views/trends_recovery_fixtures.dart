@@ -51,6 +51,7 @@ TrendsController recoveryController(
   Object? yearError,
   Completer<RecoveryYearSummary>? yearPending,
   ConnectivityState? connectivity,
+  RecoveryDaySummary? day,
 }) {
   final service = MockTrendsService();
   when(() => service.recoveryYear(now: any(named: 'now'))).thenAnswer((
@@ -65,7 +66,7 @@ TrendsController recoveryController(
   } else if (period == TrendPeriod.day) {
     when(
       () => service.recoveryDay(any()),
-    ).thenAnswer((_) async => recoveryDayFixture());
+    ).thenAnswer((_) async => day ?? recoveryDayFixture());
   } else {
     when(
       () => service.recoveryTrend(
