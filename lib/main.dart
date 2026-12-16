@@ -63,7 +63,10 @@ import 'package:heliolytics/app/data/services/backup/export_service.dart';
 import 'package:heliolytics/app/data/services/backup/import_service.dart';
 import 'package:heliolytics/app/core/build_config.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
+import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/td_theme.dart';
+import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
+import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
@@ -99,6 +102,15 @@ import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dar
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final apiConfig = apiConfigOrNull(
+    url: buildApiUrl,
+    key: buildApiKey,
+    demo: demoMode,
+  );
+  if (apiConfig == null) {
+    runApp(const MissingConfigApp());
+    return;
+  }
   SystemChrome.setSystemUIOverlayStyle(
     SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -119,7 +131,6 @@ Future<void> main() async {
   final store = SecureKeyStore();
   final settings = await SettingsStore.open();
   await moveSettingsOutOfSecureStorage(secure: store.fss, settings: settings);
-  final apiConfig = _buildApiConfig();
   final auth = AuthKeyStorage(store: store, settings: settings);
 
   final band = BandSessionService(
@@ -336,16 +347,41 @@ class HeliolyticsApp extends StatelessWidget {
   }
 }
 
-/// The Cloud API origin and phone key this build was made with. A build
-/// without them cannot call the server, so it stops here with the fix.
-ApiConfig _buildApiConfig() {
-  if (demoMode && buildApiUrl.isEmpty) return ApiConfig.demo();
+/// The Cloud API origin and phone key this build was made with, or null when
+/// [url] or [key] is missing or invalid. A build without them cannot call the
+/// server, so main shows [MissingConfigApp] instead.
+ApiConfig? apiConfigOrNull({
+  required String url,
+  required String key,
+  required bool demo,
+}) {
+  if (demo && url.isEmpty) return ApiConfig.demo();
   try {
-    return ApiConfig.parse(buildApiUrl, buildApiKey);
-  } on Exception catch (error) {
-    throw StateError(
-      'Set API_URL and API_KEY in config.json and run with '
-      '--dart-define-from-file=config.json: $error',
-    );
+    return ApiConfig.parse(url, key);
+  } on Exception {
+    return null;
   }
+}
+
+/// What [MissingConfigApp] says.
+const String missingConfigMessage =
+    'Missing config.json: set API_URL and API_KEY';
+
+/// The app a build without a usable `config.json` runs: one screen with the
+/// fix.
+class MissingConfigApp extends StatelessWidget {
+  const MissingConfigApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => buildApp(
+    themeMode: ThemeMode.system,
+    home: const DayTone(
+      state: TdDayState.on,
+      child: TdScreen(
+        child: Center(
+          child: TdHandNote(missingConfigMessage, size: TdHandNoteSize.h2),
+        ),
+      ),
+    ),
+  );
 }
