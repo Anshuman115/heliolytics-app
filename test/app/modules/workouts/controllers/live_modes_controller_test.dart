@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -40,6 +43,23 @@ String _setFixture() => recordingFixture(
     },
   ],
 );
+
+const WorkoutSetup _mindSetup = WorkoutSetup(
+  mindMode: MindBodyMode.time,
+  mindTimeSec: 2700,
+  quietStrap: true,
+);
+
+LiveModesFixture _loadedMind(FakeAsync async) {
+  final harness = LiveModesFixture.create(
+    sportId: 'yoga',
+    bpm: 62,
+    setup: _mindSetup,
+  );
+  unawaited(harness.controller.load());
+  async.flushMicrotasks();
+  return harness;
+}
 
 Future<LiveModesFixture> _loaded({
   String sportId = 'strength',
@@ -252,6 +272,101 @@ void main() {
 
       controller.wake();
       expect(controller.state, LiveModesState.mindBody);
+      controller.onClose();
+    });
+
+    group('dim timer', () {
+      test('a lit mind and body screen dims after ten seconds', () {
+        fakeAsync((async) {
+          final controller = _loadedMind(async).controller;
+          expect(controller.state, LiveModesState.mindBody);
+
+          async.elapse(const Duration(seconds: 9));
+          expect(controller.state, LiveModesState.mindBody);
+
+          async.elapse(const Duration(seconds: 1));
+          expect(controller.dimmed.value, isTrue);
+          expect(controller.state, LiveModesState.mindBodyDimmed);
+        });
+      });
+
+      test('wake lights the screen and dims again after ten seconds', () {
+        fakeAsync((async) {
+          final controller = _loadedMind(async).controller;
+          async.elapse(LiveModesController.dimDelay);
+          expect(controller.dimmed.value, isTrue);
+
+          controller.wake();
+          expect(controller.state, LiveModesState.mindBody);
+
+          async.elapse(const Duration(seconds: 9));
+          expect(controller.state, LiveModesState.mindBody);
+
+          async.elapse(const Duration(seconds: 1));
+          expect(controller.dimmed.value, isTrue);
+          expect(controller.state, LiveModesState.mindBodyDimmed);
+        });
+      });
+
+      test('leaving the lit mode before ten seconds does not dim', () {
+        fakeAsync((async) {
+          final harness = _loadedMind(async);
+          final controller = harness.controller;
+          async.elapse(const Duration(seconds: 5));
+
+          controller.live.value = LiveHrState(
+            phase: LiveHrPhase.idle,
+            sampledAt: harness.clock.now,
+          );
+          expect(controller.state, LiveModesState.strapAway);
+
+          async.elapse(const Duration(seconds: 10));
+          expect(controller.dimmed.value, isFalse);
+          expect(controller.state, LiveModesState.strapAway);
+        });
+      });
+
+      test('pausing before ten seconds cancels the dim', () {
+        fakeAsync((async) {
+          final controller = _loadedMind(async).controller;
+          async.elapse(const Duration(seconds: 5));
+
+          unawaited(controller.pause());
+          async.flushMicrotasks();
+          expect(controller.sessionState, WorkoutSessionState.paused);
+
+          async.elapse(const Duration(seconds: 10));
+          expect(controller.dimmed.value, isFalse);
+          expect(controller.state, LiveModesState.mindBody);
+        });
+      });
+
+      test('ending before ten seconds cancels the dim', () {
+        fakeAsync((async) {
+          final controller = _loadedMind(async).controller;
+          async.elapse(const Duration(seconds: 5));
+
+          unawaited(controller.stop());
+          async.flushMicrotasks();
+          expect(controller.sessionState, WorkoutSessionState.finished);
+
+          async.elapse(const Duration(seconds: 10));
+          expect(controller.dimmed.value, isFalse);
+        });
+      });
+
+      test('closing before ten seconds cancels the dim', () {
+        fakeAsync((async) {
+          final controller = _loadedMind(async).controller;
+          async.elapse(const Duration(seconds: 5));
+
+          controller.onClose();
+          async.flushMicrotasks();
+
+          async.elapse(const Duration(seconds: 10));
+          expect(controller.dimmed.value, isFalse);
+        });
+      });
     });
 
     test('a game runs the period frame', () async {
