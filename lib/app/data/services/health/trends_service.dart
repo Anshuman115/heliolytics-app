@@ -159,19 +159,25 @@ class TrendsService {
     );
   }
 
-  /// The Recovery year frame.
+  /// The year frame of one metric.
   ///
-  /// The weekly averages and band counts come from the year trend route; the
-  /// TODAY chip reads today's readiness from daily metrics. [now] fixes today
-  /// for tests.
-  Future<RecoveryYearSummary> recoveryYear({DateTime? now}) async {
+  /// [metricId] is the year trend route's id for the metric (`readiness`,
+  /// `sleepScore`, `stressAvg`, `hrv` or `restingHr`). The weekly averages come
+  /// from that route; the TODAY chip reads today's value of the same metric
+  /// from daily metrics. [now] fixes today for tests.
+  Future<YearTrendSummary> metricYear(String metricId, {DateTime? now}) async {
     final todayKey = todayDayKey(now: now);
-    final trendFuture = _series.fetchYearTrend('readiness');
+    final trendFuture = _series.fetchYearTrend(metricId);
     final todayDay = await _dailyMetrics.fetchDay(todayKey);
-    return RecoveryYearSummary(
-      trend: await trendFuture,
-      today: todayDay?.readiness,
-    );
+    final today = switch (metricId) {
+      'readiness' => todayDay?.readiness,
+      'sleepScore' => todayDay?.sleepScore,
+      'stressAvg' => todayDay?.stressAvg,
+      'hrv' => todayDay?.hrvRmssd,
+      'restingHr' => todayDay?.restingHr,
+      _ => null,
+    };
+    return YearTrendSummary(trend: await trendFuture, today: today?.round());
   }
 
   /// The Sleep W, M and 6M frames.

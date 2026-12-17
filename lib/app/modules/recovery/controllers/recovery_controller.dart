@@ -111,12 +111,19 @@ class RecoveryController extends GetxController {
   /// 2026-12-10: a change under 0.5 is even and neither helps nor holds back.
   static const double evenDeltaBand = 0.5;
 
+  /// Every contributor the page lists, in its fixed order.
   static const List<String> _contributorNames = [
     'hrv',
+    'hrv_balance',
     'sleeping_hr',
     'resp_rate',
+    'skin_temp',
     'sleep',
   ];
+
+  /// The two contributors OpenPencil draws no row for. They are listed only
+  /// when the server sends a value for them.
+  static const Set<String> _servedOnlyNames = {'hrv_balance', 'skin_temp'};
 
   /// The five contributors OpenPencil draws a chip for, in its order.
   static const List<String> _flagNames = [
@@ -211,22 +218,29 @@ class RecoveryController extends GetxController {
   /// The served note for the page with the strap block, or null.
   String? get noteStrapRead => dayNotes.value?.text(strapReadSlot);
 
-  /// The four contributor rows the frame draws, in OpenPencil order. Rows whose
-  /// input is missing stay in place with no value.
+  /// The contributor rows the frame draws, in a fixed order. The four rows
+  /// OpenPencil draws stay in place with no value when their input is missing;
+  /// HRV balance and skin temperature are listed only when the server sends a
+  /// value for them.
   List<ContributorRead> get contributors {
     if (state != RecoveryState.scored) return const [];
     final components =
         day.value?.readinessComponents?.contributors ??
         const <ReadinessContributor>[];
-    return [
-      for (final name in _contributorNames)
+    final rows = <ContributorRead>[];
+    for (final name in _contributorNames) {
+      final component = _component(name, components);
+      if (_servedOnlyNames.contains(name) && component?.value == null) continue;
+      rows.add(
         ContributorRead(
           name: name,
-          value: _contributorValue(_component(name, components)?.value),
-          delta: _signedDelta(_component(name, components)?.delta),
-          tone: _tone(name, _component(name, components)?.delta),
+          value: _contributorValue(name, component?.value),
+          delta: _signedDelta(component?.delta),
+          tone: _rowTone(name, component),
         ),
-    ];
+      );
+    }
+    return rows;
   }
 
   /// The contributors whose change holds the day back, in OpenPencil order.
@@ -317,8 +331,36 @@ class RecoveryController extends GetxController {
     return null;
   }
 
-  String? _contributorValue(double? value) =>
-      value == null ? null : _trim(value);
+  /// The row's value text: skin temperature is a signed deviation, HRV
+  /// balance keeps two decimals, the rest one at most.
+  String? _contributorValue(String name, double? value) {
+    if (value == null) return null;
+    return switch (name) {
+      'skin_temp' => _signedDelta(value),
+      'hrv_balance' => _trim(value, decimals: 2),
+      _ => _trim(value),
+    };
+  }
+
+  /// The row's tone. HRV balance and skin temperature take the server's
+  /// effect word, since skin temperature is two-sided and a delta direction
+  /// cannot say whether it helped; without one they fall back to the delta
+  /// rule, or to even for skin temperature. The other rows use the delta rule.
+  ContributorTone _rowTone(String name, ReadinessContributor? component) {
+    if (!_servedOnlyNames.contains(name)) return _tone(name, component?.delta);
+    final effect = component?.effect;
+    if (effect != null) {
+      return switch (effect) {
+        ContributorEffect.helping => ContributorTone.helps,
+        ContributorEffect.normal => ContributorTone.even,
+        ContributorEffect.holdingBackALittle ||
+        ContributorEffect.holdingBack => ContributorTone.holdsBack,
+      };
+    }
+    return name == 'skin_temp'
+        ? ContributorTone.even
+        : _tone(name, component?.delta);
+  }
 
   String? _count(int? value) => value?.toString();
 
@@ -341,10 +383,13 @@ class RecoveryController extends GetxController {
     return '${hours}h ${rest}m';
   }
 
-  /// `52`, `14.2`: one decimal at most, no trailing `.0`.
-  static String _trim(double value) {
-    final fixed = value.toStringAsFixed(1);
-    return fixed.endsWith('.0') ? fixed.substring(0, fixed.length - 2) : fixed;
+  /// `52`, `14.2`: one decimal at most, no trailing zero.
+  static String _trim(double value, {int decimals = 1}) {
+    var fixed = value.toStringAsFixed(decimals);
+    if (fixed.contains('.')) {
+      fixed = fixed.replaceFirst(RegExp(r'\.?0+$'), '');
+    }
+    return fixed;
   }
 
   /// Whether the delta helped, from its direction against the direction each

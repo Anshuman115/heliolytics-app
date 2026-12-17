@@ -336,14 +336,15 @@ void main() {
     expect(controller.wornMinFor('2026-12-05'), 1300);
   });
 
-  test('week dots: good, fair, low and empty', () async {
+  test('week dots use the served threshold for a full day', () async {
     final controller = StrapWearFixture(
       week: {
-        '2026-12-05': wearDay('2026-12-05', wornMin: 1200),
-        '2026-12-06': wearDay('2026-12-06', wornMin: 600),
+        '2026-12-05': wearDay('2026-12-05', wornMin: 600),
+        '2026-12-06': wearDay('2026-12-06', wornMin: 590, partial: false),
         '2026-12-07': wearDay('2026-12-07', wornMin: 0),
         '2026-12-08': wearDay('2026-12-08', wornMin: null),
-        '2026-12-09': wearDay('2026-12-09', wornMin: 1199),
+        '2026-12-09': wearDay('2026-12-09', wornMin: 599),
+        '2026-12-10': wearDay('2026-12-10', wornMin: 700, thresholdMin: 720),
       },
     ).put();
     await controller.loaded;
@@ -351,7 +352,8 @@ void main() {
     expect(controller.dayKindFor('2026-12-06'), WearDayKind.fair);
     expect(controller.dayKindFor('2026-12-07'), WearDayKind.low);
     expect(controller.dayKindFor('2026-12-08'), WearDayKind.empty);
-    expect(controller.dayKindFor('2026-12-09'), WearDayKind.fair);
+    expect(controller.dayKindFor('2026-12-09'), WearDayKind.low);
+    expect(controller.dayKindFor('2026-12-10'), WearDayKind.low);
     expect(controller.dayKindFor('2026-12-01'), WearDayKind.empty);
   });
 

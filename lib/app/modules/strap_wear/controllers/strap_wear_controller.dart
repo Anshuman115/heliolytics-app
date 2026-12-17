@@ -93,9 +93,6 @@ class StrapWearController extends GetxController {
   /// The scoring floor in minutes when the server sent none (10 h).
   static const int defaultScoringFloorMin = 600;
 
-  /// Worn minutes that make a full day for the week dots (20 h).
-  static const int fullDayMin = 1200;
-
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
   final Rxn<WearSegmentsDay> today = Rxn<WearSegmentsDay>();
   final Rxn<WearSegmentsDay> savedToday = Rxn<WearSegmentsDay>();
@@ -509,14 +506,15 @@ class StrapWearController extends GetxController {
   int? wornMinFor(String dayKey) =>
       (week[dayKey] ?? savedWeek[dayKey])?.wornMin;
 
-  /// The week dot for the day at [dayKey]: good at a full day, fair when the
-  /// server does not flag it partial, low when partial with worn minutes,
-  /// empty when it has no usable minute or was not served.
+  /// The week dot for the day at [dayKey]: good at a full day (the served
+  /// threshold, else today's [scoringFloorMin]), fair when the server does not
+  /// flag it partial, low when partial with worn minutes, empty when it has no
+  /// usable minute or was not served.
   WearDayKind dayKindFor(String dayKey) {
     final day = week[dayKey] ?? savedWeek[dayKey];
     final worn = day?.wornMin;
     if (day == null || worn == null) return WearDayKind.empty;
-    if (worn >= fullDayMin) return WearDayKind.good;
+    if (worn >= (day.thresholdMin ?? scoringFloorMin)) return WearDayKind.good;
     return day.partial ? WearDayKind.low : WearDayKind.fair;
   }
 

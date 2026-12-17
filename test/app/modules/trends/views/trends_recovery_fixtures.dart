@@ -49,12 +49,12 @@ TrendsController recoveryController(
   TrendPeriod period, {
   bool sparse = false,
   Object? yearError,
-  Completer<RecoveryYearSummary>? yearPending,
+  Completer<YearTrendSummary>? yearPending,
   ConnectivityState? connectivity,
   RecoveryDaySummary? day,
 }) {
   final service = MockTrendsService();
-  when(() => service.recoveryYear(now: any(named: 'now'))).thenAnswer((
+  when(() => service.metricYear(any(), now: any(named: 'now'))).thenAnswer((
     _,
   ) async {
     if (yearError != null) throw yearError;
@@ -261,26 +261,25 @@ const Set<int> _sparseWeeks = {
 
 /// The year frame's data: a full year of weekly averages, or the sparse one
 /// with 19 weeks and the rest empty.
-RecoveryYearSummary recoveryYearFixture({bool sparse = false}) =>
-    RecoveryYearSummary(
-      today: 78,
-      trend: YearTrend(
-        metricId: 'hrv',
-        range: 'year',
-        fromDayKey: '2025-12-01',
-        toDayKey: '2026-11-30',
-        counts: sparse
-            ? const YearTrendCounts(good: 9, fair: 8, low: 2)
-            : const YearTrendCounts(good: 28, fair: 19, low: 5),
-        points: [
-          for (var index = 0; index < _yearAverages.length; index++)
-            YearTrendPoint(
-              weekStart: shiftDayKey('2025-12-01', index * 7),
-              avg: sparse && !_sparseWeeks.contains(index)
-                  ? null
-                  : _yearAverages[index],
-              daysWithData: sparse && !_sparseWeeks.contains(index) ? 0 : 7,
-            ),
-        ],
-      ),
-    );
+YearTrendSummary recoveryYearFixture({bool sparse = false}) => YearTrendSummary(
+  today: 78,
+  trend: YearTrend(
+    metricId: 'hrv',
+    range: 'year',
+    fromDayKey: '2025-12-01',
+    toDayKey: '2026-11-30',
+    counts: sparse
+        ? const YearTrendCounts(good: 9, fair: 8, low: 2)
+        : const YearTrendCounts(good: 28, fair: 19, low: 5),
+    points: [
+      for (var index = 0; index < _yearAverages.length; index++)
+        YearTrendPoint(
+          weekStart: shiftDayKey('2025-12-01', index * 7),
+          avg: sparse && !_sparseWeeks.contains(index)
+              ? null
+              : _yearAverages[index],
+          daysWithData: sparse && !_sparseWeeks.contains(index) ? 0 : 7,
+        ),
+    ],
+  ),
+);

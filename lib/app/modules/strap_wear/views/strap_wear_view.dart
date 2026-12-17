@@ -506,7 +506,7 @@ class _WeekCard extends StatelessWidget {
         ? StrapWearCopy.loading
         : failed
         ? StrapWearCopy.unavailable
-        : StrapWearCopy.fullDayLine;
+        : StrapWearCopy.fullDayLine(controller.scoringFloorMin);
     final todayKey = todayDayKey(now: controller.nowForView);
     final days = [
       for (var offset = 6; offset >= 0; offset--)

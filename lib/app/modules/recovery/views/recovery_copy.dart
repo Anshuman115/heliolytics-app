@@ -18,4 +18,11 @@ abstract final class RecoveryCopy {
 
   /// The strap block is still reading, so the last scored note stands.
   static const String sleepCarriedYou = 'sleep carried you';
+
+  /// The contributor labels OpenPencil has no row for.
+  static const String hrvBalanceLabel = 'HRV balance';
+  static const String skinTempLabel = 'Skin temp';
+
+  /// The unit skin temperature carries on its value and its change.
+  static const String celsius = '\u00b0C';
 }

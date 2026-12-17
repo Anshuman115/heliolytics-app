@@ -36,7 +36,7 @@ abstract final class TrendsCopy {
     _ => name,
   };
 
-  // The Recovery year frame.
+  // The year frame.
 
   static const String yearCaption = 'AVERAGE · 12 MONTHS';
 
@@ -46,6 +46,34 @@ abstract final class TrendsCopy {
 
   static String yearRange(String low, String high) =>
       'Weekly averages ran $low to $high.';
+
+  /// The year frame's caption for [metric]. Recovery keeps the bare caption;
+  /// every other metric leads with its own label.
+  static String yearCaptionFor(TrendsMetric metric) =>
+      _yearPrefixed(metric, yearCaption);
+
+  static String yearSparseCaptionFor(
+    TrendsMetric metric,
+    int weeks,
+    int total,
+  ) => _yearPrefixed(metric, yearSparseCaption(weeks, total));
+
+  static String _yearPrefixed(TrendsMetric metric, String caption) =>
+      switch (metric) {
+        TrendsMetric.sleep => 'SLEEP · $caption',
+        TrendsMetric.stress => 'STRESS · $caption',
+        TrendsMetric.hrv => 'HRV · $caption',
+        TrendsMetric.rhr => 'RHR · $caption',
+        _ => caption,
+      };
+
+  /// The unit the year hero draws after the average.
+  static String yearUnit(TrendsMetric metric) => switch (metric) {
+    TrendsMetric.hrv => 'ms',
+    TrendsMetric.rhr => 'bpm',
+    TrendsMetric.stress => '',
+    _ => '%',
+  };
 
   static const String goodWeeks = 'Good weeks';
   static const String fair = 'Fair';

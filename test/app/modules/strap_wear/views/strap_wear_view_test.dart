@@ -70,7 +70,7 @@ void main() {
     await _pump(tester, StrapWearFixture());
     expect(find.text('On wrist'), findsOneWidget);
     expect(find.text('20h 40m worn'), findsOneWidget);
-    expect(find.text('Full day = 20h+'), findsOneWidget);
+    expect(find.text('Full day = 10h+'), findsOneWidget);
     expect(find.text('Off-body reminder'), findsOneWidget);
     expect(find.text('Strap buzzes when removed'), findsOneWidget);
     expect(find.text('Worn'), findsOneWidget);
@@ -178,6 +178,7 @@ void main() {
     );
     expect(find.text('Scores need 12h'), findsOneWidget);
     expect(find.text('Needs 12h'), findsOneWidget);
+    expect(find.text('Full day = 12h+'), findsOneWidget);
   });
 
   testWidgets('no data draws no worn text', (tester) async {

@@ -35,7 +35,7 @@ Widget _view(
   TrendPeriod period, {
   bool sparse = false,
   Object? error,
-  Completer<RecoveryYearSummary>? pending,
+  Completer<YearTrendSummary>? pending,
   ConnectivityState? connectivity,
 }) {
   recoveryController(

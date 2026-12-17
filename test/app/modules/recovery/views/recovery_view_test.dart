@@ -192,6 +192,41 @@ void main() {
     expect(find.text('Sleep HRV 62 ms · RHR 66'), findsOneWidget);
   });
 
+  testWidgets('scored: HRV balance and skin temp rows with the delta in °C', (
+    tester,
+  ) async {
+    final controller = put(
+      () => _day(
+        contributors: const [
+          ReadinessContributor(name: 'hrv', value: 52, delta: 6),
+          ReadinessContributor(
+            name: 'hrv_balance',
+            value: 0.62,
+            delta: 0.1,
+            effect: ContributorEffect.helping,
+          ),
+          ReadinessContributor(name: 'sleeping_hr', value: 54, delta: -3),
+          ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.1),
+          ReadinessContributor(
+            name: 'skin_temp',
+            value: -0.25,
+            delta: -0.3,
+            effect: ContributorEffect.normal,
+          ),
+          ReadinessContributor(name: 'sleep', value: 86, delta: 9),
+        ],
+      ),
+    );
+    await controller.load();
+    await show(tester);
+
+    expect(find.text('HRV balance'), findsOneWidget);
+    expect(find.text('0.62'), findsOneWidget);
+    // The strap card also has a Skin temp row.
+    expect(find.text('Skin temp'), findsNWidgets(2));
+    expect(find.text('−0.3 °C'), findsNWidgets(2));
+  });
+
   testWidgets('low: the fighting note and one chip per held-back contributor', (
     tester,
   ) async {

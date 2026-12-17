@@ -29,6 +29,7 @@ import 'package:heliolytics/app/modules/trends/views/temp_trend_view.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_copy.dart';
 import 'package:heliolytics/app/modules/trends/views/trends_shared_states.dart';
 import 'package:heliolytics/app/modules/trends/views/unknown_metric_view.dart';
+import 'package:heliolytics/app/modules/trends/views/year_trend_view.dart';
 
 /// Every metric of the switcher, in OpenPencil order. A null metric belongs to a row
 /// another ticket owns; its chip is drawn but cannot be selected yet.
@@ -155,6 +156,12 @@ class TrendsView extends GetView<TrendsController> {
       return KeyedSubtree(
         key: ValueKey(state),
         child: TrendsSharedStateBody(controller: controller),
+      );
+    }
+    if (controller.isYearFrame) {
+      return KeyedSubtree(
+        key: ValueKey((metric, period)),
+        child: YearTrendView(controller: controller),
       );
     }
     final body = switch (metric) {
@@ -385,25 +392,24 @@ class _PeriodControl extends StatelessWidget {
     );
   }
 
-  /// The Y tile. Only the Recovery row has a year frame, so the tile selects
-  /// it there and stays a plain range tile everywhere else: off for the
-  /// day-only rows and in its usual colour for the rest.
+  /// The Y tile. It selects the year frame on every metric the server serves a
+  /// year trend for. A metric without one draws the tile off, like a day-only
+  /// metric's ranges, and the tile does nothing.
   Widget _yearTile(BuildContext context) {
     final td = context.td;
-    final selected =
-        controller.period.value == TrendPeriod.year &&
-        controller.metric.value == TrendsMetric.recovery;
-    final canSelect = controller.metric.value == TrendsMetric.recovery;
+    final available = controller.metric.value.hasYear;
+    final selected = controller.isYearFrame;
+    final off = _offRanges || !available;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: canSelect && !selected
+      onTap: available && !selected
           ? () => controller.selectPeriod(TrendPeriod.year)
           : null,
       child: Container(
         height: TdSize.sp32,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? td.ink : (_offRanges ? td.bg : td.well),
+          color: selected ? td.ink : (off ? td.bg : td.well),
           borderRadius: BorderRadius.circular(TdSize.rMd),
         ),
         child: Text(
@@ -412,7 +418,7 @@ class _PeriodControl extends StatelessWidget {
             fontFamily: TdFont.fontSans,
             fontSize: TdSize.fsBody,
             fontWeight: TdWeight.fwBold,
-            color: selected ? td.card : (_offRanges ? td.dim : td.ink),
+            color: selected ? td.card : (off ? td.dim : td.ink),
           ),
         ),
       ),

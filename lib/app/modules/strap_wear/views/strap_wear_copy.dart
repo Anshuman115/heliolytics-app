@@ -11,7 +11,6 @@ abstract final class StrapWearCopy {
 
   static const String today = 'TODAY';
   static const String last7Days = 'LAST 7 DAYS';
-  static const String fullDayLine = 'Full day = 20h+';
   static const String loading = 'Loading';
   static const String unavailable = 'Unavailable';
   static const String retry = 'Retry';
@@ -81,6 +80,9 @@ abstract final class StrapWearCopy {
 
   /// `Off 2h 10m`.
   static String offLine(int minutes) => 'Off ${duration(minutes)}';
+
+  /// `Full day = 10h+`, from the scoring floor in minutes.
+  static String fullDayLine(int minutes) => 'Full day = ${duration(minutes)}+';
 
   /// `Scores need 10h`, from the scoring floor in minutes.
   static String scoresNeedLine(int minutes) =>

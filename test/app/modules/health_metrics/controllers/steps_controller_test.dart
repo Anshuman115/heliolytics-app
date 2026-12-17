@@ -53,6 +53,31 @@ void main() {
     expect(bars[16].height, StepsController.futureBarHeight);
   });
 
+  test('the busiest hour fills the strip however few steps it holds', () async {
+    final controller = await _load(StepsFixture.hourlyBars());
+    controller.steps.value = StepsDay(
+      dayKey: healthDayKey,
+      hourly: List.generate(
+        24,
+        (hour) => switch (hour) {
+          9 => 200,
+          11 => 521,
+          _ => 0,
+        },
+      ),
+      goal: 10000,
+      usualByNow: 6100,
+      asOfAt: healthIst(15, 10),
+    );
+
+    final bars = controller.bars;
+    expect(bars[11].height, StepsController.chartHeight);
+    expect(
+      bars[9].height,
+      closeTo(200 / 521 * StepsController.chartHeight, 0.01),
+    );
+  });
+
   test('a met goal wins over the usual count', () async {
     final controller = await _load(StepsFixture.goalMet());
 
