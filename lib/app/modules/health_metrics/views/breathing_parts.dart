@@ -166,7 +166,9 @@ class BreathingHeroCard extends StatelessWidget {
                     size: PillSize.action,
                     tone: PillTone.accent,
                   )
-                else
+                // No band yet (under seven nights of history): no chip claims
+                // where the night sits.
+                else if (zone != null)
                   const TdPill(
                     label: BreathingCopy.inBandChip,
                     icon: TdIcons.check,

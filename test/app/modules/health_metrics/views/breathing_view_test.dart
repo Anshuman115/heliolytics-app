@@ -74,6 +74,16 @@ void main() {
       expect(find.text(BreathingCopy.inBandChip), findsNothing);
     });
 
+    testWidgets('${mode.name}: a night without a band claims no zone', (
+      tester,
+    ) async {
+      await _pump(tester, BreathingFixture.noBand(), mode: mode);
+
+      expect(find.text('0 events'), findsOneWidget);
+      expect(find.text(BreathingCopy.inBandChip), findsNothing);
+      expect(find.text(BreathingCopy.aboveBandChip), findsNothing);
+    });
+
     testWidgets('${mode.name}: no data draws the pending number', (
       tester,
     ) async {

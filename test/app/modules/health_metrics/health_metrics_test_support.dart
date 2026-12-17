@@ -2024,6 +2024,18 @@ class BreathingFixture {
         note: note,
       );
 
+  /// 0.0 with no band yet: the server needs seven nights before it serves one.
+  factory BreathingFixture.noBand() => BreathingFixture._(
+    day: BreathingDay(
+      dayKey: healthDayKey,
+      events: 0,
+      perHour: 0,
+      band: null,
+      nights7: _breathingNights(),
+    ),
+    note: null,
+  );
+
   /// 7.8 above the band with 47 events; one of the seven nights is above.
   factory BreathingFixture.aboveBand({String? note = 'just one night'}) =>
       BreathingFixture._(
