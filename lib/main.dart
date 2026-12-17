@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -46,7 +47,6 @@ import 'package:heliolytics/app/data/services/sync/sync_service.dart';
 import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
-import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.dart';
 import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
@@ -129,7 +129,11 @@ Future<void> main() async {
     log: (message) => AppLogger.instance.log(message, tag: 'cache'),
   );
   Get.put(
-    ConnectivityState(store: await _openSavedCopyStore()),
+    ConnectivityState(
+      store: await _openSavedCopyStore(),
+      check: Connectivity().checkConnectivity,
+      changes: Connectivity().onConnectivityChanged,
+    ),
     permanent: true,
   );
 
@@ -217,7 +221,6 @@ Future<void> main() async {
   Get.put(TodayDayKeyService(), permanent: true);
   Get.put(ApiService(apiConfig), permanent: true);
   Get.put(StrapAlarmService(apiConfig), permanent: true);
-  Get.put(StrapUploadQueueService(apiConfig), permanent: true);
   Get.put(StrapActionsBackgroundService(apiConfig), permanent: true);
   Get.put(StrapRestartService(apiConfig), permanent: true);
   Get.put(PhoneSettingsService(), permanent: true);

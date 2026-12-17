@@ -170,38 +170,49 @@ class YourWeekController extends GetxController {
 
   int? get lastWeekSteps => week.value?.lastWeek?.steps;
 
-  /// This week's steps over last week's; null without last week's total.
+  /// This week's steps a day over last week's; null without last week's total.
   double? get stepsRatio {
     final shown = week.value;
-    return shown == null ? null : ratioOf(shown);
+    return shown == null ? null : ratioOf(shown, asOf: todayKey);
   }
 
   /// The signed percent change against last week, for the row's right side.
   int? get stepsChangePct {
     final shown = week.value;
-    return shown == null ? null : changePctOf(shown);
+    return shown == null ? null : changePctOf(shown, asOf: todayKey);
   }
 
-  /// The week's steps over last week's; null without last week's total.
-  static double? ratioOf(WeekSummary summary) {
+  /// The days of [summary] up to and including [asOf]: a week still running
+  /// has fewer than seven, a finished one has all seven.
+  static int elapsedDaysOf(WeekSummary summary, {required String asOf}) =>
+      summary.days.where((day) => day.dayKey.compareTo(asOf) <= 0).length;
+
+  /// The week's steps a day over last week's steps a day; null without last
+  /// week's total. A week still running is averaged over its elapsed days, so
+  /// it is not set against a whole week's total.
+  static double? ratioOf(WeekSummary summary, {required String asOf}) {
     final last = summary.lastWeek?.steps;
     if (last == null || last <= 0) return null;
-    final steps = summary.days.fold(0, (sum, day) => sum + (day.steps ?? 0));
-    return steps / last;
+    final elapsed = elapsedDaysOf(summary, asOf: asOf);
+    if (elapsed == 0) return null;
+    final steps = summary.days
+        .where((day) => day.dayKey.compareTo(asOf) <= 0)
+        .fold(0, (sum, day) => sum + (day.steps ?? 0));
+    return (steps / elapsed) / (last / weekDays);
   }
 
   /// The signed percent change of a week against the one before it.
-  static int? changePctOf(WeekSummary summary) {
-    final ratio = ratioOf(summary);
+  static int? changePctOf(WeekSummary summary, {required String asOf}) {
+    final ratio = ratioOf(summary, asOf: asOf);
     return ratio == null ? null : ((ratio - 1) * 100).round();
   }
 
   /// The state a loaded week draws: too few days, a rough week, or the up card.
-  static YourWeekState stateOf(WeekSummary summary) {
+  static YourWeekState stateOf(WeekSummary summary, {required String asOf}) {
     if (recordedDaysOf(summary) <= tooFewDays) {
       return YourWeekState.onlyFourDaysRecorded;
     }
-    final ratio = ratioOf(summary);
+    final ratio = ratioOf(summary, asOf: asOf);
     if (ratio != null && ratio <= roughRatio) return YourWeekState.roughWeek;
     return YourWeekState.sevenDaysUpOnLastWeek;
   }
@@ -221,10 +232,15 @@ class YourWeekController extends GetxController {
 
   int? get lastWeekWorkouts => week.value?.lastWeek?.workouts;
 
-  /// Workouts this week minus last week's; null without last week's total.
+  /// Workouts this week minus last week's pace over the same number of days;
+  /// null without last week's total. A running week is not set against a
+  /// whole week's count.
   int? get workoutsDelta {
     final last = lastWeekWorkouts;
-    return last == null ? null : workoutsTotal - last;
+    final shown = week.value;
+    if (last == null || shown == null) return null;
+    final elapsed = elapsedDaysOf(shown, asOf: todayKey);
+    return (workoutsTotal - last * elapsed / weekDays).round();
   }
 
   /// The day with the most steps, a day key.
@@ -320,7 +336,7 @@ class YourWeekController extends GetxController {
     }
     final shown = week.value;
     if (shown == null) return YourWeekState.failedToLoad;
-    return stateOf(shown);
+    return stateOf(shown, asOf: todayKey);
   }
 
   @override

@@ -9,7 +9,7 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/upload_queue/controllers/upload_queue_controller.dart';
 import 'package:heliolytics/app/modules/upload_queue/views/upload_queue_copy.dart';
 
-/// The card of nights behind the waiting upload.
+/// The card of parts that wait on the phone.
 class UploadQueueNights extends StatelessWidget {
   const UploadQueueNights({
     super.key,
@@ -19,7 +19,7 @@ class UploadQueueNights extends StatelessWidget {
 
   final List<UploadNightRow> rows;
 
-  /// True while a send runs: waiting nights then say Waiting, not their kinds.
+  /// True while a send runs: its rows say Sending and Waiting.
   final bool inSend;
 
   @override
@@ -31,11 +31,8 @@ class UploadQueueNights extends StatelessWidget {
       ),
       child: Column(
         children: [
-          for (var index = 0; index < rows.length; index++) ...[
+          for (var index = 0; index < rows.length; index++)
             _NightRow(row: rows[index], divider: index > 0, inSend: inSend),
-            if (rows[index].status == UploadNightStatus.sending)
-              _ProgressDots(percent: rows[index].percent),
-          ],
         ],
       ),
     );
@@ -56,14 +53,11 @@ class _NightRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.td;
-    final status = row.status;
-    final sent = status == UploadNightStatus.sent;
-    final sending = status == UploadNightStatus.sending;
-    final sub = switch (status) {
-      UploadNightStatus.sent => UploadQueueCopy.sentLabel,
-      UploadNightStatus.sending => UploadQueueCopy.sending(row),
+    final dayKey = row.dayKey;
+    final sub = switch (row.status) {
+      UploadNightStatus.sending => UploadQueueCopy.sendingLabel,
       UploadNightStatus.waiting when inSend => UploadQueueCopy.waitingLabel,
-      UploadNightStatus.waiting => UploadQueueCopy.kinds(row.night.kinds),
+      UploadNightStatus.waiting => null,
     };
     return Container(
       padding: EdgeInsets.only(
@@ -94,7 +88,9 @@ class _NightRow extends StatelessWidget {
               spacing: TdSize.sp1,
               children: [
                 Text(
-                  UploadQueueCopy.night(row.night.date),
+                  dayKey == null
+                      ? UploadQueueCopy.savedUpload
+                      : UploadQueueCopy.night(dayKey),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -105,72 +101,32 @@ class _NightRow extends StatelessWidget {
                     height: 18 / TdSize.fsBody,
                   ),
                 ),
-                Text(
-                  sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: TdFont.fontSans,
-                    fontSize: TdSize.fsCaption,
-                    fontWeight: TdWeight.fwRegular,
-                    color: colors.mut,
-                    height: 14 / TdSize.fsCaption,
+                if (sub != null)
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: TdFont.fontSans,
+                      fontSize: TdSize.fsCaption,
+                      fontWeight: TdWeight.fwRegular,
+                      color: colors.mut,
+                      height: 14 / TdSize.fsCaption,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
-          if (sending)
-            Text(
-              UploadQueueCopy.percent(row.percent),
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsBody,
-                fontWeight: TdWeight.fwBold,
-                color: colors.ink,
-                height: 18 / TdSize.fsBody,
-              ),
-            )
-          else
-            Text(
-              UploadQueueCopy.size(row.night.bytes),
-              style: TextStyle(
-                fontFamily: TdFont.fontSans,
-                fontSize: TdSize.fsLabel,
-                fontWeight: sent ? TdWeight.fwRegular : TdWeight.fwBold,
-                color: sent ? colors.mut : colors.ink,
-                height: 17 / TdSize.fsLabel,
-              ),
+          Text(
+            UploadQueueCopy.size(row.bytes),
+            style: TextStyle(
+              fontFamily: TdFont.fontSans,
+              fontSize: TdSize.fsLabel,
+              fontWeight: TdWeight.fwBold,
+              color: colors.ink,
+              height: 17 / TdSize.fsLabel,
             ),
-          if (sent) Icon(TdIcons.check, size: 16, color: colors.acx),
-        ],
-      ),
-    );
-  }
-}
-
-/// Ten dots under the sending night: sent ones filled, the next one ringed.
-class _ProgressDots extends StatelessWidget {
-  const _ProgressDots({required this.percent});
-
-  static const int _count = 10;
-
-  final int percent;
-
-  @override
-  Widget build(BuildContext context) {
-    final filled = (percent / 10).ceil().clamp(0, _count - 1).toInt();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: TdSize.sp10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (var index = 0; index < _count; index++)
-            TdDot(
-              kind: index < filled
-                  ? DotKind.good
-                  : (index == filled ? DotKind.pending : DotKind.empty),
-            ),
+          ),
         ],
       ),
     );

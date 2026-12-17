@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
@@ -62,9 +63,14 @@ DateTime istAt(
   int second = 0,
   int month = 11,
   int day = 30,
-}) => DateTime.utc(2026, month, day, hour, minute, second).subtract(
-  const Duration(hours: 5, minutes: 30),
-);
+}) => DateTime.utc(
+  2026,
+  month,
+  day,
+  hour,
+  minute,
+  second,
+).subtract(const Duration(hours: 5, minutes: 30));
 
 DateTime _ist(int day, int hour, int minute) => DateTime.utc(
   2026,
@@ -196,11 +202,8 @@ SleepPlan defaultSleepPlan() => const SleepPlan(
   bedtime: '22:45',
 );
 
-StepsDay defaultSteps() => const StepsDay(
-  dayKey: todayKey,
-  goal: 8000,
-  usualByNow: 6100,
-);
+StepsDay defaultSteps() =>
+    const StepsDay(dayKey: todayKey, goal: 8000, usualByNow: 6100);
 
 WeekSummary defaultWeek() => const WeekSummary(
   weekStart: '2026-11-30',
@@ -215,11 +218,7 @@ WeekSummary defaultWeek() => const WeekSummary(
       asleepAfter: '22:45',
     ),
   ],
-  lastWeek: WeekSummaryLastWeek(
-    steps: 61200,
-    activeMin: 380,
-    workouts: 5,
-  ),
+  lastWeek: WeekSummaryLastWeek(steps: 61200, activeMin: 380, workouts: 5),
 );
 
 YourNormal defaultNormal() => const YourNormal(
@@ -278,7 +277,6 @@ class MockSync extends Mock implements SyncOrchestratorService {}
 
 class MockCache extends Mock implements DailyBundleCacheStorage {}
 
-
 class MockWindDownReminder extends Mock implements WindDownReminderStorage {}
 
 class MockDailySteps extends Mock implements StepsService {}
@@ -294,6 +292,9 @@ class TodayFixture {
   DayMetric Function(String dayKey) metric = defaultDayMetric;
   SleepDay? sleep = defaultSleep();
   List<ActivityMetric> activities = defaultActivities();
+
+  /// The deleted-sleep list `GET /api/sleep/deleted` serves.
+  DeletedSleepList deleted = const DeletedSleepList(count: 0);
   YourNormal? normal = defaultNormal();
   DayNotes? notes = defaultNotes();
   StressDaySummary? stress = defaultStress();
@@ -393,6 +394,7 @@ class TodayFixture {
       }
       return sleep;
     });
+    when(() => sleepService.fetchDeleted()).thenAnswer((_) async => deleted);
     when(() => activitiesService.fetchDay(any())).thenAnswer((_) async {
       if (failing) {
         throw ApiException(type: failureType, path: '/api/activities');
@@ -438,9 +440,7 @@ class TodayFixture {
     });
     when(
       () => wearService.fetch(date: any(named: 'date')),
-    ).thenAnswer(
-      (_) async => wear ?? const WearSegmentsDay(dayKey: ''),
-    );
+    ).thenAnswer((_) async => wear ?? const WearSegmentsDay(dayKey: ''));
     when(
       () => band.batteryStatus,
     ).thenReturn(Rxn<StrapBatteryStatus>(batteryStatus));
@@ -451,13 +451,11 @@ class TodayFixture {
     });
     when(() => cache.write(any(), any())).thenAnswer((_) async {});
     when(() => cache.delete(any())).thenAnswer((_) async {});
-    when(() => sleepService.changes).thenAnswer(
-      (_) => sleepChanges?.stream ?? const Stream<String>.empty(),
-    );
-    when(() => band.bluetoothState()).thenAnswer((_) async => bluetooth!);
     when(
-      () => band.connectPhase,
-    ).thenReturn(Rxn<BandConnectPhase?>(null));
+      () => sleepService.changes,
+    ).thenAnswer((_) => sleepChanges?.stream ?? const Stream<String>.empty());
+    when(() => band.bluetoothState()).thenAnswer((_) async => bluetooth!);
+    when(() => band.connectPhase).thenReturn(Rxn<BandConnectPhase?>(null));
     when(
       () => band.bluetoothChanges,
     ).thenAnswer((_) => radio?.stream ?? const Stream<BandRadioState>.empty());
@@ -478,12 +476,8 @@ class TodayFixture {
       return plan ?? const SleepPlan();
     });
     when(() => reminder.enabled).thenReturn(reminderOn.obs);
-    when(
-      () => stepsService.fetchDay(any()),
-    ).thenAnswer((_) async => stepsDay!);
-    when(
-      () => weekService.fetchWeek(any()),
-    ).thenAnswer((_) async => week!);
+    when(() => stepsService.fetchDay(any())).thenAnswer((_) async => stepsDay!);
+    when(() => weekService.fetchWeek(any())).thenAnswer((_) async => week!);
     when(() => recorder.recording).thenReturn(Rxn(liveRecording));
     final glance = liveGlance;
     if (glance != null) Get.put<LiveGlanceController>(glance.controller);
@@ -566,9 +560,8 @@ const List<ReadinessBand> _openPencilBands = [
   ReadinessBand.good,
 ];
 
-int _openPencilDaysAfterStart(String dayKey, {String end = todayKey}) => dayKeyToDate(
-  dayKey,
-).difference(dayKeyToDate(shiftDayKey(end, -29))).inDays;
+int _openPencilDaysAfterStart(String dayKey, {String end = todayKey}) =>
+    dayKeyToDate(dayKey).difference(dayKeyToDate(shiftDayKey(end, -29))).inDays;
 
 ReadinessBand _openPencilBandFor(String dayKey, {String end = todayKey}) {
   final index = _openPencilDaysAfterStart(dayKey, end: end) - 1;
@@ -733,10 +726,7 @@ TodayFixture _openPencilFixture({
     ..battery = battery
     ..sleep = sleep
     ..activities = activities
-    ..notes = DayNotes(
-      dayKey: dayKey,
-      notes: {TodayController.noteSlot: note},
-    );
+    ..notes = DayNotes(dayKey: dayKey, notes: {TodayController.noteSlot: note});
   if (normal != null) fixture.normal = normal;
   fixture.metric = (key) {
     final offset = _openPencilDaysAfterStart(key, end: dayKey) - (29 - 6);
@@ -803,7 +793,22 @@ const List<double> _openPencilStressOff = [
 ];
 
 /// The moderate day's hourly means: the low zone, matching OpenPencil's bar heights.
-const List<double> _openPencilStressModerate = [7, 8, 6, 9, 12, 15, 11, 9, 13, 18, 14, 10, 8, 7];
+const List<double> _openPencilStressModerate = [
+  7,
+  8,
+  6,
+  9,
+  12,
+  15,
+  11,
+  9,
+  13,
+  18,
+  14,
+  10,
+  8,
+  7,
+];
 
 TodayFixture openPencilGoodMorning({
   int readiness = 84,
@@ -947,9 +952,11 @@ List<SleepStagePoint> _openPencilWakes(int count) => [
 
 /// The strap's low level and the offline phone: the good morning page under
 /// one banner, at the numbers OpenPencil's edge frames draw.
-TodayFixture openPencilBatteryLow() => openPencilGoodMorning(readiness: 78, battery: 15);
+TodayFixture openPencilBatteryLow() =>
+    openPencilGoodMorning(readiness: 78, battery: 15);
 
-TodayFixture openPencilOffline() => openPencilGoodMorning(readiness: 78)..offline = true;
+TodayFixture openPencilOffline() =>
+    openPencilGoodMorning(readiness: 78)..offline = true;
 
 /// The Evening edges at the same 21:35 clock: the day is still loading, its
 /// load failed, it has no data, or the phone is on its saved plan.
@@ -962,7 +969,8 @@ TodayFixture openPencilEveningFailedToLoad() => TodayFixture()
   ..failing = true
   ..stressFail = true;
 
-TodayFixture openPencilEveningNoData() => openPencilNoData()..now = istAt(21, 35);
+TodayFixture openPencilEveningNoData() =>
+    openPencilNoData()..now = istAt(21, 35);
 
 TodayFixture openPencilEveningOffline() => TodayFixture()
   ..now = istAt(21, 35)
@@ -1235,7 +1243,8 @@ TodayFixture openPencilNoSleep() => openPencilGoodMorning()
   );
 
 /// 10: the day has no workout at all.
-TodayFixture openPencilNoActivities() => openPencilGoodMorning()..activities = [];
+TodayFixture openPencilNoActivities() =>
+    openPencilGoodMorning()..activities = [];
 
 /// 11: two of the overnight readings are missing.
 TodayFixture openPencilPartialSignals() => _openPencilFixture(
@@ -1332,50 +1341,48 @@ TodayFixture openPencilStale() =>
       ..lastSyncedAt = fixedNow().subtract(const Duration(days: 2));
 
 /// 13: the page is showing Saturday 28 November.
-TodayFixture openPencilPastDay() =>
-    _openPencilFixture(
-        dayKey: savedKey,
-        readiness: 82,
-        verdict: Verdict.push,
-        hrv: 52,
-        rhr: 54,
-        temp: 0.1,
-        breath: 14.2,
-        spo2: 97,
-        loadHeights: const [9, 13, 8, 15, 11, 19, 10],
-        stress: 29,
-        stressHours: _openPencilStressCalm,
-        kcal: 2240,
-        battery: 84,
-        steps: 9880,
-        todayLoad: 10.8,
-        note: 'you today',
-        sleep: _openPencilSleep(
-          dayKey: savedKey,
-          startDay: 27,
-          startHour: 23,
-          startMinute: 10,
-          endHour: 6,
-          endMinute: 30,
-          score: 81,
-          total: 440,
-          light: 231,
-          rem: 112,
-          deep: 97,
-          wake: 26,
-        ),
-        activities: [
-          _openPencilActivity(
-            name: 'Running',
-            hour: 7,
-            minute: 40,
-            minutes: 39,
-            metres: 6000,
-          ),
-          _openPencilActivity(name: 'Walking', hour: 18, minute: 30, minutes: 24),
-        ],
-      )
-      ..initialDayKey = savedKey;
+TodayFixture openPencilPastDay() => _openPencilFixture(
+  dayKey: savedKey,
+  readiness: 82,
+  verdict: Verdict.push,
+  hrv: 52,
+  rhr: 54,
+  temp: 0.1,
+  breath: 14.2,
+  spo2: 97,
+  loadHeights: const [9, 13, 8, 15, 11, 19, 10],
+  stress: 29,
+  stressHours: _openPencilStressCalm,
+  kcal: 2240,
+  battery: 84,
+  steps: 9880,
+  todayLoad: 10.8,
+  note: 'you today',
+  sleep: _openPencilSleep(
+    dayKey: savedKey,
+    startDay: 27,
+    startHour: 23,
+    startMinute: 10,
+    endHour: 6,
+    endMinute: 30,
+    score: 81,
+    total: 440,
+    light: 231,
+    rem: 112,
+    deep: 97,
+    wake: 26,
+  ),
+  activities: [
+    _openPencilActivity(
+      name: 'Running',
+      hour: 7,
+      minute: 40,
+      minutes: 39,
+      metres: 6000,
+    ),
+    _openPencilActivity(name: 'Walking', hour: 18, minute: 30, minutes: 24),
+  ],
+)..initialDayKey = savedKey;
 
 /// 14: the calendar sheet over the first of December.
 TodayFixture openPencilCalendarSheet() {
@@ -1434,7 +1441,8 @@ TodayFixture openPencilCalendarSheet() {
 }
 
 /// 15: the sync asked for Bluetooth and the phone's radio is off.
-TodayFixture openPencilBluetoothOff() => openPencilGoodMorning()..bluetoothPrompt = true;
+TodayFixture openPencilBluetoothOff() =>
+    openPencilGoodMorning()..bluetoothPrompt = true;
 
 /// 16: the vitals card is still waiting on its own request.
 TodayFixture openPencilBodyLoading() =>

@@ -39,7 +39,7 @@ class MorningSummaryView extends GetView<MorningSummaryController> {
               const TdBackBar(title: MorningSummaryCopy.title),
               _Hero(controller: controller, state: state),
               _PlanCard(controller: controller),
-              _BuzzCard(controller: controller),
+              if (controller.hasAlarm) _BuzzCard(controller: controller),
               _StreakRow(nights: controller.weekNights),
               if (controller.note != null) TdHandNote(controller.note!),
               const Spacer(),

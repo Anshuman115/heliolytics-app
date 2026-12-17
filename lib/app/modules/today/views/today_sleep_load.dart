@@ -21,9 +21,18 @@ class TodaySleepLoad extends StatelessWidget {
     this.dimmed = false,
     this.showSleep = true,
     this.showLoad = true,
+    required this.onOpenSleep,
+    required this.onOpenLoad,
   });
 
   final TodayController controller;
+
+  /// Opens the page behind the sleep half: the night, or the deleted-sleep
+  /// list when the night was deleted.
+  final VoidCallback onOpenSleep;
+
+  /// Opens the page behind the load half: Steps.
+  final VoidCallback onOpenLoad;
 
   /// Draws the pair for a day the page cannot vouch for: the numbers keep
   /// their place and lose their ink.
@@ -43,20 +52,29 @@ class TodaySleepLoad extends StatelessWidget {
       children: [
         if (showSleep)
           Expanded(
-            child: _SleepCard(
-              session: controller.mainSleep,
-              score: controller.sleepScore,
-              dimmed: dimmed,
-              tonight: controller.nightAhead,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onOpenSleep,
+              child: _SleepCard(
+                session: controller.mainSleep,
+                score: controller.sleepScore,
+                dimmed: dimmed,
+                tonight: controller.nightAhead,
+                deleted: controller.sleepDeleted,
+              ),
             ),
           ),
         if (showLoad)
           Expanded(
-            child: _LoadCard(
-              bars: controller.loadBars,
-              value: controller.trainingLoad,
-              steps: controller.steps,
-              dimmed: dimmed,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onOpenLoad,
+              child: _LoadCard(
+                bars: controller.loadBars,
+                value: controller.trainingLoad,
+                steps: controller.steps,
+                dimmed: dimmed,
+              ),
             ),
           ),
       ],
@@ -70,6 +88,7 @@ class _SleepCard extends StatelessWidget {
     required this.score,
     required this.dimmed,
     required this.tonight,
+    required this.deleted,
   });
 
   static const double _height = TdSize.sp64 + TdSize.sp40 + TdSize.sp6;
@@ -77,6 +96,9 @@ class _SleepCard extends StatelessWidget {
   final SleepSession? session;
   final int? score;
   final bool dimmed;
+
+  /// The night has no main session because the user deleted it.
+  final bool deleted;
 
   /// Today before the waking window: the night is still going, so the card
   /// must not claim the strap was off.
@@ -122,16 +144,24 @@ class _SleepCard extends StatelessWidget {
             ],
           ),
         ),
-        Text(
-          night == null
-              ? (tonight ? TodayCopy.sleepNotYet : TodayCopy.notWorn)
-              : TodayCopy.sleepDuration(night.totalMins),
-          style: todaySans(
-            size: TdSize.fsH3,
-            weight: TdWeight.fwBold,
-            color: dimmed ? td.dim : td.ink,
-            letterSpacing: -0.6,
-            height: 1,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            night == null
+                ? (deleted
+                      ? TodayCopy.sleepDeleted
+                      : tonight
+                      ? TodayCopy.sleepNotYet
+                      : TodayCopy.notWorn)
+                : TodayCopy.sleepDuration(night.totalMins),
+            style: todaySans(
+              size: TdSize.fsH3,
+              weight: TdWeight.fwBold,
+              color: dimmed ? td.dim : td.ink,
+              letterSpacing: -0.6,
+              height: 1,
+            ),
           ),
         ),
         if (night != null)
@@ -154,7 +184,11 @@ class _SleepCard extends StatelessWidget {
           ),
         Text(
           night == null
-              ? (tonight ? TodayCopy.sleepAfterWake : TodayCopy.noSession)
+              ? (deleted
+                    ? TodayCopy.sleepDeletedNote
+                    : tonight
+                    ? TodayCopy.sleepAfterWake
+                    : TodayCopy.noSession)
               : '${formatChartTime(night.startedAt)}'
                     '${TodayCopy.range}'
                     '${formatChartTime(night.endedAt)}',

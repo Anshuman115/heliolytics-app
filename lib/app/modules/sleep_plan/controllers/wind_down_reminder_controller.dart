@@ -69,9 +69,6 @@ class WindDownReminderController extends GetxController {
   /// The leads the screen draws, in minutes before lights out.
   static const List<int> _leadOptionsMin = [15, 30, 45, 60];
 
-  /// The lead the screen draws before the plan carries one.
-  static const int defaultLeadMin = 45;
-
   final SleepService _sleep;
   final NotesService _notes;
   final WindDownReminderStorage _settings;
@@ -92,7 +89,8 @@ class WindDownReminderController extends GetxController {
   final RxBool notificationsGranted = true.obs;
 
   final RxBool patternSheetOpen = false.obs;
-  final Rx<WindDownPattern> draftPattern = WindDownReminderStorage.defaultPattern.obs;
+  final Rx<WindDownPattern> draftPattern =
+      WindDownReminderStorage.defaultPattern.obs;
 
   /// True after the pattern save landed, until the next change.
   final RxBool saved = false.obs;
@@ -141,7 +139,8 @@ class WindDownReminderController extends GetxController {
   RxBool get enabled => _settings.enabled;
 
   /// The reminder's lead before lights out, in minutes, from the sleep plan.
-  int get leadMin => plan.value?.windDownLeadMin ?? defaultLeadMin;
+  int get leadMin =>
+      plan.value?.effectiveWindDownLeadMin ?? SleepPlan.defaultWindDownLeadMin;
 
   /// The leads the segmented control draws.
   List<int> get leadOptionsMin => _leadOptionsMin;
@@ -175,9 +174,7 @@ class WindDownReminderController extends GetxController {
 
   /// The clock time the reminder fires: lights out minus the lead.
   int? get buzzAtMin {
-    final bed = plan.value?.bedtimeMin;
-    if (bed == null) return null;
-    return (bed - leadMin) % (24 * 60);
+    return plan.value?.windDownMin;
   }
 
   String? get buzzAt {
@@ -280,11 +277,8 @@ class WindDownReminderController extends GetxController {
     try {
       await _band.withLink(
         BandSessionOp.motorProof,
-        (link) => _patterns.buzz(
-          link,
-          slot: VibrationSlot.appAlerts,
-          pattern: buzz,
-        ),
+        (link) =>
+            _patterns.buzz(link, slot: VibrationSlot.appAlerts, pattern: buzz),
       );
     } catch (error) {
       AppLogger.instance.log(

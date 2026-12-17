@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/day_key.dart';
@@ -71,6 +72,8 @@ class CheckInController extends GetxController {
   final RxBool editing = false.obs;
 
   StreamSubscription<bool>? _offline;
+  StreamSubscription<void>? _regained;
+  bool _sending = false;
 
   @override
   void onInit() {
@@ -79,11 +82,20 @@ class CheckInController extends GetxController {
     _offline = _connectivity.offline.listen((offline) {
       if (!offline) unawaited(sendPending());
     });
+    _regained = _connectivity.connectionRegained.listen(
+      (_) => unawaited(sendPending()),
+      onError: (Object error) => AppLogger.instance.log(
+        'Today check-in connectivity failed',
+        tag: 'today',
+        error: error,
+      ),
+    );
   }
 
   @override
   void onClose() {
     unawaited(_offline?.cancel());
+    unawaited(_regained?.cancel());
     super.onClose();
   }
 
@@ -97,7 +109,8 @@ class CheckInController extends GetxController {
   bool get isDimmed {
     final at = answeredAt;
     if (at == null || editing.value) return false;
-    return _now().difference(at) >= const Duration(minutes: dimAfterAnsweredMin);
+    return _now().difference(at) >=
+        const Duration(minutes: dimAfterAnsweredMin);
   }
 
   /// The state OpenPencil names, strongest first: saving, save failed, queued,
@@ -126,7 +139,7 @@ class CheckInController extends GetxController {
     }
     try {
       checkIn.value = await _service.fetchDay(_dayKey);
-      if (owed && (checkIn.value?.isScored ?? false)) {
+      if (owed && checkIn.value?.score == pending.score) {
         // The server already has it, so the phone no longer owes it.
         queued.value = false;
         await _pending.clear();
@@ -149,7 +162,9 @@ class CheckInController extends GetxController {
       );
     }
     loading.value = false;
-    if (queued.value && !_connectivity.offline.value) await sendPending();
+    // The read above refreshed the saved-copy flag: a copy served from the
+    // phone means the server is out of reach, so the send waits.
+    if (!_connectivity.offline.value) await sendPending();
   }
 
   /// Marks [value] on the Feel scale and stores it.
@@ -190,28 +205,58 @@ class CheckInController extends GetxController {
     unawaited(_save(value));
   }
 
-  /// Sends the answer the phone kept, once the connection is back.
+  /// Sends the answer the phone kept. An answer given on an earlier day goes
+  /// to that day, not to the card's. The phone drops it only once the server
+  /// has stored it or refused it.
   Future<void> sendPending() async {
-    if (saving.value || _connectivity.offline.value) return;
-    final pending = await _pending.read();
-    if (pending == null || pending.dayKey != _dayKey) return;
-    queued.value = false;
-    selected.value = pending.score;
-    await _save(pending.score);
+    if (saving.value || _sending) return;
+    _sending = true;
+    try {
+      final pending = await _pending.read();
+      if (pending == null) return;
+      if (pending.dayKey == _dayKey) {
+        selected.value = pending.score;
+        await _save(pending.score);
+      } else {
+        await _sendEarlier(pending);
+      }
+    } finally {
+      _sending = false;
+    }
+  }
+
+  /// Sends an answer kept from an earlier day, with no card state: that day's
+  /// card is gone.
+  Future<void> _sendEarlier(({String dayKey, int score}) pending) async {
+    try {
+      await _service.save(pending.dayKey, pending.score);
+      await _clearIfKept(pending.dayKey, pending.score);
+    } on ApiException catch (error) {
+      if (_isRefusal(error)) await _clearIfKept(pending.dayKey, pending.score);
+      _logSaveFailed(error);
+    } catch (error) {
+      _logSaveFailed(error);
+    }
+  }
+
+  /// Clears the kept answer unless a newer one replaced it meanwhile.
+  Future<void> _clearIfKept(String dayKey, int score) async {
+    final kept = await _pending.read();
+    if (kept != null && kept.dayKey == dayKey && kept.score == score) {
+      await _pending.clear();
+    }
   }
 
   Future<void> _save(int value) async {
     if (saving.value) return;
     selected.value = value;
-    if (_connectivity.offline.value) {
-      await _pending.save(_dayKey, value);
-      queued.value = true;
-      saveFailed.value = false;
-      return;
-    }
     saving.value = true;
     saveFailed.value = false;
     try {
+      if (await _connectivity.hasNoConnection()) {
+        await _keep(value);
+        return;
+      }
       await _service.save(_dayKey, value);
       checkIn.value = CheckIn(
         dayKey: _dayKey,
@@ -219,16 +264,69 @@ class CheckInController extends GetxController {
         answeredAt: _now(),
       );
       queued.value = false;
-      await _pending.clear();
+      await _clearIfOwn();
+    } on DioException catch (error) {
+      if (_isConnectionFailure(error)) {
+        await _keep(value);
+      } else {
+        _logSaveFailed(error);
+        saveFailed.value = true;
+      }
+    } on ApiException catch (error) {
+      if (_isRefusal(error)) {
+        queued.value = false;
+        await _clearIfOwn();
+      }
+      _logSaveFailed(error);
+      saveFailed.value = true;
     } catch (error) {
-      AppLogger.instance.log(
-        'Today check-in save failed',
-        tag: 'today',
-        error: error,
-      );
+      _logSaveFailed(error);
       saveFailed.value = true;
     } finally {
       saving.value = false;
     }
   }
+
+  /// Keeps [value] on the phone for this card's day and draws the queued card.
+  Future<void> _keep(int value) async {
+    await _pending.save(_dayKey, value);
+    queued.value = true;
+    saveFailed.value = false;
+  }
+
+  /// Clears the kept answer when it is this day's; an earlier day's answer
+  /// still waits for its own send.
+  Future<void> _clearIfOwn() async {
+    final kept = await _pending.read();
+    if (kept != null && kept.dayKey == _dayKey) await _pending.clear();
+  }
+
+  /// A failure with no reply from the server: the answer was not refused, so
+  /// it waits for the connection.
+  static bool _isConnectionFailure(DioException error) {
+    if (error.response != null) return false;
+    return switch (error.type) {
+      DioExceptionType.connectionError ||
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout => true,
+      _ => false,
+    };
+  }
+
+  /// The server answered that this answer can never be stored: a 4xx about
+  /// the request itself. A refused key, a rate limit or a route the server
+  /// does not serve yet may pass, so those keep the answer.
+  static bool _isRefusal(ApiException error) {
+    final status = error.statusCode;
+    if (status == null || status < 400 || status >= 500) return false;
+    if (error.isUnservedRoute) return false;
+    return status != 401 && status != 403 && status != 408 && status != 429;
+  }
+
+  static void _logSaveFailed(Object error) => AppLogger.instance.log(
+    'Today check-in save failed',
+    tag: 'today',
+    error: error,
+  );
 }

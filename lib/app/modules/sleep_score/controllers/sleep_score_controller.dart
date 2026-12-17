@@ -13,9 +13,16 @@ import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 
 /// The What shaped the score states OpenPencil draws, in priority order: the read
-/// in flight, a failed read, a night with no score, one factor opened, and
-/// the night's factors.
-enum SleepScorePageState { loading, failed, noScore, detail, rated }
+/// in flight, a failed read, a night with no score, a trimmed night the server
+/// left unscored, one factor opened, and the night's factors.
+enum SleepScorePageState {
+  loading,
+  failed,
+  noScore,
+  editedNoScore,
+  detail,
+  rated,
+}
 
 /// Sleep › What shaped the score: the night's score and band, the factors
 /// that made it, the awake scale behind the staying asleep rating, and the
@@ -52,6 +59,11 @@ class SleepScoreController extends GetxController {
   final Rxn<SleepDay> day = Rxn<SleepDay>();
   final Rxn<DayNotes> dayNotes = Rxn<DayNotes>();
 
+  /// True when the night exists and its times were trimmed. The server nulls
+  /// the score of a trimmed night, so this tells that apart from a night the
+  /// strap never recorded.
+  final RxBool edited = false.obs;
+
   /// The factor the detail view shows.
   final RxnString detailKey = RxnString();
 
@@ -86,7 +98,11 @@ class SleepScoreController extends GetxController {
       case LoadStatus.ready:
         break;
     }
-    if (!(score.value?.hasScore ?? false)) return SleepScorePageState.noScore;
+    if (!(score.value?.hasScore ?? false)) {
+      return edited.value
+          ? SleepScorePageState.editedNoScore
+          : SleepScorePageState.noScore;
+    }
     if (detailFactor != null) return SleepScorePageState.detail;
     return SleepScorePageState.rated;
   }
@@ -135,7 +151,9 @@ class SleepScoreController extends GetxController {
     SleepScorePageState.rated => dayNotes.value?.text(ratedNoteSlot),
     SleepScorePageState.detail => dayNotes.value?.text(detailNoteSlot),
     SleepScorePageState.noScore => dayNotes.value?.text(noScoreNoteSlot),
-    SleepScorePageState.loading || SleepScorePageState.failed => null,
+    SleepScorePageState.loading ||
+    SleepScorePageState.failed ||
+    SleepScorePageState.editedNoScore => null,
   };
 
   /// Reads the score and the day in parallel, plus the day's notes. Only the
@@ -148,9 +166,11 @@ class SleepScoreController extends GetxController {
     status.value = LoadStatus.loading;
     score.value = null;
     day.value = null;
+    edited.value = false;
     detailKey.value = null;
     final notesFuture = _readNotes(generation);
-    await Future.wait([_readScore(generation), _readDay(generation)]);
+    final dayFuture = _readDay(generation);
+    await Future.wait([_readScore(generation, dayFuture), dayFuture]);
     await notesFuture;
   }
 
@@ -163,10 +183,15 @@ class SleepScoreController extends GetxController {
 
   void closeDetail() => detailKey.value = null;
 
-  Future<void> _readScore(int generation) async {
+  Future<void> _readScore(int generation, Future<void> dayRead) async {
     try {
       final read = await _sleep.fetchScore(dayKey);
       if (generation != _generation) return;
+      // A scoreless night is told from a trimmed one before the page leaves
+      // loading, so the no-score frame never flashes first.
+      final trimmed = read.hasScore ? false : await _readEdited(dayRead);
+      if (generation != _generation) return;
+      edited.value = trimmed;
       score.value = read;
       status.value = LoadStatus.ready;
     } on ApiException {
@@ -180,6 +205,24 @@ class SleepScoreController extends GetxController {
         error: error,
       );
       status.value = LoadStatus.failed;
+    }
+  }
+
+  /// Whether the night's main session was trimmed, read from its own times.
+  /// A night with no session, or a failed read, is not edited.
+  Future<bool> _readEdited(Future<void> dayRead) async {
+    await dayRead;
+    final id = sessionId;
+    if (id == null) return false;
+    try {
+      return (await _sleep.fetchTimes(id)).edited;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Sleep score times failed',
+        tag: 'sleep_score',
+        error: error,
+      );
+      return false;
     }
   }
 

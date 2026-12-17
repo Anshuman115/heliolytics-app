@@ -240,7 +240,7 @@ void main() {
 
       final summary = await _service(
         mocked.dio,
-      ).recoveryYear(now: DateTime.utc(2026, 11, 30, 12));
+      ).metricYear('readiness', now: DateTime.utc(2026, 11, 30, 12));
 
       expect(summary.today, 78);
       expect(summary.trend.fromDayKey, '2025-12-01');
@@ -251,6 +251,37 @@ void main() {
       expect(summary.trend.maxAverage, 66);
       expect(summary.trend.counts.good, 28);
       expect(summary.trend.counts.low, 5);
+    });
+
+    test('a metric year reads its own route and today value', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(
+        '$_baseUrl/api/metrics/hrv/trend?range=year',
+        (server) => server.reply(200, {
+          'metricId': 'hrv',
+          'range': 'year',
+          'from': '2025-12-01',
+          'to': '2026-11-30',
+          'points': [
+            {'weekStart': '2026-11-24', 'avg': 48, 'daysWithData': 7},
+          ],
+          'counts': {'good': 0, 'fair': 0, 'low': 0},
+        }),
+      );
+      mocked.adapter.onGet(
+        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+        (server) => server.reply(200, {
+          'days': [_dailyDay(_dayKey, readiness: 78, band: 'good', hrv: 52.4)],
+        }),
+      );
+
+      final summary = await _service(
+        mocked.dio,
+      ).metricYear('hrv', now: DateTime.utc(2026, 11, 30, 12));
+
+      expect(summary.trend.metricId, 'hrv');
+      expect(summary.trend.average, 48);
+      expect(summary.today, 52);
     });
 
     test('an unscored today stays null beside the trend', () async {
@@ -275,7 +306,7 @@ void main() {
 
       final summary = await _service(
         mocked.dio,
-      ).recoveryYear(now: DateTime.utc(2026, 11, 30, 12));
+      ).metricYear('readiness', now: DateTime.utc(2026, 11, 30, 12));
 
       expect(summary.today, isNull);
       expect(summary.trend.totalWeeks, 0);

@@ -59,26 +59,24 @@ void main() {
         expect(find.text('Upload now'), findsNothing);
       });
 
-      testWidgets(
-        'empty draws the caught up hero, the week and both switches',
-        (tester) async {
-          await _pump(tester, UploadQueueFixture(), mode: mode);
+      testWidgets('empty draws the caught up hero and both switches', (
+        tester,
+      ) async {
+        await _pump(tester, UploadQueueFixture(), mode: mode);
 
-          expect(find.text('0'), findsOneWidget);
-          expect(find.text('nights'), findsOneWidget);
-          expect(find.text('waiting'), findsOneWidget);
-          expect(find.text('All uploaded'), findsOneWidget);
-          expect(find.text('LAST 7 NIGHTS'), findsOneWidget);
-          expect(find.text('All sent'), findsOneWidget);
-          expect(find.text('Wi-Fi only'), findsOneWidget);
-          expect(find.text('Saves mobile data'), findsOneWidget);
-          expect(find.text('Upload after sync'), findsOneWidget);
-          expect(find.text('Sends each night'), findsOneWidget);
-          expect(find.text('all caught up'), findsOneWidget);
-          expect(find.byType(TdToggle), findsNWidgets(2));
-          expect(find.text('Upload now'), findsNothing);
-        },
-      );
+        expect(find.text('0'), findsOneWidget);
+        expect(find.text('nights'), findsOneWidget);
+        expect(find.text('waiting'), findsOneWidget);
+        expect(find.text('All uploaded'), findsOneWidget);
+        expect(find.text('LAST 7 NIGHTS'), findsNothing);
+        expect(find.text('Wi-Fi only'), findsOneWidget);
+        expect(find.text('Saves mobile data'), findsOneWidget);
+        expect(find.text('Upload after sync'), findsOneWidget);
+        expect(find.text('Sends each night'), findsOneWidget);
+        expect(find.text('all caught up'), findsOneWidget);
+        expect(find.byType(TdToggle), findsNWidgets(2));
+        expect(find.text('Upload now'), findsNothing);
+      });
 
       testWidgets('three waiting draws the nights, the button and the switch', (
         tester,
@@ -93,7 +91,8 @@ void main() {
         expect(find.text('Sun 29 Nov'), findsOneWidget);
         expect(find.text('Sat 28 Nov'), findsOneWidget);
         expect(find.text('Fri 27 Nov'), findsOneWidget);
-        expect(find.text('Sleep \u00b7 HR \u00b7 steps'), findsNWidgets(3));
+        expect(find.text('Sleep \u00b7 HR \u00b7 steps'), findsNothing);
+        expect(find.text('LAST 7 NIGHTS'), findsNothing);
         expect(find.text('1.8 MB'), findsOneWidget);
         expect(find.text('2.1 MB'), findsOneWidget);
         expect(find.text('1.4 MB'), findsOneWidget);
@@ -104,7 +103,7 @@ void main() {
         expect(find.text('safe on phone'), findsOneWidget);
       });
 
-      testWidgets('uploading draws the sent, sending and waiting nights', (
+      testWidgets('uploading draws the sending and waiting parts', (
         tester,
       ) async {
         await _pump(
@@ -117,11 +116,13 @@ void main() {
         expect(find.text('left'), findsOneWidget);
         expect(find.text('Uploading'), findsOneWidget);
         expect(find.text('3.4 of 5.3 MB'), findsOneWidget);
-        expect(find.text('Sent'), findsOneWidget);
-        expect(find.text('Sending \u00b7 2.0 of 2.1 MB'), findsOneWidget);
-        expect(find.text('95%'), findsOneWidget);
+        expect(find.text('Sat 28 Nov'), findsOneWidget);
+        expect(find.text('Sun 29 Nov'), findsOneWidget);
+        expect(find.text('Sending'), findsOneWidget);
         expect(find.text('Waiting'), findsOneWidget);
-        expect(find.byType(TdDot), findsNWidgets(10));
+        expect(find.text('1.1 MB'), findsOneWidget);
+        expect(find.text('0.8 MB'), findsOneWidget);
+        expect(find.byType(TdDot), findsNothing);
         expect(find.text('almost there'), findsOneWidget);
         expect(find.text('Upload now'), findsNothing);
         expect(find.byType(TdToggle), findsNothing);
@@ -146,7 +147,7 @@ void main() {
         expect(find.text('almost there'), findsNothing);
       });
 
-      testWidgets('failed draws the banner, the failed night and the retry', (
+      testWidgets('failed draws the banner, the parts and the retry', (
         tester,
       ) async {
         await _pump(
@@ -160,7 +161,6 @@ void main() {
         expect(find.text('1 failed'), findsOneWidget);
         expect(find.text('5.3 MB kept'), findsOneWidget);
         expect(find.text('Couldn\u2019t send'), findsNothing);
-        expect(find.text('Sleep \u00b7 HR \u00b7 steps'), findsNWidgets(3));
         expect(find.text('Retry'), findsOneWidget);
         expect(find.text('Retry upload'), findsOneWidget);
         expect(find.text('nothing is lost'), findsOneWidget);
@@ -214,7 +214,7 @@ void main() {
         expect(find.text('3 nights uploaded'), findsOneWidget);
         expect(find.text('Just now'), findsOneWidget);
         expect(find.text('All uploaded'), findsOneWidget);
-        expect(find.text('LAST 7 NIGHTS'), findsOneWidget);
+        expect(find.text('LAST 7 NIGHTS'), findsNothing);
         expect(find.byType(TdToggle), findsNothing);
         expect(find.text('all caught up'), findsNothing);
       });
@@ -243,41 +243,61 @@ void main() {
     expect(find.text('Oldest Fri 27'), findsNothing);
   });
 
-  testWidgets('without fixtures the page still shows pending upload values', (
+  testWidgets('one waiting part reads 1 night and lists only that part', (
     tester,
   ) async {
-    final fixture = UploadQueueFixture(
-      summary: waiting,
-      fixturesAvailable: false,
+    final summary = PendingUploadSummary(
+      parts: 1,
+      items: [
+        PendingPartSummary(
+          bytes: 100000,
+          savedAt: DateTime.utc(2026, 12, 17, 6),
+        ),
+      ],
+      bytes: 100000,
+      totalBytes: 100000,
+      oldestAt: DateTime.utc(2026, 12, 17, 6),
     );
-    await _pump(tester, fixture);
+    await _pump(tester, UploadQueueFixture(summary: summary));
 
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text('5.3 MB on phone'), findsOneWidget);
-    expect(find.text('Oldest Fri 27'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('night'), findsOneWidget);
+    expect(find.text('nights'), findsNothing);
+    expect(find.text('waiting'), findsOneWidget);
+    expect(find.text('0.1 MB on phone'), findsOneWidget);
+    expect(find.text('Oldest Thu 17'), findsOneWidget);
+    expect(find.text('Thu 17 Dec'), findsOneWidget);
+    expect(find.text('0.1 MB'), findsOneWidget);
     expect(find.text('Sun 29 Nov'), findsNothing);
+    expect(find.text('Sleep \u00b7 HR \u00b7 steps'), findsNothing);
     expect(find.text('LAST 7 NIGHTS'), findsNothing);
-    expect(find.text('Upload now'), findsOneWidget);
+  });
+
+  testWidgets('a part saved without a time is labelled Saved upload', (
+    tester,
+  ) async {
+    final summary = PendingUploadSummary(
+      parts: 1,
+      items: const [PendingPartSummary(bytes: 100000)],
+      bytes: 100000,
+      totalBytes: 100000,
+    );
+    await _pump(tester, UploadQueueFixture(summary: summary));
+
+    expect(find.text('Saved upload'), findsOneWidget);
+    expect(find.text('0.1 MB'), findsOneWidget);
+  });
+
+  testWidgets('Upload now sends the waiting upload through the retry', (
+    tester,
+  ) async {
+    final fixture = UploadQueueFixture(summary: waiting);
+    await _pump(tester, fixture);
 
     await tester.tap(find.text('Upload now'));
     await tester.pump();
+
     expect(fixture.retries, 1);
-  });
-
-  testWidgets('a failed upload without fixtures names the pending count', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      UploadQueueFixture(
-        summary: waiting,
-        run: failedRun,
-        fixturesAvailable: false,
-      ),
-    );
-
-    expect(find.text('Cloud rejected \u00b7 1 of 3'), findsOneWidget);
-    expect(find.text('Sun 29 Nov'), findsNothing);
   });
 
   group('taps', () {

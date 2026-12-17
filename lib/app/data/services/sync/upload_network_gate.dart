@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/services/storage/upload_preferences_storage.dart';
+
+/// How the phone reaches the internet right now.
+enum UploadConnection { wifi, mobile }
 
 /// Why an upload is held on the phone instead of sent.
 enum UploadHold {
@@ -50,15 +52,28 @@ class UploadNetworkGate extends GetxService {
   @override
   void onInit() {
     super.onInit();
-    _subscription = _changes.listen(
-      (results) => connection.value = _kind(results),
-    );
+    _subscription = _changes.listen(_apply);
+  }
+
+  /// True when the phone reported no connection at all at the last read.
+  bool get offline => _offline;
+  bool _offline = false;
+
+  void _apply(List<ConnectivityResult> results) {
+    connection.value = _kind(results);
+    _offline = results.every((r) => r == ConnectivityResult.none);
   }
 
   /// Reads the connection again and returns it.
   Future<UploadConnection?> refresh() async {
-    connection.value = _kind(await _check());
+    _apply(await _check());
     return connection.value;
+  }
+
+  /// Reads the connection again; true when the phone has none at all.
+  Future<bool> isOffline() async {
+    await refresh();
+    return _offline;
   }
 
   /// True while Wi-Fi only is on and the phone is on mobile data. This is

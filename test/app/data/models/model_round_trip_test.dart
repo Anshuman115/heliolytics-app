@@ -450,6 +450,21 @@ void main() {
     expect(SleepPlan.fromJson(const {}).windDownTime, isNull);
   });
 
+  test('SleepPlan counts the default lead while none is saved', () {
+    final plan = SleepPlan.fromJson({'bedtime': '23:15'});
+    expect(plan.windDownLeadMin, isNull);
+    expect(plan.effectiveWindDownLeadMin, SleepPlan.defaultWindDownLeadMin);
+    expect(plan.windDownTime, '22:30');
+    expect(plan.windDownMin, 22 * 60 + 30);
+
+    final saved = SleepPlan.fromJson({
+      'windDownLeadMin': 15,
+      'bedtime': '23:15',
+    });
+    expect(saved.effectiveWindDownLeadMin, 15);
+    expect(saved.windDownTime, '23:00');
+  });
+
   test('SleepPlanNights is learning until every night is worn', () {
     expect(const SleepPlanNights(n: 9, of: 14).isLearning, isTrue);
     expect(const SleepPlanNights(n: 14, of: 14).isLearning, isFalse);

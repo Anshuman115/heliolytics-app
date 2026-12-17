@@ -7,11 +7,8 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
-import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
-import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/sync/pending_upload.dart';
-import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
@@ -29,52 +26,47 @@ enum UploadQueueState {
   wifiOnly,
 }
 
-/// Where one night is in the send.
-enum UploadNightStatus { waiting, sending, sent }
+/// Where one waiting part is in the send.
+enum UploadNightStatus { waiting, sending }
 
-/// One night row: its size and, while it is being sent, how much is across.
+/// One row: a waiting part, its size and the IST day of when it was frozen
+/// on the phone. The part does not know its kinds of data, so none are shown.
 class UploadNightRow {
   const UploadNightRow({
-    required this.night,
+    required this.dayKey,
+    required this.bytes,
     required this.status,
-    this.sentBytes = 0,
   });
 
-  final UploadQueueNight night;
+  /// The IST day key, `YYYY-MM-DD`; null when the saved part carries no time.
+  final String? dayKey;
+
+  /// The size of the part in bytes.
+  final int bytes;
+
   final UploadNightStatus status;
-
-  /// The bytes of this night already confirmed; 0 unless it is sending.
-  final int sentBytes;
-
-  /// How far a sending night is, 0 to 100.
-  int get percent => night.bytes == 0
-      ? 0
-      : (sentBytes * 100 / night.bytes).round().clamp(0, 100).toInt();
 }
 
 /// One dot in the hero.
 enum UploadHeroDot { sent, active, waiting, empty }
 
-/// Strap › Upload queue: the nights waiting on the phone, the send that is
-/// running, and what stopped it.
+/// Strap › Upload queue: what waits on the phone, the send that is running,
+/// and what stopped it.
 ///
-/// What the phone holds comes from [SyncOrchestratorService]: whether an
-/// upload waits, its bytes, how much of the send the server confirmed, the
-/// run's phase and failure, and the retry. [ConnectivityState] says offline.
-/// The nights behind the bytes and the last nights are not held by the phone
-/// and come from [StrapUploadQueueService]. The two upload choices are saved
-/// by [UploadPreferencesStorage] and the connection comes from
+/// Everything comes from what the phone holds. [SyncOrchestratorService]
+/// gives whether an upload waits, its parts (size and when each was frozen),
+/// how much of the send the server confirmed, the run's phase and failure,
+/// and the retry. [ConnectivityState] says offline. The two upload choices
+/// are saved by [UploadPreferencesStorage] and the connection comes from
 /// [UploadNetworkGate], which is also what holds the sync's upload. The page
 /// never starts an upload when it loads.
 class UploadQueueController extends GetxController {
   UploadQueueController({
     required SyncOrchestratorService sync,
-    required StrapUploadQueueService queue,
     required ConnectivityState connectivity,
     required UploadPreferencesStorage preferences,
     required UploadNetworkGate network,
   }) : _sync = sync,
-       _queue = queue,
        _connectivity = connectivity,
        _preferences = preferences,
        _network = network;
@@ -88,7 +80,6 @@ class UploadQueueController extends GetxController {
   static const int heroDotCount = 3;
 
   final SyncOrchestratorService _sync;
-  final StrapUploadQueueService _queue;
   final ConnectivityState _connectivity;
   final UploadPreferencesStorage _preferences;
   final UploadNetworkGate _network;
@@ -96,18 +87,13 @@ class UploadQueueController extends GetxController {
   /// The first read's state; the rest of the page follows the sync service.
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
 
-  /// The nights, which the phone does not hold; null before the read and when
-  /// the build serves no fixtures.
-  final Rxn<StrapUploadQueue> extras = Rxn<StrapUploadQueue>();
-
-  /// How many nights the last upload started here sent; null until one lands
+  /// How many parts the last upload started here sent; null until one lands
   /// and again after [dismissSent].
   final RxnInt sentNights = RxnInt();
 
   /// True while an upload started here runs.
   final RxBool sending = false.obs;
 
-  int _generation = 0;
   Future<void>? _sendInFlight;
 
   @override
@@ -116,30 +102,12 @@ class UploadQueueController extends GetxController {
     unawaited(load());
   }
 
-  /// Reads the saved upload and the facts the phone does not hold. This only
-  /// reads; it never sends anything. Each call is a new read; an older reply
-  /// never replaces a newer one. A build that serves no fixtures, or a
-  /// fixture that cannot be read, leaves [extras] null and the page shows
-  /// only what the sync service holds.
+  /// Reads the saved upload and the connection. This only reads; it never
+  /// sends anything.
   Future<void> load() async {
-    final generation = ++_generation;
     status.value = LoadStatus.loading;
     await _sync.restorePending();
     await _readConnection();
-    StrapUploadQueue? read;
-    try {
-      read = await _queue.fetch();
-    } on CapabilityUnavailable {
-      read = null;
-    } catch (error) {
-      AppLogger.instance.log(
-        'Upload queue read failed',
-        tag: _logTag,
-        error: error,
-      );
-    }
-    if (generation != _generation) return;
-    extras.value = read;
     status.value = LoadStatus.ready;
   }
 
@@ -195,11 +163,6 @@ class UploadQueueController extends GetxController {
       _preferences.wifiOnly.value &&
       _network.connection.value == UploadConnection.mobile;
 
-  /// The nights behind the waiting upload, newest first; empty when nothing
-  /// waits or the nights are not known.
-  List<UploadQueueNight> get nights =>
-      hasPending ? extras.value?.nights ?? const [] : const [];
-
   /// How many frozen parts still wait on the phone.
   int get pendingParts => summary.parts;
 
@@ -220,47 +183,25 @@ class UploadQueueController extends GetxController {
   /// True from [almostThereShare] of the bytes on.
   bool get almostThere => uploadingNow && sentShare >= almostThereShare;
 
-  /// The rows the list draws: newest first while waiting, in send order
-  /// (oldest first) while uploading.
+  /// The rows the list draws: one per waiting part in send order, the first
+  /// marked sending while an upload runs. Empty when nothing waits.
   List<UploadNightRow> get rows {
-    final list = nights;
-    if (list.isEmpty) return const [];
-    if (uploadingNow) return _sendingRows(list.reversed.toList());
+    final sending = uploadingNow;
+    final items = summary.items;
     return [
-      for (final night in list)
-        UploadNightRow(night: night, status: UploadNightStatus.waiting),
+      for (var i = 0; i < items.length; i++)
+        UploadNightRow(
+          dayKey: _dayOf(items[i].savedAt),
+          bytes: items[i].bytes,
+          status: sending && i == 0
+              ? UploadNightStatus.sending
+              : UploadNightStatus.waiting,
+        ),
     ];
   }
 
-  /// The confirmed share of the send, spread over the nights in send order:
-  /// the nights it covers whole are sent, the next one is sending.
-  List<UploadNightRow> _sendingRows(List<UploadQueueNight> ordered) {
-    final listBytes = ordered.fold<int>(0, (sum, night) => sum + night.bytes);
-    var left = (sentShare * listBytes).round();
-    var marked = false;
-    final rows = <UploadNightRow>[];
-    for (final night in ordered) {
-      final take = math.min(left, night.bytes);
-      left -= take;
-      final UploadNightStatus status;
-      if (take >= night.bytes) {
-        status = UploadNightStatus.sent;
-      } else if (!marked) {
-        status = UploadNightStatus.sending;
-        marked = true;
-      } else {
-        status = UploadNightStatus.waiting;
-      }
-      rows.add(
-        UploadNightRow(
-          night: night,
-          status: status,
-          sentBytes: status == UploadNightStatus.sending ? take : 0,
-        ),
-      );
-    }
-    return rows;
-  }
+  static String? _dayOf(DateTime? at) =>
+      at == null ? null : dayKeyFor(istWallClock(at));
 
   /// The number the hero draws: parts still to send, or 0.
   int get nightsLeft => summary.parts;
@@ -271,9 +212,7 @@ class UploadQueueController extends GetxController {
   /// The oldest waiting part's local day, for the hero foot; null when no
   /// waiting part carries a time.
   String? get oldestNightDate {
-    final at = summary.oldestAt;
-    if (at == null) return null;
-    return dayKeyFor(istWallClock(at));
+    return _dayOf(summary.oldestAt);
   }
 
   /// When the server last confirmed any data in this app run; null before.
@@ -294,14 +233,6 @@ class UploadQueueController extends GetxController {
         UploadHeroDot.empty,
       ),
       UploadQueueState.sent => List.filled(heroDotCount, UploadHeroDot.sent),
-      UploadQueueState.uploading when rows.isNotEmpty => [
-        for (final row in rows.take(heroDotCount))
-          switch (row.status) {
-            UploadNightStatus.sent => UploadHeroDot.sent,
-            UploadNightStatus.sending => UploadHeroDot.active,
-            _ => UploadHeroDot.waiting,
-          },
-      ],
       UploadQueueState.uploading => _summaryDots(),
       _ => List.filled(
         math.min(pendingParts, heroDotCount),
@@ -311,22 +242,13 @@ class UploadQueueController extends GetxController {
   }
 
   List<UploadHeroDot> _summaryDots() {
-    final dots = <UploadHeroDot>[
-      if (sentBytes > 0) UploadHeroDot.sent,
-    ];
+    final dots = <UploadHeroDot>[if (sentBytes > 0) UploadHeroDot.sent];
     if (dots.length < heroDotCount) dots.add(UploadHeroDot.active);
     for (var i = 1; i < pendingParts && dots.length < heroDotCount; i++) {
       dots.add(UploadHeroDot.waiting);
     }
     return dots;
   }
-
-  /// The last seven nights, today last; empty when they are not known.
-  List<UploadQueueDay> get lastNights => extras.value?.lastNights ?? const [];
-
-  /// True when the server holds every one of the last nights.
-  bool get allNightsSent =>
-      lastNights.isNotEmpty && lastNights.every((day) => day.sent);
 
   /// The Wi-Fi only choice.
   bool get wifiOnly => _preferences.wifiOnly.value;

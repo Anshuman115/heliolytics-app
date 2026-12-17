@@ -72,9 +72,6 @@ class StepsController extends GetxController {
   /// The tallest bar on the strip, in the OpenPencil's pixels.
   static const double chartHeight = 86;
 
-  /// Steps in an hour that fill the strip. A taller hour grows the scale.
-  static const double barFullScale = 6000;
-
   /// The stub the strip draws for a recorded hour with no steps.
   static const double zeroBarHeight = 4;
 
@@ -204,7 +201,8 @@ class StepsController extends GetxController {
     }
   }
 
-  /// The 24 hours of the bar strip. Hours past the last recorded one are a
+  /// The 24 hours of the bar strip, scaled so the day's busiest hour fills the
+  /// strip. Hours past the last recorded one are a
   /// faint track, the hour being recorded is accent, and a recorded hour with
   /// no steps keeps a small stub. The tallest hour is dark while the day is
   /// not behind usual, and so is the hour the goal was met in.
@@ -221,7 +219,6 @@ class StepsController extends GetxController {
         peakHour = hour;
       }
     }
-    final scale = math.max(barFullScale, peakSteps);
     final goalHour = goalMetAt == null ? null : istWallClock(goalMetAt!).hour;
     final markPeak = chip != StepsChip.behindUsual;
     return [
@@ -243,7 +240,7 @@ class StepsController extends GetxController {
             hour: hour,
             height: math.min(
               chartHeight,
-              math.max(zeroBarHeight, values[hour] / scale * chartHeight),
+              math.max(zeroBarHeight, values[hour] / peakSteps * chartHeight),
             ),
             tone: hour == last
                 ? StepsBarTone.current

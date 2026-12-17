@@ -137,7 +137,37 @@ void main() {
       expect(find.text('Strap disconnected'), findsNothing);
     });
 
-    testWidgets('disconnected shows the banner, a dash and the cached card', (
+    testWidgets(
+      'a failed connection attempt shows the out of range banner, a dash and the cached card',
+      (tester) async {
+        await _pump(
+          tester,
+          StrapFixture(
+            bandState: unreachableBand,
+            initialBattery: 84,
+            initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+            healthState: healthReady(reported: 85, choice: 85),
+          ),
+          mode: mode,
+          size: const Size(360, 800),
+        );
+
+        expect(find.text('Strap disconnected'), findsOneWidget);
+        expect(find.text('Out of range'), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
+        expect(find.text('\u2014'), findsOneWidget);
+        expect(find.text('Disconnected'), findsOneWidget);
+        expect(find.text('Synced 2d ago'), findsOneWidget);
+        expect(find.text('Reconnect'), findsOneWidget);
+        expect(find.text('Strap agrees \u00b7 85%'), findsOneWidget);
+        expect(find.text('out of range'), findsOneWidget);
+        expect(find.text('Sync progress'), findsOneWidget);
+        expect(find.text(StrapCopy.reReads), findsNothing);
+        expect(find.text('84'), findsNothing);
+      },
+    );
+
+    testWidgets('disconnected before any attempt is not out of range', (
       tester,
     ) async {
       await _pump(
@@ -145,25 +175,67 @@ void main() {
         StrapFixture(
           bandState: unlinked,
           initialBattery: 84,
-          initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 30)),
           healthState: healthReady(reported: 85, choice: 85),
         ),
         mode: mode,
         size: const Size(360, 800),
       );
 
-      expect(find.text('Strap disconnected'), findsOneWidget);
-      expect(find.text('Out of range'), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
-      expect(find.text('\u2014'), findsOneWidget);
+      expect(find.text('Strap disconnected'), findsNothing);
+      expect(find.text('Out of range'), findsNothing);
+      expect(find.text('out of range'), findsNothing);
+      expect(find.text('Retry'), findsNothing);
       expect(find.text('Disconnected'), findsOneWidget);
-      expect(find.text('Synced 2d ago'), findsOneWidget);
       expect(find.text('Reconnect'), findsOneWidget);
-      expect(find.text('Strap agrees \u00b7 85%'), findsOneWidget);
-      expect(find.text('out of range'), findsOneWidget);
-      expect(find.text('Sync progress'), findsOneWidget);
-      expect(find.text(StrapCopy.reReads), findsNothing);
-      expect(find.text('84'), findsNothing);
+      expect(find.text(StrapCopy.reReads), findsOneWidget);
+    });
+
+    testWidgets(
+      'the all-day switch is dimmed and untappable until the settings are read',
+      (tester) async {
+        await _pump(
+          tester,
+          StrapFixture(
+            bandState: unlinked,
+            initialLastSyncAt: strapNow.subtract(const Duration(minutes: 30)),
+            healthState: const StrapHealthConfigState(),
+          ),
+          mode: mode,
+          size: const Size(360, 800),
+        );
+
+        expect(find.text('Settings not read yet'), findsOneWidget);
+        final toggle = tester.widget<TdToggle>(find.byType(TdToggle));
+        expect(toggle.onChanged, isNull);
+        final dimmed = tester.widget<Opacity>(
+          find.ancestor(
+            of: find.byType(TdToggle),
+            matching: find.byType(Opacity),
+          ),
+        );
+        expect(dimmed.opacity, lessThan(1));
+      },
+    );
+
+    testWidgets('the all-day switch is live once the strap reported', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        StrapFixture(
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 30)),
+          healthState: healthReady(reported: 85, choice: 85),
+        ),
+        mode: mode,
+        size: const Size(360, 800),
+      );
+
+      expect(
+        tester.widget<TdToggle>(find.byType(TdToggle)).onChanged,
+        isNotNull,
+      );
+      expect(find.text('Settings not read yet'), findsNothing);
     });
 
     testWidgets('connecting dims the actions and names the busy state', (

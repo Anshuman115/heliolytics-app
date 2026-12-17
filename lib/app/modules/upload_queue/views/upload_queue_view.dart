@@ -16,7 +16,7 @@ import 'package:heliolytics/app/modules/upload_queue/views/upload_queue_hero.dar
 import 'package:heliolytics/app/modules/upload_queue/views/upload_queue_nights.dart';
 import 'package:heliolytics/app/modules/upload_queue/views/upload_queue_settings.dart';
 
-/// Strap › Upload queue: the nights waiting on the phone, the send that is
+/// Strap › Upload queue: the parts waiting on the phone, the send that is
 /// running and what stopped it.
 class UploadQueueView extends GetView<UploadQueueController> {
   const UploadQueueView({super.key});
@@ -49,11 +49,6 @@ class UploadQueueView extends GetView<UploadQueueController> {
                 UploadQueueNights(
                   rows: rows,
                   inSend: state == UploadQueueState.uploading,
-                )
-              else if (_showsWeek(state) && controller.lastNights.isNotEmpty)
-                UploadQueueWeek(
-                  days: controller.lastNights,
-                  allSent: controller.allNightsSent,
                 ),
               ?_action(state),
               ..._settings(state),
@@ -77,9 +72,6 @@ class UploadQueueView extends GetView<UploadQueueController> {
       );
     });
   }
-
-  bool _showsWeek(UploadQueueState state) =>
-      state == UploadQueueState.empty || state == UploadQueueState.sent;
 
   Widget? _banner(UploadQueueState state) => switch (state) {
     UploadQueueState.failed => TdBanner(

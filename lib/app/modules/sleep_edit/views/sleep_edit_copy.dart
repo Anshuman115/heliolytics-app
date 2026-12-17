@@ -11,7 +11,7 @@ abstract final class SleepEditCopy {
   // Sleep times.
   static const String sleepTimes = 'Sleep times';
   static const String napTimes = 'Nap times';
-  static const String asleep = ' asleep';
+  static const String inBed = ' in bed';
   static const String arrow = ' \u2192 ';
   static const String strapTimes = "strap's times";
   static const String edited = 'edited';
@@ -88,9 +88,9 @@ abstract final class SleepEditCopy {
   static String range(int startClock, int endClock) =>
       '${clock(startClock)}$arrow${clock(endClock)}';
 
-  /// `22:58 → 06:44 asleep`.
-  static String asleepLine(int startClock, int endClock) =>
-      '${range(startClock, endClock)}$asleep';
+  /// `22:58 → 06:44 in bed`: the span the heading's duration measures.
+  static String inBedLine(int startClock, int endClock) =>
+      '${range(startClock, endClock)}$inBed';
 
   /// `22:58` for a session instant, in IST.
   static String clockOf(DateTime? instant) =>

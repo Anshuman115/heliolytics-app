@@ -40,7 +40,6 @@ void main() {
       expect(controller.nightsLeft, 0);
       expect(controller.rows, isEmpty);
       expect(controller.heroDots, List.filled(3, UploadHeroDot.empty));
-      expect(controller.allNightsSent, isTrue);
       expect(controller.wifiOnly, isTrue);
       expect(controller.uploadAfterSync, isTrue);
     });
@@ -59,10 +58,15 @@ void main() {
         expect(controller.oldestNightDate, '2026-11-27');
         expect(controller.failedCount, 0);
         expect(controller.heroDots, List.filled(3, UploadHeroDot.waiting));
-        expect(controller.rows.map((row) => row.night.date), [
-          '2026-11-29',
-          '2026-11-28',
+        expect(controller.rows.map((row) => row.dayKey), [
           '2026-11-27',
+          '2026-11-28',
+          '2026-11-29',
+        ]);
+        expect(controller.rows.map((row) => row.bytes), [
+          1400000,
+          2100000,
+          1800000,
         ]);
         expect(
           controller.rows.map((row) => row.status),
@@ -71,59 +75,55 @@ void main() {
       },
     );
 
-    test(
-      'uploading spreads the confirmed bytes over the nights in send order',
-      () async {
-        final controller = await UploadQueueFixture(
-          summary: sending,
-          run: uploadingRun,
-        ).putLoaded();
+    test('rows are the saved parts and nothing else', () async {
+      final fixture = UploadQueueFixture();
+      final controller = await fixture.putLoaded();
+      expect(controller.rows, isEmpty);
 
-        expect(controller.state, UploadQueueState.uploading);
-        expect(controller.sentBytes, 3400000);
-        expect(controller.totalBytes, 5300000);
-        expect(controller.rows.map((row) => row.night.date), [
-          '2026-11-27',
-          '2026-11-28',
-          '2026-11-29',
-        ]);
-        expect(controller.rows.map((row) => row.status), [
-          UploadNightStatus.sent,
-          UploadNightStatus.sending,
-          UploadNightStatus.waiting,
-        ]);
-        expect(controller.rows[1].sentBytes, 2000000);
-        expect(controller.rows[1].percent, 95);
-        expect(controller.nightsLeft, 2);
-        expect(controller.heroDots, [
-          UploadHeroDot.sent,
-          UploadHeroDot.active,
-          UploadHeroDot.waiting,
-        ]);
-      },
-    );
-
-    test(
-      'a send that has confirmed nothing marks the first night sending',
-      () async {
-        final controller = await UploadQueueFixture(
-          summary: const PendingUploadSummary(
-            parts: 2,
-            bytes: 5300000,
-            totalBytes: 5300000,
+      // 01:30 IST on 18 December is still 17 December in UTC.
+      fixture.summaryRx.value = PendingUploadSummary(
+        parts: 2,
+        items: [
+          PendingPartSummary(
+            bytes: 100000,
+            savedAt: DateTime.utc(2026, 12, 17, 20),
           ),
-          run: uploadingRun,
-        ).putLoaded();
+          const PendingPartSummary(bytes: 250000),
+        ],
+        bytes: 350000,
+        totalBytes: 350000,
+        oldestAt: DateTime.utc(2026, 12, 17, 20),
+      );
 
-        expect(controller.rows.map((row) => row.status), [
-          UploadNightStatus.sending,
-          UploadNightStatus.waiting,
-          UploadNightStatus.waiting,
-        ]);
-        expect(controller.rows.first.sentBytes, 0);
-        expect(controller.rows.first.percent, 0);
-      },
-    );
+      expect(controller.rows.map((row) => row.dayKey), ['2026-12-18', null]);
+      expect(controller.rows.map((row) => row.bytes), [100000, 250000]);
+      expect(controller.oldestNightDate, '2026-12-18');
+    });
+
+    test('uploading marks the first waiting part as sending', () async {
+      final controller = await UploadQueueFixture(
+        summary: sending,
+        run: uploadingRun,
+      ).putLoaded();
+
+      expect(controller.state, UploadQueueState.uploading);
+      expect(controller.sentBytes, 3400000);
+      expect(controller.totalBytes, 5300000);
+      expect(controller.rows.map((row) => row.dayKey), [
+        '2026-11-28',
+        '2026-11-29',
+      ]);
+      expect(controller.rows.map((row) => row.status), [
+        UploadNightStatus.sending,
+        UploadNightStatus.waiting,
+      ]);
+      expect(controller.nightsLeft, 2);
+      expect(controller.heroDots, [
+        UploadHeroDot.sent,
+        UploadHeroDot.active,
+        UploadHeroDot.waiting,
+      ]);
+    });
 
     test('failed when the last send stopped with the upload held', () async {
       final controller = await UploadQueueFixture(
@@ -265,82 +265,20 @@ void main() {
       expect(controller.state, UploadQueueState.empty);
     });
 
-    test(
-      'without fixtures the page shows only what the sync service holds',
-      () async {
-        final controller = await UploadQueueFixture(
-          summary: waiting,
-          fixturesAvailable: false,
-        ).putLoaded();
-
-        expect(controller.status.value, LoadStatus.ready);
-        expect(controller.extras.value, isNull);
-        expect(controller.state, UploadQueueState.threeWaiting);
-        expect(controller.pendingParts, 3);
-        expect(controller.waitingBytes, 5300000);
-        expect(controller.oldestNightDate, '2026-11-27');
-        expect(controller.rows, isEmpty);
-        expect(controller.wifiOnly, isTrue);
-        expect(controller.lastNights, isEmpty);
-      },
-    );
-
-    test('values follow the pending upload summary, not the fixture', () async {
+    test('values follow the pending upload summary', () async {
       final summary = PendingUploadSummary(
         parts: 4,
         bytes: 2345678,
         totalBytes: 2345678,
         oldestAt: DateTime.utc(2026, 11, 26, 6, 30),
       );
-      final controller = await UploadQueueFixture(
-        summary: summary,
-        fixturesAvailable: false,
-      ).putLoaded();
+      final controller = await UploadQueueFixture(summary: summary).putLoaded();
 
       expect(controller.pendingParts, 4);
       expect(controller.nightsLeft, 4);
       expect(controller.waitingBytes, 2345678);
       expect(controller.oldestNightDate, '2026-11-26');
       expect(controller.heroDots, List.filled(3, UploadHeroDot.waiting));
-    });
-
-    test('sent is reachable without the fixture nights', () async {
-      final fixture = UploadQueueFixture(
-        summary: waiting,
-        fixturesAvailable: false,
-      )..emptyOnRetry();
-      final controller = await fixture.putLoaded();
-
-      await controller.uploadNow();
-
-      expect(controller.state, UploadQueueState.sent);
-      expect(controller.sentNights.value, 3);
-    });
-
-    test('uploading without fixtures still draws dots from the summary', () async {
-      final controller = await UploadQueueFixture(
-        summary: sending,
-        run: uploadingRun,
-        fixturesAvailable: false,
-      ).putLoaded();
-
-      expect(controller.state, UploadQueueState.uploading);
-      expect(controller.nightsLeft, 2);
-      expect(controller.heroDots, [
-        UploadHeroDot.sent,
-        UploadHeroDot.active,
-        UploadHeroDot.waiting,
-      ]);
-    });
-
-    test('a fixture that cannot be read leaves the same page', () async {
-      final fixture = UploadQueueFixture(summary: waiting)
-        ..fetchError = StateError('bad fixture');
-      final controller = await fixture.putLoaded();
-
-      expect(controller.status.value, LoadStatus.ready);
-      expect(controller.extras.value, isNull);
-      expect(controller.state, UploadQueueState.threeWaiting);
     });
 
     test('the page follows the sync service as the send moves', () async {
@@ -432,26 +370,6 @@ void main() {
           useMobileDataOnce: any(named: 'useMobileDataOnce'),
         ),
       );
-    });
-
-    test('an older reply never replaces a newer one', () async {
-      final fixture = UploadQueueFixture(summary: waiting)
-        ..fetchGate = Completer<void>();
-      final controller = fixture.put();
-      await Future<void>.delayed(Duration.zero);
-      final older = fixture.fetchGate!;
-      fixture
-        ..fetchGate = null
-        ..queueValue = openPencilQueue(nights: [openPencilNights.first]);
-
-      await controller.load();
-      expect(controller.nights, hasLength(1));
-
-      older.complete();
-      await Future<void>.delayed(Duration.zero);
-
-      expect(controller.nights, hasLength(1));
-      expect(controller.status.value, LoadStatus.ready);
     });
   });
 

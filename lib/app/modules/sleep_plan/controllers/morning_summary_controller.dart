@@ -187,6 +187,10 @@ class MorningSummaryController extends GetxController {
     return delta == null ? null : -delta;
   }
 
+  /// True when the server sent a strap alarm for the night. Strap alarms are
+  /// not built yet, so the summary carries none and the buzz card stays out.
+  bool get hasAlarm => summary.value?.alarm != null;
+
   /// When the strap alarm fired; null when it did not.
   DateTime? get alarmFiredAt => summary.value?.alarm?.firedAt;
 

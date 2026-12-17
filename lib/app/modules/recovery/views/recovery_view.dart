@@ -484,17 +484,26 @@ class _ContributorsCard extends StatelessWidget {
 
   static const Map<String, String> _labels = {
     'hrv': 'HRV',
+    'hrv_balance': RecoveryCopy.hrvBalanceLabel,
     'sleeping_hr': 'Resting HR',
     'resp_rate': 'Breath',
+    'skin_temp': RecoveryCopy.skinTempLabel,
     'sleep': 'Sleep',
   };
 
-  static const Map<String, String> _units = {'hrv': 'ms', 'sleeping_hr': 'bpm'};
+  static const Map<String, String> _units = {
+    'hrv': 'ms',
+    'hrv_balance': 'ms',
+    'sleeping_hr': 'bpm',
+    'skin_temp': RecoveryCopy.celsius,
+  };
 
   static const Map<String, IconData> _icons = {
     'hrv': TdIcons.activity,
+    'hrv_balance': TdIcons.audioWaveform,
     'sleeping_hr': TdIcons.heart,
     'resp_rate': TdIcons.wind,
+    'skin_temp': TdIcons.thermometer,
     'sleep': TdIcons.moon,
   };
 
@@ -548,7 +557,11 @@ class _ContributorsCard extends StatelessWidget {
                   ),
                 ),
                 if (row.delta != null)
-                  _DeltaChip(delta: row.delta!, tone: row.tone),
+                  _DeltaChip(
+                    delta: row.delta!,
+                    unit: row.name == 'skin_temp' ? unit : null,
+                    tone: row.tone,
+                  ),
               ],
             ),
           ),
@@ -578,9 +591,12 @@ class _Divider extends StatelessWidget {
 /// The change against the baseline, tinted by whether the controller says it
 /// helped.
 class _DeltaChip extends StatelessWidget {
-  const _DeltaChip({required this.delta, required this.tone});
+  const _DeltaChip({required this.delta, required this.tone, this.unit});
 
   final String delta;
+
+  /// The unit the change is in when the row's value is not a plain number.
+  final String? unit;
   final ContributorTone tone;
 
   @override
@@ -609,7 +625,7 @@ class _DeltaChip extends StatelessWidget {
               color: tone == ContributorTone.helps ? td.acx : td.dim,
             ),
           Text(
-            delta,
+            unit == null ? delta : '$delta $unit',
             style: _sans(
               size: TdSize.fsCaption,
               weight: TdWeight.fwBold,

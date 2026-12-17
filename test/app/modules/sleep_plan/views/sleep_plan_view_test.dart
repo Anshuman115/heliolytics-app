@@ -10,6 +10,7 @@ import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_controller.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_copy.dart';
+import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_sheets.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_view.dart';
 
 import '../../../core/support/component_harness.dart';
@@ -80,6 +81,55 @@ void main() {
     expect(controller.planDays.first, isFalse);
   });
 
+  testWidgets('the wake sheet redraws as the wheel and the target change', (
+    tester,
+  ) async {
+    final fixture = SleepPlanFixture.set();
+    final controller = await _pump(tester, fixture);
+    await tester.tap(find.text(SleepPlanCopy.wake));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(SleepPlanWakeSheet);
+    Finder inSheet(String text) =>
+        find.descendant(of: sheet, matching: find.text(text));
+    expect(inSheet('06'), findsOneWidget);
+    expect(inSheet('${SleepPlanCopy.lightsOut} 23:00'), findsOneWidget);
+
+    await tester.tap(inSheet('07'));
+    await tester.pumpAndSettle();
+
+    expect(controller.draftWake.value, '07:30');
+    expect(inSheet('09'), findsOneWidget);
+    expect(inSheet('04'), findsNothing);
+    expect(inSheet('10'), findsNothing);
+    expect(inSheet('${SleepPlanCopy.lightsOut} 00:00'), findsOneWidget);
+
+    await tester.tap(inSheet(SleepPlanCopy.weekend));
+    await tester.pumpAndSettle();
+
+    expect(controller.draftWake.value, '08:00');
+    // 10 is now both an hour and a minute on the wheels.
+    expect(inSheet('10'), findsNWidgets(2));
+    expect(inSheet('${SleepPlanCopy.lightsOut} 00:30'), findsOneWidget);
+  });
+
+  testWidgets('the need sheet redraws as the need steps', (tester) async {
+    final controller = await _pump(tester, SleepPlanFixture.set());
+    controller.openEditNeed();
+    await tester.pumpAndSettle();
+    Finder inSheet(int minutes) => find.descendant(
+      of: find.byType(SleepPlanNeedSheet),
+      matching: find.text(SleepPlanCopy.hoursMinutes(minutes)),
+    );
+    expect(inSheet(450), findsOneWidget);
+    expect(inSheet(480), findsNothing);
+
+    controller.selectNeed(480);
+    await tester.pumpAndSettle();
+
+    expect(inSheet(480), findsOneWidget);
+    expect(inSheet(450), findsNothing);
+  });
+
   testWidgets('a failed plan save shows the banner, the pill and Retry', (
     tester,
   ) async {
@@ -130,8 +180,16 @@ void main() {
   });
 
   for (final failure in const [
-    (status: 422, code: 'invalid_sleep_plan', message: 'the sleep plan is not valid'),
-    (status: 400, code: 'invalid_body', message: 'the request body is not valid'),
+    (
+      status: 422,
+      code: 'invalid_sleep_plan',
+      message: 'the sleep plan is not valid',
+    ),
+    (
+      status: 400,
+      code: 'invalid_body',
+      message: 'the request body is not valid',
+    ),
   ]) {
     testWidgets(
       'a ${failure.status} ${failure.code} save shows the server message',

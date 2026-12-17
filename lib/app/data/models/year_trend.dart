@@ -143,12 +143,12 @@ class YearTrend {
   }
 }
 
-/// The Trends Recovery year frame: the served weekly trend and the TODAY chip.
-class RecoveryYearSummary {
-  const RecoveryYearSummary({required this.trend, this.today});
+/// The Trends year frame: the served weekly trend and the TODAY chip.
+class YearTrendSummary {
+  const YearTrendSummary({required this.trend, this.today});
 
   final YearTrend trend;
 
-  /// Today's readiness from daily metrics; null when it is not scored.
+  /// Today's value of the metric from daily metrics; null when it has none.
   final int? today;
 }

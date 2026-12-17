@@ -87,6 +87,9 @@ void main() {
       expect(find.text('0 events'), findsOneWidget);
       expect(find.text(BreathingCopy.inBandChip), findsNothing);
       expect(find.text(BreathingCopy.aboveBandChip), findsNothing);
+      expect(find.text('Usual range needs 7 nights'), findsOneWidget);
+      expect(find.textContaining('an hour'), findsOneWidget);
+      expect(find.textContaining(BreathingCopy.dash), findsNothing);
     });
 
     testWidgets('${mode.name}: no data draws the pending number', (

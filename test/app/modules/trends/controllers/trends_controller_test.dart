@@ -1213,7 +1213,7 @@ void main() {
 
       expect(controller.yearStatus.value, LoadStatus.ready);
       expect(controller.yearTrend?.weeksWithData, 52);
-      expect(controller.screenState, TrendsScreenState.recoveryYear);
+      expect(controller.screenState, TrendsScreenState.year);
       expect(controller.yearAverageText, '66');
       expect(controller.yearTodayValueText, '78');
       expect(controller.yearGoodText, '28');
@@ -1237,7 +1237,7 @@ void main() {
       await controller.load();
 
       expect(controller.yearSparse, isTrue);
-      expect(controller.screenState, TrendsScreenState.recoverySparseYear);
+      expect(controller.screenState, TrendsScreenState.sparseYear);
       expect(controller.yearAverageText, '66');
     });
 
@@ -1254,12 +1254,12 @@ void main() {
       await controller.load();
 
       expect(controller.yearSparse, isFalse);
-      expect(controller.screenState, TrendsScreenState.recoveryYear);
+      expect(controller.screenState, TrendsScreenState.year);
     });
 
     test('a year request in flight draws the loading frame', () async {
       final service = _MockTrendsService();
-      final pending = Completer<RecoveryYearSummary>();
+      final pending = Completer<YearTrendSummary>();
       _stubYear(service, pending: pending);
 
       final controller = TrendsController(
@@ -1271,12 +1271,12 @@ void main() {
       final loading = controller.load();
 
       expect(controller.yearStatus.value, LoadStatus.loading);
-      expect(controller.screenState, TrendsScreenState.recoveryYearLoading);
+      expect(controller.screenState, TrendsScreenState.yearLoading);
 
       pending.complete(_yearSummary());
       await loading;
 
-      expect(controller.screenState, TrendsScreenState.recoveryYear);
+      expect(controller.screenState, TrendsScreenState.year);
     });
 
     test('a failed year request draws the failed frame', () async {
@@ -1292,7 +1292,7 @@ void main() {
       await controller.load();
 
       expect(controller.yearStatus.value, LoadStatus.failed);
-      expect(controller.screenState, TrendsScreenState.recoveryYearFailed);
+      expect(controller.screenState, TrendsScreenState.yearFailed);
       expect(controller.yearTrend, isNull);
     });
 
@@ -1315,13 +1315,13 @@ void main() {
         await controller.load();
 
         expect(controller.savedCopyTime, '09:02');
-        expect(controller.screenState, TrendsScreenState.recoveryYearOffline);
+        expect(controller.screenState, TrendsScreenState.yearOffline);
       },
     );
 
     test('loading wins over offline while the year is in flight', () async {
       final service = _MockTrendsService();
-      final pending = Completer<RecoveryYearSummary>();
+      final pending = Completer<YearTrendSummary>();
       _stubYear(service, pending: pending);
       final connectivity = ConnectivityState()
         // 09:02 IST, whatever the test machine zone is.
@@ -1336,38 +1336,112 @@ void main() {
       controller.period.value = TrendPeriod.year;
       final loading = controller.load();
 
-      expect(controller.screenState, TrendsScreenState.recoveryYearLoading);
+      expect(controller.screenState, TrendsScreenState.yearLoading);
 
       pending.complete(_yearSummary());
       await loading;
 
-      expect(controller.screenState, TrendsScreenState.recoveryYearOffline);
+      expect(controller.screenState, TrendsScreenState.yearOffline);
     });
 
-    test('the year range belongs to Recovery only', () async {
+    test('Y on HRV loads the year route for hrv and shows its weeks', () async {
       final service = _MockTrendsService();
-      when(() => service.sleepDay(any())).thenAnswer((_) async => _sleepDay());
+      when(() => service.hrvDay(any())).thenAnswer(
+        (_) async => const MetricDaySummary(dayKey: _dayKey, value: 52),
+      );
+      _stubYear(service, summary: _yearSummary(average: 48));
 
       final controller = TrendsController(
         service,
         notes: _stubNotes(),
         dayKeys: fixedToday(_dayKey),
-        initialMetric: 'sleep',
+        initialMetric: 'hrv',
       );
       controller.onInit();
       await controller.selectPeriod(TrendPeriod.year);
 
-      expect(controller.period.value, TrendPeriod.day);
-      verifyNever(() => service.recoveryYear(now: any(named: 'now')));
+      expect(controller.period.value, TrendPeriod.year);
+      verify(() => service.metricYear('hrv', now: any(named: 'now'))).called(1);
+      verifyNever(
+        () => service.metricYear('readiness', now: any(named: 'now')),
+      );
+      expect(controller.screenState, TrendsScreenState.year);
+      expect(controller.yearTrend?.weeksWithData, 52);
+      expect(controller.yearAverageText, '48');
+      expect(controller.yearHasCounts, isFalse);
+      expect(controller.yearDomain.min, 0);
+      expect(controller.yearDomain.max, 48);
     });
 
-    test('switching away from the year returns to the Day frame', () async {
+    test('each served metric asks the year route for its own id', () async {
+      final ids = {
+        TrendsMetric.recovery: 'readiness',
+        TrendsMetric.sleep: 'sleepScore',
+        TrendsMetric.stress: 'stressAvg',
+        TrendsMetric.hrv: 'hrv',
+        TrendsMetric.rhr: 'restingHr',
+      };
+      for (final entry in ids.entries) {
+        expect(entry.key.yearMetricId, entry.value);
+      }
+      expect(
+        TrendsMetric.values.where((metric) => metric.hasYear),
+        unorderedEquals(ids.keys),
+      );
+    });
+
+    test(
+      'Y on SpO2 does nothing because the server has no year trend',
+      () async {
+        final service = _MockTrendsService();
+        when(() => service.spo2Day(any())).thenAnswer(
+          (_) async => const MetricDaySummary(dayKey: _dayKey, value: 97),
+        );
+
+        final controller = TrendsController(
+          service,
+          notes: _stubNotes(),
+          dayKeys: fixedToday(_dayKey),
+          initialMetric: 'spo2',
+        );
+        controller.onInit();
+        await controller.selectPeriod(TrendPeriod.year);
+
+        expect(controller.metric.value.hasYear, isFalse);
+        expect(controller.period.value, TrendPeriod.day);
+        verifyNever(() => service.metricYear(any(), now: any(named: 'now')));
+      },
+    );
+
+    test('Y stays selected across metrics that have a year trend', () async {
+      final service = _MockTrendsService();
+      _stubYear(service);
+
+      final controller = TrendsController(
+        service,
+        notes: _stubNotes(),
+        dayKeys: fixedToday(_dayKey),
+      );
+      controller.period.value = TrendPeriod.year;
+      await controller.load();
+      await controller.selectMetric(TrendsMetric.sleep);
+
+      expect(controller.period.value, TrendPeriod.year);
+      expect(controller.screenState, TrendsScreenState.year);
+      verify(
+        () => service.metricYear('sleepScore', now: any(named: 'now')),
+      ).called(1);
+    });
+
+    test('switching to a metric with no year trend returns to Day', () async {
       final service = _MockTrendsService();
       _stubYear(service);
       when(
         () => service.recoveryDay(any()),
       ).thenAnswer((_) async => _recoveryDay());
-      when(() => service.sleepDay(any())).thenAnswer((_) async => _sleepDay());
+      when(() => service.spo2Day(any())).thenAnswer(
+        (_) async => const MetricDaySummary(dayKey: _dayKey, value: 97),
+      );
 
       final controller = TrendsController(
         service,
@@ -1377,10 +1451,9 @@ void main() {
       controller.period.value = TrendPeriod.year;
       await controller.load();
 
-      await controller.selectMetric(TrendsMetric.sleep);
+      await controller.selectMetric(TrendsMetric.spo2);
 
       expect(controller.period.value, TrendPeriod.day);
-      expect(controller.screenState, TrendsScreenState.sleepDay);
     });
   });
 
@@ -1523,11 +1596,11 @@ void main() {
 
 void _stubYear(
   _MockTrendsService service, {
-  RecoveryYearSummary? summary,
+  YearTrendSummary? summary,
   Object? error,
-  Completer<RecoveryYearSummary>? pending,
+  Completer<YearTrendSummary>? pending,
 }) {
-  when(() => service.recoveryYear(now: any(named: 'now'))).thenAnswer((
+  when(() => service.metricYear(any(), now: any(named: 'now'))).thenAnswer((
     _,
   ) async {
     if (error != null) throw error;
@@ -1536,8 +1609,8 @@ void _stubYear(
   });
 }
 
-RecoveryYearSummary _yearSummary({int weeksWithData = 52}) =>
-    RecoveryYearSummary(
+YearTrendSummary _yearSummary({int weeksWithData = 52, double average = 66}) =>
+    YearTrendSummary(
       today: 78,
       trend: YearTrend(
         metricId: 'hrv',
@@ -1549,7 +1622,7 @@ RecoveryYearSummary _yearSummary({int weeksWithData = 52}) =>
           for (var index = 0; index < 52; index++)
             YearTrendPoint(
               weekStart: shiftDayKey('2025-12-01', index * 7),
-              avg: index < weeksWithData ? 66 : null,
+              avg: index < weeksWithData ? average : null,
               daysWithData: index < weeksWithData ? 7 : 0,
             ),
         ],

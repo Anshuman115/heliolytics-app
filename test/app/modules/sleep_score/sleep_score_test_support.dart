@@ -8,6 +8,7 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
+import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/modules/sleep_score/controllers/sleep_score_controller.dart';
 
@@ -41,6 +42,7 @@ class SleepScoreFixture {
     this.pending = false,
     this.fail = false,
     this.detail = false,
+    this.times,
   });
 
   /// OpenPencil's rated frame: Good, helping asleep, on-track staying asleep.
@@ -150,6 +152,43 @@ class SleepScoreFixture {
     note: 'wear it tonight',
   );
 
+  /// A night whose trimmed times the server serves unscored.
+  factory SleepScoreFixture.editedNight() => SleepScoreFixture._(
+    dayKey: scoreDay,
+    score: const SleepScore(
+      dayKey: scoreDay,
+      score: null,
+      factors: [
+        SleepScoreFactor(
+          key: 'asleep',
+          label: 'Time asleep',
+          value: 466,
+          unit: 'min',
+          need: 450,
+          rating: SleepFactorRating.helping,
+        ),
+        SleepScoreFactor(
+          key: 'awakeAfterOnset',
+          label: 'Staying asleep',
+          value: 40,
+          unit: 'min',
+          rating: SleepFactorRating.holdingBackALittle,
+        ),
+      ],
+    ),
+    day: detailNight(),
+    times: SleepTimes(
+      id: 'slp_057',
+      dayKey: scoreDay,
+      start: DateTime.utc(2026, 12, 2, 18, 40),
+      end: DateTime.utc(2026, 12, 3, 1, 50),
+      originalStart: DateTime.utc(2026, 12, 2, 18, 30),
+      originalEnd: DateTime.utc(2026, 12, 3, 1, 50),
+      edited: true,
+    ),
+    note: 'wear it tonight',
+  );
+
   final String dayKey;
   final SleepScore? score;
   final SleepDay? day;
@@ -157,6 +196,9 @@ class SleepScoreFixture {
   final bool pending;
   final bool fail;
   final bool detail;
+
+  /// What `GET /api/sleep/{id}` answers for the night's main session.
+  final SleepTimes? times;
 
   final MockSleepService sleep = MockSleepService();
   final MockNotesService notes = MockNotesService();
@@ -183,10 +225,12 @@ class SleepScoreFixture {
     when(
       () => sleep.fetchDay(any()),
     ).thenAnswer((_) async => night ?? (throw StateError('no day')));
+    final session = times;
+    if (session != null) {
+      when(() => sleep.fetchTimes(any())).thenAnswer((_) async => session);
+    }
     when(() => notes.fetchDay(any())).thenAnswer((_) async => _notes());
-    when(
-      () => sleep.changes,
-    ).thenAnswer((_) => const Stream<String>.empty());
+    when(() => sleep.changes).thenAnswer((_) => const Stream<String>.empty());
     final controller = SleepScoreController(
       dayKey: dayKey,
       sleep: sleep,

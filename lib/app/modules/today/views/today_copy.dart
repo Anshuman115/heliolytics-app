@@ -33,6 +33,8 @@ abstract final class TodayCopy {
   static const String done = 'Done';
   static const String notWorn = 'Not worn';
   static const String noSession = 'No session';
+  static const String sleepDeleted = 'Sleep deleted';
+  static const String sleepDeletedNote = 'Can be restored';
   static const String sleepNotYet = 'Not yet';
   static const String sleepAfterWake = 'Shows after you wake';
   static const String noActivities = 'No activities';
@@ -338,13 +340,11 @@ abstract final class TodayCopy {
   static String dataSince(String time) => 'Data since $time still on strap.';
 
   /// `Last tried 07:42`.
-  static String lastTried(String? time) =>
-      'Last tried ${time ?? dash}';
+  static String lastTried(String? time) => 'Last tried ${time ?? dash}';
 
   /// `Goal 10,000`.
-  static String goalLine(int? goal) => goal == null
-      ? 'Goal $dash'
-      : 'Goal ${formatStepCount(goal)}';
+  static String goalLine(int? goal) =>
+      goal == null ? 'Goal $dash' : 'Goal ${formatStepCount(goal)}';
 
   /// `3h 40m` for a sync age chip.
   static String syncSpan(Duration? span) {

@@ -165,20 +165,50 @@ SleepTimes invalidNight() => SleepTimes(
 List<HeartRateSample> heartRateSamples() {
   const asleep = [56, 57, 55, 54, 56, 58, 55, 54, 53, 55, 57, 54, 56, 55, 54];
   const bpm = <int>[
-    66, 67, 65, 67, 68, 66, 64, 66, 67, 65, 66, 68, 66,
+    66,
+    67,
+    65,
+    67,
+    68,
+    66,
+    64,
+    66,
+    67,
+    65,
+    66,
+    68,
+    66,
     ...asleep,
     ...asleep,
     ...asleep,
-    55, 57, 58,
-    62, 64, 66, 67, 68, 69, 70, 69, 68, 70, 69, 68, 69, 70, 69, 68,
+    55,
+    57,
+    58,
+    62,
+    64,
+    66,
+    67,
+    68,
+    69,
+    70,
+    69,
+    68,
+    70,
+    69,
+    68,
+    69,
+    70,
+    69,
+    68,
   ];
   final start = DateTime.utc(2026, 11, 30, 15, 28);
   return [
     for (var index = 0; index < bpm.length; index++)
       HeartRateSample(
-        dayKey: start.add(Duration(minutes: 10 * index)).isBefore(
-              DateTime.utc(2026, 11, 30, 18, 30),
-            )
+        dayKey:
+            start
+                .add(Duration(minutes: 10 * index))
+                .isBefore(DateTime.utc(2026, 11, 30, 18, 30))
             ? sleepEditDayKey
             : '2026-12-01',
         sampledAt: start.add(Duration(minutes: 10 * index)),
@@ -208,12 +238,18 @@ class AdjustSleepFixture {
     this.saveFails = false,
     this.saveErrorMessage,
     this.save = false,
+    this.moveBed = false,
   });
 
   factory AdjustSleepFixture.trimBar() =>
       AdjustSleepFixture._(times: nightTimes());
 
+  /// The strap's night with the bed handle moved to 23:10, not saved.
   factory AdjustSleepFixture.trimming() =>
+      AdjustSleepFixture._(times: nightTimes(), moveBed: true);
+
+  /// A night the server already serves trimmed, opened without a change.
+  factory AdjustSleepFixture.edited() =>
       AdjustSleepFixture._(times: trimmedNight);
 
   factory AdjustSleepFixture.nap() => AdjustSleepFixture._(
@@ -224,15 +260,17 @@ class AdjustSleepFixture {
   factory AdjustSleepFixture.invalid() =>
       AdjustSleepFixture._(times: invalidNight());
 
-  factory AdjustSleepFixture.saveFailed({String? message}) => AdjustSleepFixture._(
-    times: trimmedNight,
-    saveFails: true,
-    saveErrorMessage: message,
-    save: true,
-  );
+  factory AdjustSleepFixture.saveFailed({String? message}) =>
+      AdjustSleepFixture._(
+        times: nightTimes(),
+        saveFails: true,
+        saveErrorMessage: message,
+        save: true,
+        moveBed: true,
+      );
 
   factory AdjustSleepFixture.saved() =>
-      AdjustSleepFixture._(times: trimmedNight, save: true);
+      AdjustSleepFixture._(times: nightTimes(), save: true, moveBed: true);
 
   factory AdjustSleepFixture.loading() =>
       AdjustSleepFixture._(times: nightTimes(), pending: true);
@@ -246,6 +284,12 @@ class AdjustSleepFixture {
   final bool saveFails;
   final String? saveErrorMessage;
   final bool save;
+
+  /// Moves the bed handle to 23:10 once the session has loaded.
+  final bool moveBed;
+
+  /// The times every save sent, in order.
+  final List<SleepTimesUpdate> sent = [];
 
   final MockSleepService _sleep = MockSleepService();
   final MockNotesService _notes = MockNotesService();
@@ -269,7 +313,9 @@ class AdjustSleepFixture {
         () => _sleep.fetchTimes(any()),
       ).thenAnswer((_) async => times ?? nightTimes());
     }
-    when(() => _sleep.saveTimes(any(), any())).thenAnswer((_) async {
+    when(() => _sleep.saveTimes(any(), any())).thenAnswer((invocation) async {
+      final update = invocation.positionalArguments[1] as SleepTimesUpdate;
+      sent.add(update);
       if (saveFails) {
         if (saveErrorMessage != null) {
           throw ApiException(
@@ -284,11 +330,12 @@ class AdjustSleepFixture {
           path: '/api/sleep',
         );
       }
-      return trimmedNight;
+      // The strap's own times clear the edit; any other pair is a trim.
+      return update.start == nightTimes().start ? nightTimes() : trimmedNight;
     });
-    when(() => _notes.fetchDay(any())).thenAnswer(
-      (_) async => notes ?? sleepEditNotes(),
-    );
+    when(
+      () => _notes.fetchDay(any()),
+    ).thenAnswer((_) async => notes ?? sleepEditNotes());
     when(
       () => _series.fetchHeartRateForDay(any()),
     ).thenAnswer((_) async => heartRateSamples());
@@ -299,8 +346,13 @@ class AdjustSleepFixture {
       series: _series,
     );
     Get.put(controller);
-    if (save) {
-      unawaited(controller.load().then((_) => controller.save()));
+    if (save || moveBed) {
+      unawaited(
+        controller.load().then((_) async {
+          if (moveBed) controller.setStart(23 * 60 + 10);
+          if (save) await controller.save();
+        }),
+      );
     }
     return controller;
   }
@@ -330,10 +382,8 @@ class DeleteSleepFixture {
   factory DeleteSleepFixture.deletedUndo() =>
       DeleteSleepFixture._(step: DeleteSleepStep.deletedUndo);
 
-  factory DeleteSleepFixture.restoreConfirm() => DeleteSleepFixture._(
-    step: DeleteSleepStep.restoreConfirm,
-    night: false,
-  );
+  factory DeleteSleepFixture.restoreConfirm() =>
+      DeleteSleepFixture._(step: DeleteSleepStep.restoreConfirm, night: false);
 
   factory DeleteSleepFixture.restored() => DeleteSleepFixture._(
     step: DeleteSleepStep.restored,
@@ -373,14 +423,12 @@ class DeleteSleepFixture {
       () => trends.sleepDay(any()),
     ).thenAnswer((_) async => NightFixture.good().summary!);
     final notes = MockNotesService();
-    when(() => notes.fetchDay(any())).thenAnswer(
-      (_) async => sleepEditNotes(),
-    );
+    when(() => notes.fetchDay(any())).thenAnswer((_) async => sleepEditNotes());
     final sleep = MockSleepService();
     when(() => sleep.changes).thenAnswer((_) => const Stream<String>.empty());
-    when(() => sleep.fetchDeleted()).thenAnswer(
-      (_) async => deletedNight ? deletedList() : emptyDeletedList,
-    );
+    when(
+      () => sleep.fetchDeleted(),
+    ).thenAnswer((_) async => deletedNight ? deletedList() : emptyDeletedList);
     return Get.put(
       NightController(
         dayKey: sleepEditDayKey,
@@ -398,9 +446,9 @@ class DeleteSleepFixture {
     when(
       () => _trends.sleepDay(any()),
     ).thenAnswer((_) async => NightFixture.good().summary!);
-    when(() => _notes.fetchDay(any())).thenAnswer(
-      (_) async => sleepEditNotes(),
-    );
+    when(
+      () => _notes.fetchDay(any()),
+    ).thenAnswer((_) async => sleepEditNotes());
     when(() => _sleep.fetchDay(any())).thenAnswer(
       (_) async => SleepDay(
         dayKey: sleepEditDayKey,

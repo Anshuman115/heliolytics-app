@@ -199,6 +199,59 @@ void main() {
       expect(controller.state, StrapPageState.disconnected);
     });
 
+    test('out of range only after a connection attempt failed', () async {
+      final fixture = StrapFixture(
+        bandState: unlinked,
+        initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+      );
+      final controller = await fixture.putAndLoad();
+      expect(controller.state, StrapPageState.disconnected);
+      expect(controller.outOfRange, isFalse);
+
+      fixture.bandRx.value = const BandSessionSnapshot(
+        linkState: BandLinkState.connecting,
+      );
+      expect(controller.outOfRange, isFalse);
+
+      fixture.bandRx.value = unreachableBand;
+      expect(controller.state, StrapPageState.disconnected);
+      expect(controller.outOfRange, isTrue);
+
+      // An explicit disconnect clears the snapshot's reason, not the session's.
+      fixture.bandRx.value = unlinked;
+      expect(controller.outOfRange, isTrue);
+
+      fixture.bandRx.value = const BandSessionSnapshot(
+        linkState: BandLinkState.connecting,
+      );
+      expect(controller.outOfRange, isFalse);
+    });
+
+    test('a failure that is not about range is not out of range', () async {
+      final fixture = StrapFixture(
+        bandState: const BandSessionSnapshot(
+          linkState: BandLinkState.error,
+          failure: BandFailure.bluetoothOff,
+        ),
+        initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.outOfRange, isFalse);
+    });
+
+    test('a failed attempt before the page opened still counts', () async {
+      final fixture = StrapFixture(
+        bandState: unreachableBand,
+        initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
+      );
+
+      final controller = await fixture.putAndLoad();
+
+      expect(controller.outOfRange, isTrue);
+    });
+
     test('connecting while the link opens', () async {
       final fixture = StrapFixture(
         bandState: const BandSessionSnapshot(
@@ -457,6 +510,26 @@ void main() {
       expect(applyingController.state, StrapPageState.applying);
     });
 
+    test(
+      'the all-day setting is unread until the strap reported once',
+      () async {
+        final fixture = StrapFixture(
+          bandState: unlinked,
+          healthState: const StrapHealthConfigState(),
+        );
+        final controller = await fixture.putAndLoad();
+        expect(controller.allDayUnread, isTrue);
+        expect(controller.healthCaption, StrapHealthCaption.neverRead);
+
+        fixture.healthRx.value = healthReady(reported: 85, choice: 85);
+        expect(controller.allDayUnread, isFalse);
+
+        // After a drop the last report is kept, so it is no longer unread.
+        fixture.healthRx.value = const StrapHealthConfigState();
+        expect(controller.allDayUnread, isFalse);
+      },
+    );
+
     test('all-day choice falls back to the strap report', () async {
       final fixture = StrapFixture(
         healthState: const StrapHealthConfigState(
@@ -606,30 +679,42 @@ void main() {
       expect(controller.lastSyncAt.value, strapNow);
     });
 
-    test('sync now within 120 s of the last full sync explains instead of syncing', () async {
-      final fixture = StrapFixture(bandState: unlinked);
-      fixture.lastSyncDoneRx.value = strapNow.subtract(const Duration(seconds: 119));
-      final controller = await fixture.putAndLoad();
+    test(
+      'sync now within 120 s of the last full sync explains instead of syncing',
+      () async {
+        final fixture = StrapFixture(bandState: unlinked);
+        fixture.lastSyncDoneRx.value = strapNow.subtract(
+          const Duration(seconds: 119),
+        );
+        final controller = await fixture.putAndLoad();
 
-      await controller.syncNow();
+        await controller.syncNow();
 
-      verifyNever(() => fixture.sync.connect());
-      expect(controller.syncNowReason.value, SyncNowReason.recentSync);
-    });
+        verifyNever(() => fixture.sync.connect());
+        expect(controller.syncNowReason.value, SyncNowReason.recentSync);
+      },
+    );
 
-    test('sync now 120 s after the last full sync syncs and clears the reason', () async {
-      final fixture = StrapFixture(bandState: unlinked);
-      fixture.lastSyncDoneRx.value = strapNow.subtract(const Duration(seconds: 119));
-      final controller = await fixture.putAndLoad();
-      await controller.syncNow();
-      expect(controller.syncNowReason.value, SyncNowReason.recentSync);
+    test(
+      'sync now 120 s after the last full sync syncs and clears the reason',
+      () async {
+        final fixture = StrapFixture(bandState: unlinked);
+        fixture.lastSyncDoneRx.value = strapNow.subtract(
+          const Duration(seconds: 119),
+        );
+        final controller = await fixture.putAndLoad();
+        await controller.syncNow();
+        expect(controller.syncNowReason.value, SyncNowReason.recentSync);
 
-      fixture.lastSyncDoneRx.value = strapNow.subtract(const Duration(seconds: 120));
-      await controller.syncNow();
+        fixture.lastSyncDoneRx.value = strapNow.subtract(
+          const Duration(seconds: 120),
+        );
+        await controller.syncNow();
 
-      verify(() => fixture.sync.connect()).called(1);
-      expect(controller.syncNowReason.value, isNull);
-    });
+        verify(() => fixture.sync.connect()).called(1);
+        expect(controller.syncNowReason.value, isNull);
+      },
+    );
 
     test('sync now with no full sync on record syncs', () async {
       final fixture = StrapFixture(bandState: unlinked);
@@ -775,20 +860,23 @@ void main() {
       expect(controller.kinds.position, 0);
     });
 
-    test('a run open with a kind pulling is syncing with the kind dots', () async {
-      final controller = await load(
-        run: running(progress: 61),
-        kinds: kindsWith(
-          done: [SyncKind.activity, SyncKind.heartRate],
-          pulling: SyncKind.sleep,
-        ),
-      );
+    test(
+      'a run open with a kind pulling is syncing with the kind dots',
+      () async {
+        final controller = await load(
+          run: running(progress: 61),
+          kinds: kindsWith(
+            done: [SyncKind.activity, SyncKind.heartRate],
+            pulling: SyncKind.sleep,
+          ),
+        );
 
-      expect(controller.state, StrapPageState.syncing);
-      expect(controller.kindsHero, isTrue);
-      expect(controller.kinds.current, SyncKind.sleep);
-      expect(controller.kinds.position, 3);
-    });
+        expect(controller.state, StrapPageState.syncing);
+        expect(controller.kindsHero, isTrue);
+        expect(controller.kinds.current, SyncKind.sleep);
+        expect(controller.kinds.position, 3);
+      },
+    );
 
     test('a run with no per-kind data keeps the progress bar card', () async {
       final controller = await load(run: running(progress: 61));
@@ -810,10 +898,7 @@ void main() {
     test('a drop after six kinds is a dropped link with the count', () async {
       final controller = await load(
         run: failed(SyncFailureCause.linkDropped),
-        kinds: kindsWith(
-          done: firstKinds(6),
-          failed: [SyncKind.hrRecovery],
-        ),
+        kinds: kindsWith(done: firstKinds(6), failed: [SyncKind.hrRecovery]),
       );
 
       expect(controller.state, StrapPageState.linkDropped);
@@ -854,13 +939,16 @@ void main() {
       expect(controller.state, StrapPageState.uploadFailed);
     });
 
-    test('a held upload with no kinds, after a restart, is an upload failure', () async {
-      final controller = await load(
-        run: failed(SyncFailureCause.other, pending: true),
-      );
+    test(
+      'a held upload with no kinds, after a restart, is an upload failure',
+      () async {
+        final controller = await load(
+          run: failed(SyncFailureCause.other, pending: true),
+        );
 
-      expect(controller.state, StrapPageState.uploadFailed);
-    });
+        expect(controller.state, StrapPageState.uploadFailed);
+      },
+    );
 
     test('each typed cause has its own page state', () async {
       final states = {
@@ -874,11 +962,14 @@ void main() {
       }
     });
 
-    test('an untyped stop with no server answer is a generic failure', () async {
-      final controller = await load(run: failed(SyncFailureCause.other));
+    test(
+      'an untyped stop with no server answer is a generic failure',
+      () async {
+        final controller = await load(run: failed(SyncFailureCause.other));
 
-      expect(controller.state, StrapPageState.syncFailed);
-    });
+        expect(controller.state, StrapPageState.syncFailed);
+      },
+    );
 
     test('an untyped stop the server answered is the cloud error', () async {
       final controller = await load(
@@ -888,20 +979,23 @@ void main() {
       expect(controller.state, StrapPageState.syncError);
     });
 
-    test('the page follows the kinds as the orchestrator publishes them', () async {
-      final fixture = StrapFixture(
-        runState: running(phase: SyncPhase.fetching),
-        kindsState: kindsWith(),
-        initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
-        healthState: healthReady(reported: 85, choice: 85),
-      );
-      final controller = await fixture.putAndLoad();
-      expect(controller.state, StrapPageState.preparing);
+    test(
+      'the page follows the kinds as the orchestrator publishes them',
+      () async {
+        final fixture = StrapFixture(
+          runState: running(phase: SyncPhase.fetching),
+          kindsState: kindsWith(),
+          initialLastSyncAt: strapNow.subtract(const Duration(minutes: 12)),
+          healthState: healthReady(reported: 85, choice: 85),
+        );
+        final controller = await fixture.putAndLoad();
+        expect(controller.state, StrapPageState.preparing);
 
-      fixture.kindsRx.value = kindsWith(pulling: SyncKind.restingHr);
-      await Future<void>.delayed(Duration.zero);
+        fixture.kindsRx.value = kindsWith(pulling: SyncKind.restingHr);
+        await Future<void>.delayed(Duration.zero);
 
-      expect(controller.state, StrapPageState.syncing);
-    });
+        expect(controller.state, StrapPageState.syncing);
+      },
+    );
   });
 }

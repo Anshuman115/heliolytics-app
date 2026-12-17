@@ -123,10 +123,16 @@ class SleepPlan {
   /// [windDownTime] in minutes after local midnight.
   int? get windDownMin {
     final bed = bedtimeMin;
-    final lead = windDownLeadMin;
-    if (bed == null || lead == null) return null;
-    return (bed - lead) % (24 * 60);
+    if (bed == null) return null;
+    return (bed - effectiveWindDownLeadMin) % (24 * 60);
   }
+
+  /// The lead before lights out when the plan has not saved one.
+  static const int defaultWindDownLeadMin = 45;
+
+  /// [windDownLeadMin], or [defaultWindDownLeadMin] while none is saved. Every
+  /// reader of the lead goes through this.
+  int get effectiveWindDownLeadMin => windDownLeadMin ?? defaultWindDownLeadMin;
 
   static int? _minutesAfterMidnight(String? value) {
     if (value == null) return null;

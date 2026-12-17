@@ -283,7 +283,7 @@ Future<void> _pump(
   TdMode mode = TdMode.light,
   bool sparse = false,
   Object? error,
-  Completer<RecoveryYearSummary>? pending,
+  Completer<YearTrendSummary>? pending,
   ConnectivityState? connectivity,
   RecoveryDaySummary? day,
 }) async {

@@ -4,14 +4,12 @@ import 'package:intl/intl.dart';
 
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/utils/display_format.dart';
-import 'package:heliolytics/app/modules/upload_queue/controllers/upload_queue_controller.dart';
 
 /// The words the Upload queue page puts around its numbers.
 abstract final class UploadQueueCopy {
   static const String title = 'Upload queue';
   static const String captionLeft = 'UPLOAD QUEUE';
   static const String captionRight = 'PHONE TO CLOUD';
-  static const String nightsWord = 'nights';
   static const String waitingWord = 'waiting';
   static const String leftWord = 'left';
 
@@ -33,12 +31,11 @@ abstract final class UploadQueueCopy {
   static const String waitingForWifiTitle = 'Waiting for Wi-Fi';
   static const String waitingForWifiSub = 'Mobile data is off';
 
-  static const String sentLabel = 'Sent';
+  static const String sendingLabel = 'Sending';
   static const String waitingLabel = 'Waiting';
   static const String cloudRejectedPlain = 'Cloud rejected';
 
-  static const String lastSevenNights = 'LAST 7 NIGHTS';
-  static const String allSent = 'All sent';
+  static const String savedUpload = 'Saved upload';
 
   static const String wifiOnlyTitle = 'Wi-Fi only';
   static const String wifiOnlySub = 'Saves mobile data';
@@ -52,12 +49,6 @@ abstract final class UploadQueueCopy {
   static const String noteWaiting = 'safe on phone';
   static const String noteUploading = 'almost there';
   static const String noteWifiOnly = 'home soon';
-
-  static const Map<String, String> _kindLabels = {
-    'sleep': 'Sleep',
-    'hr': 'HR',
-    'steps': 'steps',
-  };
 
   static DateTime _day(String key) => DateTime.parse('${key}T00:00:00Z');
 
@@ -91,20 +82,8 @@ abstract final class UploadQueueCopy {
   static String oldest(String dayKey) =>
       'Oldest ${DateFormat('EEE d', 'en_US').format(_day(dayKey))}';
 
-  /// `T`, the narrow weekday under a night dot.
-  static String initial(String dayKey) =>
-      DateFormat('EEEEE', 'en_US').format(_day(dayKey));
-
-  /// `Sleep \u00b7 HR \u00b7 steps`.
-  static String kinds(List<String> codes) =>
-      codes.map((code) => _kindLabels[code] ?? code).join(' \u00b7 ');
-
-  /// `Sending \u00b7 1.4 of 2.1 MB`.
-  static String sending(UploadNightRow row) =>
-      'Sending \u00b7 ${sizeOf(row.sentBytes, row.night.bytes)}';
-
-  /// `64%`.
-  static String percent(int value) => '$value%';
+  /// `night` for one, `nights` for any other count: the hero's unit.
+  static String nightsUnit(int count) => count == 1 ? 'night' : 'nights';
 
   /// `Last sent 02:14`, the clock as the app reads it (IST).
   static String lastSent(DateTime at) =>

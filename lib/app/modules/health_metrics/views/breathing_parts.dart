@@ -225,6 +225,8 @@ class BreathingBandCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final low = controller.bandLow;
+    final high = controller.bandHigh;
     return BreathingCard(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -233,10 +235,9 @@ class BreathingBandCard extends StatelessWidget {
         children: [
           BreathingCaptionRow(
             caption: BreathingCopy.bandCaption,
-            value: BreathingCopy.bandRange(
-              controller.bandLow,
-              controller.bandHigh,
-            ),
+            value: low == null || high == null
+                ? BreathingCopy.bandNeedsNights
+                : BreathingCopy.bandRange(low, high),
           ),
           BreathingBandScale(controller: controller),
           SizedBox(

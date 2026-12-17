@@ -352,6 +352,84 @@ void main() {
     });
   });
 
+  test(
+    'every served contributor with a value is listed in fixed order',
+    () async {
+      when(() => service.fetchDay(_dayKey)).thenAnswer(
+        (_) async => _day(
+          contributors: const [
+            ReadinessContributor(name: 'sleep', value: 86, delta: 9),
+            ReadinessContributor(
+              name: 'skin_temp',
+              value: 34.1817,
+              delta: 0.10375,
+              effect: ContributorEffect.holdingBack,
+            ),
+            ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.1),
+            ReadinessContributor(
+              name: 'hrv_balance',
+              value: 4.108215,
+              delta: 0.009697,
+              effect: ContributorEffect.helping,
+            ),
+            ReadinessContributor(name: 'sleeping_hr', value: 54, delta: -3),
+            ReadinessContributor(name: 'hrv', value: 52, delta: 6),
+          ],
+        ),
+      );
+      final controller = newController();
+
+      await controller.load();
+
+      final rows = controller.contributors;
+      expect(rows.map((row) => row.name), [
+        'hrv',
+        'hrv_balance',
+        'sleeping_hr',
+        'resp_rate',
+        'skin_temp',
+        'sleep',
+      ]);
+      // HRV balance is ln(ms) on the wire and shows in ms.
+      expect(rows[1].value, '60.8');
+      expect(rows[1].delta, '+0.6');
+      expect(rows[1].tone, ContributorTone.helps);
+      // Skin temp is an absolute reading: no sign on the value.
+      expect(rows[4].value, '34.2');
+      expect(rows[4].delta, '+0.1');
+      // The server's effect decides, not the direction of the delta.
+      expect(rows[4].tone, ContributorTone.holdsBack);
+    },
+  );
+
+  test(
+    'HRV balance and skin temp are left out when the server sends no value',
+    () async {
+      when(() => service.fetchDay(_dayKey)).thenAnswer(
+        (_) async => _day(
+          contributors: const [
+            ReadinessContributor(name: 'hrv', value: 52, delta: 6),
+            ReadinessContributor(name: 'hrv_balance'),
+            ReadinessContributor(
+              name: 'skin_temp',
+              effect: ContributorEffect.normal,
+            ),
+          ],
+        ),
+      );
+      final controller = newController();
+
+      await controller.load();
+
+      expect(controller.contributors.map((row) => row.name), [
+        'hrv',
+        'sleeping_hr',
+        'resp_rate',
+        'sleep',
+      ]);
+    },
+  );
+
   test('a missing contributor input keeps its row in place', () async {
     when(() => service.fetchDay(_dayKey)).thenAnswer(
       (_) async => _day(
@@ -510,7 +588,14 @@ void main() {
       expect(controller.state, RecoveryState.scored);
       expect(controller.strapState, StrapReadState.both);
       expect(controller.strapRead!.score, greaterThan(0));
-      expect(controller.contributors, hasLength(4));
+      expect(controller.contributors.map((row) => row.name), [
+        'hrv',
+        'hrv_balance',
+        'sleeping_hr',
+        'resp_rate',
+        'skin_temp',
+        'sleep',
+      ]);
     });
   });
 }
