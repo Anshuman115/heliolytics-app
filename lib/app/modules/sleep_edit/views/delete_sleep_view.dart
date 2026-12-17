@@ -56,7 +56,12 @@ class DeleteSleepView extends GetView<DeleteSleepController> {
                     label: SleepEditCopy.undo,
                     fillColor: colors.bg,
                     labelColor: colors.ink,
-                    onTap: controller.undo,
+                    // The night is back: close the route so the confirm
+                    // sheet does not open again over it.
+                    onTap: () async {
+                      final navigator = Navigator.of(context);
+                      if (await controller.undo()) await navigator.maybePop();
+                    },
                   ),
                 ),
               ),

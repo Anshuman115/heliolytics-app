@@ -90,13 +90,38 @@ void main() {
     expect(find.text("Last night's sleep deleted"), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
     expect(find.text("Delete last night's sleep?"), findsNothing);
+  });
+
+  testWidgets('a landed undo closes the route instead of reopening the sheet', (
+    tester,
+  ) async {
+    final controller = DeleteSleepFixture.deletedUndo().put();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    themed(TdMode.light, TdDayState.on, const DeleteSleepView()),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
 
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
 
     expect(controller.pageState, DeleteSleepState.confirm);
-    expect(find.text("Last night's sleep deleted"), findsNothing);
-    expect(find.text("Delete last night's sleep?"), findsOneWidget);
+    expect(find.byType(DeleteSleepView), findsNothing);
+    expect(find.text("Delete last night's sleep?"), findsNothing);
+    expect(find.text('open'), findsOneWidget);
   });
 
   testWidgets('the delete button asks the controller to delete', (
