@@ -36,6 +36,7 @@ import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dar
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/core/widgets/components/td_nav.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/app/modules/shell/controllers/shell_nav_controller.dart';
 import 'package:heliolytics/app/modules/shell/views/helio_shell.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
@@ -104,6 +105,7 @@ TodayFixture _putServices() {
     fixture.reminder,
     fixture.stepsService,
     fixture.weekService,
+    fixture.wearService,
     fixture.recorder,
     checkIns,
     pending,
@@ -134,6 +136,7 @@ TodayFixture _putServices() {
   Get.put<WindDownReminderStorage>(fixture.reminder);
   Get.put<StepsService>(fixture.stepsService);
   Get.put<WeekSummaryService>(fixture.weekService);
+  Get.put<WearSegmentsService>(fixture.wearService);
   Get.put<WorkoutRecorderService>(fixture.recorder);
   Get.put<TodayDayKeyService>(fixture.dayKeyService);
   addTearDown(fixture.dayKeyService.onClose);
