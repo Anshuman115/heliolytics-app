@@ -405,9 +405,14 @@ class SleepPlanController extends GetxController {
     _clearSaveReport();
   }
 
-  /// Opens the need sheet on the need the plan uses.
+  /// The need the sheet starts on when neither the plan nor the profile has
+  /// one (no saved need and no birth date).
+  static const int fallbackNeedMin = 450;
+
+  /// Opens the need sheet on the need the plan uses, else the fallback, so
+  /// Save stores the value the sheet shows.
   void openEditNeed() {
-    draftNeedMin.value = needMin;
+    draftNeedMin.value = needMin ?? fallbackNeedMin;
     editNeedOpen.value = true;
     _clearSaveReport();
   }

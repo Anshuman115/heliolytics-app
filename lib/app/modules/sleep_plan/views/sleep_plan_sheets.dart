@@ -314,7 +314,7 @@ class SleepPlanNeedSheet extends StatelessWidget {
     final td = context.td;
     final need = controller.draftNeedMin.value ??
         controller.needMin ??
-        _needStepsMin[2];
+        SleepPlanController.fallbackNeedMin;
     final step = _stepIndex(need);
     return Stack(
       children: [
