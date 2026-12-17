@@ -46,7 +46,6 @@ import 'package:heliolytics/app/data/services/sync/sync_service.dart';
 import 'package:heliolytics/app/data/services/strap/phone_alert_options_service.dart';
 import 'package:heliolytics/app/data/services/strap/strap_health_config_service.dart';
 import 'package:heliolytics/app/data/services/strap/vibration/find_device_service.dart';
-import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.dart';
 import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/middlewares/setup_gate_middleware.dart';
@@ -217,7 +216,6 @@ Future<void> main() async {
   Get.put(TodayDayKeyService(), permanent: true);
   Get.put(ApiService(apiConfig), permanent: true);
   Get.put(StrapAlarmService(apiConfig), permanent: true);
-  Get.put(StrapUploadQueueService(apiConfig), permanent: true);
   Get.put(StrapActionsBackgroundService(apiConfig), permanent: true);
   Get.put(StrapRestartService(apiConfig), permanent: true);
   Get.put(PhoneSettingsService(), permanent: true);

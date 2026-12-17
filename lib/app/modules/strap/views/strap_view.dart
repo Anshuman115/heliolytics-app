@@ -16,20 +16,6 @@ import 'package:heliolytics/app/modules/strap/views/strap_spo2_card.dart';
 class StrapView extends GetView<StrapController> {
   const StrapView({super.key});
 
-  /// OpenPencil drops the fine print on the frames that carry a banner.
-  static const Set<StrapPageState> _bannerStates = {
-    StrapPageState.disconnected,
-    StrapPageState.syncError,
-    StrapPageState.keyRequired,
-    StrapPageState.statusUnavailable,
-    StrapPageState.linkDropped,
-    StrapPageState.uploadWaiting,
-    StrapPageState.syncInterrupted,
-    StrapPageState.syncFailed,
-    StrapPageState.settingsFailed,
-    StrapPageState.strapBusy,
-  };
-
   /// The states OpenPencil draws in the off-day tone.
   static const Set<StrapPageState> _offTone = {
     StrapPageState.disconnected,
@@ -61,7 +47,7 @@ class StrapView extends GetView<StrapController> {
                 spacing: TdSize.sp12,
                 children: [
                   const StrapHeader(),
-                  if (notice != null) notice,
+                  ?notice,
                   StrapBatteryHero(controller: controller),
                   StrapPrimaryControl(controller: controller),
                   StrapActionRow(controller: controller),
@@ -81,8 +67,7 @@ class StrapView extends GetView<StrapController> {
                 spacing: TdSize.sp12,
                 children: [
                   StrapFooterNote(controller: controller),
-                  if (!_bannerStates.contains(state) && !kindsHero)
-                    const StrapFinePrint(),
+                  if (notice == null && !kindsHero) const StrapFinePrint(),
                 ],
               ),
             ],

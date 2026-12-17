@@ -140,6 +140,10 @@ class StrapController extends GetxController {
   /// frames that still draw them.
   HealthConfigSnapshot? _lastConfig;
 
+  /// True once a connection attempt to the strap failed in this app session
+  /// and no link has opened or started opening since.
+  bool _attemptFailed = false;
+
   /// The sync progress seen before the last run stopped; null until one runs.
   int? _lastRunningProgress;
 
@@ -161,8 +165,9 @@ class StrapController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    _noteAttempt(_band.snapshot.value);
     _subscriptions.addAll([
-      _band.snapshot.listen((_) => update()),
+      _band.snapshot.listen(_onBand),
       _sync.run.listen(_onRun),
       _sync.kinds.listen((_) => update()),
       _health.state.listen(_onHealth),
@@ -275,6 +280,11 @@ class StrapController extends GetxController {
     return StrapPageState.disconnected;
   }
 
+  /// True when the strap was tried and not reached in this app session: the
+  /// only time the page may say it is out of range. Before any attempt, the
+  /// strap is merely not connected yet.
+  bool get outOfRange => _attemptFailed;
+
   /// The last sync of each kind.
   SyncKindsSnapshot get kinds => _sync.kinds.value;
 
@@ -321,6 +331,11 @@ class StrapController extends GetxController {
       healthState.desired.allDay ?? healthConfig?.spo2AllDay ?? false;
 
   bool? get allDayReported => healthConfig?.spo2AllDay;
+
+  /// True while the strap's settings have not been read in this app session,
+  /// so the all-day switch has no value to show.
+  bool get allDayUnread =>
+      healthState.phase == StrapHealthConfigPhase.idle && healthConfig == null;
 
   /// Point 5 of the ticket: the value beside the low-alert label.
   StrapThresholdValue get thresholdValue {
@@ -515,6 +530,22 @@ class StrapController extends GetxController {
       await body();
     } catch (error) {
       _log(message, error);
+    }
+  }
+
+  void _onBand(BandSessionSnapshot next) {
+    _noteAttempt(next);
+    update();
+  }
+
+  /// Remembers a failed connection attempt until the link opens or the next
+  /// attempt starts. An explicit disconnect leaves it as it was.
+  void _noteAttempt(BandSessionSnapshot band) {
+    if (band.isConnected || band.isConnecting) {
+      _attemptFailed = false;
+    } else if (band.linkState == BandLinkState.error &&
+        band.failure == BandFailure.unreachable) {
+      _attemptFailed = true;
     }
   }
 

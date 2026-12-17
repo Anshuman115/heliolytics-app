@@ -12,13 +12,15 @@ class FriendlyError {
   final String message;
 }
 
-FriendlyError friendlyError(Object error) =>
-    friendlyApiError(error) ??
+FriendlyError friendlyError(Object error, {bool offline = false}) =>
+    friendlyApiError(error, offline: offline) ??
     const FriendlyError('Something went wrong. Try again.');
 
 /// The user message for a Cloud API failure, or null when [error] did not
-/// come from the Cloud API.
-FriendlyError? friendlyApiError(Object error) {
+/// come from the Cloud API. [offline] is true when the caller knows the phone
+/// has no network connection: a request that could not connect then says so
+/// instead of blaming the server address.
+FriendlyError? friendlyApiError(Object error, {bool offline = false}) {
   if (error is ApiException) {
     return switch (error.type) {
       ApiFailureType.unauthorized => const FriendlyError(
@@ -68,26 +70,34 @@ FriendlyError? friendlyApiError(Object error) {
       'Update the app and try again.',
     );
   }
-  if (error is DioException) return FriendlyError(_noResponseMessage(error));
+  if (error is DioException) {
+    return FriendlyError(_noResponseMessage(error, offline: offline));
+  }
   return null;
 }
+
+/// An upload that could not connect while the phone has no network.
+const String noInternetMessage =
+    'No internet connection. The upload waits and retries.';
 
 /// Every request goes through `ApiService.send`, which turns HTTP status
 /// codes into [ApiException], so a [DioException] here means no
 /// response arrived.
-String _noResponseMessage(DioException error) => switch (error.type) {
-  DioExceptionType.connectionTimeout ||
-  DioExceptionType.receiveTimeout ||
-  DioExceptionType.sendTimeout ||
-  DioExceptionType.transformTimeout =>
-    'Request timed out. Check your connection.',
-  DioExceptionType.connectionError => _connectionHint(error),
-  DioExceptionType.badCertificate =>
-    'SSL certificate error. Use https:// with a valid cert.',
-  DioExceptionType.cancel => 'Request cancelled.',
-  DioExceptionType.badResponse || DioExceptionType.unknown =>
-    'Network error. Check your connection and API_URL in config.json.',
-};
+String _noResponseMessage(DioException error, {required bool offline}) =>
+    switch (error.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.receiveTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.transformTimeout =>
+        'Request timed out. Check your connection.',
+      DioExceptionType.connectionError when offline => noInternetMessage,
+      DioExceptionType.connectionError => _connectionHint(error),
+      DioExceptionType.badCertificate =>
+        'SSL certificate error. Use https:// with a valid cert.',
+      DioExceptionType.cancel => 'Request cancelled.',
+      DioExceptionType.badResponse || DioExceptionType.unknown =>
+        'Network error. Check your connection and API_URL in config.json.',
+    };
 
 String _connectionHint(DioException error) {
   final detail = (error.message ?? '').toLowerCase();

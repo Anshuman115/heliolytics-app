@@ -55,7 +55,7 @@ void main() {
     ),
     'disconnected': () => _screen(
       StrapFixture(
-        bandState: unlinked,
+        bandState: unreachableBand,
         initialBattery: 84,
         initialLastSyncAt: strapNow.subtract(const Duration(days: 2)),
         healthState: healthReady(reported: 85, choice: 85),

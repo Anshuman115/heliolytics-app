@@ -147,6 +147,7 @@ abstract final class StrapCopy {
     SyncKind? kind,
     bool kinds = false,
     SyncKindsSnapshot? snapshot,
+    bool outOfRange = false,
   }) => switch (state) {
     StrapPageState.connected => 'in range',
     StrapPageState.readyNeverSynced => 'first sync?',
@@ -161,7 +162,7 @@ abstract final class StrapCopy {
     StrapPageState.uploadFailed => 'server busy',
     StrapPageState.statusUnavailable => 'no status',
     StrapPageState.spo2Error => 'read failed',
-    StrapPageState.disconnected => 'out of range',
+    StrapPageState.disconnected => outOfRange ? 'out of range' : null,
     StrapPageState.connecting => 'finding strap',
     StrapPageState.syncing when kinds =>
       kind == null ? null : 'pulling ${kind.label.toLowerCase()}',

@@ -65,6 +65,16 @@ class StrapSpo2Card extends StatelessWidget {
                     height: 26,
                     radius: TdSize.rToggle,
                   )
+                else if (controller.allDayUnread)
+                  // Nothing was read from the strap yet, so the switch has no
+                  // honest value: dimmed and untappable, as when busy.
+                  Opacity(
+                    opacity: 0.45,
+                    child: TdToggle(
+                      value: controller.allDayChoice,
+                      onChanged: null,
+                    ),
+                  )
                 else
                   TdToggle(
                     value: controller.allDayChoice,

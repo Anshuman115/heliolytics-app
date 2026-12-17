@@ -8,7 +8,6 @@ import 'package:heliolytics/app/core/theme/td_theme.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/storage/upload_preferences_storage.dart';
-import 'package:heliolytics/app/data/services/sync/strap_upload_queue_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 import 'package:heliolytics/app/modules/strap/views/strap_view.dart';
@@ -29,7 +28,6 @@ void main() {
   ) async {
     final fixture = UploadQueueFixture(summary: waiting);
     Get.put<SyncOrchestratorService>(fixture.sync, permanent: true);
-    Get.put<StrapUploadQueueService>(fixture.queueService, permanent: true);
     Get.put<ConnectivityState>(fixture.connectivity, permanent: true);
     Get.put<UploadPreferencesStorage>(fixture.preferences, permanent: true);
     Get.put<UploadNetworkGate>(fixture.network, permanent: true);

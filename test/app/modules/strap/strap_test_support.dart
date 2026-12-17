@@ -37,6 +37,12 @@ const BandSessionSnapshot linked = BandSessionSnapshot(
 
 const BandSessionSnapshot unlinked = BandSessionSnapshot();
 
+/// A connection attempt that did not reach the strap.
+const BandSessionSnapshot unreachableBand = BandSessionSnapshot(
+  linkState: BandLinkState.error,
+  failure: BandFailure.unreachable,
+);
+
 StrapHealthConfigState healthReady({
   required int? reported,
   required int? choice,

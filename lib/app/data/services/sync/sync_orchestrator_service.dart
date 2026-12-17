@@ -189,6 +189,15 @@ class SyncOrchestratorService extends GetxService {
     }
     pendingSummary.value = PendingUploadSummary(
       parts: held == null ? 0 : 1 + _queue.length,
+      items: held == null
+          ? const []
+          : [
+              for (final part in [held, ..._queue])
+                PendingPartSummary(
+                  bytes: part.body.length,
+                  savedAt: part.savedAt,
+                ),
+            ],
       bytes: held == null
           ? 0
           : held.body.length +
@@ -329,9 +338,7 @@ class SyncOrchestratorService extends GetxService {
     final held = _held;
     final parts = [if (held != null) held, ..._queue, ..._blocked];
     try {
-      await _storeOp(
-        () => parts.isEmpty ? _store.clear() : _store.save(parts),
-      );
+      await _storeOp(() => parts.isEmpty ? _store.clear() : _store.save(parts));
     } catch (e) {
       syncLog('• saved upload not updated', error: e);
     }
@@ -431,8 +438,11 @@ class SyncOrchestratorService extends GetxService {
   ///
   /// A waiting upload (for example one restored after a restart) is resent
   /// as it is saved: same bytes and session id, a fresh signature, and no
-  /// strap. The strap is read only by a later auto-sync, once that upload is
-  /// confirmed or dropped. The cooldown applies to both.
+  /// strap. The resend does not wait for the cooldown: the cooldown guards
+  /// reading the strap, and a resend reads nothing. Only the saved retry time
+  /// and the upload choices (such as Wi-Fi only) hold it back. The strap is
+  /// read only by a later auto-sync, once that upload is confirmed or
+  /// dropped, and only when the last fetch is older than the cooldown.
   Future<void> scheduleAutoConnect() async {
     await restorePending();
     if (!await _auth.hasKey() ||
@@ -441,16 +451,6 @@ class SyncOrchestratorService extends GetxService {
       return;
     }
     if (_running) return;
-    if (_pending == null && (_strapBusy || _band.automaticConnectBlocked)) {
-      return;
-    }
-    if (await _fetchedRecently()) {
-      syncLog(
-        'Auto-sync skipped: last fetch is within '
-        '${autoSyncCooldown.inMinutes} minutes',
-      );
-      return;
-    }
     if (_pending != null) {
       if (_retryWaiting) {
         syncLog(
@@ -467,6 +467,14 @@ class SyncOrchestratorService extends GetxService {
       await _resendSaved();
       return;
     }
+    if (_strapBusy || _band.automaticConnectBlocked) return;
+    if (await _fetchedRecently()) {
+      syncLog(
+        'Auto-sync skipped: last fetch is within '
+        '${autoSyncCooldown.inMinutes} minutes',
+      );
+      return;
+    }
     // Let flutter_blue_plus finish post-hot-restart cleanup before connecting.
     await _delay(const Duration(milliseconds: 800));
     if (await _auth.isSetupPending() ||
@@ -480,8 +488,9 @@ class SyncOrchestratorService extends GetxService {
     await _sync(automatic: true);
   }
 
-  /// The auto-sync resend: [_uploadAll] with no strap. The cooldown is saved
-  /// after the attempt, so a failed resend is not repeated at once.
+  /// The auto-sync resend: [_uploadAll] with no strap. The fetch time is saved
+  /// after the attempt, so the strap is not read right after a resend; a
+  /// failed resend waits for the saved retry time.
   Future<void> _resendSaved() async {
     if (_running || _pending == null) return;
     _running = true;
@@ -543,6 +552,16 @@ class SyncOrchestratorService extends GetxService {
     } catch (e) {
       syncLog('• connection not read; the upload is not held', error: e);
       return null;
+    }
+  }
+
+  /// True when the phone reports no network connection at all.
+  Future<bool> _phoneOffline() async {
+    try {
+      return await _uploadGate?.isOffline() ?? false;
+    } catch (e) {
+      syncLog('• connection not read', error: e);
+      return false;
     }
   }
 
@@ -931,7 +950,7 @@ class SyncOrchestratorService extends GetxService {
         }
         await _scheduleRetry(pending, error);
         return SyncFailed(
-          _uploadMessage(error),
+          _uploadMessage(error, offline: await _phoneOffline()),
           hasPendingUpload: true,
           canRetryUpload: true,
           failureType: _failureType(error),
@@ -1015,9 +1034,13 @@ class SyncOrchestratorService extends GetxService {
     });
   }
 
-  String _uploadMessage(Object error) {
-    final friendly = friendlyApiError(error);
-    if (friendly != null) return 'Cloud upload failed: ${friendly.message}';
+  String _uploadMessage(Object error, {bool offline = false}) {
+    final friendly = friendlyApiError(error, offline: offline);
+    if (friendly != null) {
+      // No network is not a Cloud failure: the upload simply waits.
+      if (friendly.message == noInternetMessage) return noInternetMessage;
+      return 'Cloud upload failed: ${friendly.message}';
+    }
     if (error is TimeoutException) {
       return 'Upload failed: the request timed out. Retry the upload.';
     }
@@ -1100,7 +1123,9 @@ class SyncOrchestratorService extends GetxService {
         return;
     }
     unawaited(
-      write.catchError((Object e) => syncLog('• sync time not saved', error: e)),
+      write.catchError(
+        (Object e) => syncLog('• sync time not saved', error: e),
+      ),
     );
   }
 

@@ -86,7 +86,10 @@ class UploadQueueHero extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _unit(colors, UploadQueueCopy.nightsWord),
+                  _unit(
+                    colors,
+                    UploadQueueCopy.nightsUnit(controller.nightsLeft),
+                  ),
                   _unit(
                     colors,
                     state == UploadQueueState.uploading

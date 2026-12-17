@@ -223,7 +223,7 @@ class StrapNotice {
   const StrapNotice._();
 
   static Widget? of(StrapController controller) => switch (controller.state) {
-    StrapPageState.disconnected => TdBanner(
+    StrapPageState.disconnected when controller.outOfRange => TdBanner(
       icon: TdIcons.bluetooth,
       title: StrapCopy.strapDisconnected,
       subtitle: StrapCopy.outOfRange,
@@ -341,6 +341,7 @@ class StrapFooterNote extends StatelessWidget {
       kind: controller.kinds.current,
       kinds: controller.kindsHero,
       snapshot: controller.kinds,
+      outOfRange: controller.outOfRange,
     );
     if (note == null) return const SizedBox.shrink();
     return Center(child: TdHandNote(note, size: TdHandNoteSize.h2));

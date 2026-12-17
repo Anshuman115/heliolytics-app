@@ -4,7 +4,6 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 
-import 'package:heliolytics/app/data/models/strap_upload_queue.dart';
 import 'package:heliolytics/app/data/services/storage/upload_preferences_storage.dart';
 import 'package:heliolytics/app/data/services/sync/upload_network_gate.dart';
 
@@ -47,6 +46,21 @@ void main() {
 
     expect(await gate.automaticHold(), isNull);
     expect(gate.connection.value, isNull);
+  });
+
+  test('offline only when the phone reports no connection at all', () async {
+    now = [ConnectivityResult.none];
+    expect(await gate.isOffline(), isTrue);
+    expect(gate.offline, isTrue);
+
+    for (final results in [
+      [ConnectivityResult.wifi],
+      [ConnectivityResult.mobile],
+      [ConnectivityResult.vpn],
+    ]) {
+      now = results;
+      expect(await gate.isOffline(), isFalse, reason: '$results');
+    }
   });
 
   test('with Wi-Fi only off mobile data does not hold', () async {

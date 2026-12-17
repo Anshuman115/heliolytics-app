@@ -11,6 +11,7 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:heliolytics/app/data/models/ingest_result.dart';
 import 'package:heliolytics/app/data/models/sync_coverage.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
+import 'package:heliolytics/app/core/utils/error_messages.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/storage/sync_clocks_storage.dart';
@@ -1448,6 +1449,56 @@ void main() {
       expect(h.metadata.data, isEmpty);
     });
 
+    test('a restored upload is resent even though the last fetch is recent', () async {
+      final h = await _harness();
+      h.repository.gate = Completer<void>();
+      // The app is killed after the fetch, while the first send waits.
+      unawaited(h.service.connect());
+      await h.repository.started.future;
+      h.repository.gate = null;
+      await h.session.disconnect();
+      await h.auth.saveLastFetchAt(h.now);
+      final coverageReads = h.coverageFetches;
+      h.restart();
+
+      await h.service.scheduleAutoConnect();
+
+      expect(h.repository.requests, hasLength(2));
+      expect(h.repository.requests[1].sessionId, h.repository.requests[0].sessionId);
+      expect(h.repository.requests[1].body, h.repository.requests[0].body);
+      expect(h.session.connects, 1);
+      expect(h.coverageFetches, coverageReads);
+      expect(h.service.hasPendingUpload, isFalse);
+    });
+
+    test('a saved retry time still holds the resend while the last fetch is recent', () async {
+      final h = await _harness();
+      h.repository.error = ApiException(
+        type: ApiFailureType.rateLimited,
+        path: '/api/ingest',
+        statusCode: 429,
+        code: 'rate_limited',
+        retryAfter: '600',
+      );
+      await h.service.connect();
+      await h.service.settled;
+      final again = h.restart();
+      h.repository.error = null;
+
+      h.now = h.now.add(const Duration(minutes: 5));
+      await again.scheduleAutoConnect();
+      expect(h.repository.requests, hasLength(1));
+      expect(again.hasPendingUpload, isTrue);
+
+      // The retry time has passed; the 15-minute fetch cooldown has not.
+      h.now = h.now.add(const Duration(minutes: 7));
+      await again.scheduleAutoConnect();
+
+      expect(h.repository.requests, hasLength(2));
+      expect(h.session.connects, 1);
+      expect(again.hasPendingUpload, isFalse);
+    });
+
     test('a confirmed resend lets the next auto-sync fetch normally', () async {
       final h = await _harness();
       h.repository.gate = Completer<void>();
@@ -2522,6 +2573,46 @@ void main() {
           reason: '$error',
         );
       }
+    });
+
+    group('a connection error', () {
+      final lookupFailure = DioException(
+        requestOptions: RequestOptions(path: '/api/ingest'),
+        type: DioExceptionType.connectionError,
+        message: 'Failed host lookup: example.test',
+      );
+
+      Future<_Harness> failedWith(List<ConnectivityResult> connection) async {
+        final h = await _harness();
+        h.uploadGate = UploadNetworkGate(
+          preferences: UploadPreferencesStorage(testSettings),
+          check: () async => connection,
+          changes: const Stream.empty(),
+        );
+        h.service = h.build();
+        h.repository.error = lookupFailure;
+        return h;
+      }
+
+      test('with the phone offline says there is no internet, not API_URL', () async {
+        final h = await failedWith([ConnectivityResult.none]);
+
+        final outcome = await h.service.connect() as SyncFailed;
+
+        expect(outcome.message, noInternetMessage);
+        expect(outcome.message, isNot(contains('API_URL')));
+        expect(outcome.hasPendingUpload, isTrue);
+        expect(h.service.hasPendingUpload, isTrue);
+      });
+
+      test('with the phone online still names API_URL', () async {
+        final h = await failedWith([ConnectivityResult.wifi]);
+
+        final outcome = await h.service.connect() as SyncFailed;
+
+        expect(outcome.message, contains('API_URL'));
+        expect(outcome.message, isNot(contains('No internet')));
+      });
     });
 
     test('the wait doubles to a 30 minute cap and survives a restart', () async {

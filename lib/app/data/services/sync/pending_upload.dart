@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 import 'package:heliolytics/app/data/services/strap/fetch/band_link_port.dart';
 
 /// One immutable upload held for a manual retry. The session id, bytes and
@@ -53,11 +55,33 @@ class PendingUpload {
   );
 }
 
+/// One frozen part that still waits: its size and when it was frozen. The
+/// part does not carry the kinds of data it holds.
+class PendingPartSummary {
+  const PendingPartSummary({required this.bytes, this.savedAt});
+
+  final int bytes;
+
+  /// When the part was frozen on the phone; null when the saved record did
+  /// not carry one.
+  final DateTime? savedAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PendingPartSummary &&
+      other.bytes == bytes &&
+      other.savedAt == savedAt;
+
+  @override
+  int get hashCode => Object.hash(bytes, savedAt);
+}
+
 /// What the phone holds for the upload queue, and how much of the current
 /// send has been confirmed. Read-only: nothing here changes what is sent.
 class PendingUploadSummary {
   const PendingUploadSummary({
     this.parts = 0,
+    this.items = const [],
     this.bytes = 0,
     this.sentBytes = 0,
     this.totalBytes = 0,
@@ -72,6 +96,9 @@ class PendingUploadSummary {
 
   /// How many frozen parts still wait, the one being sent included.
   final int parts;
+
+  /// The parts that still wait, in send order (the one being sent first).
+  final List<PendingPartSummary> items;
 
   /// The bytes of every part that still waits, the one being sent included.
   final int bytes;
@@ -101,6 +128,7 @@ class PendingUploadSummary {
   bool operator ==(Object other) =>
       other is PendingUploadSummary &&
       other.parts == parts &&
+      listEquals(other.items, items) &&
       other.bytes == bytes &&
       other.sentBytes == sentBytes &&
       other.totalBytes == totalBytes &&
@@ -112,6 +140,7 @@ class PendingUploadSummary {
   @override
   int get hashCode => Object.hash(
     parts,
+    Object.hashAll(items),
     bytes,
     sentBytes,
     totalBytes,
