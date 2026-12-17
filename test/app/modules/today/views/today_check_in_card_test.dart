@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -53,8 +54,11 @@ void main() {
     when(() => service.save(any(), any())).thenAnswer((_) async {
       if (save != null) await save();
     });
-    final connectivity = ConnectivityState();
-    connectivity.offline.value = offline;
+    final connectivity = ConnectivityState(
+      check: () async => [
+        if (offline) ConnectivityResult.none else ConnectivityResult.wifi,
+      ],
+    );
     final controller = CheckInController(
       service: service,
       connectivity: connectivity,
@@ -93,10 +97,7 @@ void main() {
   }
 
   testWidgets('no answer draws the Feel scale', (tester) async {
-    await pumpCard(
-      tester,
-      build(tester, now: istAt(6, 52)),
-    );
+    await pumpCard(tester, build(tester, now: istAt(6, 52)));
 
     expect(find.byType(TodayCheckInCard), findsOneWidget);
     expect(find.text(TodayCheckInCopy.checkInCaption), findsOneWidget);
@@ -112,11 +113,7 @@ void main() {
       build(
         tester,
         now: istAt(6, 55),
-        answer: CheckIn(
-          dayKey: todayKey,
-          score: 4,
-          answeredAt: istAt(6, 55),
-        ),
+        answer: CheckIn(dayKey: todayKey, score: 4, answeredAt: istAt(6, 55)),
       ),
     );
 
@@ -130,11 +127,7 @@ void main() {
       build(
         tester,
         now: istAt(7, 10),
-        answer: CheckIn(
-          dayKey: todayKey,
-          score: 4,
-          answeredAt: istAt(6, 55),
-        ),
+        answer: CheckIn(dayKey: todayKey, score: 4, answeredAt: istAt(6, 55)),
       ),
     );
     controller.beginEdit();
@@ -150,11 +143,7 @@ void main() {
       build(
         tester,
         now: istAt(8, 30),
-        answer: CheckIn(
-          dayKey: todayKey,
-          score: 4,
-          answeredAt: istAt(6, 55),
-        ),
+        answer: CheckIn(dayKey: todayKey, score: 4, answeredAt: istAt(6, 55)),
       ),
     );
 

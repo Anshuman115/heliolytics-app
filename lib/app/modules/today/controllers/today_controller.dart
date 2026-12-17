@@ -12,6 +12,7 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
+import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
@@ -285,6 +286,10 @@ class TodayController extends GetxController {
   final Rxn<DayMetric> day = Rxn<DayMetric>();
   final Rxn<SleepDay> sleep = Rxn<SleepDay>();
 
+  /// The loaded day's entry in the deleted-sleep list while its restore window
+  /// is open. Read only when the day has no main session.
+  final Rxn<DeletedSleep> deletedSleep = Rxn<DeletedSleep>();
+
   /// The day's activities, oldest first.
   final RxList<ActivityMetric> activities = <ActivityMetric>[].obs;
 
@@ -437,6 +442,7 @@ class TodayController extends GetxController {
     bodyStatus.value = TodayBodyStatus.loading;
     day.value = null;
     sleep.value = null;
+    deletedSleep.value = null;
     activities.clear();
     normal.value = null;
     dayNotes.value = null;
@@ -509,6 +515,10 @@ class TodayController extends GetxController {
       );
     }
 
+    final deletedRead = loaded != null && loaded.sleep?.main == null
+        ? _readDeleted(target, generation)
+        : null;
+
     try {
       final days = await range;
       if (generation != _generation) return;
@@ -533,7 +543,30 @@ class TodayController extends GetxController {
     await stress;
     await planRead;
     await momentReads;
+    await deletedRead;
     wearDay.value = await wearRead;
+  }
+
+  /// Reads whether the user deleted [dayKey]'s main sleep and can still
+  /// restore it. A failure leaves the tile saying the night was not worn.
+  Future<void> _readDeleted(String dayKey, int generation) async {
+    try {
+      final list = await _sleep.fetchDeleted();
+      if (generation != _generation) return;
+      final now = _now().toUtc();
+      for (final item in list.items) {
+        if (item.nap || item.dayKey != dayKey) continue;
+        if (!item.restoreUntil.isAfter(now)) continue;
+        deletedSleep.value = item;
+        return;
+      }
+    } catch (error) {
+      AppLogger.instance.log(
+        'Today deleted sleep failed',
+        tag: 'today',
+        error: error,
+      );
+    }
   }
 
   /// Loads only the body card again after its own failure.
@@ -978,6 +1011,9 @@ class TodayController extends GetxController {
   }
 
   SleepSession? get mainSleep => sleep.value?.main;
+
+  /// True when the day has no main sleep because the user deleted it.
+  bool get sleepDeleted => mainSleep == null && deletedSleep.value != null;
 
   int? get sleepScore => mainSleep?.score;
 

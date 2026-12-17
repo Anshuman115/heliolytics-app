@@ -45,10 +45,10 @@ class YourWeekCard extends StatelessWidget {
     final summary = week;
     final days = summary?.days ?? const <WeekSummaryDay>[];
     if (summary == null || days.isEmpty) return const SizedBox.shrink();
-    final pct = YourWeekController.changePctOf(summary);
+    final pct = YourWeekController.changePctOf(summary, asOf: dayKey);
     final recorded = YourWeekController.recordedDaysOf(summary);
     final goalDays = YourWeekController.goalDaysOf(summary);
-    final state = YourWeekController.stateOf(summary);
+    final state = YourWeekController.stateOf(summary, asOf: dayKey);
     final todayIndex = days.indexWhere((day) => day.dayKey == dayKey);
     final card = TodayCard(
       height: height,

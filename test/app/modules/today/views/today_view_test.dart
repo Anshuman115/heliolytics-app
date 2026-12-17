@@ -14,6 +14,7 @@ import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
+import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/nudges.dart';
 import 'package:heliolytics/app/data/models/today_layout.dart';
@@ -68,9 +69,7 @@ Future<void> _pump(
         child: themed(
           mode,
           dayState,
-          TodayView(
-            onOpenActivity: onOpenActivity,
-          ),
+          TodayView(onOpenActivity: onOpenActivity),
         ),
       ),
     ),
@@ -103,6 +102,8 @@ final List<GetPage<void>> _routeTargets = [
   GetPage<void>(name: Routes.stressPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.nightPattern, page: () => const SizedBox()),
   GetPage<void>(name: Routes.activityDayPattern, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.healthSteps, page: () => const SizedBox()),
+  GetPage<void>(name: Routes.sleepDeleted, page: () => const SizedBox()),
   GetPage<void>(name: Routes.sleepPlan, page: () => const Text('plan page')),
   GetPage<void>(
     name: Routes.windDown,
@@ -303,7 +304,10 @@ void main() {
     final td = tester.element(find.byType(TodayView)).td;
     expect((dot.decoration! as BoxDecoration).color, td.ink);
     final status = tester.widget<Text>(
-      find.descendant(of: find.byType(TdTopBar), matching: find.text('Offline')),
+      find.descendant(
+        of: find.byType(TdTopBar),
+        matching: find.text('Offline'),
+      ),
     );
     expect(status.style?.color, td.acx);
   });
@@ -657,15 +661,10 @@ void main() {
           .compareTo(tester.getCenter(find.byWidget(b)).dx),
     );
 
-    expect([for (final text in initials) text.data], [
-      'S',
-      'M',
-      'T',
-      'W',
-      'T',
-      'F',
-      'S',
-    ]);
+    expect(
+      [for (final text in initials) text.data],
+      ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+    );
   });
 
   testWidgets('the calendar sheet closes with Done', (tester) async {
@@ -856,6 +855,69 @@ void main() {
     expect(Get.currentRoute, Routes.night(todayKey));
   });
 
+  testWidgets('the load half opens the steps page, not the night', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, openPencilGoodMorning());
+
+    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TodaySleepLoad),
+        matching: find.text(TodayCopy.stepsUnit),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.steps(todayKey));
+  });
+
+  testWidgets('a deleted night says so and opens the deleted sleep list', (
+    tester,
+  ) async {
+    final fixture = openPencilNoSleep()
+      ..deleted = DeletedSleepList(
+        count: 1,
+        items: [
+          DeletedSleep(
+            id: 'sleep-1',
+            deletedAt: istAt(9, 0),
+            restoreUntil: istAt(9, 0, month: 12, day: 7),
+            dayKey: todayKey,
+          ),
+        ],
+      );
+    await _pumpRouted(tester, fixture);
+
+    expect(find.text(TodayCopy.sleepDeleted), findsOneWidget);
+    expect(find.text(TodayCopy.notWorn), findsNothing);
+    expect(find.text(TodayCopy.noSession), findsNothing);
+
+    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(TodayCopy.sleepDeleted));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.sleepDeleted);
+  });
+
+  testWidgets('a night with no data and nothing deleted opens the night', (
+    tester,
+  ) async {
+    await _pumpRouted(tester, openPencilNoSleep());
+
+    expect(find.text(TodayCopy.notWorn), findsOneWidget);
+    expect(find.text(TodayCopy.sleepDeleted), findsNothing);
+
+    await tester.ensureVisible(find.byType(TodaySleepLoad));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(TodayCopy.notWorn));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.night(todayKey));
+  });
+
   testWidgets('the stress card opens the page for the shown day', (
     tester,
   ) async {
@@ -990,9 +1052,7 @@ void main() {
     verify(() => fixture.sync.connect()).called(1);
   });
 
-  testWidgets('a pull release and a button tap start one sync', (
-    tester,
-  ) async {
+  testWidgets('a pull release and a button tap start one sync', (tester) async {
     final fixture = openPencilStale();
     final pending = Completer<SyncRunOutcome>();
     await _pump(tester, fixture, size: const Size(360, 420));
@@ -1038,9 +1098,9 @@ void main() {
           () => nudges.fetchHealthDay(any()),
         ).thenAnswer((_) async => Nudges(items: alerts));
         final notes = MockNotes();
-        when(() => notes.fetchDay(any())).thenAnswer(
-          (_) async => const DayNotes(dayKey: todayKey, notes: {}),
-        );
+        when(
+          () => notes.fetchDay(any()),
+        ).thenAnswer((_) async => const DayNotes(dayKey: todayKey, notes: {}));
         Get.put<StrapAlertController>(
           StrapAlertController(
             nudges: nudges,
@@ -1219,9 +1279,7 @@ void main() {
       );
     });
 
-    testWidgets('the hero disappears when the workout is gone', (
-      tester,
-    ) async {
+    testWidgets('the hero disappears when the workout is gone', (tester) async {
       final clock = GlanceClock(istAt(7, 34, second: 36));
       final glance = LiveGlanceFixture.create(
         clock: clock,
@@ -1261,10 +1319,7 @@ void main() {
   });
 
   group('your week on the evening', () {
-    Future<void> pumpEvening(
-      WidgetTester tester,
-      TodayFixture fixture,
-    ) async {
+    Future<void> pumpEvening(WidgetTester tester, TodayFixture fixture) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 760);
       addTearDown(tester.view.reset);
@@ -1281,10 +1336,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    TodayFixture sundayEvening() =>
-        openPencilEveningWindDownSoon()
-          ..now = istAt(21, 35, day: 29)
-          ..initialDayKey = '2026-11-29';
+    TodayFixture sundayEvening() => openPencilEveningWindDownSoon()
+      ..now = istAt(21, 35, day: 29)
+      ..initialDayKey = '2026-11-29';
 
     testWidgets('a Sunday evening draws Your week above Last night', (
       tester,

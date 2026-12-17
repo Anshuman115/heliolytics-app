@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:get/get.dart' hide Response;
@@ -10,13 +11,47 @@ import 'package:get/get.dart' hide Response;
 /// replaced. Controllers read [offline] to choose their offline state, and
 /// views format [savedCopyAt].
 class ConnectivityState extends GetxService {
-  ConnectivityState({CacheStore? store}) : store = store ?? MemCacheStore();
+  /// [check] and [changes] read the phone's connection from
+  /// `connectivity_plus`; main.dart passes the real ones. Without them the
+  /// phone counts as connected and never changes, which keeps tests off the
+  /// platform channel.
+  ConnectivityState({
+    CacheStore? store,
+    Future<List<ConnectivityResult>> Function()? check,
+    Stream<List<ConnectivityResult>>? changes,
+  }) : store = store ?? MemCacheStore(),
+       _check = check ?? _assumeConnected,
+       _changes = changes ?? const Stream<List<ConnectivityResult>>.empty();
+
+  static Future<List<ConnectivityResult>> _assumeConnected() async => const [
+    ConnectivityResult.other,
+  ];
 
   /// Where saved copies live: a Hive box on the phone, memory in tests.
   final CacheStore store;
 
+  final Future<List<ConnectivityResult>> Function() _check;
+  final Stream<List<ConnectivityResult>> _changes;
+
   final RxBool offline = false.obs;
   final Rxn<DateTime> savedCopyAt = Rxn<DateTime>();
+
+  /// True when the phone reports no connection at all. This is true before any
+  /// GET has fallen back to a saved copy, which [offline] waits for. A failed
+  /// read counts as connected, so a send is still tried.
+  Future<bool> hasNoConnection() async {
+    try {
+      final results = await _check();
+      return results.every((result) => result == ConnectivityResult.none);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Fires each time the phone reports a connection again after a change.
+  Stream<void> get connectionRegained => _changes
+      .where((results) => results.any((r) => r != ConnectivityResult.none))
+      .map((_) {});
 
   /// Marks that the latest reply is a saved copy written at [savedAt].
   void markSavedCopy(DateTime savedAt) {

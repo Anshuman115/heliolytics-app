@@ -9,6 +9,7 @@ import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
+import 'package:heliolytics/app/data/models/deleted_sleep.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
@@ -103,13 +104,16 @@ void main() {
       expect(controller.offline, isFalse);
     });
 
-    for (final type in [ApiFailureType.unauthorized, ApiFailureType.forbidden]) {
+    for (final type in [
+      ApiFailureType.unauthorized,
+      ApiFailureType.forbidden,
+    ]) {
       test('a refused key ($type) is failedToLoad, not offline', () async {
         final fixture = TodayFixture();
         final controller = fixture.put();
-        when(() => fixture.metrics.fetchDay(any())).thenThrow(
-          ApiException(type: type, path: '/api/daily-metrics'),
-        );
+        when(
+          () => fixture.metrics.fetchDay(any()),
+        ).thenThrow(ApiException(type: type, path: '/api/daily-metrics'));
 
         await controller.load();
 
@@ -452,33 +456,51 @@ void main() {
       expect(controller.dots.last, bandFor(todayKey));
     });
 
-    test('the stress strip slices 14 hours ending at the latest reading', () async {
-      const values = <double>[35, 40, 30, 45, 60, 75, 55, 45, 65, 90, 70, 50, 40, 35];
-      final fixture = TodayFixture()
-        ..stress = StressDaySummary(
-          dayKey: todayKey,
-          average: 55,
-          latestAt: DateTime.utc(2026, 11, 30, 16),
-          hours: [
-            for (var hour = 0; hour < 24; hour++)
-              StressHourPoint(
-                hour: hour,
-                value: hour >= 8 && hour < 22 ? values[hour - 8] : null,
-              ),
-          ],
-        );
-      final controller = fixture.put();
+    test(
+      'the stress strip slices 14 hours ending at the latest reading',
+      () async {
+        const values = <double>[
+          35,
+          40,
+          30,
+          45,
+          60,
+          75,
+          55,
+          45,
+          65,
+          90,
+          70,
+          50,
+          40,
+          35,
+        ];
+        final fixture = TodayFixture()
+          ..stress = StressDaySummary(
+            dayKey: todayKey,
+            average: 55,
+            latestAt: DateTime.utc(2026, 11, 30, 16),
+            hours: [
+              for (var hour = 0; hour < 24; hour++)
+                StressHourPoint(
+                  hour: hour,
+                  value: hour >= 8 && hour < 22 ? values[hour - 8] : null,
+                ),
+            ],
+          );
+        final controller = fixture.put();
 
-      await controller.load();
+        await controller.load();
 
-      final bars = controller.stressBars;
-      expect(bars, hasLength(TodayController.stressBarCount));
-      expect(bars.first.value, 35);
-      expect(bars.first.zone, StressZone.low);
-      expect(bars[1].zone, StressZone.medium);
-      expect(bars[9].zone, StressZone.high);
-      expect(bars.last.value, 35);
-    });
+        final bars = controller.stressBars;
+        expect(bars, hasLength(TodayController.stressBarCount));
+        expect(bars.first.value, 35);
+        expect(bars.first.zone, StressZone.low);
+        expect(bars[1].zone, StressZone.medium);
+        expect(bars[9].zone, StressZone.high);
+        expect(bars.last.value, 35);
+      },
+    );
 
     test('an hour with no reading is an empty bar', () async {
       final fixture = TodayFixture()
@@ -757,6 +779,61 @@ void main() {
     });
   });
 
+  group('deleted sleep', () {
+    DeletedSleep deletedItem({
+      String? dayKey = todayKey,
+      bool nap = false,
+      DateTime? restoreUntil,
+    }) => DeletedSleep(
+      id: 'sleep-1',
+      deletedAt: istAt(9, 0),
+      restoreUntil: restoreUntil ?? istAt(9, 0, month: 12, day: 7),
+      dayKey: dayKey,
+      nap: nap,
+    );
+
+    test('a day with no main sleep and a deleted one reads deleted', () async {
+      final fixture = TodayFixture()
+        ..sleep = const SleepDay(dayKey: todayKey)
+        ..deleted = DeletedSleepList(count: 1, items: [deletedItem()]);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.mainSleep, isNull);
+      expect(controller.sleepDeleted, isTrue);
+    });
+
+    test('a night that truly has no data is not deleted', () async {
+      final fixture = TodayFixture()
+        ..sleep = const SleepDay(dayKey: todayKey)
+        ..deleted = DeletedSleepList(
+          count: 3,
+          items: [
+            deletedItem(dayKey: yesterdayKey),
+            deletedItem(nap: true),
+            deletedItem(restoreUntil: istAt(9, 0, day: 29)),
+          ],
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.sleepDeleted, isFalse);
+    });
+
+    test('a day with a main sleep never reads the deleted list', () async {
+      final fixture = TodayFixture()
+        ..deleted = DeletedSleepList(count: 1, items: [deletedItem()]);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.sleepDeleted, isFalse);
+      verifyNever(() => fixture.sleepService.fetchDeleted());
+    });
+  });
+
   group('evening and edges', () {
     test('21:35 is 35 minutes before the wind down', () async {
       final fixture = TodayFixture()..now = istAt(21, 35);
@@ -823,6 +900,23 @@ void main() {
       expect(controller.eveningPhase, TodayEveningPhase.windDownSoon);
       expect(controller.minutesToWindDown, 165);
       expect(controller.windDownTime, '21:15');
+    });
+
+    test('a plan with no saved lead uses the default lead', () async {
+      final fixture = TodayFixture()
+        ..plan = const SleepPlan(bedtime: '23:15')
+        ..now = istAt(23, 10)
+        ..metric = (dayKey) => dayMetric(dayKey, sleepDebtMin: 46);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(SleepPlan.defaultWindDownLeadMin, 45);
+      expect(controller.windDownTime, '22:30');
+      expect(controller.eveningPhase, TodayEveningPhase.windDownNow);
+      expect(controller.state, TodayPageState.eveningWindDownNow);
+      expect(controller.bedtime, '23:15');
+      expect(controller.sleepDebtMin, 46);
     });
 
     test('18:00 with the same plan is the morning layout', () async {
@@ -1244,18 +1338,21 @@ void main() {
       return controller.showsYourWeek;
     }
 
-    test('the week request sends Monday with Sunday or Saturday week start', () async {
-      addTearDown(Get.reset);
-      for (final preference in ['sunday', 'saturday']) {
-        await chooseDisplayPrefs(weekStart: preference);
-        final fixture = TodayFixture();
-        clearInteractions(fixture.weekService);
-        final controller = fixture.put();
-        await controller.load();
+    test(
+      'the week request sends Monday with Sunday or Saturday week start',
+      () async {
+        addTearDown(Get.reset);
+        for (final preference in ['sunday', 'saturday']) {
+          await chooseDisplayPrefs(weekStart: preference);
+          final fixture = TodayFixture();
+          clearInteractions(fixture.weekService);
+          final controller = fixture.put();
+          await controller.load();
 
-        verify(() => fixture.weekService.fetchWeek(todayKey)).called(1);
-      }
-    });
+          verify(() => fixture.weekService.fetchWeek(todayKey)).called(1);
+        }
+      },
+    );
 
     test('showsYourWeek needs the Sunday evening and a loaded week', () async {
       // 21:35 is the Evening on the selected day.
@@ -1319,11 +1416,7 @@ void main() {
     test('the served threshold decides, not a hardcoded 600', () async {
       final fixture = TodayFixture()
         ..now = istAt(19, 40)
-        ..wear = servedWear(
-          wornMin: 540,
-          partial: true,
-          thresholdMin: 300,
-        );
+        ..wear = servedWear(wornMin: 540, partial: true, thresholdMin: 300);
       final controller = fixture.put();
 
       await controller.load();
@@ -1421,7 +1514,10 @@ void main() {
           const BandSessionSnapshot(linkState: BandLinkState.connected),
         );
       await connected.put().load();
-      expect(connected.controller.strapChipState, TodayStrapChipState.connected);
+      expect(
+        connected.controller.strapChipState,
+        TodayStrapChipState.connected,
+      );
 
       final low = TodayFixture()
         ..battery = 12
@@ -1444,10 +1540,7 @@ void main() {
           const BandSessionSnapshot(linkState: BandLinkState.connected),
         );
       await charging.put().load();
-      expect(
-        charging.controller.strapChipState,
-        TodayStrapChipState.charging,
-      );
+      expect(charging.controller.strapChipState, TodayStrapChipState.charging);
 
       final unknown = TodayFixture()
         ..battery = null
@@ -1468,7 +1561,10 @@ void main() {
           const BandSessionSnapshot(failure: BandFailure.bluetoothOff),
         );
       await failing.put().load();
-      expect(failing.controller.strapChipState, TodayStrapChipState.syncFailing);
+      expect(
+        failing.controller.strapChipState,
+        TodayStrapChipState.syncFailing,
+      );
 
       final syncing = TodayFixture()
         ..syncRun = Rx(
@@ -1487,7 +1583,10 @@ void main() {
 
       final never = TodayFixture()..noLastFetch = true;
       await never.put().load();
-      expect(never.controller.strapChipState, TodayStrapChipState.awayNeverSeen);
+      expect(
+        never.controller.strapChipState,
+        TodayStrapChipState.awayNeverSeen,
+      );
     });
 
     test('strap chip: connecting and no strap paired', () async {
@@ -1496,7 +1595,10 @@ void main() {
           const BandSessionSnapshot(linkState: BandLinkState.connecting),
         );
       await connecting.put().load();
-      expect(connecting.controller.strapChipState, TodayStrapChipState.connecting);
+      expect(
+        connecting.controller.strapChipState,
+        TodayStrapChipState.connecting,
+      );
 
       final unpaired = TodayFixture()
         ..bandState = Rx(

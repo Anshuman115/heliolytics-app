@@ -91,6 +91,16 @@ class TodayView extends GetView<TodayController> {
   void _openNight() =>
       Get.toNamed<void>(Routes.night(controller.displayedDayKey));
 
+  /// The sleep half of the sleep and load row: the deleted-sleep list when the
+  /// night was deleted (the way the night page offers it), else the night.
+  void _openSleep() => controller.sleepDeleted
+      ? Get.toNamed<void>(Routes.sleepDeleted)
+      : _openNight();
+
+  /// The steps page for the day on screen, the one All metrics opens.
+  void _openSteps() =>
+      Get.toNamed<void>(Routes.steps(controller.displayedDayKey));
+
   /// The activity page for the day on screen.
   void _openActivityDay() =>
       Get.toNamed<void>(Routes.activityDay(controller.displayedDayKey));
@@ -171,8 +181,7 @@ class TodayView extends GetView<TodayController> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: TdSize.sp10,
                 children: [
-                  if (controller.syncRunning &&
-                      base != TodayPageState.retrying)
+                  if (controller.syncRunning && base != TodayPageState.retrying)
                     _syncStrip(context),
                   _bar(context, base, edge: edge),
                   if (edge != null && !eveningOffline) _edgeBanner(edge),
@@ -240,10 +249,7 @@ class TodayView extends GetView<TodayController> {
               const Positioned(
                 left: TdSize.sp16,
                 right: TdSize.sp16,
-                bottom:
-                    TdSize.sp16 +
-                    (TdSize.sp40 + TdSize.sp14) +
-                    TdSize.sp24,
+                bottom: TdSize.sp16 + (TdSize.sp40 + TdSize.sp14) + TdSize.sp24,
                 child: IgnorePointer(
                   child: TdToast(
                     icon: TdIcons.bluetoothOff,
@@ -831,18 +837,19 @@ class TodayView extends GetView<TodayController> {
         if (id != TodayCardId.stress || !stale)
           if (id != TodayCardId.load || !hasSleep)
             switch (id) {
-              TodayCardId.sleep => _opens(
-                TodaySleepLoad(
-                  controller: controller,
-                  dimmed: dimmed,
-                  showLoad: hasLoad,
-                ),
-                _openNight,
+              TodayCardId.sleep => TodaySleepLoad(
+                controller: controller,
+                dimmed: dimmed,
+                showLoad: hasLoad,
+                onOpenSleep: _openSleep,
+                onOpenLoad: _openSteps,
               ),
               TodayCardId.load => TodaySleepLoad(
                 controller: controller,
                 dimmed: dimmed,
                 showSleep: false,
+                onOpenSleep: _openSleep,
+                onOpenLoad: _openSteps,
               ),
               TodayCardId.body => _opens(
                 TodayBodyCard(controller: controller, stale: stale),
@@ -914,7 +921,11 @@ class TodayView extends GetView<TodayController> {
       spacing: TdSize.sp8,
       children: [
         TodayHero(controller: controller, showTag: false),
-        _opens(TodaySleepLoad(controller: controller), _openNight),
+        TodaySleepLoad(
+          controller: controller,
+          onOpenSleep: _openSleep,
+          onOpenLoad: _openSteps,
+        ),
         TodayBodyCard(controller: controller),
         TodayDayCard(
           controller: controller,

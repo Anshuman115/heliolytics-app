@@ -20,6 +20,9 @@ import '../../../../support/display_prefs.dart';
 
 const String weekStart = todayKey;
 
+/// Sunday 6 December 2026: the last day of the week that starts on `weekStart`.
+DateTime endOfWeek() => istAt(12, 0, month: 12, day: 6);
+
 WeekSummaryDay weekDay(
   int index, {
   bool recorded = true,
@@ -83,9 +86,9 @@ void main() {
         to: any(named: 'to'),
       ),
     ).thenAnswer((_) async => const <DayMetric>[]);
-    when(() => steps.fetchDay(any())).thenAnswer(
-      (_) async => const StepsDay(dayKey: todayKey, goal: 10000),
-    );
+    when(
+      () => steps.fetchDay(any()),
+    ).thenAnswer((_) async => const StepsDay(dayKey: todayKey, goal: 10000));
     when(
       () => activities.fetchRange(any(), any()),
     ).thenAnswer((_) async => const <ActivityMetric>[]);
@@ -97,16 +100,17 @@ void main() {
     );
   });
 
-  YourWeekController controller({String? dayKey}) => YourWeekController(
-    week: week,
-    metrics: metrics,
-    steps: steps,
-    activities: activities,
-    notes: notes,
-    connectivity: connectivity,
-    dayKey: dayKey,
-    now: fixedNow,
-  );
+  YourWeekController controller({String? dayKey, DateTime? now}) =>
+      YourWeekController(
+        week: week,
+        metrics: metrics,
+        steps: steps,
+        activities: activities,
+        notes: notes,
+        connectivity: connectivity,
+        dayKey: dayKey,
+        now: () => now ?? fixedNow(),
+      );
 
   void stubSleep(Map<String, int> sleep) {
     when(
@@ -132,6 +136,7 @@ void main() {
     int? lastWeekSteps = 50000,
     int? lastWeekWorkouts = 3,
     String? busiestDay,
+    DateTime? now,
   }) async {
     when(() => week.fetchWeek(any())).thenAnswer(
       (_) async => weekSummary(
@@ -141,7 +146,7 @@ void main() {
         busiestDay: busiestDay,
       ),
     );
-    final data = controller();
+    final data = controller(now: now);
     await data.load();
     return data;
   }
@@ -185,12 +190,18 @@ void main() {
   });
 
   test('five recorded days at 0.80 times last week draw rough', () async {
-    final data = await loaded(days: recordedDays(5, steps: 8000));
+    final data = await loaded(
+      days: recordedDays(5, steps: 8000),
+      now: endOfWeek(),
+    );
     expect(data.state, YourWeekState.roughWeek);
   });
 
   test('five recorded days at 0.81 draw the up card', () async {
-    final data = await loaded(days: recordedDays(5, steps: 8100));
+    final data = await loaded(
+      days: recordedDays(5, steps: 8100),
+      now: endOfWeek(),
+    );
     expect(data.state, YourWeekState.sevenDaysUpOnLastWeek);
   });
 
@@ -305,6 +316,7 @@ void main() {
         weekDay(6, steps: 10860, activeMin: 52, workouts: 1),
       ],
       busiestDay: shiftDayKey(weekStart, 5),
+      now: endOfWeek(),
     );
     expect(data.recordedDays, 6);
     expect(data.goalDays, 6);
@@ -317,10 +329,55 @@ void main() {
     expect(data.busiestDay, shiftDayKey(weekStart, 5));
   });
 
+  test('a running week is compared by the day, not by the total', () async {
+    // Monday to Thursday walked, Friday to Sunday not yet: 13,587 over four
+    // days against last week's 22,270 over seven.
+    final days = [
+      weekDay(0, steps: 3400),
+      weekDay(1, steps: 3300),
+      weekDay(2, steps: 3500),
+      weekDay(3, steps: 3387),
+      for (var i = 4; i < 7; i++) weekDay(i, recorded: false),
+    ];
+    final data = await loaded(
+      days: days,
+      lastWeekSteps: 22270,
+      now: istAt(12, 0, month: 12, day: 3),
+    );
+    expect(data.stepsRatio, closeTo(1.0677, 0.001));
+    expect(data.stepsChangePct, 7);
+  });
+
+  test('a running week counts workouts against last week pace', () async {
+    final days = [
+      weekDay(0, workouts: 1),
+      weekDay(1, workouts: 1),
+      weekDay(2, workouts: 1),
+      weekDay(3, workouts: 1),
+      for (var i = 4; i < 7; i++) weekDay(i, recorded: false),
+    ];
+    // Last week's 7 workouts pace to 4 over four days, so this week is level.
+    final level = await loaded(
+      days: days,
+      lastWeekWorkouts: 7,
+      now: istAt(12, 0, month: 12, day: 3),
+    );
+    expect(level.workoutsDelta, 0);
+    // Against 3 last week, the pace over four days is 1.7: four workouts are
+    // two ahead, not the whole-week gap of one.
+    final ahead = await loaded(
+      days: days,
+      lastWeekWorkouts: 3,
+      now: istAt(12, 0, month: 12, day: 3),
+    );
+    expect(ahead.workoutsDelta, 2);
+  });
+
   test('the row change is the signed percent against last week', () async {
     final data = await loaded(
       days: recordedDays(7, steps: 8000),
       lastWeekSteps: 50000,
+      now: endOfWeek(),
     );
     expect(data.stepsRatio, closeTo(1.12, 0.001));
     expect(data.stepsChangePct, 12);
@@ -398,20 +455,23 @@ void main() {
     );
   });
 
-  test('the week request sends Monday with Sunday or Saturday week start', () async {
-    addTearDown(Get.reset);
-    final sunday = shiftDayKey(weekStart, 6);
-    for (final preference in ['sunday', 'saturday']) {
-      await chooseDisplayPrefs(weekStart: preference);
-      clearInteractions(week);
-      final data = controller(dayKey: sunday);
-      await data.load();
+  test(
+    'the week request sends Monday with Sunday or Saturday week start',
+    () async {
+      addTearDown(Get.reset);
+      final sunday = shiftDayKey(weekStart, 6);
+      for (final preference in ['sunday', 'saturday']) {
+        await chooseDisplayPrefs(weekStart: preference);
+        clearInteractions(week);
+        final data = controller(dayKey: sunday);
+        await data.load();
 
-      expect(YourWeekController.weekStartFor(sunday), weekStart);
-      expect(data.weekStart, weekStart);
-      verify(() => week.fetchWeek(weekStart)).called(1);
-    }
-  });
+        expect(YourWeekController.weekStartFor(sunday), weekStart);
+        expect(data.weekStart, weekStart);
+        verify(() => week.fetchWeek(weekStart)).called(1);
+      }
+    },
+  );
 
   test('today draws Tonight until its night ends', () async {
     final data = await loaded();
@@ -456,9 +516,9 @@ void main() {
   });
 
   test('the goal comes from the shown day steps', () async {
-    when(() => steps.fetchDay(any())).thenAnswer(
-      (_) async => const StepsDay(dayKey: todayKey, goal: 7500),
-    );
+    when(
+      () => steps.fetchDay(any()),
+    ).thenAnswer((_) async => const StepsDay(dayKey: todayKey, goal: 7500));
     final data = await loaded();
     expect(data.stepGoal.value, 7500);
   });

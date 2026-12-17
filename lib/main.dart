@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -128,7 +129,11 @@ Future<void> main() async {
     log: (message) => AppLogger.instance.log(message, tag: 'cache'),
   );
   Get.put(
-    ConnectivityState(store: await _openSavedCopyStore()),
+    ConnectivityState(
+      store: await _openSavedCopyStore(),
+      check: Connectivity().checkConnectivity,
+      changes: Connectivity().onConnectivityChanged,
+    ),
     permanent: true,
   );
 
