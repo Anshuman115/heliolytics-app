@@ -27,7 +27,7 @@ Future<ReadyController> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, TdDayState.on, const ReadyView()),
+        child: themeWithoutMaterial(mode, TdDayState.on, const ReadyView()),
       ),
     ),
   );
@@ -351,6 +351,12 @@ void main() {
 
       expect(controller.state, ReadyPageState.saveIntervalsSheet);
       expect(find.text('Save intervals'), findsOneWidget);
+      expect(
+        DefaultTextStyle.of(
+          tester.element(find.text('Save intervals')),
+        ).style.decoration,
+        anyOf(isNull, TextDecoration.none),
+      );
       expect(find.text('Name'), findsOneWidget);
       expect(find.text('Track 400s'), findsOneWidget);
       expect(find.text('6 \u00d7 400 m \u00b7 90 s rest'), findsOneWidget);

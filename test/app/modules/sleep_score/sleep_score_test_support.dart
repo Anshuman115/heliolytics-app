@@ -122,6 +122,34 @@ class SleepScoreFixture {
     note: 'wear it tonight',
   );
 
+  /// A trimmed night: the score is null but both factors carry their served
+  /// value and rating.
+  factory SleepScoreFixture.trimmed() => SleepScoreFixture._(
+    dayKey: scoreDay,
+    score: const SleepScore(
+      dayKey: scoreDay,
+      score: null,
+      factors: [
+        SleepScoreFactor(
+          key: 'asleep',
+          label: 'Time asleep',
+          value: 466,
+          unit: 'min',
+          need: 450,
+          rating: SleepFactorRating.helping,
+        ),
+        SleepScoreFactor(
+          key: 'awakeAfterOnset',
+          label: 'Staying asleep',
+          value: 40,
+          unit: 'min',
+          rating: SleepFactorRating.holdingBackALittle,
+        ),
+      ],
+    ),
+    note: 'wear it tonight',
+  );
+
   final String dayKey;
   final SleepScore? score;
   final SleepDay? day;

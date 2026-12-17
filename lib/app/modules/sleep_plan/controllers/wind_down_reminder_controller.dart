@@ -66,6 +66,12 @@ class WindDownReminderController extends GetxController {
   /// The row's hand note slot.
   static const String noteSlot = 'sleep.wind-down-reminder';
 
+  /// The leads the screen draws, in minutes before lights out.
+  static const List<int> _leadOptionsMin = [15, 30, 45, 60];
+
+  /// The lead the screen draws before the plan carries one.
+  static const int defaultLeadMin = 45;
+
   final SleepService _sleep;
   final NotesService _notes;
   final WindDownReminderStorage _settings;
@@ -86,7 +92,7 @@ class WindDownReminderController extends GetxController {
   final RxBool notificationsGranted = true.obs;
 
   final RxBool patternSheetOpen = false.obs;
-  final Rx<WindDownPattern> draftPattern = WindDownPattern.double.obs;
+  final Rx<WindDownPattern> draftPattern = WindDownReminderStorage.defaultPattern.obs;
 
   /// True after the pattern save landed, until the next change.
   final RxBool saved = false.obs;
@@ -134,11 +140,11 @@ class WindDownReminderController extends GetxController {
 
   RxBool get enabled => _settings.enabled;
 
-  /// The reminder's lead before lights out, in minutes.
-  RxInt get leadMin => _settings.leadMin;
+  /// The reminder's lead before lights out, in minutes, from the sleep plan.
+  int get leadMin => plan.value?.windDownLeadMin ?? defaultLeadMin;
 
   /// The leads the segmented control draws.
-  List<int> get leadOptionsMin => WindDownReminderStorage.leadOptionsMin;
+  List<int> get leadOptionsMin => _leadOptionsMin;
 
   RxBool get phoneBuzz => _settings.phoneBuzz;
 
@@ -171,7 +177,7 @@ class WindDownReminderController extends GetxController {
   int? get buzzAtMin {
     final bed = plan.value?.bedtimeMin;
     if (bed == null) return null;
-    return (bed - leadMin.value) % (24 * 60);
+    return (bed - leadMin) % (24 * 60);
   }
 
   String? get buzzAt {
@@ -190,9 +196,43 @@ class WindDownReminderController extends GetxController {
     await _settings.setEnabled(value);
   }
 
+  /// Stores the lead on the server sleep plan and reports the plan change.
   Future<void> setLeadMin(int minutes) async {
     _clearSaved();
-    await _settings.setLeadMin(minutes);
+    final current = plan.value;
+    final wakeWeekday = current?.wakeWeekday;
+    final wakeWeekend = current?.wakeWeekend;
+    final daysMask = current?.daysMask;
+    if (current == null ||
+        wakeWeekday == null ||
+        wakeWeekend == null ||
+        daysMask == null) {
+      return;
+    }
+    try {
+      final saved = await _sleep.savePlan(
+        SleepPlanUpdate(
+          wakeWeekday: wakeWeekday,
+          wakeWeekend: wakeWeekend,
+          daysMask: daysMask,
+          windDownLeadMin: minutes,
+        ),
+      );
+      plan.value = saved;
+      _sleep.markChanged(_today());
+    } on ApiException catch (error) {
+      AppLogger.instance.log(
+        'Wind down lead save failed',
+        tag: 'wind_down',
+        error: error,
+      );
+    } catch (error) {
+      AppLogger.instance.log(
+        'Wind down lead save failed',
+        tag: 'wind_down',
+        error: error,
+      );
+    }
   }
 
   Future<void> setPhoneBuzz(bool value) async {
@@ -227,7 +267,7 @@ class WindDownReminderController extends GetxController {
   }
 
   /// The chosen pattern's steps, with the trailing off the strap needs.
-  List<int> get buzzSteps => [...pattern.value.barMs, 0];
+  List<int> get buzzSteps => [...draftPattern.value.barMs, 0];
 
   /// The test buzz plays only while the strap has a link.
   bool get canTestBuzz => strapConnected;
@@ -235,7 +275,7 @@ class WindDownReminderController extends GetxController {
   /// Plays the chosen pattern once on the strap.
   Future<void> testBuzz() async {
     if (!strapConnected) return;
-    final buzz = VibrationPattern.forBuzz(pattern.value.barMs);
+    final buzz = VibrationPattern.forBuzz(draftPattern.value.barMs);
     if (buzz == null) return;
     try {
       await _band.withLink(

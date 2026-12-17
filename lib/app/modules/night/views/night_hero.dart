@@ -47,7 +47,8 @@ class NightHero extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Center(
+                child: Align(
+                  alignment: Alignment.centerRight,
                   child: Text(
                     pending ? NightCopy.dash : controller.title,
                     maxLines: 1,
@@ -59,11 +60,6 @@ class NightHero extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-              const TdPill(
-                label: NightCopy.plan,
-                tone: PillTone.well,
-                size: PillSize.regular,
               ),
             ],
           ),

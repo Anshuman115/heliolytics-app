@@ -112,13 +112,14 @@ class RegularityView extends GetView<RegularityController> {
           )
         : RegularityCopy.indexCaption;
     final index = controller.index;
+    final dashed = index == null && state == RegularityPageState.notEnoughNights;
     return HealthMetricsHero(
       caption: caption,
       dayHeader: '',
-      value: index?.toString(),
+      value: index?.toString() ?? (dashed ? null : HealthMetricsCopy.dash),
       unit: RegularityCopy.unit,
       chip: _chip(state),
-      dashed: index == null,
+      dashed: dashed,
     );
   }
 

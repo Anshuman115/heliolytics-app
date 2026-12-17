@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,7 +26,7 @@ Future<BreathingController> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, TdDayState.on, const BreathingView()),
+        child: themeWithoutMaterial(mode, TdDayState.on, const BreathingView()),
       ),
     ),
   );
@@ -46,6 +45,12 @@ void main() {
       await _pump(tester, BreathingFixture.inBand(), mode: mode);
 
       expect(find.text(BreathingCopy.title), findsWidgets);
+      expect(
+        DefaultTextStyle.of(
+          tester.element(find.text(BreathingCopy.title).last),
+        ).style.decoration,
+        anyOf(isNull, TextDecoration.none),
+      );
       expect(find.text(BreathingCopy.lastNightCaption), findsOneWidget);
       expect(find.text('33 events'), findsOneWidget);
       expect(find.text('4.2'), findsOneWidget);
@@ -72,6 +77,16 @@ void main() {
       expect(find.text(BreathingCopy.aboveBandChip), findsOneWidget);
       expect(find.text('just one night'), findsOneWidget);
       expect(find.text(BreathingCopy.inBandChip), findsNothing);
+    });
+
+    testWidgets('${mode.name}: a night without a band claims no zone', (
+      tester,
+    ) async {
+      await _pump(tester, BreathingFixture.noBand(), mode: mode);
+
+      expect(find.text('0 events'), findsOneWidget);
+      expect(find.text(BreathingCopy.inBandChip), findsNothing);
+      expect(find.text(BreathingCopy.aboveBandChip), findsNothing);
     });
 
     testWidgets('${mode.name}: no data draws the pending number', (

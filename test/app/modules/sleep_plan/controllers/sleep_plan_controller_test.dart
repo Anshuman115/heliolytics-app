@@ -64,6 +64,7 @@ void main() {
     daily: daily,
     notes: notes,
     connectivity: connectivity ?? ConnectivityState(),
+    reminder: reminderStorage(),
     today: () => today,
   );
 
@@ -113,12 +114,23 @@ void main() {
     expect(controller.canSave, isFalse);
   });
 
-  test('a plan with no lights out time is not set', () async {
-    final controller = await loaded(plan: planFixture(set: false));
+  test('a plan with no wake time is not set', () async {
+    final controller = await loaded(
+      plan: planFixture(set: false, wakeWeekday: null, wakeWeekend: null),
+    );
 
     expect(controller.pageState, SleepPlanPageState.notSet);
     expect(controller.bedtime, isNull);
     expect(controller.needMin, 480);
+  });
+
+  test('a saved wake time with no lights out yet stays set', () async {
+    final controller = await loaded(
+      plan: planFixture(set: false, sleepNeedMin: null),
+    );
+
+    expect(controller.pageState, SleepPlanPageState.set);
+    expect(controller.bedtime, isNull);
   });
 
   test('a plan still learning the need is the learning state', () async {
@@ -242,6 +254,29 @@ void main() {
     expect(controller.needMin, 510);
   });
 
+  test(
+    'saving an untouched need with none known stores the shown need',
+    () async {
+      when(() => profile.fetchProfile()).thenAnswer(
+        (_) async => profileFixture(sleepNeedMin: null, sleepNeedSource: null),
+      );
+      final controller = await loaded(
+        plan: planFixture(set: false, sleepNeedMin: null),
+      );
+      controller.openEditNeed();
+
+      expect(
+        controller.draftNeedMin.value,
+        SleepPlanController.fallbackNeedMin,
+      );
+      await controller.saveNeed();
+
+      verify(
+        () => profile.submitSleepNeed(SleepPlanController.fallbackNeedMin),
+      ).called(1);
+    },
+  );
+
   test('a day toggle flips one mask night', () async {
     final controller = await loaded();
     controller.openEditWake();
@@ -281,6 +316,22 @@ void main() {
     expect(sent!.wakeWeekday, '07:00');
     expect(sent!.wakeWeekend, '07:00');
     expect(sent!.daysMask, '1111111');
+    verify(() => sleep.markChanged(sleepToday)).called(1);
+  });
+
+  test('a failed plan save reports no change', () async {
+    when(() => sleep.savePlan(any())).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: SleepService.planPath,
+      ),
+    );
+    final controller = await loaded();
+    controller.openEditWake();
+
+    expect(await controller.saveWake(), isFalse);
+
+    verifyNever(() => sleep.markChanged(any()));
   });
 
   test('the wake save sends what the sheet holds', () async {
@@ -302,6 +353,43 @@ void main() {
     expect(sent!.daysMask, '1111101');
   });
 
+  test(
+    'no stored plan saves the wake times and mask the sheet shows',
+    () async {
+      SleepPlanUpdate? sent;
+      when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+        sent = invocation.positionalArguments.first as SleepPlanUpdate;
+        return planFixture(
+          wakeWeekday: '07:00',
+          wakeWeekend: '07:00',
+          daysMask: '1111111',
+        );
+      });
+      final controller = await loaded(
+        plan: planFixture(
+          set: false,
+          sleepNeedMin: null,
+          wakeWeekday: null,
+          wakeWeekend: null,
+          daysMask: null,
+          windDownLeadMin: null,
+          nights: const [],
+        ),
+      );
+
+      controller.openEditWake();
+
+      expect(controller.draftWake.value, '07:00');
+      expect(controller.draftDaysMask.value, '1111111');
+      expect(controller.draftDays, everyElement(isTrue));
+
+      expect(await controller.saveWake(), isTrue);
+      expect(sent!.wakeWeekday, '07:00');
+      expect(sent!.wakeWeekend, '07:00');
+      expect(sent!.daysMask, '1111111');
+    },
+  );
+
   test('a save in flight reports saving and blocks a second save', () async {
     final completer = Completer<SleepPlan>();
     when(() => sleep.savePlan(any())).thenAnswer((_) => completer.future);
@@ -320,7 +408,7 @@ void main() {
     expect(controller.pageState, SleepPlanPageState.saved);
   });
 
-  test('a 4xx keeps the server message and keeps the sheet open', () async {
+  test('a 4xx keeps the server message and closes the sheet', () async {
     when(() => sleep.savePlan(any())).thenThrow(
       const ApiException(
         type: ApiFailureType.clientError,
@@ -344,8 +432,69 @@ void main() {
       controller.saveError.value?.message,
       'Wake time must be a local clock time',
     );
-    expect(controller.editWakeOpen.value, isTrue);
-    expect(controller.pageState, SleepPlanPageState.editWake);
+    expect(controller.editWakeOpen.value, isFalse);
+    expect(controller.pageState, SleepPlanPageState.set);
+  });
+
+  test(
+    'retry re-sends the same draft and clears the failure on success',
+    () async {
+      var attempts = 0;
+      SleepPlanUpdate? sent;
+      when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+        attempts++;
+        sent = invocation.positionalArguments.first as SleepPlanUpdate;
+        if (attempts == 1) {
+          throw const ApiException(
+            type: ApiFailureType.serverError,
+            path: SleepService.planPath,
+          );
+        }
+        return planFixture(
+          wakeWeekday: '07:00',
+          wakeWeekend: '07:00',
+          daysMask: '1111111',
+        );
+      });
+      final controller = await loaded();
+      controller.openEditWake();
+      controller.selectWakeTarget(WakeTarget.everyDay);
+      controller.setDraftWake('07:00');
+
+      expect(await controller.saveWake(), isFalse);
+      expect(controller.saveFailed.value, isTrue);
+      final failedDraft = sent!;
+
+      expect(await controller.retrySave(), isTrue);
+
+      expect(attempts, 2);
+      expect(sent!.wakeWeekday, failedDraft.wakeWeekday);
+      expect(sent!.wakeWeekend, failedDraft.wakeWeekend);
+      expect(sent!.daysMask, failedDraft.daysMask);
+      expect(controller.saveFailed.value, isFalse);
+      expect(controller.saveError.value, isNull);
+      expect(controller.pageState, SleepPlanPageState.saved);
+    },
+  );
+
+  test('the wind-down row follows the reminder switch', () async {
+    final settings = reminderStorage();
+    final controller = SleepPlanController(
+      sleep: sleep,
+      profile: profile,
+      daily: daily,
+      notes: notes,
+      connectivity: ConnectivityState(),
+      reminder: settings,
+      today: () => sleepToday,
+    );
+    await controller.load();
+
+    expect(controller.windDownOn, isFalse);
+
+    await settings.setEnabled(true);
+
+    expect(controller.windDownOn, isTrue);
   });
 
   test('offline blocks both saves before any service call', () async {
@@ -450,7 +599,8 @@ void main() {
       controller.saveError.value?.message,
       'Sleep need is outside 7 to 9 hours',
     );
-    expect(controller.pageState, SleepPlanPageState.editNeed);
+    expect(controller.editNeedOpen.value, isFalse);
+    expect(controller.pageState, SleepPlanPageState.set);
   });
 
   test('todayWake follows the day type', () async {
@@ -461,6 +611,18 @@ void main() {
     expect(saturday.todayOnPlan, isFalse);
     expect(friday.todayWake, '06:30');
     expect(friday.todayOnPlan, isTrue);
+  });
+
+  test('tonight follows the day the sleep ends on, as bedtime does', () async {
+    // Friday night ends on Saturday: the weekend wake, and the default
+    // 1111100 mask leaves Saturday off, so there is no lights out.
+    final friday = await loaded(today: sleepFriday);
+    expect(friday.tonightWake, '08:00');
+    expect(friday.tonightOff, isTrue);
+
+    final thursday = await loaded(today: '2026-12-03');
+    expect(thursday.tonightWake, '06:30');
+    expect(thursday.tonightOff, isFalse);
   });
 
   test('the week dots align to the last seven days', () async {

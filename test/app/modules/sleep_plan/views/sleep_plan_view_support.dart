@@ -10,9 +10,11 @@ import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/strap_wake_alarm.dart';
 import 'package:heliolytics/app/data/models/user_profile_details.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_controller.dart';
 
 import '../sleep_plan_test_support.dart';
+import '../../../../support/memory_settings.dart';
 
 /// The Friday OpenPencil's Sleep plan frames run on, so the hero shows the weekday
 /// wake time the frames draw.
@@ -40,6 +42,8 @@ class SleepPlanFixture {
     this.openWake = false,
     this.openNeed = false,
     this.saved = false,
+    this.saveFailed = false,
+    this.windDownOn = false,
     this.goalSavedMinutes,
   });
 
@@ -98,6 +102,16 @@ class SleepPlanFixture {
     goalSavedMinutes: 480,
   );
 
+  /// The plan save failed and the page reports it.
+  factory SleepPlanFixture.saveFailed() => SleepPlanFixture._(
+    plan: _setPlan(bedtime: '23:00', wakeWeekday: '06:45'),
+    saveFailed: true,
+  );
+
+  /// The plan page with the wind-down reminder row switched on.
+  factory SleepPlanFixture.windDownEntry() =>
+      SleepPlanFixture._(plan: _setPlan(), windDownOn: true);
+
   factory SleepPlanFixture.loading() => SleepPlanFixture._(pending: true);
 
   factory SleepPlanFixture.offline() =>
@@ -111,6 +125,8 @@ class SleepPlanFixture {
   final bool openWake;
   final bool openNeed;
   final bool saved;
+  final bool saveFailed;
+  final bool windDownOn;
   final int? goalSavedMinutes;
 
   final MockSleepService sleep = MockSleepService();
@@ -141,12 +157,17 @@ class SleepPlanFixture {
       when(() => sleep.fetchPlan()).thenAnswer((_) async => plan!);
     }
     connectivity.offline.value = offline;
+    unawaited(
+      testSettings.set(WindDownReminderStorage.storageKey, windDownOn),
+    );
+    final reminder = WindDownReminderStorage(testSettings);
     final controller = SleepPlanController(
       sleep: sleep,
       profile: profile,
       daily: daily,
       notes: notes,
       connectivity: connectivity,
+      reminder: reminder,
       today: () => planToday,
     );
     Get.put(controller);
@@ -156,6 +177,7 @@ class SleepPlanFixture {
     }
     if (openNeed) controller.openEditNeed();
     if (saved) controller.saved.value = true;
+    if (saveFailed) controller.saveFailed.value = true;
     if (goalSavedMinutes != null) {
       controller.goalSavedMin.value = goalSavedMinutes;
     }

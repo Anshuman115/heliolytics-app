@@ -107,8 +107,9 @@ class SleepPlan {
   @JsonKey(includeIfNull: false)
   final DateTime? updatedAt;
 
-  /// True when the plan carries the lights-out time to count down to.
-  bool get isSet => bedtimeMin != null;
+  /// True once a wake time is saved. The server leaves [bedtime] null while
+  /// the sleep need is unknown, so a saved plan can still lack lights out.
+  bool get isSet => wakeWeekday != null || wakeWeekend != null;
 
   /// [bedtime] in minutes after local midnight; null when absent or unparsable.
   int? get bedtimeMin => _minutesAfterMidnight(bedtime);

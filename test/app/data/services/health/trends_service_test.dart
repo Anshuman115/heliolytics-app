@@ -302,7 +302,7 @@ void main() {
               recoveryBaseline: {'average': 71, 'nightsScored': 26},
               components: {
                 'status': 'scored',
-                'baselineNights': 26,
+                'baselineNights': 21,
                 'flags': <String>[],
                 'components': [
                   {'name': 'hrv', 'value': 52, 'delta': 6},
@@ -324,7 +324,7 @@ void main() {
       expect(summary.readiness, 78);
       expect(summary.verdict, Verdict.push);
       expect(summary.status, ReadinessStatus.scored);
-      expect(summary.baselineNights, 26);
+      expect(summary.baselineNights, 21);
       expect(summary.baselineAverage, 71);
       expect(summary.nightsScored, 26);
       expect(summary.hrv.value, 52);
@@ -337,33 +337,69 @@ void main() {
       expect(summary.sleep.delta, 9);
     });
 
-    test('reads nights scored from readiness baseline nights without recoveryBaseline', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onGet(
-        '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
-        (server) => server.reply(200, {
-          'days': [
-            _dailyDay(
-              _dayKey,
-              readiness: 78,
-              band: 'good',
-              components: {
-                'status': 'scored',
-                'baselineNights': 26,
-                'flags': <String>[],
-                'components': [
-                  {'name': 'hrv', 'value': 52, 'delta': 6},
-                ],
-              },
-            ),
-          ],
-        }),
-      );
+    test(
+      'reads nights scored from readiness baseline nights without recoveryBaseline',
+      () async {
+        final mocked = _mockDio();
+        mocked.adapter.onGet(
+          '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+          (server) => server.reply(200, {
+            'days': [
+              _dailyDay(
+                _dayKey,
+                readiness: 78,
+                band: 'good',
+                components: {
+                  'status': 'scored',
+                  'baselineNights': 26,
+                  'flags': <String>[],
+                  'components': [
+                    {'name': 'hrv', 'value': 52, 'delta': 6},
+                  ],
+                },
+              ),
+            ],
+          }),
+        );
 
-      final summary = await _service(mocked.dio).recoveryDay(_dayKey);
+        final summary = await _service(mocked.dio).recoveryDay(_dayKey);
 
-      expect(summary.nightsScored, 26);
-    });
+        expect(summary.nightsScored, 26);
+      },
+    );
+
+    test(
+      'prefers recoveryBaseline nightsScored over readiness baseline nights',
+      () async {
+        final mocked = _mockDio();
+        mocked.adapter.onGet(
+          '$_baseUrl/api/daily-metrics?from=$_dayKey&to=$_dayKey',
+          (server) => server.reply(200, {
+            'days': [
+              _dailyDay(
+                _dayKey,
+                readiness: 78,
+                band: 'good',
+                recoveryBaseline: {'average': 71, 'nightsScored': 25},
+                components: {
+                  'status': 'scored',
+                  'baselineNights': 19,
+                  'flags': <String>[],
+                  'components': [
+                    {'name': 'hrv', 'value': 52, 'delta': 6},
+                  ],
+                },
+              ),
+            ],
+          }),
+        );
+
+        final summary = await _service(mocked.dio).recoveryDay(_dayKey);
+
+        expect(summary.nightsScored, 25);
+        expect(summary.baselineNights, 19);
+      },
+    );
 
     test('a missing baseline and missing contributors stay null', () async {
       final mocked = _mockDio();
@@ -675,26 +711,29 @@ void main() {
   });
 
   group('TrendsService load', () {
-    test('the day frame combines the load, steps and heart rate zones', () async {
-      final mocked = _mockDio();
-      final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
-      _mockRecentDays(mocked, [
-        for (var index = 0; index < 29; index++)
-          _dailyDay(shiftDayKey(from, index), trainingLoad: 10),
-        _dailyDay(_dayKey, trainingLoad: 12, steps: 11240),
-      ]);
-      _mockHr(mocked, _dayKey, [100, 150, 180]);
+    test(
+      'the day frame combines the load, steps and heart rate zones',
+      () async {
+        final mocked = _mockDio();
+        final from = shiftDayKey(_dayKey, 1 - TrendsService.priorDays);
+        _mockRecentDays(mocked, [
+          for (var index = 0; index < 29; index++)
+            _dailyDay(shiftDayKey(from, index), trainingLoad: 10),
+          _dailyDay(_dayKey, trainingLoad: 12, steps: 11240),
+        ]);
+        _mockHr(mocked, _dayKey, [100, 150, 180]);
 
-      final summary = await _service(mocked.dio).loadDay(_dayKey);
-      final baseline = (29 * 10 + 12) / 30;
+        final summary = await _service(mocked.dio).loadDay(_dayKey);
+        final baseline = (29 * 10 + 12) / 30;
 
-      expect(summary.metric.value, 12);
-      expect(summary.metric.baseline, closeTo(baseline, 0.001));
-      expect(summary.metric.delta, closeTo(12 - baseline, 0.001));
-      expect(summary.steps, 11240);
-      expect(summary.zones1to3Sec, 120);
-      expect(summary.zones4to5Sec, 60);
-    });
+        expect(summary.metric.value, 12);
+        expect(summary.metric.baseline, closeTo(baseline, 0.001));
+        expect(summary.metric.delta, closeTo(12 - baseline, 0.001));
+        expect(summary.steps, 11240);
+        expect(summary.zones1to3Sec, 120);
+        expect(summary.zones4to5Sec, 60);
+      },
+    );
 
     test('a day without training counts as zero and has no zones', () async {
       final mocked = _mockDio();
@@ -881,26 +920,29 @@ void main() {
   });
 
   group('TrendsService sleep rows', () {
-    test('the sleep hrs day frame shows the score and last night rows', () async {
-      final mocked = _mockDio();
-      _mockRecentDays(mocked, _sleepNightDays());
-      _mockSleepDay(mocked, truncated: false);
+    test(
+      'the sleep hrs day frame shows the score and last night rows',
+      () async {
+        final mocked = _mockDio();
+        _mockRecentDays(mocked, _sleepNightDays());
+        _mockSleepDay(mocked, truncated: false);
 
-      final summary = await _service(mocked.dio).sleepHrsDay(_dayKey);
-      final baseline = (29 * 440 + 466) / 30;
+        final summary = await _service(mocked.dio).sleepHrsDay(_dayKey);
+        final baseline = (29 * 440 + 466) / 30;
 
-      expect(summary.metric.value, 466);
-      expect(summary.metric.baseline, closeTo(baseline, 0.001));
-      expect(summary.metric.delta, closeTo(466 - baseline, 0.001));
-      expect(summary.night.score, 86);
-      expect(summary.night.asleepMins, 466);
-      expect(summary.night.awakeMins, 25);
-      expect(summary.night.inBedMins, 491);
-      expect(summary.night.deepPlusRemMins, 210);
-      expect(summary.night.efficiencyPct, 95);
-      expect(summary.night.lightsOutAt, DateTime.utc(2026, 11, 29, 17, 28));
-      expect(summary.night.wokeAt, DateTime.utc(2026, 11, 30, 1, 14));
-    });
+        expect(summary.metric.value, 466);
+        expect(summary.metric.baseline, closeTo(baseline, 0.001));
+        expect(summary.metric.delta, closeTo(466 - baseline, 0.001));
+        expect(summary.night.score, 86);
+        expect(summary.night.asleepMins, 466);
+        expect(summary.night.awakeMins, 25);
+        expect(summary.night.inBedMins, 491);
+        expect(summary.night.deepPlusRemMins, 210);
+        expect(summary.night.efficiencyPct, 95);
+        expect(summary.night.lightsOutAt, DateTime.utc(2026, 11, 29, 17, 28));
+        expect(summary.night.wokeAt, DateTime.utc(2026, 11, 30, 1, 14));
+      },
+    );
 
     test('the in bed day frame uses time in bed for its value', () async {
       final mocked = _mockDio();

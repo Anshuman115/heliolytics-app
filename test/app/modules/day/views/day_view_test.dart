@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -29,7 +28,7 @@ Future<void> _pump(
       home: Center(
         child: SizedBox.fromSize(
           size: const Size(360, 760),
-          child: themed(mode, TdDayState.on, const DayView()),
+          child: themeWithoutMaterial(mode, TdDayState.on, const DayView()),
         ),
       ),
     ),
@@ -50,7 +49,7 @@ void main() {
     expect(find.text('Start'), findsOneWidget);
     expect(find.text('84%'), findsOneWidget);
     expect(find.text('TRAINING LOAD'), findsOneWidget);
-    expect(find.text('Recover'), findsOneWidget);
+    expect(find.text('Recover'), findsNothing);
     expect(find.text('12.4'), findsOneWidget);
     expect(find.text('STEADY'), findsOneWidget);
     expect(find.text('30-DAY AVG'), findsOneWidget);
@@ -65,7 +64,7 @@ void main() {
     expect(find.text('KCAL'), findsOneWidget);
     expect(find.text('2,480'), findsOneWidget);
     expect(find.text('TODAY\'S ACTIVITIES'), findsOneWidget);
-    expect(find.text('All'), findsOneWidget);
+    expect(find.text('All'), findsNothing);
     expect(find.text('Outdoor Running'), findsOneWidget);
     expect(find.text('Workout · 7:10'), findsOneWidget);
     expect(find.text('42:18'), findsOneWidget);
@@ -168,7 +167,7 @@ void main() {
 
     expect(find.text('syncing'), findsOneWidget);
     expect(find.text('TRAINING LOAD'), findsOneWidget);
-    expect(find.text('Recover'), findsOneWidget);
+    expect(find.text('Recover'), findsNothing);
     expect(find.text('12.4'), findsNothing);
   });
 
@@ -207,7 +206,11 @@ void main() {
         home: Center(
           child: SizedBox.fromSize(
             size: const Size(360, 760),
-            child: themed(TdMode.light, TdDayState.on, const DayView()),
+            child: themeWithoutMaterial(
+              TdMode.light,
+              TdDayState.on,
+              const DayView(),
+            ),
           ),
         ),
         getPages: [
@@ -230,6 +233,10 @@ void main() {
     await _pump(tester, DayViewFixture()..loaded(strainSheet: true));
 
     expect(find.text('STRAIN'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('STRAIN'))).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('Effort, not distance.'), findsOneWidget);
     expect(
       find.text('Strain counts heart-rate effort over time.'),

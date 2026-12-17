@@ -68,7 +68,23 @@ void main() {
 
     _setIndex(controller, null);
     expect(RegularityBand.fromScore(null), isNull);
-    expect(controller.pageState, RegularityPageState.notEnoughNights);
+    expect(controller.pageState, RegularityPageState.scored);
+    expect(controller.hasEnoughNights, isTrue);
+  });
+
+  test('enough nights with no comparable minutes keeps the scored state', () async {
+    final controller = await _load(RegularityFixture.index());
+
+    controller.regularity.value = const RegularityDay(
+      dayKey: healthDayKey,
+      nightsUsed: 5,
+      minNights: 5,
+      usual: RegularityUsual(onset: '23:05', wake: '06:50'),
+    );
+
+    expect(controller.pageState, RegularityPageState.scored);
+    expect(controller.index, isNull);
+    expect(controller.hasEnoughNights, isTrue);
   });
 
   test('a low index keeps the scored state without a hero judgement', () async {

@@ -277,6 +277,105 @@ abstract final class TodayCopy {
       ? '$dash on the strap.'
       : '$percent$percentSuffix on the strap.';
 
+  // The partial-day card and its explained sheet.
+  static const String partialDay = 'Partial day';
+  static const String why = 'Why';
+  static const String partialCaps = 'PARTIAL DAY';
+  static const String whatItLowers = 'WHAT IT LOWERS';
+  static const String onlyWornTime =
+      'Only worn time counts. Charging pauses them.';
+  static const String whenPartial = 'WHEN A DAY COUNTS AS PARTIAL';
+  static const String gotIt = 'Got it';
+  static const String stepsChip = 'Steps';
+  static const String caloriesChip = 'Calories';
+  static const String energyChip = 'Energy';
+  static const String chargingLabel = 'charging';
+  static const String offLabel = 'off';
+
+  /// `9h` or `9h 40m` for a minute count.
+  static String hoursMinutes(int minutes) {
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    return rest == 0 ? '${hours}h' : '${hours}h ${rest}m';
+  }
+
+  /// `Strap worn 9h of 13h so far`.
+  static String partialWornSoFar(int wornMin, int spanMin) =>
+      'Strap worn ${hoursMinutes(wornMin)} of ${hoursMinutes(spanMin)} so far';
+
+  /// `Worn 9h of 13h`.
+  static String partialWornTitle(int wornMin, int spanMin) =>
+      'Worn ${hoursMinutes(wornMin)} of ${hoursMinutes(spanMin)}';
+
+  /// `Worn under 10h of your day.`
+  static String partialUnder(int thresholdMin) =>
+      'Worn under ${hoursMinutes(thresholdMin)} of your day.';
+
+  // The stuck-sync states.
+  static const String onStrap = 'On strap';
+  static const String keepNearPhone = 'Keep it near your phone.';
+  static const String pullingLastNight = 'Pulling last night in.';
+  static const String stillOnStrap = 'Still on strap';
+  static const String syncingEllipsis = 'Syncing\u2026';
+  static const String hangOn = 'hang on';
+  static const String bodyThisMorning = 'BODY THIS MORNING';
+  static const String waiting = 'Waiting';
+  static const String notSyncedCaps = 'NOT SYNCED';
+  static const String notSyncedChip = 'Not synced';
+  static const String syncingChip = 'Syncing';
+  static const String connectingChip = 'Connecting';
+  static const String noStrapChip = 'No strap';
+  static const String notConnectedChip = 'Not connected';
+  static const String strapNotConnected = 'Strap not connected';
+  static const String stepsCaption = 'STEPS';
+  static const String recoveryCaption = 'RECOVERY';
+  static const String lastNightCaption = 'LAST NIGHT';
+
+  /// `Up to 09:40`.
+  static String upTo(String time) => 'Up to $time';
+
+  /// `Data since 09:40 still on strap.`
+  static String dataSince(String time) => 'Data since $time still on strap.';
+
+  /// `Last tried 07:42`.
+  static String lastTried(String? time) =>
+      'Last tried ${time ?? dash}';
+
+  /// `Goal 10,000`.
+  static String goalLine(int? goal) => goal == null
+      ? 'Goal $dash'
+      : 'Goal ${formatStepCount(goal)}';
+
+  /// `3h 40m` for a sync age chip.
+  static String syncSpan(Duration? span) {
+    if (span == null) return dash;
+    final hours = span.inHours;
+    final minutes = span.inMinutes % 60;
+    if (hours == 0) return '${minutes}m';
+    return minutes == 0 ? '${hours}h' : '${hours}h ${minutes}m';
+  }
+
+  /// `5 min ago`, `2h ago`, `3d ago` for the away chip.
+  static String ago(Duration? ago) {
+    if (ago == null) return notConnectedChip;
+    final minutes = ago.inMinutes;
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return '$minutes min ago';
+    if (ago.inHours < 24) return '${ago.inHours}h ago';
+    return '${ago.inDays}d ago';
+  }
+
+  /// The recovery card's line under the last dots.
+  static String usualStanding(String? verdictLabel) => switch (verdictLabel) {
+    'Push' => 'Above your usual',
+    'Rest' => 'Below your usual',
+    _ => 'Near your usual',
+  };
+
+  /// `Charging 80%`.
+  static String chargingPercent(int? percent) =>
+      percent == null ? 'Charging' : 'Charging $percent$percentSuffix';
+
   static final NumberFormat _spaced = NumberFormat.decimalPattern();
 
   static String zoneReading(StressZone? zone, double? average) =>

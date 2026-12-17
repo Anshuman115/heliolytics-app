@@ -34,6 +34,9 @@ abstract final class SleepPlanCopy {
   static const String offline = 'Offline';
   static const String savedPlanLine = 'Saved plan. Edits wait.';
   static const String retry = 'Retry';
+  static const String saveFailedTitle = "Couldn't save plan";
+  static const String saveFailedSub = "Cloud didn't answer";
+  static const String notSavedPill = 'not saved';
   static const String couldNotLoad = 'Could not load';
   static const String planDidNotArrive = "Sleep plan didn't arrive.";
   static const String missing = '\u2014';
@@ -42,6 +45,9 @@ abstract final class SleepPlanCopy {
   static const List<int> needStepsMin = [420, 480, 540];
 
   static String tonightWake(String wake) => 'Tonight \u00b7 wake $wake';
+
+  static String windDownLine(String time, {required bool on}) =>
+      '$time \u00b7 ${on ? SleepPlanCopy.on : SleepPlanCopy.off}';
 
   static String planSaved(String wake) => 'Plan saved \u00b7 wake $wake';
 

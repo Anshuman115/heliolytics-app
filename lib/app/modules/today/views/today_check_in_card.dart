@@ -27,8 +27,48 @@ class TodayCheckInCard extends StatelessWidget {
           answeredAt: controller.answeredAt,
         );
       }
+      if (phase == CheckInPhase.loadFailed) return _loadFailedCard(context);
       return _scaleCard(context, phase);
     });
+  }
+
+  Widget _loadFailedCard(BuildContext context) {
+    final td = context.td;
+    return TodayCard(
+      padding: const EdgeInsets.symmetric(
+        vertical: TdSize.sp10,
+        horizontal: TdSize.sp14,
+      ),
+      gap: TdSize.sp6,
+      children: [
+        SizedBox(
+          height: (TdSize.sp18 + TdSize.sp1),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const TodayCaption(TodayCheckInCopy.checkInCaption),
+              TodayInkChip(
+                label: TodayCheckInCopy.retry,
+                onTap: controller.retryLoad,
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: (TdSize.sp28 + TdSize.sp6),
+          child: Row(
+            spacing: TdSize.sp8,
+            children: [
+              Icon(TdIcons.cloudOff, size: TdSize.sp16, color: td.mut),
+              Text(
+                TodayCheckInCopy.loadFailed,
+                style: todaySans(size: TdSize.fsSm, color: td.mut),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _scaleCard(BuildContext context, CheckInPhase phase) {
@@ -181,6 +221,7 @@ class _HeadAction extends StatelessWidget {
         ],
       ),
       CheckInPhase.doneAndDimmed => const SizedBox.shrink(),
+      CheckInPhase.loadFailed => const SizedBox.shrink(),
     };
   }
 }

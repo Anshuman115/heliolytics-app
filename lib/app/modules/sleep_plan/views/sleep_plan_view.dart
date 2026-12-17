@@ -26,17 +26,23 @@ class SleepPlanView extends GetView<SleepPlanController> {
       final state = controller.pageState;
       final warning =
           state == SleepPlanPageState.offline ||
-          state == SleepPlanPageState.failed;
-      return DayTone(
-        state: warning ? TdDayState.off : TdDayState.on,
-        child: Stack(
-          children: [
-            TdScreen(child: _page(context, state)),
-            if (state == SleepPlanPageState.editWake)
-              SleepPlanWakeSheet(controller: controller),
-            if (state == SleepPlanPageState.editNeed)
-              SleepPlanNeedSheet(controller: controller),
-          ],
+          state == SleepPlanPageState.failed ||
+          controller.saveFailed.value;
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their
+      // text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: DayTone(
+          state: warning ? TdDayState.off : TdDayState.on,
+          child: Stack(
+            children: [
+              TdScreen(child: _page(context, state)),
+              if (state == SleepPlanPageState.editWake)
+                SleepPlanWakeSheet(controller: controller),
+              if (state == SleepPlanPageState.editNeed)
+                SleepPlanNeedSheet(controller: controller),
+            ],
+          ),
         ),
       );
     });
@@ -146,15 +152,20 @@ class _SetPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final wake = controller.todayWake ?? SleepPlanCopy.missing;
+    final wake = controller.tonightWake ?? SleepPlanCopy.missing;
+    final failed = controller.saveFailed.value;
     return Stack(
       children: [
         _PageBody(
           children: [
+            if (failed) _SaveFailedBanner(controller: controller),
             _Hero(
-              word: controller.bedtime ?? SleepPlanCopy.missing,
+              word: _heroWord(controller),
               sub: SleepPlanCopy.tonightWake(wake),
-              pill: SleepPlanCopy.lightsOut,
+              pill: failed
+                  ? SleepPlanCopy.notSavedPill
+                  : SleepPlanCopy.lightsOut,
+              pillTone: failed ? PillTone.well : PillTone.accent,
             ),
             _PlanCard(controller: controller),
             _WakeTimesCard(controller: controller),
@@ -217,9 +228,9 @@ class _OfflinePage extends StatelessWidget {
     return _PageBody(
       children: [
         _Hero(
-          word: controller.bedtime ?? SleepPlanCopy.missing,
+          word: _heroWord(controller),
           sub: SleepPlanCopy.tonightWake(
-            controller.todayWake ?? SleepPlanCopy.missing,
+            controller.tonightWake ?? SleepPlanCopy.missing,
           ),
           pill: SleepPlanCopy.lightsOut,
         ),
@@ -247,12 +258,16 @@ class _NotSetPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final note = controller.note;
+    final failed = controller.saveFailed.value;
     return _PageBody(
       children: [
-        const _Hero(
+        if (failed) _SaveFailedBanner(controller: controller),
+        _Hero(
           word: SleepPlanCopy.noPlan,
           sub: SleepPlanCopy.pickWake,
-          pill: SleepPlanCopy.notSetChip,
+          pill: failed
+              ? SleepPlanCopy.notSavedPill
+              : SleepPlanCopy.notSetChip,
           pillTone: PillTone.well,
           line: TdSize.fsNum72,
         ),
@@ -271,12 +286,16 @@ class _LearningPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final note = controller.note;
+    final failed = controller.saveFailed.value;
     return _PageBody(
       children: [
+        if (failed) _SaveFailedBanner(controller: controller),
         _Hero(
           word: (controller.wornNights ?? 0).toString(),
           sub: SleepPlanCopy.learningYourNeed,
-          pill: SleepPlanCopy.ofNights(controller.learningNights ?? 0),
+          pill: failed
+              ? SleepPlanCopy.notSavedPill
+              : SleepPlanCopy.ofNights(controller.learningNights ?? 0),
           pillTone: PillTone.well,
           line: TdSize.fsHero,
         ),
@@ -286,6 +305,37 @@ class _LearningPage extends StatelessWidget {
       ],
     );
   }
+}
+
+class _SaveFailedBanner extends StatelessWidget {
+  const _SaveFailedBanner({required this.controller});
+
+  final SleepPlanController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return TdBanner(
+      icon: TdIcons.cloudOff,
+      title: SleepPlanCopy.saveFailedTitle,
+      subtitle: _saveFailureLine(controller),
+      actionLabel: SleepPlanCopy.retry,
+      onAction: controller.retrySave,
+      size: TdBannerSize.offline,
+    );
+  }
+}
+
+String _saveFailureLine(SleepPlanController controller) {
+  final error = controller.saveError.value;
+  final message = error?.message;
+  final status = error?.statusCode;
+  final hasServerMessage =
+      message != null &&
+      message.isNotEmpty &&
+      status != null &&
+      status >= 400 &&
+      status < 500;
+  return hasServerMessage ? message : SleepPlanCopy.saveFailedSub;
 }
 
 class _PlanCard extends StatelessWidget {
@@ -319,8 +369,13 @@ class _PlanCard extends StatelessWidget {
           _PlanRow(
             icon: TdIcons.sunset,
             label: SleepPlanCopy.windDown,
-            value: controller.windDownTime ?? SleepPlanCopy.missing,
-            onTap: controller.openEditWake,
+            value: controller.windDownTime == null
+                ? SleepPlanCopy.missing
+                : SleepPlanCopy.windDownLine(
+                    controller.windDownTime!,
+                    on: controller.windDownOn,
+                  ),
+            onTap: () => Get.toNamed<void>(Routes.windDown),
             last: releaseHiddenControls,
           ),
           if (!releaseHiddenControls)
@@ -451,6 +506,7 @@ class _WakeTimesCard extends StatelessWidget {
                 _DayChip(
                   letter: SleepPlanCopy.dayLetters[index],
                   on: index < days.length ? days[index] : false,
+                  onTap: () => controller.toggleNight(index),
                 ),
             ],
           ),
@@ -505,16 +561,26 @@ class _WakeTile extends StatelessWidget {
   }
 }
 
+/// The hero word: lights out, `Off` for a night the plan skips, else a dash.
+String _heroWord(SleepPlanController controller) =>
+    controller.bedtime ??
+    (controller.tonightOff ? SleepPlanCopy.off : SleepPlanCopy.missing);
+
 class _DayChip extends StatelessWidget {
-  const _DayChip({required this.letter, required this.on});
+  const _DayChip({
+    required this.letter,
+    required this.on,
+    required this.onTap,
+  });
 
   final String letter;
   final bool on;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    final chip = Container(
       width: 34,
       height: 34,
       alignment: Alignment.center,
@@ -525,6 +591,15 @@ class _DayChip extends StatelessWidget {
       child: Text(
         letter,
         style: _sans(weight: TdWeight.fwBold, color: on ? td.onac : td.mut),
+      ),
+    );
+    return Semantics(
+      button: true,
+      toggled: on,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: chip,
       ),
     );
   }

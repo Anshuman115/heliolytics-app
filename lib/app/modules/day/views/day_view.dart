@@ -25,49 +25,53 @@ class DayView extends GetView<DayController> {
     return Obx(() {
       final colors = context.td;
       final open = controller.strainSheetOpen.value;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          TdScreen(
-            child: Column(
-              spacing: TdSize.sp10,
-              children: [
-                TdTopBar(
-                  kind: TopBarKind.dayStart,
-                  title: controller.title,
-                  status: _statusText(controller),
-                  onStart: _openStart,
-                  statusMuted: controller.statusKind == DayStatusKind.syncing,
-                  statusDotColor: switch (controller.pageState) {
-                    DayPageState.loading => colors.dim,
-                    DayPageState.error => colors.ac,
-                    _ => null,
-                  },
-                ),
-                Expanded(child: _content(controller)),
-                TdNav(
-                  active: NavTab.today,
-                  onTap: (tab) => Get.find<ShellNavController>().open(tab),
-                ),
-              ],
-            ),
-          ),
-          if (open) ...[
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: controller.closeStrainSheet,
-                child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            TdScreen(
+              child: Column(
+                spacing: TdSize.sp10,
+                children: [
+                  TdTopBar(
+                    kind: TopBarKind.dayStart,
+                    title: controller.title,
+                    status: _statusText(controller),
+                    onStart: _openStart,
+                    statusMuted: controller.statusKind == DayStatusKind.syncing,
+                    statusDotColor: switch (controller.pageState) {
+                      DayPageState.loading => colors.dim,
+                      DayPageState.error => colors.ac,
+                      _ => null,
+                    },
+                  ),
+                  Expanded(child: _content(controller)),
+                  TdNav(
+                    active: NavTab.today,
+                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                  ),
+                ],
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: DayStrainSheet(onClose: controller.closeStrainSheet),
-            ),
+            if (open) ...[
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: controller.closeStrainSheet,
+                  child: ColoredBox(color: colors.ink.withValues(alpha: 0.45)),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: DayStrainSheet(onClose: controller.closeStrainSheet),
+              ),
+            ],
           ],
-        ],
+        ),
       );
     });
   }

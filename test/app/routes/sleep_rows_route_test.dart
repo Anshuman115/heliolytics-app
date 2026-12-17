@@ -11,6 +11,7 @@ import 'package:heliolytics/app/modules/sleep_plan/views/morning_summary_view.da
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_copy.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_view.dart';
 import 'package:heliolytics/app/modules/sleep_plan/views/wake_buzz_view.dart';
+import 'package:heliolytics/app/modules/sleep_plan/views/wind_down_reminder_view.dart';
 import 'package:heliolytics/app/routes/app_pages.dart';
 import 'package:heliolytics/app/routes/app_routes.dart';
 import 'package:heliolytics/app/routes/release_hidden.dart';
@@ -20,6 +21,7 @@ import '../../support/getx_test_helpers.dart';
 import '../../support/setup_state_support.dart';
 import '../modules/sleep_plan/views/sleep_plan_view_support.dart';
 import '../modules/sleep_plan/views/sleep_rows_test_support.dart';
+import '../modules/sleep_plan/views/wind_down_test_support.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -95,6 +97,43 @@ void main() {
     expect(Get.currentRoute, Routes.sleepWakeBuzz);
     expect(find.byType(WakeBuzzView), findsOneWidget);
     expect(find.text(MorningSummaryCopy.title), findsNothing);
+  });
+
+  testWidgets('the sleep plan wind down row shows the switch state', (
+    tester,
+  ) async {
+    SleepPlanFixture.set().put();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const SleepPlanView(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('22:00 \u00b7 Off'), findsOneWidget);
+  });
+
+  testWidgets('the sleep plan wind down row opens the wind down page', (
+    tester,
+  ) async {
+    SleepPlanFixture.windDownEntry().put();
+    WindDownFixture.on().registerServices();
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: tdTheme(TdMode.light, TdDayState.on),
+        home: const SleepPlanView(),
+        getPages: [page(Routes.windDown)],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('22:00 \u00b7 On'), findsOneWidget);
+    await tester.tap(find.text(SleepPlanCopy.windDown));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.windDown);
+    expect(find.byType(WindDownReminderView), findsOneWidget);
   });
 
   testWidgets('a build outside debug draws no wake buzz row on the plan', (

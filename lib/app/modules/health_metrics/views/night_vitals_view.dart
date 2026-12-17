@@ -567,10 +567,10 @@ class _Signals extends StatelessWidget {
         Expanded(
           child: _SignalTile(
             label: NightVitalsCopy.signalHrv,
-            value: hasNightHr && controller.hrv != null
+            value: controller.hrv != null
                 ? NightVitalsCopy.figure(controller.hrv!)
                 : NightVitalsCopy.dash,
-            faded: !hasNightHr,
+            faded: controller.hrv == null,
           ),
         ),
       ],

@@ -7,7 +7,6 @@ import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/ist_time.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
-import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/core/utils/stress_zones.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_bundle.dart';
@@ -21,6 +20,7 @@ import 'package:heliolytics/app/data/models/sport.dart';
 import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
+import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
@@ -39,6 +39,7 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/app/data/services/storage/today_layout_storage.dart';
 import 'package:heliolytics/app/data/models/workout_session.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
@@ -71,6 +72,24 @@ enum TodayPageState {
   eveningWindDownNow,
   batteryLow,
   offline,
+  waitingForSync,
+  retrying,
+  syncFailed,
+  strapNotConnected,
+}
+
+/// The ten strap chip states OpenPencil draws (`today/stuck-sync` 04).
+enum TodayStrapChipState {
+  connected,
+  lowBattery,
+  charging,
+  batteryUnknown,
+  syncFailing,
+  syncing,
+  awaySeen,
+  awayNeverSeen,
+  connecting,
+  noStrapPaired,
 }
 
 /// The Evening layout's two OpenPencil states (`today/evening`).
@@ -161,6 +180,7 @@ class TodayController extends GetxController {
     required WeekSummaryService week,
     required WorkoutRecorderService recorder,
     required TodayDayKeyService dayKey,
+    required WearSegmentsService wear,
     String? initialDayKey,
     DateTime Function()? now,
   }) : _metrics = metrics,
@@ -180,6 +200,7 @@ class TodayController extends GetxController {
        _week = week,
        _recorder = recorder,
        _dayKey = dayKey,
+       _wear = wear,
        _now = now ?? DateTime.now {
     _lastToday = todayDayKey(now: _now());
     final start = _validDayKey(initialDayKey) ?? _lastToday;
@@ -233,12 +254,14 @@ class TodayController extends GetxController {
   final WeekSummaryService _week;
   final WorkoutRecorderService _recorder;
   final TodayDayKeyService _dayKey;
+  final WearSegmentsService _wear;
   final DateTime Function() _now;
 
   /// The day key of today when the page last looked; a page on that day
   /// follows it to the next.
   late String _lastToday;
   Worker? _newDay;
+  StreamSubscription<String>? _sleepChanges;
 
   /// The saved strap level at or below which the edges banner draws.
   static const int lowBatteryPercent = 20;
@@ -322,6 +345,13 @@ class TodayController extends GetxController {
   final Rxn<DateTime> lastSyncedAt = Rxn<DateTime>();
   final RxnInt batteryPercent = RxnInt();
 
+  /// The served wear segments for today, the source of the partial-day card
+  /// and its explained sheet.
+  final Rxn<WearSegmentsDay> wearDay = Rxn<WearSegmentsDay>();
+
+  /// True while the explained sheet is over the page.
+  final RxBool partialDaySheetOpen = false.obs;
+
   /// True while the page draws a saved copy because the phone cannot reach
   /// the server.
   bool get offline => _connectivity.offline.value;
@@ -353,6 +383,7 @@ class TodayController extends GetxController {
     super.onInit();
     _startClock();
     _newDay = ever<String>(_dayKey.today, _onNewDay);
+    _sleepChanges = _sleep.changes.listen(_onSleepChanged);
     unawaited(load());
   }
 
@@ -363,7 +394,20 @@ class TodayController extends GetxController {
     _clockTimer?.cancel();
     _clockTimer = null;
     unawaited(_radio?.cancel());
+    unawaited(_sleepChanges?.cancel());
     super.onClose();
+  }
+
+  /// Sleep on the shown day changed: drop its cached bundle and read the day
+  /// again so the cards show the server's new totals.
+  void _onSleepChanged(String dayKey) {
+    if (dayKey != selectedDayKey.value && dayKey != dataDayKey) return;
+    unawaited(_reloadAfterSleepChange(dayKey));
+  }
+
+  Future<void> _reloadAfterSleepChange(String dayKey) async {
+    await _cache.delete(dayKey);
+    await load();
   }
 
   /// A new IST day: a page that showed the old today moves to the new one;
@@ -402,6 +446,7 @@ class TodayController extends GetxController {
     // The plan is not cleared: the Evening layout stays up while the new
     // read runs, so a reload does not flash the morning layout.
     history.clear();
+    wearDay.value = null;
 
     _listenToBluetooth();
 
@@ -425,6 +470,7 @@ class TodayController extends GetxController {
     final stress = _fetchStress(target, generation);
     final planRead = _fetchPlan();
     final momentReads = _loadMoments(target, generation);
+    final wearRead = _fetchWear(todayKey, generation);
     _settleLater(bands);
     _settleLater(range);
     // The plan lands on its own so the Evening layout can draw while the day
@@ -487,6 +533,7 @@ class TodayController extends GetxController {
     await stress;
     await planRead;
     await momentReads;
+    wearDay.value = await wearRead;
   }
 
   /// Loads only the body card again after its own failure.
@@ -530,10 +577,25 @@ class TodayController extends GetxController {
     // The Evening keeps the saved plan on the phone even when the day is not
     // there, so its offline notice draws before the day's emptiness.
     if (edges && offline && isEvening) return TodayPageState.offline;
-    if (!hasDayData) return TodayPageState.noDataForDay;
+    if (!hasDayData) {
+      if (!offline && _waitingForLastNight) {
+        return syncRunning
+            ? TodayPageState.retrying
+            : TodayPageState.waitingForSync;
+      }
+      return TodayPageState.noDataForDay;
+    }
     if (edges && offline) return TodayPageState.offline;
     if (isStale) return TodayPageState.stale;
     if (edges && batteryLow) return TodayPageState.batteryLow;
+    if (isTodaySelected) {
+      if (syncFailed != null) {
+        return syncFailed == TodaySyncFailure.outOfRange
+            ? TodayPageState.strapNotConnected
+            : TodayPageState.syncFailed;
+      }
+      if (syncRunning && nightAhead) return TodayPageState.retrying;
+    }
     if (!isTodaySelected) return TodayPageState.pastDaySelected;
     final phase = eveningPhase;
     if (phase == TodayEveningPhase.windDownNow) {
@@ -1128,6 +1190,95 @@ class TodayController extends GetxController {
   /// Retries a stopped sync through the same entry.
   Future<void> retrySync() => syncNow();
 
+  /// True when today has not synced its last night yet and no night is served.
+  bool get _waitingForLastNight =>
+      isTodaySelected && nightAhead && mainSleep == null;
+
+  /// The served wear segments for today, or null before they arrive or when
+  /// the route failed.
+  WearSegmentsDay? get wearSegments => wearDay.value;
+
+  /// Worn minutes served for today.
+  int? get partialWornMin => wearDay.value?.wornMin;
+
+  /// The scoring floor the server sent, never a hardcoded default.
+  int? get partialThresholdMin => wearDay.value?.thresholdMin;
+
+  /// Today's served segments, oldest first.
+  List<WearSegment> get partialSegments =>
+      wearDay.value?.segments ?? const <WearSegment>[];
+
+  /// True when today is served as partial with worn minutes below the served
+  /// threshold. A day with no usable minute is empty, not partial.
+  bool get showPartialDay {
+    if (!isTodaySelected) return false;
+    final day = wearDay.value;
+    if (day == null || !day.partial) return false;
+    final worn = day.wornMin;
+    final threshold = day.thresholdMin;
+    if (worn == null || threshold == null) return false;
+    return worn < threshold;
+  }
+
+  /// Minutes from the first segment's start to the current wall clock, or to
+  /// the last segment's end on another day.
+  int? get partialSpanMin {
+    final segments = partialSegments;
+    if (segments.isEmpty) return null;
+    final start = _clockMinutes(segments.first.start);
+    if (start == null) return null;
+    final end = isTodaySelected
+        ? _wallMinutes
+        : _clockMinutes(segments.last.end);
+    if (end == null) return null;
+    final span = end - start;
+    return span < 0 ? 0 : span;
+  }
+
+  void showPartialDaySheet() => partialDaySheetOpen.value = true;
+
+  void closePartialDaySheet() => partialDaySheetOpen.value = false;
+
+  /// When the current or last sync run started, else the last successful
+  /// fetch, for the stuck-sync `Last tried` line.
+  DateTime? get lastTriedAt => _sync.run.value.startedAt ?? lastSyncedAt.value;
+
+  /// How long since the last successful fetch.
+  Duration? get sinceLastSync {
+    final last = lastSyncedAt.value;
+    if (last == null) return null;
+    final ago = _now().difference(last);
+    return ago.isNegative ? Duration.zero : ago;
+  }
+
+  /// The top bar strap chip state, in the order OpenPencil draws them.
+  TodayStrapChipState get strapChipState {
+    final snapshot = _band.snapshot.value;
+    if (snapshot.failure == BandFailure.notPaired) {
+      return TodayStrapChipState.noStrapPaired;
+    }
+    if (snapshot.isConnecting || _band.connectPhase.value != null) {
+      return TodayStrapChipState.connecting;
+    }
+    if (syncRunning) return TodayStrapChipState.syncing;
+    final failed = syncFailed;
+    if (failed == TodaySyncFailure.other) {
+      return TodayStrapChipState.syncFailing;
+    }
+    if (snapshot.isConnected) {
+      if (_band.batteryStatus.value?.isCharging ?? false) {
+        return TodayStrapChipState.charging;
+      }
+      final level = batteryPercent.value;
+      if (level == null) return TodayStrapChipState.batteryUnknown;
+      if (level <= lowBatteryPercent) return TodayStrapChipState.lowBattery;
+      return TodayStrapChipState.connected;
+    }
+    return sinceLastSync == null
+        ? TodayStrapChipState.awayNeverSeen
+        : TodayStrapChipState.awaySeen;
+  }
+
   /// How far the current run has got, 0 to 100.
   int get syncProgressPct => _sync.run.value.progressPct;
 
@@ -1329,9 +1480,10 @@ class TodayController extends GetxController {
     ]);
   }
 
-  /// The day that starts [dayKey]'s week, on the week start the owner chose.
+  /// The Monday that starts [dayKey]'s week; the week-summary route requires
+  /// a Monday whatever week-start preference the screen displays.
   String _weekStartFor(String dayKey) =>
-      weekStartKey(dayKey, startWeekday: displayWeekStartDay());
+      weekStartKey(dayKey, startWeekday: DateTime.monday);
 
   /// Reads the sleep plan. A failure logs and leaves the morning layout all
   /// day; the page keeps its own state.
@@ -1363,6 +1515,21 @@ class TodayController extends GetxController {
       return await _notes.fetchDay(dayKey);
     } catch (error) {
       AppLogger.instance.log('Today notes failed', tag: 'today', error: error);
+      return null;
+    }
+  }
+
+  Future<WearSegmentsDay?> _fetchWear(String dayKey, int generation) async {
+    try {
+      final read = await _wear.fetch(date: dayKey);
+      if (generation != _generation) return null;
+      return read;
+    } catch (error) {
+      AppLogger.instance.log(
+        'Today wear segments failed',
+        tag: 'today',
+        error: error,
+      );
       return null;
     }
   }

@@ -18,6 +18,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/routes/release_hidden.dart';
 
 /// The sleep plan states OpenPencil draws, in priority order.
@@ -65,12 +66,14 @@ class SleepPlanController extends GetxController {
     required DailyMetricsService daily,
     required NotesService notes,
     required ConnectivityState connectivity,
+    required WindDownReminderStorage reminder,
     String Function()? today,
   }) : _sleep = sleep,
        _profile = profile,
        _daily = daily,
        _notes = notes,
        _connectivity = connectivity,
+       _reminder = reminder,
        _today = today ?? todayDayKey;
 
   /// The row's hand note slot.
@@ -78,6 +81,14 @@ class SleepPlanController extends GetxController {
 
   /// The nights the page's week dots draw.
   static const int weekNightsWindow = 7;
+
+  /// The wake time the sheet shows and saves when the plan has none stored.
+  static const String defaultWake = '07:00';
+
+  /// The days mask a first plan saves: every night, since the server gives
+  /// no lights out time for a night the mask leaves off, and no screen edits
+  /// the mask yet.
+  static const String defaultDaysMask = '1111111';
 
   /// The days the learning card's dot grid draws, three rows of ten.
   static const int learningWindowDays = 30;
@@ -90,6 +101,7 @@ class SleepPlanController extends GetxController {
   final DailyMetricsService _daily;
   final NotesService _notes;
   final ConnectivityState _connectivity;
+  final WindDownReminderStorage _reminder;
   final String Function() _today;
 
   final Rx<LoadStatus> status = LoadStatus.loading.obs;
@@ -128,6 +140,9 @@ class SleepPlanController extends GetxController {
 
   /// The strap wake alarm switch; true until the capability read says else.
   final RxBool wakeAlarmOn = true.obs;
+
+  Future<SleepPlan> Function()? _retryWrite;
+  void Function()? _retryClose;
 
   String _weekdayDraft = '';
   String _weekendDraft = '';
@@ -215,6 +230,9 @@ class SleepPlanController extends GetxController {
   /// The clock time the wind down starts, lights out minus the plan lead.
   String? get windDownTime => plan.value?.windDownTime;
 
+  /// Whether the wind-down reminder switch is on.
+  bool get windDownOn => _reminder.enabled.value;
+
   /// The need the plan uses: its own copy, else the profile's.
   int? get needMin => plan.value?.sleepNeedMin ?? profile.value?.sleepNeedMin;
 
@@ -240,6 +258,26 @@ class SleepPlanController extends GetxController {
     final value = plan.value;
     if (value == null) return null;
     return _isWeekend ? value.wakeWeekend : value.wakeWeekday;
+  }
+
+  /// The day tonight's sleep ends on: the server's [bedtime] is for it.
+  DateTime get _tonightEnds => dayKeyToDate(shiftDayKey(todayKey, 1));
+
+  /// The wake time tonight's sleep ends on, by tomorrow's day type.
+  String? get tonightWake {
+    final value = plan.value;
+    if (value == null) return null;
+    final weekday = _tonightEnds.weekday;
+    final weekend = weekday == DateTime.saturday || weekday == DateTime.sunday;
+    return weekend ? value.wakeWeekend : value.wakeWeekday;
+  }
+
+  /// True when the stored mask leaves tonight off, so the plan has no lights
+  /// out time for it.
+  bool get tonightOff {
+    final mask = plan.value?.daysMask;
+    if (mask == null || mask.length != weekNightsWindow) return false;
+    return mask[_tonightEnds.weekday - 1] == '0';
   }
 
   /// Whether today is a night the plan runs.
@@ -328,17 +366,26 @@ class SleepPlanController extends GetxController {
     ];
   }
 
-  /// Opens the wake sheet on the plan's current wake times.
+  /// Opens the wake sheet on the plan's current wake times, or on the times
+  /// and days the sheet shows when none are stored.
   void openEditWake() {
     final current = plan.value;
-    _weekdayDraft = current?.wakeWeekday ?? '';
-    _weekendDraft = current?.wakeWeekend ?? '';
+    _weekdayDraft = _seedTime(current?.wakeWeekday);
+    _weekendDraft = _seedTime(current?.wakeWeekend);
     wakeTarget.value = WakeTarget.weekdays;
     draftWake.value = _weekdayDraft;
-    draftDaysMask.value = current?.daysMask ?? '';
+    draftDaysMask.value = _seedMask(current?.daysMask);
     editWakeOpen.value = true;
     _clearSaveReport();
   }
+
+  String _seedTime(String? value) =>
+      value == null || value.isEmpty ? defaultWake : value;
+
+  String _seedMask(String? value) =>
+      value != null && value.length == weekNightsWindow
+          ? value
+          : defaultDaysMask;
 
   void closeEditWake() => editWakeOpen.value = false;
 
@@ -380,9 +427,14 @@ class SleepPlanController extends GetxController {
     _clearSaveReport();
   }
 
-  /// Opens the need sheet on the need the plan uses.
+  /// The need the sheet starts on when neither the plan nor the profile has
+  /// one (no saved need and no birth date).
+  static const int fallbackNeedMin = 450;
+
+  /// Opens the need sheet on the need the plan uses, else the fallback, so
+  /// Save stores the value the sheet shows.
   void openEditNeed() {
-    draftNeedMin.value = needMin;
+    draftNeedMin.value = needMin ?? fallbackNeedMin;
     editNeedOpen.value = true;
     _clearSaveReport();
   }
@@ -406,23 +458,41 @@ class SleepPlanController extends GetxController {
     final daysMask = wakeTarget.value == WakeTarget.everyDay
         ? '1111111'
         : draftDaysMask.value;
+    final update = SleepPlanUpdate(
+      wakeWeekday: _weekdayDraft,
+      wakeWeekend: _weekendDraft,
+      daysMask: daysMask,
+    );
     return _send(
-      () => _sleep.savePlan(
-        SleepPlanUpdate(
-          wakeWeekday: _weekdayDraft,
-          wakeWeekend: _weekendDraft,
-          daysMask: daysMask,
-        ),
-      ),
+      () => _sleep.savePlan(update),
       close: () => editWakeOpen.value = false,
     );
+  }
+
+  /// Turns one night of the stored plan on or off (Monday first) and saves
+  /// it with the stored wake times. A night left off gets no lights out.
+  Future<bool> toggleNight(int index) async {
+    final current = plan.value;
+    final weekday = current?.wakeWeekday;
+    final weekend = current?.wakeWeekend;
+    if (!canSave || weekday == null || weekend == null) return false;
+    if (index < 0 || index >= weekNightsWindow) return false;
+    final mask = planDays;
+    mask[index] = !mask[index];
+    final update = SleepPlanUpdate(
+      wakeWeekday: weekday,
+      wakeWeekend: weekend,
+      daysMask: mask.map((on) => on ? '1' : '0').join(),
+    );
+    return _send(() => _sleep.savePlan(update), close: () {});
   }
 
   /// Stores the need on the profile, then reads the recomputed plan again.
   Future<bool> saveNeed() async {
     if (!canSave) return false;
+    final need = draftNeedMin.value;
     return _send(() async {
-      await _profile.submitSleepNeed(draftNeedMin.value);
+      await _profile.submitSleepNeed(need);
       final generation = _loadGeneration;
       final refreshed = _refreshPlan();
       final profileRead = _readProfile(generation);
@@ -431,7 +501,16 @@ class SleepPlanController extends GetxController {
     }, close: () => editNeedOpen.value = false);
   }
 
-  /// Runs one write. A 4xx keeps the server's message; offline and loading
+  /// Sends the failed save's draft again.
+  Future<bool> retrySave() async {
+    final write = _retryWrite;
+    final close = _retryClose;
+    if (write == null || close == null || !canSave) return false;
+    return _send(write, close: close);
+  }
+
+  /// Runs one write. A failure closes the sheet and offers Retry with the
+  /// same draft; a 4xx keeps the server's message, and offline and loading
   /// never reach the services.
   Future<bool> _send(
     Future<SleepPlan> Function() write, {
@@ -440,14 +519,20 @@ class SleepPlanController extends GetxController {
     saving.value = true;
     saveFailed.value = false;
     saveError.value = null;
+    _retryWrite = null;
+    _retryClose = null;
     try {
       plan.value = await write();
       close();
       saved.value = true;
+      _sleep.markChanged(todayKey);
       return true;
     } on ApiException catch (error) {
       saveFailed.value = true;
       saveError.value = error;
+      _retryWrite = write;
+      _retryClose = close;
+      close();
       AppLogger.instance.log(
         'Sleep plan save failed',
         tag: 'sleep_plan',
@@ -456,6 +541,9 @@ class SleepPlanController extends GetxController {
       return false;
     } catch (error) {
       saveFailed.value = true;
+      _retryWrite = write;
+      _retryClose = close;
+      close();
       AppLogger.instance.log(
         'Sleep plan save failed',
         tag: 'sleep_plan',
@@ -489,6 +577,8 @@ class SleepPlanController extends GetxController {
     saved.value = false;
     saveFailed.value = false;
     saveError.value = null;
+    _retryWrite = null;
+    _retryClose = null;
   }
 
   Future<void> _readNotes(int generation) async {

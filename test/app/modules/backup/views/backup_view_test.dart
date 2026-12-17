@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -53,6 +54,12 @@ void main() {
     expect(find.text('Not set'), findsOneWidget);
     expect(find.text('PICK A FOLDER'), findsOneWidget);
     expect(find.text('Use this folder'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text('PICK A FOLDER')),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
 
     await tester.tap(find.text('Use this folder'));
     await tester.pumpAndSettle();

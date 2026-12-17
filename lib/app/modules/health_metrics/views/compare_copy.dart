@@ -80,6 +80,7 @@ abstract final class CompareCopy {
     'steps' => 'Steps',
     'energy' => 'Energy',
     'regularity' => 'Regularity',
+    'recoveryTime' => 'Recovery time',
     'vo2max' => 'VO2 max',
     _ => id,
   };
@@ -94,6 +95,7 @@ abstract final class CompareCopy {
     'steps' => 'Steps',
     'energy' => 'Energy',
     'regularity' => 'Regularity',
+    'recoveryTime' => 'Recovery h',
     'vo2max' => 'VO2 max',
     _ => metricName(id),
   };
@@ -106,6 +108,7 @@ abstract final class CompareCopy {
     'steps' => TdIcons.footprints,
     'energy' => TdIcons.batteryFull,
     'regularity' => TdIcons.repeat,
+    'recoveryTime' => TdIcons.timer,
     'hrv' => TdIcons.audioWaveform,
     'vo2max' => TdIcons.wind,
     _ => TdIcons.activity,

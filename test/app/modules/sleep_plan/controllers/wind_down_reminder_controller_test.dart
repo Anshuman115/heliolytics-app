@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/controllers/load_status.dart';
+import 'package:heliolytics/app/data/models/sleep_plan.dart';
 import 'package:heliolytics/app/data/models/vibration_pattern.dart';
 import 'package:heliolytics/app/data/models/wind_down_pattern.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -27,12 +28,19 @@ void main() {
   late WindDownReminderStorage settings;
 
   setUpAll(() {
+    registerFallbackValue(
+      const SleepPlanUpdate(
+        wakeWeekday: '06:30',
+        wakeWeekend: '08:00',
+        daysMask: '1111100',
+      ),
+    );
     registerFallbackValue(BandSessionOp.none);
     registerFallbackValue(_noBody);
     registerFallbackValue(MockBandLink());
     registerFallbackValue(VibrationSlot.appAlerts);
     registerFallbackValue(
-      VibrationPattern.forBuzz(WindDownPattern.double.barMs)!,
+      VibrationPattern.forBuzz(WindDownPattern.twoShort.barMs)!,
     );
   });
 
@@ -45,6 +53,10 @@ void main() {
     snapshot = bandSnapshot();
     settings = reminderStorage();
     when(() => sleep.fetchPlan()).thenAnswer((_) async => planFixture());
+    when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+      final update = invocation.positionalArguments.first as SleepPlanUpdate;
+      return planFixture(windDownLeadMin: update.windDownLeadMin ?? 45);
+    });
     when(() => notes.fetchDay(any())).thenAnswer((_) async => notesFixture());
     when(() => notifications.isGranted()).thenAnswer((_) async => true);
     when(() => notifications.request()).thenAnswer((_) async {});
@@ -75,7 +87,7 @@ void main() {
 
     expect(controller.pageState, WindDownPageState.off);
     expect(controller.enabled.value, isFalse);
-    expect(controller.leadMin.value, 45);
+    expect(controller.leadMin, 45);
   });
 
   test('a stored switch with both buzzes ready is on', () async {
@@ -120,17 +132,17 @@ void main() {
 
     controller.openPatternSheet();
     expect(controller.pageState, WindDownPageState.patternChosen);
-    expect(controller.draftPattern.value, WindDownPattern.double);
+    expect(controller.draftPattern.value, WindDownPattern.twoShort);
 
-    controller.selectPattern(WindDownPattern.triple);
+    controller.selectPattern(WindDownPattern.threeShort);
     await controller.savePattern();
 
     expect(controller.pageState, WindDownPageState.saved);
     expect(controller.patternSheetOpen.value, isFalse);
-    expect(settings.pattern.value, WindDownPattern.triple);
+    expect(settings.pattern.value, WindDownPattern.threeShort);
     expect(
       testSettings.getString(WindDownReminderStorage.patternKey),
-      WindDownPattern.triple.wireName,
+      WindDownPattern.threeShort.wireName,
     );
       });
 
@@ -167,6 +179,26 @@ void main() {
 
     await controller.setLeadMin(30);
     expect(controller.buzzAt, '22:15');
+  });
+
+  test('a lead change saves the plan and reports today', () async {
+    await settings.setEnabled(true);
+    final controller = await loaded();
+    SleepPlanUpdate? sent;
+    when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+      sent = invocation.positionalArguments.first as SleepPlanUpdate;
+      return planFixture(windDownLeadMin: 30);
+    });
+
+    await controller.setLeadMin(30);
+
+    expect(sent!.wakeWeekday, '06:30');
+    expect(sent!.wakeWeekend, '08:00');
+    expect(sent!.daysMask, '1111100');
+    expect(sent!.windDownLeadMin, 30);
+    expect(controller.leadMin, 30);
+    expect(controller.buzzAt, '22:15');
+    verify(() => sleep.markChanged(sleepToday)).called(1);
   });
 
   test('the buzz time wraps past midnight', () async {
@@ -219,8 +251,7 @@ void main() {
 
     expect(settings.phoneBuzz.value, isFalse);
     expect(settings.strapBuzz.value, isFalse);
-    expect(settings.leadMin.value, 15);
-    expect(testSettings.getInt(WindDownReminderStorage.leadKey), 15);
+    expect(controller.leadMin, 15);
     expect(testSettings.getBool(WindDownReminderStorage.phoneBuzzKey), isFalse);
     expect(testSettings.getBool(WindDownReminderStorage.strapBuzzKey), isFalse);
   });
@@ -266,6 +297,8 @@ void main() {
       await body(link);
     });
     final controller = await loaded();
+    controller.openPatternSheet();
+    controller.selectPattern(WindDownPattern.oneLong);
     expect(controller.canTestBuzz, isTrue);
 
     await controller.testBuzz();
@@ -280,8 +313,16 @@ void main() {
         pattern: captureAny(named: 'pattern'),
       ),
     ).captured.single as VibrationPattern;
-    expect(played.onOffMs, [300, 200, 300, 0]);
-    expect(controller.buzzSteps, [300, 200, 300, 0]);
+    expect(played.onOffMs, [600, 0]);
+    expect(controller.buzzSteps, [600, 0]);
+  });
+
+  test('the default pattern is Two short with the strap play steps', () async {
+    final controller = await loaded();
+
+    expect(controller.pattern.value, WindDownPattern.twoShort);
+    expect(controller.pattern.value.label, 'Two short');
+    expect(controller.buzzSteps, [150, 150, 150, 0]);
   });
 
   test('the test buzz waits for a strap link', () async {

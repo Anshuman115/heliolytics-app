@@ -7,6 +7,8 @@ import 'package:get/get.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/components/td_verdict.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
@@ -247,6 +249,23 @@ void main() {
       find.text('Scored over 12 nights · low wear coverage'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Recovery Day points an Easy verdict down', (tester) async {
+    await _pump(
+      tester,
+      TrendPeriod.day,
+      day: const RecoveryDaySummary(
+        dayKey: recoveryDayKey,
+        readiness: 36,
+        verdict: Verdict.easy,
+        status: ReadinessStatus.scored,
+      ),
+    );
+
+    final chip = tester.widget<TdVerdict>(find.byType(TdVerdict));
+    expect(chip.label, 'Easy');
+    expect(chip.icon, TdIcons.arrowDownRight);
   });
 
   testWidgets('Recovery Day renders in the dark theme', (tester) async {

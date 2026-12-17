@@ -178,6 +178,7 @@ class Fixture {
   List<DayMetric>? stripDays;
   DateTime? lastSavedAt;
   bool notesFail = false;
+  bool normalUnserved = false;
   bool stripFail = false;
   Completer<DayMetric?>? dayCompleter;
   ApiFailureType dayFailure = ApiFailureType.serverError;
@@ -222,7 +223,17 @@ class Fixture {
       }
       return Future.value(stripDays ?? _stripDays());
     });
-    when(() => normalService.fetchDay(any())).thenAnswer((_) async => normal);
+    when(() => normalService.fetchDay(any())).thenAnswer((_) async {
+      if (normalUnserved) {
+        throw const ApiException(
+          type: ApiFailureType.notFound,
+          path: '/api/your-normal',
+          code: ApiException.unservedRouteCode,
+          message: 'no such route',
+        );
+      }
+      return normal;
+    });
     when(() => notesService.fetchDay(any())).thenAnswer((_) async {
       if (notesFail) {
         throw const ApiException(

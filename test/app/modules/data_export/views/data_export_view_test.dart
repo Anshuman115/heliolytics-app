@@ -1,6 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -63,6 +63,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('CUSTOM RANGE'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text('CUSTOM RANGE')),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('FROM'), findsOneWidget);
     expect(find.text('Use range'), findsOneWidget);
 

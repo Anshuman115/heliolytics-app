@@ -133,6 +133,8 @@ class _Factor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
+    final rating = factor.rating;
+    final value = factor.value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp8,
@@ -155,23 +157,33 @@ class _Factor extends StatelessWidget {
                   ),
                 ),
               ),
-              TdPill(
-                label: SleepScoreCopy.noRating,
-                tone: PillTone.well,
-                labelColor: td.mut,
-              ),
+              if (rating == null)
+                TdPill(
+                  label: SleepScoreCopy.noRating,
+                  tone: PillTone.well,
+                  labelColor: td.mut,
+                )
+              else
+                TdPill(
+                  label: SleepScoreCopy.rating(rating),
+                  tone: rating == SleepFactorRating.onTrack
+                      ? PillTone.well
+                      : PillTone.accent,
+                ),
             ],
           ),
         ),
         Text(
-          SleepScoreCopy.noNightFound,
+          value == null
+              ? SleepScoreCopy.noNightFound
+              : SleepScoreCopy.factorValue(factor),
           style: scoreSans(
             size: TdSize.fsLabel,
             color: td.mut,
             height: 17 / TdSize.fsLabel,
           ),
         ),
-        const _DashedBar(),
+        if (value == null) const _DashedBar(),
       ],
     );
   }

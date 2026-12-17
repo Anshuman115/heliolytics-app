@@ -92,73 +92,77 @@ class _DataExportViewState extends State<DataExportView> {
       );
       final state = controller.state;
       final sheetOpen = state == DataExportState.customRangeSheet;
-      return Stack(
-        children: [
-          TdScreen(
-            bottom: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                if (controller.saved.value)
-                  const TdToast(
-                    icon: TdIcons.check,
-                    label: DataExportCopy.savedToast,
-                  ),
-                _actions(state),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                const TdBackBar(title: DataExportCopy.title),
-                if (state == DataExportState.failed || _shareError != null)
-                  TdBanner(
-                    icon: TdIcons.triangleAlert,
-                    title: DataExportCopy.bannerFailed,
-                    subtitle: _shareError ?? DataExportCopy.bannerFailedSub,
-                    actionLabel: DataExportCopy.retry,
-                    onAction: controller.export,
-                    size: TdBannerSize.problem,
-                  ),
-                if (state == DataExportState.offline)
-                  TdBanner(
-                    icon: TdIcons.cloudOff,
-                    title: DataExportCopy.bannerOffline,
-                    subtitle: DataExportCopy.offlineSub,
-                    actionLabel: DataExportCopy.retry,
-                    onAction: controller.export,
-                    size: TdBannerSize.problem,
-                  ),
-                if (controller.actionFailure.value != null)
-                  TdBanner(
-                    icon: TdIcons.triangleAlert,
-                    title: DataExportCopy.actionMessage(
-                      controller.actionFailure.value!,
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            TdScreen(
+              bottom: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  if (controller.saved.value)
+                    const TdToast(
+                      icon: TdIcons.check,
+                      label: DataExportCopy.savedToast,
                     ),
-                    subtitle: DataExportCopy.actionMessage(
-                      controller.actionFailure.value!,
+                  _actions(state),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  const TdBackBar(title: DataExportCopy.title),
+                  if (state == DataExportState.failed || _shareError != null)
+                    TdBanner(
+                      icon: TdIcons.triangleAlert,
+                      title: DataExportCopy.bannerFailed,
+                      subtitle: _shareError ?? DataExportCopy.bannerFailedSub,
+                      actionLabel: DataExportCopy.retry,
+                      onAction: controller.export,
+                      size: TdBannerSize.problem,
                     ),
-                    size: TdBannerSize.problem,
-                  ),
-                _hero(state),
-                if (state == DataExportState.readyToShare) ...[
-                  _zipCard(),
-                  _readyDotsCard(),
+                  if (state == DataExportState.offline)
+                    TdBanner(
+                      icon: TdIcons.cloudOff,
+                      title: DataExportCopy.bannerOffline,
+                      subtitle: DataExportCopy.offlineSub,
+                      actionLabel: DataExportCopy.retry,
+                      onAction: controller.export,
+                      size: TdBannerSize.problem,
+                    ),
+                  if (controller.actionFailure.value != null)
+                    TdBanner(
+                      icon: TdIcons.triangleAlert,
+                      title: DataExportCopy.actionMessage(
+                        controller.actionFailure.value!,
+                      ),
+                      subtitle: DataExportCopy.actionMessage(
+                        controller.actionFailure.value!,
+                      ),
+                      size: TdBannerSize.problem,
+                    ),
+                  _hero(state),
+                  if (state == DataExportState.readyToShare) ...[
+                    _zipCard(),
+                    _readyDotsCard(),
+                  ],
+                  if (state == DataExportState.exporting) _packingCard(),
+                  if (state != DataExportState.exporting &&
+                      state != DataExportState.readyToShare) ...[
+                    _rangeCard(),
+                    _zipInfoCard(),
+                  ],
+                  const Spacer(),
                 ],
-                if (state == DataExportState.exporting) _packingCard(),
-                if (state != DataExportState.exporting &&
-                    state != DataExportState.readyToShare) ...[
-                  _rangeCard(),
-                  _zipInfoCard(),
-                ],
-                const Spacer(),
-              ],
+              ),
             ),
-          ),
-          if (sheetOpen) DataExportCustomSheet(controller: controller),
-        ],
+            if (sheetOpen) DataExportCustomSheet(controller: controller),
+          ],
+        ),
       );
     });
   }

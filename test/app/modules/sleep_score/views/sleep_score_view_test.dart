@@ -122,6 +122,23 @@ void main() {
       expect(find.text('wear it tonight'), findsOneWidget);
     });
 
+    testWidgets('a trimmed night shows the served factor values and ratings', (
+      tester,
+    ) async {
+      await _pump(tester, SleepScoreFixture.trimmed(), mode: mode);
+
+      expect(find.text('\u2013'), findsOneWidget);
+      expect(find.text('No score'), findsOneWidget);
+      expect(find.text('Time asleep'), findsOneWidget);
+      expect(find.text('7h 46m of 7h 30m'), findsOneWidget);
+      expect(find.text('Helping'), findsOneWidget);
+      expect(find.text('Staying asleep'), findsOneWidget);
+      expect(find.text('40m awake after falling asleep'), findsOneWidget);
+      expect(find.text('Holding back a little'), findsOneWidget);
+      expect(find.text('no rating'), findsNothing);
+      expect(find.text('No night found'), findsNothing);
+    });
+
     testWidgets('a failed read keeps the header and offers Retry', (
       tester,
     ) async {

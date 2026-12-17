@@ -31,46 +31,50 @@ class CompareView extends GetView<CompareController> {
     return Obx(() {
       final state = controller.pageState;
       final td = context.td;
-      return Stack(
-        children: [
-          TdScreen(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                TdBackBar(
-                  title: CompareCopy.title,
-                  padding: EdgeInsets.zero,
-                  actions: [
-                    TdIconButton(
-                      icon: TdIcons.arrowLeftRight,
-                      onPressed: controller.swap,
-                    ),
-                  ],
-                ),
-                MetricPeriodControl(
-                  selected: controller.range.value.index,
-                  dayLocked: true,
-                  onChanged: _changeRange,
-                ),
-                if (_showsPickers(state))
-                  ComparePickers(
-                    first: CompareCopy.metricName(controller.metricA.value),
-                    second: CompareCopy.metricName(controller.metricB.value),
-                    onTap: controller.openPicker,
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            TdScreen(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  TdBackBar(
+                    title: CompareCopy.title,
+                    padding: EdgeInsets.zero,
+                    actions: [
+                      TdIconButton(
+                        icon: TdIcons.arrowLeftRight,
+                        onPressed: controller.swap,
+                      ),
+                    ],
                   ),
-                ..._content(state, td.dl),
-                const Spacer(),
-                TdNav(
-                  active: NavTab.trends,
-                  onTap: (tab) => Get.find<ShellNavController>().open(tab),
-                ),
-              ],
+                  MetricPeriodControl(
+                    selected: controller.range.value.index,
+                    dayLocked: true,
+                    onChanged: _changeRange,
+                  ),
+                  if (_showsPickers(state))
+                    ComparePickers(
+                      first: CompareCopy.metricName(controller.metricA.value),
+                      second: CompareCopy.metricName(controller.metricB.value),
+                      onTap: controller.openPicker,
+                    ),
+                  ..._content(state, td.dl),
+                  const Spacer(),
+                  TdNav(
+                    active: NavTab.trends,
+                    onTap: (tab) => Get.find<ShellNavController>().open(tab),
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (controller.pickerOpen.value)
-            ComparePickerSheet(controller: controller),
-        ],
+            if (controller.pickerOpen.value)
+              ComparePickerSheet(controller: controller),
+          ],
+        ),
       );
     });
   }
@@ -78,8 +82,7 @@ class CompareView extends GetView<CompareController> {
   /// The picker pills draw only over a chart; the loading, failed and saved
   /// copy frames start at the first card.
   bool _showsPickers(ComparePageState state) => switch (state) {
-    ComparePageState.overlaid ||
-    ComparePageState.noOverlap => true,
+    ComparePageState.overlaid || ComparePageState.noOverlap => true,
     ComparePageState.loading ||
     ComparePageState.failed ||
     ComparePageState.offline => false,
@@ -200,7 +203,9 @@ class CompareView extends GetView<CompareController> {
           : MetricChipSpec(
               label: link,
               icon: TdIcons.link,
-              tone: MetricChipTone.accent,
+              tone: controller.link == CompareLink.strong
+                  ? MetricChipTone.accent
+                  : MetricChipTone.well,
             ),
     );
   }
@@ -232,7 +237,7 @@ class CompareView extends GetView<CompareController> {
               CompareDayState.together => DotKind.good,
               CompareDayState.mixed => DotKind.fair,
               CompareDayState.apart => DotKind.low,
-              null => DotKind.fair,
+              null => DotKind.empty,
             },
       ],
     );

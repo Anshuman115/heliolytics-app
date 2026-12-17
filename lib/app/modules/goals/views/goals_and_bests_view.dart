@@ -25,42 +25,46 @@ class GoalsAndBestsView extends GetView<GoalsAndBestsController> {
           state == GoalsAndBestsPageState.failed ||
           state == GoalsAndBestsPageState.offline;
       final note = _note(state);
-      return DayTone(
-        state: off ? TdDayState.off : TdDayState.on,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            TdScreen(
-              top: Padding(
-                padding: const EdgeInsets.only(
-                  top: TdSize.sp18,
-                  bottom: TdSize.sp10,
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: DayTone(
+          state: off ? TdDayState.off : TdDayState.on,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              TdScreen(
+                top: Padding(
+                  padding: const EdgeInsets.only(
+                    top: TdSize.sp18,
+                    bottom: TdSize.sp10,
+                  ),
+                  child: TdBackBar(
+                    title: GoalsAndBestsCopy.title,
+                    padding: EdgeInsets.zero,
+                    actions: [
+                      TdIconButton(
+                        icon: TdIcons.info,
+                        iconSize: 17,
+                        onPressed: controller.openInfo,
+                      ),
+                    ],
+                  ),
                 ),
-                child: TdBackBar(
-                  title: GoalsAndBestsCopy.title,
-                  padding: EdgeInsets.zero,
-                  actions: [
-                    TdIconButton(
-                      icon: TdIcons.info,
-                      iconSize: 17,
-                      onPressed: controller.openInfo,
-                    ),
-                  ],
+                padding: TdScreen.screenPadding.copyWith(top: 0),
+                bottom: note == null ? null : TdHandNote(note),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: TdSize.sp10,
+                  children: _body(state),
                 ),
               ),
-              padding: TdScreen.screenPadding.copyWith(top: 0),
-              bottom: note == null ? null : TdHandNote(note),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp10,
-                children: _body(state),
-              ),
-            ),
-            if (state == GoalsAndBestsPageState.aboutSheet)
-              BestsAboutSheet(onClose: controller.closeInfo),
-            if (controller.bestSheetKind.value != null)
-              BestSheet(controller: controller),
-          ],
+              if (state == GoalsAndBestsPageState.aboutSheet)
+                BestsAboutSheet(onClose: controller.closeInfo),
+              if (controller.bestSheetKind.value != null)
+                BestSheet(controller: controller),
+            ],
+          ),
         ),
       );
     });

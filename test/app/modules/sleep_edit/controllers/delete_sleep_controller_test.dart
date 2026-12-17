@@ -129,6 +129,22 @@ void main() {
     expect(controller.deleteFailed.value, isFalse);
   });
 
+  test('a failed delete keeps the server message', () async {
+    final controller = await loadedNight();
+    when(() => sleep.deleteSession(sleepEditId)).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.conflict,
+        path: '/api/sleep/slp_01J',
+        statusCode: 409,
+        message: 'Night already deleted',
+      ),
+    );
+
+    expect(await controller.delete(), isFalse);
+
+    expect(controller.deleteError.value?.message, 'Night already deleted');
+  });
+
   test('undo restores the night and reads its card again', () async {
     final controller = await loadedNight();
     when(() => sleep.deleteSession(sleepEditId)).thenAnswer((_) async {});
@@ -161,6 +177,7 @@ void main() {
     expect(await controller.undo(), isFalse);
 
     expect(controller.restoreFailed.value, isTrue);
+    expect(controller.restoreError.value?.message, 'The hold has ended');
     expect(controller.nightDeleted.value, isTrue);
     expect(controller.pageState, DeleteSleepState.deletedUndo);
   });

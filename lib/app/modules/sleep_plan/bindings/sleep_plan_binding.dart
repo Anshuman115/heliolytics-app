@@ -5,6 +5,7 @@ import 'package:heliolytics/app/data/services/health/daily_metrics_service.dart'
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
 import 'package:heliolytics/app/data/services/profile/profile_service.dart';
+import 'package:heliolytics/app/data/services/storage/wind_down_reminder_storage.dart';
 import 'package:heliolytics/app/modules/sleep_plan/controllers/sleep_plan_controller.dart';
 
 /// Registers the sleep plan controller over the services from main.dart.
@@ -18,6 +19,7 @@ class SleepPlanBinding extends Bindings {
         daily: Get.find<DailyMetricsService>(),
         notes: Get.find<NotesService>(),
         connectivity: Get.find<ConnectivityState>(),
+        reminder: Get.find<WindDownReminderStorage>(),
       ),
     );
   }

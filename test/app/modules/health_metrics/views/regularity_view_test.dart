@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/regularity_day.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/regularity_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/regularity_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/regularity_view.dart';
@@ -14,12 +16,12 @@ import '../../../../app/core/support/component_harness.dart';
 import '../../../../support/getx_test_helpers.dart';
 import '../health_metrics_test_support.dart';
 
-Future<void> _pump(
+Future<RegularityController> _pump(
   WidgetTester tester,
   RegularityFixture fixture, {
   TdMode mode = TdMode.light,
 }) async {
-  fixture.put();
+  final controller = fixture.put();
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 760);
   addTearDown(tester.view.reset);
@@ -32,6 +34,7 @@ Future<void> _pump(
     ),
   );
   await tester.pumpAndSettle();
+  return controller;
 }
 
 void main() {
@@ -84,6 +87,31 @@ void main() {
       expect(find.byIcon(TdIcons.moon), findsWidgets);
       expect(find.text(HealthMetricsCopy.statusLearning), findsOneWidget);
     });
+
+    testWidgets(
+      '${mode.name}: enough nights without an index draws an em dash',
+      (tester) async {
+        final controller = await _pump(
+          tester,
+          RegularityFixture.index(),
+          mode: mode,
+        );
+
+        controller.regularity.value = const RegularityDay(
+          dayKey: healthDayKey,
+          nightsUsed: 28,
+          minNights: 5,
+          usual: RegularityUsual(onset: '23:05', wake: '06:50'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(HealthMetricsCopy.dash), findsOneWidget);
+        expect(find.text(RegularityCopy.needsNights(5)), findsNothing);
+        expect(find.text(RegularityCopy.asleepBy('23:05')), findsOneWidget);
+        expect(find.text(RegularityCopy.upAt('06:50')), findsOneWidget);
+        expect(find.text(HealthMetricsCopy.statusThirtyDays), findsOneWidget);
+      },
+    );
 
     testWidgets('${mode.name}: a failed read shows the notice and a retry', (
       tester,

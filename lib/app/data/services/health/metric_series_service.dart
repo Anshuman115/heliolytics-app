@@ -14,14 +14,6 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 class MetricSeriesService extends ApiService {
   MetricSeriesService(super.config, {super.dio, super.policy, super.signer});
 
-  /// Route fixture for [fetchYearTrend], used only on a 404 without an error
-  /// body.
-  static const String yearTrendFixture = 'metrics-year-trend';
-
-  /// Route fixture for [fetchCompare], used only on a 404 without an error
-  /// body.
-  static const String compareFixture = 'compare';
-
   /// The days two metrics share and how often they moved together.
   Future<CompareSeries> fetchCompare({
     required String metricA,
@@ -29,22 +21,18 @@ class MetricSeriesService extends ApiService {
     required CompareRange range,
   }) async {
     const path = '/api/compare';
-    final data = await getJsonObjectOrFixture(
+    final data = await getJsonObject(
       path,
       query: {'metrics': '$metricA,$metricB', 'range': range.wire},
-      fixture: compareFixture,
     );
     return parseModel(path, () => CompareSeries.fromJson(data));
   }
 
-  /// The 52 weekly averages for one metric over the last 12 months.
+  /// The 52 weekly averages for one metric over the last 12 months, oldest
+  /// first.
   Future<YearTrend> fetchYearTrend(String metricId) async {
     final path = '/api/metrics/${ApiPath.segment(metricId)}/trend';
-    final data = await getJsonObjectOrFixture(
-      path,
-      query: {'range': 'year'},
-      fixture: yearTrendFixture,
-    );
+    final data = await getJsonObject(path, query: {'range': 'year'});
     return parseModel(path, () => YearTrend.fromJson(data));
   }
 
@@ -157,9 +145,7 @@ class MetricSeriesService extends ApiService {
     final days = requireList(data, 'days', path);
     return [
       for (final entry in days)
-        CompactSeriesPacket.fromJson(
-          Map<String, dynamic>.from(entry as Map),
-        ),
+        CompactSeriesPacket.fromJson(Map<String, dynamic>.from(entry as Map)),
     ];
   }
 

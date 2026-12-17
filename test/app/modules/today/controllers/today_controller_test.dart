@@ -12,7 +12,9 @@ import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_plan.dart';
+import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
+import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -21,6 +23,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 
+import '../../../../support/display_prefs.dart';
 import '../today_test_support.dart';
 
 void main() {
@@ -690,6 +693,70 @@ void main() {
     });
   });
 
+  group('sleep changes', () {
+    test('a sleep change drops the cached day and reloads it', () async {
+      final fixture = TodayFixture()
+        ..sleepChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.sleepChanges!.close);
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      clearInteractions(fixture.sleepService);
+      clearInteractions(fixture.cache);
+
+      fixture.sleepChanges!.add(todayKey);
+      await pumpEventQueue();
+
+      verify(() => fixture.cache.delete(todayKey)).called(1);
+      verify(() => fixture.sleepService.fetchDay(todayKey)).called(1);
+    });
+
+    test('a sleep change for another day is ignored', () async {
+      final fixture = TodayFixture()
+        ..sleepChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.sleepChanges!.close);
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      clearInteractions(fixture.sleepService);
+      clearInteractions(fixture.cache);
+
+      fixture.sleepChanges!.add(yesterdayKey);
+      await pumpEventQueue();
+
+      verifyNever(() => fixture.cache.delete(any()));
+      verifyNever(() => fixture.sleepService.fetchDay(any()));
+    });
+
+    test('a plan change reloads the day and its plan', () async {
+      final fixture = TodayFixture()
+        ..sleepChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.sleepChanges!.close);
+      final controller = fixture.put()..onInit();
+      addTearDown(controller.onClose);
+      await pumpEventQueue();
+      clearInteractions(fixture.sleepService);
+
+      fixture.sleepChanges!.add(todayKey);
+      await pumpEventQueue();
+
+      verify(() => fixture.sleepService.fetchPlan()).called(1);
+    });
+
+    test('closing Today cancels its sleep subscription', () async {
+      final fixture = TodayFixture()
+        ..sleepChanges = StreamController<String>.broadcast();
+      addTearDown(fixture.sleepChanges!.close);
+      final controller = fixture.put()..onInit();
+      await pumpEventQueue();
+      expect(fixture.sleepChanges!.hasListener, isTrue);
+
+      controller.onClose();
+
+      expect(fixture.sleepChanges!.hasListener, isFalse);
+    });
+  });
+
   group('evening and edges', () {
     test('21:35 is 35 minutes before the wind down', () async {
       final fixture = TodayFixture()..now = istAt(21, 35);
@@ -1177,6 +1244,19 @@ void main() {
       return controller.showsYourWeek;
     }
 
+    test('the week request sends Monday with Sunday or Saturday week start', () async {
+      addTearDown(Get.reset);
+      for (final preference in ['sunday', 'saturday']) {
+        await chooseDisplayPrefs(weekStart: preference);
+        final fixture = TodayFixture();
+        clearInteractions(fixture.weekService);
+        final controller = fixture.put();
+        await controller.load();
+
+        verify(() => fixture.weekService.fetchWeek(todayKey)).called(1);
+      }
+    });
+
     test('showsYourWeek needs the Sunday evening and a loaded week', () async {
       // 21:35 is the Evening on the selected day.
       expect(await yourWeekAt(21, 35, dayKey: '2026-11-29'), isTrue);
@@ -1186,6 +1266,246 @@ void main() {
       expect(
         await yourWeekAt(21, 35, dayKey: '2026-11-29', weekFails: true),
         isFalse,
+      );
+    });
+  });
+
+  group('partial day', () {
+    WearSegmentsDay servedWear({
+      int? wornMin = 540,
+      bool partial = true,
+      int? thresholdMin = 600,
+    }) => WearSegmentsDay(
+      dayKey: todayKey,
+      wornMin: wornMin,
+      partial: partial,
+      thresholdMin: thresholdMin,
+      segments: const [
+        WearSegment(start: '06:40', end: '11:50', state: 'worn'),
+        WearSegment(start: '11:50', end: '13:10', state: 'charging'),
+        WearSegment(start: '13:10', end: '15:20', state: 'worn'),
+        WearSegment(start: '15:20', end: '18:00', state: 'off'),
+        WearSegment(start: '18:00', end: '19:40', state: 'worn'),
+      ],
+    );
+
+    test('worn below the served threshold shows the partial card', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(19, 40)
+        ..wear = servedWear();
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.showPartialDay, isTrue);
+      expect(controller.partialWornMin, 540);
+      expect(controller.partialThresholdMin, 600);
+      expect(controller.partialSpanMin, 780);
+      expect(controller.partialSegments, hasLength(5));
+      verify(() => fixture.wearService.fetch(date: todayKey)).called(1);
+    });
+
+    test('worn at or above the threshold hides the partial card', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(19, 40)
+        ..wear = servedWear(wornMin: 600, partial: false, thresholdMin: 600);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.showPartialDay, isFalse);
+    });
+
+    test('the served threshold decides, not a hardcoded 600', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(19, 40)
+        ..wear = servedWear(
+          wornMin: 540,
+          partial: true,
+          thresholdMin: 300,
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.showPartialDay, isFalse);
+    });
+
+    test('an empty wear day shows no partial card', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(19, 40)
+        ..wear = servedWear(wornMin: null, partial: true);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.showPartialDay, isFalse);
+    });
+  });
+
+  group('stuck sync', () {
+    test('waitingForSync before last night has synced', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(7, 50)
+        ..metric = ((key) => DayMetric(dayKey: key))
+        ..activities = []
+        ..sleep = null
+        ..lastSyncedAt = istAt(7, 42, day: 29);
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.waitingForSync);
+      expect(controller.syncFailed, isNull);
+    });
+
+    test('retrying while a pull sync is running', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(7, 51)
+        ..metric = ((key) => DayMetric(dayKey: key))
+        ..activities = []
+        ..sleep = null
+        ..lastSyncedAt = istAt(7, 42, day: 29)
+        ..syncRun = Rx(
+          const SyncRunSnapshot(phase: SyncPhase.fetching, progressPct: 42),
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.retrying);
+      expect(controller.syncProgressPct, 42);
+    });
+
+    test('a failed sync with data on strap is syncFailed', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(13, 20)
+        ..lastSyncedAt = istAt(9, 40)
+        ..syncRun = Rx(
+          const SyncRunSnapshot(
+            outcome: SyncFailed('stopped'),
+            startedAt: null,
+          ),
+        )
+        ..bandState = Rx(
+          const BandSessionSnapshot(failure: BandFailure.bluetoothOff),
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.syncFailed);
+      expect(controller.syncFailed, TodaySyncFailure.other);
+    });
+
+    test('an unreachable strap is strapNotConnected', () async {
+      final fixture = TodayFixture()
+        ..now = istAt(13, 21)
+        ..lastSyncedAt = istAt(9, 40)
+        ..syncRun = Rx(const SyncRunSnapshot(outcome: SyncFailed('stopped')))
+        ..bandState = Rx(
+          const BandSessionSnapshot(failure: BandFailure.unreachable),
+        );
+      final controller = fixture.put();
+
+      await controller.load();
+
+      expect(controller.state, TodayPageState.strapNotConnected);
+      expect(controller.syncFailed, TodaySyncFailure.outOfRange);
+    });
+
+    test('strap chip: connected and low battery', () async {
+      final connected = TodayFixture()
+        ..battery = 84
+        ..bandState = Rx(
+          const BandSessionSnapshot(linkState: BandLinkState.connected),
+        );
+      await connected.put().load();
+      expect(connected.controller.strapChipState, TodayStrapChipState.connected);
+
+      final low = TodayFixture()
+        ..battery = 12
+        ..bandState = Rx(
+          const BandSessionSnapshot(linkState: BandLinkState.connected),
+        );
+      await low.put().load();
+      expect(low.controller.strapChipState, TodayStrapChipState.lowBattery);
+    });
+
+    test('strap chip: charging and battery unknown', () async {
+      final charging = TodayFixture()
+        ..battery = 80
+        ..batteryStatus = const StrapBatteryStatus(
+          flags: 1,
+          level: 80,
+          chargeState: StrapChargeState.charging,
+        )
+        ..bandState = Rx(
+          const BandSessionSnapshot(linkState: BandLinkState.connected),
+        );
+      await charging.put().load();
+      expect(
+        charging.controller.strapChipState,
+        TodayStrapChipState.charging,
+      );
+
+      final unknown = TodayFixture()
+        ..battery = null
+        ..bandState = Rx(
+          const BandSessionSnapshot(linkState: BandLinkState.connected),
+        );
+      await unknown.put().load();
+      expect(
+        unknown.controller.strapChipState,
+        TodayStrapChipState.batteryUnknown,
+      );
+    });
+
+    test('strap chip: sync failing and syncing', () async {
+      final failing = TodayFixture()
+        ..syncRun = Rx(const SyncRunSnapshot(outcome: SyncFailed('stopped')))
+        ..bandState = Rx(
+          const BandSessionSnapshot(failure: BandFailure.bluetoothOff),
+        );
+      await failing.put().load();
+      expect(failing.controller.strapChipState, TodayStrapChipState.syncFailing);
+
+      final syncing = TodayFixture()
+        ..syncRun = Rx(
+          const SyncRunSnapshot(phase: SyncPhase.fetching, progressPct: 40),
+        );
+      await syncing.put().load();
+      expect(syncing.controller.strapChipState, TodayStrapChipState.syncing);
+    });
+
+    test('strap chip: away seen and away never seen', () async {
+      final seen = TodayFixture()
+        ..lastSyncedAt = fixedNow().subtract(const Duration(minutes: 5));
+      await seen.put().load();
+      expect(seen.controller.strapChipState, TodayStrapChipState.awaySeen);
+      expect(seen.controller.sinceLastSync, const Duration(minutes: 5));
+
+      final never = TodayFixture()..noLastFetch = true;
+      await never.put().load();
+      expect(never.controller.strapChipState, TodayStrapChipState.awayNeverSeen);
+    });
+
+    test('strap chip: connecting and no strap paired', () async {
+      final connecting = TodayFixture()
+        ..bandState = Rx(
+          const BandSessionSnapshot(linkState: BandLinkState.connecting),
+        );
+      await connecting.put().load();
+      expect(connecting.controller.strapChipState, TodayStrapChipState.connecting);
+
+      final unpaired = TodayFixture()
+        ..bandState = Rx(
+          const BandSessionSnapshot(failure: BandFailure.notPaired),
+        );
+      await unpaired.put().load();
+      expect(
+        unpaired.controller.strapChipState,
+        TodayStrapChipState.noStrapPaired,
       );
     });
   });

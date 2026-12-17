@@ -57,7 +57,6 @@ const Map<String, _Kind> _movedKeys = {
   WakeBuzzStorage.patternKey: _Kind.text,
   WakeBuzzStorage.followPlanKey: _Kind.flag,
   WindDownReminderStorage.storageKey: _Kind.flag,
-  WindDownReminderStorage.leadKey: _Kind.number,
   WindDownReminderStorage.phoneBuzzKey: _Kind.flag,
   WindDownReminderStorage.strapBuzzKey: _Kind.flag,
   WindDownReminderStorage.patternKey: _Kind.text,

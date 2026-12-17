@@ -26,9 +26,11 @@ abstract final class NightCopy {
   static const String med = 'Med';
   static const String high = 'High';
 
-  static const String vitals = 'Night vitals';
+  static const String vitals = 'Vitals';
   static const String breathing = 'Breathing';
   static const String regularity = 'Regularity';
+  static const String whatShapedIt = 'What shaped it';
+  static const String morning = 'Morning';
 
   static const String napHead = 'NAPS';
 

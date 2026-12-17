@@ -8,7 +8,9 @@ import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
+import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
@@ -36,6 +38,7 @@ void main() {
     required DateTime now,
     CheckIn? answer,
     bool offline = false,
+    Future<CheckIn> Function()? fetch,
     Future<void> Function()? save,
   }) {
     final service = MockCheckIns();
@@ -44,7 +47,8 @@ void main() {
     when(() => pending.save(any(), any())).thenAnswer((_) async {});
     when(() => pending.clear()).thenAnswer((_) async {});
     when(() => service.fetchDay(any())).thenAnswer(
-      (_) async => answer ?? const CheckIn(dayKey: todayKey),
+      (_) async =>
+          fetch == null ? answer ?? const CheckIn(dayKey: todayKey) : fetch(),
     );
     when(() => service.save(any(), any())).thenAnswer((_) async {
       if (save != null) await save();
@@ -184,6 +188,41 @@ void main() {
     await tester.pump();
 
     expect(find.text(TodayCheckInCopy.saving), findsOneWidget);
+  });
+
+  testWidgets('a failed read draws the load-failed card and Retry re-reads', (
+    tester,
+  ) async {
+    var fail = true;
+    await pumpCard(
+      tester,
+      build(
+        tester,
+        now: istAt(6, 52),
+        fetch: () async {
+          if (fail) {
+            throw const ApiException(
+              type: ApiFailureType.serverError,
+              path: '/api/check-ins',
+            );
+          }
+          return const CheckIn(dayKey: todayKey);
+        },
+      ),
+    );
+
+    expect(find.text(TodayCheckInCopy.checkInCaption), findsOneWidget);
+    expect(find.text(TodayCheckInCopy.loadFailed), findsOneWidget);
+    expect(find.text(TodayCheckInCopy.retry), findsOneWidget);
+    expect(find.byIcon(TdIcons.cloudOff), findsOneWidget);
+    expect(find.text(TodayCheckInCopy.notScored), findsNothing);
+
+    fail = false;
+    await tester.tap(find.text(TodayCheckInCopy.retry));
+    await tester.pumpAndSettle();
+
+    expect(find.text(TodayCheckInCopy.notScored), findsOneWidget);
+    expect(find.text(TodayCheckInCopy.loadFailed), findsNothing);
   });
 
   testWidgets('an offline answer says it sends when online', (tester) async {

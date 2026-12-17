@@ -35,7 +35,7 @@ Future<CompareController> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, TdDayState.on, const CompareView()),
+        child: themeWithoutMaterial(mode, TdDayState.on, const CompareView()),
       ),
     ),
   );
@@ -86,6 +86,17 @@ void main() {
 
     expect(find.text(CompareCopy.pickerCaption('HRV')), findsOneWidget);
     expect(find.text(CompareCopy.pickHeading), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(
+          find.descendant(
+            of: find.byType(ComparePickerSheet),
+            matching: find.text(CompareCopy.pickHeading),
+          ),
+        ),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text(CompareCopy.searchHint), findsOneWidget);
     for (final name in const [
       'Sleep',
@@ -120,6 +131,47 @@ void main() {
     expect(controller.metricB.value, 'restingHr');
     expect(find.text(CompareCopy.pickHeading), findsNothing);
   });
+
+  testWidgets(
+    'the picker does not offer Recovery time while the server has no values',
+    (tester) async {
+      await _pump(tester, CompareFixture.recoveryTime());
+
+      await tester.tap(find.text('Sleep'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ComparePickerSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ComparePickerSheet),
+          matching: find.text('Recovery time'),
+        ),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'Recovery time as the second metric shows the count, some link and mixed rings',
+    (tester) async {
+      final fixture = CompareFixture.recoveryTime();
+      final controller = await _pump(tester, fixture);
+
+      await controller.pickSecond('recoveryTime');
+      await tester.pumpAndSettle();
+
+      expect(controller.metricB.value, 'recoveryTime');
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('/30'), findsOneWidget);
+      expect(find.text(CompareCopy.linkSome), findsOneWidget);
+      expect(find.text(CompareCopy.legendName('recoveryTime')), findsOneWidget);
+      expect(find.text('HRV ms'), findsOneWidget);
+      expect(find.text('sometimes together'), findsOneWidget);
+      // 17 no-workout dots plus the legend key ring as Mixed.
+      final dots = tester.widgetList<TdDot>(find.byType(TdDot));
+      expect(dots.where((dot) => dot.kind == DotKind.fair), hasLength(18));
+    },
+  );
 
   testWidgets('the picker search hides the rows it does not match', (
     tester,
@@ -172,31 +224,32 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('the picker opens with no overlap and picks a new second metric', (
-    tester,
-  ) async {
-    final fixture = CompareFixture.noOverlap();
-    final controller = await _pump(tester, fixture);
+  testWidgets(
+    'the picker opens with no overlap and picks a new second metric',
+    (tester) async {
+      final fixture = CompareFixture.noOverlap();
+      final controller = await _pump(tester, fixture);
 
-    await tester.tap(find.text('HRV'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
 
-    expect(find.text(CompareCopy.pickHeading), findsOneWidget);
-    expect(find.text(CompareCopy.pickerCaption('HRV')), findsOneWidget);
+      expect(find.text(CompareCopy.pickHeading), findsOneWidget);
+      expect(find.text(CompareCopy.pickerCaption('HRV')), findsOneWidget);
 
-    await tester.tap(find.text('Energy'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Energy'));
+      await tester.pumpAndSettle();
 
-    expect(controller.metricB.value, 'energy');
-    expect(find.text(CompareCopy.pickHeading), findsNothing);
-    verify(
-      () => fixture.metricSeries.fetchCompare(
-        metricA: 'hrv',
-        metricB: 'energy',
-        range: CompareRange.month,
-      ),
-    ).called(1);
-  });
+      expect(controller.metricB.value, 'energy');
+      expect(find.text(CompareCopy.pickHeading), findsNothing);
+      verify(
+        () => fixture.metricSeries.fetchCompare(
+          metricA: 'hrv',
+          metricB: 'energy',
+          range: CompareRange.month,
+        ),
+      ).called(1);
+    },
+  );
 
   testWidgets(
     'a row whose preview read failed stays selectable after a range change',
@@ -299,6 +352,32 @@ void main() {
     expect(find.byType(HealthMetricsHeroSkeleton), findsOneWidget);
     expect(find.byType(HealthMetricsChartSkeleton), findsOneWidget);
     expect(find.byType(HealthMetricsDotsSkeleton), findsOneWidget);
+  });
+
+  testWidgets('a null-state day draws the empty dot, not Mixed', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, CompareFixture.overlaid());
+    controller.compare.value = CompareSeries(
+      range: 'month',
+      metrics: const ['hrv', 'sleepScore'],
+      sharedDays: 30,
+      series: [
+        for (final (index, dayKey) in controller.axisDays.indexed)
+          CompareDay(
+            dayKey: dayKey,
+            state: index == 10 ? null : CompareDayState.together,
+          ),
+      ],
+    );
+    await tester.pumpAndSettle();
+
+    final dots = tester.widgetList<TdDot>(find.byType(TdDot));
+    // The first three dots are the Together, Mixed and Apart legend keys.
+    final dayDots = dots.skip(3).toList();
+    expect(dayDots.where((dot) => dot.kind == DotKind.empty), hasLength(1));
+    expect(dayDots.where((dot) => dot.kind == DotKind.fair), isEmpty);
+    expect(find.text(CompareCopy.legendMixed), findsOneWidget);
   });
 
   testWidgets('the swap action flips the two pills', (tester) async {

@@ -29,7 +29,11 @@ Future<HrAlertsFixture> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, TdDayState.on, const StrapHrAlertsView()),
+        child: themeWithoutMaterial(
+          mode,
+          TdDayState.on,
+          const StrapHrAlertsView(),
+        ),
       ),
     ),
   );
@@ -103,7 +107,11 @@ void main() {
       MaterialApp(
         home: SizedBox.fromSize(
           size: const Size(360, 760),
-          child: themed(TdMode.light, TdDayState.on, const StrapHrAlertsView()),
+          child: themeWithoutMaterial(
+            TdMode.light,
+            TdDayState.on,
+            const StrapHrAlertsView(),
+          ),
         ),
       ),
     );
@@ -175,6 +183,12 @@ void main() {
     await tester.tap(find.text('Measuring'));
     await tester.pumpAndSettle();
     expect(find.text('MEASURING'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text('MEASURING')),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('Every 30 min'), findsOneWidget);
     expect(find.text('Slower saves battery.'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
@@ -278,7 +292,7 @@ void main() {
               size: Size(360, 760),
               disableAnimations: true,
             ),
-            child: themed(
+            child: themeWithoutMaterial(
               TdMode.light,
               TdDayState.on,
               const StrapHrAlertsView(),

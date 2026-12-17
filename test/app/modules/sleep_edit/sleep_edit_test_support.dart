@@ -206,6 +206,7 @@ class AdjustSleepFixture {
     this.failLoad = false,
     this.pending = false,
     this.saveFails = false,
+    this.saveErrorMessage,
     this.save = false,
   });
 
@@ -223,8 +224,12 @@ class AdjustSleepFixture {
   factory AdjustSleepFixture.invalid() =>
       AdjustSleepFixture._(times: invalidNight());
 
-  factory AdjustSleepFixture.saveFailed() =>
-      AdjustSleepFixture._(times: trimmedNight, saveFails: true, save: true);
+  factory AdjustSleepFixture.saveFailed({String? message}) => AdjustSleepFixture._(
+    times: trimmedNight,
+    saveFails: true,
+    saveErrorMessage: message,
+    save: true,
+  );
 
   factory AdjustSleepFixture.saved() =>
       AdjustSleepFixture._(times: trimmedNight, save: true);
@@ -239,6 +244,7 @@ class AdjustSleepFixture {
   final bool failLoad;
   final bool pending;
   final bool saveFails;
+  final String? saveErrorMessage;
   final bool save;
 
   final MockSleepService _sleep = MockSleepService();
@@ -265,6 +271,14 @@ class AdjustSleepFixture {
     }
     when(() => _sleep.saveTimes(any(), any())).thenAnswer((_) async {
       if (saveFails) {
+        if (saveErrorMessage != null) {
+          throw ApiException(
+            type: ApiFailureType.clientError,
+            path: '/api/sleep',
+            statusCode: 422,
+            message: saveErrorMessage,
+          );
+        }
         throw const ApiException(
           type: ApiFailureType.serverError,
           path: '/api/sleep',
@@ -300,15 +314,18 @@ class DeleteSleepFixture {
     this.night = true,
     this.deleted,
     this.deleteFails = false,
+    this.deleteErrorMessage,
   });
 
   factory DeleteSleepFixture.confirm() =>
       DeleteSleepFixture._(step: DeleteSleepStep.confirm);
 
-  factory DeleteSleepFixture.deleteFailed() => DeleteSleepFixture._(
-    step: DeleteSleepStep.deleteFailed,
-    deleteFails: true,
-  );
+  factory DeleteSleepFixture.deleteFailed({String? message}) =>
+      DeleteSleepFixture._(
+        step: DeleteSleepStep.deleteFailed,
+        deleteFails: true,
+        deleteErrorMessage: message,
+      );
 
   factory DeleteSleepFixture.deletedUndo() =>
       DeleteSleepFixture._(step: DeleteSleepStep.deletedUndo);
@@ -337,6 +354,7 @@ class DeleteSleepFixture {
   final bool night;
   final DeletedSleepList? deleted;
   final bool deleteFails;
+  final String? deleteErrorMessage;
 
   final MockSleepService _sleep = MockSleepService();
   final MockNotesService _notes = MockNotesService();
@@ -405,6 +423,14 @@ class DeleteSleepFixture {
     ).thenAnswer((_) async => deleted ?? deletedList());
     when(() => _sleep.deleteSession(any())).thenAnswer((_) async {
       if (deleteFails) {
+        if (deleteErrorMessage != null) {
+          throw ApiException(
+            type: ApiFailureType.clientError,
+            path: '/api/sleep',
+            statusCode: 409,
+            message: deleteErrorMessage,
+          );
+        }
         throw const ApiException(
           type: ApiFailureType.serverError,
           path: '/api/sleep',

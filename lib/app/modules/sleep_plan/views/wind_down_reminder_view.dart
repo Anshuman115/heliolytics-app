@@ -25,27 +25,31 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
       final warning =
           state == WindDownPageState.notificationsBlocked ||
           state == WindDownPageState.strapDisconnected;
-      return DayTone(
-        state: warning ? TdDayState.off : TdDayState.on,
-        child: Stack(
-          children: [
-            TdScreen(child: _page(context, state)),
-            if (state == WindDownPageState.patternChosen)
-              WindDownPatternSheet(controller: controller),
-            if (state == WindDownPageState.saved)
-              Positioned(
-                left: TdSize.sp16,
-                right: TdSize.sp16,
-                bottom: TdSize.sp16,
-                child: TdToast(
-                  icon: TdIcons.check,
-                  label: WindDownCopy.saved(
-                    controller.buzzAt ?? WindDownCopy.missing,
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: DayTone(
+          state: warning ? TdDayState.off : TdDayState.on,
+          child: Stack(
+            children: [
+              TdScreen(child: _page(context, state)),
+              if (state == WindDownPageState.patternChosen)
+                WindDownPatternSheet(controller: controller),
+              if (state == WindDownPageState.saved)
+                Positioned(
+                  left: TdSize.sp16,
+                  right: TdSize.sp16,
+                  bottom: TdSize.sp16,
+                  child: TdToast(
+                    icon: TdIcons.check,
+                    label: WindDownCopy.saved(
+                      controller.buzzAt ?? WindDownCopy.missing,
+                    ),
+                    iconColor: context.td.acx,
                   ),
-                  iconColor: context.td.acx,
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
     });
@@ -61,11 +65,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
       spacing: TdSize.sp10,
       children: [
         const TdBackBar(title: WindDownCopy.title),
-        _Hero(
-          state: state,
-          buzz: buzz,
-          lead: controller.leadMin.value.toString(),
-        ),
+        _Hero(state: state, buzz: buzz, lead: controller.leadMin.toString()),
         if (banner != null) banner,
         TdSwitchRow(
           title: WindDownCopy.switchTitle,
@@ -127,11 +127,7 @@ class WindDownReminderView extends GetView<WindDownReminderController> {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({
-    required this.state,
-    required this.buzz,
-    required this.lead,
-  });
+  const _Hero({required this.state, required this.buzz, required this.lead});
 
   final WindDownPageState state;
   final String buzz;
@@ -159,12 +155,7 @@ class _Hero extends StatelessWidget {
       _ => (WindDownCopy.onSub(buzz), 'on', PillTone.accent),
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        TdSize.sp4,
-        TdSize.sp6,
-        TdSize.sp4,
-        0,
-      ),
+      padding: const EdgeInsets.fromLTRB(TdSize.sp4, TdSize.sp6, TdSize.sp4, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -290,10 +281,7 @@ class _BuzzRow extends StatelessWidget {
                 left: 0,
                 right: 0,
                 top: 0,
-                child: SizedBox(
-                  height: 1,
-                  child: ColoredBox(color: td.line),
-                ),
+                child: SizedBox(height: 1, child: ColoredBox(color: td.line)),
               ),
             Positioned.fill(
               child: Row(
@@ -345,7 +333,7 @@ class _LeadCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final selected = controller.leadMin.value;
+    final selected = controller.leadMin;
     return TdCard(
       padding: const EdgeInsets.fromLTRB(
         TdSize.sp20,
@@ -437,16 +425,8 @@ class _EveningLine extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _Stop(
-            color: td.ac,
-            value: reminder,
-            label: WindDownCopy.reminder,
-          ),
-          _Stop(
-            color: td.dg,
-            value: bed,
-            label: WindDownCopy.lightsOut,
-          ),
+          _Stop(color: td.ac, value: reminder, label: WindDownCopy.reminder),
+          _Stop(color: td.dg, value: bed, label: WindDownCopy.lightsOut),
           _Stop(
             color: td.df,
             ring: true,

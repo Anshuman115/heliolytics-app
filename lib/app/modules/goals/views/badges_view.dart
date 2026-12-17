@@ -43,29 +43,33 @@ class BadgesView extends GetView<BadgesController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.state;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          TdScreen(
-            top: const Padding(
-              padding: EdgeInsets.only(top: TdSize.sp18, bottom: TdSize.sp10),
-              child: TdBackBar(
-                title: BadgesCopy.title,
-                padding: EdgeInsets.zero,
-                actions: [TdIconButton(icon: TdIcons.info, iconSize: 17)],
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            TdScreen(
+              top: const Padding(
+                padding: EdgeInsets.only(top: TdSize.sp18, bottom: TdSize.sp10),
+                child: TdBackBar(
+                  title: BadgesCopy.title,
+                  padding: EdgeInsets.zero,
+                  actions: [TdIconButton(icon: TdIcons.info, iconSize: 17)],
+                ),
               ),
+              padding: TdScreen.screenPadding.copyWith(top: 0),
+              bottom: _bottom(context, state),
+              child: _body(state),
             ),
-            padding: TdScreen.screenPadding.copyWith(top: 0),
-            bottom: _bottom(context, state),
-            child: _body(state),
-          ),
-          if (state == BadgesPageState.badgeSheet ||
-              state == BadgesPageState.lockedSheet)
-            _BadgeSheet(
-              badge: controller.openBadgeValue!,
-              onClose: controller.closeSheet,
-            ),
-        ],
+            if (state == BadgesPageState.badgeSheet ||
+                state == BadgesPageState.lockedSheet)
+              _BadgeSheet(
+                badge: controller.openBadgeValue!,
+                onClose: controller.closeSheet,
+              ),
+          ],
+        ),
       );
     });
   }

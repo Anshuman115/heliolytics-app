@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
 import 'package:heliolytics/app/data/models/check_in.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/check_ins_service.dart';
 import 'package:heliolytics/app/data/services/storage/check_in_pending_storage.dart';
@@ -18,6 +19,7 @@ enum CheckInPhase {
   saveFailed,
   saving,
   offlineQueued,
+  loadFailed,
 }
 
 /// Today's How do you feel card: reads the stored answer, writes a new one and
@@ -61,6 +63,9 @@ class CheckInController extends GetxController {
   final RxBool saving = false.obs;
   final RxBool saveFailed = false.obs;
 
+  /// True when reading today's stored answer failed.
+  final RxBool loadFailed = false.obs;
+
   /// True while the answer waits on the phone for the network.
   final RxBool queued = false.obs;
   final RxBool editing = false.obs;
@@ -96,7 +101,7 @@ class CheckInController extends GetxController {
   }
 
   /// The state OpenPencil names, strongest first: saving, save failed, queued,
-  /// editing, an answer, no answer.
+  /// editing, an answer, a failed read, no answer.
   CheckInPhase get phase {
     if (saving.value) return CheckInPhase.saving;
     if (saveFailed.value) return CheckInPhase.saveFailed;
@@ -105,12 +110,14 @@ class CheckInController extends GetxController {
     if (checkIn.value?.isScored ?? false) {
       return isDimmed ? CheckInPhase.doneAndDimmed : CheckInPhase.answered;
     }
+    if (loadFailed.value) return CheckInPhase.loadFailed;
     return CheckInPhase.howDoYouFeel;
   }
 
   /// Reads the answer owed to the server and today's stored answer.
   Future<void> load() async {
     loading.value = true;
+    loadFailed.value = false;
     final pending = await _pending.read();
     final owed = pending != null && pending.dayKey == _dayKey;
     if (owed) {
@@ -124,7 +131,17 @@ class CheckInController extends GetxController {
         queued.value = false;
         await _pending.clear();
       }
+    } on ApiException catch (error) {
+      if (!error.isUnservedRoute) {
+        loadFailed.value = true;
+        AppLogger.instance.log(
+          'Today check-in failed',
+          tag: 'today',
+          error: error,
+        );
+      }
     } catch (error) {
+      loadFailed.value = true;
       AppLogger.instance.log(
         'Today check-in failed',
         tag: 'today',
@@ -162,6 +179,9 @@ class CheckInController extends GetxController {
     editing.value = false;
     unawaited(_save(value));
   }
+
+  /// Reads today's stored answer again after a failed read.
+  void retryLoad() => unawaited(load());
 
   /// Tries the failed answer again.
   void retry() {

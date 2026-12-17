@@ -25,55 +25,59 @@ class DeletedSleepView extends GetView<DeleteSleepController> {
       final ready =
           state != DeleteSleepState.loading && state != DeleteSleepState.error;
       final last = controller.lastRestored.value;
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          TdScreen(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                const TdBackBar(title: SleepEditCopy.deletedSleep),
-                if (state == DeleteSleepState.loading) const _Loading(),
-                if (state == DeleteSleepState.error) _Error(controller),
-                if (ready) ...[
-                  _Hero(controller: controller, empty: controller.isEmpty),
-                  _ListCard(controller: controller),
-                  if (controller.isEmpty)
-                    const TdHandNote(SleepEditCopy.nothingToRestore)
-                  else
-                    const TdHandNote(SleepEditCopy.keptForDays),
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            TdScreen(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  const TdBackBar(title: SleepEditCopy.deletedSleep),
+                  if (state == DeleteSleepState.loading) const _Loading(),
+                  if (state == DeleteSleepState.error) _Error(controller),
+                  if (ready) ...[
+                    _Hero(controller: controller, empty: controller.isEmpty),
+                    _ListCard(controller: controller),
+                    if (controller.isEmpty)
+                      const TdHandNote(SleepEditCopy.nothingToRestore)
+                    else
+                      const TdHandNote(SleepEditCopy.keptForDays),
+                  ],
                 ],
-              ],
-            ),
-          ),
-          if (state == DeleteSleepState.restoreConfirm) ...[
-            Positioned.fill(
-              child: ColoredBox(
-                color: colors.ink.withValues(alpha: SleepSheet.scrimAlpha),
               ),
             ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: RestoreSleepSheet(controller: controller),
-            ),
+            if (state == DeleteSleepState.restoreConfirm) ...[
+              Positioned.fill(
+                child: ColoredBox(
+                  color: colors.ink.withValues(alpha: SleepSheet.scrimAlpha),
+                ),
+              ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: RestoreSleepSheet(controller: controller),
+              ),
+            ],
+            if (state == DeleteSleepState.restored)
+              Positioned(
+                left: TdSize.sp16,
+                right: TdSize.sp16,
+                bottom: TdSize.sp16,
+                child: TdToast(
+                  icon: TdIcons.rotateCcw,
+                  iconColor: colors.acx,
+                  label: last == null
+                      ? SleepEditCopy.restored
+                      : SleepEditCopy.restoredToast(
+                          SleepEditCopy.rowDay(last.dayKey, last.nap),
+                        ),
+                ),
+              ),
           ],
-          if (state == DeleteSleepState.restored)
-            Positioned(
-              left: TdSize.sp16,
-              right: TdSize.sp16,
-              bottom: TdSize.sp16,
-              child: TdToast(
-                icon: TdIcons.rotateCcw,
-                iconColor: colors.acx,
-                label: last == null
-                    ? SleepEditCopy.restored
-                    : SleepEditCopy.restoredToast(
-                        SleepEditCopy.rowDay(last.dayKey, last.nap),
-                      ),
-              ),
-            ),
-        ],
+        ),
       );
     });
   }

@@ -17,7 +17,9 @@ Future<BadgeScreen> _pump(WidgetTester tester, BadgeScreen screen) async {
   tester.view.physicalSize = const Size(360, 760);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(home: themed(TdMode.light, TdDayState.on, screen.view())),
+    MaterialApp(
+      home: themeWithoutMaterial(TdMode.light, TdDayState.on, screen.view()),
+    ),
   );
   await tester.pumpAndSettle();
   return screen;
@@ -56,6 +58,12 @@ void main() {
     await _pump(tester, BadgeScreen.captured(open: 'flag'));
 
     expect(find.text('First 5 km run'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text('First 5 km run')),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('Run 5 km in one go'), findsOneWidget);
     expect(find.text('Measured by phone GPS'), findsOneWidget);
     expect(find.text('Earned 12 Nov'), findsOneWidget);

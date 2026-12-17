@@ -10,6 +10,9 @@ import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/modules/sleep_edit/controllers/delete_sleep_controller.dart';
 import 'package:heliolytics/app/modules/sleep_edit/views/sleep_edit_copy.dart';
 
+String _failureLine(String? message, String fallback) =>
+    message == null || message.isEmpty ? fallback : message;
+
 /// The card every Sleep sheet sits on: the grab bar, the caption, the title,
 /// the night's times, the effect rows and the button pair.
 class SleepSheet extends StatelessWidget {
@@ -248,7 +251,10 @@ class DeleteSleepSheet extends StatelessWidget {
           TdBanner(
             icon: TdIcons.cloudOff,
             title: SleepEditCopy.couldNotDelete,
-            subtitle: SleepEditCopy.noCloudNothingChanged,
+            subtitle: _failureLine(
+              controller.deleteError.value?.message,
+              SleepEditCopy.noCloudNothingChanged,
+            ),
             size: TdBannerSize.problem,
             tone: TdBannerTone.accent,
             radius: TdSize.r22,
@@ -318,7 +324,10 @@ class RestoreSleepSheet extends StatelessWidget {
           TdBanner(
             icon: TdIcons.cloudOff,
             title: SleepEditCopy.couldNotRestore,
-            subtitle: SleepEditCopy.nothingChanged,
+            subtitle: _failureLine(
+              controller.restoreError.value?.message,
+              SleepEditCopy.nothingChanged,
+            ),
             actionLabel: SleepEditCopy.retry,
             onAction: controller.restore,
             size: TdBannerSize.problem,

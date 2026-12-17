@@ -1,6 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
-
 import '../../../../support/memory_asset_bundle.dart';
 
 import 'package:dio/dio.dart';
@@ -22,16 +20,15 @@ void main() {
   group('CheckInsService', () {
     test('parses the served answer', () async {
       final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl/api/check-ins?date=$_dayKey',
-        (server) {
-          server.reply(200, {
-            'dayKey': _dayKey,
-            'score': 3,
-            'answeredAt': '2026-12-06T06:58:00Z',
-          });
-        },
-      );
+      DioAdapter(dio: dio).onGet('$_baseUrl/api/check-ins?date=$_dayKey', (
+        server,
+      ) {
+        server.reply(200, {
+          'dayKey': _dayKey,
+          'score': 3,
+          'answeredAt': '2026-12-06T06:58:00Z',
+        });
+      });
 
       final checkIn = await _service(dio).fetchDay(_dayKey);
 
@@ -56,17 +53,23 @@ void main() {
       expect(checkIn.isScored, isFalse);
     });
 
-    test('a 404 without a body reads the route fixture', () async {
+    test('a 404 throws a not-found error', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onGet(
         '$_baseUrl/api/check-ins?date=$_dayKey',
         (server) => server.reply(404, null),
       );
 
-      final checkIn = await _service(dio).fetchDay(_dayKey);
-
-      expect(checkIn.score, 4);
-      expect(checkIn.answeredAt, DateTime.utc(2026, 12, 6, 6, 58));
+      await expectLater(
+        _service(dio).fetchDay(_dayKey),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
     });
 
     test('a server error is not replaced by the fixture', () async {
@@ -132,11 +135,4 @@ CheckInsService _service(Dio dio) => CheckInsService(
   ),
 )..fixtures = _fixtures();
 
-FixtureStore _fixtures() => FixtureStore(
-  bundle: MemoryAssetBundle({
-    for (final path in _assets) path: File(path).readAsStringSync(),
-  }),
-);
-
-const _assets = ['assets/fixtures/routes/check-ins.json'];
-
+FixtureStore _fixtures() => FixtureStore(bundle: MemoryAssetBundle(const {}));

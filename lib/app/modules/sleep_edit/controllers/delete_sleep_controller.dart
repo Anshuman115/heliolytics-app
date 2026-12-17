@@ -92,6 +92,7 @@ class DeleteSleepController extends GetxController {
 
   final RxBool deleting = false.obs;
   final RxBool deleteFailed = false.obs;
+  final Rxn<ApiException> deleteError = Rxn<ApiException>();
 
   /// True once the night is soft deleted, until it is restored.
   final RxBool nightDeleted = false.obs;
@@ -99,6 +100,7 @@ class DeleteSleepController extends GetxController {
   final RxBool restored = false.obs;
   final RxBool restoring = false.obs;
   final RxBool restoreFailed = false.obs;
+  final Rxn<ApiException> restoreError = Rxn<ApiException>();
 
   /// The deleted session whose restore sheet is open.
   final Rxn<DeletedSleep> selected = Rxn<DeletedSleep>();
@@ -222,6 +224,7 @@ class DeleteSleepController extends GetxController {
     final seq = ++_deleteSeq;
     deleting.value = true;
     deleteFailed.value = false;
+    deleteError.value = null;
     try {
       await _sleep.deleteSession(id);
       if (seq != _deleteSeq) return false;
@@ -239,6 +242,7 @@ class DeleteSleepController extends GetxController {
     } on ApiException catch (error) {
       if (seq != _deleteSeq) return false;
       deleteFailed.value = true;
+      deleteError.value = error;
       AppLogger.instance.log(
         'Sleep delete failed',
         tag: 'sleep_edit',
@@ -278,6 +282,7 @@ class DeleteSleepController extends GetxController {
     selected.value = item;
     restored.value = false;
     restoreFailed.value = false;
+    restoreError.value = null;
   }
 
   /// Closes the restore sheet; a restore in flight keeps it open.
@@ -320,6 +325,7 @@ class DeleteSleepController extends GetxController {
     final seq = ++_restoreSeq;
     restoring.value = true;
     restoreFailed.value = false;
+    restoreError.value = null;
     try {
       await _sleep.restoreSession(id);
       if (seq != _restoreSeq) return false;
@@ -328,6 +334,7 @@ class DeleteSleepController extends GetxController {
     } on ApiException catch (error) {
       if (seq != _restoreSeq) return false;
       restoreFailed.value = true;
+      restoreError.value = error;
       AppLogger.instance.log(
         'Sleep restore failed',
         tag: 'sleep_edit',

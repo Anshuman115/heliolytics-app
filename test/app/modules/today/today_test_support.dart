@@ -17,7 +17,9 @@ import 'package:heliolytics/app/data/models/steps.dart';
 import 'package:heliolytics/app/data/models/trend_summaries.dart';
 import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/data/models/week_summary.dart';
+import 'package:heliolytics/app/data/models/wear_segments.dart';
 import 'package:heliolytics/app/data/models/your_normal.dart';
+import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
@@ -37,6 +39,7 @@ import 'package:heliolytics/app/data/services/strap/auth/auth_key_storage.dart';
 import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_radio.dart';
 import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart';
+import 'package:heliolytics/app/data/services/strap/wear/wear_segments_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_orchestrator_service.dart';
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/live_glance/controllers/live_glance_controller.dart';
@@ -269,6 +272,8 @@ class MockAuth extends Mock implements AuthKeyStorage {}
 
 class MockBand extends Mock implements BandSessionService {}
 
+class MockWear extends Mock implements WearSegmentsService {}
+
 class MockSync extends Mock implements SyncOrchestratorService {}
 
 class MockCache extends Mock implements DailyBundleCacheStorage {}
@@ -306,9 +311,12 @@ class TodayFixture {
   bool offline = false;
   bool stressFail = false;
   bool pending = false;
-  int battery = 84;
+  int? battery = 84;
   bool reminderOn = false;
   bool failing = false;
+  bool noLastFetch = false;
+  WearSegmentsDay? wear;
+  StrapBatteryStatus? batteryStatus;
 
   /// What a [failing] read throws.
   ApiFailureType failureType = ApiFailureType.serverError;
@@ -325,6 +333,7 @@ class TodayFixture {
   BandRadioState? bluetooth = BandRadioState.ready;
   DayBundle? cachedBundle;
   StreamController<BandRadioState>? radio;
+  StreamController<String>? sleepChanges;
   final MockMetrics metrics = MockMetrics();
   final MockSleep sleepService = MockSleep();
   final MockActivities activitiesService = MockActivities();
@@ -334,6 +343,7 @@ class TodayFixture {
   final MockAuth auth = MockAuth();
   final MockBand band = MockBand();
   final MockSync sync = MockSync();
+  final MockWear wearService = MockWear();
 
   /// The sync run the page reads; idle when null.
   Rx<SyncRunSnapshot>? syncRun;
@@ -423,15 +433,31 @@ class TodayFixture {
     });
     when(() => auth.readBattery()).thenAnswer((_) async => battery);
     when(() => auth.readLastFetchAt()).thenAnswer((_) async {
+      if (noLastFetch) return null;
       return lastSyncedAt ?? _now;
     });
+    when(
+      () => wearService.fetch(date: any(named: 'date')),
+    ).thenAnswer(
+      (_) async => wear ?? const WearSegmentsDay(dayKey: ''),
+    );
+    when(
+      () => band.batteryStatus,
+    ).thenReturn(Rxn<StrapBatteryStatus>(batteryStatus));
     when(() => cache.newestDayKey()).thenAnswer((_) async => newestSaved);
     when(() => cache.read(any())).thenAnswer((invocation) async {
       final key = invocation.positionalArguments.first as String;
       return key == savedKey ? cachedBundle : null;
     });
     when(() => cache.write(any(), any())).thenAnswer((_) async {});
+    when(() => cache.delete(any())).thenAnswer((_) async {});
+    when(() => sleepService.changes).thenAnswer(
+      (_) => sleepChanges?.stream ?? const Stream<String>.empty(),
+    );
     when(() => band.bluetoothState()).thenAnswer((_) async => bluetooth!);
+    when(
+      () => band.connectPhase,
+    ).thenReturn(Rxn<BandConnectPhase?>(null));
     when(
       () => band.bluetoothChanges,
     ).thenAnswer((_) => radio?.stream ?? const Stream<BandRadioState>.empty());
@@ -482,6 +508,7 @@ class TodayFixture {
       week: weekService,
       recorder: recorder,
       dayKey: dayKeyService,
+      wear: wearService,
       initialDayKey: initialDayKey,
       now: () => _now,
     );

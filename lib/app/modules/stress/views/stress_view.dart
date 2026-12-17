@@ -27,12 +27,16 @@ class StressView extends GetView<StressController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return Stack(
-        children: [
-          TdScreen(child: _page(state)),
-          if (controller.infoOpen.value)
-            StressInfoSheet(onClose: controller.closeInfo),
-        ],
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            TdScreen(child: _page(state)),
+            if (controller.infoOpen.value)
+              StressInfoSheet(onClose: controller.closeInfo),
+          ],
+        ),
       );
     });
   }

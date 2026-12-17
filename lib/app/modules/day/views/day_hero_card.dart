@@ -105,7 +105,6 @@ class _ProfileHero extends StatelessWidget {
         children: [
           DayHeroCaption(
             chip: const _ProfileNeededChip(),
-            showRecover: false,
             onInfo: controller.openStrainSheet,
           ),
           Row(
@@ -163,18 +162,15 @@ class _ProfileHero extends StatelessWidget {
   }
 }
 
-/// The caption row: `TRAINING LOAD`, an optional state chip, the info icon and
-/// the recover entry.
+/// The caption row: `TRAINING LOAD`, an optional state chip and the info icon.
 class DayHeroCaption extends StatelessWidget {
   const DayHeroCaption({
     super.key,
     this.chip,
-    this.showRecover = true,
     this.onInfo,
   });
 
   final Widget? chip;
-  final bool showRecover;
   final VoidCallback? onInfo;
 
   @override
@@ -199,7 +195,6 @@ class DayHeroCaption extends StatelessWidget {
           onTap: onInfo,
           child: Icon(TdIcons.info, size: TdSize.sp14, color: colors.mut),
         ),
-        if (showRecover) const TdPill(label: 'Recover', tone: PillTone.well),
       ],
     );
   }

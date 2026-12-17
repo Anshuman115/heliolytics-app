@@ -137,7 +137,7 @@ class RegularityChartCard extends StatelessWidget {
               ],
             ),
           ),
-          if (learning)
+          if (learning && controller.nightsUsed < controller.minNights)
             Row(
               spacing: TdSize.sp6,
               children: [

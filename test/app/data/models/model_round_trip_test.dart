@@ -430,6 +430,7 @@ void main() {
 
   test('SleepPlan counts the wind down back from lights out', () {
     final plan = SleepPlan.fromJson({
+      'wakeWeekday': '06:30',
       'windDownLeadMin': 35,
       'bedtime': '22:45',
     });
@@ -444,6 +445,8 @@ void main() {
     expect(pastMidnight.windDownTime, '23:35');
 
     expect(SleepPlan.fromJson({'windDownLeadMin': 35}).isSet, isFalse);
+    // A saved wake time is a set plan even before lights out is known.
+    expect(SleepPlan.fromJson({'wakeWeekday': '07:00'}).isSet, isTrue);
     expect(SleepPlan.fromJson(const {}).windDownTime, isNull);
   });
 

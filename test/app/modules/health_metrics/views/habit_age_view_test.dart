@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,7 +26,7 @@ Future<HabitAgeController> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, TdDayState.on, const HabitAgeView()),
+        child: themeWithoutMaterial(mode, TdDayState.on, const HabitAgeView()),
       ),
     ),
   );
@@ -74,6 +73,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(HabitAgeCopy.whatItIs), findsOneWidget);
+      expect(
+        DefaultTextStyle.of(
+          tester.element(find.text(HabitAgeCopy.whatItIs)),
+        ).style.decoration,
+        anyOf(isNull, TextDecoration.none),
+      );
       expect(find.text(HabitAgeCopy.whatItIsBody), findsOneWidget);
       expect(find.text(HabitAgeCopy.howItWorks), findsOneWidget);
       expect(find.text(HabitAgeCopy.howItWorksBody), findsOneWidget);

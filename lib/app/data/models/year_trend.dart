@@ -72,7 +72,8 @@ class YearTrend {
   @JsonKey(includeIfNull: false)
   final String? label;
 
-  /// The weeks of the year, in the order the server sends them.
+  /// The weeks of the year, oldest first, so the last point is the current
+  /// week. The server sends them newest first.
   final List<YearTrendPoint> points;
   final YearTrendCounts counts;
 
@@ -122,10 +123,24 @@ class YearTrend {
     return value;
   }
 
-  factory YearTrend.fromJson(Map<String, dynamic> json) =>
-      _$YearTrendFromJson(json);
+  factory YearTrend.fromJson(Map<String, dynamic> json) {
+    final trend = _$YearTrendFromJson(json);
+    return YearTrend(
+      metricId: trend.metricId,
+      range: trend.range,
+      fromDayKey: trend.fromDayKey,
+      toDayKey: trend.toDayKey,
+      counts: trend.counts,
+      label: trend.label,
+      points: trend.points.reversed.toList(growable: false),
+    );
+  }
 
-  Map<String, dynamic> toJson() => _$YearTrendToJson(this);
+  Map<String, dynamic> toJson() {
+    final json = _$YearTrendToJson(this);
+    json['points'] = (json['points'] as List<dynamic>).reversed.toList();
+    return json;
+  }
 }
 
 /// The Trends Recovery year frame: the served weekly trend and the TODAY chip.
