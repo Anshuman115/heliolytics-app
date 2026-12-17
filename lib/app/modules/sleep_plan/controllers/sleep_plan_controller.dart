@@ -260,6 +260,26 @@ class SleepPlanController extends GetxController {
     return _isWeekend ? value.wakeWeekend : value.wakeWeekday;
   }
 
+  /// The day tonight's sleep ends on: the server's [bedtime] is for it.
+  DateTime get _tonightEnds => dayKeyToDate(shiftDayKey(todayKey, 1));
+
+  /// The wake time tonight's sleep ends on, by tomorrow's day type.
+  String? get tonightWake {
+    final value = plan.value;
+    if (value == null) return null;
+    final weekday = _tonightEnds.weekday;
+    final weekend = weekday == DateTime.saturday || weekday == DateTime.sunday;
+    return weekend ? value.wakeWeekend : value.wakeWeekday;
+  }
+
+  /// True when the stored mask leaves tonight off, so the plan has no lights
+  /// out time for it.
+  bool get tonightOff {
+    final mask = plan.value?.daysMask;
+    if (mask == null || mask.length != weekNightsWindow) return false;
+    return mask[_tonightEnds.weekday - 1] == '0';
+  }
+
   /// Whether today is a night the plan runs.
   bool get todayOnPlan {
     final mask = plan.value?.daysMask;

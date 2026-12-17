@@ -613,6 +613,18 @@ void main() {
     expect(friday.todayOnPlan, isTrue);
   });
 
+  test('tonight follows the day the sleep ends on, as bedtime does', () async {
+    // Friday night ends on Saturday: the weekend wake, and the default
+    // 1111100 mask leaves Saturday off, so there is no lights out.
+    final friday = await loaded(today: sleepFriday);
+    expect(friday.tonightWake, '08:00');
+    expect(friday.tonightOff, isTrue);
+
+    final thursday = await loaded(today: '2026-12-03');
+    expect(thursday.tonightWake, '06:30');
+    expect(thursday.tonightOff, isFalse);
+  });
+
   test('the week dots align to the last seven days', () async {
     final controller = await loaded(plan: planFixture(nights: planNights()));
 

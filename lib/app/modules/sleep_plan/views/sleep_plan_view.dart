@@ -152,7 +152,7 @@ class _SetPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    final wake = controller.todayWake ?? SleepPlanCopy.missing;
+    final wake = controller.tonightWake ?? SleepPlanCopy.missing;
     final failed = controller.saveFailed.value;
     return Stack(
       children: [
@@ -160,7 +160,7 @@ class _SetPage extends StatelessWidget {
           children: [
             if (failed) _SaveFailedBanner(controller: controller),
             _Hero(
-              word: controller.bedtime ?? SleepPlanCopy.missing,
+              word: _heroWord(controller),
               sub: SleepPlanCopy.tonightWake(wake),
               pill: failed
                   ? SleepPlanCopy.notSavedPill
@@ -228,9 +228,9 @@ class _OfflinePage extends StatelessWidget {
     return _PageBody(
       children: [
         _Hero(
-          word: controller.bedtime ?? SleepPlanCopy.missing,
+          word: _heroWord(controller),
           sub: SleepPlanCopy.tonightWake(
-            controller.todayWake ?? SleepPlanCopy.missing,
+            controller.tonightWake ?? SleepPlanCopy.missing,
           ),
           pill: SleepPlanCopy.lightsOut,
         ),
@@ -560,6 +560,11 @@ class _WakeTile extends StatelessWidget {
     );
   }
 }
+
+/// The hero word: lights out, `Off` for a night the plan skips, else a dash.
+String _heroWord(SleepPlanController controller) =>
+    controller.bedtime ??
+    (controller.tonightOff ? SleepPlanCopy.off : SleepPlanCopy.missing);
 
 class _DayChip extends StatelessWidget {
   const _DayChip({
