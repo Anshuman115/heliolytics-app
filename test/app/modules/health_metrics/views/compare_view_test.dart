@@ -122,19 +122,31 @@ void main() {
   });
 
   testWidgets(
-    'selecting Recovery time shows the count, some link and mixed rings',
+    'the picker does not offer Recovery time while the server has no values',
     (tester) async {
-      final fixture = CompareFixture.recoveryTime();
-      final controller = await _pump(tester, fixture);
+      await _pump(tester, CompareFixture.recoveryTime());
 
       await tester.tap(find.text('Sleep'));
       await tester.pumpAndSettle();
-      await tester.tap(
+
+      expect(find.byType(ComparePickerSheet), findsOneWidget);
+      expect(
         find.descendant(
           of: find.byType(ComparePickerSheet),
           matching: find.text('Recovery time'),
         ),
+        findsNothing,
       );
+    },
+  );
+
+  testWidgets(
+    'Recovery time as the second metric shows the count, some link and mixed rings',
+    (tester) async {
+      final fixture = CompareFixture.recoveryTime();
+      final controller = await _pump(tester, fixture);
+
+      await controller.pickSecond('recoveryTime');
       await tester.pumpAndSettle();
 
       expect(controller.metricB.value, 'recoveryTime');

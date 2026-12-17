@@ -140,7 +140,6 @@ void main() {
         'steps',
         'energy',
         'regularity',
-        'recoveryTime',
       ]);
       expect(controller.pickerValue('sleepScore'), 78);
       expect(controller.pickerValue('restingHr'), 54);
@@ -307,7 +306,6 @@ void main() {
       'steps',
       'energy',
       'regularity',
-      'recoveryTime',
     ]);
     expect(controller.pickerValue('sleepScore'), isNull);
     expect(controller.pickerValue('restingHr'), isNull);

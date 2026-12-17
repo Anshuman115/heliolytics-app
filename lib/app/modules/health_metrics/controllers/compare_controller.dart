@@ -100,15 +100,17 @@ class CompareController extends GetxController {
     'steps',
     'energy',
     'regularity',
-    'recoveryTime',
   ];
 
   /// The ids the compare route accepts, in picker order: the picker's
   /// options, then the two the metric links pass as the first metric.
+  /// `recoveryTime` stays accepted but off the picker until the server serves
+  /// its values (backend M5 `recovery-time`); it returns null points today.
   static const List<String> supportedIds = [
     ...pickerIds,
     defaultMetricA,
     'vo2max',
+    'recoveryTime',
   ];
 
   /// The pair the page opens with. An id this build does not support falls
