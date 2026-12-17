@@ -143,9 +143,10 @@ class RegularityController extends GetxController {
 
   int get minNights => regularity.value?.minNights ?? 5;
 
-  /// True when the day carries an index built from at least [minNights]
-  /// nights; the one predicate both [pageState] and the tests read.
-  bool get hasEnoughNights => index != null && nightsUsed >= minNights;
+  /// True when the day has at least [minNights] nights of wear; the index may
+  /// still be null when no minutes are comparable. The one predicate both
+  /// [pageState] and the tests read.
+  bool get hasEnoughNights => nightsUsed >= minNights;
 
   String? get usualOnset => regularity.value?.usual?.onset;
 
