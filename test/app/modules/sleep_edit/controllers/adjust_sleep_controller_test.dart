@@ -137,7 +137,12 @@ void main() {
       originalEnd: DateTime.utc(2026, 12, 1, 1, 14),
       score: 86,
       efficiencyPct: 95,
-      stageMin: const SleepStageMinutes(deep: 98, rem: 112, light: 231, wake: 25),
+      stageMin: const SleepStageMinutes(
+        deep: 98,
+        rem: 112,
+        light: 231,
+        wake: 25,
+      ),
     );
     final adjust = await loaded(session: outside);
 
@@ -178,6 +183,46 @@ void main() {
     expect(adjust.edited, isFalse);
     expect(adjust.startClockMin, 22 * 60 + 58);
     expect(adjust.endClockMin, 6 * 60 + 44);
+  });
+
+  test(
+    'the strap times on a trimmed night can be saved to clear the edit',
+    () async {
+      final adjust = await loaded(session: trimmedNight);
+      expect(adjust.pageState, AdjustSleepPageState.trimming);
+      expect(adjust.canSave, isFalse);
+
+      adjust.useStrapTimes();
+
+      expect(adjust.edited, isFalse);
+      expect(adjust.canSave, isTrue);
+      final sent = <SleepTimesUpdate>[];
+      when(() => sleep.saveTimes(sleepEditId, any())).thenAnswer((
+        invocation,
+      ) async {
+        sent.add(invocation.positionalArguments[1] as SleepTimesUpdate);
+        return nightTimes();
+      });
+
+      expect(await adjust.save(), isTrue);
+
+      expect(sent.single.toJson(), {
+        'start': '2026-11-30T17:28:00.000Z',
+        'end': '2026-12-01T01:14:00.000Z',
+      });
+      expect(adjust.score, 86);
+      expect(adjust.canSave, isFalse);
+    },
+  );
+
+  test('an unedited night cannot save at its served times', () async {
+    final adjust = await loaded();
+    expect(adjust.canSave, isFalse);
+
+    adjust.setStart(23 * 60 + 10);
+    expect(adjust.canSave, isTrue);
+    adjust.useStrapTimes();
+    expect(adjust.canSave, isFalse);
   });
 
   test('a save sends the trimmed instants and reports the score', () async {

@@ -130,7 +130,7 @@ class _Hero extends StatelessWidget {
                 Text(
                   state == AdjustSleepPageState.invalidTimes
                       ? SleepEditCopy.upBeforeBed
-                      : SleepEditCopy.asleepLine(
+                      : SleepEditCopy.inBedLine(
                           controller.startClockMin,
                           controller.endClockMin,
                         ),

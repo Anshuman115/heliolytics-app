@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -84,6 +83,18 @@ void main() {
     expect(find.text('Buzz set \u00b7 06:30'), findsOneWidget);
     expect(find.text('Alarm stays set.'), findsOneWidget);
     expect(find.text('up early'), findsOneWidget);
+    expect(find.text('Open night'), findsOneWidget);
+  });
+
+  testWidgets('a summary with no alarm hides the buzz card', (tester) async {
+    final controller = MorningSummaryFixture.noAlarm().put();
+
+    await _pump(tester, const MorningSummaryView());
+
+    expect(controller.hasAlarm, isFalse);
+    expect(find.text('FRI 4 DEC'), findsOneWidget);
+    expect(find.textContaining('Buzz set'), findsNothing);
+    expect(find.text('Alarm stays set.'), findsNothing);
     expect(find.text('Open night'), findsOneWidget);
   });
 

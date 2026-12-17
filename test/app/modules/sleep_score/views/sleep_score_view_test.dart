@@ -110,6 +110,8 @@ void main() {
     testWidgets('a night without a score names the strap', (tester) async {
       await _pump(tester, SleepScoreFixture.noScore(), mode: mode);
 
+      expect(find.text('Adjust times'), findsNothing);
+      expect(find.text('Delete'), findsNothing);
       expect(_tone(tester), TdDayState.off);
       expect(find.text('\u2013'), findsOneWidget);
       expect(find.text("Strap wasn't worn"), findsOneWidget);
@@ -137,6 +139,25 @@ void main() {
       expect(find.text('Holding back a little'), findsOneWidget);
       expect(find.text('no rating'), findsNothing);
       expect(find.text('No night found'), findsNothing);
+    });
+
+    testWidgets('an edited night names the edit and keeps both actions', (
+      tester,
+    ) async {
+      await _pump(tester, SleepScoreFixture.editedNight(), mode: mode);
+
+      expect(find.text('\u2013'), findsOneWidget);
+      expect(find.text('No score for an edited night'), findsOneWidget);
+      expect(
+        find.text(
+          "Scores use the strap's own times. Use the strap's times to get it back.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text("Strap wasn't worn"), findsNothing);
+      expect(find.text('7h 46m of 7h 30m'), findsOneWidget);
+      expect(find.text('Adjust times'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
     });
 
     testWidgets('a failed read keeps the header and offers Retry', (

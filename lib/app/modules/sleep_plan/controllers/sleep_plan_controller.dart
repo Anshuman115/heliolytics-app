@@ -227,6 +227,21 @@ class SleepPlanController extends GetxController {
   /// The stored plan's lights out time.
   String? get bedtime => plan.value?.bedtime;
 
+  /// The lights out time the wake sheet shows for the wake on its wheel: that
+  /// wake minus [targetMin], on the 24-hour clock, as the server counts the
+  /// stored [bedtime]. Null while the target or the wheel's time is unknown.
+  String? get draftBedtime {
+    final target = targetMin;
+    final draft = draftWake.value;
+    final parts = (draft.isEmpty ? defaultWake : draft).split(':');
+    final hour = parts.length == 2 ? int.tryParse(parts[0]) : null;
+    final minute = parts.length == 2 ? int.tryParse(parts[1]) : null;
+    if (target == null || hour == null || minute == null) return null;
+    final bed = (hour * 60 + minute - target) % (24 * 60);
+    return '${(bed ~/ 60).toString().padLeft(2, '0')}:'
+        '${(bed % 60).toString().padLeft(2, '0')}';
+  }
+
   /// The clock time the wind down starts, lights out minus the plan lead.
   String? get windDownTime => plan.value?.windDownTime;
 
@@ -384,8 +399,8 @@ class SleepPlanController extends GetxController {
 
   String _seedMask(String? value) =>
       value != null && value.length == weekNightsWindow
-          ? value
-          : defaultDaysMask;
+      ? value
+      : defaultDaysMask;
 
   void closeEditWake() => editWakeOpen.value = false;
 

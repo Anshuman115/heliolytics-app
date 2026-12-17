@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,17 +45,18 @@ void main() {
   tearDown(resetGetx);
 
   for (final mode in [TdMode.light, TdMode.dark]) {
-    testWidgets('the strap night shows its length and both handles (${mode.name})', (
-      tester,
-    ) async {
-      await _pump(tester, AdjustSleepFixture.trimBar(), mode: mode);
+    testWidgets(
+      'the strap night shows its length and both handles (${mode.name})',
+      (tester) async {
+        await _pump(tester, AdjustSleepFixture.trimBar(), mode: mode);
 
-      expect(find.text('7h 46m'), findsOneWidget);
-      expect(find.text('22:58 \u2192 06:44 asleep'), findsOneWidget);
-      expect(find.text('DRAG THE ENDS'), findsOneWidget);
-      expect(find.text('edited'), findsNothing);
-      expect(_saveDisabled(tester), isTrue);
-    });
+        expect(find.text('7h 46m'), findsOneWidget);
+        expect(find.text('22:58 \u2192 06:44 in bed'), findsOneWidget);
+        expect(find.text('DRAG THE ENDS'), findsOneWidget);
+        expect(find.text('edited'), findsNothing);
+        expect(_saveDisabled(tester), isTrue);
+      },
+    );
   }
 
   testWidgets('a moved handle offers the save and names the strap times', (
@@ -67,6 +67,28 @@ void main() {
     expect(find.text('edited'), findsOneWidget);
     expect(find.text("Use the strap's times"), findsOneWidget);
     expect(_saveDisabled(tester), isFalse);
+  });
+
+  testWidgets('the strap times on an edited night enable Save and send them', (
+    tester,
+  ) async {
+    final fixture = AdjustSleepFixture.edited();
+    await _pump(tester, fixture);
+    expect(find.text('edited'), findsOneWidget);
+    expect(_saveDisabled(tester), isTrue);
+
+    await tester.tap(find.text("Use the strap's times"));
+    await tester.pumpAndSettle();
+
+    expect(find.text("strap's times"), findsOneWidget);
+    expect(_saveDisabled(tester), isFalse);
+    await tester.tap(find.widgetWithText(TdButton, 'Save').last);
+    await tester.pumpAndSettle();
+
+    expect(fixture.sent.single.toJson(), {
+      'start': '2026-11-30T17:28:00.000Z',
+      'end': '2026-12-01T01:14:00.000Z',
+    });
   });
 
   testWidgets('a nap trims with its own pill and a shorter duration', (

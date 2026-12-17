@@ -48,9 +48,8 @@ class SleepScoreView extends GetView<SleepScoreController> {
       switch (state) {
         SleepScorePageState.loading => const SleepScoreLoading(),
         SleepScorePageState.failed => _Failed(controller: controller),
-        SleepScorePageState.noScore => SleepScoreNoScore(
-          controller: controller,
-        ),
+        SleepScorePageState.noScore || SleepScorePageState.editedNoScore =>
+          SleepScoreNoScore(controller: controller),
         SleepScorePageState.detail => SleepScoreDetail(controller: controller),
         SleepScorePageState.rated => SleepScoreRated(controller: controller),
       },

@@ -29,8 +29,12 @@ abstract final class BreathingCopy {
   static const String bandCaption = 'YOUR BAND';
   static const String bandFrom = 'From your last 14 nights.';
 
+  /// The band's caption value while the server serves none: it needs seven
+  /// prior nights first.
+  static const String bandNeedsNights = 'Usual range needs 7 nights';
+
   /// `2.5\u20135.5 an hour`, the band beside its caption.
-  static String bandRange(double? low, double? high) =>
+  static String bandRange(double low, double high) =>
       '${_figure(low)}\u2013${_figure(high)} $unit';
 
   static const String scaleLow = '0';
@@ -86,6 +90,5 @@ abstract final class BreathingCopy {
   static const String gotIt = 'Got it';
 
   /// `2.5`, `5.5`: a band edge to one decimal.
-  static String _figure(double? value) =>
-      value == null ? dash : value.toStringAsFixed(1);
+  static String _figure(double value) => value.toStringAsFixed(1);
 }

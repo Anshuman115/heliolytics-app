@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
@@ -11,17 +12,7 @@ import 'package:heliolytics/app/modules/sleep_plan/views/sleep_plan_copy.dart';
 
 /// The sleep need steps the scale under the value draws, 7h to 9h by 15
 /// minutes.
-const List<int> _needStepsMin = [
-  420,
-  435,
-  450,
-  465,
-  480,
-  495,
-  510,
-  525,
-  540,
-];
+const List<int> _needStepsMin = [420, 435, 450, 465, 480, 495, 510, 525, 540];
 
 /// The wake time sheet: the three targets, the hour and minute wheels, the
 /// lights out result and the save.
@@ -31,7 +22,11 @@ class SleepPlanWakeSheet extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _sheet(context));
+
+  /// The sheet's content. Every read of the draft sits in this Obx, so the
+  /// wheels, the tiles, the lights out result and Save redraw as it changes.
+  Widget _sheet(BuildContext context) {
     final td = context.td;
     final draft = _draftTime(controller);
     return Stack(
@@ -78,7 +73,7 @@ class SleepPlanWakeSheet extends StatelessWidget {
                     Icon(TdIcons.moon, size: 16, color: td.acx),
                     Text(
                       '${SleepPlanCopy.lightsOut} '
-                      '${controller.bedtime ?? SleepPlanCopy.missing}',
+                      '${controller.draftBedtime ?? SleepPlanCopy.missing}',
                       style: _sans(
                         weight: TdWeight.fwBold,
                         height: 18 / TdSize.fsBody,
@@ -139,7 +134,9 @@ class _Targets extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _tiles(context));
+
+  Widget _tiles(BuildContext context) {
     final td = context.td;
     return Container(
       height: 40,
@@ -310,9 +307,14 @@ class SleepPlanNeedSheet extends StatelessWidget {
   final SleepPlanController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _sheet(context));
+
+  /// The sheet's content. Every read of the draft sits in this Obx, so the
+  /// value, the scale and Save redraw as the need changes.
+  Widget _sheet(BuildContext context) {
     final td = context.td;
-    final need = controller.draftNeedMin.value ??
+    final need =
+        controller.draftNeedMin.value ??
         controller.needMin ??
         SleepPlanController.fallbackNeedMin;
     final step = _stepIndex(need);
@@ -352,9 +354,16 @@ class SleepPlanNeedSheet extends StatelessWidget {
                   height: 48,
                   child: Row(
                     children: [
-                      TdStepper(icon: TdIcons.minus, onTap: step == 0
+                      TdStepper(
+                        icon: TdIcons.minus,
+                        onTap: step == 0
                             ? null
-                            : () => controller.selectNeed(_needStepsMin[step - 1]), size: 44, iconSize: 20),
+                            : () => controller.selectNeed(
+                                _needStepsMin[step - 1],
+                              ),
+                        size: 44,
+                        iconSize: 20,
+                      ),
                       Expanded(
                         child: Center(
                           child: Text(
@@ -367,10 +376,16 @@ class SleepPlanNeedSheet extends StatelessWidget {
                           ),
                         ),
                       ),
-                      TdStepper(icon: TdIcons.plus, onTap: step == _needStepsMin.length - 1
+                      TdStepper(
+                        icon: TdIcons.plus,
+                        onTap: step == _needStepsMin.length - 1
                             ? null
-                            : () => controller
-                                  .selectNeed(_needStepsMin[step + 1]), size: 44, iconSize: 20),
+                            : () => controller.selectNeed(
+                                _needStepsMin[step + 1],
+                              ),
+                        size: 44,
+                        iconSize: 20,
+                      ),
                     ],
                   ),
                 ),
@@ -564,16 +579,12 @@ String _draftTime(SleepPlanController controller) {
 
 void _setHour(SleepPlanController controller, String time, int hour) {
   final minute = time.split(':').last;
-  controller.setDraftWake(
-    '${hour.toString().padLeft(2, '0')}:$minute',
-  );
+  controller.setDraftWake('${hour.toString().padLeft(2, '0')}:$minute');
 }
 
 void _setMinute(SleepPlanController controller, String time, int minute) {
   final hour = time.split(':').first;
-  controller.setDraftWake(
-    '$hour:${minute.toString().padLeft(2, '0')}',
-  );
+  controller.setDraftWake('$hour:${minute.toString().padLeft(2, '0')}');
 }
 
 TextStyle _sans({

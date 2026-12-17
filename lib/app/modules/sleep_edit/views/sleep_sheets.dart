@@ -229,7 +229,10 @@ class DeleteSleepSheet extends StatelessWidget {
   final DeleteSleepController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _sheet(context));
+
+  /// The sheet's content. The reads here redraw it when the delete fails.
+  Widget _sheet(BuildContext context) {
     final colors = context.td;
     final failed = controller.pageState == DeleteSleepState.deleteFailed;
     return SleepSheet(

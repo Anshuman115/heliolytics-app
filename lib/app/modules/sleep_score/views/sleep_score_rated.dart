@@ -1,18 +1,16 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import 'package:heliolytics/app/core/theme/day_tone.dart';
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
-import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/modules/sleep_score/controllers/sleep_score_controller.dart';
+import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_actions.dart';
 import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_copy.dart';
 import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_style.dart';
-import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The night that has a score: the hero, the factors card, the hand note and
 /// the two night actions.
@@ -35,7 +33,7 @@ class SleepScoreRated extends StatelessWidget {
         ),
         _FactorsCard(controller: controller),
         if (note != null) TdHandNote(note),
-        _Actions(controller: controller),
+        SleepScoreActions(controller: controller),
       ],
     );
   }
@@ -356,46 +354,6 @@ class _Meter extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-class _Actions extends StatelessWidget {
-  const _Actions({required this.controller});
-
-  final SleepScoreController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final id = controller.sessionId;
-    return Row(
-      spacing: TdSize.sp8,
-      children: [
-        Expanded(
-          child: TdButton(
-            label: SleepScoreCopy.adjustTimes,
-            icon: TdIcons.pencil,
-            kind: ButtonKind.secondary,
-            onPressed: id == null
-                ? null
-                : () => Get.toNamed<void>(
-                    Routes.adjustSleep(id, controller.dayKey),
-                  ),
-          ),
-        ),
-        Expanded(
-          child: TdButton(
-            label: SleepScoreCopy.delete,
-            icon: TdIcons.trash2,
-            kind: ButtonKind.secondary,
-            onPressed: id == null
-                ? null
-                : () => Get.toNamed<void>(
-                    Routes.deleteSleep(id, controller.dayKey),
-                  ),
-          ),
-        ),
-      ],
     );
   }
 }

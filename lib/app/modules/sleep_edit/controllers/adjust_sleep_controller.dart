@@ -109,6 +109,11 @@ class AdjustSleepController extends GetxController {
   int? _strapStartMin;
   int? _strapEndMin;
 
+  /// The handles the server serves now, in minutes on the axis. They differ
+  /// from the strap's on a trimmed night.
+  int? _servedStartMin;
+  int? _servedEndMin;
+
   /// Guards a read or save whose answer arrived after a newer one started.
   int _fetchSeq = 0;
   int _saveSeq = 0;
@@ -281,14 +286,21 @@ class AdjustSleepController extends GetxController {
     return startDraftMin.value != start || endDraftMin.value != end;
   }
 
+  /// True when the handles differ from the times the server serves now.
+  bool get changedFromServed =>
+      startDraftMin.value != _servedStartMin ||
+      endDraftMin.value != _servedEndMin;
+
   /// Save is offered only for a valid pair inside the strap's original times
-  /// that differs from the strap's and has not just been saved.
+  /// that differs from the times the server serves now and has not just been
+  /// saved. On a trimmed night the strap's own times differ from the served
+  /// ones, so putting them back can be saved.
   bool get canSave {
     final originalStart = _strapStartMin;
     final originalEnd = _strapEndMin;
     if (originalStart == null || originalEnd == null) return false;
     return status.value == LoadStatus.ready &&
-        edited &&
+        changedFromServed &&
         !invalid &&
         startDraftMin.value >= originalStart &&
         endDraftMin.value <= originalEnd &&
@@ -384,8 +396,10 @@ class AdjustSleepController extends GetxController {
     _axisOrigin = _istMidnight(strapStart.isBefore(start) ? strapStart : start);
     _strapStartMin = _minutesOf(strapStart);
     _strapEndMin = _minutesOf(strapEnd);
-    startDraftMin.value = _minutesOf(start);
-    endDraftMin.value = _minutesOf(end);
+    _servedStartMin = _minutesOf(start);
+    _servedEndMin = _minutesOf(end);
+    startDraftMin.value = _servedStartMin!;
+    endDraftMin.value = _servedEndMin!;
     return true;
   }
 

@@ -7,11 +7,14 @@ import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/components/components.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
 import 'package:heliolytics/app/modules/sleep_score/controllers/sleep_score_controller.dart';
+import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_actions.dart';
 import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_copy.dart';
 import 'package:heliolytics/app/modules/sleep_score/views/sleep_score_style.dart';
 
-/// The night the strap was not worn: the missing score, the factors without a
-/// rating and the note that asks for tonight.
+/// A night with no score: the missing score, the factors and a line that says
+/// why. A night the strap never recorded keeps the server's hand note that asks
+/// for tonight. A trimmed night names the edit and keeps the Adjust times and
+/// Delete actions.
 class SleepScoreNoScore extends StatelessWidget {
   const SleepScoreNoScore({super.key, required this.controller});
 
@@ -19,6 +22,7 @@ class SleepScoreNoScore extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final edited = controller.pageState == SleepScorePageState.editedNoScore;
     final note = controller.note;
     final factors = controller.factors.isEmpty
         ? _emptyFactors
@@ -27,9 +31,13 @@ class SleepScoreNoScore extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: TdSize.sp10,
       children: [
-        const _Hero(),
+        _Hero(edited: edited),
         _Factors(factors: factors),
-        if (note != null) TdHandNote(note),
+        if (edited)
+          const TdHandNote(SleepScoreCopy.editedNightBody)
+        else if (note != null)
+          TdHandNote(note),
+        if (edited) SleepScoreActions(controller: controller),
       ],
     );
   }
@@ -47,7 +55,10 @@ class SleepScoreNoScore extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero();
+  const _Hero({required this.edited});
+
+  /// True for a trimmed night: its own title, and no pill repeating it.
+  final bool edited;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +89,9 @@ class _Hero extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    SleepScoreCopy.strapNotWorn,
+                    edited
+                        ? SleepScoreCopy.editedNightTitle
+                        : SleepScoreCopy.strapNotWorn,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: scoreSans(
@@ -88,10 +101,11 @@ class _Hero extends StatelessWidget {
                     ),
                   ),
                 ),
-                const TdPill(
-                  label: SleepScoreCopy.noScore,
-                  tone: PillTone.accent,
-                ),
+                if (!edited)
+                  const TdPill(
+                    label: SleepScoreCopy.noScore,
+                    tone: PillTone.accent,
+                  ),
               ],
             ),
           ),

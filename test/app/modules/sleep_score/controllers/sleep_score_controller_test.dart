@@ -9,6 +9,7 @@ import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
 import 'package:heliolytics/app/data/models/sleep_day.dart';
 import 'package:heliolytics/app/data/models/sleep_score.dart';
+import 'package:heliolytics/app/data/models/sleep_times.dart';
 import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
 import 'package:heliolytics/app/data/services/health/sleep_service.dart';
@@ -111,9 +112,7 @@ void main() {
     notes = _MockNotesService();
     when(() => sleep.fetchDay(_dayKey)).thenAnswer((_) async => _day());
     when(() => notes.fetchDay(_dayKey)).thenAnswer((_) async => _notes());
-    when(
-      () => sleep.changes,
-    ).thenAnswer((_) => const Stream<String>.empty());
+    when(() => sleep.changes).thenAnswer((_) => const Stream<String>.empty());
   });
 
   tearDown(Get.reset);
@@ -160,6 +159,25 @@ void main() {
     expect(controller.pageState, SleepScorePageState.noScore);
     expect(controller.band, isNull);
     expect(controller.note, 'wear it tonight');
+  });
+
+  test('a trimmed night without a score reads as editedNoScore', () async {
+    when(
+      () => sleep.fetchTimes('slp_01J'),
+    ).thenAnswer((_) async => const SleepTimes(id: 'slp_01J', edited: true));
+    final controller = await loaded(score: null);
+
+    expect(controller.pageState, SleepScorePageState.editedNoScore);
+    expect(controller.note, isNull);
+  });
+
+  test('an unedited scoreless night stays noScore', () async {
+    when(
+      () => sleep.fetchTimes('slp_01J'),
+    ).thenAnswer((_) async => const SleepTimes(id: 'slp_01J'));
+    final controller = await loaded(score: null);
+
+    expect(controller.pageState, SleepScorePageState.noScore);
   });
 
   test('a factor opens the detail state', () async {
@@ -241,9 +259,9 @@ void main() {
       addTearDown(feed.close);
       when(() => sleep.changes).thenAnswer((_) => feed.stream);
       var scores = 0;
-      when(() => sleep.fetchScore(_dayKey)).thenAnswer(
-        (_) async => _score(score: scores++ == 0 ? 86 : 74),
-      );
+      when(
+        () => sleep.fetchScore(_dayKey),
+      ).thenAnswer((_) async => _score(score: scores++ == 0 ? 86 : 74));
       final controller = newController();
       Get.put(controller);
       await pumpEventQueue();
@@ -277,27 +295,29 @@ void main() {
       expect(controller.score.value?.score, 86);
     });
 
-    test('reloads to the no-score state when the night loses its score',
-        () async {
-      final feed = StreamController<String>.broadcast();
-      addTearDown(feed.close);
-      when(() => sleep.changes).thenAnswer((_) => feed.stream);
-      var scores = 0;
-      when(() => sleep.fetchScore(_dayKey)).thenAnswer(
-        (_) async => _score(score: scores++ == 0 ? 86 : null),
-      );
-      final controller = newController();
-      Get.put(controller);
-      await pumpEventQueue();
-      expect(controller.pageState, SleepScorePageState.rated);
+    test(
+      'reloads to the no-score state when the night loses its score',
+      () async {
+        final feed = StreamController<String>.broadcast();
+        addTearDown(feed.close);
+        when(() => sleep.changes).thenAnswer((_) => feed.stream);
+        var scores = 0;
+        when(
+          () => sleep.fetchScore(_dayKey),
+        ).thenAnswer((_) async => _score(score: scores++ == 0 ? 86 : null));
+        final controller = newController();
+        Get.put(controller);
+        await pumpEventQueue();
+        expect(controller.pageState, SleepScorePageState.rated);
 
-      feed.add(_dayKey);
-      await pumpEventQueue();
+        feed.add(_dayKey);
+        await pumpEventQueue();
 
-      expect(controller.pageState, SleepScorePageState.noScore);
-      expect(controller.score.value?.score, isNull);
-      expect(controller.note, 'wear it tonight');
-    });
+        expect(controller.pageState, SleepScorePageState.noScore);
+        expect(controller.score.value?.score, isNull);
+        expect(controller.note, 'wear it tonight');
+      },
+    );
   });
 
   test('an older note reply cannot replace the newer note', () async {

@@ -238,6 +238,7 @@ class MorningSummaryFixture {
       asleepMin: 441,
       bedDeltaMin: 6,
       wakeDeltaMin: -18,
+      alarm: const MorningSummaryAlarm(skipped: false),
     ),
     nights: const [
       SleepPlanNight(dayKey: '2026-11-28', result: 'hit'),
@@ -248,6 +249,21 @@ class MorningSummaryFixture {
       SleepPlanNight(dayKey: '2026-12-03', result: 'hit'),
       SleepPlanNight(dayKey: '2026-12-04', result: 'near'),
     ],
+    note: 'up early',
+  );
+
+  /// The same early wake as the server serves it today: strap alarms are not
+  /// built yet, so the summary carries no alarm.
+  factory MorningSummaryFixture.noAlarm() => MorningSummaryFixture._(
+    dayKey: '2026-12-04',
+    summary: _night(
+      dayKey: '2026-12-04',
+      bedActual: '22:51',
+      wakeActual: '06:12',
+      asleepMin: 441,
+      bedDeltaMin: 6,
+      wakeDeltaMin: -18,
+    ),
     note: 'up early',
   );
 
