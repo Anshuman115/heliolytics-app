@@ -234,7 +234,7 @@ class CompareView extends GetView<CompareController> {
               CompareDayState.together => DotKind.good,
               CompareDayState.mixed => DotKind.fair,
               CompareDayState.apart => DotKind.low,
-              null => DotKind.fair,
+              null => DotKind.empty,
             },
       ],
     );

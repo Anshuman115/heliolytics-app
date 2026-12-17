@@ -333,6 +333,32 @@ void main() {
     expect(find.byType(HealthMetricsDotsSkeleton), findsOneWidget);
   });
 
+  testWidgets('a null-state day draws the empty dot, not Mixed', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, CompareFixture.overlaid());
+    controller.compare.value = CompareSeries(
+      range: 'month',
+      metrics: const ['hrv', 'sleepScore'],
+      sharedDays: 30,
+      series: [
+        for (final (index, dayKey) in controller.axisDays.indexed)
+          CompareDay(
+            dayKey: dayKey,
+            state: index == 10 ? null : CompareDayState.together,
+          ),
+      ],
+    );
+    await tester.pumpAndSettle();
+
+    final dots = tester.widgetList<TdDot>(find.byType(TdDot));
+    // The first three dots are the Together, Mixed and Apart legend keys.
+    final dayDots = dots.skip(3).toList();
+    expect(dayDots.where((dot) => dot.kind == DotKind.empty), hasLength(1));
+    expect(dayDots.where((dot) => dot.kind == DotKind.fair), isEmpty);
+    expect(find.text(CompareCopy.legendMixed), findsOneWidget);
+  });
+
   testWidgets('the swap action flips the two pills', (tester) async {
     final controller = await _pump(tester, CompareFixture.overlaid());
 
