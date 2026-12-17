@@ -28,16 +28,21 @@ class SleepPlanView extends GetView<SleepPlanController> {
           state == SleepPlanPageState.offline ||
           state == SleepPlanPageState.failed ||
           controller.saveFailed.value;
-      return DayTone(
-        state: warning ? TdDayState.off : TdDayState.on,
-        child: Stack(
-          children: [
-            TdScreen(child: _page(context, state)),
-            if (state == SleepPlanPageState.editWake)
-              SleepPlanWakeSheet(controller: controller),
-            if (state == SleepPlanPageState.editNeed)
-              SleepPlanNeedSheet(controller: controller),
-          ],
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their
+      // text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: DayTone(
+          state: warning ? TdDayState.off : TdDayState.on,
+          child: Stack(
+            children: [
+              TdScreen(child: _page(context, state)),
+              if (state == SleepPlanPageState.editWake)
+                SleepPlanWakeSheet(controller: controller),
+              if (state == SleepPlanPageState.editNeed)
+                SleepPlanNeedSheet(controller: controller),
+            ],
+          ),
         ),
       );
     });
