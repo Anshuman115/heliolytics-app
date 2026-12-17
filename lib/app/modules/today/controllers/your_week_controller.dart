@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 import 'package:heliolytics/app/core/controllers/load_status.dart';
 import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/core/logging/app_logger.dart';
-import 'package:heliolytics/app/core/utils/display_format.dart';
 import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
@@ -147,9 +146,10 @@ class YourWeekController extends GetxController {
   /// When the phone saved the copy it served, or null on a network reply.
   DateTime? get savedCopyAt => _connectivity.savedCopyAt.value;
 
-  /// The first day of [dayKey]'s week, on the week start the owner chose.
+  /// The Monday that starts [dayKey]'s week; the week-summary route requires
+  /// a Monday whatever week-start preference the screen displays.
   static String weekStartFor(String dayKey) =>
-      weekStartKey(dayKey, startWeekday: displayWeekStartDay());
+      weekStartKey(dayKey, startWeekday: DateTime.monday);
 
   /// The week's days, oldest first.
   List<WeekSummaryDay> get days => week.value?.days ?? const [];

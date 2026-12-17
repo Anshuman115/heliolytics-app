@@ -97,13 +97,14 @@ void main() {
     );
   });
 
-  YourWeekController controller() => YourWeekController(
+  YourWeekController controller({String? dayKey}) => YourWeekController(
     week: week,
     metrics: metrics,
     steps: steps,
     activities: activities,
     notes: notes,
     connectivity: connectivity,
+    dayKey: dayKey,
     now: fixedNow,
   );
 
@@ -397,24 +398,19 @@ void main() {
     );
   });
 
-  test('weekStartFor follows the chosen week start', () async {
+  test('the week request sends Monday with Sunday or Saturday week start', () async {
     addTearDown(Get.reset);
-    await chooseDisplayPrefs(weekStart: 'sunday');
-    final sunday = shiftDayKey(weekStart, -1);
+    final sunday = shiftDayKey(weekStart, 6);
+    for (final preference in ['sunday', 'saturday']) {
+      await chooseDisplayPrefs(weekStart: preference);
+      clearInteractions(week);
+      final data = controller(dayKey: sunday);
+      await data.load();
 
-    for (var i = 0; i < 7; i++) {
-      expect(
-        YourWeekController.weekStartFor(shiftDayKey(sunday, i)),
-        sunday,
-      );
+      expect(YourWeekController.weekStartFor(sunday), weekStart);
+      expect(data.weekStart, weekStart);
+      verify(() => week.fetchWeek(weekStart)).called(1);
     }
-
-    await chooseDisplayPrefs(weekStart: 'saturday');
-
-    expect(
-      YourWeekController.weekStartFor(weekStart),
-      shiftDayKey(weekStart, -2),
-    );
   });
 
   test('today draws Tonight until its night ends', () async {

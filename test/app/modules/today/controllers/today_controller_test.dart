@@ -23,6 +23,7 @@ import 'package:heliolytics/app/data/services/strap/link/band_session_state.dart
 import 'package:heliolytics/app/data/services/sync/sync_run.dart';
 import 'package:heliolytics/app/modules/today/controllers/today_controller.dart';
 
+import '../../../../support/display_prefs.dart';
 import '../today_test_support.dart';
 
 void main() {
@@ -1242,6 +1243,19 @@ void main() {
       await controller.load();
       return controller.showsYourWeek;
     }
+
+    test('the week request sends Monday with Sunday or Saturday week start', () async {
+      addTearDown(Get.reset);
+      for (final preference in ['sunday', 'saturday']) {
+        await chooseDisplayPrefs(weekStart: preference);
+        final fixture = TodayFixture();
+        clearInteractions(fixture.weekService);
+        final controller = fixture.put();
+        await controller.load();
+
+        verify(() => fixture.weekService.fetchWeek(todayKey)).called(1);
+      }
+    });
 
     test('showsYourWeek needs the Sunday evening and a loaded week', () async {
       // 21:35 is the Evening on the selected day.
