@@ -493,6 +493,7 @@ class _ContributorsCard extends StatelessWidget {
 
   static const Map<String, String> _units = {
     'hrv': 'ms',
+    'hrv_balance': 'ms',
     'sleeping_hr': 'bpm',
     'skin_temp': RecoveryCopy.celsius,
   };

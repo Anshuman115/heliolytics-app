@@ -89,6 +89,8 @@ void main() {
       'start': '2026-11-30T17:28:00.000Z',
       'end': '2026-12-01T01:14:00.000Z',
     });
+    expect(find.text("strap's times"), findsOneWidget);
+    expect(find.text('edited'), findsNothing);
   });
 
   testWidgets('a nap trims with its own pill and a shorter duration', (

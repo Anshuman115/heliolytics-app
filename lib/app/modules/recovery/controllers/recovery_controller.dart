@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
@@ -235,7 +237,7 @@ class RecoveryController extends GetxController {
         ContributorRead(
           name: name,
           value: _contributorValue(name, component?.value),
-          delta: _signedDelta(component?.delta),
+          delta: _contributorDelta(name, component),
           tone: _rowTone(name, component),
         ),
       );
@@ -331,15 +333,22 @@ class RecoveryController extends GetxController {
     return null;
   }
 
-  /// The row's value text: skin temperature is a signed deviation, HRV
-  /// balance keeps two decimals, the rest one at most.
+  /// The row's value text. HRV balance is served as the 7-day mean of
+  /// ln(HRV ms) and shows in ms; skin temperature is an absolute reading.
   String? _contributorValue(String name, double? value) {
     if (value == null) return null;
-    return switch (name) {
-      'skin_temp' => _signedDelta(value),
-      'hrv_balance' => _trim(value, decimals: 2),
-      _ => _trim(value),
-    };
+    return _trim(name == 'hrv_balance' ? math.exp(value) : value);
+  }
+
+  /// The row's change text. HRV balance's served delta is in ln units, so it
+  /// shows as the ms difference between today's mean and the baseline mean.
+  String? _contributorDelta(String name, ReadinessContributor? component) {
+    final delta = component?.delta;
+    final value = component?.value;
+    if (name != 'hrv_balance' || delta == null || value == null) {
+      return _signedDelta(delta);
+    }
+    return _signedDelta(math.exp(value) - math.exp(value - delta));
   }
 
   /// The row's tone. HRV balance and skin temperature take the server's
@@ -384,8 +393,8 @@ class RecoveryController extends GetxController {
   }
 
   /// `52`, `14.2`: one decimal at most, no trailing zero.
-  static String _trim(double value, {int decimals = 1}) {
-    var fixed = value.toStringAsFixed(decimals);
+  static String _trim(double value) {
+    var fixed = value.toStringAsFixed(1);
     if (fixed.contains('.')) {
       fixed = fixed.replaceFirst(RegExp(r'\.?0+$'), '');
     }

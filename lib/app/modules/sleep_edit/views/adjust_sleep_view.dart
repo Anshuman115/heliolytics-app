@@ -97,7 +97,11 @@ class _Hero extends StatelessWidget {
     final (label, tone) = switch (state) {
       AdjustSleepPageState.trimBar => (SleepEditCopy.strapTimes, PillTone.well),
       AdjustSleepPageState.trimming => (SleepEditCopy.edited, PillTone.accent),
-      AdjustSleepPageState.saved => (SleepEditCopy.edited, PillTone.accent),
+      AdjustSleepPageState.saved when controller.edited => (
+        SleepEditCopy.edited,
+        PillTone.accent,
+      ),
+      AdjustSleepPageState.saved => (SleepEditCopy.strapTimes, PillTone.well),
       AdjustSleepPageState.saveFailed => (
         SleepEditCopy.notSaved,
         PillTone.well,

@@ -361,15 +361,15 @@ void main() {
             ReadinessContributor(name: 'sleep', value: 86, delta: 9),
             ReadinessContributor(
               name: 'skin_temp',
-              value: 0.34,
-              delta: 0.2,
+              value: 34.1817,
+              delta: 0.10375,
               effect: ContributorEffect.holdingBack,
             ),
             ReadinessContributor(name: 'resp_rate', value: 14.2, delta: 0.1),
             ReadinessContributor(
               name: 'hrv_balance',
-              value: 0.62,
-              delta: 0.1,
+              value: 4.108215,
+              delta: 0.009697,
               effect: ContributorEffect.helping,
             ),
             ReadinessContributor(name: 'sleeping_hr', value: 54, delta: -3),
@@ -390,10 +390,13 @@ void main() {
         'skin_temp',
         'sleep',
       ]);
-      expect(rows[1].value, '0.62');
+      // HRV balance is ln(ms) on the wire and shows in ms.
+      expect(rows[1].value, '60.8');
+      expect(rows[1].delta, '+0.6');
       expect(rows[1].tone, ContributorTone.helps);
-      expect(rows[4].value, '+0.3');
-      expect(rows[4].delta, '+0.2');
+      // Skin temp is an absolute reading: no sign on the value.
+      expect(rows[4].value, '34.2');
+      expect(rows[4].delta, '+0.1');
       // The server's effect decides, not the direction of the delta.
       expect(rows[4].tone, ContributorTone.holdsBack);
     },
