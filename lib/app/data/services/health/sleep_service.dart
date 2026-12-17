@@ -18,43 +18,28 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 /// `GET /api/sleep-plan`, which the wake time sheet writes back, one night's
 /// summary from `GET /api/morning-summary`, and the trimmed times and soft
 /// deletes of the Sleep times and Deleted sleep screens.
-///
-/// The plan, morning summary, session, delete and deleted list routes are not
-/// registered on the server yet, so a 404 without an error body returns their
-/// bundled fixture. Writes never fall back to a fixture.
 class SleepService extends ApiService {
   SleepService(super.config, {super.dio, super.policy, super.signer});
 
   static const String planPath = '/api/sleep-plan';
-  static const String planFixture = 'sleep-plan';
 
   static const String morningSummaryPath = '/api/morning-summary';
-  static const String morningSummaryFixture = 'morning-summary';
 
   /// The night's vitals, from `GET /api/nights/{date}/vitals`.
   static const String nightVitalsPath = '/api/nights';
-  static const String nightVitalsFixture = 'night-vitals';
-
-  /// One session's times, from `GET /api/sleep/{id}`.
-  static const String sessionFixture = 'sleep-id';
 
   /// The soft deleted sessions, from `GET /api/sleep/deleted`.
   static const String deletedPath = '/api/sleep/deleted';
-  static const String deletedFixture = 'sleep-deleted';
-
-  /// The factors behind one night's score, from
-  /// `GET /api/sleep/{date}/score`.
-  static const String scoreFixture = 'sleep-score';
 
   /// The strap alarm switch, a capability the app does not have yet.
   static const String wakeAlarmCapability = 'strap-wake-alarm';
 
-  static String sessionPath(String id) =>
-      '/api/sleep/${ApiPath.segment(id)}';
+  static String sessionPath(String id) => '/api/sleep/${ApiPath.segment(id)}';
   static String scorePath(String dayKey) =>
       '/api/sleep/${ApiPath.day(dayKey)}/score';
 
-  final StreamController<String> _changes = StreamController<String>.broadcast();
+  final StreamController<String> _changes =
+      StreamController<String>.broadcast();
 
   /// The days whose sleep changed: one event per day after a save, a delete,
   /// an undo or a restore lands, so open pages can read that day again.
@@ -72,7 +57,6 @@ class SleepService extends ApiService {
     super.onClose();
   }
 
-
   Future<SleepDay?> fetchDay(String dayKey) async {
     const path = '/api/sleep';
     final data = await getJsonObject(
@@ -87,39 +71,33 @@ class SleepService extends ApiService {
   }
 
   /// The night's lowest and average asleep heart rate, its HRV and the
-  /// heart rate and breathing lines. The route is not served yet, so a 404
-  /// without an error body returns the bundled fixture.
+  /// heart rate and breathing lines.
   Future<NightVitals> fetchNightVitals(String dayKey) async {
     final path = '$nightVitalsPath/${ApiPath.day(dayKey)}/vitals';
-    final data = await getJsonObjectOrFixture(
-      path,
-      fixture: nightVitalsFixture,
-    );
+    final data = await getJsonObject(path);
     return parseModel(path, () => NightVitals.fromJson(data));
   }
 
   /// The plan the Evening row counts down to.
   Future<SleepPlan> fetchPlan() async {
-    final data = await getJsonObjectOrFixture(planPath, fixture: planFixture);
+    final data = await getJsonObject(planPath);
     return parseModel(planPath, () => SleepPlan.fromJson(data));
   }
 
   /// The factors that shaped one night's score, with their ratings and the
-  /// bounds behind them. The route is not served yet, so its fixture stands in
-  /// on a 404 without an error body.
+  /// bounds behind them.
   Future<SleepScore> fetchScore(String dayKey) async {
     final path = scorePath(dayKey);
-    final data = await getJsonObjectOrFixture(path, fixture: scoreFixture);
+    final data = await getJsonObject(path);
     return parseModel(path, () => SleepScore.fromJson(data));
   }
 
   /// The morning summary for one night: the plan, what happened, the deltas
   /// and what the strap alarm did.
   Future<MorningSummary> fetchMorningSummary(String dayKey) async {
-    final data = await getJsonObjectOrFixture(
+    final data = await getJsonObject(
       morningSummaryPath,
       query: {'date': dayKey},
-      fixture: morningSummaryFixture,
     );
     return parseModel(morningSummaryPath, () => MorningSummary.fromJson(data));
   }
@@ -129,15 +107,12 @@ class SleepService extends ApiService {
   /// source exists.
   Future<StrapWakeAlarm> fetchWakeAlarm() async {
     final data = await capabilityFixture(wakeAlarmCapability);
-    return parseModel(
-      wakeAlarmCapability,
-      () => StrapWakeAlarm.fromJson(data),
-    );
+    return parseModel(wakeAlarmCapability, () => StrapWakeAlarm.fromJson(data));
   }
 
   /// Stores the wake times and the nights the plan runs, and returns the plan
   /// the server stored. A validation failure throws its [ApiException] with
-  /// the server code, and never falls back to the fixture.
+  /// the server code.
   Future<SleepPlan> savePlan(SleepPlanUpdate update) async {
     final request = await buildJsonPut(planPath, update.toJson());
     final response = await send(request);
@@ -145,17 +120,16 @@ class SleepService extends ApiService {
     return parseModel(planPath, () => SleepPlan.fromJson(data));
   }
 
-  /// One session's times and its recomputed figures. The route is not served
-  /// yet, so its fixture stands in on a 404 without an error body.
+  /// One session's times and its recomputed figures.
   Future<SleepTimes> fetchTimes(String id) async {
     final path = sessionPath(id);
-    final data = await getJsonObjectOrFixture(path, fixture: sessionFixture);
+    final data = await getJsonObject(path);
     return parseModel(path, () => SleepTimes.fromJson(data));
   }
 
   /// Stores the trimmed times and returns the session the server recomputed.
   /// Invalid times throw their [ApiException] with the server code and
-  /// message, and never fall back to the fixture.
+  /// message.
   Future<SleepTimes> saveTimes(String id, SleepTimesUpdate update) async {
     final path = sessionPath(id);
     final request = await buildWrite(
@@ -186,13 +160,9 @@ class SleepService extends ApiService {
     _requireAccepted(path, await send(request));
   }
 
-  /// The sessions waiting to be restored. The route is not served yet, so its
-  /// fixture stands in on a 404 without an error body.
+  /// The sessions waiting to be restored.
   Future<DeletedSleepList> fetchDeleted() async {
-    final data = await getJsonObjectOrFixture(
-      deletedPath,
-      fixture: deletedFixture,
-    );
+    final data = await getJsonObject(deletedPath);
     return parseModel(deletedPath, () => DeletedSleepList.fromJson(data));
   }
 

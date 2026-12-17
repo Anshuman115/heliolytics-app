@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import '../../../../support/memory_asset_bundle.dart';
 
 import 'package:dio/dio.dart';
@@ -7,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import 'package:heliolytics/app/data/models/api_config.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
 import 'package:heliolytics/app/data/services/health/notes_service.dart';
@@ -38,20 +37,22 @@ void main() {
       expect(notes.text('trends.trends-stress.day'), isNull);
     });
 
-    test('a 404 without a body reads the route fixture', () async {
+    test('a 404 throws a not-found error', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onGet(
         '$_baseUrl/api/notes?date=$_dayKey',
         (server) => server.reply(404, null),
       );
 
-      final notes = await _service(dio).fetchDay(_dayKey);
-
-      expect(notes.dayKey, _dayKey);
-      expect(notes.notes, hasLength(97));
-      expect(
-        notes.text('goals-recaps.recap.2026-W48'),
-        'a strong, steady week',
+      await expectLater(
+        _service(dio).fetchDay(_dayKey),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
       );
     });
   });
@@ -68,11 +69,4 @@ NotesService _service(Dio dio) => NotesService(
   ),
 )..fixtures = _fixtures();
 
-FixtureStore _fixtures() => FixtureStore(
-  bundle: MemoryAssetBundle({
-    for (final path in _assets) path: File(path).readAsStringSync(),
-  }),
-);
-
-const _assets = ['assets/fixtures/routes/notes.json'];
-
+FixtureStore _fixtures() => FixtureStore(bundle: MemoryAssetBundle(const {}));

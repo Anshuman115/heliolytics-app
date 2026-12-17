@@ -1,12 +1,9 @@
-import 'dart:io';
-
-import '../../../../support/memory_asset_bundle.dart';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/api_config.dart';
 import 'package:heliolytics/app/data/services/api/fixture_store.dart';
 import 'package:heliolytics/app/data/services/api/request_signer.dart';
@@ -400,7 +397,7 @@ void main() {
       );
     });
 
-    test('year trend parses weekly averages, gaps and counts', () async {
+    test('year trend parses 52 newest-first weeks oldest first', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet('$_baseUrl/api/metrics/readiness/trend?range=year', (
         server,
@@ -408,15 +405,24 @@ void main() {
         server.reply(200, {
           'metricId': 'readiness',
           'range': 'year',
-          'from': '2025-12-01',
+          'from': '2025-12-08',
           'to': '2026-11-30',
           'label': 'Last 12 months',
           'points': [
-            {'weekStart': '2026-11-24', 'avg': 66, 'daysWithData': 7},
-            {'weekStart': '2026-11-17', 'avg': null, 'daysWithData': 0},
-            {'weekStart': '2026-11-10', 'avg': 60, 'daysWithData': 5},
+            for (var i = 0; i < 52; i++)
+              {
+                'weekStart': shiftDayKey('2026-11-30', -i * 7),
+                'avg': i == 1
+                    ? null
+                    : i == 0
+                    ? 66
+                    : i == 2
+                    ? 60
+                    : 63,
+                'daysWithData': i == 1 ? 0 : (i == 2 ? 5 : 7),
+              },
           ],
-          'counts': {'good': 28, 'fair': 19, 'low': 5},
+          'counts': {'good': 28, 'fair': 19, 'low': 4},
         });
       });
 
@@ -424,43 +430,46 @@ void main() {
 
       expect(trend.metricId, 'readiness');
       expect(trend.range, 'year');
-      expect(trend.fromDayKey, '2025-12-01');
+      expect(trend.fromDayKey, '2025-12-08');
       expect(trend.toDayKey, '2026-11-30');
       expect(trend.label, 'Last 12 months');
       expect(trend.counts.good, 28);
       expect(trend.counts.fair, 19);
-      expect(trend.counts.low, 5);
-      expect(trend.points, hasLength(3));
-      expect(trend.points[1].avg, isNull);
-      expect(trend.weeksWithData, 2);
+      expect(trend.counts.low, 4);
+      expect(trend.points, hasLength(52));
+      expect(trend.points.first.weekStart, '2025-12-08');
+      expect(trend.points.first.avg, 63);
+      expect(trend.points[49].weekStart, '2026-11-16');
+      expect(trend.points[49].avg, 60);
+      expect(trend.points[50].avg, isNull);
+      expect(trend.points.last.weekStart, '2026-11-30');
+      expect(trend.points.last.avg, 66);
+      expect(trend.weeksWithData, 51);
       expect(trend.average, 63);
       expect(trend.minAverage, 60);
       expect(trend.maxAverage, 66);
     });
 
-    test('a 404 without a code reads the year trend fixture', () async {
+    test('a year trend 404 throws a not-found error', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
         '$_baseUrl/api/metrics/readiness/trend?range=year',
         (server) => server.reply(404, null),
       );
 
-      final trend = await _service(
-        mocked.dio,
-        fixtures: _fixtures(),
-      ).fetchYearTrend('readiness');
-
-      expect(trend.metricId, 'hrv');
-      expect(trend.range, 'year');
-      expect(trend.fromDayKey, '2025-12-01');
-      expect(trend.toDayKey, '2026-11-30');
-      expect(trend.points, hasLength(2));
-      expect(trend.points.first.avg, 51.2);
-      expect(trend.counts.good, 31);
-      expect(trend.counts.low, 7);
+      await expectLater(
+        _service(mocked.dio).fetchYearTrend('readiness'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
     });
 
-    test('a server error is not replaced by the year trend fixture', () async {
+    test('a year trend server error throws', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
         '$_baseUrl/api/metrics/readiness/trend?range=year',
@@ -468,7 +477,7 @@ void main() {
       );
 
       await expectLater(
-        _service(mocked.dio, fixtures: _fixtures()).fetchYearTrend('readiness'),
+        _service(mocked.dio).fetchYearTrend('readiness'),
         throwsA(
           isA<ApiException>().having(
             (e) => e.type,
@@ -491,12 +500,12 @@ void main() {
             server.reply(200, {
               'range': '6m',
               'metrics': ['hrv', 'sleepScore'],
-              'sharedDays': 162,
-              'movedTogetherDays': 111,
-              'link': 'strong',
+              'sharedDays': 2,
+              'movedTogetherDays': 1,
+              'link': null,
               'series': [
                 {'dayKey': '2026-11-29', 'a': 48, 'b': 79, 'state': 'together'},
-                {'dayKey': '2026-11-30', 'a': 51, 'b': 74, 'state': 'apart'},
+                {'dayKey': '2026-11-30', 'a': 51, 'b': 74, 'state': null},
               ],
             });
           },
@@ -510,71 +519,64 @@ void main() {
 
         expect(compare.range, '6m');
         expect(compare.metrics, ['hrv', 'sleepScore']);
-        expect(compare.sharedDays, 162);
-        expect(compare.movedTogetherDays, 111);
+        expect(compare.sharedDays, 2);
+        expect(compare.movedTogetherDays, 1);
         expect(compare.length, 2);
         expect(compare.dayAt(0)?.state, CompareDayState.together);
-        expect(compare.dayAt(1)?.state, CompareDayState.apart);
+        expect(compare.dayAt(1)?.state, isNull);
         expect(compare.dayAt(1)?.a, 51);
-        expect(compare.link, CompareLink.strong);
-        expect(compare.movedTogetherShare, closeTo(111 / 162, 1e-9));
+        expect(compare.link, isNull);
+        expect(compare.movedTogetherShare, closeTo(0.5, 1e-9));
       },
     );
 
-    test('a 404 without a code reads the compare fixture', () async {
+    test('a 404 throws a not-found error', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
         '$_baseUrl/api/compare?metrics=hrv%2CsleepScore&range=month',
         (server) => server.reply(404, null),
       );
 
-      final compare = await _service(mocked.dio, fixtures: _fixtures())
-          .fetchCompare(
-            metricA: 'hrv',
-            metricB: 'sleepScore',
-            range: CompareRange.month,
-          );
-
-      expect(compare.range, 'month');
-      expect(compare.metrics, ['hrv', 'sleepScore']);
-      expect(compare.sharedDays, 30);
-      expect(compare.movedTogetherDays, 23);
-      expect(compare.length, 30);
-      expect(compare.dayAt(0)?.dayKey, '2026-11-01');
-      expect(compare.dayAt(29)?.dayKey, '2026-11-30');
-      expect(compare.dayAt(29)?.state, CompareDayState.together);
-      expect(compare.link, CompareLink.strong);
-      expect(compare.hasOverlap, isTrue);
+      await expectLater(
+        _service(mocked.dio).fetchCompare(
+          metricA: 'hrv',
+          metricB: 'sleepScore',
+          range: CompareRange.month,
+        ),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
     });
 
-    test('a 404 for HRV and Recovery time reads the recovery fixture', () async {
+    test('a 404 for HRV and Recovery time throws a not-found error', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
         '$_baseUrl/api/compare?metrics=hrv%2CrecoveryTime&range=month',
         (server) => server.reply(404, null),
       );
 
-      final compare = await _service(mocked.dio, fixtures: _fixtures())
-          .fetchCompare(
-            metricA: 'hrv',
-            metricB: 'recoveryTime',
-            range: CompareRange.month,
-          );
-
-      expect(compare.metrics, ['hrv', 'recoveryTime']);
-      expect(compare.sharedDays, 30);
-      expect(compare.movedTogetherDays, 9);
-      expect(compare.link, CompareLink.some);
-      expect(compare.length, 30);
-      expect(
-        compare.series.where(
-          (day) => day.b == null && day.state == CompareDayState.mixed,
+      await expectLater(
+        _service(mocked.dio).fetchCompare(
+          metricA: 'hrv',
+          metricB: 'recoveryTime',
+          range: CompareRange.month,
         ),
-        hasLength(18),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
       );
     });
 
-    test('a server error is not replaced by the compare fixture', () async {
+    test('a compare server error throws', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(
         '$_baseUrl/api/compare?metrics=hrv%2CsleepScore&range=month',
@@ -582,7 +584,7 @@ void main() {
       );
 
       await expectLater(
-        _service(mocked.dio, fixtures: _fixtures()).fetchCompare(
+        _service(mocked.dio).fetchCompare(
           metricA: 'hrv',
           metricB: 'sleepScore',
           range: CompareRange.month,
@@ -608,27 +610,14 @@ _MockedDio _mockDio() {
   return (dio: dio, adapter: adapter);
 }
 
-MetricSeriesService _service(Dio dio, {FixtureStore? fixtures}) =>
-    MetricSeriesService(
-      ApiConfig.parse(_baseUrl, _apiKey),
-      dio: dio,
-      signer: RequestSigner(
-        now: () => 1760000000,
-        nonce: () => '00112233445566778899aabbccddeeff',
-      ),
-    )..fixtures = fixtures ?? FixtureStore(bundle: MemoryAssetBundle(const {}));
-
-FixtureStore _fixtures() => FixtureStore(
-  bundle: MemoryAssetBundle({
-    for (final path in _assets) path: File(path).readAsStringSync(),
-  }),
+MetricSeriesService _service(Dio dio) => MetricSeriesService(
+  ApiConfig.parse(_baseUrl, _apiKey),
+  dio: dio,
+  signer: RequestSigner(
+    now: () => 1760000000,
+    nonce: () => '00112233445566778899aabbccddeeff',
+  ),
 );
-
-const _assets = [
-  'assets/fixtures/routes/metrics-year-trend.json',
-  'assets/fixtures/routes/compare.json',
-  'assets/fixtures/routes/compare-recovery-time.json',
-];
 
 class _FailingBundle extends CachingAssetBundle {
   @override

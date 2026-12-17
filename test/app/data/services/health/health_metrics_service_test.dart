@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
+import 'package:heliolytics/app/core/day_key.dart';
 import 'package:heliolytics/app/data/models/active_minutes_day.dart';
 import 'package:heliolytics/app/data/models/breathing_day.dart';
 import 'package:heliolytics/app/data/models/distance_day.dart';
@@ -33,27 +34,24 @@ class _RouteCase {
   const _RouteCase({
     required this.name,
     required this.path,
-    required this.fixture,
     required this.response,
     required this.fetch,
     required this.checkServed,
-    required this.checkFixture,
+    this.checkFixture,
   });
 
   final String name;
   final String path;
-  final String fixture;
   final Map<String, dynamic> response;
   final _Fetch fetch;
   final void Function(Object value) checkServed;
-  final void Function(Object value) checkFixture;
+  final void Function(Object value)? checkFixture;
 }
 
 final _cases = <_RouteCase>[
   _RouteCase(
     name: 'vo2 max',
     path: HealthMetricsService.vo2MaxPath,
-    fixture: 'vo2max',
     response: {
       'dayKey': _dayKey,
       'value': 46.0,
@@ -110,53 +108,53 @@ final _cases = <_RouteCase>[
   _RouteCase(
     name: 'regularity',
     path: HealthMetricsService.regularityPath,
-    fixture: 'regularity',
     response: {
       'dayKey': _dayKey,
       'index': 82,
-      'nightsUsed': 28,
+      'nightsUsed': 7,
       'minNights': 5,
       'usual': {'onset': '23:10', 'wake': '06:40'},
       'nights': [
-        {
-          'dayKey': '2026-12-05',
-          'onset': '23:02',
-          'wake': '06:31',
-          'score': 78,
-        },
+        for (var i = 6; i >= 0; i--)
+          {
+            'dayKey': shiftDayKey(_dayKey, -i),
+            'onset': '23:02',
+            'wake': '06:31',
+            'score': i == 0 ? 78 : 70,
+          },
       ],
       'series30': [
-        {'dayKey': '2026-11-07', 'score': 74},
+        for (var i = 29; i >= 0; i--)
+          {'dayKey': shiftDayKey(_dayKey, -i), 'score': i == 0 ? 81 : 74},
       ],
     },
     fetch: (service) => service.fetchRegularity(_dayKey),
     checkServed: (value) {
       final day = value as RegularityDay;
       expect(day.index, 82);
+      expect(day.nightsUsed, 7);
       expect(day.usual?.onset, '23:10');
-      expect(day.nights.single.score, 78);
-      expect(day.series30.single.dayKey, '2026-11-07');
-      expect(day.series30.single.score, 74);
-    },
-    checkFixture: (value) {
-      final day = value as RegularityDay;
-      expect(day.index, 72);
-      expect(day.nights, hasLength(2));
-      expect(day.series30, hasLength(2));
+      expect(day.nights, hasLength(7));
+      expect(day.nights.first.dayKey, '2026-11-30');
+      expect(day.nights.last.score, 78);
+      expect(day.series30, hasLength(30));
+      expect(day.series30.first.dayKey, '2026-11-07');
+      expect(day.series30.first.score, 74);
+      expect(day.series30.last.dayKey, _dayKey);
       expect(day.series30.last.score, 81);
     },
   ),
   _RouteCase(
     name: 'breathing',
     path: HealthMetricsService.breathingPath,
-    fixture: 'breathing',
     response: {
       'dayKey': _dayKey,
       'events': 3,
       'perHour': 3.0,
       'band': {'low': 0.8, 'high': 2.4},
       'nights7': [
-        {'dayKey': '2026-12-05', 'perHour': 1.9},
+        for (var i = 6; i >= 0; i--)
+          {'dayKey': shiftDayKey(_dayKey, -i), 'perHour': i == 0 ? 3.0 : 1.9},
       ],
       'reason': null,
     },
@@ -165,19 +163,16 @@ final _cases = <_RouteCase>[
       final day = value as BreathingDay;
       expect(day.events, 3);
       expect(day.perHour, 3.0);
-      expect(day.nights7.single.perHour, 1.9);
+      expect(day.nights7, hasLength(7));
+      expect(day.nights7.first.dayKey, '2026-11-30');
+      expect(day.nights7.last.dayKey, _dayKey);
+      expect(day.nights7.last.perHour, 3.0);
       expect(day.reason, isNull);
-    },
-    checkFixture: (value) {
-      final day = value as BreathingDay;
-      expect(day.perHour, 2.1);
-      expect(day.band?.high, 2.4);
     },
   ),
   _RouteCase(
     name: 'heart points',
     path: HealthMetricsService.heartPointsPath,
-    fixture: 'heart-points',
     response: {
       'dayKey': _dayKey,
       'points': 38,
@@ -215,7 +210,6 @@ final _cases = <_RouteCase>[
   _RouteCase(
     name: 'active minutes',
     path: HealthMetricsService.activeMinutesPath,
-    fixture: 'active-minutes',
     response: {
       'dayKey': _dayKey,
       'moderate': 38,
@@ -259,7 +253,6 @@ final _cases = <_RouteCase>[
   _RouteCase(
     name: 'distance',
     path: HealthMetricsService.distancePath,
-    fixture: 'distance',
     response: {
       'dayKey': _dayKey,
       'totalM': 8400,
@@ -293,7 +286,6 @@ final _cases = <_RouteCase>[
   _RouteCase(
     name: 'on your feet',
     path: HealthMetricsService.onYourFeetPath,
-    fixture: 'on-your-feet',
     response: {
       'dayKey': _dayKey,
       'totals': {
@@ -338,7 +330,6 @@ final _cases = <_RouteCase>[
   _RouteCase(
     name: 'floors',
     path: HealthMetricsService.floorsPath,
-    fixture: 'floors',
     response: {
       'dayKey': _dayKey,
       'total': 3,
@@ -390,17 +381,40 @@ void main() {
           route.checkServed(value);
         });
 
-        test('a 404 without a code reads the route fixture', () async {
-          final dio = _dio();
-          DioAdapter(dio: dio).onGet(
-            '$_baseUrl${route.path}?date=$_dayKey',
-            (server) => server.reply(404, null),
-          );
+        if (route.checkFixture == null) {
+          test('a 404 throws a not-found error', () async {
+            final dio = _dio();
+            DioAdapter(dio: dio).onGet(
+              '$_baseUrl${route.path}?date=$_dayKey',
+              (server) => server.reply(404, null),
+            );
 
-          final value = await route.fetch(_service(dio, fixtures: _fixtures()));
+            await expectLater(
+              route.fetch(_service(dio, fixtures: _fixtures())),
+              throwsA(
+                isA<ApiException>().having(
+                  (error) => error.type,
+                  'type',
+                  ApiFailureType.notFound,
+                ),
+              ),
+            );
+          });
+        } else {
+          test('a 404 without a code reads the route fixture', () async {
+            final dio = _dio();
+            DioAdapter(dio: dio).onGet(
+              '$_baseUrl${route.path}?date=$_dayKey',
+              (server) => server.reply(404, null),
+            );
 
-          route.checkFixture(value);
-        });
+            final value = await route.fetch(
+              _service(dio, fixtures: _fixtures()),
+            );
+
+            route.checkFixture!(value);
+          });
+        }
 
         test('a server error is not replaced by the fixture', () async {
           final dio = _dio();
@@ -431,7 +445,7 @@ void main() {
           server.reply(200, {
             'dayKey': _dayKey,
             'index': 72,
-            'nightsUsed': 28,
+            'nightsUsed': 7,
             'minNights': 5,
           });
         },
@@ -453,7 +467,8 @@ void main() {
             'perHour': null,
             'band': {'low': 2.5, 'high': 5.5},
             'nights7': [
-              {'dayKey': '2026-12-05', 'perHour': null},
+              for (var i = 6; i >= 0; i--)
+                {'dayKey': shiftDayKey(_dayKey, -i), 'perHour': null},
             ],
             'reason': 'no value last night',
           });
@@ -465,7 +480,9 @@ void main() {
       expect(day.events, isNull);
       expect(day.perHour, isNull);
       expect(day.band!.low, 2.5);
-      expect(day.nights7.single.perHour, isNull);
+      expect(day.nights7, hasLength(7));
+      expect(day.nights7.last.dayKey, _dayKey);
+      expect(day.nights7.last.perHour, isNull);
       expect(day.reason, 'no value last night');
     });
   });
@@ -609,8 +626,6 @@ FixtureStore _fixtures() => FixtureStore(
 
 const _assets = [
   'assets/fixtures/routes/vo2max.json',
-  'assets/fixtures/routes/regularity.json',
-  'assets/fixtures/routes/breathing.json',
   'assets/fixtures/routes/heart-points.json',
   'assets/fixtures/routes/active-minutes.json',
   'assets/fixtures/routes/distance.json',
@@ -618,4 +633,3 @@ const _assets = [
   'assets/fixtures/routes/on-your-feet.json',
   'assets/fixtures/routes/habit-age.json',
 ];
-

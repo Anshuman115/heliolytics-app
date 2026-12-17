@@ -94,8 +94,8 @@ class TrendsService {
       flags: day?.readinessComponents?.flags ?? const [],
       baselineAverage: day?.recoveryBaseline?.average?.toDouble(),
       nightsScored:
-          day?.readinessComponents?.baselineNights ??
-          day?.recoveryBaseline?.nightsScored,
+          day?.recoveryBaseline?.nightsScored ??
+          day?.readinessComponents?.baselineNights,
       contributors: contributors,
     );
   }

@@ -23,9 +23,8 @@ class NightVitalsPoint {
 /// heart rate, its HRV, and the heart rate and breathing lines inside the
 /// sleep window.
 ///
-/// The route is not served yet, so a 404 without an error body returns the
-/// bundled `night-vitals` fixture. Every field the server may leave out is
-/// nullable; a night with no heart rate keeps both series empty.
+/// Every field the server may leave out is nullable; a night with no heart
+/// rate keeps both series empty.
 @JsonSerializable()
 class NightVitals {
   const NightVitals({

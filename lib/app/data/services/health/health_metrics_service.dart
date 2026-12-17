@@ -13,10 +13,11 @@ import 'package:heliolytics/app/data/services/api/api_service.dart';
 /// that no other service owns: VO2 max, regularity, breathing disturbances,
 /// heart points, active minutes, distance, floors, on your feet and Habit Age.
 ///
-/// None of these routes is registered on the server yet, so a 404 without an
-/// error body returns that metric's bundled fixture. Every other failure is
-/// rethrown unchanged. Energy and recovery time are read through the
-/// energy service and the recovery time service, which own those routes.
+/// Regularity and breathing are served live. The other routes are not
+/// registered on the server yet, so a 404 without an error body returns that
+/// metric's bundled fixture. Every other failure is rethrown unchanged. Energy
+/// and recovery time are read through the energy service and the recovery
+/// time service, which own those routes.
 class HealthMetricsService extends ApiService {
   HealthMetricsService(super.config, {super.dio, super.policy, super.signer});
 
@@ -39,14 +40,12 @@ class HealthMetricsService extends ApiService {
 
   Future<RegularityDay> fetchRegularity(String dayKey) => _fetchDay(
     path: regularityPath,
-    fixture: 'regularity',
     dayKey: dayKey,
     parse: RegularityDay.fromJson,
   );
 
   Future<BreathingDay> fetchBreathing(String dayKey) => _fetchDay(
     path: breathingPath,
-    fixture: 'breathing',
     dayKey: dayKey,
     parse: BreathingDay.fromJson,
   );
@@ -97,15 +96,14 @@ class HealthMetricsService extends ApiService {
 
   Future<T> _fetchDay<T>({
     required String path,
-    required String fixture,
     required String dayKey,
     required T Function(Map<String, dynamic>) parse,
+    String? fixture,
   }) async {
-    final data = await getJsonObjectOrFixture(
-      path,
-      query: {'date': dayKey},
-      fixture: fixture,
-    );
+    final query = {'date': dayKey};
+    final data = fixture == null
+        ? await getJsonObject(path, query: query)
+        : await getJsonObjectOrFixture(path, query: query, fixture: fixture);
     return parseModel(path, () => parse(data));
   }
 }

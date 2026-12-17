@@ -22,24 +22,17 @@ void main() {
   group('YourNormalService', () {
     test('parses the served bands', () async {
       final dio = _dio();
-      DioAdapter(dio: dio).onGet(
-        '$_baseUrl/api/your-normal?date=$_dayKey',
-        (server) {
-          server.reply(200, {
-            'dayKey': _dayKey,
-            'baseline': {'nights': 9, 'of': 14},
-            'signals': [
-              {
-                'id': 'hrv',
-                'label': 'HRV',
-                'today': 52,
-                'low': 44,
-                'high': 68,
-              },
-            ],
-          });
-        },
-      );
+      DioAdapter(dio: dio).onGet('$_baseUrl/api/your-normal?date=$_dayKey', (
+        server,
+      ) {
+        server.reply(200, {
+          'dayKey': _dayKey,
+          'baseline': {'nights': 9, 'of': 14},
+          'signals': [
+            {'id': 'hrv', 'label': 'HRV', 'today': 52, 'low': 44, 'high': 68},
+          ],
+        });
+      });
 
       final normal = await _service(dio).fetchDay(_dayKey);
 
@@ -51,20 +44,23 @@ void main() {
       expect(normal.signal('temp'), isNull);
     });
 
-    test('a 404 without a code reads the route fixture', () async {
+    test('a 404 throws a not-found error', () async {
       final dio = _dio();
       DioAdapter(dio: dio).onGet(
         '$_baseUrl/api/your-normal?date=$_dayKey',
         (server) => server.reply(404, null),
       );
 
-      final normal = await _service(dio, fixtures: _fixtures()).fetchDay(
-        _dayKey,
+      await expectLater(
+        _service(dio, fixtures: _fixtures()).fetchDay(_dayKey),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
       );
-
-      expect(normal.baseline.nights, 9);
-      expect(normal.signals.map((s) => s.id), ['hrv', 'rhr', 'breath', 'temp']);
-      expect(normal.signal('rhr')?.today, 61);
     });
 
     test('a server error is not replaced by the fixture', () async {
@@ -118,8 +114,4 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = [
-  'assets/fixtures/routes/your-normal.json',
-  'assets/fixtures/demo/your-normal.json',
-];
-
+const _assets = ['assets/fixtures/demo/your-normal.json'];

@@ -168,31 +168,29 @@ void main() {
       expect(plan.bedtime, '22:45');
       expect(plan.windDownTime, '22:10');
       expect(plan.nightsWorn!.isLearning, isTrue);
-      expect(
-        plan.nights!.map((night) => night.result),
-        ['hit', 'miss'],
-      );
+      expect(plan.nights!.map((night) => night.result), ['hit', 'miss']);
       expect(plan.updatedAt, DateTime.utc(2026, 12, 5, 21, 10));
     });
 
-    test('a plan 404 without a code reads the route fixture', () async {
+    test('a plan 404 throws a not-found error', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_planRoute, (server) => server.reply(404, null));
 
-      final plan = await _service(mocked.dio).fetchPlan();
-
-      expect(plan.bedtime, '22:30');
-      expect(plan.windDownLeadMin, 45);
-      expect(plan.windDownTime, '21:45');
-      expect(plan.wakeWeekend, '07:30');
+      await expectLater(
+        _service(mocked.dio).fetchPlan(),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
     });
 
     test('a plan server error is not replaced by the fixture', () async {
       final mocked = _mockDio();
-      mocked.adapter.onGet(
-        _planRoute,
-        (server) => server.reply(500, null),
-      );
+      mocked.adapter.onGet(_planRoute, (server) => server.reply(500, null));
 
       await expectLater(
         _service(mocked.dio).fetchPlan(),
@@ -305,10 +303,7 @@ void main() {
 
     test('a plan write 404 is not replaced by the fixture', () async {
       final mocked = _mockDio();
-      mocked.adapter.onPut(
-        _planRoute,
-        (server) => server.reply(404, null),
-      );
+      mocked.adapter.onPut(_planRoute, (server) => server.reply(404, null));
 
       await expectLater(
         _service(mocked.dio).savePlan(
@@ -359,18 +354,20 @@ void main() {
       expect(times.stageMin!.rem, 9);
     });
 
-    test('a session 404 without a code reads the route fixture', () async {
+    test('a session 404 throws a not-found error', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_sessionRoute, (server) => server.reply(404, null));
 
-      final times = await _service(mocked.dio).fetchTimes('slp_01J');
-
-      expect(times.id, 'slp_01J');
-      expect(times.nap, isFalse);
-      expect(times.edited, isFalse);
-      expect(times.durationMin, 457);
-      expect(times.originalStart, DateTime.utc(2026, 12, 5, 17, 28));
-      expect(times.stageMin!.deep, 92);
+      await expectLater(
+        _service(mocked.dio).fetchTimes('slp_01J'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
     });
 
     test('an id with reserved punctuation stays one path segment', () async {
@@ -472,16 +469,20 @@ void main() {
       expect(score.thresholds!.awake!.helpingMaxMin, 20);
     });
 
-    test('a score 404 without a code reads the route fixture', () async {
+    test('a score 404 throws a not-found error', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_scoreRoute, (server) => server.reply(404, null));
 
-      final score = await _service(mocked.dio).fetchScore('2026-12-06');
-
-      expect(score.dayKey, '2026-12-06');
-      expect(score.score, 81);
-      expect(score.factor('awakeAfterOnset')!.value, 18);
-      expect(score.thresholds!.awake!.holdingBackMaxMin, 45);
+      await expectLater(
+        _service(mocked.dio).fetchScore('2026-12-06'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
     });
 
     test('a score server error is not replaced by the fixture', () async {
@@ -782,16 +783,20 @@ void main() {
       expect(deleted.items.last.durationMin, 42);
     });
 
-    test('a deleted 404 without a code reads the route fixture', () async {
+    test('a deleted 404 throws a not-found error', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_deletedRoute, (server) => server.reply(404, null));
 
-      final deleted = await _service(mocked.dio).fetchDeleted();
-
-      expect(deleted.count, 2);
-      expect(deleted.items.length, 2);
-      expect(deleted.items.first.id, 'slp_01J');
-      expect(deleted.items.last.nap, isTrue);
+      await expectLater(
+        _service(mocked.dio).fetchDeleted(),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
     });
 
     test('a deleted server error is not replaced by the fixture', () async {
@@ -810,7 +815,7 @@ void main() {
       );
     });
 
-    test('parses one night against its plan with UTC alarm times', () async {
+    test('parses one night against its plan with a null alarm', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_summaryRoute, (server) {
         server.reply(200, {
@@ -818,12 +823,7 @@ void main() {
           'plan': {'bed': '22:30', 'wake': '06:30', 'sleepNeedMin': 480},
           'actual': {'bed': '23:04', 'wake': '06:41', 'asleepMin': 462},
           'deltas': {'bedMin': 34, 'wakeMin': 11},
-          'alarm': {
-            'firedAt': '2026-12-06T06:30:00Z',
-            'skipped': false,
-            'stoppedAt': '2026-12-06T06:31:00Z',
-            'stopTaps': 1,
-          },
+          'alarm': null,
           'streak': 3,
         });
       });
@@ -836,11 +836,7 @@ void main() {
       expect(summary.asleepDeltaMin, -18);
       expect(summary.deltas!.bedMin, 34);
       expect(summary.deltas!.wakeMin, 11);
-      expect(summary.alarm!.firedAt, DateTime.utc(2026, 12, 6, 6, 30));
-      expect(summary.alarm!.firedAt!.isUtc, isTrue);
-      expect(summary.alarm!.stoppedAt, DateTime.utc(2026, 12, 6, 6, 31));
-      expect(summary.alarm!.stopTaps, 1);
-      expect(summary.alarm!.skipped, isFalse);
+      expect(summary.alarm, isNull);
       expect(summary.streak, 3);
     });
 
@@ -860,16 +856,20 @@ void main() {
       expect(summary.asleepDeltaMin, isNull);
     });
 
-    test('a summary 404 without a code reads the route fixture', () async {
+    test('a summary 404 throws a not-found error', () async {
       final mocked = _mockDio();
       mocked.adapter.onGet(_summaryRoute, (server) => server.reply(404, null));
 
-      final summary = await _service(mocked.dio).fetchMorningSummary(_dayKey);
-
-      expect(summary.dayKey, '2026-12-06');
-      expect(summary.plan!.sleepNeedMin, 480);
-      expect(summary.asleepDeltaMin, -18);
-      expect(summary.streak, 3);
+      await expectLater(
+        _service(mocked.dio).fetchMorningSummary(_dayKey),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.type,
+            'type',
+            ApiFailureType.notFound,
+          ),
+        ),
+      );
     });
 
     test('a summary server error is not replaced by the fixture', () async {
@@ -931,28 +931,9 @@ void main() {
       expect(vitals.breathSeries.single.value, 14.2);
     });
 
-    test('a night vitals 404 without a code reads the route fixture', () async {
+    test('a night vitals 404 throws a not-found error', () async {
       final mocked = _mockDio();
-      mocked.adapter.onGet(
-        _vitalsRoute,
-        (server) => server.reply(404, null),
-      );
-
-      final vitals = await _service(mocked.dio).fetchNightVitals(_dayKey);
-
-      expect(vitals.dayKey, '2026-12-06');
-      expect(vitals.hrMin, 47);
-      expect(vitals.hrAvgAsleep, 54);
-      expect(vitals.hrSeries, hasLength(2));
-      expect(vitals.sleepStart, DateTime.utc(2026, 12, 5, 23, 4));
-    });
-
-    test('a night vitals server error is not replaced by the fixture', () async {
-      final mocked = _mockDio();
-      mocked.adapter.onGet(
-        _vitalsRoute,
-        (server) => server.reply(500, null),
-      );
+      mocked.adapter.onGet(_vitalsRoute, (server) => server.reply(404, null));
 
       await expectLater(
         _service(mocked.dio).fetchNightVitals(_dayKey),
@@ -960,11 +941,30 @@ void main() {
           isA<ApiException>().having(
             (e) => e.type,
             'type',
-            ApiFailureType.serverError,
+            ApiFailureType.notFound,
           ),
         ),
       );
     });
+
+    test(
+      'a night vitals server error is not replaced by the fixture',
+      () async {
+        final mocked = _mockDio();
+        mocked.adapter.onGet(_vitalsRoute, (server) => server.reply(500, null));
+
+        await expectLater(
+          _service(mocked.dio).fetchNightVitals(_dayKey),
+          throwsA(
+            isA<ApiException>().having(
+              (e) => e.type,
+              'type',
+              ApiFailureType.serverError,
+            ),
+          ),
+        );
+      },
+    );
   });
 }
 
@@ -1003,13 +1003,4 @@ FixtureStore _fixtures() => FixtureStore(
   }),
 );
 
-const _assets = [
-  'assets/fixtures/routes/sleep-plan.json',
-  'assets/fixtures/routes/sleep-id.json',
-  'assets/fixtures/routes/sleep-deleted.json',
-  'assets/fixtures/routes/sleep-score.json',
-  'assets/fixtures/routes/morning-summary.json',
-  'assets/fixtures/routes/night-vitals.json',
-  'assets/fixtures/capabilities/strap-wake-alarm.json',
-];
-
+const _assets = ['assets/fixtures/capabilities/strap-wake-alarm.json'];

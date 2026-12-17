@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:heliolytics/app/data/models/breathing_day.dart';
@@ -10,13 +7,22 @@ void main() {
     late Map<String, dynamic> json;
 
     setUp(() {
-      json =
-          jsonDecode(
-                File(
-                  'assets/fixtures/routes/breathing.json',
-                ).readAsStringSync(),
-              )
-              as Map<String, dynamic>;
+      json = <String, dynamic>{
+        'dayKey': '2026-12-06',
+        'events': 14,
+        'perHour': 2.1,
+        'band': {'low': 0.8, 'high': 2.4},
+        'nights7': [
+          {'dayKey': '2026-11-30', 'perHour': 1.8},
+          {'dayKey': '2026-12-01', 'perHour': 2.2},
+          {'dayKey': '2026-12-02', 'perHour': 2.0},
+          {'dayKey': '2026-12-03', 'perHour': 1.7},
+          {'dayKey': '2026-12-04', 'perHour': 2.2},
+          {'dayKey': '2026-12-05', 'perHour': 1.9},
+          {'dayKey': '2026-12-06', 'perHour': 2.1},
+        ],
+        'reason': null,
+      };
     });
 
     test('parses last night, the personal band and the nights behind it', () {
@@ -27,9 +33,10 @@ void main() {
       expect(day.perHour, 2.1);
       expect(day.band!.low, 0.8);
       expect(day.band!.high, 2.4);
-      expect(day.nights7, hasLength(2));
-      expect(day.nights7.first.dayKey, '2026-12-05');
-      expect(day.nights7.first.perHour, 1.9);
+      expect(day.nights7, hasLength(7));
+      expect(day.nights7.first.dayKey, '2026-11-30');
+      expect(day.nights7.last.dayKey, '2026-12-06');
+      expect(day.nights7.last.perHour, 2.1);
       expect(day.reason, isNull);
     });
 
@@ -40,8 +47,13 @@ void main() {
         'perHour': null,
         'band': {'low': 2.5, 'high': 5.5},
         'nights7': [
-          {'dayKey': '2026-12-05', 'perHour': null},
+          {'dayKey': '2026-11-30', 'perHour': null},
+          {'dayKey': '2026-12-01', 'perHour': 2.0},
+          {'dayKey': '2026-12-02', 'perHour': 2.1},
+          {'dayKey': '2026-12-03', 'perHour': 2.0},
           {'dayKey': '2026-12-04', 'perHour': 2.2},
+          {'dayKey': '2026-12-05', 'perHour': 2.1},
+          {'dayKey': '2026-12-06', 'perHour': 2.2},
         ],
         'reason': 'no value last night',
       };
