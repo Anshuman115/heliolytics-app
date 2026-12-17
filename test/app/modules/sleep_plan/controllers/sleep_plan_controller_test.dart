@@ -254,6 +254,29 @@ void main() {
     expect(controller.needMin, 510);
   });
 
+  test(
+    'saving an untouched need with none known stores the shown need',
+    () async {
+      when(() => profile.fetchProfile()).thenAnswer(
+        (_) async => profileFixture(sleepNeedMin: null, sleepNeedSource: null),
+      );
+      final controller = await loaded(
+        plan: planFixture(set: false, sleepNeedMin: null),
+      );
+      controller.openEditNeed();
+
+      expect(
+        controller.draftNeedMin.value,
+        SleepPlanController.fallbackNeedMin,
+      );
+      await controller.saveNeed();
+
+      verify(
+        () => profile.submitSleepNeed(SleepPlanController.fallbackNeedMin),
+      ).called(1);
+    },
+  );
+
   test('a day toggle flips one mask night', () async {
     final controller = await loaded();
     controller.openEditWake();
@@ -330,39 +353,42 @@ void main() {
     expect(sent!.daysMask, '1111101');
   });
 
-  test('no stored plan saves the wake times and mask the sheet shows', () async {
-    SleepPlanUpdate? sent;
-    when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
-      sent = invocation.positionalArguments.first as SleepPlanUpdate;
-      return planFixture(
-        wakeWeekday: '07:00',
-        wakeWeekend: '07:00',
-        daysMask: '0000000',
+  test(
+    'no stored plan saves the wake times and mask the sheet shows',
+    () async {
+      SleepPlanUpdate? sent;
+      when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+        sent = invocation.positionalArguments.first as SleepPlanUpdate;
+        return planFixture(
+          wakeWeekday: '07:00',
+          wakeWeekend: '07:00',
+          daysMask: '0000000',
+        );
+      });
+      final controller = await loaded(
+        plan: planFixture(
+          set: false,
+          sleepNeedMin: null,
+          wakeWeekday: null,
+          wakeWeekend: null,
+          daysMask: null,
+          windDownLeadMin: null,
+          nights: const [],
+        ),
       );
-    });
-    final controller = await loaded(
-      plan: planFixture(
-        set: false,
-        sleepNeedMin: null,
-        wakeWeekday: null,
-        wakeWeekend: null,
-        daysMask: null,
-        windDownLeadMin: null,
-        nights: const [],
-      ),
-    );
 
-    controller.openEditWake();
+      controller.openEditWake();
 
-    expect(controller.draftWake.value, '07:00');
-    expect(controller.draftDaysMask.value, '0000000');
-    expect(controller.draftDays, everyElement(isFalse));
+      expect(controller.draftWake.value, '07:00');
+      expect(controller.draftDaysMask.value, '0000000');
+      expect(controller.draftDays, everyElement(isFalse));
 
-    expect(await controller.saveWake(), isTrue);
-    expect(sent!.wakeWeekday, '07:00');
-    expect(sent!.wakeWeekend, '07:00');
-    expect(sent!.daysMask, '0000000');
-  });
+      expect(await controller.saveWake(), isTrue);
+      expect(sent!.wakeWeekday, '07:00');
+      expect(sent!.wakeWeekend, '07:00');
+      expect(sent!.daysMask, '0000000');
+    },
+  );
 
   test('a save in flight reports saving and blocks a second save', () async {
     final completer = Completer<SleepPlan>();
@@ -410,43 +436,46 @@ void main() {
     expect(controller.pageState, SleepPlanPageState.set);
   });
 
-  test('retry re-sends the same draft and clears the failure on success', () async {
-    var attempts = 0;
-    SleepPlanUpdate? sent;
-    when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
-      attempts++;
-      sent = invocation.positionalArguments.first as SleepPlanUpdate;
-      if (attempts == 1) {
-        throw const ApiException(
-          type: ApiFailureType.serverError,
-          path: SleepService.planPath,
+  test(
+    'retry re-sends the same draft and clears the failure on success',
+    () async {
+      var attempts = 0;
+      SleepPlanUpdate? sent;
+      when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+        attempts++;
+        sent = invocation.positionalArguments.first as SleepPlanUpdate;
+        if (attempts == 1) {
+          throw const ApiException(
+            type: ApiFailureType.serverError,
+            path: SleepService.planPath,
+          );
+        }
+        return planFixture(
+          wakeWeekday: '07:00',
+          wakeWeekend: '07:00',
+          daysMask: '1111111',
         );
-      }
-      return planFixture(
-        wakeWeekday: '07:00',
-        wakeWeekend: '07:00',
-        daysMask: '1111111',
-      );
-    });
-    final controller = await loaded();
-    controller.openEditWake();
-    controller.selectWakeTarget(WakeTarget.everyDay);
-    controller.setDraftWake('07:00');
+      });
+      final controller = await loaded();
+      controller.openEditWake();
+      controller.selectWakeTarget(WakeTarget.everyDay);
+      controller.setDraftWake('07:00');
 
-    expect(await controller.saveWake(), isFalse);
-    expect(controller.saveFailed.value, isTrue);
-    final failedDraft = sent!;
+      expect(await controller.saveWake(), isFalse);
+      expect(controller.saveFailed.value, isTrue);
+      final failedDraft = sent!;
 
-    expect(await controller.retrySave(), isTrue);
+      expect(await controller.retrySave(), isTrue);
 
-    expect(attempts, 2);
-    expect(sent!.wakeWeekday, failedDraft.wakeWeekday);
-    expect(sent!.wakeWeekend, failedDraft.wakeWeekend);
-    expect(sent!.daysMask, failedDraft.daysMask);
-    expect(controller.saveFailed.value, isFalse);
-    expect(controller.saveError.value, isNull);
-    expect(controller.pageState, SleepPlanPageState.saved);
-  });
+      expect(attempts, 2);
+      expect(sent!.wakeWeekday, failedDraft.wakeWeekday);
+      expect(sent!.wakeWeekend, failedDraft.wakeWeekend);
+      expect(sent!.daysMask, failedDraft.daysMask);
+      expect(controller.saveFailed.value, isFalse);
+      expect(controller.saveError.value, isNull);
+      expect(controller.pageState, SleepPlanPageState.saved);
+    },
+  );
 
   test('the wind-down row follows the reminder switch', () async {
     final settings = reminderStorage();
