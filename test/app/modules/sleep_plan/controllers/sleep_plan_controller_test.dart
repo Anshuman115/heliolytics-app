@@ -319,6 +319,40 @@ void main() {
     expect(sent!.daysMask, '1111101');
   });
 
+  test('no stored plan saves the wake times and mask the sheet shows', () async {
+    SleepPlanUpdate? sent;
+    when(() => sleep.savePlan(any())).thenAnswer((invocation) async {
+      sent = invocation.positionalArguments.first as SleepPlanUpdate;
+      return planFixture(
+        wakeWeekday: '07:00',
+        wakeWeekend: '07:00',
+        daysMask: '0000000',
+      );
+    });
+    final controller = await loaded(
+      plan: planFixture(
+        set: false,
+        sleepNeedMin: null,
+        wakeWeekday: null,
+        wakeWeekend: null,
+        daysMask: null,
+        windDownLeadMin: null,
+        nights: const [],
+      ),
+    );
+
+    controller.openEditWake();
+
+    expect(controller.draftWake.value, '07:00');
+    expect(controller.draftDaysMask.value, '0000000');
+    expect(controller.draftDays, everyElement(isFalse));
+
+    expect(await controller.saveWake(), isTrue);
+    expect(sent!.wakeWeekday, '07:00');
+    expect(sent!.wakeWeekend, '07:00');
+    expect(sent!.daysMask, '0000000');
+  });
+
   test('a save in flight reports saving and blocks a second save', () async {
     final completer = Completer<SleepPlan>();
     when(() => sleep.savePlan(any())).thenAnswer((_) => completer.future);

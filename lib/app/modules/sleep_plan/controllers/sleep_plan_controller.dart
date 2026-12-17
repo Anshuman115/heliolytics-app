@@ -82,6 +82,12 @@ class SleepPlanController extends GetxController {
   /// The nights the page's week dots draw.
   static const int weekNightsWindow = 7;
 
+  /// The wake time the sheet shows and saves when the plan has none stored.
+  static const String defaultWake = '07:00';
+
+  /// The days mask the sheet shows and saves when the plan has none stored.
+  static const String defaultDaysMask = '0000000';
+
   /// The days the learning card's dot grid draws, three rows of ten.
   static const int learningWindowDays = 30;
 
@@ -338,17 +344,26 @@ class SleepPlanController extends GetxController {
     ];
   }
 
-  /// Opens the wake sheet on the plan's current wake times.
+  /// Opens the wake sheet on the plan's current wake times, or on the times
+  /// and days the sheet shows when none are stored.
   void openEditWake() {
     final current = plan.value;
-    _weekdayDraft = current?.wakeWeekday ?? '';
-    _weekendDraft = current?.wakeWeekend ?? '';
+    _weekdayDraft = _seedTime(current?.wakeWeekday);
+    _weekendDraft = _seedTime(current?.wakeWeekend);
     wakeTarget.value = WakeTarget.weekdays;
     draftWake.value = _weekdayDraft;
-    draftDaysMask.value = current?.daysMask ?? '';
+    draftDaysMask.value = _seedMask(current?.daysMask);
     editWakeOpen.value = true;
     _clearSaveReport();
   }
+
+  String _seedTime(String? value) =>
+      value == null || value.isEmpty ? defaultWake : value;
+
+  String _seedMask(String? value) =>
+      value != null && value.length == weekNightsWindow
+          ? value
+          : defaultDaysMask;
 
   void closeEditWake() => editWakeOpen.value = false;
 

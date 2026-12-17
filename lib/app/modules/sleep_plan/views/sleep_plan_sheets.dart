@@ -559,7 +559,7 @@ double _tickHeight(int index) {
 
 String _draftTime(SleepPlanController controller) {
   final draft = controller.draftWake.value;
-  return draft.isEmpty ? '07:00' : draft;
+  return draft.isEmpty ? SleepPlanController.defaultWake : draft;
 }
 
 void _setHour(SleepPlanController controller, String time, int hour) {
