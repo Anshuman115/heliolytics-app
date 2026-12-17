@@ -3,9 +3,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:mocktail/mocktail.dart';
 
 import 'package:heliolytics/app/core/theme/tokens/td_tokens.g.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
+import 'package:heliolytics/app/data/models/night_vitals.dart';
+import 'package:heliolytics/app/modules/health_metrics/controllers/night_vitals_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/night_vitals_view.dart';
 
@@ -19,6 +23,10 @@ Future<void> _pump(
   TdMode mode = TdMode.light,
 }) async {
   fixture.put();
+  await _pumpView(tester, mode);
+}
+
+Future<void> _pumpView(WidgetTester tester, TdMode mode) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 760);
   addTearDown(tester.view.reset);
@@ -84,6 +92,34 @@ void main() {
       expect(find.text('\u2014'), findsNWidgets(3));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      '${mode.name}: hrv with an empty heart rate line still draws HRV',
+      (tester) async {
+        final fixture = NightVitalsFixture.noNightHr();
+        when(() => fixture.sleep.fetchNightVitals(any())).thenAnswer(
+          (_) async => const NightVitals(dayKey: healthDayKey, hrv: 52),
+        );
+        when(() => fixture.notes.fetchDay(any())).thenAnswer(
+          (_) async => healthNotes(null, slot: NightVitalsController.noteSlot),
+        );
+        final controller = NightVitalsController(
+          dayKey: healthDayKey,
+          sleep: fixture.sleep,
+          notes: fixture.notes,
+          connectivity: fixture.connectivity,
+        );
+        Get.put(controller);
+        await controller.load();
+        await _pumpView(tester, mode);
+
+        expect(controller.hasNightHr, isFalse);
+        expect(find.text('No night heart rate'), findsOneWidget);
+        expect(find.text('HRV'), findsOneWidget);
+        expect(find.text('52'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('loading draws the three skeletons', (tester) async {
       await _pump(tester, NightVitalsFixture.loading(), mode: mode);
