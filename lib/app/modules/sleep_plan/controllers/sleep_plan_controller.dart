@@ -449,6 +449,24 @@ class SleepPlanController extends GetxController {
     );
   }
 
+  /// Turns one night of the stored plan on or off (Monday first) and saves
+  /// it with the stored wake times. A night left off gets no lights out.
+  Future<bool> toggleNight(int index) async {
+    final current = plan.value;
+    final weekday = current?.wakeWeekday;
+    final weekend = current?.wakeWeekend;
+    if (!canSave || weekday == null || weekend == null) return false;
+    if (index < 0 || index >= weekNightsWindow) return false;
+    final mask = planDays;
+    mask[index] = !mask[index];
+    final update = SleepPlanUpdate(
+      wakeWeekday: weekday,
+      wakeWeekend: weekend,
+      daysMask: mask.map((on) => on ? '1' : '0').join(),
+    );
+    return _send(() => _sleep.savePlan(update), close: () {});
+  }
+
   /// Stores the need on the profile, then reads the recomputed plan again.
   Future<bool> saveNeed() async {
     if (!canSave) return false;

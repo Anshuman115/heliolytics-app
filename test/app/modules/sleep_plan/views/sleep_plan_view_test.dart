@@ -50,6 +50,36 @@ void main() {
   });
   tearDown(resetGetx);
 
+  testWidgets('tapping a night chip turns that night off and saves the plan', (
+    tester,
+  ) async {
+    final fixture = SleepPlanFixture.set();
+    final sent = <SleepPlanUpdate>[];
+    when(() => fixture.sleep.savePlan(any())).thenAnswer((invocation) async {
+      final update = invocation.positionalArguments.first as SleepPlanUpdate;
+      sent.add(update);
+      return planFixture(
+        wakeWeekday: update.wakeWeekday,
+        wakeWeekend: update.wakeWeekend,
+        daysMask: update.daysMask,
+      );
+    });
+    final controller = await _pump(tester, fixture);
+    expect(controller.planDays.first, isTrue);
+
+    final monday = find.text('M');
+    await tester.ensureVisible(monday);
+    await tester.pumpAndSettle();
+    await tester.tap(monday);
+    await tester.pumpAndSettle();
+
+    expect(sent, hasLength(1));
+    expect(sent.single.wakeWeekday, '06:30');
+    expect(sent.single.wakeWeekend, '08:00');
+    expect(sent.single.daysMask, '0111100');
+    expect(controller.planDays.first, isFalse);
+  });
+
   testWidgets('a failed plan save shows the banner, the pill and Retry', (
     tester,
   ) async {

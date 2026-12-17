@@ -506,6 +506,7 @@ class _WakeTimesCard extends StatelessWidget {
                 _DayChip(
                   letter: SleepPlanCopy.dayLetters[index],
                   on: index < days.length ? days[index] : false,
+                  onTap: () => controller.toggleNight(index),
                 ),
             ],
           ),
@@ -561,15 +562,20 @@ class _WakeTile extends StatelessWidget {
 }
 
 class _DayChip extends StatelessWidget {
-  const _DayChip({required this.letter, required this.on});
+  const _DayChip({
+    required this.letter,
+    required this.on,
+    required this.onTap,
+  });
 
   final String letter;
   final bool on;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final td = context.td;
-    return Container(
+    final chip = Container(
       width: 34,
       height: 34,
       alignment: Alignment.center,
@@ -580,6 +586,15 @@ class _DayChip extends StatelessWidget {
       child: Text(
         letter,
         style: _sans(weight: TdWeight.fwBold, color: on ? td.onac : td.mut),
+      ),
+    );
+    return Semantics(
+      button: true,
+      toggled: on,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: chip,
       ),
     );
   }
