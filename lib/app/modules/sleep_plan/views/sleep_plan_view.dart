@@ -312,12 +312,25 @@ class _SaveFailedBanner extends StatelessWidget {
     return TdBanner(
       icon: TdIcons.cloudOff,
       title: SleepPlanCopy.saveFailedTitle,
-      subtitle: SleepPlanCopy.saveFailedSub,
+      subtitle: _saveFailureLine(controller),
       actionLabel: SleepPlanCopy.retry,
       onAction: controller.retrySave,
       size: TdBannerSize.offline,
     );
   }
+}
+
+String _saveFailureLine(SleepPlanController controller) {
+  final error = controller.saveError.value;
+  final message = error?.message;
+  final status = error?.statusCode;
+  final hasServerMessage =
+      message != null &&
+      message.isNotEmpty &&
+      status != null &&
+      status >= 400 &&
+      status < 500;
+  return hasServerMessage ? message : SleepPlanCopy.saveFailedSub;
 }
 
 class _PlanCard extends StatelessWidget {

@@ -98,4 +98,66 @@ void main() {
     expect(find.text(SleepPlanCopy.saveFailedTitle), findsNothing);
     expect(find.text(SleepPlanCopy.notSavedPill), findsNothing);
   });
+
+  for (final failure in const [
+    (status: 422, code: 'invalid_sleep_plan', message: 'the sleep plan is not valid'),
+    (status: 400, code: 'invalid_body', message: 'the request body is not valid'),
+  ]) {
+    testWidgets(
+      'a ${failure.status} ${failure.code} save shows the server message',
+      (tester) async {
+        final fixture = SleepPlanFixture.set();
+        when(() => fixture.sleep.savePlan(any())).thenThrow(
+          ApiException(
+            type: ApiFailureType.clientError,
+            path: SleepService.planPath,
+            statusCode: failure.status,
+            code: failure.code,
+            message: failure.message,
+          ),
+        );
+        final planController = await _pump(tester, fixture);
+
+        await tester.tap(find.text(SleepPlanCopy.wake));
+        await tester.pumpAndSettle();
+        planController.setDraftWake('07:15');
+        await tester.pump();
+        await tester.tap(find.text(SleepPlanCopy.save));
+        await tester.pumpAndSettle();
+
+        expect(planController.saveFailed.value, isTrue);
+        expect(find.text(SleepPlanCopy.saveFailedTitle), findsOneWidget);
+        expect(find.text(failure.message), findsOneWidget);
+        expect(find.text(SleepPlanCopy.saveFailedSub), findsNothing);
+        expect(find.text(SleepPlanCopy.retry), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets('a server 5xx save keeps the generic banner line', (
+    tester,
+  ) async {
+    final fixture = SleepPlanFixture.set();
+    when(() => fixture.sleep.savePlan(any())).thenThrow(
+      const ApiException(
+        type: ApiFailureType.serverError,
+        path: SleepService.planPath,
+        statusCode: 500,
+        code: 'internal',
+        message: 'internal error',
+      ),
+    );
+    final planController = await _pump(tester, fixture);
+
+    await tester.tap(find.text(SleepPlanCopy.wake));
+    await tester.pumpAndSettle();
+    planController.setDraftWake('07:15');
+    await tester.pump();
+    await tester.tap(find.text(SleepPlanCopy.save));
+    await tester.pumpAndSettle();
+
+    expect(planController.saveFailed.value, isTrue);
+    expect(find.text(SleepPlanCopy.saveFailedSub), findsOneWidget);
+    expect(find.text('internal error'), findsNothing);
+  });
 }
