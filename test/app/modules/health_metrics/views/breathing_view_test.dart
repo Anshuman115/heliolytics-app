@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,7 +26,7 @@ Future<BreathingController> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, TdDayState.on, const BreathingView()),
+        child: themeWithoutMaterial(mode, TdDayState.on, const BreathingView()),
       ),
     ),
   );
@@ -46,6 +45,12 @@ void main() {
       await _pump(tester, BreathingFixture.inBand(), mode: mode);
 
       expect(find.text(BreathingCopy.title), findsWidgets);
+      expect(
+        DefaultTextStyle.of(
+          tester.element(find.text(BreathingCopy.title).last),
+        ).style.decoration,
+        anyOf(isNull, TextDecoration.none),
+      );
       expect(find.text(BreathingCopy.lastNightCaption), findsOneWidget);
       expect(find.text('33 events'), findsOneWidget);
       expect(find.text('4.2'), findsOneWidget);

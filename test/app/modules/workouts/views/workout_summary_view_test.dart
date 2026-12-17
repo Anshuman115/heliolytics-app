@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -30,7 +29,7 @@ Future<void> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, dayState, const WorkoutSummaryView()),
+        child: themeWithoutMaterial(mode, dayState, const WorkoutSummaryView()),
       ),
     ),
   );
@@ -212,6 +211,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('LOAD AND EFFECT'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text('Effort, then rest.')),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('Effort, then rest.'), findsOneWidget);
     expect(find.text('Load adds up heart-rate effort.'), findsOneWidget);
     expect(find.text('Effect scores it from 0 to 5.'), findsOneWidget);

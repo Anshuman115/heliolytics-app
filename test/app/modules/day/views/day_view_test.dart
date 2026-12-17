@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -29,7 +28,7 @@ Future<void> _pump(
       home: Center(
         child: SizedBox.fromSize(
           size: const Size(360, 760),
-          child: themed(mode, TdDayState.on, const DayView()),
+          child: themeWithoutMaterial(mode, TdDayState.on, const DayView()),
         ),
       ),
     ),
@@ -207,7 +206,11 @@ void main() {
         home: Center(
           child: SizedBox.fromSize(
             size: const Size(360, 760),
-            child: themed(TdMode.light, TdDayState.on, const DayView()),
+            child: themeWithoutMaterial(
+              TdMode.light,
+              TdDayState.on,
+              const DayView(),
+            ),
           ),
         ),
         getPages: [
@@ -230,6 +233,10 @@ void main() {
     await _pump(tester, DayViewFixture()..loaded(strainSheet: true));
 
     expect(find.text('STRAIN'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('STRAIN'))).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('Effort, not distance.'), findsOneWidget);
     expect(
       find.text('Strain counts heart-rate effort over time.'),

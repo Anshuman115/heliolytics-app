@@ -21,34 +21,38 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.state;
-      return Stack(
-        children: [
-          TdScreen(
-            bottom: _bottom(state),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                WorkoutSummaryBar(
-                  title: _title(state),
-                  onBack: _back,
-                  showEdit:
-                      state == WorkoutSummaryState.strength ||
-                      state == WorkoutSummaryState.mind ||
-                      state == WorkoutSummaryState.noHrReadings,
-                ),
-                if (state == WorkoutSummaryState.loading)
-                  const WorkoutSummaryLoading()
-                else if (state == WorkoutSummaryState.failed)
-                  WorkoutSummaryFailed(controller: controller)
-                else
-                  WorkoutSummaryContent(controller: controller, state: state),
-              ],
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            TdScreen(
+              bottom: _bottom(state),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  WorkoutSummaryBar(
+                    title: _title(state),
+                    onBack: _back,
+                    showEdit:
+                        state == WorkoutSummaryState.strength ||
+                        state == WorkoutSummaryState.mind ||
+                        state == WorkoutSummaryState.noHrReadings,
+                  ),
+                  if (state == WorkoutSummaryState.loading)
+                    const WorkoutSummaryLoading()
+                  else if (state == WorkoutSummaryState.failed)
+                    WorkoutSummaryFailed(controller: controller)
+                  else
+                    WorkoutSummaryContent(controller: controller, state: state),
+                ],
+              ),
             ),
-          ),
-          if (state == WorkoutSummaryState.loadInfo)
-            WorkoutLoadInfoSheet(onClose: controller.closeLoadInfo),
-        ],
+            if (state == WorkoutSummaryState.loadInfo)
+              WorkoutLoadInfoSheet(onClose: controller.closeLoadInfo),
+          ],
+        ),
       );
     });
   }

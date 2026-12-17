@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -27,7 +26,11 @@ Future<DeleteSleepController> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 864),
-        child: themed(mode, TdDayState.on, const DeletedSleepView()),
+        child: themeWithoutMaterial(
+          mode,
+          TdDayState.on,
+          const DeletedSleepView(),
+        ),
       ),
     ),
   );
@@ -74,6 +77,12 @@ void main() {
 
     expect(controller.pageState, DeleteSleepState.restoreConfirm);
     expect(find.text('Restore this sleep?'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text('Restore this sleep?')),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('Counts in totals again'), findsOneWidget);
 
     await tester.tap(find.text('Restore').last);
@@ -98,8 +107,9 @@ void main() {
     expect(find.textContaining('Score back to'), findsNothing);
   });
 
-  testWidgets('a failed restore keeps the sheet and retries the same session',
-      (tester) async {
+  testWidgets('a failed restore keeps the sheet and retries the same session', (
+    tester,
+  ) async {
     final fixture = DeleteSleepFixture.restoreConfirm();
     final controller = await _pump(tester, fixture);
     when(() => fixture.sleep.restoreSession(any())).thenAnswer(
@@ -120,9 +130,7 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
 
-    verify(
-      () => fixture.sleep.restoreSession(sleepEditId),
-    ).called(2);
+    verify(() => fixture.sleep.restoreSession(sleepEditId)).called(2);
     expect(controller.selected.value, isNotNull);
   });
 

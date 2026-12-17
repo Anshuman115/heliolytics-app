@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -28,7 +27,7 @@ Future<void> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, dayState, const StressView()),
+        child: themeWithoutMaterial(mode, dayState, const StressView()),
       ),
     ),
   );
@@ -206,6 +205,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Stress scale'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text('Stress scale')),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('Lower is calmer.'), findsOneWidget);
     expect(find.text('0-40'), findsOneWidget);
     expect(find.text('40-80'), findsOneWidget);

@@ -31,20 +31,24 @@ class BackupView extends GetView<BackupController> {
       final state = controller.pageState;
       final restore = state == BackupPageState.restoreList;
       final confirming = state == BackupPageState.restoreConfirm;
-      return Stack(
-        children: [
-          if (restore || confirming)
-            BackupRestoreList(controller: controller)
-          else
-            TdScreen(
-              child: state == BackupPageState.restored
-                  ? _restored(context)
-                  : _page(context, state),
-            ),
-          if (confirming) BackupConfirmDialog(controller: controller),
-          if (state == BackupPageState.chooseFolder)
-            BackupFolderSheet(controller: controller),
-        ],
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            if (restore || confirming)
+              BackupRestoreList(controller: controller)
+            else
+              TdScreen(
+                child: state == BackupPageState.restored
+                    ? _restored(context)
+                    : _page(context, state),
+              ),
+            if (confirming) BackupConfirmDialog(controller: controller),
+            if (state == BackupPageState.chooseFolder)
+              BackupFolderSheet(controller: controller),
+          ],
+        ),
       );
     });
   }

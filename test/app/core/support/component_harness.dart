@@ -41,11 +41,11 @@ Widget themed(TdMode mode, TdDayState state, Widget child) {
   );
 }
 
+Widget themeWithoutMaterial(TdMode mode, TdDayState state, Widget child) =>
+    Theme(data: tdTheme(mode, state), child: child);
+
 /// Golden-tests every variant in every OpenPencil theme, four themes per row.
-void componentGolden(
-  String fileName,
-  Map<String, Widget Function()> variants,
-) {
+void componentGolden(String fileName, Map<String, Widget Function()> variants) {
   goldenTest(
     fileName,
     fileName: fileName,
@@ -69,7 +69,11 @@ void componentGolden(
   );
 }
 
-const Set<String> _openPencilFontFamilies = {'Space Grotesk', 'Caveat', 'Space Mono'};
+const Set<String> _openPencilFontFamilies = {
+  'Space Grotesk',
+  'Caveat',
+  'Space Mono',
+};
 
 final Set<String> _loadedFontFamilies = {};
 
@@ -142,9 +146,7 @@ void openPencilCaptureTests(
           );
           await tester.runAsync(() async {
             final image = await boundary.toImage(pixelRatio: 2);
-            final data = await image.toByteData(
-              format: ui.ImageByteFormat.png,
-            );
+            final data = await image.toByteData(format: ui.ImageByteFormat.png);
             await file.parent.create(recursive: true);
             await file.writeAsBytes(data!.buffer.asUint8List());
           });

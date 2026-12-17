@@ -94,7 +94,8 @@ class ReadyView extends GetView<ReadyController> {
       if (_problemStates.contains(state)) {
         page = DayTone(state: TdDayState.off, child: page);
       }
-      return page;
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(type: MaterialType.transparency, child: page);
     });
   }
 

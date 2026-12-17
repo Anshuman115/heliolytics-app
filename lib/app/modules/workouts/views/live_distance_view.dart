@@ -30,48 +30,52 @@ class LiveDistanceView extends GetView<LiveDistanceController> {
     return Obx(() {
       final state = controller.state;
       final banner = _banner(state);
-      return Stack(
-        children: [
-          TdScreen(
-            bottom: state == LiveDistanceState.holdToStop
-                ? LiveDistanceHoldBar(controller: controller)
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: TdSize.sp10,
-                    children: [
-                      if (state == LiveDistanceState.lapMarked) _lapToast(),
-                      LiveDistanceControls(controller: controller),
-                    ],
-                  ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: TdSize.sp10,
-              children: [
-                LiveDistanceHeader(controller: controller),
-                if (banner != null) banner,
-                LiveDistanceHero(controller: controller),
-                if (_showProgress(state))
-                  LiveDistanceProgress(controller: controller),
-                if (state == LiveDistanceState.lapMarked)
-                  LiveDistanceLaps(controller: controller),
-                if (state == LiveDistanceState.mapView)
-                  LiveDistanceMapCard(controller: controller),
-                if (state == LiveDistanceState.findingGps)
-                  const LiveDistanceFindingCard(),
-                if (_showSignals(state))
-                  LiveDistanceSignals(controller: controller),
-                if (_showMapHint(state))
-                  LiveDistanceMapHint(controller: controller),
-                if (state == LiveDistanceState.mapView)
-                  const LiveDistanceViewDots(),
-                const Spacer(),
-              ],
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            TdScreen(
+              bottom: state == LiveDistanceState.holdToStop
+                  ? LiveDistanceHoldBar(controller: controller)
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: TdSize.sp10,
+                      children: [
+                        if (state == LiveDistanceState.lapMarked) _lapToast(),
+                        LiveDistanceControls(controller: controller),
+                      ],
+                    ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: TdSize.sp10,
+                children: [
+                  LiveDistanceHeader(controller: controller),
+                  if (banner != null) banner,
+                  LiveDistanceHero(controller: controller),
+                  if (_showProgress(state))
+                    LiveDistanceProgress(controller: controller),
+                  if (state == LiveDistanceState.lapMarked)
+                    LiveDistanceLaps(controller: controller),
+                  if (state == LiveDistanceState.mapView)
+                    LiveDistanceMapCard(controller: controller),
+                  if (state == LiveDistanceState.findingGps)
+                    const LiveDistanceFindingCard(),
+                  if (_showSignals(state))
+                    LiveDistanceSignals(controller: controller),
+                  if (_showMapHint(state))
+                    LiveDistanceMapHint(controller: controller),
+                  if (state == LiveDistanceState.mapView)
+                    const LiveDistanceViewDots(),
+                  const Spacer(),
+                ],
+              ),
             ),
-          ),
-          if (state == LiveDistanceState.autoPaused)
-            LiveDistanceStopSheet(controller: controller),
-        ],
+            if (state == LiveDistanceState.autoPaused)
+              LiveDistanceStopSheet(controller: controller),
+          ],
+        ),
       );
     });
   }

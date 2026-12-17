@@ -35,7 +35,7 @@ Future<CompareController> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, TdDayState.on, const CompareView()),
+        child: themeWithoutMaterial(mode, TdDayState.on, const CompareView()),
       ),
     ),
   );
@@ -86,6 +86,17 @@ void main() {
 
     expect(find.text(CompareCopy.pickerCaption('HRV')), findsOneWidget);
     expect(find.text(CompareCopy.pickHeading), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(
+          find.descendant(
+            of: find.byType(ComparePickerSheet),
+            matching: find.text(CompareCopy.pickHeading),
+          ),
+        ),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text(CompareCopy.searchHint), findsOneWidget);
     for (final name in const [
       'Sleep',
@@ -158,10 +169,7 @@ void main() {
       expect(find.text('sometimes together'), findsOneWidget);
       // 17 no-workout dots plus the legend key ring as Mixed.
       final dots = tester.widgetList<TdDot>(find.byType(TdDot));
-      expect(
-        dots.where((dot) => dot.kind == DotKind.fair),
-        hasLength(18),
-      );
+      expect(dots.where((dot) => dot.kind == DotKind.fair), hasLength(18));
     },
   );
 
@@ -216,31 +224,32 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('the picker opens with no overlap and picks a new second metric', (
-    tester,
-  ) async {
-    final fixture = CompareFixture.noOverlap();
-    final controller = await _pump(tester, fixture);
+  testWidgets(
+    'the picker opens with no overlap and picks a new second metric',
+    (tester) async {
+      final fixture = CompareFixture.noOverlap();
+      final controller = await _pump(tester, fixture);
 
-    await tester.tap(find.text('HRV'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('HRV'));
+      await tester.pumpAndSettle();
 
-    expect(find.text(CompareCopy.pickHeading), findsOneWidget);
-    expect(find.text(CompareCopy.pickerCaption('HRV')), findsOneWidget);
+      expect(find.text(CompareCopy.pickHeading), findsOneWidget);
+      expect(find.text(CompareCopy.pickerCaption('HRV')), findsOneWidget);
 
-    await tester.tap(find.text('Energy'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Energy'));
+      await tester.pumpAndSettle();
 
-    expect(controller.metricB.value, 'energy');
-    expect(find.text(CompareCopy.pickHeading), findsNothing);
-    verify(
-      () => fixture.metricSeries.fetchCompare(
-        metricA: 'hrv',
-        metricB: 'energy',
-        range: CompareRange.month,
-      ),
-    ).called(1);
-  });
+      expect(controller.metricB.value, 'energy');
+      expect(find.text(CompareCopy.pickHeading), findsNothing);
+      verify(
+        () => fixture.metricSeries.fetchCompare(
+          metricA: 'hrv',
+          metricB: 'energy',
+          range: CompareRange.month,
+        ),
+      ).called(1);
+    },
+  );
 
   testWidgets(
     'a row whose preview read failed stays selectable after a range change',

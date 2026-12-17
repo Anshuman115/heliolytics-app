@@ -19,24 +19,28 @@ class HabitAgeView extends GetView<HabitAgeController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final state = controller.pageState;
-      return Stack(
-        children: [
-          TdScreen(
-            top: Padding(
-              padding: const EdgeInsets.only(top: TdSize.sp18),
-              child: HabitAgeBackBar(onInfo: controller.openInfo),
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            TdScreen(
+              top: Padding(
+                padding: const EdgeInsets.only(top: TdSize.sp18),
+                child: HabitAgeBackBar(onInfo: controller.openInfo),
+              ),
+              padding: const EdgeInsets.fromLTRB(
+                TdSize.sp16,
+                TdSize.sp10,
+                TdSize.sp16,
+                TdSize.sp16,
+              ),
+              child: _page(state),
             ),
-            padding: const EdgeInsets.fromLTRB(
-              TdSize.sp16,
-              TdSize.sp10,
-              TdSize.sp16,
-              TdSize.sp16,
-            ),
-            child: _page(state),
-          ),
-          if (controller.infoOpen.value)
-            HabitAgeInfoSheet(onClose: controller.closeInfo),
-        ],
+            if (controller.infoOpen.value)
+              HabitAgeInfoSheet(onClose: controller.closeInfo),
+          ],
+        ),
       );
     });
   }

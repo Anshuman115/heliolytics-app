@@ -32,85 +32,94 @@ class StrapAlarmsView extends GetView<StrapAlarmsController> {
     return Obx(() {
       final state = controller.state;
       final sheet = controller.alarmSheetOpen.value;
-      return DayTone(
-        state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            TdScreen(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp12,
-                children: [
-                  const StrapHeader(title: StrapAlarmsCopy.title),
-                  if (state == StrapAlarmsPageState.readFailed)
-                    TdBanner(
-                      icon: TdIcons.refreshCw,
-                      title: StrapAlarmsCopy.couldNotRead,
-                      subtitle: StrapAlarmsCopy.didNotAnswer,
-                      actionLabel: StrapAlarmsCopy.tryAgain,
-                      onAction: controller.load,
-                    ),
-                  if (state == StrapAlarmsPageState.strapOffline)
-                    TdBanner(
-                      icon: TdIcons.bluetoothOff,
-                      title: StrapAlarmsCopy.disconnectedTitle,
-                      subtitle: StrapAlarmsCopy.showingLine(controller.readAgo),
-                      actionLabel: controller.connecting.value
-                          ? StrapAlarmsCopy.connecting
-                          : StrapAlarmsCopy.connect,
-                      onAction: () => unawaited(controller.connect()),
-                    ),
-                  _Hero(controller: controller, state: state),
-                  _Card(controller: controller, state: state),
-                  const Spacer(),
-                  if (state == StrapAlarmsPageState.reading) ...[
-                    const _LoadingDots(),
-                    const SizedBox(height: TdSize.sp12),
-                    const _FinePrint(StrapAlarmsCopy.readingStrap),
-                    _actions(state),
-                  ] else if (_note(state) != null) ...[
-                    Center(
-                      child: TdHandNote(_note(state)!, size: TdHandNoteSize.h2),
-                    ),
-                    _actions(state),
-                    _FinePrint(_finePrint(state)),
-                  ] else ...[
-                    _actions(state),
-                    const _FinePrint(StrapAlarmsCopy.tapToStop),
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: DayTone(
+          state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              TdScreen(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: TdSize.sp12,
+                  children: [
+                    const StrapHeader(title: StrapAlarmsCopy.title),
+                    if (state == StrapAlarmsPageState.readFailed)
+                      TdBanner(
+                        icon: TdIcons.refreshCw,
+                        title: StrapAlarmsCopy.couldNotRead,
+                        subtitle: StrapAlarmsCopy.didNotAnswer,
+                        actionLabel: StrapAlarmsCopy.tryAgain,
+                        onAction: controller.load,
+                      ),
+                    if (state == StrapAlarmsPageState.strapOffline)
+                      TdBanner(
+                        icon: TdIcons.bluetoothOff,
+                        title: StrapAlarmsCopy.disconnectedTitle,
+                        subtitle: StrapAlarmsCopy.showingLine(
+                          controller.readAgo,
+                        ),
+                        actionLabel: controller.connecting.value
+                            ? StrapAlarmsCopy.connecting
+                            : StrapAlarmsCopy.connect,
+                        onAction: () => unawaited(controller.connect()),
+                      ),
+                    _Hero(controller: controller, state: state),
+                    _Card(controller: controller, state: state),
+                    const Spacer(),
+                    if (state == StrapAlarmsPageState.reading) ...[
+                      const _LoadingDots(),
+                      const SizedBox(height: TdSize.sp12),
+                      const _FinePrint(StrapAlarmsCopy.readingStrap),
+                      _actions(state),
+                    ] else if (_note(state) != null) ...[
+                      Center(
+                        child: TdHandNote(
+                          _note(state)!,
+                          size: TdHandNoteSize.h2,
+                        ),
+                      ),
+                      _actions(state),
+                      _FinePrint(_finePrint(state)),
+                    ] else ...[
+                      _actions(state),
+                      const _FinePrint(StrapAlarmsCopy.tapToStop),
+                    ],
                   ],
-                ],
-              ),
-            ),
-            if (sheet)
-              _EditSheet(
-                key: ValueKey<String>(
-                  'sheet-${controller.editingSlotId.value ?? 'new'}',
                 ),
-                controller: controller,
-                state: state,
               ),
-            if (state == StrapAlarmsPageState.deleteAllConfirm)
-              _DeleteAllDialog(controller: controller),
-            if (state == StrapAlarmsPageState.saved)
-              Positioned(
-                left: TdSize.sp16 + TdSize.sp20,
-                right: TdSize.sp16 + TdSize.sp20,
-                bottom: 98,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: controller.dismissSaved,
-                  child: const SizedBox(
-                    height: 46,
-                    child: TdToast(
-                      icon: TdIcons.check,
-                      label: StrapAlarmsCopy.savedToast,
-                      size: TdToastSize.card,
+              if (sheet)
+                _EditSheet(
+                  key: ValueKey<String>(
+                    'sheet-${controller.editingSlotId.value ?? 'new'}',
+                  ),
+                  controller: controller,
+                  state: state,
+                ),
+              if (state == StrapAlarmsPageState.deleteAllConfirm)
+                _DeleteAllDialog(controller: controller),
+              if (state == StrapAlarmsPageState.saved)
+                Positioned(
+                  left: TdSize.sp16 + TdSize.sp20,
+                  right: TdSize.sp16 + TdSize.sp20,
+                  bottom: 98,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: controller.dismissSaved,
+                    child: const SizedBox(
+                      height: 46,
+                      child: TdToast(
+                        icon: TdIcons.check,
+                        label: StrapAlarmsCopy.savedToast,
+                        size: TdToastSize.card,
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
     });

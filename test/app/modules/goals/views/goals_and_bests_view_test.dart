@@ -22,7 +22,9 @@ Future<BestsScreen> _pump(WidgetTester tester, BestsScreen screen) async {
   tester.view.physicalSize = const Size(360, 760);
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    MaterialApp(home: themed(TdMode.light, TdDayState.on, screen.view())),
+    MaterialApp(
+      home: themeWithoutMaterial(TdMode.light, TdDayState.on, screen.view()),
+    ),
   );
   await tester.pumpAndSettle();
   return screen;
@@ -151,7 +153,11 @@ void main() {
         getPages: [
           GetPage<void>(
             name: '/bests',
-            page: () => themed(TdMode.light, TdDayState.on, screen.view()),
+            page: () => themeWithoutMaterial(
+              TdMode.light,
+              TdDayState.on,
+              screen.view(),
+            ),
           ),
           GetPage<void>(
             name: Routes.goals,
@@ -181,6 +187,12 @@ void main() {
 
     expect(screen.controller.pageState, GoalsAndBestsPageState.aboutSheet);
     expect(find.text('Goals and bests'), findsNWidgets(2));
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text('Goals and bests').last),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('Workouts of 10 min or more'), findsOneWidget);
     expect(find.text('Two a day at most'), findsOneWidget);
     expect(find.text('Distance bests need phone GPS'), findsOneWidget);
@@ -253,7 +265,11 @@ void main() {
         getPages: [
           GetPage<void>(
             name: '/bests',
-            page: () => themed(TdMode.light, TdDayState.on, screen.view()),
+            page: () => themeWithoutMaterial(
+              TdMode.light,
+              TdDayState.on,
+              screen.view(),
+            ),
           ),
           GetPage<void>(
             name: Routes.goalsBadges,

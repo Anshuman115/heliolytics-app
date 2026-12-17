@@ -31,129 +31,133 @@ class StrapHrAlertsView extends GetView<StrapHrAlertsController> {
     return Obx(() {
       final state = controller.state;
       final sheet = controller.intervalSheetOpen.value;
-      return DayTone(
-        state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            TdScreen(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: TdSize.sp12,
-                children: [
-                  const StrapHeader(title: StrapHrAlertsCopy.title),
-                  if (state == StrapHrAlertsPageState.readFailed)
-                    TdBanner(
-                      icon: TdIcons.refreshCw,
-                      title: StrapHrAlertsCopy.couldNotRead,
-                      subtitle: StrapHrAlertsCopy.didNotAnswer,
-                      actionLabel: StrapHrAlertsCopy.tryAgain,
-                      onAction: controller.load,
-                    ),
-                  if (state == StrapHrAlertsPageState.intervalTooSparse)
-                    TdBanner(
-                      icon: TdIcons.pause,
-                      title: StrapHrAlertsCopy.alertsPaused,
-                      subtitle: StrapHrAlertsCopy.needsContinuous,
-                      actionLabel: StrapHrAlertsCopy.change,
-                      onAction: controller.openInterval,
-                    ),
-                  if (state == StrapHrAlertsPageState.strapOffline)
-                    TdBanner(
-                      icon: TdIcons.bluetoothOff,
-                      title: StrapHrAlertsCopy.disconnectedTitle,
-                      subtitle: StrapHrAlertsCopy.showingLine(
-                        controller.lastReadAt.value == null
-                            ? null
-                            : StrapHrAlertsCopy.shortAge(
-                                controller.lastReadAt.value!,
-                                controller.now,
-                              ),
+      // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+      return Material(
+        type: MaterialType.transparency,
+        child: DayTone(
+          state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              TdScreen(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: TdSize.sp12,
+                  children: [
+                    const StrapHeader(title: StrapHrAlertsCopy.title),
+                    if (state == StrapHrAlertsPageState.readFailed)
+                      TdBanner(
+                        icon: TdIcons.refreshCw,
+                        title: StrapHrAlertsCopy.couldNotRead,
+                        subtitle: StrapHrAlertsCopy.didNotAnswer,
+                        actionLabel: StrapHrAlertsCopy.tryAgain,
+                        onAction: controller.load,
                       ),
-                      actionLabel: controller.connecting.value
-                          ? StrapHrAlertsCopy.connecting
-                          : StrapHrAlertsCopy.connect,
-                      onAction: () => unawaited(controller.connect()),
-                    ),
-                  _Hero(controller: controller, state: state),
-                  _BandCard(controller: controller, state: state),
-                  _ThresholdsCard(controller: controller, state: state),
-                  if (state != StrapHrAlertsPageState.reading &&
-                      state != StrapHrAlertsPageState.readFailed)
-                    _MeasuringCard(controller: controller, state: state),
-                  if (state != StrapHrAlertsPageState.reading &&
-                      state != StrapHrAlertsPageState.readFailed)
-                    _IrregularRhythmCard(controller: controller),
-                  const Spacer(),
-                  if (state == StrapHrAlertsPageState.reading) ...[
-                    const _LoadingDots(),
-                    const SizedBox(height: TdSize.sp12),
-                    const _FinePrint(StrapHrAlertsCopy.readingStrap),
-                    _actions(state),
-                  ] else if (state == StrapHrAlertsPageState.readFailed) ...[
-                    const Center(
-                      child: TdHandNote(
-                        StrapHrAlertsCopy.noAnswer,
-                        size: TdHandNoteSize.h2,
+                    if (state == StrapHrAlertsPageState.intervalTooSparse)
+                      TdBanner(
+                        icon: TdIcons.pause,
+                        title: StrapHrAlertsCopy.alertsPaused,
+                        subtitle: StrapHrAlertsCopy.needsContinuous,
+                        actionLabel: StrapHrAlertsCopy.change,
+                        onAction: controller.openInterval,
                       ),
-                    ),
-                    _actions(state),
-                  ] else ...[
-                    _finePrint(state),
-                    _actions(state),
+                    if (state == StrapHrAlertsPageState.strapOffline)
+                      TdBanner(
+                        icon: TdIcons.bluetoothOff,
+                        title: StrapHrAlertsCopy.disconnectedTitle,
+                        subtitle: StrapHrAlertsCopy.showingLine(
+                          controller.lastReadAt.value == null
+                              ? null
+                              : StrapHrAlertsCopy.shortAge(
+                                  controller.lastReadAt.value!,
+                                  controller.now,
+                                ),
+                        ),
+                        actionLabel: controller.connecting.value
+                            ? StrapHrAlertsCopy.connecting
+                            : StrapHrAlertsCopy.connect,
+                        onAction: () => unawaited(controller.connect()),
+                      ),
+                    _Hero(controller: controller, state: state),
+                    _BandCard(controller: controller, state: state),
+                    _ThresholdsCard(controller: controller, state: state),
+                    if (state != StrapHrAlertsPageState.reading &&
+                        state != StrapHrAlertsPageState.readFailed)
+                      _MeasuringCard(controller: controller, state: state),
+                    if (state != StrapHrAlertsPageState.reading &&
+                        state != StrapHrAlertsPageState.readFailed)
+                      _IrregularRhythmCard(controller: controller),
+                    const Spacer(),
+                    if (state == StrapHrAlertsPageState.reading) ...[
+                      const _LoadingDots(),
+                      const SizedBox(height: TdSize.sp12),
+                      const _FinePrint(StrapHrAlertsCopy.readingStrap),
+                      _actions(state),
+                    ] else if (state == StrapHrAlertsPageState.readFailed) ...[
+                      const Center(
+                        child: TdHandNote(
+                          StrapHrAlertsCopy.noAnswer,
+                          size: TdHandNoteSize.h2,
+                        ),
+                      ),
+                      _actions(state),
+                    ] else ...[
+                      _finePrint(state),
+                      _actions(state),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            if (sheet) _IntervalSheet(controller: controller),
-            if (state == StrapHrAlertsPageState.saved)
-              Positioned(
-                left: TdSize.sp16 + TdSize.sp20,
-                right: TdSize.sp16 + TdSize.sp20,
-                bottom: 78,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: controller.dismissSaved,
-                  child: const SizedBox(
+              if (sheet) _IntervalSheet(controller: controller),
+              if (state == StrapHrAlertsPageState.saved)
+                Positioned(
+                  left: TdSize.sp16 + TdSize.sp20,
+                  right: TdSize.sp16 + TdSize.sp20,
+                  bottom: 78,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: controller.dismissSaved,
+                    child: const SizedBox(
+                      height: 46,
+                      child: TdToast(
+                        icon: TdIcons.check,
+                        label: StrapHrAlertsCopy.savedToast,
+                        size: TdToastSize.card,
+                      ),
+                    ),
+                  ),
+                ),
+              if (controller.afFailed.value &&
+                  state != StrapHrAlertsPageState.saveFailed)
+                const Positioned(
+                  left: TdSize.sp16 + TdSize.sp20,
+                  right: TdSize.sp16 + TdSize.sp20,
+                  bottom: 78,
+                  child: SizedBox(
                     height: 46,
                     child: TdToast(
-                      icon: TdIcons.check,
-                      label: StrapHrAlertsCopy.savedToast,
+                      icon: TdIcons.triangleAlert,
+                      label: StrapHrAlertsCopy.saveFailedToast,
                       size: TdToastSize.card,
                     ),
                   ),
                 ),
-              ),
-            if (controller.afFailed.value &&
-                state != StrapHrAlertsPageState.saveFailed)
-              const Positioned(
-                left: TdSize.sp16 + TdSize.sp20,
-                right: TdSize.sp16 + TdSize.sp20,
-                bottom: 78,
-                child: SizedBox(
-                  height: 46,
-                  child: TdToast(
-                    icon: TdIcons.triangleAlert,
-                    label: StrapHrAlertsCopy.saveFailedToast,
-                    size: TdToastSize.card,
+              if (state == StrapHrAlertsPageState.saveFailed)
+                const Positioned(
+                  left: TdSize.sp16 + TdSize.sp20,
+                  right: TdSize.sp16 + TdSize.sp20,
+                  bottom: 78,
+                  child: SizedBox(
+                    height: 46,
+                    child: TdToast(
+                      icon: TdIcons.triangleAlert,
+                      label: StrapHrAlertsCopy.saveFailedToast,
+                      size: TdToastSize.card,
+                    ),
                   ),
                 ),
-              ),
-            if (state == StrapHrAlertsPageState.saveFailed)
-              const Positioned(
-                left: TdSize.sp16 + TdSize.sp20,
-                right: TdSize.sp16 + TdSize.sp20,
-                bottom: 78,
-                child: SizedBox(
-                  height: 46,
-                  child: TdToast(
-                    icon: TdIcons.triangleAlert,
-                    label: StrapHrAlertsCopy.saveFailedToast,
-                    size: TdToastSize.card,
-                  ),
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
     });

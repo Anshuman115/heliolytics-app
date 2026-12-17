@@ -61,56 +61,62 @@ class ManageStrapView extends GetView<ManageStrapController> {
       builder: (_) => Obx(() {
         final state = controller.state;
         final note = ManageStrapCopy.note(state);
-        return DayTone(
-          state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              TdScreen(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: TdSize.sp12,
-                  children: [
-                    const StrapHeader(title: ManageStrapCopy.title),
-                    ?_banner(state),
-                    _Hero(controller: controller, state: state),
-                    if (_firmwareStates.contains(state))
-                      ..._firmware(state)
-                    else ...[
-                      _DetailsCard(controller: controller),
-                      _Actions(controller: controller),
+        // The sheets sit outside TdScreen's Scaffold: the Material gives their text the theme's style instead of the debug underline.
+        return Material(
+          type: MaterialType.transparency,
+          child: DayTone(
+            state: _offTone.contains(state) ? TdDayState.off : TdDayState.on,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                TdScreen(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: TdSize.sp12,
+                    children: [
+                      const StrapHeader(title: ManageStrapCopy.title),
+                      ?_banner(state),
+                      _Hero(controller: controller, state: state),
+                      if (_firmwareStates.contains(state))
+                        ..._firmware(state)
+                      else ...[
+                        _DetailsCard(controller: controller),
+                        _Actions(controller: controller),
+                      ],
+                      const Spacer(),
+                      if (state == ManageStrapState.done)
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: controller.dismissUpdate,
+                          child: const TdToast(
+                            icon: TdIcons.check,
+                            label: ManageStrapCopy.firmwareUpdated,
+                          ),
+                        )
+                      else if (state == ManageStrapState.renamed)
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: controller.dismissRenamed,
+                          child: const TdToast(
+                            icon: TdIcons.check,
+                            label: ManageStrapCopy.renamed,
+                          ),
+                        )
+                      else if (note != null)
+                        Center(
+                          child: TdHandNote(note, size: TdHandNoteSize.h2),
+                        ),
                     ],
-                    const Spacer(),
-                    if (state == ManageStrapState.done)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: controller.dismissUpdate,
-                        child: const TdToast(
-                          icon: TdIcons.check,
-                          label: ManageStrapCopy.firmwareUpdated,
-                        ),
-                      )
-                    else if (state == ManageStrapState.renamed)
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: controller.dismissRenamed,
-                        child: const TdToast(
-                          icon: TdIcons.check,
-                          label: ManageStrapCopy.renamed,
-                        ),
-                      )
-                    else if (note != null)
-                      Center(child: TdHandNote(note, size: TdHandNoteSize.h2)),
-                  ],
+                  ),
                 ),
-              ),
-              if (_isRename(state))
-                _RenameSheet(controller: controller, state: state),
-              if (state == ManageStrapState.forgetConfirm)
-                _ForgetSheet(controller: controller),
-              if (state == ManageStrapState.pairAnother)
-                _PairSheet(controller: controller),
-            ],
+                if (_isRename(state))
+                  _RenameSheet(controller: controller, state: state),
+                if (state == ManageStrapState.forgetConfirm)
+                  _ForgetSheet(controller: controller),
+                if (state == ManageStrapState.pairAnother)
+                  _PairSheet(controller: controller),
+              ],
+            ),
           ),
         );
       }),

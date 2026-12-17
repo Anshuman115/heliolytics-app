@@ -31,7 +31,11 @@ Future<ManageStrapController> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, TdDayState.on, const ManageStrapView()),
+        child: themeWithoutMaterial(
+          mode,
+          TdDayState.on,
+          const ManageStrapView(),
+        ),
       ),
     ),
   );
@@ -398,6 +402,12 @@ void main() {
 
       await _tap(tester, 'Helio strap ..A3F2');
 
+      expect(
+        DefaultTextStyle.of(
+          tester.element(find.text('Rename strap')),
+        ).style.decoration,
+        anyOf(isNull, TextDecoration.none),
+      );
       for (final text in const [
         'Rename strap',
         'Only you see this name',

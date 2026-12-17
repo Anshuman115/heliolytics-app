@@ -21,7 +21,7 @@ Future<void> _pump(WidgetTester tester, Widget view) async {
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(TdMode.light, TdDayState.on, view),
+        child: themeWithoutMaterial(TdMode.light, TdDayState.on, view),
       ),
     ),
   );
@@ -32,26 +32,33 @@ void main() {
   setUpAll(loadOpenPencilFonts);
   tearDown(resetGetx);
 
-  testWidgets('the pattern row draws Two short and opens the strap pattern sheet', (
-    tester,
-  ) async {
-    final fixture = WindDownFixture.on();
-    final controller = fixture.put();
+  testWidgets(
+    'the pattern row draws Two short and opens the strap pattern sheet',
+    (tester) async {
+      final fixture = WindDownFixture.on();
+      final controller = fixture.put();
 
-    await _pump(tester, const WindDownReminderView());
+      await _pump(tester, const WindDownReminderView());
 
-    expect(find.text('Two short'), findsOneWidget);
+      expect(find.text('Two short'), findsOneWidget);
 
-    await tester.tap(find.text('Pattern'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Pattern'));
+      await tester.pumpAndSettle();
 
-    expect(controller.pageState, WindDownPageState.patternChosen);
-    expect(find.text('STRAP PATTERN'), findsOneWidget);
-    expect(find.text('One short'), findsOneWidget);
-    expect(find.text('Three short'), findsOneWidget);
-    expect(find.text('One long'), findsOneWidget);
-    expect(find.text('Two short'), findsNWidgets(2));
-  });
+      expect(controller.pageState, WindDownPageState.patternChosen);
+      expect(find.text('STRAP PATTERN'), findsOneWidget);
+      expect(
+        DefaultTextStyle.of(
+          tester.element(find.text('STRAP PATTERN')),
+        ).style.decoration,
+        anyOf(isNull, TextDecoration.none),
+      );
+      expect(find.text('One short'), findsOneWidget);
+      expect(find.text('Three short'), findsOneWidget);
+      expect(find.text('One long'), findsOneWidget);
+      expect(find.text('Two short'), findsNWidgets(2));
+    },
+  );
 
   testWidgets('choosing a pattern and saving keeps it on the row', (
     tester,

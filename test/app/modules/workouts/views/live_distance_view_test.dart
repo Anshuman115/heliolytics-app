@@ -1,6 +1,5 @@
 // ignore_for_file: deprecated_member_use
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -30,7 +29,11 @@ Future<void> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(TdMode.light, TdDayState.on, const LiveDistanceView()),
+        child: themeWithoutMaterial(
+          TdMode.light,
+          TdDayState.on,
+          const LiveDistanceView(),
+        ),
       ),
     ),
   );
@@ -181,6 +184,12 @@ void main() {
     expect(find.text('8:02'), findsOneWidget);
     expect(find.text('near resting heart rate'), findsOneWidget);
     expect(find.text('End at 07:46'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text('Looks like you stopped')),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('Keep going'), findsOneWidget);
   });
 

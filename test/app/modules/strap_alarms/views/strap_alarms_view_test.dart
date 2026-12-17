@@ -29,7 +29,11 @@ Future<AlarmsFixture> _pump(
     MaterialApp(
       home: SizedBox.fromSize(
         size: const Size(360, 760),
-        child: themed(mode, TdDayState.on, const StrapAlarmsView()),
+        child: themeWithoutMaterial(
+          mode,
+          TdDayState.on,
+          const StrapAlarmsView(),
+        ),
       ),
     ),
   );
@@ -98,7 +102,11 @@ void main() {
       MaterialApp(
         home: SizedBox.fromSize(
           size: const Size(360, 760),
-          child: themed(TdMode.light, TdDayState.on, const StrapAlarmsView()),
+          child: themeWithoutMaterial(
+            TdMode.light,
+            TdDayState.on,
+            const StrapAlarmsView(),
+          ),
         ),
       ),
     );
@@ -142,6 +150,12 @@ void main() {
     await tester.tap(find.text('Add alarm'));
     await tester.pumpAndSettle();
     expect(find.text('EDIT ALARM'), findsOneWidget);
+    expect(
+      DefaultTextStyle.of(
+        tester.element(find.text('EDIT ALARM')),
+      ).style.decoration,
+      anyOf(isNull, TextDecoration.none),
+    );
     expect(find.text('REPEAT'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
