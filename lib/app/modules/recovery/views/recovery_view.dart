@@ -299,7 +299,10 @@ class _HeroCard extends StatelessWidget {
                 ),
               ),
               if (verdict != null)
-                TdVerdict(icon: _verdictIcon(verdict!), label: verdict!.label),
+                TdVerdict(
+                  icon: TdVerdict.arrowFor(verdict!),
+                  label: verdict!.label,
+                ),
             ],
           )
         else if (pendingWord != null)
@@ -318,11 +321,6 @@ class _HeroCard extends StatelessWidget {
       ],
     );
   }
-
-  static IconData _verdictIcon(Verdict verdict) => switch (verdict) {
-    Verdict.push || Verdict.train => TdIcons.arrowUpRight,
-    Verdict.easy || Verdict.rest => TdIcons.arrowDownRight,
-  };
 }
 
 /// The problem banner: the accent alert tile, the two lines and the retry.

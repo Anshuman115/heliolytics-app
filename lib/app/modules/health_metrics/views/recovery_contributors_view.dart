@@ -9,10 +9,10 @@ import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_card.dart';
 import 'package:heliolytics/app/core/widgets/components/td_hand_note.dart';
 import 'package:heliolytics/app/core/widgets/components/td_pill.dart';
+import 'package:heliolytics/app/core/widgets/components/td_verdict.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
 import 'package:heliolytics/app/data/models/readiness_components.dart';
-import 'package:heliolytics/app/data/models/verdict.dart';
 import 'package:heliolytics/app/modules/health_metrics/controllers/recovery_contributors_controller.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_copy.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/health_metrics_parts.dart';
@@ -148,7 +148,7 @@ class _HeroCard extends StatelessWidget {
                 if (verdict != null)
                   TdPill(
                     label: verdict.label,
-                    icon: _verdictIcon(verdict),
+                    icon: TdVerdict.arrowFor(verdict),
                     size: PillSize.action,
                   ),
                 const Spacer(),
@@ -180,11 +180,6 @@ class _HeroCard extends StatelessWidget {
       ),
     );
   }
-
-  static IconData _verdictIcon(Verdict verdict) => switch (verdict) {
-    Verdict.push || Verdict.train => TdIcons.arrowUpRight,
-    Verdict.easy || Verdict.rest => TdIcons.arrowDownRight,
-  };
 }
 
 class _ContributorsCard extends StatelessWidget {

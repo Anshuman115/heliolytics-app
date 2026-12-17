@@ -606,7 +606,7 @@ class RecoveryTrendView extends StatelessWidget {
           ],
         ),
         if (verdict != null)
-          TdVerdict(icon: TdIcons.arrowUpRight, label: verdict.label),
+          TdVerdict(icon: TdVerdict.arrowFor(verdict), label: verdict.label),
       ],
     );
   }
