@@ -281,26 +281,32 @@ class AdjustSleepController extends GetxController {
     return startDraftMin.value != start || endDraftMin.value != end;
   }
 
-  /// Save is offered only for a valid pair that differs from the strap's and
-  /// has not just been saved.
-  bool get canSave =>
-      status.value == LoadStatus.ready &&
-      edited &&
-      !invalid &&
-      !saving.value &&
-      !saved.value;
+  /// Save is offered only for a valid pair inside the strap's original times
+  /// that differs from the strap's and has not just been saved.
+  bool get canSave {
+    final originalStart = _strapStartMin;
+    final originalEnd = _strapEndMin;
+    if (originalStart == null || originalEnd == null) return false;
+    return status.value == LoadStatus.ready &&
+        edited &&
+        !invalid &&
+        startDraftMin.value >= originalStart &&
+        endDraftMin.value <= originalEnd &&
+        !saving.value &&
+        !saved.value;
+  }
 
-  /// Moves the bed handle, clamped to the axis.
+  /// Moves the bed handle, clamped to the strap's original bounds.
   void setStart(int minutes) {
     if (status.value != LoadStatus.ready) return;
-    startDraftMin.value = _clampToAxis(minutes);
+    startDraftMin.value = _clampToBounds(minutes);
     _clearSaveReport();
   }
 
-  /// Moves the wake handle, clamped to the axis.
+  /// Moves the wake handle, clamped to the strap's original bounds.
   void setEnd(int minutes) {
     if (status.value != LoadStatus.ready) return;
-    endDraftMin.value = _clampToAxis(minutes);
+    endDraftMin.value = _clampToBounds(minutes);
     _clearSaveReport();
   }
 
@@ -398,9 +404,9 @@ class AdjustSleepController extends GetxController {
       .add(Duration(minutes: minutes))
       .subtract(const Duration(seconds: istOffsetSec));
 
-  int _clampToAxis(int minutes) {
-    final start = axisStartMin;
-    final end = axisEndMin;
+  int _clampToBounds(int minutes) {
+    final start = _strapStartMin;
+    final end = _strapEndMin;
     if (start == null || end == null) return minutes;
     return minutes.clamp(start, end);
   }

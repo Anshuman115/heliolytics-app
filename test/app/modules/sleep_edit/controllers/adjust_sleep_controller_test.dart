@@ -114,15 +114,58 @@ void main() {
     expect(adjust.canSave, isFalse);
   });
 
-  test('the handles stay on the axis', () async {
+  test('the handles stop at the strap bounds, not the padded axis', () async {
     final adjust = await loaded();
 
     adjust.setStart(0);
     adjust.setEnd(100000);
 
-    expect(adjust.startMin, adjust.axisStartMin);
-    expect(adjust.endMin, adjust.axisEndMin);
+    expect(adjust.startMin, adjust.strapStartMin);
+    expect(adjust.endMin, adjust.strapEndMin);
     expect(adjust.invalid, isFalse);
+    expect(adjust.edited, isFalse);
+    expect(adjust.canSave, isFalse);
+  });
+
+  test('a draft outside the original bounds cannot save', () async {
+    final outside = SleepTimes(
+      id: sleepEditId,
+      dayKey: sleepEditDayKey,
+      start: DateTime.utc(2026, 11, 30, 17, 0),
+      end: DateTime.utc(2026, 12, 1, 1, 14),
+      originalStart: DateTime.utc(2026, 11, 30, 17, 28),
+      originalEnd: DateTime.utc(2026, 12, 1, 1, 14),
+      score: 86,
+      efficiencyPct: 95,
+      stageMin: const SleepStageMinutes(deep: 98, rem: 112, light: 231, wake: 25),
+    );
+    final adjust = await loaded(session: outside);
+
+    expect(adjust.edited, isTrue);
+    expect(adjust.invalid, isFalse);
+    expect(adjust.canSave, isFalse);
+    expect(await adjust.save(), isFalse);
+    verifyNever(() => sleep.saveTimes(any(), any()));
+  });
+
+  test('a 422 invalid_range shows the server message', () async {
+    final adjust = await loaded();
+    adjust.setStart(23 * 60 + 10);
+    when(() => sleep.saveTimes(sleepEditId, any())).thenAnswer(
+      (_) async => throw const ApiException(
+        type: ApiFailureType.clientError,
+        path: '/api/sleep/slp_01J',
+        statusCode: 422,
+        code: 'invalid_range',
+        message: 'from must not be after to',
+      ),
+    );
+
+    expect(await adjust.save(), isFalse);
+
+    expect(adjust.pageState, AdjustSleepPageState.saveFailed);
+    expect(adjust.saveError.value?.code, 'invalid_range');
+    expect(adjust.saveError.value?.message, 'from must not be after to');
   });
 
   test('the strap times put both handles back', () async {
