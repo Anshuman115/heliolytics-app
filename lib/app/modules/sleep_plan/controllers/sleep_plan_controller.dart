@@ -85,8 +85,10 @@ class SleepPlanController extends GetxController {
   /// The wake time the sheet shows and saves when the plan has none stored.
   static const String defaultWake = '07:00';
 
-  /// The days mask the sheet shows and saves when the plan has none stored.
-  static const String defaultDaysMask = '0000000';
+  /// The days mask a first plan saves: every night, since the server gives
+  /// no lights out time for a night the mask leaves off, and no screen edits
+  /// the mask yet.
+  static const String defaultDaysMask = '1111111';
 
   /// The days the learning card's dot grid draws, three rows of ten.
   static const int learningWindowDays = 30;

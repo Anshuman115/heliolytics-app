@@ -362,7 +362,7 @@ void main() {
         return planFixture(
           wakeWeekday: '07:00',
           wakeWeekend: '07:00',
-          daysMask: '0000000',
+          daysMask: '1111111',
         );
       });
       final controller = await loaded(
@@ -380,13 +380,13 @@ void main() {
       controller.openEditWake();
 
       expect(controller.draftWake.value, '07:00');
-      expect(controller.draftDaysMask.value, '0000000');
-      expect(controller.draftDays, everyElement(isFalse));
+      expect(controller.draftDaysMask.value, '1111111');
+      expect(controller.draftDays, everyElement(isTrue));
 
       expect(await controller.saveWake(), isTrue);
       expect(sent!.wakeWeekday, '07:00');
       expect(sent!.wakeWeekend, '07:00');
-      expect(sent!.daysMask, '0000000');
+      expect(sent!.daysMask, '1111111');
     },
   );
 
