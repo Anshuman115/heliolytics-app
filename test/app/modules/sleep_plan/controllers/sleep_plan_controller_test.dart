@@ -114,12 +114,23 @@ void main() {
     expect(controller.canSave, isFalse);
   });
 
-  test('a plan with no lights out time is not set', () async {
-    final controller = await loaded(plan: planFixture(set: false));
+  test('a plan with no wake time is not set', () async {
+    final controller = await loaded(
+      plan: planFixture(set: false, wakeWeekday: null, wakeWeekend: null),
+    );
 
     expect(controller.pageState, SleepPlanPageState.notSet);
     expect(controller.bedtime, isNull);
     expect(controller.needMin, 480);
+  });
+
+  test('a saved wake time with no lights out yet stays set', () async {
+    final controller = await loaded(
+      plan: planFixture(set: false, sleepNeedMin: null),
+    );
+
+    expect(controller.pageState, SleepPlanPageState.set);
+    expect(controller.bedtime, isNull);
   });
 
   test('a plan still learning the need is the learning state', () async {
