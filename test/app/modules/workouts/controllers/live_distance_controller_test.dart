@@ -359,6 +359,62 @@ void main() {
     );
   });
 
+  group('summary after ending', () {
+    test('a saved finished workout opens its summary', () async {
+      String? opened;
+      final harness = LiveDistanceFixture.create(
+        openSummary: (id) => opened = id,
+      );
+      await harness.controller.load();
+      when(() => harness.uploader.upsert(any(), any())).thenAnswer((
+        invocation,
+      ) async {
+        final session =
+            invocation.positionalArguments[1] as WorkoutSession;
+        return session.copyWith(id: 'act_saved');
+      });
+
+      await harness.controller.stop();
+
+      expect(harness.controller.sessionState, WorkoutSessionState.finished);
+      expect(opened, 'act_saved');
+    });
+
+    test('an end at still on a saved workout opens its summary', () async {
+      String? opened;
+      final harness = LiveDistanceFixture.create(
+        bpm: 96,
+        openSummary: (id) => opened = id,
+      );
+      await harness.controller.load();
+      when(() => harness.uploader.upsert(any(), any())).thenAnswer((
+        invocation,
+      ) async {
+        final session =
+            invocation.positionalArguments[1] as WorkoutSession;
+        return session.copyWith(id: 'act_saved');
+      });
+
+      await harness.controller.endAtStill();
+
+      expect(opened, 'act_saved');
+    });
+
+    test('an unsaved workout stays on the live page', () async {
+      String? opened;
+      final harness = LiveDistanceFixture.create(
+        uploadFails: true,
+        openSummary: (id) => opened = id,
+      );
+      await harness.controller.load();
+
+      await harness.controller.stop();
+
+      expect(harness.controller.notSaved.value, isTrue);
+      expect(opened, isNull);
+    });
+  });
+
   group('GPS', () {
     test('weak GPS draws the steps estimate', () async {
       final harness = await _loaded(fixture: recordingFixture(accuracyM: 48));

@@ -60,6 +60,10 @@ Future<void> _pumpRouted(WidgetTester tester, DayViewFixture fixture) async {
           page: () => Text('steps ${Get.parameters[Routes.dayKeyParam]}'),
         ),
         GetPage<void>(name: Routes.goals, page: () => const Text('goals stub')),
+        GetPage<void>(
+          name: Routes.allWorkouts,
+          page: () => const Text('all workouts stub'),
+        ),
       ],
     ),
   );
@@ -94,7 +98,7 @@ void main() {
     expect(find.text('KCAL'), findsOneWidget);
     expect(find.text('2,480'), findsOneWidget);
     expect(find.text('TODAY\'S ACTIVITIES'), findsOneWidget);
-    expect(find.text('All'), findsNothing);
+    expect(find.text('All'), findsOneWidget);
     expect(find.text('Outdoor Running'), findsOneWidget);
     expect(find.text('Workout · 7:10'), findsOneWidget);
     expect(find.text('42:18'), findsOneWidget);
@@ -279,6 +283,16 @@ void main() {
 
     expect(Get.currentRoute, Routes.goals);
     expect(find.text('goals stub'), findsOneWidget);
+  });
+
+  testWidgets('All opens All workouts', (tester) async {
+    await _pumpRouted(tester, DayViewFixture()..loaded());
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+
+    expect(Get.currentRoute, Routes.allWorkouts);
+    expect(find.text('all workouts stub'), findsOneWidget);
   });
 
   testWidgets('M and 6M redraw the load card from their own range', (

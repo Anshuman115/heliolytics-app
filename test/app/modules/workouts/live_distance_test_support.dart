@@ -214,6 +214,7 @@ class LiveDistanceFixture {
     WorkoutSetup? setup,
     DayNotes? dayNotes,
     bool uploadFails = false,
+    void Function(String id)? openSummary,
   }) {
     final liveHr = MockLiveHrService();
     final uploader = MockWorkoutSessionService();
@@ -263,6 +264,7 @@ class LiveDistanceFixture {
       now: () => time.now,
       locationAllowed: () async => locationAllowed,
       requestLocationPermission: () async => true,
+      openSummary: openSummary,
     );
 
     return LiveDistanceFixture._(

@@ -176,6 +176,22 @@ void main() {
   });
 
   group('getters', () {
+    test('sport 223 and an unknown id use the shared sport naming rule', () async {
+      final strap = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(sportType: 223, sportName: ''),
+        ),
+      );
+      final unknown = await _loaded(
+        WorkoutSummaryHarness(
+          detail: workoutSummaryDetail(sportType: 9999, sportName: ''),
+        ),
+      );
+
+      expect(strap.sportName, 'Activity');
+      expect(unknown.sportName, 'Activity 9999');
+    });
+
     test('served values pass through with their labels', () async {
       final harness = WorkoutSummaryHarness();
       final controller = await _loaded(harness);

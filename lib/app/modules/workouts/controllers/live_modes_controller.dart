@@ -15,6 +15,7 @@ import 'package:heliolytics/app/data/services/strap/band_session_service.dart';
 import 'package:heliolytics/app/data/services/strap/live_hr/live_hr_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_recorder_service.dart';
 import 'package:heliolytics/app/data/services/workouts/workout_setup_storage.dart';
+import 'package:heliolytics/app/routes/app_routes.dart';
 
 /// The mode a live workout runs, from the sport family and its setup.
 enum LiveMode {
@@ -78,13 +79,15 @@ class LiveModesController extends GetxController {
     required NotesService notes,
     DateTime Function()? now,
     Timer Function(Duration, void Function())? timer,
+    void Function(String id)? openSummary,
   }) : _recorder = recorder,
        _liveHr = liveHr,
        _band = band,
        _setupStorage = setupStorage,
        _notes = notes,
        _now = now ?? DateTime.now,
-       _newTimer = timer ?? Timer.new {
+       _newTimer = timer ?? Timer.new,
+       _openSummary = openSummary ?? _defaultOpenSummary {
     setup = Rx<WorkoutSetup>(WorkoutSetup.defaultsFor(sport));
     live = Rx<LiveHrState>(_liveHr.state.value);
     dayKey = todayDayKey(now: _now());
@@ -112,6 +115,13 @@ class LiveModesController extends GetxController {
   final NotesService _notes;
   final DateTime Function() _now;
   final Timer Function(Duration, void Function()) _newTimer;
+
+  /// Opens the summary of the workout once its upload is saved.
+  final void Function(String id) _openSummary;
+
+  static void _defaultOpenSummary(String id) {
+    unawaited(Get.offNamed<void>(Routes.workoutSummary(id)));
+  }
 
   late final Rx<WorkoutSetup> setup;
   late final Rx<LiveHrState> live;
@@ -719,10 +729,23 @@ class LiveModesController extends GetxController {
     await _recorder.lap();
   }
 
-  /// Ends the workout.
+  /// Ends the workout, then opens its summary when the upload is saved.
   Future<void> stop() async {
     _cancelDimTimer();
     await _recorder.stop();
+    _openSavedSummary();
+  }
+
+  /// Opens the finished workout's summary when the server stored it and
+  /// returned its id. An unsaved workout stays on the live page.
+  void _openSavedSummary() {
+    if (_recorder.notSaved.value) return;
+    final value = _recorder.current;
+    if (value == null) return;
+    if (value.session.state != WorkoutSessionState.finished) return;
+    final id = value.session.id;
+    if (id == null || id.isEmpty) return;
+    _openSummary(id);
   }
 
   /// Marks a finished rep in an interval plan.

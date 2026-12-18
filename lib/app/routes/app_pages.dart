@@ -147,6 +147,8 @@ import 'package:heliolytics/app/modules/health_metrics/views/vo2_max_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/steps_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/breathing_view.dart';
 import 'package:heliolytics/app/modules/health_metrics/views/your_normal_view.dart';
+import 'package:heliolytics/app/modules/all_workouts/bindings/all_workouts_binding.dart';
+import 'package:heliolytics/app/modules/all_workouts/views/all_workouts_view.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_distance_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/live_modes_binding.dart';
 import 'package:heliolytics/app/modules/workouts/bindings/ready_binding.dart';
@@ -489,6 +491,11 @@ abstract final class AppPages {
       Routes.goalsBadges,
       () => const BadgesView(),
       binding: BadgesBinding(),
+    ),
+    _page(
+      Routes.allWorkouts,
+      () => const AllWorkoutsView(),
+      binding: AllWorkoutsBinding(),
     ),
     _page(
       Routes.workoutSportChooser,
