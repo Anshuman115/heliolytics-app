@@ -11,7 +11,11 @@ mixin AllWorkoutsServiceLifecycle {
 
 class MockAllWorkoutsActivities extends Mock
     with AllWorkoutsServiceLifecycle
-    implements ActivitiesService {}
+    implements ActivitiesService {
+  MockAllWorkoutsActivities() {
+    when(() => changes).thenAnswer((_) => const Stream<String>.empty());
+  }
+}
 
 /// 10:00 IST on Monday 30 November 2026.
 DateTime allWorkoutsNow() => DateTime.utc(2026, 11, 30, 4, 30);

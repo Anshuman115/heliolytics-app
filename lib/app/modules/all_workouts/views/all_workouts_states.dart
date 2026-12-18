@@ -95,9 +95,14 @@ class AllWorkoutsLoading extends StatelessWidget {
 
 /// The empty frame: the empty card, its two entries and the hand note.
 class AllWorkoutsEmpty extends StatelessWidget {
-  const AllWorkoutsEmpty({super.key, required this.onStart});
+  const AllWorkoutsEmpty({
+    super.key,
+    required this.onStart,
+    required this.onAdd,
+  });
 
   final VoidCallback onStart;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -154,10 +159,11 @@ class AllWorkoutsEmpty extends StatelessWidget {
                 icon: TdIcons.play,
                 onPressed: onStart,
               ),
-              const TdButton(
+              TdButton(
                 label: AllWorkoutsCopy.addOne,
                 icon: TdIcons.plus,
                 kind: ButtonKind.secondary,
+                onPressed: onAdd,
               ),
             ],
           ),

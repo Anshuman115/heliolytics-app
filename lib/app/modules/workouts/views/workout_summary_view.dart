@@ -35,6 +35,7 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
                   WorkoutSummaryBar(
                     title: _title(state),
                     onBack: _back,
+                    onEdit: controller.openEdit,
                     showEdit:
                         state == WorkoutSummaryState.strength ||
                         state == WorkoutSummaryState.mind ||
@@ -71,10 +72,11 @@ class WorkoutSummaryView extends GetView<WorkoutSummaryController> {
   /// The actions OpenPencil pins under the scroll: Done on a finished workout, and
   /// Delete on every frame that carries a workout.
   Widget? _bottom(WorkoutSummaryState state) {
-    final delete = const TdButton(
+    final delete = TdButton(
       label: WorkoutSummaryCopy.deleteWorkout,
       icon: TdIcons.trash2,
       kind: ButtonKind.secondary,
+      onPressed: controller.openDelete,
     );
     return switch (state) {
       WorkoutSummaryState.run ||

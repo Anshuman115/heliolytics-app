@@ -35,7 +35,11 @@ final DateTime activityYogaStart = DateTime.utc(2026, 12, 6, 14);
 /// 20:15 IST, the yoga session's end.
 final DateTime activityYogaEnd = DateTime.utc(2026, 12, 6, 14, 45);
 
-class _MockActivities extends Mock implements ActivitiesService {}
+class _MockActivities extends Mock implements ActivitiesService {
+  _MockActivities() {
+    when(() => changes).thenAnswer((_) => const Stream<String>.empty());
+  }
+}
 
 class _MockSeries extends Mock implements MetricSeriesService {}
 

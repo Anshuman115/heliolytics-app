@@ -110,6 +110,7 @@ class DayController extends GetxController {
   final DateTime Function() _now;
 
   StreamSubscription<String>? _sleepChanges;
+  StreamSubscription<String>? _activityChanges;
   int _periodRequest = 0;
 
   /// The slot this row draws its handwritten line from.
@@ -150,12 +151,17 @@ class DayController extends GetxController {
       if (dayKey != this.dayKey) return;
       unawaited(load());
     });
+    _activityChanges = _activities.changes.listen((dayKey) {
+      if (dayKey != this.dayKey) return;
+      unawaited(load());
+    });
     unawaited(load());
   }
 
   @override
   void onClose() {
     unawaited(_sleepChanges?.cancel());
+    unawaited(_activityChanges?.cancel());
     super.onClose();
   }
 

@@ -44,7 +44,11 @@ final UserProfile _completeProfile = UserProfile(
 
 class _MockDailyMetrics extends Mock implements DailyMetricsService {}
 
-class _MockActivities extends Mock implements ActivitiesService {}
+class _MockActivities extends Mock implements ActivitiesService {
+  _MockActivities() {
+    when(() => changes).thenAnswer((_) => const Stream<String>.empty());
+  }
+}
 
 class _MockSeries extends Mock implements MetricSeriesService {}
 

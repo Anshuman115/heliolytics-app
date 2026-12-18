@@ -11,6 +11,7 @@ import 'package:heliolytics/app/core/widgets/components/td_back_bar.dart';
 import 'package:heliolytics/app/core/widgets/components/td_icon_button.dart';
 import 'package:heliolytics/app/core/widgets/td_icons.dart';
 import 'package:heliolytics/app/core/widgets/td_screen.dart';
+import 'package:heliolytics/app/data/models/edit_workout_request.dart';
 import 'package:heliolytics/app/modules/all_workouts/controllers/all_workouts_controller.dart';
 import 'package:heliolytics/app/modules/all_workouts/views/all_workouts_copy.dart';
 import 'package:heliolytics/app/modules/all_workouts/views/all_workouts_hero.dart';
@@ -37,7 +38,7 @@ class AllWorkoutsView extends GetView<AllWorkoutsController> {
                 TdIconButton(
                   icon: TdIcons.plus,
                   iconSize: 17,
-                  onPressed: _startWorkout,
+                  onPressed: _addWorkout,
                 ),
               ],
             ),
@@ -69,7 +70,7 @@ class AllWorkoutsView extends GetView<AllWorkoutsController> {
         AllWorkoutsHero(controller: controller),
         AllWorkoutsFilters(controller: controller),
         if (state == AllWorkoutsState.empty)
-          AllWorkoutsEmpty(onStart: _startWorkout)
+          AllWorkoutsEmpty(onStart: _startWorkout, onAdd: _addWorkout)
         else
           AllWorkoutsList(controller: controller),
       ],
@@ -77,4 +78,14 @@ class AllWorkoutsView extends GetView<AllWorkoutsController> {
   }
 
   void _startWorkout() => Get.toNamed<void>(Routes.workoutSportChooser);
+
+  void _addWorkout() {
+    Get.toNamed<void>(
+      Routes.editWorkout,
+      arguments: EditWorkoutRequest.add(
+        dayKey: controller.todayKey,
+        sportId: controller.addSportId,
+      ),
+    );
+  }
 }

@@ -23,7 +23,11 @@ const _detailFixtureAsset = 'assets/fixtures/routes/activities-id.json';
 const _apiKey =
     'phone.000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
-typedef _MockedDio = ({Dio dio, DioAdapter adapter});
+typedef _MockedDio = ({
+  Dio dio,
+  DioAdapter adapter,
+  List<RequestOptions> requests,
+});
 
 void main() {
   group('ActivitiesService', () {
@@ -414,6 +418,224 @@ void main() {
       );
     });
   });
+
+  group('ActivitiesService edits', () {
+    const activitiesRoute = '$_baseUrl/api/activities';
+    const suggestionsRoute = '$_baseUrl/api/workout-suggestions';
+
+    Map<String, dynamic> sentBody(_MockedDio mocked) =>
+        jsonDecode(utf8.decode(mocked.requests.single.data! as List<int>))
+            as Map<String, dynamic>;
+
+    test('trims a workout with PATCH and UTC times', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPatch(
+        _detailRoute,
+        (server) => server.reply(200, {
+          'id': 'act_01J',
+          'start': '2026-11-30T01:42:00Z',
+          'end': '2026-11-30T02:20:04Z',
+          'edited': true,
+          'rawStart': '2026-11-30T01:40:00Z',
+          'rawEnd': '2026-11-30T02:22:18Z',
+        }),
+      );
+
+      await _service(mocked.dio).updateActivityTimes(
+        'act_01J',
+        start: DateTime.utc(2026, 11, 30, 1, 42),
+        end: DateTime.utc(2026, 11, 30, 2, 20, 4),
+      );
+
+      expect(mocked.requests.single.method, 'PATCH');
+      expect(mocked.requests.single.uri.path, _detailPath);
+      expect(sentBody(mocked), {
+        'start': '2026-11-30T01:42:00.000Z',
+        'end': '2026-11-30T02:20:04.000Z',
+      });
+    });
+
+    test('a rejected trim throws the server message', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPatch(_detailRoute, (server) {
+        server.reply(422, {
+          'error': {
+            'code': 'invalid_workout_times',
+            'message': 'End is before start',
+          },
+        });
+      });
+
+      await expectLater(
+        _service(mocked.dio).updateActivityTimes(
+          'act_01J',
+          start: DateTime.utc(2026, 11, 30, 2, 20),
+          end: DateTime.utc(2026, 11, 30, 1, 42),
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.type, 'type', ApiFailureType.clientError)
+              .having((e) => e.statusCode, 'statusCode', 422)
+              .having((e) => e.code, 'code', 'invalid_workout_times')
+              .having((e) => e.message, 'message', 'End is before start'),
+        ),
+      );
+    });
+
+    test('adds a workout with POST and its day, times and sport', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onPost(
+        activitiesRoute,
+        (server) => server.reply(201, {'id': 'act_02K'}),
+      );
+
+      await _service(mocked.dio).createActivity(
+        dayKey: '2026-11-30',
+        start: DateTime.utc(2026, 11, 30, 7, 10),
+        end: DateTime.utc(2026, 11, 30, 7, 44),
+        sportId: 'run',
+      );
+
+      expect(mocked.requests.single.method, 'POST');
+      expect(mocked.requests.single.uri.path, '/api/activities');
+      expect(sentBody(mocked), {
+        'dayKey': '2026-11-30',
+        'start': '2026-11-30T07:10:00.000Z',
+        'end': '2026-11-30T07:44:00.000Z',
+        'sportId': 'run',
+      });
+    });
+
+    test('deletes a workout without a body', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onDelete(
+        _detailRoute,
+        (server) => server.reply(204, null),
+      );
+
+      await _service(mocked.dio).deleteActivity('act_01J');
+
+      expect(mocked.requests.single.method, 'DELETE');
+      expect(mocked.requests.single.uri.path, _detailPath);
+      expect(mocked.requests.single.data, isNull);
+    });
+
+    test('a failed delete throws the server message', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onDelete(_detailRoute, (server) {
+        server.reply(500, {
+          'error': {'code': 'delete_failed', 'message': 'Nothing changed'},
+        });
+      });
+
+      await expectLater(
+        _service(mocked.dio).deleteActivity('act_01J'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.type, 'type', ApiFailureType.serverError)
+              .having((e) => e.message, 'message', 'Nothing changed'),
+        ),
+      );
+    });
+
+    test('restores a deleted workout', () async {
+      final mocked = _mockDio();
+      final route = '$_detailRoute/restore';
+      mocked.adapter.onPost(route, (server) => server.reply(200, {}));
+
+      await _service(mocked.dio).restoreActivity('act_01J');
+
+      expect(mocked.requests.single.method, 'POST');
+      expect(mocked.requests.single.uri.path, '$_detailPath/restore');
+      expect(mocked.requests.single.data, isNull);
+    });
+
+    test('keeps a suggested workout', () async {
+      final mocked = _mockDio();
+      final route = '$_detailRoute/keep';
+      mocked.adapter.onPost(route, (server) => server.reply(200, {}));
+
+      await _service(mocked.dio).keepActivity('act_01J');
+
+      expect(mocked.requests.single.method, 'POST');
+      expect(mocked.requests.single.uri.path, '$_detailPath/keep');
+    });
+
+    test('reads suggestions and skips malformed entries', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(suggestionsRoute, (server) {
+        server.reply(200, {
+          'suggestions': [
+            {
+              'id': 'sug_01K',
+              'dayKey': '2026-11-30',
+              'start': '2026-11-30T01:40:00Z',
+              'end': '2026-11-30T02:22:18Z',
+              'sportId': 'run',
+              'state': 'suggested',
+            },
+            {'id': 'sug_empty'},
+            {'id': '', 'start': '2026-11-30T01:40:00Z', 'end': '2026-12-01T02:22:18Z'},
+            {'id': 'sug_flipped', 'start': '2026-11-30T02:22:18Z', 'end': '2026-11-30T01:40:00Z'},
+            {
+              'id': 'sug_02L',
+              'start': '2026-11-29T08:40:00Z',
+              'end': '2026-11-29T09:22:00Z',
+              'sportName': 'Running',
+            },
+            42,
+          ],
+        });
+      });
+
+      final suggestions = await _service(
+        mocked.dio,
+      ).fetchSuggestions();
+
+      expect(suggestions, hasLength(2));
+      expect(suggestions.first.id, 'sug_01K');
+      expect(suggestions.first.start, DateTime.utc(2026, 11, 30, 1, 40));
+      expect(suggestions.first.end, DateTime.utc(2026, 11, 30, 2, 22, 18));
+      expect(suggestions.first.durationSec, 2538);
+      expect(suggestions.first.sportId, 'run');
+      expect(suggestions.first.sportName, isNull);
+      expect(suggestions.last.id, 'sug_02L');
+      expect(suggestions.last.sportId, isNull);
+      expect(suggestions.last.sportName, 'Running');
+    });
+
+    test('a suggestions answer without a list is empty', () async {
+      final mocked = _mockDio();
+      mocked.adapter.onGet(suggestionsRoute, (server) {
+        server.reply(200, {'suggestions': null});
+      });
+
+      expect(await _service(mocked.dio).fetchSuggestions(), isEmpty);
+    });
+
+    test('dismisses a suggested workout', () async {
+      final mocked = _mockDio();
+      final route = '$suggestionsRoute/sug_01K/dismiss';
+      mocked.adapter.onPost(route, (server) => server.reply(200, {}));
+
+      await _service(mocked.dio).dismissSuggestion('sug_01K');
+
+      expect(mocked.requests.single.method, 'POST');
+      expect(
+        mocked.requests.single.uri.path,
+        '/api/workout-suggestions/sug_01K/dismiss',
+      );
+    });
+
+    test('a marked day reaches the change stream', () async {
+      final service = _service(_mockDio().dio);
+      final first = service.changes.first;
+
+      service.markChanged('2026-11-30');
+
+      expect(await first, '2026-11-30');
+    });
+  });
 }
 
 const Map<String, dynamic> _detailJson = {
@@ -453,7 +675,16 @@ _MockedDio _mockDio() {
     dio: dio,
     matcher: const UrlRequestMatcher(matchMethod: true),
   );
-  return (dio: dio, adapter: adapter);
+  final requests = <RequestOptions>[];
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) {
+        requests.add(options);
+        handler.next(options);
+      },
+    ),
+  );
+  return (dio: dio, adapter: adapter, requests: requests);
 }
 
 ActivitiesService _service(Dio dio) =>
