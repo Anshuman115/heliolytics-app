@@ -102,6 +102,7 @@ void main() {
       expect(find.text('ZONE GOAL'), findsOneWidget);
       expect(find.text('2\u20133'), findsOneWidget);
       expect(find.text('Your zones'), findsOneWidget);
+      expect(find.text('Edit'), findsOneWidget);
       expect(find.text('Z1'), findsOneWidget);
       expect(find.text('Z5'), findsOneWidget);
       expect(find.text('1:05:20'), findsOneWidget);
@@ -405,6 +406,49 @@ void main() {
       );
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text('Track 400s'), findsOneWidget);
+    });
+
+    testWidgets('a low strap battery draws the battery strip', (tester) async {
+      final controller = await _pump(
+        tester,
+        ReadyScreenFixture.strapBatteryLow(),
+        mode: mode,
+      );
+
+      expect(controller.state, ReadyPageState.strapBatteryLow);
+      expect(find.text('Strap battery 18%'), findsOneWidget);
+      expect(
+        find.text('Charge it first or it may stop mid-workout.'),
+        findsOneWidget,
+      );
+      expect(find.text('DISTANCE GOAL'), findsOneWidget);
+      expect(find.text('monday took 42:18'), findsOneWidget);
+      expect(find.text('Start run'), findsOneWidget);
+    });
+
+    testWidgets('a full plan list draws the limit line and disables Save', (
+      tester,
+    ) async {
+      final fixture = ReadyScreenFixture.planLimit();
+      final controller = await _pump(tester, fixture, mode: mode);
+
+      expect(controller.state, ReadyPageState.planLimit);
+      expect(
+        find.text('You already have 10 saved plans. Delete one to save this.'),
+        findsOneWidget,
+      );
+      expect(find.text('Track 400s'), findsOneWidget);
+      expect(find.text('Save'), findsNWidgets(2));
+
+      await tester.tap(find.text('Save').last);
+      await tester.pumpAndSettle();
+
+      expect(fixture.harness!.sentPlan, isNull);
+      expect(controller.state, ReadyPageState.planLimit);
+      expect(
+        find.text('You already have 10 saved plans. Delete one to save this.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the goal tabs change the frame', (tester) async {

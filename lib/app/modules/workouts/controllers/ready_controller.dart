@@ -9,7 +9,9 @@ import 'package:heliolytics/app/data/models/activity_metric.dart';
 import 'package:heliolytics/app/data/models/day_notes.dart';
 import 'package:heliolytics/app/data/models/interval_plan.dart';
 import 'package:heliolytics/app/data/models/sport.dart';
+import 'package:heliolytics/app/data/models/strap_battery_status.dart';
 import 'package:heliolytics/app/data/models/workout_setup.dart';
+import 'package:heliolytics/app/data/services/api/api_exception.dart';
 import 'package:heliolytics/app/data/services/api/connectivity_state.dart';
 import 'package:heliolytics/app/data/services/health/activities_service.dart';
 import 'package:heliolytics/app/data/services/health/hr_zones_service.dart';
@@ -43,6 +45,8 @@ enum ReadyPageState {
   saveFailed,
   mindAndBody,
   hiitEveryMinute,
+  strapBatteryLow,
+  planLimit,
 }
 
 /// What the save-plan sheet is doing.
@@ -65,8 +69,8 @@ enum LastTimeFigure {
 ///
 /// State priority, highest first:
 /// 1. [ReadyPageState.saveFailed], [ReadyPageState.savingIntervals],
-///    [ReadyPageState.saveIntervalsSheet], [ReadyPageState.intervalsSaved]
-///    while the interval save flow runs.
+///    [ReadyPageState.planLimit], [ReadyPageState.saveIntervalsSheet],
+///    [ReadyPageState.intervalsSaved] while the interval save flow runs.
 /// 2. [ReadyPageState.loadingSavedPlans] while the plans and the last workout
 ///    are both still loading.
 /// 3. [ReadyPageState.error] when both of those loads failed.
@@ -74,7 +78,9 @@ enum LastTimeFigure {
 /// 5. [ReadyPageState.locationOff] when an outdoor sport has no location
 ///    permission.
 /// 6. [ReadyPageState.strapNotConnected] when live heart rate is not running.
-/// 7. The sport family's own frame: mind and body, game periods, HIIT every
+/// 7. [ReadyPageState.strapBatteryLow] when the connected strap reports 20 %
+///    or less and is not charging.
+/// 8. The sport family's own frame: mind and body, game periods, HIIT every
 ///    minute, HIIT timed, strength plan, run intervals, zone goal, time goal,
 ///    distance goal outdoors, distance goal with Outdoor off, and finally the
 ///    no-goal frame.
@@ -111,6 +117,9 @@ class ReadyController extends GetxController {
 
   /// The most saved interval plans the server keeps.
   static const int planLimit = 10;
+
+  /// The battery level at or below which the strap warning shows.
+  static const int batteryLowPercent = 20;
 
   static const int distanceStepM = 250;
   static const int distanceMinM = 2000;
@@ -193,13 +202,16 @@ class ReadyController extends GetxController {
   final lastWorkout = Rxn<ActivityMetric>();
   final dayNotes = Rxn<DayNotes>();
   final batteryPercent = RxnInt();
+  final batteryCharging = false.obs;
   final locationGranted = true.obs;
   final _lastRounds = RxnInt();
 
   final saveStage = ReadySaveStage.closed.obs;
   final planName = ''.obs;
+  final _planLimitHit = false.obs;
 
   Worker? _liveWorker;
+  Worker? _batteryWorker;
   String _fromKey = '';
   String _toKey = '';
   double? _meanPaceSecPerKm;
@@ -209,6 +221,8 @@ class ReadyController extends GetxController {
     super.onInit();
     live.value = _liveHr.state.value;
     _liveWorker = ever(_liveHr.state, (value) => live.value = value);
+    _batteryWorker = ever(_band.batteryStatus, _applyBatteryStatus);
+    _applyBatteryStatus(_band.batteryStatus.value);
     unawaited(startLive());
     unawaited(load());
   }
@@ -216,6 +230,7 @@ class ReadyController extends GetxController {
   @override
   void onClose() {
     _liveWorker?.dispose();
+    _batteryWorker?.dispose();
     unawaited(_liveHr.stopMonitoring());
     super.onClose();
   }
@@ -277,7 +292,9 @@ class ReadyController extends GetxController {
       case ReadySaveStage.saving:
         return ReadyPageState.savingIntervals;
       case ReadySaveStage.naming:
-        return ReadyPageState.saveIntervalsSheet;
+        return planLimitReached
+            ? ReadyPageState.planLimit
+            : ReadyPageState.saveIntervalsSheet;
       case ReadySaveStage.saved:
         return ReadyPageState.intervalsSaved;
       case ReadySaveStage.closed:
@@ -293,6 +310,7 @@ class ReadyController extends GetxController {
     if (_connectivity.offline.value) return ReadyPageState.offline;
     if (locationOff) return ReadyPageState.locationOff;
     if (!strapConnected) return ReadyPageState.strapNotConnected;
+    if (batteryLow) return ReadyPageState.strapBatteryLow;
     return frameState;
   }
 
@@ -411,6 +429,14 @@ class ReadyController extends GetxController {
   /// True while live heart rate holds the strap link.
   bool get strapConnected => live.value.isMonitoring;
 
+  /// True when the connected strap is at 20 % or lower and not charging.
+  bool get batteryLow {
+    final percent = batteryPercent.value;
+    return percent != null &&
+        percent <= batteryLowPercent &&
+        !batteryCharging.value;
+  }
+
   /// The strap's bpm while the newest sample is fresh.
   int? get bpm => live.value.isLive ? live.value.bpm : null;
 
@@ -449,7 +475,8 @@ class ReadyController extends GetxController {
     final current = switch (state) {
       ReadyPageState.strapNotConnected ||
       ReadyPageState.offline ||
-      ReadyPageState.locationOff => frameState,
+      ReadyPageState.locationOff ||
+      ReadyPageState.strapBatteryLow => frameState,
       _ => state,
     };
     return switch (current) {
@@ -491,6 +518,7 @@ class ReadyController extends GetxController {
       ReadyPageState.strapNotConnected ||
       ReadyPageState.offline ||
       ReadyPageState.locationOff ||
+      ReadyPageState.strapBatteryLow ||
       ReadyPageState.runIntervals ||
       ReadyPageState.gamePeriods ||
       ReadyPageState.loadingSavedPlans ||
@@ -498,12 +526,15 @@ class ReadyController extends GetxController {
       ReadyPageState.saveIntervalsSheet ||
       ReadyPageState.savingIntervals ||
       ReadyPageState.intervalsSaved ||
-      ReadyPageState.saveFailed => const [],
+      ReadyPageState.saveFailed ||
+      ReadyPageState.planLimit => const [],
     };
   }
 
   /// The handwritten note slot for the current state, when OpenPencil draws one.
-  String? get noteSlot => _noteSlotFor(state);
+  String? get noteSlot => state == ReadyPageState.strapBatteryLow
+      ? _noteSlotFor(frameState)
+      : _noteSlotFor(state);
 
   /// Today's handwritten note for the current state.
   String? get note {
@@ -653,6 +684,10 @@ class ReadyController extends GetxController {
   int get savedPlanCount => plans.length;
 
   bool get canSavePlan => plans.length < planLimit;
+
+  /// True when saving would make an 11th plan, locally or because the server
+  /// answered `workout_plan_limit`.
+  bool get planLimitReached => plans.length >= planLimit || _planLimitHit.value;
 
   /// The saved plan whose numbers match the interval setup, when one does.
   String? get selectedPlanId {
@@ -919,6 +954,7 @@ class ReadyController extends GetxController {
   void openSavePlan({String name = ''}) {
     if (setup.value.goal != DistanceGoal.intervals) return;
     if (name.isNotEmpty) planName.value = name;
+    _planLimitHit.value = false;
     saveStage.value = ReadySaveStage.naming;
   }
 
@@ -927,6 +963,7 @@ class ReadyController extends GetxController {
   /// Closes the sheet unless a save is already running.
   void closeSaveSheet() {
     if (saveStage.value == ReadySaveStage.saving) return;
+    _planLimitHit.value = false;
     saveStage.value = ReadySaveStage.closed;
   }
 
@@ -943,7 +980,7 @@ class ReadyController extends GetxController {
     final current = setup.value;
     final distance = current.intervalRepDistanceM;
     final repSec = distance == null ? current.intervalRepSec : null;
-    if (!canSavePlan || name.isEmpty) return;
+    if (planLimitReached || name.isEmpty) return;
     if (distance == null && repSec == null) return;
     final plan = IntervalPlan(
       id: '',
@@ -960,6 +997,13 @@ class ReadyController extends GetxController {
       plans.add(stored);
       saveStage.value = ReadySaveStage.saved;
     } catch (error) {
+      if (error is ApiException &&
+          error.statusCode == 422 &&
+          error.code == 'workout_plan_limit') {
+        _planLimitHit.value = true;
+        saveStage.value = ReadySaveStage.naming;
+        return;
+      }
       AppLogger.instance.log(
         'Ready plan save failed',
         tag: 'workouts',
@@ -996,6 +1040,21 @@ class ReadyController extends GetxController {
     } catch (error) {
       AppLogger.instance.log(
         'Ready setup save failed',
+        tag: 'workouts',
+        error: error,
+      );
+    }
+  }
+
+  /// Opens the HR zones screen and re-reads the shared provider on return, so
+  /// a saved maximum shows here at once.
+  Future<void> editZones() async {
+    await Get.toNamed<void>(Routes.hrZones);
+    try {
+      await _hrZones.resolve();
+    } catch (error) {
+      AppLogger.instance.log(
+        'Ready heart zones refresh failed',
         tag: 'workouts',
         error: error,
       );
@@ -1147,6 +1206,13 @@ class ReadyController extends GetxController {
     } catch (_) {
       batteryPercent.value = null;
     }
+    _applyBatteryStatus(_band.batteryStatus.value);
+  }
+
+  void _applyBatteryStatus(StrapBatteryStatus? status) {
+    if (status == null) return;
+    batteryPercent.value = status.level;
+    batteryCharging.value = status.isCharging;
   }
 
   Future<void> _loadLocationPermission() async {
@@ -1168,6 +1234,7 @@ class ReadyController extends GetxController {
 
   void _closeSaveSheet() {
     if (saveStage.value == ReadySaveStage.saving) return;
+    _planLimitHit.value = false;
     if (saveStage.value != ReadySaveStage.closed) {
       saveStage.value = ReadySaveStage.closed;
     }
