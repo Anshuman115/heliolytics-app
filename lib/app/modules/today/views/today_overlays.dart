@@ -35,7 +35,10 @@ class TodayCalendarSheet extends StatelessWidget {
   static const double _rowHeight = 34;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final month = controller.calendarMonth.value;
     final first = DateTime.utc(month.year, month.month);
@@ -182,7 +185,10 @@ class _DayCell extends StatelessWidget {
   final TodayController controller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     if (date.month != month) return const SizedBox.shrink();
     final dayKey = dayKeyFor(date);

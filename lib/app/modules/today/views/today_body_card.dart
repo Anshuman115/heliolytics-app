@@ -35,7 +35,10 @@ class TodayBodyCard extends StatelessWidget {
   final bool stale;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     return switch (controller.bodyStatus.value) {
       TodayBodyStatus.loading => const TodayBodySkeleton(),
       TodayBodyStatus.failed => _error(context),

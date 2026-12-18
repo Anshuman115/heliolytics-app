@@ -45,7 +45,10 @@ class TodaySleepLoad extends StatelessWidget {
   final bool showLoad;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     return Row(
       spacing: TdSize.sp8,
       crossAxisAlignment: CrossAxisAlignment.start,

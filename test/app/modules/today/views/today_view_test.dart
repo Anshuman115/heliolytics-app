@@ -643,6 +643,24 @@ void main() {
     expect(find.text('Mon 30 Nov'), findsOneWidget);
   });
 
+  testWidgets('a past day redraws its body card when the read lands', (
+    tester,
+  ) async {
+    await _pump(tester, openPencilPastDay());
+    final controller = Get.find<TodayController>();
+    expect(find.byType(TodayBodySkeleton), findsNothing);
+
+    // The page's own Obx does not read the body status on a past day, so
+    // only the card's own subscription can redraw it.
+    controller.bodyStatus.value = TodayBodyStatus.loading;
+    await tester.pump();
+    expect(find.byType(TodayBodySkeleton), findsOneWidget);
+
+    controller.bodyStatus.value = TodayBodyStatus.ready;
+    await tester.pump();
+    expect(find.byType(TodayBodySkeleton), findsNothing);
+  });
+
   testWidgets('a 12 h and imperial choice redraws the past day rows', (
     tester,
   ) async {

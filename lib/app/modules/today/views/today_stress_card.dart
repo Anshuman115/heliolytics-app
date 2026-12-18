@@ -21,7 +21,10 @@ class TodayStressCard extends StatelessWidget {
   static const double _barMax = TdSize.sp18;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayObx(controller: controller, builder: _build);
+
+  Widget _build(BuildContext context) {
     final td = context.td;
     final average = controller.stressAvg;
     final bars = controller.stressBars;
